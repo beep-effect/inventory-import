@@ -28,6 +28,7 @@ import { SessionState } from "@inventory/access-contract/Session/SessionState.re
 import { UserId } from "@inventory/kernel/Ids"
 
 import { auth } from "../Access/Auth.browser.ts"
+import { retryAfterOf } from "../SignIn/CodeStep.rules.ts"
 import { withAccountSelection } from "./AccountSelection.browser.ts"
 import { authAnswer } from "./AuthAnswer.browser.ts"
 import { FreshSignInProblem } from "./FreshSignIn.catalog.ts"
@@ -47,6 +48,27 @@ interface Pending {
 }
 
 const waiting = Atom.make(O.none<Pending>()).pipe(Atom.keepAlive)
+
+const remaining = Atom.make(0).pipe(Atom.keepAlive)
+
+/**
+ * The original destination and the server's remaining wait for another sign-in code.
+ * @category constants
+ */
+export const freshEmail = Atom.make((get) => ({
+  address: O.map(get(waiting), ({ email }) => email),
+  seconds: get(remaining)
+}))
+
+const countDown = Atom.fn(
+  Effect.fnUntraced(function* (seconds: number, ctx: Atom.FnContext): Effect.fn.Return<void> {
+    ctx.set(remaining, seconds)
+    while (ctx(remaining) > 0) {
+      yield* Effect.sleep("1 second")
+      ctx.set(remaining, Math.max(0, ctx(remaining) - 1))
+    }
+  })
+).pipe(Atom.keepAlive)
 
 const activeAccount = authAnswer({
   path: "/api/auth/browser-accounts/list",
@@ -111,7 +133,7 @@ const requireAccount = (pending: Pending) =>
     )
   )
 
-/** Keep the old account available if the password or passkey causes Better Auth to clear the active cookie. */
+/** Keep the old account available if the first proof causes Better Auth to clear the active cookie. */
 const remember = (pending: Pending) =>
   requireAccount(pending).pipe(
     Effect.andThen(changeAccount({ path: "remember", body: { current: pending.account } })),
@@ -167,9 +189,13 @@ const proofProblems: R.ReadonlyRecord<string, FreshSignInProblem> = {
   MISSING_RESPONSE: problems.MissingChallenge.make({}),
   VERIFICATION_FAILED: problems.ChallengeFailed.make({}),
   INVALID_EMAIL_OR_PASSWORD: problems.PasswordWrong.make({}),
+  INVALID_OTP: problems.EmailWrong.make({}),
+  OTP_EXPIRED: problems.EmailExpired.make({}),
+  OTP_HAS_EXPIRED: problems.EmailExpired.make({}),
   INVALID_CODE: problems.CodeWrong.make({}),
   INVALID_BACKUP_CODE: problems.RecoveryWrong.make({}),
   INVALID_TWO_FACTOR_COOKIE: problems.ChallengeExpired.make({}),
+  TOO_MANY_ATTEMPTS: problems.ChallengeAttemptsUsed.make({}),
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: problems.ChallengeAttemptsUsed.make({}),
   ACCOUNT_TEMPORARILY_LOCKED: problems.WaitToTry.make({})
 }
@@ -199,20 +225,32 @@ const check = Atom.fn(
     const pending = get(waiting)
     if (O.isNone(pending)) return
     const owner = pending.value
+    const emailRefused = (error: unknown) => {
+      const seconds = retryAfterOf(error)
+      if (seconds > 0) get.set(countDown, seconds)
+      return refused(error)
+    }
     const afterCredential = SignInOutcome.match({
       SignedIn: () => didSignIn(owner),
       SecondFactorAsked: ({ methods }) => Effect.succeed(Message.cases.SecondFactorAsked.make({ methods }))
     })
     const message = yield* Intent.match(intent, {
+      SendEmail: () =>
+        requireAccount(owner).pipe(
+          Effect.andThen(auth.requestCode(owner.email)),
+          Effect.match({ onFailure: emailRefused, onSuccess: () => Message.cases.EmailSent.make({}) })
+        ),
+      CheckEmailCode: ({ code }) =>
+        remember(owner).pipe(
+          Effect.andThen(auth.redeemCode({ email: owner.email, code })),
+          Effect.matchEffect({ onSuccess: afterCredential, onFailure: (error) => Effect.succeed(emailRefused(error)) })
+        ),
       CheckPassword: ({ password }) =>
         remember(owner).pipe(
           Effect.andThen(auth.signIn(Credentials.make({ email: owner.email, password }))),
           Effect.matchEffect({
             onFailure: (error) => Effect.succeed(refused(error)),
-            onSuccess: SignInOutcome.match({
-              SignedIn: () => didSignIn(owner),
-              SecondFactorAsked: ({ methods }) => Effect.succeed(Message.cases.SecondFactorAsked.make({ methods }))
-            })
+            onSuccess: afterCredential
           })
         ),
       CheckPasskey: () =>
@@ -254,6 +292,7 @@ const check = Atom.fn(
 export const freshSignIn: Atom.Writable<FreshSignInState.State, FreshSignInState.Message> = Atom.writable(
   (get) => get(held),
   (ctx, message) => {
+    if (Message.guards.EmailRequested(message) && ctx.get(remaining) > 0) return
     const { state, intents } = FreshSignInState.update(ctx.get(held), message)
     ctx.set(held, state)
     ctx.set(confirmingAccount, !State.guards.Closed(state) && !State.guards.Asking(state))
@@ -261,6 +300,7 @@ export const freshSignIn: Atom.Writable<FreshSignInState.State, FreshSignInState
       if (Intent.guards.Resume(intent)) {
         const pending = ctx.get(waiting)
         ctx.set(waiting, O.none())
+        ctx.set(remaining, 0)
         ctx.set(refreshSession, undefined)
         O.map(pending, ({ answer }) => Deferred.doneUnsafe(answer, Effect.succeed(intent.again)))
       } else ctx.set(check, intent)
@@ -324,7 +364,13 @@ export const withFreshSignIn = <A, E, R>(
             organization
           })
         )
-        registry.set(freshSignIn, Message.cases.Needed.make({ passkeyAvailable }))
+        registry.set(
+          freshSignIn,
+          Message.cases.Needed.make({
+            passkeyAvailable,
+            emailCodeAvailable: O.exists(page.features, ({ emailCode }) => O.contains(emailCode, true))
+          })
+        )
         const again = yield* Deferred.await(answer).pipe(
           Effect.onInterrupt(() =>
             Effect.sync(() => {

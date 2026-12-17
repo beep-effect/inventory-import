@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -56,7 +58,28 @@ export declare namespace SignInCode {
 }
 
 /**
- * One sign-in code on its way to an account's mailbox
+ * The purpose Better Auth supplies with an emailed code
+ *
+ * @see {@link CodeKind.Encoded} for the plugin's spelling of each purpose
+ * @category models
+ */
+// literal-case: Better Auth's email OTP types, which it sends and reads as written
+export const CodeKind = LiteralKit(["sign-in", "email-verification", "forget-password", "change-email"]).pipe(
+  $I.annotate("CodeKind", { description: "The purpose Better Auth supplies with an emailed code" })
+)
+export type CodeKind = typeof CodeKind.Type
+export declare namespace CodeKind {
+  /**
+   * The purpose as sent by the email OTP plugin.
+   *
+   * @see {@link CodeKind} for the schema that checks the plugin's purpose
+   * @category models
+   */
+  export type Encoded = "sign-in" | "email-verification" | "forget-password" | "change-email"
+}
+
+/**
+ * One code and its purpose on the way to a mailbox
  *
  * @see {@link SignInCodeMessage.Encoded} for the recipient and code supplied for delivery
  * @see {@link SignInCode} for the redacted code the message carries
@@ -65,9 +88,10 @@ export declare namespace SignInCode {
  */
 export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly brand: unique symbol }>()(
   S.Struct({
-    to: AccountEmail.pipe(S.annotateKey({ description: "The existing account's email the code is sent to" })),
-    code: SignInCode.pipe(S.annotateKey({ description: "The code that signs that account in" }))
-  }).pipe($I.annotate("SignInCodeMessage", { description: "One sign-in code on its way to an account's mailbox" }))
+    purpose: CodeKind.pipe(S.annotateKey({ description: "The action this code authorizes" })),
+    to: AccountEmail.pipe(S.annotateKey({ description: "The address the code is sent to" })),
+    code: SignInCode.pipe(S.annotateKey({ description: "The six digits for this action" }))
+  }).pipe($I.annotate("SignInCodeMessage", { description: "One code and its purpose on the way to a mailbox" }))
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
@@ -81,6 +105,7 @@ export declare namespace SignInCodeMessage {
    * @category models
    */
   export interface Encoded {
+    readonly purpose: CodeKind.Encoded
     readonly to: AccountEmail.Encoded
     readonly code: SignInCode.Encoded
   }

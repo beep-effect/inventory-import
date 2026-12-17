@@ -16,7 +16,7 @@ import { afterMessages } from "../support/afterMessages.ts"
 
 const { Intent, Message, State } = FreshSignInState
 const after = afterMessages<FreshSignInState.State, FreshSignInState.Message>(FreshSignInState.update)
-const needed = Message.cases.Needed.make({ passkeyAvailable: true })
+const needed = Message.cases.Needed.make({ passkeyAvailable: true, emailCodeAvailable: false })
 const password = Redacted.make("local-test-password")
 const open = after([needed])(FreshSignInState.initial)
 
@@ -28,7 +28,9 @@ const close = Message.cases.Closed.make({})
 
 describe("FreshSignIn.state", () => {
   it("opens at the password when the server asks", () => {
-    expect(open).toEqual(State.cases.Asking.make({ way: "Password", passkeyAvailable: true, problem: O.none() }))
+    expect(open).toEqual(
+      State.cases.Asking.make({ way: "Password", passkeyAvailable: true, emailCodeAvailable: false, problem: O.none() })
+    )
   })
 
   it("checks the password, then lets the waiting action be tried again", () => {
@@ -50,6 +52,7 @@ describe("FreshSignIn.state", () => {
       State.cases.Asking.make({
         way: "Passkey",
         passkeyAvailable: true,
+        emailCodeAvailable: false,
         problem: O.some(FreshSignInProblem.cases.PromptClosed.make({}))
       })
     )
@@ -74,6 +77,7 @@ describe("the second-factor step", () => {
       State.cases.Challenge.make({
         way: "Password",
         passkeyAvailable: true,
+        emailCodeAvailable: false,
         methods: ["totp"],
         proof: "Authenticator",
         problem: O.none()
@@ -106,6 +110,7 @@ describe("the second-factor step", () => {
       state: State.cases.Challenge.make({
         way: "Password",
         passkeyAvailable: true,
+        emailCodeAvailable: false,
         methods: ["totp"],
         proof: "RecoveryCode",
         problem: O.some(FreshSignInProblem.cases.RecoveryWrong.make({}))
@@ -155,5 +160,36 @@ describe("the second-factor step", () => {
       state: open,
       intents: []
     })
+  })
+})
+
+describe("fresh email codes", () => {
+  const request = Message.cases.EmailRequested.make({})
+  const submit = Message.cases.EmailCodeGiven.make({ code })
+  const enabled = after([Message.cases.Needed.make({ passkeyAvailable: false, emailCodeAvailable: true })])(
+    FreshSignInState.initial
+  )
+  const sending = FreshSignInState.update(enabled, request)
+  const sent = after([Message.cases.EmailSent.make({})])(sending.state)
+
+  it("requires the feature and a successful send before accepting a code", () => {
+    expect(FreshSignInState.update(open, request)).toEqual({ state: open, intents: [] })
+    expect(after([Message.cases.WayChosen.make({ way: "EmailCode" })])(open)).toEqual(open)
+    expect(FreshSignInState.update(enabled, submit).intents).toEqual([])
+    expect(sending.intents).toEqual([Intent.cases.SendEmail.make({})])
+    expect(after([request, Message.cases.Accepted.make({}), submit])(sending.state)).toEqual(sending.state)
+    expect(FreshSignInState.update(sent, request).intents).toEqual(sending.intents)
+  })
+
+  it("keeps an expired code recoverable and retries only after proof", () => {
+    const checking = FreshSignInState.update(sent, submit)
+    expect(checking.intents).toEqual([Intent.cases.CheckEmailCode.make({ code })])
+    const expired = after([Message.cases.Refused.make({ problem: FreshSignInProblem.cases.EmailExpired.make({}) })])(
+      checking.state
+    )
+    expect(FreshSignInState.update(expired, request).intents).toEqual(sending.intents)
+    expect(FreshSignInState.update(checking.state, Message.cases.Accepted.make({})).intents).toEqual([
+      Intent.cases.Resume.make({ again: true })
+    ])
   })
 })

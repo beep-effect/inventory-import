@@ -68,6 +68,8 @@ import {
   exactTrueText,
   httpAddressOf,
   loginOf,
+  previewMailNames,
+  previewMailOf,
   refusalsAsConfig,
   secretOf
 } from "./internal/deployment.ts"
@@ -106,6 +108,7 @@ const repositorySecrets: ReadonlyArray<string> = [
   productionTokenVariable,
   previewPasswordVariable,
   previewAccessVariable,
+  ...previewMailNames,
   previewAgentTokenVariable,
   previewAgentClientIdVariable,
   previewAgentClientSecretVariable,
@@ -333,6 +336,19 @@ export const github = Effect.gen(function* () {
     name: previewAccessVariable,
     value: previewAccess
   })
+  const sender = yield* previewMailOf
+  yield* sender.pipe(
+    O.toArray,
+    Effect.forEach(
+      (settings) =>
+        Effect.forEach(
+          previewMailNames,
+          (name) => GitHub.Secret(name, { ...repository, environment: preview, name, value: settings[name] }),
+          { concurrency: 1 }
+        ),
+      { concurrency: 1 }
+    )
+  )
   yield* previewAgentToken.pipe(
     O.toArray,
     Effect.forEach(

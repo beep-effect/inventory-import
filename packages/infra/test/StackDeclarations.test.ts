@@ -69,6 +69,11 @@ const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
 const scoreKeyValue = "synthetic-score-key"
 
+const senderSettings = {
+  AUTH_PREVIEW_RESEND_KEY: "synthetic-preview-key",
+  AUTH_PREVIEW_FROM: "preview@example.test"
+}
+
 const repoSettings = {
   PRODUCTION_CLOUDFLARE_API_TOKEN: "synthetic-production-token",
   PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
@@ -142,7 +147,7 @@ const adminBypass = [{ actorType: "RepositoryRole", actorId: 5, bypassMode: "alw
 layer(
   declarationLayer({
     stage: "prod",
-    env: { ...repoSettings, ...cacheSettings, OPENROUTER_API_KEY: modelKeyValue }
+    env: { ...repoSettings, ...senderSettings, ...cacheSettings, OPENROUTER_API_KEY: modelKeyValue }
   }),
   {
     buildPerTest: true
@@ -172,6 +177,8 @@ layer(
         ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
         ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
         ["PREVIEW_ACCESS", "Preview"],
+        ["AUTH_PREVIEW_RESEND_KEY", "Preview"],
+        ["AUTH_PREVIEW_FROM", "Preview"],
         ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
         ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
         ["SEED_OPERATOR_EMAIL", "Staging"],
@@ -186,6 +193,8 @@ layer(
         ["ProductionModelKey", modelKeyValue],
         ["ProductionSignUpList", repoSettings.SIGN_UP],
         ["PreviewAccess", repoSettings.PREVIEW_ACCESS],
+        ["AUTH_PREVIEW_RESEND_KEY", senderSettings.AUTH_PREVIEW_RESEND_KEY],
+        ["AUTH_PREVIEW_FROM", senderSettings.AUTH_PREVIEW_FROM],
         ["PreviewTestAccountPassword", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD],
         ["StagingTestAccountPassword", repoSettings.STAGING_TEST_ACCOUNT_PASSWORD],
         ["TurboCacheReadToken", cacheSettings.TURBO_CACHE_READ_TOKEN],
@@ -955,7 +964,7 @@ layer(
   )
 })
 
-layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
+layer(declarationLayer({ stage: "prod", env: { ...senderSettings, DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(
   "production without the integration switches",
   (it) => {
     it.effect(
@@ -969,6 +978,8 @@ layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_K
         const stack = yield* Alchemy.Stack
         expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
         for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
+        for (const name of [...R.keys(senderSettings), "AUTH_PREVIEW_RECIPIENTS"])
+          expect(websiteEnv(stack)).not.toHaveProperty(name)
       })
     )
   }
@@ -1200,6 +1211,8 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      ...senderSettings,
+      AUTH_PREVIEW_FROM: " ",
       GITHUB_HEAD_REF: "feat/demo-invitations"
     }
   })
@@ -1222,6 +1235,8 @@ layer(
       )
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
       expect(websiteEnv(stack)).not.toHaveProperty("DEMO_MAIL")
+      for (const name of [...R.keys(senderSettings), "AUTH_PREVIEW_RECIPIENTS"])
+        expect(websiteEnv(stack)).not.toHaveProperty(name)
       expect(resourceProps(stack, "Website")).toMatchObject({
         assets: { runWorkerFirst: expect.arrayContaining(["/purchasing", "/purchasing/*"]) }
       })
@@ -1235,6 +1250,8 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      ...senderSettings,
+      AUTH_PREVIEW_RECIPIENTS: "outsider@example.test",
       GITHUB_HEAD_REF: "feat/purchasing-demo",
       OPENROUTER_API_KEY: modelKeyValue,
       TYPESAFE_AI_API_KEY: scoreKeyValue,
@@ -1251,6 +1268,13 @@ layer(
     > {
       const result = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
+      const site = websiteEnv(stack)
+      const previewKey = yield* readSecret(site.AUTH_PREVIEW_RESEND_KEY)
+      expect(previewKey).toBe(senderSettings.AUTH_PREVIEW_RESEND_KEY)
+      const previewFrom = yield* readSecret(site.AUTH_PREVIEW_FROM)
+      expect(previewFrom).toBe(senderSettings.AUTH_PREVIEW_FROM)
+      const recipients = yield* readSecret(site.AUTH_PREVIEW_RECIPIENTS)
+      expect(recipients).toBe("ben@example.test,qa@example.test")
       const path = yield* Path.Path
       const seeds = path.resolve(import.meta.dirname, "../../../apps/inventory/seeds")
       expect(resourceProps(stack, "Database")).toMatchObject({

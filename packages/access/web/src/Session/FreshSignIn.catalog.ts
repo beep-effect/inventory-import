@@ -16,6 +16,8 @@ const problems = {
   IdentityChanged: {},
   PromptClosed: {},
   PasswordWrong: {},
+  EmailWrong: {},
+  EmailExpired: {},
   CodeWrong: {},
   RecoveryWrong: {},
   ChallengeExpired: {},
@@ -55,6 +57,10 @@ export const FreshSignInCopy = S.TaggedUnion({
   Line: {},
   Password: {},
   PasskeyLine: {},
+  SendEmail: {},
+  ResendEmail: {},
+  EmailLabel: {},
+  Sending: {},
   UsePassword: {},
   UsePasskey: {},
   Confirm: {},
@@ -89,6 +95,10 @@ export const freshSignInBook = {
     Line: "For your security, sign in again before this change. Nothing on this page is lost.",
     Password: "Password",
     PasskeyLine: "Your browser will ask for your passkey.",
+    SendEmail: "Email me a sign-in code",
+    ResendEmail: "Send another code",
+    EmailLabel: "Six-digit code from your email",
+    Sending: "Sending code…",
     UsePassword: "Use your password",
     UsePasskey: "Use a passkey",
     Confirm: "Confirm",
@@ -103,6 +113,8 @@ export const freshSignInBook = {
     IdentityChanged: "The active account or workspace changed. Cancel and check which account is signed in.",
     PromptClosed: "The passkey prompt was closed. Try again, or use your password.",
     PasswordWrong: "The password is wrong. Check it and try again.",
+    EmailWrong: "That email code is wrong. Check your email and try again.",
+    EmailExpired: "That email code has expired. Request another code.",
     CodeWrong:
       "That code from your authenticator is wrong. Check the app shows this account, then enter its newest code.",
     RecoveryWrong: "That recovery code is wrong or was already used. Each recovery code works once.",
@@ -300,6 +312,48 @@ export const freshSignInBook = {
     ChallengeFailed: modelEntry({
       text: "La verificación caducó o fue rechazada. Complete el nuevo desafío e inténtelo de nuevo.",
       sourceHash: "2fef110cc7c7b0dbd3982205d2afb49e3736f847b4393cda5e463ab997e2446a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    SendEmail: modelEntry({
+      text: "Envíeme un código de inicio de sesión por correo electrónico",
+      sourceHash: "d6687d2b32178d9e1085b921df8df19447bbfb0c78b97b29827f3a0659fc20ec",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    ResendEmail: modelEntry({
+      text: "Enviar otro código",
+      sourceHash: "3b9b97d9a5b160a953fedd3ea9b34753f3ca66f3442fe917daa46a49982143be",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    EmailLabel: modelEntry({
+      text: "Código de seis dígitos de su correo electrónico",
+      sourceHash: "5ab2f0734de10ff0e2ff2b0970273f2c1d928e8b47ec5662e1dbd98d6ef6f449",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Sending: modelEntry({
+      text: "Enviando código…",
+      sourceHash: "e6ddec3d9dee454e4ca8e36900bbcf052d5f23711c013cf87362e617fb2d0fd9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    EmailWrong: modelEntry({
+      text: "El código del correo electrónico es incorrecto. Revise su correo y vuelva a intentarlo.",
+      sourceHash: "da926c1b8584356cdad69ee18d0945be05f4e6f908cb1bac7bdd0bbdd18e8e43",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    EmailExpired: modelEntry({
+      text: "El código del correo electrónico ha caducado. Solicite otro código.",
+      sourceHash: "6e12f3a981f5508e2e031b65a4597149ceb16e900917a9e3dfcaf685001b8295",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
       reviewed: false

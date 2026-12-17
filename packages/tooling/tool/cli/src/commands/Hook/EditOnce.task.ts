@@ -638,9 +638,9 @@ const unknownSource: HookSource = { hookRevision: O.none(), sessionHash: O.none(
 const sessionPayload = S.decodeOption(
   S.fromJsonString(
     S.Struct({
-      session_id: S.String.pipe(S.OptionFromOptionalKey),
-      sessionId: S.String.pipe(S.OptionFromOptionalKey),
-      conversation_id: S.String.pipe(S.OptionFromOptionalKey)
+      session_id: S.Unknown.pipe(S.OptionFromOptionalKey),
+      sessionId: S.Unknown.pipe(S.OptionFromOptionalKey),
+      conversation_id: S.Unknown.pipe(S.OptionFromOptionalKey)
     })
   )
 )
@@ -650,11 +650,34 @@ const sessionOf = (payload: string) =>
     O.flatMap((fields) =>
       pipe(
         A.getSomes([fields.session_id, fields.sessionId, fields.conversation_id]),
+        A.filter(S.is(S.String)),
         A.map(Str.trim),
         A.findFirst(Str.isNonEmpty)
       )
     )
   )
+
+// Only use the named harness's own fallback. A child can inherit unrelated thread variables.
+const nativeSession = (harness: PressureHarness) => {
+  const key = PressureHarness.match(harness, {
+    "claude-code": () => O.some("CLAUDE_CODE_SESSION_ID"),
+    codex: () => O.some("CODEX_THREAD_ID"),
+    cursor: () => O.none<string>(),
+    junie: () => O.none<string>(),
+    grok: () => O.none<string>(),
+    antigravity: () => O.none<string>()
+  })
+  return O.match(key, {
+    onNone: () => Effect.succeedNone,
+    onSome: (name) =>
+      Config.option(Config.String(name))
+        .parse(ConfigProvider.fromEnv())
+        .pipe(
+          Effect.map((value) => value.pipe(O.map(Str.trim), O.filter(Str.isNonEmpty))),
+          Effect.orElseSucceed(() => O.none<string>())
+        )
+  })
+}
 
 // Resolve the source once per batch. The common directory scopes the digest across linked worktrees.
 const sourceOf = Effect.fn("EditOnce.sourceOf")(function* (input: {
@@ -670,9 +693,13 @@ const sourceOf = Effect.fn("EditOnce.sourceOf")(function* (input: {
   if (result.code !== 0) return unknownSource
   const [head, common] = Str.split(result.stdout, "\n")
   const hookRevision = O.fromNullishOr(head).pipe(O.filter((value) => /^[0-9a-f]{40}$/.test(value)))
-  const session = sessionOf(input.payload)
-  if (common === undefined || O.isNone(session) || O.isNone(input.harness))
-    return { hookRevision, sessionHash: O.none() }
+  if (common === undefined || O.isNone(input.harness)) return { hookRevision, sessionHash: O.none() }
+  const harness = input.harness.value
+  const session = yield* O.match(sessionOf(input.payload), {
+    onNone: () => nativeSession(harness),
+    onSome: Effect.succeedSome
+  })
+  if (O.isNone(session)) return { hookRevision, sessionHash: O.none() }
   const key = A.join(["edit-session-v1", common, input.harness.value, session.value], "\0")
   const hash = yield* repo.sha256(new TextEncoder().encode(key))
   return { hookRevision, sessionHash: O.some(hash) }
@@ -838,3 +865,11 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
   })
   if (refused) return yield* HookRefused.make({})
 })
+
+/**
+ * Shared entry point with independent session fields and a harness fallback.
+ * Older callers continue to load {@link editHookMain}.
+ *
+ * @category programs
+ */
+export const editHookWithSession = editHookMain

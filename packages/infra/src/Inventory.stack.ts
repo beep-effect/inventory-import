@@ -46,6 +46,7 @@ import ModelWorker, {
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
+import type { AccessEmails } from "./Stage.schema.ts"
 import {
   AuthAccessPlan,
   AuthIntegrationStageName,
@@ -81,7 +82,16 @@ import {
   trialResend
 } from "./internal/authIntegration.ts"
 import { stripeTrialProviders, stripeTrialRun, trialStripe } from "./internal/authTrialStripe.ts"
-import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
+import {
+  exactTrueOf,
+  inWorkflow,
+  previewMailNames,
+  previewMailOf,
+  refusalsAsConfig,
+  secretOf,
+  signUpListOf,
+  textOf
+} from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 import {
   productionAccountVariable,
@@ -288,6 +298,25 @@ const checkoutWebsite = Effect.fn("Inventory.checkoutWebsite")(function* (settin
   return { origin, port, secureCookies: !settings.dev || O.exists(origin, (url) => url.protocol === "https:") }
 })
 
+const previewBindings = Effect.fnUntraced(function* ({
+  plan,
+  mayOpen
+}: {
+  readonly plan: StagePlan
+  readonly mayOpen: O.Option<AccessEmails>
+}): Effect.fn.Return<
+  Partial<R.ReadonlyRecord<(typeof previewMailNames)[number] | "AUTH_PREVIEW_RECIPIENTS", Redacted.Redacted<string>>>,
+  Config.ConfigError
+> {
+  if (!StagePlan.guards.Preview(plan) || O.isNone(mayOpen)) return {}
+  const sender = yield* previewMailOf
+  if (O.isNone(sender)) return {}
+  return {
+    ...sender.value,
+    AUTH_PREVIEW_RECIPIENTS: Redacted.make(A.join(A.map(mayOpen.value, Redacted.value), ","))
+  }
+})
+
 /** Enable React Grab on PR previews and the sign-in trial while keeping Vite's optimized build. */
 const previewFeedback = (plan: StagePlan) =>
   StagePlan.guards.Preview(plan) || StagePlan.guards.AuthIntegration(plan) ? { mode: "qa-preview" } : {}
@@ -407,6 +436,8 @@ export const inventory = Effect.gen(function* () {
   const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
+  // Only Access's named people may receive a code. The agent service token grants no mailbox.
+  const previewMail = yield* previewBindings({ plan, mayOpen })
   // The Access service token agents open a gated stage with, beside the emails: read only where Access gates the stage.
   const givenAgentToken = yield* secretOf(previewAgentTokenVariable)
   const agentToken = O.filter(givenAgentToken, () => O.isSome(mayOpen))
@@ -494,6 +525,12 @@ export const inventory = Effect.gen(function* () {
     onNone: () => ({}),
     onSome: ({ id, secret }) => ({ MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret })
   })
+  // The read-only token the model Worker reads the repository's evidence, probes and plans with, and the organization
+  // whose knowledge the repository holds. Both or neither: with neither the knowledge model reads nothing.
+  // decision: 2026-12-17-the-model-worker-reads-github-for-evidence-and-plans
+  const knowledgeToken = yield* secretOf("KNOWLEDGE_GITHUB_TOKEN")
+  const knowledgeOrganization = yield* textOf("KNOWLEDGE_GITHUB_ORGANIZATION")
+  const knowledge = O.all({ token: knowledgeToken, organization: knowledgeOrganization })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(keepsStorage),
@@ -518,7 +555,8 @@ export const inventory = Effect.gen(function* () {
             O.orElse(() => O.map(standing.bound, ({ connection }) => connection))
           ),
           localTelemetry: localCollector,
-          operators
+          operators,
+          knowledge
         })
       })
     ),
@@ -607,6 +645,7 @@ export const inventory = Effect.gen(function* () {
           AUTH_TRIAL_ACCESS_ONLY: "true"
         })
       }),
+      ...previewMail,
       ...O.match(email, {
         onNone: () => ({}),
         onSome: ({ mail, sender }) => ({ AUTH_EMAIL: mail, AUTH_EMAIL_FROM: sender })
@@ -645,7 +684,7 @@ export const inventory = Effect.gen(function* () {
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = {
     notFoundHandling: "single-page-application" as const,
-    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*"]
+    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*", "/knowledge/*"]
   }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
@@ -819,7 +858,7 @@ export default Alchemy.Stack(
               : [
                   ...secretNamesOf(plan),
                   ...providerSecretNames,
-                  ...(StagePlan.guards.Preview(plan) ? [seedOperatorEmailVariable] : [])
+                  ...(StagePlan.guards.Preview(plan) ? [seedOperatorEmailVariable, ...previewMailNames] : [])
                 ]
         })
       )

@@ -13,9 +13,9 @@ The [specification](SPEC.md) holds the acceptance checks; the
 | --- | --- | --- |
 | 0 | The exploration's pull request: research, decisions, brief, this goal, and the kit's dialog centring fix, seen on screen. | done |
 | 1 | Pull request 1: driver outcomes, stage flags, the fresh sign-in prompt, and the sign-in card with its machines, second-factor step, code steps and the ten details. | done |
-| 2 | Pull request 2: the settings page with Profile, Security, Sessions and Apps; the QR rule over `uqr`; new recovery codes; the account-switch notice fault diagnosed and fixed first. | doing |
-| 2a | Stage flags move from pull request 1 to pull request 2, where the settings page reads them. | doing |
-| 3 | Pull request 3: emailed codes on D1 previews with production's switch off, and one mail per purpose. | todo |
+| 2 | Pull request 2: the settings page with Profile, Security, Sessions and Apps; the QR rule over `uqr`; new recovery codes; the account-switch notice fault diagnosed and fixed first. | done |
+| 2a | Stage flags move from pull request 1 to pull request 2, where the settings page reads them. | done |
+| 3 | Pull request 3: emailed codes on D1 previews with production's switch off, and one mail per purpose. | doing |
 | 4 | Pull request 4: the organization page with rename and SSO, People's views, the device and consent frame, and the operator banner. | todo |
 | 4a | Finish acceptance item 1 in pull request 4 by moving every remaining browser call through the driver. | todo |
 | 5 | Close: check every acceptance item against `main`, record what was seen in `history/`, and set the goal done. | todo |

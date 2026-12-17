@@ -26,6 +26,7 @@ import { Repo } from "../src/Repo.service.ts"
 import {
   LedgerReads,
   ReadsStanding,
+  editLedger,
   ledgerAgainst,
   ledgerReadsFile,
   ledgerShard,
@@ -126,6 +127,28 @@ const risingNew = (extra: number) =>
   `${b}  is in ${part} but not on main, at 1, and the rule two of demo, which its ledger rises once for, finds ${extra} of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
 /** Rule `two` finding the places `risen` adds: one more in a.ts, and b.ts's one. */
 const twoFinds = handing({ [a]: 1, [b]: 1 })
+
+it.effect("reads the deepest package on main for each edited folder in a batch", () =>
+  inTree(
+    {
+      ...files,
+      [part]: json({ [a]: 1 }),
+      "packages/x/nested/package.json": json({ name: "@x/nested" }),
+      [`packages/x/nested/${shard}`]: json({ "packages/x/nested/new.ts": 2 }),
+      [shard]: json({ "scripts/root.ts": 3 })
+    },
+    Effect.gen(function* () {
+      yield* onMain()
+      const read = editLedger()
+      const parent = yield* read({ file: a, shard })
+      const nested = yield* read({ file: "packages/x/nested/new.ts", shard })
+      const root = yield* read({ file: "scripts/root.ts", shard })
+      expect(parent).toEqual({ [a]: 1 })
+      expect(nested).toEqual({ "packages/x/nested/new.ts": 2 })
+      expect(root).toEqual({ "scripts/root.ts": 3 })
+    })
+  )
+)
 
 describe("a ledger may rise once, for a rule its law newly reads", () => {
   it("a marker is one rule at least, each named, and no other key", () => {

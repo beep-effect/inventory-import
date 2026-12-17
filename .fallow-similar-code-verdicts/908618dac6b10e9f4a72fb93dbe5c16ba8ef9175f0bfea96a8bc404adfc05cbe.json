@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:908618dac6b10e9f4a72fb93dbe5c16ba8ef9175f0bfea96a8bc404adfc05cbe",
+  "review_key": "similar-code:review:v1:cce553cb872b409b2e1b56fd91fa9e618273a038f4519496a129bdc09c9d4cd5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AuthenticatorProof confirms enrollment with password or email and calls the enrollment callbacks. ProofForm dispatches the pending fresh sign-in transaction including passkey and second factor. Combining their submit paths would mix enrollment with session renewal."
+}

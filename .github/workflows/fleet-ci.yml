@@ -922,6 +922,9 @@ jobs:
       # The guard after it reads that text and refuses a plan that deletes or replaces the database, and one it
       # cannot read (docs/operations.md).
       - name: Show the plan
+        env:
+          AUTH_PREVIEW_RESEND_KEY: ${{ secrets.AUTH_PREVIEW_RESEND_KEY }}
+          AUTH_PREVIEW_FROM: ${{ secrets.AUTH_PREVIEW_FROM }}
         run: |
           bunx alchemy deploy --stage "$STAGE" --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
@@ -929,6 +932,9 @@ jobs:
       - name: Stop a plan that loses the database
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
       - name: Deploy the preview
+        env:
+          AUTH_PREVIEW_RESEND_KEY: ${{ secrets.AUTH_PREVIEW_RESEND_KEY }}
+          AUTH_PREVIEW_FROM: ${{ secrets.AUTH_PREVIEW_FROM }}
         run: bunx alchemy deploy --stage "$STAGE" --yes
       # The preview's people become facts of the model: the operator founds both organizations and each first admin
       # adds the people already stored, under their stored ids. A second run adds nothing, and a person a tester

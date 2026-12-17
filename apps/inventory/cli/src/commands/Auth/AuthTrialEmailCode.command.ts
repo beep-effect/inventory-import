@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
@@ -53,8 +54,13 @@ import {
   trialOrigin
 } from "./TrialSite.task.ts"
 
-const codeSubject = "Your Inventory sign-in code"
-const codeInText = /sign-in code is (\d{6})\./
+const codeSubject = {
+  "sign-in": "Your Inventory sign-in code",
+  "forget-password": "Your Inventory password reset code",
+  "email-verification": "Your Inventory address verification code",
+  "change-email": "Your Inventory email change code"
+}
+const codeInText = /code is (\d{6})\./
 /** One more than the stage's five-minute code lifetime. */
 const pastLifetime = Duration.sum(Duration.minutes(5), Duration.seconds(15))
 /** Twelve characters, the stage's minimum, so the length check passes and Have I Been Pwned decides: a breached one. */
@@ -198,21 +204,25 @@ const assertNoCodeDelivered = Effect.fn("TrialEmailCode.assertNoCodeDelivered")(
   input: InboxWindow & { readonly mailbox: string; readonly what: string }
 ): Effect.fn.Return<void, CommandFailed, Resend.ResendOpContext> {
   const { data } = yield* recentMail
-  const leaked = matchingMail({
-    data,
-    mailbox: input.mailbox,
-    subject: codeSubject,
-    since: input.since,
-    before: input.before
-  })
-  if (O.isSome(leaked)) return yield* failed(`${input.what} delivered a code mail to the unverified address.`)
+  const leaked = A.some(R.values(codeSubject), (subject) =>
+    O.isSome(
+      matchingMail({
+        data,
+        mailbox: input.mailbox,
+        subject,
+        since: input.since,
+        before: input.before
+      })
+    )
+  )
+  if (leaked) return yield* failed(`${input.what} delivered a code mail to the unverified address.`)
 })
 
 /** Extract the six-digit code from the newest code mail delivered to `mailbox` after `since`. */
 const deliveredCode = Effect.fn("TrialEmailCode.deliveredCode")(function* (
-  input: InboxWindow & { readonly mailbox: string }
+  input: InboxWindow & { readonly mailbox: string; readonly purpose: keyof typeof codeSubject }
 ): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, Resend.ResendOpContext> {
-  const text = yield* deliveredMail({ ...input, subject: codeSubject })
+  const text = yield* deliveredMail({ ...input, subject: codeSubject[input.purpose] })
   const code = Str.match(codeInText)(text).pipe(O.flatMap((match) => O.fromUndefinedOr(match[1])))
   if (O.isNone(code)) return yield* failed("The delivered mail carries no six-digit code.")
   return Redacted.make(code.value)
@@ -232,7 +242,7 @@ const requested = Effect.fn("TrialEmailCode.requested")(function* (
     body: { email: input.mailbox, type: input.type },
     what: `A ${input.type} code request`
   })
-  return yield* deliveredCode({ ...window, mailbox: input.mailbox })
+  return yield* deliveredCode({ ...window, mailbox: input.mailbox, purpose: input.type })
 })
 
 /** POST to `path`, assert HTTP `status`, and verify `refusal` when provided. */
@@ -455,7 +465,7 @@ const verifyEmailChangeFlow = Effect.fn("TrialEmailCode.verifyEmailChangeFlow")(
     body: { newEmail: changedAddress, otp: Redacted.value(currentCode) },
     what: "Requesting an email change to the labeled target"
   })
-  const changeCode = yield* deliveredCode({ ...changeWindow, mailbox: changedAddress })
+  const changeCode = yield* deliveredCode({ ...changeWindow, mailbox: changedAddress, purpose: "change-email" })
   yield* postChecked({
     origin,
     path: "/api/auth/email-otp/change-email",
@@ -535,7 +545,7 @@ const verifyPasswordResetFlow = Effect.fn("TrialEmailCode.verifyPasswordResetFlo
     body: { email: mailbox },
     what: "A password-reset code request for Dana"
   })
-  const resetCode = yield* deliveredCode({ ...resetWindow, mailbox })
+  const resetCode = yield* deliveredCode({ ...resetWindow, mailbox, purpose: "forget-password" })
   yield* postChecked({
     origin,
     path: "/api/auth/email-otp/reset-password",
