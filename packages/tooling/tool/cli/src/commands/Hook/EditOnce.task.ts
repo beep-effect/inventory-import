@@ -642,7 +642,8 @@ const sessionPayload = S.decodeOption(
 const sessionOf = (payload: string) =>
   sessionPayload(payload).pipe(
     O.flatMap((fields) =>
-      A.getSomes([fields.session_id, fields.sessionId, fields.conversation_id]).pipe(
+      pipe(
+        A.getSomes([fields.session_id, fields.sessionId, fields.conversation_id]),
         A.map(Str.trim),
         A.findFirst(Str.isNonEmpty)
       )
