@@ -2,7 +2,7 @@
 type: Goal
 title: "commit-record"
 description: Every commit says where it changed in its scope and what kind of change it made in a Change-Class trailer derived from its paths; one beep command checks and pre-fills both, the merge commit carries the pull request's record, and the history answers queries by place, class and goal.
-status: active
+status: done
 from: explorations/change-taxonomy
 ---
 
@@ -56,7 +56,7 @@ signed ([decision](../../explorations/change-taxonomy/decisions/2026-12-05-the-c
       `<goal>/...` an `Advances:` naming that goal.
 - [x] The check runs on every pull request, report-only, and its week of reports is written in PLAN before it
       enforces.
-- [ ] A merged pull request's merge commit carries its range's trailers, read with
+- [x] A merged pull request's merge commit carries its range's trailers, read with
       `git log -1 --format='%(trailers)'`; or, if the merge queue drops them, Benjamin's choice of record is a
       decision and that record is read instead.
 - [x] `bun run beep commits query --class schema --since <date>` lists the matching commits as JSON lines, old and
