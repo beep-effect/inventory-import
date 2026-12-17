@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b50d313abf220e52d02a308caeb627977e426d7383d6410e2d6237a5ca2e81a",
+  "review_key": "similar-code:review:v1:39df8e6a9d85f8f088a07afc84580781c494b75f9fe22019fe850f622ac2788b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two routes share authStartup, authRules and composeAuth. signIn builds a D1 layer that applies the site's signup policy and can enable profile verification for one origin. trialSignIn disables account creation and builds separate PostgreSQL browser and SCIM directory configurations. Combining the routes would risk applying the site's signup or delivery policy to the directory."
+}
