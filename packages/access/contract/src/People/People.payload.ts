@@ -110,7 +110,8 @@ export const AddPersonOutcome = S.Result(
 export type AddPersonOutcome = typeof AddPersonOutcome.Type
 export declare namespace AddPersonOutcome {
   /**
-   * A `Result` carrying the encoded {@link Person} on success or the encoded {@link AddPersonProblem} on failure.
+   * The HTTP response carries a `Result`. On success, {@link Person} decodes the membership details.
+   * On failure, {@link AddPersonProblem} decodes the reason and the suggested action for the admin.
    *
    * @see {@link AddPersonOutcome} for the schema that distinguishes a person from a form problem
    * @category models
