@@ -1,81 +1,52 @@
 /**
- * The authorization step. It names the registered client and the one scope, and offers Allow and Deny. Deny is how a
- * person withholds a token.
- *
+ * Review a signed OAuth request before granting permission to read inventory.
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/oauth-provider/oauth-consent.tsx
+
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import type * as React from "react"
-
 import { Button } from "@inventory/ui/components/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@inventory/ui/components/card"
-import { Skeleton } from "@inventory/ui/components/skeleton"
 
-import { FailureLine } from "../Access/FailureLine.component.tsx"
-import { consentClientName, decideConsent } from "./Consent.atoms.ts"
+import { consentGrant, consentReview, consentTitle } from "./Consent.atoms.ts"
+import { grantLabels } from "./Grant.atoms.ts"
+import * as GrantState from "./Grant.state.ts"
+import { GrantDecision } from "./GrantDecision.component.tsx"
+import { GrantFrame } from "./GrantFrame.component.tsx"
 
-const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode =>
-  AsyncResult.match(name, {
-    onInitial: () => <Skeleton className="h-6 w-40" aria-label="Loading the client" />,
-    onFailure: (failure) => (
-      <FailureLine error={AsyncResult.error(failure)} fallback="This client could not be read." />
-    ),
-    onSuccess: (success) =>
-      success.waiting ? (
-        <Skeleton className="h-6 w-40" aria-label="Loading the client" />
-      ) : (
-        <p>
-          <span className="font-semibold">
-            {O.match(success.value, {
-              onNone: () => "This application",
-              onSome: (registered) => <>{registered}</>
-            })}
-          </span>{" "}
-          is asking to read the items of this organization.
-        </p>
-      )
-  })
-
-/**
- * Allow or deny the read-only items grant for the client on this address.
- *
+/** Allow or deny the application named on this address.
  * @category constructors
  */
 export function Consent() {
-  const name = useAtomValue(consentClientName)
-  const decision = useAtomValue(decideConsent)
-  const decide = useAtomSet(decideConsent)
-  const saving = AsyncResult.isSuccess(decision) && decision.waiting
+  const title = useAtomValue(consentTitle)
+  const say = useAtomValue(grantLabels)
+  const review = useAtomValue(consentReview)
+  const retry = useAtomRefresh(consentReview)
+  const state = useAtomValue(consentGrant.state)
+  const choose = useAtomSet(consentGrant.choose)
   return (
-    <Card className="mx-auto w-full max-w-md">
-      <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl font-semibold tracking-tight">Allow access</h1>
-        </CardTitle>
-        <CardDescription>This grants one scope. You can revoke it later.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-3">
-          {clientLine(name)}
-          {AsyncResult.isFailure(decision) ? (
-            <FailureLine error={AsyncResult.error(decision)} fallback="The choice could not be saved." />
-          ) : null}
-        </div>
-      </CardContent>
-      <CardFooter>
-        <div className="flex w-full justify-end gap-2">
-          <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
-            Deny
-          </Button>
-          <Button type="button" disabled={saving} onClick={() => decide(true)}>
-            Allow
-          </Button>
-        </div>
-      </CardFooter>
-    </Card>
+    <GrantFrame title={title} busy={GrantState.State.isAnyOf(["Saving", "Finished"])(state)}>
+      {AsyncResult.matchWithWaiting(review, {
+        onWaiting: () => <p role="status">{say("Loading")}</p>,
+        onDefect: () => <p role="alert">{say("LoadFailed")}</p>,
+        onError: () => (
+          <>
+            <p role="alert">{say("LoadFailed")}</p>
+            <Button size="touch" type="button" onClick={retry}>
+              {say("Retry")}
+            </Button>
+          </>
+        ),
+        onSuccess: ({ value }) =>
+          O.isSome(value) ? (
+            <GrantDecision client={value.value.client} state={state} device={false} onChoose={choose} />
+          ) : (
+            <p role="alert">{say("Missing")}</p>
+          )
+      })}
+    </GrantFrame>
   )
 }

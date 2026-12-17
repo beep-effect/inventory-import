@@ -7,6 +7,8 @@
  * @packageDocumentation
  */
 
+// better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/organization/organization.tsx
+
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -16,33 +18,48 @@ import { PageHeader, PageHeaderActions, PageHeaderContent, PageHeaderTitle } fro
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
-import { GroupsPanel } from "./Groups.component.tsx"
-import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
+import { peopleDetails, peopleLabels } from "./Groups.atoms.ts"
+import { GroupsRoles, GroupsTeams } from "./Groups.component.tsx"
 import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
+import { peopleDetailBook } from "./People.catalog.ts"
 import { readFailure } from "./People.rules.ts"
 import { PeopleCount } from "./PeopleCount.component.tsx"
 import { PeopleList } from "./PeopleList.component.tsx"
+import { PeopleViews } from "./PeopleViews.component.tsx"
+import { PeopleView } from "./values/PeopleView.value.ts"
 
-/** The line under the title once the list is read: the organization and how many people it has. */
-const headerLine = (input: {
-  readonly who: O.Option<{ readonly organizationName: string }>
-  readonly data: O.Option<ReadonlyArray<unknown>>
-}) =>
-  O.all({ actor: input.who, data: input.data }).pipe(
-    O.map(({ actor, data }) => `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`)
-  )
+const memberView = ({ admin, view }: { readonly admin: boolean; readonly view: PeopleView | undefined }) =>
+  admin && PeopleView.is(view) ? view : PeopleView.Enum.people
+
+const showAddPerson = ({
+  admin,
+  current,
+  writable
+}: {
+  readonly admin: boolean
+  readonly current: PeopleView
+  readonly writable: boolean
+}) => admin && writable && PeopleView.is.people(current)
+
+interface PeoplePageProps {
+  readonly view?: PeopleView
+  readonly onViewChange?: (view: PeopleView) => void
+}
 
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
  * @category constructors
  */
-export function PeoplePage() {
+export function PeoplePage({ view, onViewChange }: PeoplePageProps) {
+  const say = useAtomValue(peopleLabels)
+  const detail = useAtomValue(peopleDetails)
   useAtomMount(peoplePage)
   const who = useAtomValue(signedIn)
   const admin = O.exists(who, (member) => hasRole(member.role, "admin"))
   const list = useAtomValue(people)
   const writer = useAtomValue(peopleWritePath)
-  const canAdd = admin && O.isSome(writer)
+  const current = memberView({ admin, view })
+  const canAdd = showAddPerson({ admin, current, writable: O.isSome(writer) })
   // The two writes the list's cells make are mounted while the page is, so one under way is not let go.
   useAtomMount(setRole)
   useAtomMount(remove)
@@ -53,8 +70,16 @@ export function PeoplePage() {
     <div className="flex h-full flex-col">
       <PageHeader>
         <PageHeaderContent>
-          <PageHeaderTitle>People</PageHeaderTitle>
-          <PeopleCount line={headerLine({ who, data })} error={error} />
+          <PageHeaderTitle>{say("People")}</PageHeaderTitle>
+          <PeopleCount
+            line={O.all({ who, data }).pipe(
+              O.map(
+                ({ who: member, data: rows }) =>
+                  `${member.organizationName} · ${detail(peopleDetailBook.cases.cases.Count.make({ count: rows.length }))}`
+              )
+            )}
+            error={error}
+          />
         </PageHeaderContent>
         {canAdd ? (
           <PageHeaderActions>
@@ -62,15 +87,12 @@ export function PeoplePage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      {admin ? (
-        <>
-          <HeldDirectoryChangesPanel />
-          <PeopleList admin />
-          <GroupsPanel />
-        </>
-      ) : (
-        <PeopleList admin={false} />
-      )}
+      <PeopleViews admin={admin} current={current} onViewChange={onViewChange} />
+      {PeopleView.match(current, {
+        people: () => <PeopleList admin={admin} />,
+        teams: () => <GroupsTeams />,
+        roles: () => <GroupsRoles />
+      })}
     </div>
   )
 }

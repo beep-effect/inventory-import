@@ -23,7 +23,7 @@ const pathsFor = (role: O.Option<Role>) =>
 
 describe("offeredPages", () => {
   it("offers a viewer and an editor every page but the admin's Model calls today", () => {
-    const everyMember = ["/", "/items", "/activity", "/people"]
+    const everyMember = ["/", "/items", "/activity", "/people", "/organization"]
     expect([pathsFor(O.some("viewer")), pathsFor(O.some("editor"))]).toEqual([everyMember, everyMember])
   })
 

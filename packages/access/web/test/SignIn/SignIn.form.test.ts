@@ -110,6 +110,8 @@ const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
   providerPreload: vi.fn<() => Effect.Effect<void>>()
 }))
 vi.mock("@beep/better-auth/Client", () => ({
+  makeSessionBrowser: () => ({}),
+  makeDemoBrowser: () => ({}),
   betterAuthClient: {
     preload: Effect.suspend(() => providerPreload()),
     currentUsername: Effect.succeedNone,

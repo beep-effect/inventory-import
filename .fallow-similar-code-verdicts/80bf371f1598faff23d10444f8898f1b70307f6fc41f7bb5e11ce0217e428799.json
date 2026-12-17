@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:80bf371f1598faff23d10444f8898f1b70307f6fc41f7bb5e11ce0217e428799",
-  "review_key": "similar-code:review:v1:55efa23501c07bf421c2514aa2113bc7f069f3ec030bb0fa2d360c0a850aa2e4",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "Both paths already share confirm. didSignIn emits Accepted after proof so the waiting action can retry. restoreOriginal can continue a cleared cookie or report a different active account. Its Restored result closes or resets the prompt without authorizing a retry."
-}

@@ -11,6 +11,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 const SettingsLabel = LiteralKit([
+  "People",
+  "Organization",
+  "Organizations",
+  "ChooseOrganization",
+  "CurrentOrganization",
+  "Viewer",
+  "Editor",
+  "Admin",
   "Settings",
   "Profile",
   "Security",
@@ -55,6 +63,14 @@ const SettingsLabel = LiteralKit([
 export const settingsBook = {
   cases: SettingsLabel,
   en: {
+    People: "People",
+    Organization: "Organization",
+    Organizations: "Organizations",
+    ChooseOrganization: "Choose an organization",
+    CurrentOrganization: "Current organization",
+    Viewer: "Viewer",
+    Editor: "Editor",
+    Admin: "Admin",
     Settings: "Settings",
     Profile: "Profile",
     Security: "Security",
@@ -326,6 +342,62 @@ export const settingsBook = {
     TestAccounts: modelEntry({
       text: "Inicie sesión con una cuenta de prueba",
       sourceHash: "a5f32570ae1f72c8c18c53a02156ef8c06ad889605fa90b086035677e696bffa",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    People: modelEntry({
+      text: "Personas",
+      sourceHash: "7db20897053bb2780b9b706e5505227b005de80c236e4a4836aab37a3a7bb298",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Organization: modelEntry({
+      text: "Organización",
+      sourceHash: "d764d42592fc968709b4c6c25c6e6b77919295dfce2c57ead02bedac5ddb3218",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Organizations: modelEntry({
+      text: "Organizaciones",
+      sourceHash: "2730183d6b776b400ed491c90b67ecb616fb9b699c2f06c8c41fa74f04bcd7d0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    ChooseOrganization: modelEntry({
+      text: "Elija una organización",
+      sourceHash: "9d563bd7228ade03e26bca2b26138f8eab8d1b9c24c4540d924f083b5c861b9a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    CurrentOrganization: modelEntry({
+      text: "Organización actual",
+      sourceHash: "432a5809478f04aa449283443bc766bb2950074cd2d8056210a54c04840d1908",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Viewer: modelEntry({
+      text: "Visor",
+      sourceHash: "678bfa6af48b17cde7e32964ff2a268394373b68af81109ce7c42fc1dff25a02",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Editor: modelEntry({
+      text: "Editor",
+      sourceHash: "936a161c39314b0540fe7415d2ad16cadb631568c4ebc57d6cff60f14edc099d",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Admin: modelEntry({
+      text: "Administrador",
+      sourceHash: "c1c224b03cd9bc7b6a86d77f5dace40191766c485cd55dc48caf9ac873335d6f",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
       reviewed: false

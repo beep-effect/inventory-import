@@ -56,6 +56,7 @@ const pageCode: {
     "/": () => importCode(step),
     "/items": () => [() => import("@inventory/catalog-web/Items/ItemsPage.screen")],
     "/activity": () => [() => import("@/Activity/ActivityPage.screen")],
+    "/organization": () => [() => import("@inventory/access-web/Organization/Organization.screen")],
     "/people": () => [() => import("@inventory/access-web/People/PeoplePage.screen")],
     "/model-calls": () => [() => import("@/Usage/ModelCallsPage.screen")],
     // The website advertises the exercise before the signed-in page requests its code.

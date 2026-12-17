@@ -19,6 +19,7 @@ import { afterEach, expect, onTestFinished, vi } from "vitest"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { changePasswordOf } from "@inventory/access-web/Session/ChangePassword.atoms"
 import { ChangePassword } from "@inventory/access-web/Session/ChangePassword.component"
 import * as ChangePasswordState from "@inventory/access-web/Session/ChangePassword.state"
@@ -29,12 +30,15 @@ import { input } from "../support/input.ts"
 import { account, session } from "../support/sessionView.ts"
 
 const activeEmail = vi.fn(() => "member@example.test")
-vi.mock("../../src/Session/AuthAnswer.browser.ts", () => ({
-  authAnswer: () =>
-    Effect.sync(() => ({
+vi.mock("../../src/Session/SessionBrowser.browser.ts", () => ({
+  sessionBrowser: {
+    current: Effect.succeed("owner"),
+    remember: () => Effect.void,
+    list: Effect.sync(() => ({
       current: "owner",
-      accounts: [{ id: "owner", name: "Member", email: activeEmail() }]
+      accounts: [{ id: "owner", name: "Member", email: O.getOrThrow(AccountEmail.decodeOption(activeEmail())) }]
     }))
+  }
 }))
 
 const submitted = vi.fn()

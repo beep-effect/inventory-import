@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab6d6a3c3a75ecf7d97d95e63426a5e1dbdac7e1b20b95da5667eb778f4a0d2a",
+  "review_key": "similar-code:review:v1:906fe867f072ede119de12232a8a5af7f2460486030752d26514e3809d5c5c8b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rechecker already calls actorOfCaller: it states the system's Recheck agent as a KnowledgeCaller (member system, editor cap, its run) and hands it on. The similarity is the caller's fields being named, not a second actor builder."
+}
