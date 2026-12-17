@@ -85,3 +85,17 @@ export const deciderSettings = Config.all({
   enabled: aiEnabled,
   apiKey: Config.schema(ModelKey, "TYPESAFE_AI_API_KEY").pipe(Config.withDefault(O.none<Redacted.Redacted<string>>()))
 })
+
+/**
+ * The bot token for team notices, stored as a redacted secret when set.
+ *
+ * **Details**
+ *
+ * An absent or whitespace-only token disables Discord delivery.
+ *
+ * @see {@link deciderSettings} for the same handling of a blank secret
+ * @category constants
+ */
+export const discordBotToken = Config.schema(ModelKey, "DISCORD_BOT_TOKEN").pipe(
+  Config.withDefault(O.none<Redacted.Redacted<string>>())
+)

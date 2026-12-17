@@ -40,3 +40,26 @@ export const plural: {
    */
   (n: number, one: string, many: string): string
 } = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
+
+/**
+ * The sentences sent to an organization's team channel.
+ *
+ * **Details**
+ *
+ * Confirmation uses the number created plus the number updated. Take-back uses the number of items in the import
+ * being taken back, including any the take-back kept because they had changed.
+ *
+ * @see {@link plural} for how item counts are written
+ * @category constants
+ */
+export const teamChannelWords = {
+  confirmed: (input: {
+    readonly name: string
+    readonly created: number
+    readonly updated: number
+    readonly notImported: number
+  }): string =>
+    `${input.name} imported ${plural(input.created + input.updated, "item", "items")}: ${input.updated} changed, ${input.notImported} left out.`,
+  takenBack: (input: { readonly name: string; readonly items: number }): string =>
+    `${input.name} took back an import of ${plural(input.items, "item", "items")}.`
+}

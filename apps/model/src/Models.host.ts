@@ -34,6 +34,7 @@ import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBat
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import type { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import type { TeamChannel } from "@inventory/catalog-domain/Import/TeamChannel.external"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -130,6 +131,7 @@ type CatalogHostServices =
   | Context.Service.Identifier<typeof SuggesterStatus>
   | Context.Service.Identifier<typeof Decider>
   | Context.Service.Identifier<typeof DeciderStatus>
+  | Context.Service.Identifier<typeof TeamChannel>
   | ImportListStore
 
 /**

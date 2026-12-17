@@ -23,6 +23,7 @@ import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/Im
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
+import { TeamChannelSettingEmpty } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DeciderFromSettings } from "@inventory/catalog-host/Decider"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
@@ -36,6 +37,7 @@ import { ModelLineStoreD1 } from "@inventory/catalog-host/ModelLineStoreD1"
 import { SuggesterFromSettings } from "@inventory/catalog-host/Suggester"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
+import { TeamChannelFromSettings } from "@inventory/catalog-host/TeamChannel"
 
 /**
  * How the Worker hosts the catalog's model, apart from its handlers.
@@ -90,6 +92,22 @@ export const CatalogSuggester = SuggesterFromSettings.pipe(Layer.provide(FetchHt
 export const CatalogDecider = DeciderFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie)
 
 /**
+ * The team channel from the Worker's bot-token setting, with no channels configured yet.
+ *
+ * **Details**
+ *
+ * The host uses fetch for Discord delivery. The organization lookup answers none until channel settings are stored.
+ *
+ * @see {@link TeamChannelFromSettings} for how delivery is enabled
+ * @category layers
+ */
+export const CatalogTeamChannel = TeamChannelFromSettings.pipe(
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(TeamChannelSettingEmpty),
+  Layer.orDie
+)
+
+/**
  * The catalog's stores on D1: `DraftStoreD1` (with the import and
  * suggestion readers it is built on) and `ItemRowStoreD1`, the confirm plans through `ConfirmPlanStoreD1`, what a
  * take-back's walk reaches through `HeldItemsD1` (read from the rows `ItemRowStoreD1` writes), and what each confirm and
@@ -114,7 +132,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
   ImportListStoreD1,
   ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
   CatalogSuggester,
-  CatalogDecider
+  CatalogDecider,
+  CatalogTeamChannel
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**

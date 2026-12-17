@@ -410,6 +410,7 @@
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/text": "workspace:*",
+        "@distilled.cloud/discord": "1.0.0-rc.23",
         "@effect/ai-typesafe": "4.2.1",
         "@effect/sql-d1": "catalog:",
         "@inventory/access-host": "workspace:*",
@@ -3439,6 +3440,8 @@
     "@distilled.cloud/cloudflare": ["@distilled.cloud/cloudflare@vendor/alchemy/distilled.cloud-cloudflare-6f7c0aa.tgz", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23-6f7c0aa", "@distilled.cloud/s3": "1.0.0-rc.23-6f7c0aa" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-WFe+AWRcNASdTx0YUxbgvxhvIXnlJcE7LYSsabcnVeBzGhsXRLHrHSx2/OFTnLUdHHgYfrInJYL9DJb8EWwifg=="],
 
     "@distilled.cloud/core": ["@distilled.cloud/core@vendor/alchemy/distilled.cloud-core-6f7c0aa.tgz", { "peerDependencies": { "effect": "~4.2.0" } }, "sha512-C71lj/mxR3x1Jxytqn9k7oH2jbIXG9lqCFtVsp/0Leb+2UuqK+YQ+lOyTT83pghfdWqpdSAsiS4vqNd0qeCZvg=="],
+
+    "@distilled.cloud/discord": ["@distilled.cloud/discord@1.0.0-rc.23", "", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.23" }, "peerDependencies": { "effect": "~4.1.7" } }, "sha512-Nc8pDclRHVkDRfG20fJva6PIr9hg6N0KAh0QMaROBBmalWikVPop/f96+taW3lgGijQrbMVlis5qp5mUAetqCw=="],
 
     "@distilled.cloud/gcp": ["@distilled.cloud/gcp@1.0.0-rc.24", "", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.24", "@distilled.cloud/upload": "1.0.0-rc.24" }, "peerDependencies": { "effect": "~4.2.0" } }, "sha512-Alxw8PMU4Mokj18kmYO3V12GtxCT4xyvor74E57luQozU37cbXJyJGnd4GwiuEGg/miKb83SKjE5FNU1XOYKmw=="],
 

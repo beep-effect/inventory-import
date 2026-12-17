@@ -47,6 +47,8 @@ interface Env {
   readonly AI_ENABLED?: string
   readonly OPENROUTER_API_KEY?: string
   readonly TYPESAFE_AI_API_KEY?: string
+  /** Optional Discord bot token for team import notices. Blank disables delivery. */
+  readonly DISCORD_BOT_TOKEN?: string
   readonly LOG_LEVEL?: string
   readonly LOG_FORMAT?: string
   readonly EFFECT_DEVTOOLS_URL?: string
