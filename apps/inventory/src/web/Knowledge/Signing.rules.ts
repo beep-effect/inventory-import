@@ -112,30 +112,27 @@ const notRecorded = (sentence: string): RefusalWords => ({ title: signingWords.n
 /** Says to sign in again: the session the ruling was sent with is not one a ruling can come from. */
 const signInAgain = (): RefusalWords => notRecorded("Sign in again, then sign the ruling. Nothing was recorded.")
 
-/** A check of the route's, in words. */
-const checkWords = (reason: KnowledgeRefusalReason): RefusalWords =>
-  KnowledgeRefusalReason.match(reason, {
-    AssertionRefused: () => signingWords.notSigned,
-    NotThePerson: () =>
-      notRecorded(
-        "A ruling is signed by the person signed in, not in a session opened as somebody else. Nothing was recorded."
-      ),
-    ProbeUnread: () => notRecorded("A check could not be run just now. Nothing was recorded. Try again in a moment."),
-    UnreadableBody: () => notRecorded("The ruling could not be read. Nothing was recorded. Reload the page."),
-    NoCredential: signInAgain,
-    UnreadableGrant: signInAgain,
-    ScopeMissing: signInAgain,
-    ConsentRevoked: signInAgain,
-    MemberRemoved: signInAgain
-  })
-
-/** A route's refusal of a ruling or of the read, in words. */
+/** A route's refusal of a ruling or of the read, in words: a check of the route's by which check it was. */
 const routeWords = (refused: KnowledgeRouteRefused): RefusalWords =>
   RouteRefusalName.match(refused.refused, {
     KnowledgeRefused: () =>
       O.match(refused.reason, {
         onNone: signInAgain,
-        onSome: checkWords
+        onSome: KnowledgeRefusalReason.match({
+          AssertionRefused: () => signingWords.notSigned,
+          NotThePerson: () =>
+            notRecorded(
+              "A ruling is signed by the person signed in, not in a session opened as somebody else. Nothing was recorded."
+            ),
+          ProbeUnread: () =>
+            notRecorded("A check could not be run just now. Nothing was recorded. Try again in a moment."),
+          UnreadableBody: () => notRecorded("The ruling could not be read. Nothing was recorded. Reload the page."),
+          NoCredential: signInAgain,
+          UnreadableGrant: signInAgain,
+          ScopeMissing: signInAgain,
+          ConsentRevoked: signInAgain,
+          MemberRemoved: signInAgain
+        })
       }),
     NotPermitted: () => notRecorded("Only an admin of this organization may rule on a proposal."),
     StorageUnavailable: () => notRecorded("Nothing was recorded. Try again in a moment."),
