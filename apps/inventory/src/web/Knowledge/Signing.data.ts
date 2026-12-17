@@ -31,7 +31,8 @@ export const signingWords = {
   rejectConfirm: "Return and sign",
   rejectReason: "Why it goes back",
   cancel: "Cancel",
-  tryAgain: "Try again",
+  sendAgain: "Send the signed ruling again",
+  signAgain: "Sign and try again",
   noIndependent: {
     title: "No independent source",
     sentence:

@@ -32,7 +32,7 @@ import {
 import { Label } from "@inventory/ui/components/label"
 import { Radio, RadioGroup } from "@inventory/ui/components/radio"
 
-import { rejectAndSign, returnOpen, returnReasonChosen } from "./Signing.atoms.ts"
+import { proposalKey, rejectAndSignOf, returnOpen, returnReasonChosen } from "./Signing.atoms.ts"
 import { signingWords } from "./Signing.data.ts"
 import { signingFailureSaid } from "./Signing.rules.ts"
 import type { RulingRecorded } from "./values/RulingRecorded.value.ts"
@@ -79,7 +79,8 @@ type ReturnDialogProps = { readonly pending: PendingProposalAnswer.Pending; read
 function ReturnDialog(props: ReturnDialogProps) {
   const [open, setOpen] = useAtom(returnOpen)
   const [chosen, choose] = useAtom(returnReasonChosen)
-  const reject = useAtomSet(rejectAndSign)
+  const key = useAtomValue(proposalKey)
+  const reject = useAtomSet(rejectAndSignOf(key))
   const say = useAtomValue(readerWording).say(returnReasonBook)
   const sign = () =>
     O.match(chosen, {
@@ -123,22 +124,29 @@ function ReturnDialog(props: ReturnDialogProps) {
 }
 
 /**
- * What `RulingOutcome` takes: the signed ruling's result, the words for it recorded, and what Try again does.
+ * What `RulingOutcome` takes: the signed ruling's result, the words for it recorded, whether either ruling is out,
+ * whether Try again sends the ruling already signed (no touch) or signs again, and what Try again does.
  *
  * @category models
  */
 type RulingOutcomeProps = {
   readonly result: AsyncResult.AsyncResult<RulingRecorded, unknown>
   readonly done: string
+  readonly busy: boolean
+  readonly resends: boolean
   readonly onRetry: () => void
 }
 
 /**
- * Shows what a signed ruling came to: nothing yet, out, recorded, or not recorded with Try again.
+ * Shows what a signed ruling came to: nothing yet, out, recorded, or not recorded with Try again, which waits while
+ * either ruling is out and sends the ruling already signed when one is kept.
  *
  * @category constructors
  */
 export function RulingOutcome(props: RulingOutcomeProps) {
+  const retry = () => {
+    if (!props.busy) props.onRetry()
+  }
   return AsyncResult.match(props.result, {
     onInitial: () => null,
     onSuccess: ({ value }) => (
@@ -160,8 +168,8 @@ export function RulingOutcome(props: RulingOutcomeProps) {
               <AlertDescription>
                 {words.sentence}
                 <ReferenceLine reference={words.reference} />
-                <Button variant="outline" size="sm" onClick={props.onRetry}>
-                  {signingWords.tryAgain}
+                <Button variant="outline" size="sm" disabled={props.busy} onClick={retry}>
+                  {props.resends ? signingWords.sendAgain : signingWords.signAgain}
                 </Button>
               </AlertDescription>
             </Alert>

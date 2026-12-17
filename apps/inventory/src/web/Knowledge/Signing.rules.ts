@@ -21,6 +21,7 @@ import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnswer.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
+import { SpanUnit } from "@inventory/knowledge-contract/values/SpanUnit.value"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 
 import { KnowledgeRouteRefused } from "./Knowledge.runtime.ts"
@@ -61,17 +62,28 @@ export const claimSentence = (said: {
 }
 
 /**
- * One cited source in words: what it is and the commit it was read at.
+ * A cited span in words, counted from one as a reader counts: "lines 3–7" or "characters 10–42".
+ *
+ * @category formatting
+ */
+export const spanText = (span: Pointer.GitRange["span"]): string =>
+  SpanUnit.match(span.unit, {
+    Line: () => `lines ${span.start + 1}–${span.end}`,
+    CodePoint: () => `characters ${span.start + 1}–${span.end}`
+  })
+
+/**
+ * One cited source in words: what it is, the span cited when it has one, and the commit it was read at.
  *
  * @category formatting
  */
 export const pointerText = (pointer: Pointer): string =>
   Pointer.match(pointer, {
-    GitRange: (range) => `${range.path} at ${shortened(range.commit)}`,
+    GitRange: (range) => `${range.path}, ${spanText(range.span)}, at ${shortened(range.commit)}`,
     PullRequest: (pull) => `Pull request ${pull.number} at ${shortened(pull.head)}`,
     CheckRun: (run) => `Check run ${run.runId} at ${shortened(run.commit)}`,
     PlanRow: (row) => `Plan row ${row.goal}#${row.step} at ${shortened(row.commit)}`,
-    SessionSegment: (segment) => `Session ${segment.session}`
+    SessionSegment: (segment) => `Session ${segment.session}, ${spanText(segment.span)}`
   })
 
 /**
@@ -87,6 +99,17 @@ export const probeText = (probe: Probe): string =>
     FileDigestAtHead: (file) => `${file.path} on main has digest ${shortened(file.digest)}`,
     DecisionAnswered: (decision) => `Decision ${decision.decision} is answered`
   })
+
+/**
+ * The signed ruling Try again sends with no passkey touch: the one kept from an earlier press, when it is the ruling
+ * `commandId` names. None asks for a touch: nothing was signed, or what was kept is another ruling's.
+ *
+ * @category predicates
+ */
+export const keptToResend = <P extends { readonly commandId: string }>(ruling: {
+  readonly kept: O.Option<P>
+  readonly commandId: string
+}): O.Option<P> => O.filter(ruling.kept, (payload) => payload.commandId === ruling.commandId)
 
 /**
  * The colour a check's answer is shown in: holds is success, fails is danger, could not check is a warning.
