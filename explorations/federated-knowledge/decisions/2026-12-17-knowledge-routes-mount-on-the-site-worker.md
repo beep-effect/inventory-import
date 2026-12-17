@@ -11,6 +11,8 @@ options:
   - "Public route on apps/model"
 recommended: "Site Worker, beside McpItems"
 answer: "Site Worker, beside McpItems"
+governs:
+  - apps/inventory/src/server/Knowledge.layer.ts
 ---
 
 # The knowledge routes and read-only MCP mount on the site Worker

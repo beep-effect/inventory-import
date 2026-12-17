@@ -12,6 +12,9 @@ options:
   - "People only for now"
 recommended: "Site states caller in a header"
 answer: "Site states caller in a header"
+governs:
+  - apps/inventory/src/server/Knowledge.layer.ts
+  - apps/model/src/Session.layer.ts
 ---
 
 # The site states an agent caller to the model Worker in a header

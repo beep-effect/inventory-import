@@ -50,6 +50,7 @@
     "@inventory/catalog-domain": "workspace:*",
     "@inventory/catalog-host": "workspace:*",
     "@inventory/kernel": "workspace:*",
+    "@inventory/knowledge-contract": "workspace:*",
     "@inventory/knowledge-domain": "workspace:*",
     "@inventory/knowledge-host": "workspace:*",
     "@inventory/usage-domain": "workspace:*",
@@ -61,7 +62,6 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@inventory/catalog-contract": "workspace:*",
-    "@inventory/knowledge-contract": "workspace:*",
     "@types/node": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
