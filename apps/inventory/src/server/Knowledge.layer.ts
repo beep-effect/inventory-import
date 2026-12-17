@@ -222,7 +222,9 @@ export const KnowledgeCommandsOverModel = Layer.effect(
         )
       )
     }, Effect.scoped)
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem })
+    const myProposals: KnowledgeCommandsShape["myProposals"] = () =>
+      Effect.die(Invariant.make({ message: "The caller's own proposals are not read through the model yet" }))
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, myProposals })
   })
 )
 

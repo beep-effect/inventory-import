@@ -104,7 +104,8 @@ const recordingCommands = (sent: Ref.Ref<ReadonlyArray<Submit.Command>>) =>
     const reject: KnowledgeCommandsShape["reject"] = notInThisTest
     const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
     const workItem: KnowledgeCommandsShape["workItem"] = notInThisTest
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem })
+    const myProposals: KnowledgeCommandsShape["myProposals"] = notInThisTest
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, myProposals })
   })
 
 /** A cited source as a crafted body sends it: with an authorship label and a digest the route must ignore. */

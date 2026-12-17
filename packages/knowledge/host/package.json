@@ -16,6 +16,8 @@
     "./VersionRowsD1": "./src/VersionRows.adapter.ts",
     "./ProposalRowsD1": "./src/ProposalRows.adapter.ts",
     "./KnowledgeRoutes": "./src/Knowledge.http.ts",
+    "./KnowledgeCli": "./src/Knowledge.cli.ts",
+    "./KnowledgeMcp": "./src/Knowledge.mcp.ts",
     "./KnowledgeRow.table": "./src/KnowledgeRow.table.ts",
     "./KnowledgeProposalRow.table": "./src/KnowledgeProposalRow.table.ts",
     "./KnowledgeProjectionMarker.table": "./src/KnowledgeProjectionMarker.table.ts",
