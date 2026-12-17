@@ -127,7 +127,8 @@ const removable = (r: Scoped): SQL | undefined => and(current(r), or(ne(member.r
 /**
  * {@link PeopleStore} over `member` and `user`. Reads go through Better Auth's adapter; `add` and `setRole` call Better
  * Auth's `api.addMember` and `api.updateMemberRole`; `remove` stays our named write so `member` rows remain unlinked
- * rather than deleted. decision: 2026-12-09-removing-a-member-stays-our-own-write
+ * rather than deleted.
+ * decision: 2026-12-09-removing-a-member-stays-our-own-write
  *
  * @category layers
  */

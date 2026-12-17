@@ -1,8 +1,8 @@
 /**
  * Turn an unavailable database into the shared {@link StorageUnavailable} refusal. A request the code encoded, or
  * rows our own tables hold, that a Schema refuses is a defect: right code rules it out. The log names the driver
- * error's tag and the storage operation. Driver messages and nested causes can include bound values. decision:
- * 2026-12-01-a-storage-failure-is-one-kernel-refusal
+ * error's tag and the storage operation. Driver messages and nested causes can include bound values.
+ * decision: 2026-12-01-a-storage-failure-is-one-kernel-refusal
  *
  * @packageDocumentation
  */
