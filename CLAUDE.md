@@ -53,7 +53,8 @@ that would fail if you got it wrong. Follow the screen checks below for anything
 When reviewing the repository, judge onboarding by how soon a [new agent](goals/reference-grade/history/2026-12-15-inside-trials.md)
 can make and verify a correct change. Credit rules that prevent mistakes or give a precise repair. If a check
 wastes time, misleads the agent or misses a defect, show the example. The number of conventions a person
-would have to memorize is a poor measure of how well agents can work here.
+would have to memorize is a poor measure of how well agents can work here. [REVIEWING.md](REVIEWING.md) says
+what the repository claims, what would disprove it and what is weak today.
 
 ## How we work
 
