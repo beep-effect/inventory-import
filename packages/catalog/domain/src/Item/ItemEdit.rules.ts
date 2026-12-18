@@ -4,8 +4,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -61,10 +61,9 @@ export const canMergeItemValues = (input: Edit): boolean => O.isSome(merged(inpu
 
 /**
  * The SKU, tags, dimensions and vendors come exclusively from storage. Apply the write rules even for an
- * aisle-only change, since ItemRows writes the whole record. An edit that cannot be written leaves the stored
- * record as it is; ask canMergeItemValues first.
+ * aisle-only change, since ItemRows writes the whole record. An edit that cannot be written gives no record
+ * (empty text): ask canMergeItemValues first, as EditItem does.
  *
  * @category combinators
  */
-export const mergeItemValues = (input: Edit): string =>
-  O.match(merged(input), { onNone: () => input.fields, onSome: identity })
+export const mergeItemValues = (input: Edit): string => A.join(O.toArray(merged(input)), "")

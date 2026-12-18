@@ -81,7 +81,7 @@ it.each([
 ])("an unreadable record cannot match or produce a write ($fields)", (input) => {
   expect(sameItemValues(input)).toBe(false)
   expect(canMergeItemValues(input)).toBe(false)
-  expect(mergeItemValues(input)).toBe(input.fields)
+  expect(mergeItemValues(input)).toBe("")
 })
 
 it.effect.each([
