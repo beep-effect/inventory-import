@@ -116,25 +116,27 @@ const browserPaths = HashSet.fromIterable([
 const browserPrefixes = ["/api/auth/organization/", "/api/auth/api-key/"]
 
 /**
+ * The routes an agent is granted a token by, served on every PostgreSQL stage as the D1 site serves them: OAuth, MCP
+ * and device authorization, their metadata and the JWT key set. Without them an agent on staging could not be
+ * granted the scope a knowledge route asks for.
+ */
+const agentPrefixes = ["/api/auth/mcp/", "/api/auth/oauth2/", "/api/auth/device/", "/.well-known/"]
+const agentPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/device"])
+
+/**
  * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, admin, OAuth, MCP and device authorization with the JWT key set, Agent Auth and the three Stripe proof
- * endpoints. Sign-up and organization creation and deletion stay closed.
+ * OpenAPI, admin, the session token, Agent Auth and the three Stripe proof endpoints. Sign-up and organization
+ * creation and deletion stay closed.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
   "/api/auth/admin/",
-  "/api/auth/mcp/",
-  "/api/auth/oauth2/",
-  "/api/auth/device/",
-  "/.well-known/",
   "/api/auth/agent/",
   "/api/auth/capability/",
   "/api/auth/host/"
 ]
 const pluginPaths = HashSet.fromIterable([
-  "/api/auth/jwks",
   "/api/auth/token",
-  "/api/auth/device",
   "/api/auth/agent-configuration",
   "/api/auth/subscription/upgrade",
   "/api/auth/subscription/list",
@@ -151,11 +153,16 @@ const pluginPaths = HashSet.fromIterable([
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 
-/** The browser routes and non-creating prefixes always; the integration-only plugin routes when `pluginRoutes` is on. */
+/**
+ * The browser routes, the non-creating prefixes and the agent grant routes always; the integration-only plugin routes
+ * when `pluginRoutes` is on.
+ */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
   !HashSet.has(closedPaths, path) &&
   (HashSet.has(browserPaths, path) ||
     A.some(browserPrefixes, (prefix) => Str.startsWith(prefix)(path)) ||
+    HashSet.has(agentPaths, path) ||
+    A.some(agentPrefixes, (prefix) => Str.startsWith(prefix)(path)) ||
     (pluginRoutes &&
       (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path)))))
 
