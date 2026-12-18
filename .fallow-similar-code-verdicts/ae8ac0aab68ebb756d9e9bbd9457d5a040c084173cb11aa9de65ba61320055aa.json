@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae8ac0aab68ebb756d9e9bbd9457d5a040c084173cb11aa9de65ba61320055aa",
+  "review_key": "similar-code:review:v1:35fe867b0d5f486a2ef5612478d81abdd468449f3b18cb37a8c6726d52b9484f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listed in the access host decides whether a request path is one of a set of whole paths or starts with a listed prefix, for the routes a PostgreSQL stage serves; startsWithAny in the repository CLI only tests prefixes of a file path to class a commit. They share one prefix test but differ in what they accept (whole-path set lookup), in input (URL paths vs repository file paths) and in package: a runtime host package may not import the tooling CLI, and moving a one-line prefix test into a shared package would couple them for no gain."
+}
