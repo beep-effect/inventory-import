@@ -9,11 +9,10 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ItemState from "./Item.state.ts"
-import { mergeItemValues, sameItemValues } from "./ItemEdit.rules.ts"
+import { canMergeItemValues, mergeItemValues, sameItemValues } from "./ItemEdit.rules.ts"
 import type * as EditItem from "./commands/EditItem.command.ts"
 import { ItemCommand } from "./commands/ItemCommand.union.ts"
 import { ItemEvent } from "./events/ItemEvent.union.ts"
@@ -111,10 +110,9 @@ const holdsEdit = ({
   const unchanged = () => after.fields === before.fields && after.aisle === before.aisle
   const input = { fields: before.fields, values: command.values }
   if (before.version !== command.expect || (before.aisle === command.aisle && sameItemValues(input))) return unchanged()
-  return O.match(mergeItemValues(input), {
-    onNone: unchanged,
-    onSome: (fields) => after.fields === fields && after.aisle === command.aisle
-  })
+  return canMergeItemValues(input)
+    ? after.fields === mergeItemValues(input) && after.aisle === command.aisle
+    : unchanged()
 }
 
 /**

@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
 import type * as LogLevel from "effect/LogLevel"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -21,7 +20,7 @@ import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
 import type * as ItemState from "../Item.state.ts"
-import { mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
+import { canMergeItemValues, mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
 import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
 import { ItemValues } from "../values/ItemValues.value.ts"
@@ -206,10 +205,8 @@ export const decide: {
     const conflict = () => ItemChanged.make({ fields: item.fields, aisle: item.aisle, version: item.version })
     if (item.version !== cmd.expect) return yield* conflict()
     // A legacy record may be readable but no longer writable. Return it intact for reconciliation.
-    const fields = yield* O.match(mergeItemValues(input), {
-      onNone: () => Effect.fail(conflict()),
-      onSome: (record) => Effect.succeed(record)
-    })
+    if (!canMergeItemValues(input)) return yield* conflict()
+    const fields = mergeItemValues(input)
     return [
       ItemEdited.Event.make({
         fields,

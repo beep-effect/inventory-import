@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f9b2456de4203fd516797abc89776f3bea58a3c11b43719a7580e3dceb0e52b",
+  "review_key": "similar-code:review:v1:e2963eed4e219595847b7959c5665b11ad085c6dc206c059b2b11c314e962752",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. ARemovalIsOnlyOfAnUnchangedItem asks that an item becomes removed only by a remove on the version written by its create. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

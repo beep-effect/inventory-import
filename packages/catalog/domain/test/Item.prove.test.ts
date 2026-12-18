@@ -5,7 +5,7 @@
  * nothing changes organization or creator. It also says that some state lets each command
  * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
  *
- * The solver treats mergeItemValues and sameItemValues as pure. EditItem.property.test.ts checks their results against the stored
+ * The solver treats canMergeItemValues, mergeItemValues and sameItemValues as pure. EditItem.property.test.ts checks their results against the stored
  * import-only fields and the requested values.
  *
  * What it does not say: that a valid create, replace, restore, removal or edit is taken. The stories hold that
@@ -26,7 +26,7 @@ import * as Prove from "@alchemy.run/domain/Prove"
 
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 
@@ -39,7 +39,7 @@ layer(NodeServices.layer)("Item", (it) => {
     "each of its commands keeps every rule, for every state and every input",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Item, {
-        opaque: [mergeItemValues, sameItemValues],
+        opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
         source: new URL("../src/Item/Item.aggregate.ts", import.meta.url)
       })
       const said = whatBroke(Prove.render(report))

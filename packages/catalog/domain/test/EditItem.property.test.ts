@@ -5,7 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertFailure, assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -21,7 +21,7 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
@@ -80,7 +80,8 @@ it.each([
   { fields: "{}", values: valid }
 ])("an unreadable record cannot match or produce a write ($fields)", (input) => {
   expect(sameItemValues(input)).toBe(false)
-  assertNone(mergeItemValues(input))
+  expect(canMergeItemValues(input)).toBe(false)
+  expect(mergeItemValues(input)).toBe(input.fields)
 })
 
 it.effect.each([

@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -44,14 +45,26 @@ const readEdit = ({ fields, values }: Edit) =>
 export const sameItemValues = (input: Edit): boolean =>
   O.exists(readEdit(input), ({ item, edit }) => ItemValues.equivalence(item, edit))
 
-/**
- * The SKU, tags, dimensions and vendors come exclusively from storage. Apply the write rules even for an
- * aisle-only change, since ItemRows writes the whole record.
- *
- * @category combinators
- */
-export const mergeItemValues = (input: Edit): O.Option<string> =>
+const merged = (input: Edit): O.Option<string> =>
   O.filter(
     O.flatMap(readEdit(input), ({ item, edit }) => ItemFields.WriteFromJson.encodeOption(Struct.assign(item, edit))),
     fitsRecord
   )
+
+/**
+ * Whether the edit can be written: the stored record and the edit both read, and their merge passes the item write
+ * rules. A legacy record that no longer passes them is refused, never written.
+ *
+ * @category predicates
+ */
+export const canMergeItemValues = (input: Edit): boolean => O.isSome(merged(input))
+
+/**
+ * The SKU, tags, dimensions and vendors come exclusively from storage. Apply the write rules even for an
+ * aisle-only change, since ItemRows writes the whole record. An edit that cannot be written leaves the stored
+ * record as it is; ask canMergeItemValues first.
+ *
+ * @category combinators
+ */
+export const mergeItemValues = (input: Edit): string =>
+  O.match(merged(input), { onNone: () => input.fields, onSome: identity })
