@@ -1,6 +1,6 @@
 /**
- * The reader's preferences through Better Auth: read from its adapter across organizations and persisted for the
- * acting member through `api.updateUser` with their headers.
+ * The reader's preferences through {@link BetterAuth}: read from its adapter across organizations and persisted for
+ * the acting member through `api.updateUser` with their headers.
  *
  * @packageDocumentation
  */
@@ -29,7 +29,8 @@ import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { readRefused } from "./internal/storage.ts"
 
 /**
- * Read a signed-in account's preferences, or save the language for the member who chose it.
+ * {@link ReaderPreferences} can read {@link ReaderSettings} for a {@link SignedInUser} or save the language chosen
+ * by a {@link Member}.
  *
  * @category services
  */
@@ -42,7 +43,8 @@ export interface ReaderPreferencesShape {
 }
 
 /**
- * Read and save account-level language and time-zone preferences.
+ * Read and save account-level language and time-zone preferences. {@link ReaderPreferencesShape} defines the
+ * operations that {@link ReaderPreferencesD1} implements.
  *
  * @category services
  */
@@ -106,8 +108,8 @@ const handleUpdateFailure = (failure: BetterAuthApiError): Effect.Effect<never, 
     : storageUnreachable({ during: "Write", failure })
 
 /**
- * Looks up the same active or earliest membership as the member directory through Better Auth's adapter, and saves
- * `user.language` through `BetterAuth.api.updateUser` with the acting person's headers.
+ * Implements {@link ReaderPreferences}. {@link activeOrEarliestMembership} selects the membership through
+ * the {@link BetterAuth} adapter. The update saves `user.language` with the acting person's headers.
  *
  * @category layers
  */

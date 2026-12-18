@@ -1,7 +1,7 @@
 /**
- * The last sign-in method, through Better Auth's own routes: a password sign-in marks `email` and a sign-in by code
- * marks `email-otp` in a cookie the page can read, named under the app's prefix and scoped as the session cookie is;
- * a refused sign-in writes nothing, so the browser keeps the method it had.
+ * Better Auth records the last {@link LoginMethod} in the page-readable cookie named by
+ * {@link lastLoginMethodCookie}. Password sign-in sets `email` and code sign-in sets `email-otp`. The cookie
+ * uses the app's prefix and session cookie scope. A refused sign-in leaves the previous method intact.
  *
  * @packageDocumentation
  */
@@ -85,8 +85,8 @@ interface Answer {
 }
 
 /**
- * A browser on the site's own origin over Better Auth with sign-in by code: it posts, keeps the cookies each answer
- * sets as a browser does, and shows what it holds.
+ * A same-origin browser over {@link authOptions} with code sign-in enabled by {@link withSignInCodes}. It posts
+ * each {@link Sent} request, keeps the cookies each answer sets and exposes its cookie jar.
  */
 const makeBrowser = Effect.fnUntraced(function* (input: { readonly secureCookies: boolean }): Effect.fn.Return<
   {
@@ -129,7 +129,7 @@ const makeBrowser = Effect.fnUntraced(function* (input: { readonly secureCookies
   return { post, jar: () => jar }
 })
 
-/** The newest code the synthetic mailbox holds, opened. */
+/** Opens the newest sign-in code in the {@link SyntheticMailbox}. */
 const newestCode = Effect.gen(function* () {
   const mailbox = yield* SyntheticMailbox
   const received = yield* mailbox.received
@@ -137,7 +137,10 @@ const newestCode = Effect.gen(function* () {
   return Redacted.value(newest.code)
 })
 
-/** The method a browser's cookies mark, decoded as the page decodes it. */
+/**
+ * Reads {@link lastLoginMethodCookie} from the browser's cookies and decodes it with {@link LoginMethod} as the
+ * page does.
+ */
 const markedIn = (cookies: Cookies.Cookies): O.Option<LoginMethod> =>
   cookies.pipe(
     Cookies.get(lastLoginMethodCookie),

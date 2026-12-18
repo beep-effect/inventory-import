@@ -1,6 +1,6 @@
 /**
- * Ana, the member the MCP grant tests sign in as: her account, a seat of hers, and why listing items for her is
- * refused.
+ * Ana, the member the MCP grant tests sign in as: her account ({@link ana}), a seat ({@link membership}), and the
+ * reason for a denied listing ({@link refusal}).
  *
  * @packageDocumentation
  */
@@ -15,7 +15,7 @@ import { Member } from "@inventory/kernel/Member"
 
 export const ana = { id: "user_ana", email: "ana@example.test", password: "ana-long-password" }
 
-/** Ana's editor seat in one organization. */
+/** A {@link MemoryMembership} for {@link ana} as editor in one organization. */
 export const membership = (seat: {
   readonly id: string
   readonly organizationId: string
@@ -33,11 +33,11 @@ export const membership = (seat: {
     joinedAt: O.none()
   })
 
-/** Ana's items in one organization, with or without her consent. */
+/** Ask {@link listGrantedItems} for Ana's items in one organization, with or without her consent. */
 export const ask = (grant: { readonly organizationId: string; readonly consent: boolean }) =>
   listGrantedItems({ consent: grant.consent, userId: ana.id, email: ana.email, organizationId: grant.organizationId })
 
-/** Why a grant is refused, or "Listed" when it is not. */
+/** Why {@link ask} refuses a grant, or "Listed" when it is not. */
 export const refusal = (grant: { readonly organizationId: string; readonly consent: boolean }) =>
   ask(grant).pipe(
     Effect.as("Listed"),

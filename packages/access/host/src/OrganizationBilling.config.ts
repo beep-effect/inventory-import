@@ -1,6 +1,7 @@
 /**
- * Stripe billing for an organization, in test mode only. The plugin is absent until both secrets are set. A live key
- * is refused when the settings are read, before the Worker serves a request.
+ * Stripe billing for an organization, in test mode only. {@link organizationBilling} omits the plugin until both
+ * secrets are set. {@link StripeSecretSetting} refuses a live key when the settings are read, before the Worker
+ * serves a request.
  *
  * @packageDocumentation
  */
@@ -49,6 +50,7 @@ const blankOr = ({ secret, expected }: { readonly secret: RegExp; readonly expec
  *
  * The STRIPE_SECRET_KEY setting. Empty leaves billing off. A test key is kept. A live key does not decode.
  *
+ * @see {@link StripeSecretSetting.Encoded} for the setting's text before it is decoded
  * @category models
  */
 export const StripeSecretSetting = S.String.check(liveKey)
@@ -62,6 +64,7 @@ export declare namespace StripeSecretSetting {
   /**
    * The setting's text before it is decoded: a test key, or blank.
    *
+   * @see {@link StripeSecretSetting} for the schema that decodes this text and refuses a live key
    * @category models
    */
   export type Encoded = string
@@ -74,6 +77,7 @@ export declare namespace StripeSecretSetting {
  *
  * The STRIPE_WEBHOOK_SECRET setting. Empty leaves billing off.
  *
+ * @see {@link WebhookSecretSetting.Encoded} for the webhook secret or blank text supplied by the stage
  * @category models
  */
 export const WebhookSecretSetting = S.String.check(
@@ -87,6 +91,7 @@ export declare namespace WebhookSecretSetting {
   /**
    * The setting's text before it is decoded: a whsec_ secret, or blank.
    *
+   * @see {@link WebhookSecretSetting} for the schema that checks the webhook signing secret
    * @category models
    */
   export type Encoded = string
@@ -95,6 +100,7 @@ export declare namespace WebhookSecretSetting {
 /**
  * A Stripe price identifier for the hosted trial
  *
+ * @see {@link BillingTrialPrice.Encoded} for the price ID as the deployment supplies it
  * @category models
  */
 export const BillingTrialPrice = S.String.check(S.isPattern(/^price_[A-Za-z0-9]+$/)).pipe(
@@ -105,6 +111,7 @@ export declare namespace BillingTrialPrice {
   /**
    * The Stripe price ID supplied by the trial deployment.
    *
+   * @see {@link BillingTrialPrice} for the schema that checks the price ID
    * @category models
    */
   export type Encoded = string
@@ -123,8 +130,10 @@ const OpReference = S.String.check(
  *
  * **Details**
  *
- * Billing was named, but not as a pair of references or a pair of test secrets.
+ * Billing was named, but not as a pair of references for {@link billingReferences} or a pair of test secrets for
+ * {@link organizationBilling}.
  *
+ * @see {@link BillingSecretsIncomplete.Encoded} for the failure on the wire
  * @category errors
  */
 export class BillingSecretsIncomplete extends S.TaggedError<
@@ -140,6 +149,7 @@ export declare namespace BillingSecretsIncomplete {
   /**
    * The failure on the wire.
    *
+   * @see {@link BillingSecretsIncomplete} for the error this encodes and when it is raised
    * @category models
    */
   export interface Encoded {
@@ -149,8 +159,8 @@ export declare namespace BillingSecretsIncomplete {
 }
 
 /**
- * Whether an env file has turned billing on. Both names must be `op://` references. A raw key, including a live key,
- * is not configuration.
+ * Billing stays off when both settings are absent. Otherwise both must be `op://` references. A missing partner
+ * or a raw key produces {@link BillingSecretsIncomplete}.
  *
  * @category getters
  */
@@ -283,8 +293,8 @@ const billingPlugin = Effect.fn("billing.plugin")(function* (input: {
 })
 
 /**
- * The Stripe client for a resolved test key. Stripe's module is loaded here, not when the Worker starts, and
- * construction does not call Stripe.
+ * The Stripe client for a test key validated by {@link StripeSecretSetting}. Stripe's module is loaded here, not
+ * when the Worker starts, and construction does not call Stripe.
  *
  * @category constructors
  */
@@ -294,7 +304,8 @@ export const stripeClient = (secretKey: Redacted.Redacted<string>): Effect.Effec
   )
 
 /**
- * The billing plugin when both secrets are present, absent when neither is, and a failure when only one is.
+ * Returns the billing plugin when both {@link StripeSecretSetting} and {@link WebhookSecretSetting} supply secrets.
+ * Returns none when both are absent and fails with {@link BillingSecretsIncomplete} when only one is present.
  *
  * @category constructors
  */
@@ -321,7 +332,7 @@ export const organizationBilling = Effect.fn("billing.organizationBilling")(func
 })
 
 /**
- * Billing from the resolved settings, using Stripe's client for the test key.
+ * Pass the resolved settings to {@link organizationBilling} with {@link stripeClient} to construct the test client.
  *
  * @category constructors
  */

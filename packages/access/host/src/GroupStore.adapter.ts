@@ -1,8 +1,8 @@
 /**
- * Teams and defined roles on D1 and Better Auth, in the same membership tables Better Auth's organization plugin uses.
- * Reads go through Better Auth's adapter; team writes and defined role creation go through Better Auth's `api`
- * endpoints with team audit lines recorded in Better Auth's team after-hooks. `grant` and `revoke` stay our own
- * writes on `member.definedRole`.
+ * {@link GroupStoreD1} implements {@link GroupStore} using the membership tables shared with Better Auth's
+ * organization plugin. Reads use the {@link BetterAuth} adapter. Team writes and defined role creation use its
+ * `api` endpoints. Team after-hooks record audit lines through {@link TeamAuditHooks} provided for each call.
+ * The app writes `member.definedRole` directly for `grant` and `revoke`.
  *
  * @packageDocumentation
  */
@@ -138,9 +138,9 @@ const decodeDefinedRole = decodeAnswer({
 })
 
 /**
- * `GroupStore` over `team`, `teamMember`, `organizationRole` and `member.definedRole`. Reads go through Better Auth's
- * adapter; team writes and defined role creation go through Better Auth's `api` endpoints; `grant` and `revoke` stay
- * our own writes on `member.definedRole`.
+ * {@link GroupStore} over `team`, `teamMember`, `organizationRole` and `member.definedRole`. Reads use the
+ * {@link BetterAuth} adapter. Team writes and defined role creation use its `api` endpoints. The app writes
+ * `member.definedRole` directly for `grant` and `revoke`.
  *
  * @category layers
  */

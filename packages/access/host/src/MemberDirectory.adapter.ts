@@ -1,6 +1,6 @@
 /**
- * People and their organizations for the identity seam, read through Better Auth's adapter across organizations
- * because it is what finds the organization.
+ * The {@link MemberDirectory} reads memberships through the {@link BetterAuth} adapter across organizations
+ * so it can identify which organization the signed-in person belongs to.
  *
  * @packageDocumentation
  */
@@ -49,7 +49,8 @@ const memberNameOrder: Order.Order<Member> = Order.combine(
 )
 
 /**
- * `MemberDirectory` over `member`, `organization` and `user`, read through Better Auth's adapter on the same Database.
+ * {@link MemberDirectory} over `member`, `organization` and `user`, read through the {@link BetterAuth} adapter
+ * on the same Database.
  *
  * @category layers
  */

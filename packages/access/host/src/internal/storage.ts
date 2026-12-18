@@ -1,7 +1,7 @@
 /**
- * Turn an unavailable database into the shared `StorageUnavailable` refusal. A request the code encoded, or rows
- * our own tables hold, that a Schema refuses is a defect: right code rules it out. The log names the driver error's
- * tag and the storage operation. Driver messages and nested causes can include bound values.
+ * Turn an unavailable database into the shared {@link StorageUnavailable} refusal. A request the code encoded, or
+ * rows our own tables hold, that a Schema refuses is a defect: right code rules it out. The log names the driver
+ * error's tag and the storage operation. Driver messages and nested causes can include bound values.
  * decision: 2026-12-01-a-storage-failure-is-one-kernel-refusal
  *
  * @packageDocumentation
@@ -21,8 +21,8 @@ import { storageUnreachable } from "@inventory/kernel/Storage"
 
 /**
  * A read through `SqlSchema` or Better Auth's adapter: the database failing is "read"; a Schema refusing our own
- * request or our own rows dies, and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right
- * code rules both out.
+ * request or our own rows dies, and so does a Drizzle select that could not be built (a {@link D1Error} at
+ * `encode`): right code rules both out.
  *
  * **Example** (Reporting a failed people query as a read)
  *

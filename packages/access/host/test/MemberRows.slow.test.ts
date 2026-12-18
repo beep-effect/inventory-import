@@ -1,10 +1,12 @@
 /**
- * `MemberRowStoreD1` on the application's D1 migrations and seeded memberships: each write of `MemberRows` handed
- * twice is made once, even after a later write changed the row; a founding writes the organization and its first
- * admin with no line, and adopts a seeded one; a join of a member whose row is stored never linked or under the same
- * account adopts the row with no new line; a change of role names the member as they are called now and the roles the
- * event names; a removal keeps the row unlinked and dated; and a change for a member with no row, an add whose stored
- * row is linked to another account or was removed, or a batch D1 refuses, stops the write with nothing written.
+ * {@link MemberRowStoreD1} on the application's D1 migrations and seeded memberships: each write of
+ * `MemberRows` handed twice is made once, even after a later write changed the row; a founding writes the
+ * organization and its first admin with no line, and adopts a seeded one; a join of a member whose row is
+ * stored never linked or under the same account adopts the row with no new line; a change of role names the
+ * member as they are called now and the roles the event names; a removal keeps the row unlinked and dated; and
+ * a change for a member with no row, an add whose stored row is linked to another account or was removed, or a
+ * batch D1 refuses, stops the write with nothing written.
+ * {@link OrganizationMirrorBetterAuth} creates the auth organization once without writing a membership.
  *
  * @packageDocumentation
  */

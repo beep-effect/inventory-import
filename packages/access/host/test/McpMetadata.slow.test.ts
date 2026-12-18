@@ -1,6 +1,6 @@
 /**
- * The mounted MCP route serves the OAuth authorization server and protected resource metadata documents at the site
- * root's `/.well-known/*` paths.
+ * The mounted {@link McpRoute} serves the OAuth authorization server and protected resource metadata documents
+ * at the site root's `/.well-known/*` paths.
  *
  * @packageDocumentation
  */

@@ -62,7 +62,7 @@ class DemoInvitationRow extends S.Opaque<DemoInvitationRow, { readonly brand: un
 ) {}
 
 /**
- * Derives the ledger's column checks from its stored row schema.
+ * Uses {@link checksForRow} to derive the ledger's column checks from its stored row schema.
  *
  * @category constructors
  */

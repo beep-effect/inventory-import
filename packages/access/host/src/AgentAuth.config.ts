@@ -1,8 +1,8 @@
 /**
- * Agent Auth on the PostgreSQL authentication store: host registration, delegated agent registration, capability
- * grants constrained to one organization, short-TTL grant expiry, and agent or host revocation. Only the read-only
- * `list_items` capability is published, constrained to an `organizationId` whose delegating member still belongs to
- * that organization.
+ * Agent Auth on the PostgreSQL authentication store: host registration, delegated agent registration, capability grants
+ * constrained to one organization, short-TTL grant expiry, and agent or host revocation. {@link agentAccess} publishes
+ * only the read-only `list_items` capability ({@link agentListItemsCapability}), constrained to an `organizationId`
+ * whose delegating member still belongs to that organization.
  *
  * @packageDocumentation
  */
@@ -33,35 +33,38 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The capability name published in Agent Auth discovery and executed by approved agents.
+ * The capability name published by {@link agentAccess} at {@link agentConfigurationPath} and executed by approved
+ * agents.
  *
  * @category constants
  */
 export const agentListItemsCapability = "list_items"
 
 /**
- * Default lifetime in seconds for an Agent Auth capability grant when a caller omits `ttl`.
+ * Lifetime in seconds that {@link agentAccess} assigns to a grant for {@link agentListItemsCapability} when a caller
+ * omits `ttl`.
  *
  * @category constants
  */
 export const defaultAgentGrantTtlSeconds = 3600
 
 /**
- * The public well-known discovery path serving Agent Auth metadata.
+ * The public well-known discovery path serving Agent Auth metadata from {@link agentConfigurationAuthPath}.
  *
  * @category constants
  */
 export const agentConfigurationPath = "/.well-known/agent-configuration"
 
 /**
- * The Better Auth endpoint path handling Agent Auth discovery under `/api/auth`.
+ * The Better Auth endpoint path handling Agent Auth discovery under `/api/auth` for the public
+ * {@link agentConfigurationPath}.
  *
  * @category constants
  */
 export const agentConfigurationAuthPath = "/api/auth/agent-configuration"
 
 /**
- * Reads an organization's stored items as JSON for capability execution.
+ * Reads an organization's stored items as JSON for {@link agentAccess} or fails with {@link StorageUnavailable}.
  *
  * @category models
  */
@@ -70,7 +73,8 @@ export type AgentItemsReader = (
 ) => Effect.Effect<ReadonlyArray<S.Json>, StorageUnavailable>
 
 /**
- * An Ed25519 signing key pair paired with its minimal JWK public representation.
+ * An Ed25519 key pair from {@link generateAgentKeyPair} with a private key for {@link signAgentJwt} and a minimal JWK
+ * public representation.
  *
  * @category models
  */
@@ -161,7 +165,8 @@ const constraintViolated = (message: string): APIError =>
   agentError("FORBIDDEN", AGENT_AUTH_ERROR_CODES.CONSTRAINT_VIOLATED, message)
 
 /**
- * Generates an Ed25519 host or agent key pair and its public JWK for Agent Auth registration and JWT signing.
+ * Generates an Ed25519 {@link AgentKeyPair} for a host or agent with a public JWK for registration and a private key
+ * for {@link signAgentJwt}.
  *
  * @category programs
  */
@@ -181,7 +186,8 @@ export const generateAgentKeyPair: Effect.Effect<
 })
 
 /**
- * Signs an EdDSA `host+jwt` or `agent+jwt` compact token for Agent Auth registration and capability execution.
+ * Uses the private key of an {@link AgentKeyPair} from {@link generateAgentKeyPair} to sign an EdDSA `host+jwt` or
+ * `agent+jwt` compact token for Agent Auth registration and capability execution.
  *
  * @category programs
  */
@@ -260,7 +266,8 @@ const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (inpu
 })
 
 /**
- * Agent Auth on the PostgreSQL authentication store. Constructs the plugin per build so its in-memory JTI cache
+ * The {@link AuthPluginDeclaration} for Agent Auth on PostgreSQL. It publishes {@link agentListItemsCapability} and
+ * uses the supplied {@link AgentItemsReader} to execute it. Constructs the plugin per build so its in-memory JTI cache
  * timer is never allocated at module load inside Cloudflare Workers.
  *
  * @category constructors

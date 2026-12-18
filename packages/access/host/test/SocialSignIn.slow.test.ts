@@ -1,6 +1,7 @@
 /**
- * Google and Microsoft callbacks, and Google One Tap's token check, against a stubbed provider. No account is created.
- * A verified address links to the existing verified account. An unverified provider address does not.
+ * Google and Microsoft callbacks, and the token check configured by {@link googleOneTap}, against a stubbed provider.
+ * No account is created. A verified address links to the existing verified account. An unverified provider address does
+ * not.
  *
  * @packageDocumentation
  */
@@ -143,8 +144,8 @@ const answerOf = ({ url, stubbed }: { readonly url: string; readonly stubbed: St
 const dataAddress = (json: string) => `data:application/json,${encodeURIComponent(json)}`
 
 /**
- * Runs `run` while the provider's token and key endpoints answer from the stub; every other request goes out. A
- * stubbed request is fetched again as a data address holding its answer.
+ * Runs `run` while the provider's token and key endpoints answer from the stub; every other request goes out. A stubbed
+ * request is fetched again as a data URL built by {@link dataAddress} from the reply selected by {@link answerOf}.
  */
 const withStub: {
   (stubbed: Stubbed): <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>

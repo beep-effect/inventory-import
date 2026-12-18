@@ -1,6 +1,6 @@
 /**
- * Request scope isolation in `peopleEndpoints`: capturing only its ports keeps each call on the caller's request
- * `Scope` instead of overwriting it with the layer-build `Scope`.
+ * Request scope isolation in {@link peopleEndpoints}: capturing only its ports keeps each call on the caller's
+ * request `Scope` instead of overwriting it with the layer-build `Scope`.
  *
  * @packageDocumentation
  */

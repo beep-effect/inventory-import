@@ -1,6 +1,6 @@
 /**
- * Whether an account's email is on the stage's named operator list, compared as emails: the email schema settles the
- * case and the spaces, so `Ops@Example.com` and `ops@example.com` name one operator.
+ * {@link namesOperator} compares a signed-in account with the operator addresses configured for the stage.
+ * After trimming spaces and folding case, `Ops@Example.com` and `ops@example.com` name one operator.
  *
  * @packageDocumentation
  */
@@ -15,7 +15,11 @@ import { EmailString } from "@beep/schema/Email"
 const emailOf = S.decodeOption(EmailString)
 
 /**
- * Whether the named list holds this email. A text on either side that is not an email names no operator.
+ * Matches the account against the operator list after trimming and lowercasing each address.
+ * For example, ` Ops@Example.com ` matches `ops@example.com`. Valid addresses must fit within
+ * 254 characters after normalization and have a dotted domain ending in at least two letters.
+ * Invalid list entries are ignored. An invalid account address such as `ops@localhost` returns
+ * false even if the same text appears in the list.
  *
  * @category predicates
  */

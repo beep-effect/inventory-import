@@ -64,7 +64,8 @@ const eligible = ({ db, now }: { readonly db: DrizzleBuilders; readonly now: str
   )
 
 /**
- * Builds the ledger's statements on the same D1 binding used for the account and claim batch.
+ * Builds statements for the {@link demoInvitation} ledger on the same {@link D1} binding that
+ * {@link newDemoAccount} uses in the account and claim batch.
  *
  * @category constructors
  */

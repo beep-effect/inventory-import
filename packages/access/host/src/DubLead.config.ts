@@ -3,9 +3,10 @@
  *
  * **Details**
  *
- * The plugin is absent until a token is configured. No name, address or picture is sent. Better Auth ships no Dub
- * plugin at this pin. Dub's published plugin does not typecheck against it, and its default lead also sends the
- * account's name, address and picture. This declaration sends the two fields the decision allows.
+ * {@link configuredDub} enables the plugin only when {@link DubTokenSetting} supplies a token. The payload is a
+ * {@link DubLead}. No name, address or picture is sent. Better Auth ships no Dub plugin at this pin. Dub's published
+ * plugin does not typecheck against it, and its default lead also sends the account's name, address and picture. This
+ * declaration sends the two fields the decision allows.
  *
  * @packageDocumentation
  */
@@ -36,6 +37,7 @@ const DubTokenText = S.String.check(S.isPattern(/\S/)).pipe(
  *
  * The DUB_API_KEY setting. Empty leaves lead tracking off.
  *
+ * @see {@link DubTokenSetting.Encoded} for the token text before decoding.
  * @category models
  */
 export const DubTokenSetting = S.Union([BlankSetting, DubTokenText]).pipe(
@@ -47,6 +49,7 @@ export declare namespace DubTokenSetting {
   /**
    * The setting's text before it is decoded: a token, or blank.
    *
+   * @see {@link DubTokenSetting} for the schema that treats a blank token as absent.
    * @category models
    */
   export type Encoded = string
@@ -55,6 +58,7 @@ export declare namespace DubTokenSetting {
 /**
  * The lead Dub receives: its click id and the user id
  *
+ * @see {@link DubLead.Encoded} for the click and user IDs sent to Dub.
  * @category models
  */
 export class DubLead extends S.Opaque<DubLead, { readonly brand: unique symbol }>()(
@@ -71,6 +75,7 @@ export declare namespace DubLead {
   /**
    * The lead at the boundary.
    *
+   * @see {@link DubLead} for the schema that validates the lead.
    * @category models
    */
   export interface Encoded {
@@ -124,8 +129,9 @@ const leadSender =
     )
 
 /**
- * The lead plugin. `send` is called only after an email sign-up that carried Dub's click id, and only with that id
- * and the new account's id. A provider failure does not refuse the account: sign-up has already been admitted.
+ * The plugin enabled by {@link configuredDub}. Its `send` callback receives a {@link DubLead} only after an email
+ * sign-up that carried Dub's click id, and only with that id and the new account's id. A provider failure does not
+ * refuse the account: sign-up has already been admitted.
  *
  * @category constructors
  */
@@ -149,7 +155,7 @@ export const dubLead = (send: (lead: DubLead) => Effect.Effect<void>): AuthPlugi
 }
 
 /**
- * Lead tracking when a token is configured, and none when it is not.
+ * The {@link dubLead} plugin when {@link DubTokenSetting} supplies a token, and none otherwise.
  *
  * @category constructors
  */

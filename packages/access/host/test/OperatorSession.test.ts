@@ -1,5 +1,7 @@
 /**
- * The session read exposes the mark without replacing the person's membership with the operator's.
+ * {@link Sessions} returns a {@link SessionState} with the operator's name from the marked {@link AuthSession}.
+ * The signed-in person keeps their own membership.
+ *
  * @packageDocumentation
  */
 

@@ -1,6 +1,7 @@
 /**
- * The sign-in settings, read as `effect/Config` from the ConfigProvider the app gives (the Worker's `env`, or a
- * test's values). Secrets are `Config.Redacted`: printed or logged they read "<redacted>".
+ * The sign-in settings that {@link authSettings} reads as `effect/Config` from the ConfigProvider the app gives
+ * (the Worker's `env`, or a test's values). Secrets are `Config.Redacted`: printed or logged they read
+ * "<redacted>".
  *
  * @packageDocumentation
  */
@@ -42,10 +43,11 @@ const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
  *
  * **Details**
  *
- * A deployed stage's own password for its test accounts: any text but the password written in the repository. That
- * one opens the test accounts on every developer's machine, so a stage given it would open them to anyone who has read
- * the README. Blank stays allowed here: blank is no password at all.
+ * A deployed stage's own password for its test accounts: any text but the repository's {@link testAccountPassword}.
+ * That one opens the test accounts on every developer's machine, so a stage given it would open them to anyone who
+ * has read the README. Blank stays allowed here: blank is no password at all.
  *
+ * @see {@link StagePassword.Encoded} for the setting's text before it is checked and redacted
  * @category models
  */
 export const StagePassword = S.String.check(
@@ -60,6 +62,7 @@ export declare namespace StagePassword {
   /**
    * The text supplied by the stage sign-in setting before it is redacted in code.
    *
+   * @see {@link StagePassword} for the schema that refuses the repository's own password
    * @category models
    */
   export type Encoded = string
@@ -114,48 +117,51 @@ const OptionalStagePassword = optionalSecret({
 }).pipe($I.annotate("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
 
 /**
- * Codecs for the optional origin and redacted secrets read from the environment.
+ * Codecs for the optional origin and redacted secrets that {@link authSettings} reads from the environment.
  *
  * @category constants
  */
 export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword, OptionalClientId }
 
 /**
- * The sign-in settings. The shortest secret accepted, 32 characters, is `@beep/better-auth`'s rule. `production` is
- * the build's: a production build turns the breached-password check on and the test accounts off unless a variable
- * says otherwise.
+ * Load the sign-in settings ({@link AuthSettings}). The shortest secret accepted, 32 characters, is
+ * `@beep/better-auth`'s rule. `production` is the build's: a production build turns the breached-password check on
+ * and the test accounts off unless a variable says otherwise.
  *
  * **Details**
  *
  * - `BETTER_AUTH_SECRET`: secret. Signs the session cookies; at least 32 characters (`openssl rand -base64 32`).
  *   Required in production. In development `bun run dev` writes one into `.dev.vars` when there is none.
- * - `BETTER_AUTH_URL`: the address people open the app at, an http(s) origin (`https://app.example.com`). Unset locally: each request's
- *   own origin is used, so any dev or preview port works. When set it is the only trusted origin, and cookies are
- *   Secure exactly when it is `https:`.
+ * - `BETTER_AUTH_URL`: the address people open the app at, an http(s) origin accepted by {@link PublicUrl}
+ *   (`https://app.example.com`). Unset locally: each request's own origin is used, so any dev or preview port
+ *   works. When set it is the only trusted origin, and cookies are Secure exactly when it is `https:`.
  * - `PWNED_PASSWORD_CHECK`: `true` or `false`. Refuse a new password found in known breaches (Have I Been Pwned).
  *   Default: on in a production build, off in development. On, a sign-up is refused when the service cannot be reached.
  * - `TEST_ACCOUNTS`: `true` or `false`. Offer the seeded test accounts in one click on the sign-in page. Default: on in
  *   development, off in a production build. Only accounts the database holds are offered, and only `bun run dev`
  *   writes them, so a deployed database has none whatever this says.
- * - `TEST_ACCOUNT_PASSWORD`: secret. A deployed test or preview stage's own password for its test accounts, minted by
- *   its stack. Set, it opens the seeded test accounts, the password written in the repository is refused for every
- *   account, and the sign-in page offers no test account in one click. The repository's own password is refused
- *   here. Unset on a developer's machine and in production.
- * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
- *   closed in a production build, open in development. A value that is not `open` never opens it.
- * - `AUTH_OPERATOR_EMAILS`: the named operators. A nonempty list closes self-service organization creation on D1.
- *   The PostgreSQL host already closes that route.
+ * - `TEST_ACCOUNT_PASSWORD`: secret. {@link StagePassword} checks a deployed test or preview stage's own
+ *   password for its test accounts, minted by its stack. Set, it opens the seeded test accounts, the repository
+ *   password ({@link testAccountPassword}) is refused for every account, and the sign-in page offers no test
+ *   account in one click. The repository's own password is refused here. Unset on a developer's machine and in
+ *   production.
+ * - `SIGN_UP`: {@link SignUpSetting} controls who may make an account. `open`, `closed`, or the emails that may,
+ *   separated by commas. Default: closed in a production build, open in development. A value that is not `open`
+ *   never opens it.
+ * - `AUTH_OPERATOR_EMAILS`: the named operators. With a nonempty list, {@link organizationCreation} closes
+ *   self-service organization creation on D1. The PostgreSQL host already closes that route.
  * - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the Google web client's id and secret. Both set, Google sign-in
  *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
  * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
  *   sign-in is on. Either missing, it stays off.
- * - `STRIPE_SECRET_KEY`: secret. A Stripe test key (`sk_test_` or `rk_test_`), supplied from an `op://` reference.
- *   Empty leaves billing off. A live key (`sk_live_` or `rk_live_`) refuses to start. Set it only together with
- *   `STRIPE_WEBHOOK_SECRET`.
- * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value Stripe signs webhooks with, supplied from an `op://` reference.
- *   Empty leaves billing off.
- * - `DUB_API_KEY`: secret. A Dub token, supplied from an `op://` reference. Empty sends no lead. A lead is Dub's click
- *   id and the new account's id, and only for an email sign-up the admission rule allows.
+ * - `STRIPE_SECRET_KEY`: secret. A Stripe test key checked by {@link StripeSecretSetting} (`sk_test_` or
+ *   `rk_test_`), supplied from an `op://` reference. Empty leaves billing off. A live key (`sk_live_` or
+ *   `rk_live_`) refuses to start. Set it only together with `STRIPE_WEBHOOK_SECRET`.
+ * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value checked by {@link WebhookSecretSetting} that Stripe
+ *   signs webhooks with, supplied from an `op://` reference. Empty leaves billing off.
+ * - `DUB_API_KEY`: secret. A Dub token checked by {@link DubTokenSetting}, supplied from an `op://` reference.
+ *   Empty sends no lead. A lead is Dub's click id and the new account's id, and only for an email sign-up the
+ *   admission rule allows.
  *
  * @category constructors
  */
@@ -184,7 +190,7 @@ export const authSettings = (build: { readonly production: boolean; readonly pos
   })
 
 /**
- * The decoded sign-in settings.
+ * The decoded sign-in settings returned by {@link authSettings}.
  *
  * @category models
  */

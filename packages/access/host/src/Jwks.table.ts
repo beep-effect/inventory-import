@@ -11,7 +11,8 @@ import { date } from "@beep/d1/DrizzleColumn"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * Better Auth model `jwks`.
+ * Better Auth model `jwks`. The {@link date} columns record creation and optional expiry. {@link oauthChecks}
+ * supplies the table constraints.
  *
  * @category models
  */

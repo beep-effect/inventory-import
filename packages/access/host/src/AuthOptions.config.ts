@@ -5,7 +5,8 @@
  * **Details**
  *
  * The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
- * its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the
+ * {@link organizationRoles} defines permissions for the three values of {@link Role}.
+ * `member.role` has a CHECK constraint, so a fourth role is refused by the
  * database before any handler sees it. An admin-defined role is a separate row: it names one of the three as its
  * base and can only take the plugin's permissions away from that base. `member.definedRole` points at it.
  * `member.role` stays admin, editor or viewer, so the existing rules and audit lines keep reading those three.
@@ -76,7 +77,8 @@ import { $I } from "./internal/identity.ts"
 import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
 
 /**
- * The website supplies one pending account and a verification-only sender.
+ * The website supplies one pending {@link AccountEmail}, the site origin and the verification sender
+ * from {@link SignInCodeDeliveryShape}.
  *
  * @category models
  */
@@ -89,6 +91,7 @@ export interface ProfileVerification {
 /**
  * The configured sign-in address is invalid
  *
+ * @see {@link InvalidAuthBaseUrl.Encoded} for the error tag and the reason the address was refused
  * @category errors
  */
 export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>(
@@ -105,6 +108,7 @@ export declare namespace InvalidAuthBaseUrl {
   /**
    * The failure describing an invalid sign-in base address.
    *
+   * @see {@link InvalidAuthBaseUrl} for the schema that reads the rejected address diagnostic
    * @category models
    */
   export interface Encoded {
@@ -129,7 +133,7 @@ declare namespace EarliestMembership {
   }
 }
 
-/** The id of a stored member row, read only to name the row in the log; any text. */
+/** Any text can identify the stored member row in the {@link StoredMembershipUnreadable} log entry. */
 class StoredRowId extends S.Opaque<StoredRowId, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The member row's id as stored" })) }).pipe(
     $I.annotate("StoredRowId", { description: "The id of a stored member row" })
@@ -155,6 +159,7 @@ declare namespace StoredRowId {
  * and column while omitting the person and the stored value.
  * decision: 2026-12-01-a-malformed-earliest-membership-signs-in-with-no-organization
  *
+ * @see {@link StoredMembershipUnreadable.Encoded} for the tag, optional row ID and unreadable column
  * @category errors
  */
 export class StoredMembershipUnreadable extends S.TaggedError<
@@ -176,6 +181,7 @@ export declare namespace StoredMembershipUnreadable {
   /**
    * The diagnostic identifying the stored membership row and field that failed to decode.
    *
+   * @see {@link StoredMembershipUnreadable} for the schema that identifies the unreadable membership field
    * @category models
    */
   export interface Encoded {
@@ -193,6 +199,7 @@ export declare namespace StoredMembershipUnreadable {
  * A call a sign-in hook makes to Better Auth rejected. Names the call, and carries neither the rejection nor what was
  * sent, which can hold a password or a person's id; the hook turns it into a defect.
  *
+ * @see {@link AuthCallRejected.Encoded} for the error tag and name of the rejected call
  * @category errors
  */
 export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly brand: unique symbol }>(
@@ -213,6 +220,7 @@ export declare namespace AuthCallRejected {
   /**
    * The tagged failure used when a Better Auth operation is refused.
    *
+   * @see {@link AuthCallRejected} for the schema that identifies the failed Better Auth call
    * @category models
    */
   export interface Encoded {
@@ -221,7 +229,7 @@ export declare namespace AuthCallRejected {
   }
 }
 
-/** Runs one of Better Auth's calls as `call`; a rejection is a defect that names it. */
+/** Runs a Better Auth call and turns a rejection into an {@link AuthCallRejected} defect naming the call. */
 const authCall = <A>({
   call,
   run
@@ -233,7 +241,7 @@ const authCall = <A>({
     Effect.catchTag("AuthCallRejected", (rejected) => Effect.die(rejected))
   )
 
-/** The earliest membership's organization, or none when its row does not decode (logged, naming row and column). */
+/** Returns no organization and logs {@link StoredMembershipUnreadable} if the earliest membership cannot be decoded. */
 const earliestOrganization = Effect.fnUntraced(function* (
   rows: ReadonlyArray<unknown>
 ): Effect.fn.Return<O.Option<OrganizationId>> {
@@ -259,7 +267,7 @@ const runAuditHook = <Id, Hooks>(options: {
   options.tag.pipe(Effect.serviceOption, Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: options.run })))
 
 /**
- * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
+ * Maps each {@link Role} to its organization plugin permissions. An admin holds every plugin permission (the plugin's owner), so
  * the person who creates an organisation can manage it; editor and viewer hold none, so membership changes need an
  * admin. What an editor may do that a viewer may not is decided by `requireRole` in the handlers, not here.
  *
@@ -291,7 +299,7 @@ const activeOrganization = (session: R.ReadonlyRecord<string, unknown>): O.Optio
   S.decodeUnknownOption(S.String)(session["activeOrganizationId"])
 
 /**
- * The settings a refused request's session holds: the person's language, and their active organization's default.
+ * Builds {@link ReaderSettings} from the person's language and their active organization's default.
  * None without a session (a sign-in, a sign-up), so the browser's languages decide.
  */
 const storedLanguages = Effect.fnUntraced(function* (
@@ -322,8 +330,8 @@ const storedLanguages = Effect.fnUntraced(function* (
 })
 
 /**
- * The language a refusal is said in, chosen as the app chooses a reader's (`ReaderSettings.resolve`): the person's
- * own, then their organization's default, then the browser's `Accept-Language`, then English.
+ * {@link ReaderSettings.preferences} selects the refusal language from the person's setting, their organization's
+ * default, the browser's `Accept-Language` and finally English, in that order.
  */
 const refusalLanguage = (context: GenericEndpointContext): Effect.Effect<Shipped> =>
   Effect.map(
@@ -336,11 +344,11 @@ const refusalLanguage = (context: GenericEndpointContext): Effect.Effect<Shipped
       }).tag
   )
 
-/** The book's translations, each language's as a record any code may be looked up in. */
+/** Translations from {@link authRefusalBook}, indexed by language and refusal code. */
 const refusalEntries: R.ReadonlyRecord<Translated, Translation<typeof AuthRefusalCode>> = authRefusalBook
 
 /**
- * Better Auth's refusals in `tag`, by code: each code the book has words for in that language (in Mexican Spanish,
+ * Each {@link AuthRefusalCode} translated by {@link authRefusalBook} for `tag` (in Mexican Spanish,
  * its own or the Spanish). A code it lacks is left out, so its message stays the English Better Auth wrote.
  */
 const formatRefusals = memoize(({ tag }: { readonly tag: Translated }): Record<string, string> => {
@@ -358,7 +366,8 @@ const spanish = { tag: readerTags.spanish } as const
 const mexicanSpanish = { tag: readerTags.mexicanSpanish } as const
 
 /**
- * Better Auth's refusals in each language the app ships, by code. English, the default, holds none: an English
+ * Translations from {@link authRefusalBook} for each {@link Shipped} language.
+ * English, the default, holds none: an English
  * caller reads the message Better Auth wrote, with any detail it gave, and a code another language lacks falls back
  * to it.
  *
@@ -375,8 +384,8 @@ export const refusalTranslations = {
 } satisfies Record<Shipped, Record<string, string>>
 
 /**
- * A password or provider session opens in the person's earliest organisation. An SSO callback does not use this: it
- * names the provider's organization or it is refused.
+ * A password or provider session opens in the person's earliest organisation. For SSO callbacks,
+ * {@link ssoSession} selects the provider's organization or refuses the request.
  */
 const earliestOrganizationSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
   readonly session: Session
@@ -407,8 +416,8 @@ const earliestOrganizationSession = <Session extends { readonly token: string; r
       )
 
 /**
- * The organization a new session opens in: an SSO callback's provider organization, or else the person's earliest.
- * A failed read of a stored row is a defect that names the call.
+ * {@link ssoSession} selects the provider's organization for SSO callbacks. Other sign-ins use the earliest
+ * membership. A rejected database call raises an {@link AuthCallRejected} defect naming the call.
  */
 const openingSession = <Session extends { readonly token: string; readonly userId: string }>(input: {
   readonly session: Session
@@ -442,13 +451,14 @@ const sessionRenewalAge = Duration.days(1)
 
 /**
  * The window and maximum every authentication route shares, including use of an organization API key.
+ * {@link authRules} sets lower limits for sign-in, sign-up, username claims and demo requests and redemptions.
  *
  * @category constants
  */
 export const sharedRateLimit = { window: Duration.minutes(1), maximum: 100 }
 
 /**
- * What a password found in known breaches is told, in the app's own words.
+ * The breach warning configured by {@link authRules}. {@link authRefusalBook} translates `PASSWORD_COMPROMISED`.
  *
  * @category constants
  */
@@ -456,9 +466,11 @@ export const pwnedPasswordMessage =
   "This password appears in known data breaches, so it is easy to guess. Choose a different one."
 
 /**
- * The full Better Auth configuration for this app. `database` is the Drizzle adapter in the Worker and an in-memory
- * SQLite database in the schema script and the fast tests. The rest comes from the settings (`authSettings` in
- * Settings.config.ts) through `signIn` (SignIn.layer.ts).
+ * The inputs {@link authOptions} turns into the full Better Auth configuration. {@link AuthRulesInput}
+ * omits the database and secret. The schema tools supply a SQLite database or a PostgreSQL pool,
+ * while the fast tests use Better Auth's memory adapter. The site's `signIn` in SignIn.route.ts gets
+ * its settings from `authSettings` in Auth.config.ts through `authStartup` and supplies the Drizzle
+ * adapter separately from the rules.
  */
 type AuthOptionsInput = {
   readonly database: NonNullable<BetterAuthOptions["database"]>
@@ -491,10 +503,9 @@ type AuthOptionsInput = {
 }
 
 /**
- * The choices both constructions of Better Auth are made from, with no database and no secret: the site's
- * (`authOptions`) and the model Worker's, which is given its
- * database by a layer and the site's secret in its own field. One module, so both read the same tables, sign and read
- * the same cookie, and keep the same sessions.
+ * The choices {@link authRules} shares between the site's {@link authOptions} and the model Worker.
+ * The model Worker receives its database through a layer and the site's secret in a separate field.
+ * Both use the same tables, cookie and sessions.
  *
  * @category models
  */
@@ -505,7 +516,8 @@ export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
  *
  * **Details**
  *
- * One writer of an organization's people: the app's People handler, through Better Auth's server calls
+ * {@link authRules} puts these routes in `disabledPaths`. The app's People handler writes memberships through
+ * Better Auth's server calls
  * (`api.addMember`, `api.updateMemberRole`) or the model once the organization is founded. Better Auth checks
  * `disabledPaths` in its router only, so those server calls still run. Teams, roles, grants and the organization's
  * own update stay open.
@@ -525,7 +537,7 @@ export const closedMemberPaths = [
 ] as const
 
 /**
- * Builds Better Auth from explicit security choices, omitting absent third-party options.
+ * Adds the database and secret to {@link authRules}, omitting absent third-party options.
  *
  * @category constructors
  */
@@ -535,8 +547,8 @@ export const authOptions = (input: AuthOptionsInput) =>
 const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" } as const
 
 /**
- * Everything of Better Auth's configuration but its database and its secret, from explicit security choices, omitting
- * absent third-party options.
+ * Builds the shared settings from {@link AuthRulesInput}, omitting absent third-party options.
+ * {@link authOptions} supplies the database and secret. {@link withSignInCodes} enables emailed codes.
  *
  * @category constructors
  */
@@ -806,7 +818,7 @@ const signInCodeLifetime = Duration.minutes(5)
 const signInCodeAttempts = 3
 
 /**
- * Email-code routes this app does not serve. Checking a code on its own would spend attempts outside a flow, and the
+ * Routes disabled by {@link signInCodes}. Checking a code on its own would spend attempts outside a flow, and the
  * deprecated reset request duplicates `/email-otp/request-password-reset`. Verifying an address, resetting a password
  * and changing an address stay open.
  *
@@ -832,13 +844,7 @@ const verifiedAccount = ({
     Effect.map((found) => O.exists(O.fromNullOr(found), ({ user }) => user.emailVerified))
   )
 
-/**
- * Hands Better Auth's code to `delivery`, decoded into the `Redacted` message first. A sign-in code and a password-reset
- * code are sent only for an account whose address is verified. A verification or address-change code is sent whenever
- * the plugin asks: it already withholds a code for an unknown address, and for an address another account already
- * uses. Without a request to look the account up in, nothing is sent. A message that does not decode, or a provider
- * that refuses it, is logged naming neither the address nor the code.
- */
+/** Logs a {@link SignInCodeUndelivered} failure without the address or code and raises it as a defect. */
 const dieUndelivered = <A, E, R>(effect: Effect.Effect<A, E | SignInCodeUndelivered, R>) =>
   effect.pipe(
     Effect.catchTag("SignInCodeUndelivered", (refused) =>
@@ -923,6 +929,10 @@ const resetWithheld = Effect.logInfo(
   "A reset code was asked for an account whose address is not verified; nothing was sent"
 )
 
+/**
+ * Sends a {@link SignInCodeMessage} through the configured delivery. Sign-in and password reset require a
+ * verified account. For address verification and changes, the plugin decides whether to request delivery.
+ */
 const signInCodeSent = ({
   delivery,
   data,
@@ -984,7 +994,7 @@ const signInByCodeAllowed = ({
 const verifiedCodeRoute = (path: string | undefined) =>
   path === "/sign-in/email-otp" || path === "/email-otp/reset-password"
 
-/** Better Auth's hook that holds sign-in and password reset by code to verified accounts (`signInByCodeAllowed`). */
+/** The hook used by {@link signInCodes} to restrict sign-in and password reset to verified accounts. */
 const verifiedAccountsOnly = {
   id: "sign-in-code-verified-accounts",
   hooks: {
@@ -1003,9 +1013,9 @@ const verifiedAccountsOnly = {
 type AuthRules = ReturnType<typeof authRules>
 
 /**
- * Email codes, delivered through `delivery`, as one declaration: the email-code plugin, the hook that holds sign-in
- * and password reset to verified accounts, and the two routes this app does not serve. Verifying an address, resetting
- * a password and changing an address are open. No tables of its own (codes are `verification` rows), so it runs on both stores.
+ * One {@link AuthPluginDeclaration} bundles email delivery, the verified-account hook for sign-in and reset,
+ * and the routes disabled by {@link signInCodeClosedPaths}. Address verification, password reset and address
+ * changes stay open. Both stores use the existing `verification` table for codes.
  *
  * @category constructors
  */
@@ -1036,7 +1046,10 @@ export const signInCodes = (delivery: SignInCodeDeliveryShape): AuthPluginDeclar
   disabledPaths: signInCodeClosedPaths
 })
 
-/** The configuration `rules` with the email-code plugin and its closed routes added. */
+/**
+ * The configuration `rules` with the email-code plugin from {@link signInCodes} added and the routes in
+ * {@link signInCodeClosedPaths} disabled.
+ */
 const signInCodesAdded = <Rules extends AuthRules>({
   rules,
   delivery
@@ -1049,10 +1062,10 @@ const signInCodesAdded = <Rules extends AuthRules>({
 type WithSignInCodes<Rules extends AuthRules> = ReturnType<typeof signInCodesAdded<Rules>>
 
 /**
- * Better Auth's configuration with sign-in by emailed code added, delivered through `delivery`. Only an account that
+ * Adds the plugin and route restrictions from {@link signInCodes} to the supplied configuration. Only an account that
  * already exists and whose address is verified can receive a code or sign in with one; an unknown address makes no
  * account, and neither it nor an unverified account is told anything different from a verified one. A code is six digits, stored hashed, lasts five minutes, opens one session and allows three wrong tries.
- * The session opens in the person's earliest organization, as a password sign-in does (`authRules`'s session hook).
+ * The session opens in the person's earliest organization, as a password sign-in does through the session hook in {@link authRules}.
  *
  * @category constructors
  */

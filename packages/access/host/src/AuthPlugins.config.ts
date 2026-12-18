@@ -1,8 +1,8 @@
 /**
- * The one list of Better Auth plugins this app adds to the base rules (`authRules`), each declared once with the
- * stores it runs on. Both constructions read it: the D1 one (SignIn.route.ts) takes the declarations that run on
- * both stores, the PostgreSQL one (TrialSignIn.route.ts) takes them all, and `bun run beep app auth schema` checks
- * each store's tables against the same list.
+ * {@link authPlugins} lists the Better Auth plugins this app adds to the base rules (`authRules`). Each
+ * {@link AuthPluginDeclaration} names the stores its plugin runs on. Both constructions read it: the D1 one
+ * (SignIn.route.ts) takes the declarations that run on both stores, the PostgreSQL one (TrialSignIn.route.ts)
+ * takes them all, and `bun run beep app auth schema` checks each store's tables against the same list.
  *
  * **Details**
  *
@@ -34,8 +34,9 @@ import { workspaceLinks } from "./WorkspaceLinks.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
- * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
- * directory's token) is left out when the construction has none. A new plugin is one more line here.
+ * Every plugin this app adds to the base rules, in order, each as an {@link AuthPluginDeclaration}. A part that
+ * needs a runtime value (a delivery, a directory's token) is left out when the construction has none. A new
+ * plugin is one more line here.
  *
  * @category constants
  */
@@ -44,21 +45,27 @@ export const authPlugins = (input: {
   readonly recovery?: AuthPluginDeclaration
   /** Agent Auth on the dedicated PostgreSQL stage. */
   readonly agent?: AuthPluginDeclaration
-  /** The exact deployment origin for WebAuthn; none when this handler serves no passkeys. */
+  /**
+   * The exact deployment origin {@link stagePasskeys} uses for WebAuthn. Absent when this handler serves no
+   * passkeys.
+   */
   readonly passkeySite: O.Option<URL>
-  /** A site with a private review mailbox can offer individual demo workspaces. */
+  /** A site with a private review mailbox can offer individual demo workspaces through {@link workspaceLinks}. */
   readonly demo?: O.Option<WorkspaceLinks>
   /** The browser challenge configured for this website. */
   readonly challenge: O.Option<AuthPluginDeclaration>
-  /** The private registry for this browser authentication handler. */
+  /** The private registry that {@link memberUsernames} uses for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
-  /** Where email codes and invitations go; none offers no email code and sends no invitation. */
+  /** Delivery for {@link signInCodes} and invitations. None offers no email code and sends no invitation. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
-  /** The origin that signs MCP access tokens. Unset uses the loopback issuer. */
+  /** The origin that signs MCP access tokens. If omitted, {@link mcpIssuer} uses the loopback issuer. */
   readonly issuer?: string
-  /** Accounts named as operators. None means the stage named nobody. */
+  /**
+   * Operator accounts for {@link accountOperators} and {@link workspaceLinks}. None means the stage named
+   * nobody.
+   */
   readonly operators?: ReadonlyArray<string>
   /** Google One Tap, present only when the Google client is configured. */
   readonly oneTap?: O.Option<AuthPluginDeclaration>

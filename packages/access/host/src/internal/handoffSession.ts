@@ -17,13 +17,16 @@ const prefix = "handoff-"
 
 /**
  * Only the server mints session tokens. The random suffix identifies a new independent database row.
+ * {@link isHandoffSession} recognizes the prefix and {@link withHandoffExpiry} enforces the embedded deadline on
+ * refresh.
  *
  * @category constructors
  */
 export const newHandoffToken = (expiry: Date) => prefix + expiry.getTime() + "-" + generateRandomString(32)
 
 /**
- * Native password and provider sessions have ordinary random tokens.
+ * Recognize the prefix set by {@link newHandoffToken}. Native password and provider sessions have ordinary random
+ * tokens.
  *
  * @category predicates
  */
@@ -56,7 +59,8 @@ const boundWrites = (db: DBTransactionAdapter): DBTransactionAdapter => ({
 })
 
 /**
- * Keep the same deadline for both the ordinary adapter and a transaction opened by Better Auth.
+ * Keep the deadline embedded by {@link newHandoffToken} for both the ordinary adapter and a transaction opened by
+ * Better Auth.
  *
  * @category constructors
  */

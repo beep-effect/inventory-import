@@ -1,6 +1,6 @@
 /**
  * Better Auth's `rateLimit` table, as the migrations store it: the requests counted for one key in the current window.
- * Workers keep no memory between isolates, so the counts live here. `lastRequest` is a `bigint` column holding
+ * Workers keep no memory between isolates, so the counts live here. `lastRequest` is a {@link bigint} column holding
  * milliseconds since 1970.
  *
  * @packageDocumentation

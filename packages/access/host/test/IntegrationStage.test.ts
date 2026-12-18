@@ -1,5 +1,6 @@
 /**
- * Only the integration stage's pinned site may carry Cloudflare's always-pass Turnstile keys or the plugin routes.
+ * Checks that {@link integrationSwitches} permits Cloudflare's always-pass {@link turnstileTestKeys} and the
+ * plugin routes only on the integration stage's pinned site.
  *
  * @packageDocumentation
  */

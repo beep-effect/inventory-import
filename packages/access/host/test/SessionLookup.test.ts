@@ -1,8 +1,9 @@
 /**
- * The one session lookup every model's `Session` middleware is to rest on, over the in-memory twins and Better Auth's
- * stand-ins: who a session acts as, the page that names somebody else, the minute a verdict is trusted for, and
- * whether a member is still in the organization a guarded read asks about, and whether the person signed in is a named
- * operator, which the model's Worker reads before an operator's founding.
+ * Tests of {@link SessionLookupLive} for every model's `Session` middleware, using the twins from
+ * {@link accessMemory} and sessions from {@link BetterAuthTest}: who a session acts as, the page that names
+ * somebody else, the minute a verdict is trusted for, and whether a member is still in the organization a
+ * guarded read asks about. Before founding, the model's Worker uses {@link SessionLookupOnBinding} to check
+ * whether the caller is a named operator by session or MCP bearer token.
  *
  * @packageDocumentation
  */
@@ -59,7 +60,7 @@ const elena = Member.make({
   organizationId: OrganizationId.make("org_northline"),
   organizationName: "Sample Supply Co. (test)"
 })
-/** Removed from Example Works: the row stays, with no account, as on D1. */
+/** {@link membership} marks Priya as removed from Example Works, keeping her row without an account as on D1. */
 const priya = Member.make({
   id: MemberId.make("mem_priya"),
   name: "Priya Raman",

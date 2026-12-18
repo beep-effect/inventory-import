@@ -11,7 +11,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../src/internal/identity.ts"
 
-/** Unexpected rejection of a Better Auth call from a test fixture. */
+/**
+ * Unexpected rejection of a Better Auth call from a test fixture.
+ *
+ * @see {@link AuthCallFailed.Encoded} for the wire representation of the rejection.
+ */
 export class AuthCallFailed extends S.TaggedError<AuthCallFailed, { readonly brand: unique symbol }>(
   $I.id("AuthCallFailed")
 )(
@@ -20,18 +24,27 @@ export class AuthCallFailed extends S.TaggedError<AuthCallFailed, { readonly bra
   { description: "A Better Auth call in a fixture failed" }
 ) {}
 
-/** The test failure on the wire. */
+/**
+ * Types used by tests that inspect a rejected authentication call.
+ *
+ * @see {@link AuthCallFailed.Encoded} for the rejection tag and cause on the wire
+ */
 export declare namespace AuthCallFailed {
+  /**
+   * The serialized test failure, including the JSON representation of its cause.
+   *
+   * @see {@link AuthCallFailed} for the error schema that decodes this representation.
+   */
   export interface Encoded {
     readonly _tag: "AuthCallFailed"
     readonly cause: S.Json
   }
 }
 
-/** Keep an unexpected Better Auth rejection in the test's error channel. */
+/** Keep an unexpected Better Auth rejection in the test's error channel as an {@link AuthCallFailed}. */
 export const rejectedAuthCall = (cause: unknown) => AuthCallFailed.make({ cause })
 
-/** A response's JSON body read as `schema`: an unreadable or unexpected body fails the test. */
+/** Read the JSON response as `schema`. An unreadable or unexpected body fails with {@link AuthCallFailed}. */
 export const readJson = <A, I>(schema: S.Codec<A, I>) =>
   Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed> {
     const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7766181c4b79dde125f8197ae5f11c9a07425b7760e9eefe3ecc029e9a03b9e",
+  "review_key": "similar-code:review:v1:3dbc497715c2232d6fa564cd4b979651e30c861b2c525aee86fb1c928cdc1667",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both routes already share authStartup, authRules and composeAuth. signIn uses D1 and the site's signup policy. trialSignIn disables account creation and chooses between a browser adapter with code delivery and a PostgreSQL SCIM adapter with delivery disabled. Combining the routes risks enabling signup or sending browser codes on directory requests."
+}

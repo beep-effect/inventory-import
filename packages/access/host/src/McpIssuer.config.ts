@@ -1,8 +1,9 @@
 /**
- * The OAuth provider and JWT plugins Better Auth 1.7.29 composes for an MCP client or a device. `mcp()` is the provider:
- * a separate `oauthProvider()` would register the same routes twice. It grants the scopes `McpScope` lists:
- * reading items, proposing to the knowledge model and reading it; none of them rules on a proposal. The JWT plugin signs the access tokens and
- * publishes the key set. Its session-token route stays closed, so a browser session cannot be exchanged for a token.
+ * The OAuth provider and JWT plugins Better Auth 1.7.29 composes for an MCP client or a device. `mcp()` is the
+ * provider: a separate `oauthProvider()` would register the same routes twice. It grants the scopes
+ * {@link McpScope} lists: reading items, proposing to the knowledge model and reading it; none of them rules on
+ * a proposal. The JWT plugin signs the access tokens and publishes the key set. Its session-token route stays
+ * closed, so a browser session cannot be exchanged for a token.
  *
  * @packageDocumentation
  */
@@ -27,7 +28,7 @@ import { McpScope } from "./McpScopes.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The scope that reads the items of the consenting member's organization, and nothing else.
+ * The {@link McpScope} that reads the items of the consenting member's organization, and nothing else.
  *
  * @category constants
  */
@@ -43,7 +44,7 @@ class McpIssuerOrigin extends S.Opaque<McpIssuerOrigin, { readonly brand: unique
 ) {}
 
 /**
- * The origin that signs MCP tokens: the configured public origin, or the loopback issuer when none is set.
+ * The origin that signs MCP tokens: the configured public origin, or {@link loopbackIssuer} when none is set.
  *
  * @category getters
  */
@@ -51,7 +52,7 @@ export const mcpIssuer = (origin: O.Option<string>): string =>
   McpIssuerOrigin.make(R.getSomes({ issuer: origin })).issuer
 
 /**
- * The protected resource identifier access tokens are bound to.
+ * Appends `/mcp` to the origin from {@link mcpIssuer}. {@link oauthAndMcp} binds access tokens to this resource.
  *
  * @category getters
  */
@@ -59,14 +60,17 @@ export const mcpResourceOf = (issuer: string): string => `${issuer}/mcp`
 
 /**
  * The path of the consent screen, relative to the site origin.
+ * {@link oauthAndMcp} uses this path for both the MCP consent page and the post-login page.
  *
  * @category constants
  */
 export const consentPath = "/consent"
 
 /**
- * JWT and MCP for one issuer. The consent is stored against the session's active organization, and that id is a claim
- * on the access token (`organization_id`). The session `/token` route is closed.
+ * One {@link AuthPluginDeclaration} for JWT and MCP, sharing the origin selected by {@link mcpIssuer}. The
+ * consent is stored against the session's active organization, and that id is a claim on the access token
+ * (`organization_id`). The session `/token` route is closed. The plugin list includes {@link mcpRegistration}
+ * and the device grant flow from {@link deviceGrantPlugins}.
  *
  * @category constructors
  */

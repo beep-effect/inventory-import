@@ -206,8 +206,8 @@ const organizationForSignIn = Effect.fnUntraced(function* (input: Prepared): Eff
 
 /**
  * The session change for an SSO callback, or none when this request is not one. A callback that is SSO and is not
- * allowed fails instead of opening the person's earliest organization. `findOne` reads one stored row, or null when
- * there is none; the caller makes a failed read a named defect.
+ * allowed fails with {@link HookRefused} instead of opening the person's earliest organization. `findOne` reads one
+ * stored row, or null when there is none; the caller makes a failed read a named defect.
  *
  * @category constructors
  */

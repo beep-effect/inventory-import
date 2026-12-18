@@ -64,7 +64,8 @@ const newProof = Effect.fn("newProof")(
 const refuse = () => DemoEntryRefused.make({})
 
 /**
- * Issue and spend proofs at a canonical HTTPS origin. Delivery runs after the write commits.
+ * Implement {@link DemoInvitationsShape} to issue and spend proofs at a canonical HTTPS origin. Delivery through
+ * {@link DemoDeliveryShape} runs after the write commits.
  *
  * @category constructors
  */
@@ -154,7 +155,8 @@ export const demoInvitations = ({
 }
 
 /**
- * Read a completed claim directly from the ledger for model authorization, without a delivery dependency.
+ * Implement {@link DemoClaimsShape} for model authorization by reading a completed claim from
+ * {@link demoInvitation} as a {@link DemoGrant}. Only {@link demoInvitations} needs a delivery service.
  *
  * @category constructors
  */

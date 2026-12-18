@@ -1,5 +1,6 @@
 /**
- * Better Auth's `session` table, as the migrations store it: one signed-in browser, deleted with its user.
+ * Better Auth's `session` table, as the migrations store it: one signed-in browser, deleted with its account in
+ * {@link user}.
  *
  * @packageDocumentation
  */
@@ -12,7 +13,8 @@ import { sessionFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `session`: one signed-in browser, and the organization it acts in.
+ * `session`: one signed-in browser, and the organization it acts in. {@link sessionFields} defines the shared
+ * columns, including the reference to the owning {@link user}.
  *
  * @category models
  */

@@ -12,7 +12,8 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * `subscription`: one organization's plan state.
+ * `subscription`: one organization's plan state. {@link subscriptionFields} builds its columns using the D1
+ * mappings in {@link d1ColumnKinds}.
  *
  * @category models
  */

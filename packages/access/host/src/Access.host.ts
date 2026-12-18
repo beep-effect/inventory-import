@@ -1,6 +1,7 @@
 /**
- * The access context as the app composes it: its ports on D1, the session answer, and the random source the handlers
- * make ids with. The gateway a model call is taken through left it at move 2's hosted half: it is the usage context's
+ * {@link AccessLive} combines the D1 ports in {@link AccessAdaptersD1} with the session service and random
+ * source supplied by {@link accessServices}.
+ * The gateway a model call is taken through left it at move 2's hosted half: it is the usage context's
  * now (`@inventory/usage-contract/Allowance/ModelAllowance.port`), and the site's Worker provides it.
  *
  * @packageDocumentation
@@ -18,6 +19,8 @@ import { Sessions } from "./SessionIdentity.adapter.ts"
 
 /**
  * Every access port on the database the caller provides.
+ * {@link MemberDirectoryD1} resolves members, {@link PeopleStoreD1} and {@link GroupStoreD1} manage people and
+ * groups, {@link AuditTrailStoreD1} records activity and {@link ReaderPreferencesD1} stores reader preferences.
  *
  * @category layers
  */
@@ -30,8 +33,8 @@ export const AccessAdaptersD1 = Layer.mergeAll(
 )
 
 /**
- * The session answer over whatever provides the ports: the D1 adapters in the Worker, the in-memory
- * twins in a fast test.
+ * Provides {@link Sessions} over the caller's ports. The Worker supplies {@link AccessAdaptersD1},
+ * while fast tests supply in-memory implementations.
  *
  * @category layers
  */
@@ -39,7 +42,8 @@ export const accessServices = (build: Parameters<typeof Sessions.layer>[0]) =>
   Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /**
- * The access context on D1 and Better Auth, for a build. The `Identity` middleware is not in it: the app chooses
+ * The access context on D1 and Better Auth, for a build. {@link accessServices} uses the ports in
+ * {@link AccessAdaptersD1}. The `Identity` middleware is not in it: the app chooses
  * one (`SessionIdentityLive` in the Worker, the header identity in tests), so neither is pulled into a build by this
  * file.
  *

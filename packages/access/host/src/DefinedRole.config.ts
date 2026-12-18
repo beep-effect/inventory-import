@@ -1,7 +1,8 @@
 /**
- * Holds admin-defined roles to the decision: a role names admin, editor or viewer as its base and can only keep
- * plugin permissions that base already has. Team create, update and delete then follow the defined role when a
- * member holds one, and the stored role otherwise.
+ * {@link definedRoleLimits} holds admin-defined roles to the decision: a role names admin, editor or viewer as its base
+ * {@link Role} and can only keep plugin permissions that base already has ({@link permissionsFitBase}). Team create,
+ * update and delete are checked by {@link teamActionAllowed} and follow the defined role when a member holds one, and
+ * the stored role otherwise.
  *
  * @packageDocumentation
  */
@@ -70,7 +71,7 @@ const reservedName = /^\s*(?:admin|editor|viewer|owner|member)\s*$/i
 
 const reserved = (name: string): boolean => reservedName.test(name)
 
-/** Refuses a defined role that would grant more than its base. */
+/** Refuses a role when {@link permissionsFitBase} finds permissions beyond its base role. */
 const guardCreateRole = (body: unknown): Effect.Effect<void, APIError> => {
   const decoded = CreateRoleBody.decodeUnknownOption(body)
   if (O.isNone(decoded) || reserved(decoded.value.role)) return Effect.fail(beyondBase)
@@ -263,7 +264,8 @@ const guardTeamRequest = Effect.fnUntraced(function* (input: {
 })
 
 /**
- * Before-hooks for defined roles and the team changes they can take away.
+ * Before-hooks for checking defined roles with {@link permissionsFitBase} and team changes with
+ * {@link teamActionAllowed}.
  *
  * @category constants
  */

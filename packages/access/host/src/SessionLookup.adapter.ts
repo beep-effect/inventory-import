@@ -1,11 +1,12 @@
 /**
- * THE ONE SESSION LOOKUP. The kernel's `SessionLookup` on Better Auth and the member directory: the session cookie
- * names a user and their active organization, their membership there is the member, and the header a page names its
- * member in (`pageMemberHeader`) can only refuse, when the session's member is somebody else by then. The `/api/v1`
- * `Identity` middleware and each model's `Session` middleware use this lookup to resolve the actor consistently.
- * An admin call can also prove its operator by an MCP bearer. No caller can assert an operator id.
+ * The API and model middleware use {@link SessionLookup} to resolve the acting member from the session
+ * cookie and {@link MemberDirectory}. A mismatch with {@link pageMemberHeader} can only reject the request.
+ * For admin calls, a verified MCP bearer can prove operator identity. Callers cannot supply an operator ID.
  *
  * **Details**
+ *
+ * When an authorization header is present, the lookup rejects mixed credentials and never falls back to a
+ * session. {@link memberOfGrant} checks consent and membership before the operator account is verified.
  *
  * decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
  *
@@ -46,7 +47,12 @@ import { memberNowOf } from "./internal/sessionLookup.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { readRefused, sessionRefused } from "./internal/storage.ts"
 
-/** The site writes this header only on the private admin RPC. @category constants */
+/**
+ * The site writes this header only on the private admin RPC. {@link SessionLookupOnBinding} reads it
+ * as the expected issuer of the MCP bearer token.
+ *
+ * @category constants
+ */
 export const foundingIssuerHeader = "x-inventory-founding-issuer"
 
 const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAuth | MemberDirectory> =>
@@ -190,12 +196,19 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
   )
 
 /**
- * `SessionLookup` over Better Auth's session and the member directory. A verdict is trusted for a minute at most,
- * and never past the session's own end (`expiresAt`, as Better Auth's stored row says when it is read).
+ * Implements {@link SessionLookup} using the {@link BetterAuth} session and {@link MemberDirectory}. A
+ * {@link SessionVerdict} is trusted for at most a minute and never past the stored session's `expiresAt`.
+ * This layer checks MCP bearer tokens against the configured issuer. On the private binding,
+ * {@link SessionLookupOnBinding} instead reads the expected issuer from the site's admin request.
  *
  * @category layers
  */
 export const SessionLookupLive = lookup(false)
 
-/** Judge the bearer against the issuer set by the site's private admin client. @category layers */
+/**
+ * Implements {@link SessionLookup} on the private binding. The site's admin client supplies the expected
+ * bearer issuer through {@link foundingIssuerHeader}. {@link SessionLookupLive} uses the configured issuer.
+ *
+ * @category layers
+ */
 export const SessionLookupOnBinding = lookup(true)

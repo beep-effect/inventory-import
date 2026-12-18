@@ -1,5 +1,6 @@
 /**
- * Exercise the CAPTCHA plugin through Better Auth's handler before a sign-in, account or email request takes effect.
+ * Exercise the CAPTCHA plugin {@link trialTurnstile} through Better Auth's handler before a sign-in, account or
+ * email request takes effect.
  *
  * @packageDocumentation
  */

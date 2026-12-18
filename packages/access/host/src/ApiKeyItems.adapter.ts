@@ -1,6 +1,7 @@
 /**
- * Reads one organization's items with an organization or personal API key. The key is verified for the items-read
- * permission. A key for another organization is refused, and a personal key is refused once its member is gone.
+ * {@link readOrganizationItems} reads one organization's items with an organization or personal API key.
+ * {@link verifyOrganizationKey} checks the key for {@link itemsReadPermission}. A key for another organization
+ * or a personal key whose member is gone yields {@link ApiKeyRefused}.
  *
  * @packageDocumentation
  */
@@ -21,6 +22,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * An organization API key was refused
  *
+ * @see {@link ApiKeyRefused.Encoded} for the refusal on the wire
  * @category errors
  */
 export class ApiKeyRefused extends S.TaggedError<ApiKeyRefused, { readonly brand: unique symbol }>(
@@ -39,6 +41,7 @@ export declare namespace ApiKeyRefused {
   /**
    * The refusal on the wire.
    *
+   * @see {@link ApiKeyRefused} for the decoded refusal and its reasons
    * @category models
    */
   export interface Encoded {
@@ -137,7 +140,8 @@ const actingOrganization = (key: VerifiedKey): O.Option<string> =>
     : O.some(key.referenceId)
 
 /**
- * The items of `organizationId` when `key` verifies for that organization. Any other organization is refused.
+ * The items of `organizationId` when `key` verifies for that organization. {@link verifyOrganizationKey} supplies
+ * the verifier. A different organization yields {@link ApiKeyRefused}.
  *
  * @category programs
  */
@@ -174,9 +178,11 @@ export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(f
 const notInConfiguration = "INVALID_API_KEY"
 
 /**
- * Verifies `key` for the items-read permission through the driver's typed server API, `auth.api`: first as an
- * organization key, then, when it is not one, as a personal key. Neither configuration is Better Auth's default, so
- * each call names one. An API without the API key plugin's route, or a rejected call, refuses the key as invalid.
+ * Verifies `key` for {@link itemsReadPermission} through the driver's typed server API
+ * ({@link BetterAuthDriverApi}), `auth.api`: first as an organization key, then, when it is not one, as a personal
+ * key. Neither configuration is Better Auth's default, so each call names one. An API without the API key plugin's
+ * route, or a rejected call, returns {@link ApiKeyRefused} with reason `Invalid`. {@link readOrganizationItems}
+ * checks the resulting organization.
  *
  * @category constructors
  */

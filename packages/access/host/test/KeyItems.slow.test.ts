@@ -1,7 +1,7 @@
 /**
- * HTTP route checks for `KeyItemsRoute`: missing or invalid keys return 401, another organization returns 403, key
- * rotation revokes the old key while keeping the replacement working, personal keys respect member removal from
- * `MemberDirectory`, and `StorageUnavailable` maps to 503.
+ * HTTP route checks for {@link KeyItemsRoute}: missing or invalid keys return 401, another organization returns
+ * 403, key rotation revokes the old key while keeping the replacement working, personal keys respect member removal
+ * from `MemberDirectory`, and {@link StorageUnavailable} maps to 503.
  *
  * @packageDocumentation
  */

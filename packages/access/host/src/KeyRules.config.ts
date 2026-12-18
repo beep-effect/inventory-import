@@ -1,7 +1,8 @@
 /**
- * The rules around Better Auth's API key routes. An organization key stores the ceiling its admin picked, viewer or
- * editor. A personal key stores its member's own role, never a higher one, and names that member. An admin may
- * revoke a personal key; another member may not.
+ * Better Auth routes distinguish organization keys ({@link organizationKeyConfigId}) from personal keys
+ * ({@link personalKeyConfigId}). An organization key stores the viewer or editor ceiling its admin picked.
+ * A personal key names its member and stores that member's own {@link Role}, never a higher one.
+ * Only an admin may revoke another member's personal key.
  *
  * @packageDocumentation
  */
@@ -31,7 +32,10 @@ const aboveRole = "A personal key cannot exceed your role."
 const signInFirst = "Sign in to create a key."
 const keyTable = "apikey"
 
-/** The ceiling an admin may store on an organization key: any role but an admin's. Writes for an editor key wait. */
+/**
+ * The ceiling an admin may store on an organization key: any {@link Role} but an admin's. Writes for an editor key
+ * wait.
+ */
 const OrganizationCeiling = Role.omit([Role.Enum.admin]).pipe(
   withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
@@ -41,7 +45,7 @@ const Fields = S.Record(S.String, S.Unknown).pipe(
   withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
-/** A key's metadata as the adapter may hand it back: the stored JSON text of its fields. */
+/** A key's metadata as the adapter may hand it back: JSON text encoding its {@link Fields}. */
 const StoredFields = S.fromJsonString(Fields).pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
 
 /** A field that holds text, at least one character of it. */
@@ -100,7 +104,7 @@ const guardOrganization = (body: R.ReadonlyRecord<string, unknown>): Effect.Effe
     })
   )
 
-/** True when `asked` is no role, or a role above `role`. */
+/** True when `asked` is not a valid {@link Role} or exceeds `role` according to {@link hasRole}. */
 const aboveMember = (input: { readonly asked: string; readonly role: Role }): boolean =>
   O.match(Role.decodeUnknownOption(input.asked), {
     onNone: () => true,
@@ -180,7 +184,7 @@ const removeKey = (input: { readonly ctx: GenericEndpointContext; readonly id: s
     catch: () => refused("That key could not be revoked.")
   })
 
-/** The key a revocation names, when its body names a personal key by its id. */
+/** The key ID from a revocation request that names the personal key configuration {@link personalKeyConfigId}. */
 const personalKeyNamed = (body: unknown): O.Option<string> =>
   O.flatMap(Fields.decodeUnknownOption(body), (fields) =>
     O.contains(Text.decodeUnknownOption(fields["configId"]), personalKeyConfigId)
@@ -228,7 +232,7 @@ const keyRules: BetterAuthPlugin = {
 }
 
 /**
- * The ceiling and revocation rules, on both stores.
+ * The {@link AuthPluginDeclaration} enforcing ceiling and revocation rules on both stores in {@link PluginStores}.
  *
  * @category constants
  */

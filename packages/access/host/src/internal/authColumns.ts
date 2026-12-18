@@ -176,7 +176,8 @@ export const teamFields = <Id, Required, Count, Instant, RequiredInstant, Target
 })
 
 /**
- * The columns of `teamMember`: one user in one team, deleted with either.
+ * The columns of `teamMember` link a user to a team defined by {@link teamFields}. Deleting either removes the
+ * membership.
  *
  * @category constructors
  */
@@ -260,7 +261,8 @@ export const oauthResourceFields = <Id, Text, Required, RequiredUnique, Int, Fla
 })
 
 /**
- * The columns of `oauthClientResource`: one resource one client may ask for, deleted with either.
+ * The columns of `oauthClientResource` link a client to a resource defined by {@link oauthResourceFields}.
+ * Deleting either removes the link.
  *
  * @category constructors
  */
@@ -281,7 +283,7 @@ export const oauthClientResourceFields = <Id, Json, Instant, Target, Owned>(inpu
   createdAt: input.kinds.instant("createdAt")
 })
 
-/** The column kinds both MCP token tables are made of. */
+/** Column kinds used by both {@link oauthRefreshTokenFields} and {@link oauthAccessTokenFields}. */
 interface TokenKinds<Id, Text, RequiredUnique, Json, RequiredJson, Instant, RequiredInstant, Target, Owned, Cleared> {
   readonly id: Named<Id>
   readonly text: Named<Text>
@@ -294,7 +296,10 @@ interface TokenKinds<Id, Text, RequiredUnique, Json, RequiredJson, Instant, Requ
   readonly clearedWith: Linking<Target, Cleared>
 }
 
-/** The tables both MCP token tables refer to: the client, the session it was issued in, and the user. */
+/**
+ * The client, issuing session and user tables referenced by {@link oauthRefreshTokenFields} and
+ * {@link oauthAccessTokenFields}.
+ */
 interface TokenLinks<Target> {
   readonly oauthClient: WithClientId<Target>
   readonly session: WithId<Target>
@@ -302,8 +307,8 @@ interface TokenLinks<Target> {
 }
 
 /**
- * The columns an MCP refresh token and access token share, up to the claims they were asked for: the token, its
- * client, the session it was issued in and the user.
+ * {@link oauthRefreshTokenFields} and {@link oauthAccessTokenFields} share these grant columns for the token,
+ * client, issuing session and user.
  *
  * **Details**
  *
@@ -384,8 +389,9 @@ export const oauthRefreshTokenFields = <
 })
 
 /**
- * The columns of `oauthAccessToken`: one MCP client's access token, deleted with its client, its user or the refresh
- * token it came from, kept without its session when the session ends.
+ * The columns of `oauthAccessToken` describe an MCP client's access token. Deleting its client, user or source
+ * refresh token (see {@link oauthRefreshTokenFields}) deletes it. Ending its session only clears the session
+ * reference.
  *
  * @category constructors
  */

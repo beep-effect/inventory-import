@@ -1,8 +1,8 @@
 /**
- * Sign-in by emailed code through Better Auth's own routes, with the synthetic mailbox for a provider: an existing
- * account signs in once with its code and lands in its earliest organization; an expired, a used or an unknown
- * address's code is refused and makes no account; and no response, log line or kept message holds the address or
- * the code in the clear.
+ * Sign-in by emailed code through routes enabled by {@link withSignInCodes}, using {@link SyntheticMailbox} from
+ * {@link SignInCodeDelivery.synthetic}: an existing account signs in once with its code and lands in its earliest
+ * organization; an expired, a used or an unknown address's code is refused and makes no account; and no response, log
+ * line or kept message holds the address or the code in the clear.
  *
  * @packageDocumentation
  */
@@ -106,7 +106,7 @@ const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
     return { status: response.status, body: text, cookie: O.fromNullOr(response.headers.get("set-cookie")) }
   })
 
-/** Better Auth with sign-in by code over `store`, delivering through `delivery`, answering one POST at a time. */
+/** Serves one POST at a time with {@link withSignInCodes} using `store` for data and `delivery` for codes. */
 const codeRoutes = ({ store, delivery }: { readonly store: Store; readonly delivery: SignInCodeDeliveryShape }) =>
   post(
     betterAuth(
@@ -114,14 +114,14 @@ const codeRoutes = ({ store, delivery }: { readonly store: Store; readonly deliv
     )
   )
 
-/** The store and the routes over the synthetic mailbox. */
+/** The store and routes backed by the mailbox from {@link SignInCodeDelivery.synthetic}. */
 const synthetic = Effect.gen(function* () {
   const store = yield* makeStore()
   const delivery = yield* SignInCodeDelivery
   return { store, call: codeRoutes({ store, delivery }) }
 })
 
-/** The newest code the synthetic mailbox holds, opened: what the person would type. None held fails the test. */
+/** Open the newest code in {@link SyntheticMailbox} as the person would type it. An empty mailbox fails the test. */
 const newestCode = Effect.gen(function* () {
   const mailbox = yield* SyntheticMailbox
   const received = yield* mailbox.received

@@ -1,6 +1,6 @@
 /**
- * Public Agent Auth discovery route at `/.well-known/agent-configuration`, forwarded into Better Auth's `/api/auth`
- * mount when Agent Auth is active.
+ * When Agent Auth is active, {@link AgentConfigurationRoute} forwards public discovery requests from
+ * `/.well-known/agent-configuration` to the `/api/auth` mount of {@link BetterAuth}.
  *
  * @packageDocumentation
  */
@@ -37,7 +37,8 @@ const answerConfiguration = (auth: BetterAuthShape) =>
   })
 
 /**
- * `GET /.well-known/agent-configuration`: serves Agent Auth's discovery document through Better Auth when configured.
+ * `GET /.well-known/agent-configuration`: serves Agent Auth's discovery document when configured by forwarding
+ * {@link agentConfigurationPath} to {@link agentConfigurationAuthPath} through {@link BetterAuth}.
  *
  * @category layers
  */

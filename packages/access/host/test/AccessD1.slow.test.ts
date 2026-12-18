@@ -1,5 +1,5 @@
 /**
- * The access adapters on the application's D1 migrations and seeded memberships.
+ * {@link database} applies the application's D1 migrations and seeds memberships for the access adapter tests.
  *
  * @packageDocumentation
  */
@@ -154,7 +154,9 @@ const audit = (id: ActivityId) =>
     createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
   })
 
-/** A role write with a line for each role the member may hold as it lands, each line its own id. */
+/**
+ * A {@link SetRoleWrite} with a {@link RoleLine} for each role the member may hold as it lands, each line its own id.
+ */
 const everyLine = ({
   member,
   role,

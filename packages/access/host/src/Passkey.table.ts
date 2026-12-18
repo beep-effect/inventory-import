@@ -12,7 +12,7 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * Better Auth's passkey model. A credential belongs to exactly one account.
+ * Better Auth's passkey model. A credential belongs to exactly one account ({@link user}).
  *
  * @category models
  */

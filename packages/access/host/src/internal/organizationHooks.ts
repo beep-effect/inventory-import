@@ -12,7 +12,8 @@ import type { HookRefused } from "@beep/better-auth/Hooks"
 import { $I } from "./identity.ts"
 
 /**
- * Audit callbacks run inside Better Auth's `afterAddMember` and `afterUpdateMemberRole` hooks.
+ * {@link OrganizationAuditHooks} runs these callbacks inside Better Auth's `afterAddMember` and
+ * `afterUpdateMemberRole` hooks. Either callback can fail with {@link HookRefused}.
  *
  * @category services
  */
@@ -29,7 +30,8 @@ export interface OrganizationAuditHooksShape {
 }
 
 /**
- * Request-scoped callbacks that write our audit lines inside Better Auth's organization after-hooks.
+ * Better Auth's organization after-hooks use the request-scoped callbacks in {@link OrganizationAuditHooksShape}
+ * to write our audit lines.
  *
  * @category services
  */
@@ -38,7 +40,8 @@ export class OrganizationAuditHooks extends Context.Service<OrganizationAuditHoo
 ) {}
 
 /**
- * Audit callback run inside Better Auth's team after-hooks.
+ * {@link TeamAuditHooks} supplies this audit callback for Better Auth's team after-hooks. It can fail with
+ * {@link HookRefused}.
  *
  * @category services
  */
@@ -49,7 +52,8 @@ export interface TeamAuditHooksShape {
 }
 
 /**
- * Request-scoped callback that writes our team audit line inside Better Auth's team after-hooks.
+ * Better Auth's team after-hooks use the request-scoped callback in {@link TeamAuditHooksShape} to write
+ * our team audit line.
  *
  * @category services
  */

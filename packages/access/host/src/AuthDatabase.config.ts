@@ -20,7 +20,8 @@ import { passkey } from "./Passkey.table.ts"
 import { subscription } from "./Subscription.table.ts"
 
 /**
- * Better Auth looks tables up by model name and D1 executes each write without a transaction.
+ * Better Auth looks tables up by model name starting with {@link authTables}, and D1 executes each write without
+ * a transaction.
  *
  * @category constants
  */
@@ -46,15 +47,17 @@ export const authAdapterOptions = {
 } as const
 
 /**
- * Make the connection on the current Worker's binding so session reads can join the user.
+ * Make the connection on the current Worker's binding with {@link authRelations} so session reads can join the
+ * user.
  *
  * @category constructors
  */
 export const authDatabase = (client: D1Database) => drizzle(client, { relations: authRelations })
 
 /**
- * Alchemy's Better Auth database over the D1 binding `database` reads in each execution: the site's database, which
- * the stack binds to both Workers. No migration is offered, so none can run.
+ * Alchemy's Better Auth database over the D1 binding `database` reads in each execution: the site's database,
+ * which the stack binds to both Workers. Each execution uses {@link authDatabase} for the connection and
+ * {@link authAdapterOptions} for the adapter settings. No migration is offered, so none can run.
  *
  * @category layers
  */

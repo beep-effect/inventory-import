@@ -1,5 +1,6 @@
 /**
- * Dana's linked membership and Better Auth session for the host's session tests.
+ * Dana's linked membership ({@link danaMembership}) and Better Auth session ({@link danaSession}) for the host's
+ * session tests.
  *
  * @packageDocumentation
  */
@@ -33,7 +34,7 @@ export const danaMembership = MemoryMembership.make({
 /** The expiry Better Auth gives a new session at the test clock's epoch. */
 export const sevenDayExpiry = DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
 
-/** Dana's session, ending at `expiresAt`. */
+/** Dana's {@link AuthSession}, ending at `expiresAt`. */
 export const danaSession = (expiresAt: DateTime.Utc) =>
   AuthSession.make({
     userId: AuthUserId.make(danaAccount.userId),

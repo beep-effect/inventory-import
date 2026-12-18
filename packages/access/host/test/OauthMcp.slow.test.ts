@@ -1,7 +1,7 @@
 /**
- * OAuth and the read-only MCP grant: a denied consent yields no token, the session-token route is closed, a revoked
- * consent is refused, and removing the member from one organization refuses that grant while the other organization
- * still lists.
+ * OAuth and the read-only items grant on {@link McpRoute}. Denied consent yields no token, the session-token
+ * route is closed, and {@link oauthConsentStands} detects revoked consent. Removing the member from one
+ * organization blocks that grant while the other organization still lists items.
  *
  * @packageDocumentation
  */
@@ -61,7 +61,7 @@ import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptio
 
 type Handled = Pick<Auth, "handler">
 
-/** The auth instance as the test drives it: its handler, and the stored rows the MCP check reads. */
+/** The handler and stored rows used by {@link verifyMcpAccessToken} and {@link oauthConsentStands}. */
 type OpenedAuth = Pick<Auth, "handler" | "$context">
 
 /** A browser against one auth instance: its handler and the cookies it has been given. */
@@ -70,7 +70,7 @@ interface Browser {
   readonly jar: Ref.Ref<Cookies.Cookies>
 }
 
-/** One JSON request a browser sends: the path under the auth base and its body. */
+/** One JSON request {@link post} sends for a browser, with its path under the auth base and its body. */
 interface Posted {
   readonly path: string
   readonly body: unknown

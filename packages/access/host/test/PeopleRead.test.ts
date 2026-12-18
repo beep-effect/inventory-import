@@ -1,5 +1,5 @@
 /**
- * Roster encoding when an account's display data cannot be read.
+ * Encoding the {@link Person} returned by {@link personOfMember} when an account's display data cannot be read.
  *
  * @packageDocumentation
  */

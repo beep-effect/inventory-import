@@ -1,5 +1,6 @@
 /**
  * Account-private authenticator recovery in the PostgreSQL stage's browser handler.
+ * The {@link accountRecovery} plugin limits account review and resets to {@link namedOperators}.
  *
  * @packageDocumentation
  */
@@ -31,13 +32,15 @@ const operatorList = S.String.pipe(
 
 /**
  * Read the stage's explicitly named operator accounts. An unconfigured stage grants no operator authority.
+ * {@link accountRecovery} limits review and resets to these operators. A nonempty list disables self-service
+ * creation in {@link organizationCreation}.
  *
  * @category programs
  */
 export const namedOperators = Config.schema(operatorList, "AUTH_OPERATOR_EMAILS").pipe(Config.withDefault([]))
 
 /**
- * Resolve self-service organization creation from the host route and its parsed operator list.
+ * Resolve self-service organization creation from the host route and the list parsed by {@link namedOperators}.
  *
  * @category constructors
  */
@@ -50,7 +53,9 @@ export const organizationCreation = (host: { readonly postgresAuth?: boolean }) 
   )
 
 /**
- * Read personal recovery activity or perform an operator-confirmed reset against the same store as the session.
+ * An {@link AuthPluginDeclaration} exposing {@link recoveryActivity} for personal history and
+ * {@link reviewRecoveryAccount} followed by {@link resetAuthenticator} for operators from {@link namedOperators}.
+ * All three endpoints use the session store.
  *
  * @category constructors
  */

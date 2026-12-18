@@ -1,7 +1,7 @@
 /**
- * What the one session lookup and the `/api/v1` `Identity` middleware put on their spans about who acts: the ids and
- * the role, never a name or an email. Sent through a real HttpApi in memory with one endpoint behind `Identity`, over
- * the in-memory twins and a Better Auth with Dana signed in, and a tracer that records every span.
+ * What {@link SessionLookup} and the `/api/v1` {@link Identity} middleware put on their spans about who acts: the
+ * ids and the role, never a name or an email. Sent through a real HttpApi in memory with one endpoint behind
+ * `Identity`, over the in-memory twins and a Better Auth with Dana signed in, and a tracer that records every span.
  *
  * @packageDocumentation
  */
@@ -48,7 +48,7 @@ import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "
 const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
 const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))
 
-/** One endpoint behind `Identity`, whose handler opens a span of its own: what a real endpoint's service call is. */
+/** One endpoint behind {@link Identity} whose handler opens its own span like a service call. */
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
     .add(HttpApiEndpoint.get("who", "/who", { success: S.String, headers: R.singleton(actingAsHeader, S.String) }))

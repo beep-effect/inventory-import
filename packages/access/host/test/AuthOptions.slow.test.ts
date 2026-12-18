@@ -1,5 +1,6 @@
 /**
- * Real Better Auth calls cover session initialization and organization creation.
+ * Real Better Auth calls configured by {@link authOptions} cover session initialization and organization creation. The
+ * tests also inspect the policy returned by {@link authRules}.
  *
  * @packageDocumentation
  */

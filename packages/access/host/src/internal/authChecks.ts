@@ -1,6 +1,6 @@
 /**
- * The predicates counted in each database before the auth tables are rebuilt.
- * The table declaration groups them by column. The audit reports each independently.
+ * Before the auth tables are rebuilt, the audit counts each predicate from {@link authRules} independently in
+ * each database. Table declarations use {@link authChecks} to group them by column.
  *
  * @packageDocumentation
  */
@@ -51,7 +51,8 @@ interface Source {
 }
 
 /**
- * Read the encoded and structural predicates for the auth audit.
+ * Combines the predicates from {@link encodedRules} with structural rules for the auth audit.
+ * {@link authChecks} groups them for enforcement.
  *
  * @category getters
  */
@@ -114,7 +115,8 @@ export const authRules = ({ table, columns }: Source) => {
 }
 
 /**
- * Group the audited predicates into the checks enforced on each auth column.
+ * Groups the predicates from {@link authRules} by column with {@link columnChecks} for enforcement on the auth
+ * tables.
  *
  * @category getters
  */

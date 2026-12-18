@@ -1,5 +1,5 @@
 /**
- * Personal demo invitations and return sign-in on the site's own Better Auth handler.
+ * {@link workspaceLinks} serves personal demo invitations and return sign-in on the site's own Better Auth handler.
  *
  * @packageDocumentation
  */
@@ -34,7 +34,8 @@ import { VerifiedFlag } from "./internal/authRead.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
 
 /**
- * Capabilities installed together on a site that is configured to send review mail.
+ * Capabilities supplied to {@link workspaceLinks} for invitations ({@link DemoInvitationsShape}) and founding
+ * ({@link DemoFoundingShape}) on a site that is configured to send review mail.
  *
  * @category models
  */
@@ -103,8 +104,9 @@ const addressBody = S.toStandardSchemaV1(DemoMailbox)
 const linkBody = S.toStandardSchemaV1(DemoEntry)
 
 /**
- * Issue and revoke require the verified operator. A reviewer can spend only a proof delivered to the bound address.
- * Opening the email's page is inert, including for mail scanners.
+ * The {@link AuthPluginDeclaration} uses {@link WorkspaceLinks} to serve {@link demoPaths}. Issue and revoke verify the
+ * operator with {@link requireOperator}. A reviewer can spend only a proof delivered to the bound address. Opening the
+ * email's page is inert, including for mail scanners.
  *
  * @category constructors
  */

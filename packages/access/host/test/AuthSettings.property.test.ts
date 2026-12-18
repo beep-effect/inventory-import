@@ -1,7 +1,8 @@
 /**
- * The sign-in settings as the host reads them from its environment. A stage's password for its test accounts is
- * never the one written in the repository, so that one opens nothing on a deployed stage; a blank one is none; and the
- * public address is read only as an http(s) origin, all of it.
+ * The sign-in settings as {@link authSettings} reads them from the host's environment. A stage's
+ * {@link StagePassword} for its test accounts is never the repository password ({@link testAccountPassword}), so
+ * that one opens nothing on a deployed stage; a blank one is none; and the public address is read only as an
+ * http(s) origin, all of it.
  *
  * @packageDocumentation
  */
@@ -36,7 +37,10 @@ const GivenKind = S.Literals(["Repository", "Blank", "Text"]).pipe(
   $I.annotate("GivenKind", { description: "The case of a generated stage password" })
 )
 
-/** A password a stage may be given: the repository's own, a blank made of spaces and line ends, or other text. */
+/**
+ * A candidate for {@link StagePassword} can be the repository's {@link testAccountPassword}, a blank made of
+ * spaces and line ends, or other text.
+ */
 class Repository extends S.Opaque<Repository, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Repository", {}).pipe(
     $I.annotate("Repository", { description: "The password reserved for local test accounts" })
@@ -62,7 +66,7 @@ const Given = GivenKind.mapMembers(() => Tuple.make(Repository, Blank, Text)).pi
   $I.annotate("Given", { description: "Password settings covering refusal, absence and acceptance" })
 )
 
-/** The settings read from `values`, or why they cannot be. */
+/** The {@link AuthSettings} that {@link authSettings} reads from `values`, or why they cannot be read. */
 const read: {
   (
     production: boolean
@@ -81,8 +85,9 @@ const read: {
 )
 
 /**
- * An address put together from its parts, each one a way an address can be more than an origin: a scheme that is not
- * the web's, a user and password, a path, a query, a fragment. The oracle reads the parts independently of the parser.
+ * An address put together from its parts, each one a way an address can be more than an origin: a scheme that is
+ * not the web's, a user and password, a path, a query, a fragment. The oracle {@link AddressParts.onlyAnOrigin}
+ * reads the parts independently of the parser used by {@link authSettings}.
  */
 class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbol }>()(
   S.Struct({

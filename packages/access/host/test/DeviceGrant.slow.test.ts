@@ -1,5 +1,5 @@
 /**
- * Device authorization for the read-only items grant: a member approves, a denial and an expired code yield no token,
+ * Device authorization for {@link itemsReadScope}. A member approves, a denial and an expired code yield no token,
  * polling again too soon is refused, a second exchange is refused, revoking the consent stops the next read, and a
  * Prairie token does not name Northline.
  *
@@ -285,7 +285,7 @@ const decide = Effect.fn("decide")(function* (sent: {
   })
 })
 
-/** Claims the code and approves or denies it, as the member on the approval page. */
+/** Calls {@link claim} as the member on the approval page, then {@link decide} to approve or deny the code. */
 const settle = Effect.fn("settle")(function* (sent: {
   readonly browser: Browser
   readonly userCode: string
@@ -317,7 +317,10 @@ const poll = Effect.fn("poll")(function* (sent: {
   )
 })
 
-/** The organization a device-granted token names, once its claims are verified. */
+/**
+ * Verifies the device token with {@link verifyMcpAccessToken} and decodes its organization and scope with
+ * {@link GrantClaims}.
+ */
 const grantedClaims = Effect.fn("grantedClaims")(function* (sent: {
   readonly auth: OpenedAuth
   readonly response: Response

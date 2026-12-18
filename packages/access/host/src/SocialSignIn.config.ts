@@ -1,5 +1,6 @@
 /**
- * Google and Microsoft sign-in, and Google One Tap, each present only when its client id and secret are both set.
+ * Google and Microsoft sign-in use {@link socialAuthOptions}. {@link googleOneTap} enables Google One Tap.
+ * {@link configuredProviders} includes a provider only when its client ID and secret are both set.
  * A provider never creates an account: it opens an existing verified account when the provider also says the address
  * is verified. Membership is unchanged.
  *
@@ -17,7 +18,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 
 /**
- * A provider's public client id and its secret, both present.
+ * A provider's public client id and its secret, paired by {@link configuredProviders}.
  *
  * @category models
  */
@@ -27,7 +28,7 @@ export interface ProviderClient {
 }
 
 /**
- * The providers whose client id and secret were both configured.
+ * The providers selected by {@link configuredProviders} for use by {@link socialAuthOptions}.
  *
  * @category models
  */
@@ -38,6 +39,7 @@ export interface SocialProviders {
 
 /**
  * Pair a client id with its secret. Either one missing leaves the provider off.
+ * {@link socialAuthOptions} uses the resulting {@link SocialProviders}. {@link googleOneTap} uses the Google client.
  *
  * @category constructors
  */
@@ -65,7 +67,8 @@ const microsoftProvider = (client: ProviderClient) => ({
 })
 
 /**
- * Better Auth's social providers and its verified-email linking rule, or nothing when no provider is configured.
+ * Better Auth's social providers and its verified-email linking rule, or nothing when
+ * {@link configuredProviders} leaves both providers off.
  * Linking stays on Better Auth's own rule: the provider must say the address is verified, and the Inventory account's
  * address must already be verified (Better Auth's default, which its next minor makes unconditional). Providers are
  * not marked trusted, which would skip that check.
@@ -88,7 +91,8 @@ export const socialAuthOptions = (
 }
 
 /**
- * Google One Tap, using the same Google client, only when that client is configured. It creates no account.
+ * An optional Google One Tap {@link AuthPluginDeclaration} using the same Google client as
+ * {@link socialAuthOptions}. It requires a configured client and creates no account.
  *
  * @category constructors
  */

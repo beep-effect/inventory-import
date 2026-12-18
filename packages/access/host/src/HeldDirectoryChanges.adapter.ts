@@ -1,5 +1,6 @@
 /**
- * PostgreSQL review records beside the directory links that produced them.
+ * {@link heldDirectoryChanges} implements {@link HeldDirectoryChanges} by storing PostgreSQL review records beside the
+ * directory links that produced them.
  *
  * @packageDocumentation
  */
@@ -47,7 +48,9 @@ import { Sentence } from "@inventory/kernel/Text"
 import type { Link } from "./DirectoryHandoff.adapter.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The model's read position after a committed command, as the member commands port answers it. */
+/**
+ * The model's read position after a committed command, as the `people` read of {@link MemberCommandsShape} takes it.
+ */
 type AtLeast = Parameters<MemberCommandsShape["people"]>[0]
 
 const HeldDirectoryState = LiteralKit(["Held", "Confirmed", "Dismissed", "Superseded"]).pipe(
@@ -55,7 +58,9 @@ const HeldDirectoryState = LiteralKit(["Held", "Confirmed", "Dismissed", "Supers
 )
 type HeldDirectoryState = typeof HeldDirectoryState.Type
 
-/** Review records share the directory link's PostgreSQL transaction.
+/**
+ * Each {@link HeldDirectoryChange} is stored in the PostgreSQL transaction that {@link lockedDirectoryLink} opens for
+ * its {@link Link}.
  *
  * @category models
  */
@@ -82,7 +87,7 @@ const badPayload = () => Invariant.make({ message: "A held directory change fail
 const decodeChange = (payload: string) =>
   storedChange.decodeEffect(payload).pipe(Effect.catch(() => Effect.die(badPayload())))
 
-/** A directory link held under its row lock, with the connection that holds it.
+/** A directory {@link Link} locked by {@link lockedDirectoryLink}, with the connection that holds it.
  *
  * @category models
  */
@@ -91,7 +96,9 @@ export interface LockedLink {
   readonly link: Link
 }
 
-/** Serialize directory capture and admin decisions on the same organization link.
+/**
+ * Serialize capture by {@link holdDirectoryChange} and admin decisions in {@link heldDirectoryChanges} on the same
+ * organization link. The callback receives a {@link LockedLink}.
  *
  * @category programs
  */
@@ -155,7 +162,9 @@ const moveHeld = ({
     catch: writeFailed
   }).pipe(Effect.asVoid)
 
-/** Close older reviews when the directory supersedes their assertion, under the same link lock.
+/**
+ * Close older reviews when the directory supersedes their assertion, under the lock acquired by
+ * {@link lockedDirectoryLink}.
  *
  * @category programs
  */
@@ -165,7 +174,9 @@ export const supersedeDirectoryChanges = (input: {
   readonly key: HeldDirectoryKey
 }) => moveHeld({ ...input, state: HeldDirectoryState.Enum.Superseded, older: true })
 
-/** Capture a revision once under the directory link's lock, including across retries of the SCIM response.
+/**
+ * Capture a revision once under the lock from {@link lockedDirectoryLink}, including across retries of the SCIM
+ * response. Close older reviews with {@link supersedeDirectoryChanges}.
  *
  * @category programs
  */
@@ -278,7 +289,7 @@ const apply = Effect.fn("HeldDirectoryChanges.apply")(function* (input: {
 
 const replaced = () => refused("A newer directory change replaced this one.")
 
-/** A held change as stored, and the admin whose confirmation of it began, if one did. */
+/** A {@link HeldDirectoryChange} stored as JSON text and the admin who began confirming it, if any. */
 interface Pending {
   readonly payload: string
   readonly confirmingBy: O.Option<MemberId>
@@ -329,7 +340,10 @@ interface HeldReview extends Pending {
   }
 }
 
-/** The held change a key names, under its link's lock, for the acting admin to act on; none once it is not held. */
+/**
+ * Look up the change for admin review under the lock from {@link lockedDirectoryLink}. Return none if it is no longer
+ * held.
+ */
 const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(input: {
   readonly connection: Effect.Effect<Pool, never, Scope.Scope>
   readonly key: HeldDirectoryKey
@@ -383,8 +397,9 @@ const beginConfirming = ({ actor, confirmingBy, scope }: HeldReview) =>
   O.isSome(confirmingBy) ? Effect.void : confirming({ scope, by: O.some(actor.id) })
 
 /**
- * Confirm one held change as the admin who began confirming it and mark it confirmed; the model's commits, when it
- * holds the organization. A refusal applied nothing, so it clears who was confirming and the change can be dismissed;
+ * Confirm one held change as the admin who began confirming it and mark it confirmed.
+ * Return the model's commits when {@link peopleFounded} finds that the model holds the organization.
+ * A refusal applied nothing, so it clears who was confirming and the change can be dismissed;
  * any other failure keeps it, since the change may have applied.
  */
 const confirmHeld = Effect.fnUntraced(function* ({
@@ -438,7 +453,7 @@ const settled = (receipt: O.Option<O.Option<Confirmation>>): Effect.Effect<O.Opt
     })
   )
 
-/** Hold and review directory assertions in the trial PostgreSQL database.
+/** Implement {@link HeldDirectoryChanges} to hold and review directory assertions in the trial PostgreSQL database.
  *
  * @category layers
  */

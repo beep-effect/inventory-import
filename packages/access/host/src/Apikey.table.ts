@@ -12,7 +12,8 @@ import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
- * `apikey`: one organization or personal key, stored hashed.
+ * `apikey`: one organization or personal key, stored hashed with columns from {@link apikeyFields} using
+ * {@link d1ColumnKinds} and constraints from {@link oauthChecks}.
  *
  * @category models
  */

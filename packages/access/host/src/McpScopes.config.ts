@@ -47,7 +47,7 @@ export declare namespace McpScope {
  *
  * **Details**
  *
- * OAuth writes a requested scope space-separated; it is read as one or more scopes this site grants. A word this site
+ * OAuth separates scopes with spaces. Each word must match a {@link McpScope}. A word this site
  * does not grant, an empty request or a doubled space does not decode, so a code asking for one is refused whole rather
  * than granted in part.
  *

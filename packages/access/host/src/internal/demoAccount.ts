@@ -1,5 +1,5 @@
 /**
- * A first claim can only insert a new account. Execute this statement in the proof redemption batch.
+ * A first claim can only insert a new account. Execute {@link newDemoAccount} in the proof redemption batch.
  * decision: the-first-demo-claim-and-account-commit-together
  *
  * @packageDocumentation
@@ -25,7 +25,7 @@ import { $I } from "./identity.ts"
 const account = alias(user, "existingAccount")
 
 /**
- * An occupied address remains with its original account even if sign-up raced the invitation.
+ * An occupied address remains with its original {@link user} account even if sign-up raced the invitation.
  *
  * @category constructors
  */
@@ -38,7 +38,7 @@ export const unoccupied = (input: { readonly db: DrizzleBuilders; readonly email
   )
 
 /**
- * The current proof must still belong to the issuing site and be live at the instant of redemption.
+ * The proof on the {@link invitation} must still belong to the issuing site and be live at redemption.
  *
  * @category constructors
  */
@@ -83,7 +83,8 @@ export declare namespace Redeem {
 }
 
 /**
- * The one conditional insert into Better Auth's user table, guarded by the invitation and the unused address.
+ * Insert a {@link user} for a {@link Redeem} request only if {@link liveProof} matches an unclaimed invitation and
+ * {@link unoccupied} confirms the address is free.
  *
  * @category constructors
  */

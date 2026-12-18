@@ -1,6 +1,6 @@
 /**
- * Better Auth's `teamMember` table: one sign-in account in one team. The account must already be a member of the
- * team's organization.
+ * Better Auth's `teamMember` table: one sign-in account ({@link user}) in one {@link team}.
+ * The account must already be a member of the team's organization.
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import { teamMemberFields } from "./internal/authColumns.ts"
 import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 
 /**
- * `teamMember`: one account in one team.
+ * `teamMember`: one {@link user} in one {@link team}.
  *
  * @category models
  */

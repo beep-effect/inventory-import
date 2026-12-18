@@ -1,8 +1,9 @@
 /**
- * Access's table files, read without a database: Better Auth's own schema diff finds nothing to add or change for
- * this app's configuration over our tables, read as its Drizzle adapter reads them; each file holds one table
- * exported under its SQL name and reached by an exact key, as a host's entries are (PS-4), its columns keyed by their
- * stored names (TB-2, TB-5); and every check is named as the driver reads a refused check back (TB-10).
+ * Access's table files, read without a database: Better Auth's own schema diff finds nothing to add or change
+ * for this app's configuration over {@link authTables}, read as its Drizzle adapter reads them; each file holds
+ * one table exported under its SQL name and reached by an exact key, as a host's entries are (PS-4), its
+ * columns keyed by their stored names (TB-2, TB-5); and {@link misnamedChecks} verifies that every check name
+ * matches the driver's report (TB-10).
  *
  * @packageDocumentation
  */
@@ -35,7 +36,7 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import { choices, secret } from "./support/authOptions.ts"
 
-/** The app's own Better Auth configuration, with the choices the `auth schema` command builds it from. */
+/** {@link authOptions} builds the app's Better Auth configuration from the same {@link choices} as `auth schema`. */
 const options = authOptions({ ...choices, database: memoryAdapter({}), secret })
 
 /**

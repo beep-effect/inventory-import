@@ -28,7 +28,8 @@ class ActivityStorageRow extends S.Opaque<ActivityStorageRow, { readonly brand: 
 ) {}
 
 /**
- * Group the encoded predicates of `activity` into the checks enforced on each of its columns.
+ * Use {@link checksForRow} to group the encoded predicates of `activity` into the checks enforced on each of its
+ * columns.
  *
  * @category getters
  */

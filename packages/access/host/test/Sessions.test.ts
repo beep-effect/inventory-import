@@ -1,6 +1,7 @@
 /**
- * The session answer as the host builds it, over the in-memory twins and a Better Auth that has nobody signed in:
- * what the settings turn on is what the sign-in page is told, and a production build offers no test accounts.
+ * The {@link Sessions} answer as {@link accessServices} builds it, over the in-memory twins ({@link accessMemory})
+ * with nobody signed in ({@link BetterAuthTest.signedOut}): what the settings turn on is what the sign-in page is
+ * told, and a production build offers no test accounts.
  *
  * @packageDocumentation
  */

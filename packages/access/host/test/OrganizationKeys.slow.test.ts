@@ -1,7 +1,7 @@
 /**
- * Organization and personal API keys: an admin creates an organization key and picks its ceiling, a member creates a
- * personal key that acts as themselves, and a key is refused after revocation, expiry, another organization, removal
- * of that member, or a non-admin creating an organization key.
+ * An admin creates an organization key and picks its ceiling. A non-admin cannot create one. A member creates
+ * a personal key that acts as themselves. {@link readOrganizationItems} fails with {@link ApiKeyRefused} for
+ * a revoked or expired key, a different organization or a removed member.
  *
  * @packageDocumentation
  */
@@ -240,7 +240,7 @@ const itemsOf = (organizationId: string): ReadonlyArray<S.Json> => {
   return []
 }
 
-/** The items `key` reads in `organizationId`, each list recorded in `calls`. */
+/** Read items in `organizationId` with `key` through {@link readOrganizationItems} and record each list in `calls`. */
 const readWith = ({
   auth,
   rows,
@@ -281,7 +281,7 @@ const storedKey = ({ rows, id }: { readonly rows: Store; readonly id: string }) 
     Effect.mapError(rejectedAuthCall)
   )
 
-/** Why `key` was refused in `organizationId`, or the items it read. */
+/** The reason from {@link ApiKeyRefused} for `key` in `organizationId`, or the items the key read. */
 const refusalOf = (input: Parameters<typeof readWith>[0]) =>
   readWith(input).pipe(
     Effect.mapError((refused) => refused.reason),

@@ -1,6 +1,6 @@
 /**
- * A member can carry a short-lived sign-in code to another browser at the issuing origin.
- * Both stores consume Better Auth's verification row before the receiving browser gets a cookie.
+ * A member can carry a short-lived sign-in code to another browser at the issuing origin. Both stores listed by
+ * {@link PluginStores} consume Better Auth's verification row before the receiving browser gets a cookie.
  *
  * @packageDocumentation
  */
@@ -22,7 +22,7 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
-/** Bind both actions to the public origin Better Auth resolved for the request. */
+/** Bind both {@link browserHandoff} actions to the public origin Better Auth resolved for the request. */
 const issuingRequest = ({
   request,
   publicUrl

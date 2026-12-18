@@ -1,5 +1,5 @@
 /**
- * The audit count invariant when SQL returns no result row.
+ * The {@link Invariant} raised by {@link AuditTrailStoreD1} when the audit count query returns no result row.
  *
  * @packageDocumentation
  */

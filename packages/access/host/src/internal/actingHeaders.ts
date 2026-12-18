@@ -9,7 +9,8 @@ import * as Context from "effect/Context"
 import { $I } from "./identity.ts"
 
 /**
- * The acting person's HTTP headers on the current request, passed to session-scoped Better Auth endpoints.
+ * The acting person's HTTP headers on the current request, provided by {@link ActingHeaders} for session-scoped
+ * Better Auth endpoints.
  *
  * @category services
  */

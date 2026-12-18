@@ -1,9 +1,9 @@
 /**
- * TEST IDENTITY. There are no credentials: the `x-acting-as` header names a member, and a request without it acts
- * as `defaultMemberId`. Handler and database tests use it to run as a fixed actor. The Worker does not: it is given
- * `SessionIdentityLive` (SessionIdentity.adapter.ts), which reads the session cookie; the app's build checks this
- * layer is not in the Worker bundle (its `build identity` command), and its Auth.slow.test.ts checks
- * the header changes nothing there.
+ * TEST IDENTITY. There are no credentials: the `x-acting-as` header ({@link actingAsHeader}) names a member, and
+ * a request without it acts as `defaultMemberId`. Handler and database tests use {@link HeaderIdentity} to run
+ * as a fixed actor. The Worker does not: it is given `SessionIdentityLive` (SessionIdentity.adapter.ts), which
+ * reads the session cookie; the app's build checks this layer is not in the Worker bundle (its `build identity`
+ * command), and its Auth.slow.test.ts checks the header changes nothing there.
  *
  * **Details**
  *
@@ -70,9 +70,10 @@ const memberForHeader = Effect.fnUntraced(function* ({
 })
 
 /**
- * The test implementation of the `Identity` middleware: resolves the member named by the header. Marked pure, so a
- * production bundle, which never provides it, leaves it out. Every span and log line inside the request carries the
- * actor's and organization's ids (never a name), as with the session identity.
+ * The test implementation of the {@link Identity} middleware: resolves the member named by the
+ * {@link actingAsHeader} header. Marked pure, so a production bundle, which never provides it, leaves it out.
+ * Every span and log line inside the request carries the actor's and organization's ids (never a name), as with
+ * the session identity.
  *
  * @category layers
  */
@@ -104,10 +105,11 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
 )
 
 /**
- * The test implementation of the kernel's `SessionLookup`, the header identity's twin for what reads a session itself
- * (the usage model the site's Worker runs in memory, the forwarding route's check of a live read's address): the
- * member the header names, or `defaultMemberId` with none, as the directory gives them, trusted for a minute. Marked
- * pure, so a production bundle, which never provides it, leaves it out. The Worker is given `SessionLookupLive`.
+ * The test implementation of the kernel's {@link SessionLookup}, the counterpart of {@link HeaderIdentity} for
+ * what reads a session itself (the usage model the site's Worker runs in memory, the forwarding route's check of
+ * a live read's address): the member named by {@link actingAsHeader}, or `defaultMemberId` without it, as
+ * {@link MemberDirectory} gives them, trusted for a minute. Marked pure, so a production bundle, which never provides
+ * it, leaves it out. The Worker is given `SessionLookupLive`.
  *
  * @category layers
  */
@@ -129,8 +131,8 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
 )
 
 /**
- * The access ports in memory for a fast test that acts as one member whatever the header says: the directory
- * resolves every request to `member`, and the audit trail starts with `lines`.
+ * The access ports in memory ({@link accessMemory}) for a fast test that acts as one member whatever the
+ * {@link actingAsHeader} header says: {@link MemberDirectory} resolves every request to `member`, and the audit trail starts with `lines`.
  *
  * @category layers
  */
@@ -166,8 +168,8 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
   )
 
 /**
- * The directory on D1 where the header identity's lookup answers for whoever `current` names, so one database can
- * be used by several people in one test.
+ * The D1 directory ({@link MemberDirectoryD1}) where the lookup by {@link HeaderIdentity} answers for whoever
+ * `current` names, so one database can be used by several people in one test.
  *
  * @category layers
  */
@@ -216,8 +218,8 @@ export const withTestUtils = <Rules extends { readonly plugins: NonNullable<Bett
 ) => ({ ...rules, plugins: [...rules.plugins, testUtils()] as const })
 
 /**
- * Provides acting-person HTTP headers for an Effect under test so session-scoped Better Auth calls run with the
- * caller's signed-in session.
+ * Provides the acting person's HTTP headers as {@link ActingHeaders} for an Effect under test so session-scoped
+ * Better Auth calls run with the caller's signed-in session.
  *
  * @category combinators
  */

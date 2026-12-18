@@ -1,5 +1,5 @@
 /**
- * Browser sign-in and directory requests on the dedicated authentication stage.
+ * {@link trialSignIn} answers browser sign-in and directory requests on the dedicated authentication stage.
  *
  * @packageDocumentation
  */
@@ -111,22 +111,22 @@ const browserPaths = HashSet.fromIterable([
 /**
  * Non-creating browser prefixes served on every PostgreSQL stage (such as staging), keeping D1's `organization` and
  * `user` foreign keys intact: organization reads/updates/teams/roles and API key management stay available while
- * organization creation and deletion stay closed.
+ * organization creation and deletion stay blocked by {@link closedPaths}.
  */
 const browserPrefixes = ["/api/auth/organization/", "/api/auth/api-key/"]
 
 /**
- * The routes an agent is granted a token by, served on every PostgreSQL stage as the D1 site serves them: OAuth, MCP
- * and device authorization, their metadata and the JWT key set. Without them an agent on staging could not be
- * granted the scope a knowledge route asks for.
+ * Every PostgreSQL stage serves OAuth, MCP and device authorization under these prefixes, along with
+ * discovery metadata. {@link agentPaths} adds the exact device and JWT key set paths so agents can obtain
+ * the scopes required by knowledge routes.
  */
 const agentPrefixes = ["/api/auth/mcp/", "/api/auth/oauth2/", "/api/auth/device/", "/.well-known/"]
 const agentPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/device"])
 
 /**
- * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, admin, the session token, Agent Auth and the three Stripe proof endpoints. Sign-up and organization
- * creation and deletion stay closed.
+ * On the integration stage, `AUTH_TRIAL_PLUGIN_ROUTES` enables these prefixes and {@link pluginPaths}
+ * for OpenAPI, admin, the session token, Agent Auth and the three Stripe proof endpoints.
+ * Sign-up stays closed. {@link closedPaths} excludes organization creation and deletion.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
@@ -146,20 +146,20 @@ const pluginPaths = HashSet.fromIterable([
 /**
  * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected.
  * Organization creation stays closed on PostgreSQL stages because inventory's D1 foreign keys anchor organizations in
- * D1, while `/api/auth/organization/update` is reopened because `trialBrowserDatabase` reads and writes `organization`
- * rows on PostgreSQL together and `member` reads and writes both stay on D1.
+ * D1, while `/api/auth/organization/update` is reopened because {@link trialBrowserDatabase} reads and writes
+ * `organization` rows on PostgreSQL together and `member` reads and writes both stay on D1.
  *
  * decision: the-trial-reopens-organization-update-only
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 
-/** A list of routes: whole paths and the prefixes a path may start with. */
+/** Exact paths and allowed prefixes for the route matcher built by {@link listed}. */
 interface RouteList {
   readonly paths: HashSet.HashSet<string>
   readonly prefixes: ReadonlyArray<string>
 }
 
-/** Whether a path is on `list`: one of its paths, or starting with one of its prefixes. */
+/** Matches an exact path or any prefix in the supplied {@link RouteList}. */
 const listed =
   (list: RouteList) =>
   (path: string): boolean =>
@@ -170,8 +170,8 @@ const agentRoute = listed({ paths: agentPaths, prefixes: agentPrefixes })
 const pluginRoute = listed({ paths: pluginPaths, prefixes: pluginPrefixes })
 
 /**
- * The browser routes, the non-creating prefixes and the agent grant routes always; the integration-only plugin routes
- * when `pluginRoutes` is on.
+ * Rejects {@link closedPaths} first. Browser routes matched by {@link browserRoute} and grant routes matched
+ * by {@link agentRoute} are available on every stage. Only {@link pluginRoute} depends on `pluginRoutes`.
  */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
   !HashSet.has(closedPaths, path) && (browserRoute(path) || agentRoute(path) || (pluginRoutes && pluginRoute(path)))
@@ -182,7 +182,10 @@ const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")
 /** The single sign-on routes. */
 const isSsoPath = (path: string) => path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
 
-/** Every path the trial answers: SCIM, single sign-on, and the served list. */
+/**
+ * Accepts SCIM routes matched by {@link isDirectoryPath}, single sign-on routes matched by {@link isSsoPath},
+ * and the browser, grant and plugin routes allowed by {@link servedPaths}.
+ */
 const isServed = (pluginRoutes: boolean) => (path: string) =>
   isDirectoryPath(path) || isSsoPath(path) || servedPaths(pluginRoutes)(path)
 
@@ -211,8 +214,12 @@ const trialApiSecret = ({
   )
 
 /**
- * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
- * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
+ * For browser requests, {@link trialBrowserDatabase} keeps `member` on D1 and other models on PostgreSQL.
+ * {@link BetterAuth} runs the SCIM plugin from {@link directoryPlugins} through {@link trialDirectoryDatabase},
+ * whose adapter reads sessions from the directory session view.
+ * Before acknowledging a directory write, it calls {@link captureDirectoryIntent} to hold each pending revision
+ * for review. The capture runs in a context that includes {@link AccessAdaptersD1}. A failed handoff returns a
+ * retryable error while both Workers withhold the pending grant.
  *
  * @category layers
  */
@@ -223,9 +230,12 @@ export const trialSignIn = (input: {
   readonly delivery: O.Option<SignInCodeDeliveryShape>
   readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
-  /** The integration stage's own switch: serve the plugin routes and check passwords against HIBP. */
+  /**
+   * The integration stage's own switch enables {@link pluginPaths} and {@link pluginPrefixes}
+   * and tells the stage to check passwords against HIBP.
+   */
   readonly pluginRoutes: boolean
-  /** Item reader for Agent Auth capability execution, when mounted beside Catalog imports. */
+  /** Item reader used by {@link agentAccess} for Agent Auth capability execution when mounted beside Catalog imports. */
   readonly agentItems?: Layer.Layer<McpItemSource>
 }) =>
   Layer.effect(
@@ -261,7 +271,10 @@ export const trialSignIn = (input: {
         directory: O.none(),
         agent
       }
-      /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
+      /**
+       * The browser driver combines {@link trialBrowserDatabase} over the pool and D1 binding with outbound codes
+       * and the browser's plugins.
+       */
       const browserParts = (pool: Pool) => ({
         database: trialBrowserDatabase({ pool, binding: input.d1 }),
         outbound: input.delivery,
@@ -271,7 +284,10 @@ export const trialSignIn = (input: {
         },
         reference: input.pluginRoutes
       })
-      /** The directory driver: the Postgres directory tables and the SCIM plugin alone. */
+      /**
+       * The directory driver uses the PostgreSQL directory tables through {@link trialDirectoryDatabase}
+       * and the SCIM plugin from {@link directoryPlugins} alone.
+       */
       const directoryParts = (pool: Pool) => ({
         database: trialDirectoryDatabase(pool),
         outbound: O.none(),
@@ -433,7 +449,10 @@ export const trialSignIn = (input: {
         verify: dual(2, (request: Request, options: BearerOptions) => verifyMcp({ request, options })),
         consentStands
       }
-      /** Capture the directory revisions for admin review before acknowledging a write. */
+      /**
+       * Capture each pending directory revision for admin review with {@link captureDirectoryIntent}
+       * before acknowledging a write.
+       */
       const directoryCaptured = Effect.fn("Trial.directoryCaptured")(
         function* (pool: Pool): Effect.fn.Return<boolean, never, BetterAuth | SecureRandom.SecureRandom> {
           const pending = yield* Effect.promise(() =>
@@ -457,7 +476,10 @@ export const trialSignIn = (input: {
         Effect.exit,
         Effect.map((exit) => Exit.isSuccess(exit) && exit.value)
       )
-      /** A directory write is answered once its revision has been captured. */
+      /**
+       * For a successful directory response other than GET or HEAD, wait for {@link captureDirectoryIntent}
+       * to capture each pending revision. Return a retryable 503 if capture fails.
+       */
       const settled = (input: {
         readonly pool: Pool
         readonly directory: boolean

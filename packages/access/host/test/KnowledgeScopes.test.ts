@@ -1,7 +1,8 @@
 /**
- * The scopes an agent's token carries decide which routes it reaches: `knowledge:propose` proposes and never rules,
- * `knowledge:read` reads and never proposes, and `items:read` reaches the items route only. A token is never a
- * ruling credential, whatever its scopes.
+ * {@link KnowledgeCredentialsLive} checks the token's scopes ({@link McpScope}) against the requested
+ * {@link KnowledgeNeed}. `knowledge:propose` proposes and never rules, `knowledge:read` reads and never proposes,
+ * and `items:read` reaches only the items route on {@link McpRoute}. A token is never a ruling credential,
+ * whatever its scopes.
  *
  * @packageDocumentation
  */
@@ -83,7 +84,7 @@ const verify: McpBearer["verify"] = dual(
     )
 )
 
-/** A Better Auth with no session, whose MCP issuer knows the three tokens above and every consent still stands. */
+/** A signed-out {@link BetterAuth} whose MCP issuer knows all three tokens and honors every consent. */
 const issuing = Layer.effect(
   BetterAuth,
   Effect.gen(function* () {
@@ -121,7 +122,7 @@ const identifying = (call: { readonly grant: Grant; readonly need: KnowledgeNeed
     )
   )
 
-/** The refusal a call meets, or `Identified` when nothing refused it. */
+/** The {@link KnowledgeRefused} value for a denied call, or `Identified` when the call succeeds. */
 const refusalOf = (call: { readonly grant: Grant; readonly need: KnowledgeNeed }) =>
   identifying(call).pipe(Effect.match({ onFailure: (refusal) => refusal, onSuccess: () => "Identified" }))
 

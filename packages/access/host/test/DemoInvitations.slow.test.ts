@@ -1,5 +1,6 @@
 /**
- * Demo proofs and their durable grants on the migrated application's D1 binding.
+ * Demo proofs issued and spent through {@link demoInvitations} and durable grants read by {@link demoClaims} on the
+ * migrated application's {@link D1Binding}.
  *
  * @packageDocumentation
  */

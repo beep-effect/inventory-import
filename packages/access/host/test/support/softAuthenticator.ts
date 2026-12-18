@@ -84,14 +84,14 @@ export interface AssertionAnswer {
   }
 }
 
-/** One software passkey for one relying party and origin. */
+/** One software passkey created by {@link makeSoftPasskey} for a single relying party and origin. */
 export interface SoftPasskey {
   readonly credentialId: string
   readonly register: (challenge: string) => Effect.Effect<RegistrationAnswer, AuthCallFailed>
   readonly assert: (challenge: string) => Effect.Effect<AssertionAnswer, AuthCallFailed>
 }
 
-/** A fresh passkey whose credential ID is the sixteen bytes given, answering for `site`. */
+/** A fresh {@link SoftPasskey} whose credential ID is the sixteen bytes given, answering for `site`. */
 export const makeSoftPasskey = Effect.fnUntraced(function* (input: {
   readonly site: URL
   readonly credential: Uint8Array
