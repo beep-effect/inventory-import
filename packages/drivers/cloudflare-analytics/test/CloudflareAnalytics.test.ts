@@ -66,7 +66,7 @@ describe("dayOfRequests", () => {
   )
   it.effect(
     "refuses malformed, inaccessible and partial results",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnalyticsUnavailable | S.SchemaError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, DayOfRequests, Scope.Scope> {
       for (const body of [
         { data: { viewer: { accounts: [] } } },
         { data: { viewer: { accounts: [{ workersInvocationsAdaptive: [{ sum: { requests: -1, errors: 0 } }] }] } } },
@@ -81,7 +81,7 @@ describe("dayOfRequests", () => {
   )
   it.effect(
     "refuses an impossible calendar date",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnalyticsUnavailable | S.SchemaError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, DayOfRequests, Scope.Scope> {
       const analytics = yield* replay(() => Effect.succeed({ body: worker }))
       const failure = yield* Effect.flip(analytics.dayOfRequests({ day: "2026-02-29" }))
       expect(failure).toBeInstanceOf(AnalyticsUnavailable)
