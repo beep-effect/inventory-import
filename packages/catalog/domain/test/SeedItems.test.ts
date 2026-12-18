@@ -1,7 +1,7 @@
 /**
  * The one-time seed of the items stored before the model, on the memory host: each item the store lists is created in
  * the model as the member who confirmed its import, under the version that confirm's create would have given it, an
- * item with an aisle label is then given it, an item the model held already is answered `AlreadyThere`, and a second
+ * item with an aisle label keeps it, an item the model held already is answered `AlreadyThere`, and a second
  * run changes nothing the first wrote. And a take-back of the import the seeded items came from: each one the stored
  * records no longer hold is removed from the model, on the version its row holds, and one they still hold (a changed
  * record the take-back kept) stays. And the repair: a seeded item the stored records lost without its removal (a
@@ -210,7 +210,7 @@ describe("The seed of the items stored before the model", () => {
         aisleLabel: null,
         row: 2
       })
-      const { context } = yield* hosted([
+      const { context, quiet } = yield* hosted([
         ["org_prairie", [bolt, nut, held]],
         ["org_northline", [north]]
       ])
@@ -260,7 +260,7 @@ describe("The seed of the items stored before the model", () => {
           organizationId: "org_prairie",
           createdBy: "mem_dana",
           fields: boltFields,
-          version: "seed/00000000-0000-4000-8000-000000000001/aisle",
+          version: "batch-1/2/0",
           aisle: "A-3"
         })
       )
@@ -304,6 +304,7 @@ describe("The seed of the items stored before the model", () => {
         )
       }).pipe(Effect.orDie, Effect.provideService(CurrentActor, dana), Effect.provideContext(context))
       yield* ItemRows.caughtUp(nutReceipt).pipe(Effect.provideContext(context))
+      yield* quiet
       const pages = Context.get(context, ItemPages)
       const listed = yield* pages.bySku({
         organizationId: OrganizationId.make("org_prairie"),
@@ -316,6 +317,13 @@ describe("The seed of the items stored before the model", () => {
           (item) => [DateTime.formatIso(item.createdAt), item.revision]
         )
       ).toEqual([["2026-01-05T09:00:00.000Z", 1]])
+
+      expect(
+        A.map(
+          A.filter(listed, (item) => item.sku === "BLT-0001"),
+          (item) => [item.aisleLabel, item.revision]
+        )
+      ).toEqual([[O.some("A-3"), 1]])
 
       // Run again over the same list: each command is answered with its first receipt, and no item changes.
       const second = yield* seedItems().pipe(Effect.provideContext(context))
@@ -384,7 +392,7 @@ describe("The seed of the items stored before the model", () => {
 
       const first = yield* takenBack
       expect(first).toEqual(SeededTakeBack.make({ removed: 1, kept: 0, refused: 0, stillStored: 1 }))
-      // The bolt is removed on the version its row holds, the edit that gave it its aisle label.
+      // The bolt is removed on the version its seed gave it.
       const sentFirst = yield* Ref.get(sent)
       expect(sentFirst).toEqual(["takeback-seeded/take-back-1/org_prairie/BLT-0011"])
       const states = yield* Effect.gen(function* () {
@@ -422,6 +430,7 @@ describe("The seed of the items stored before the model", () => {
       expect(seeded).toEqual(SeedTotals.make({ created: 2, alreadyThere: 0, placed: 1, removed: 0 }))
       yield* quiet
 
+      yield* quiet
       const pages = Context.get(context, ItemPages)
       const listed = Effect.map(
         pages.bySku({ organizationId: OrganizationId.make("org_prairie"), after: O.none(), take: 10 }),
@@ -433,7 +442,7 @@ describe("The seed of the items stored before the model", () => {
       const listedBefore = yield* listed
       expect(listedBefore).toEqual(["BLT-0021", "NUT-0022"])
 
-      // The next run removes it, on the version its row holds (the edit that gave it its aisle label), and keeps the
+      // The next run removes it, on the version its seed gave it, and keeps the
       // nut, which the records hold. This store reads the nut again (D1's would not, as `ItemRows` holds it): its
       // create is answered with its first receipt, so it counts as created once more with nothing new written.
       const repaired = yield* seedItems().pipe(Effect.provideContext(context))

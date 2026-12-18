@@ -692,11 +692,11 @@
       },
       "Item.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || (before.version === command.expect\n    ? after.fields === command.fields && after.aisle === command.aisle\n    : after.fields === before.fields && after.aisle === before.aisle)"
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || (before.version !== command.expect\n  || (before.aisle === command.aisle && sameItemValues({ fields: before.fields, values: command.values }))\n    ? after.fields === before.fields && after.aisle === before.aisle\n    : after.fields === fieldsAfterEdit({ fields: before.fields, values: command.values })\n      && after.aisle === command.aisle)"
       },
       "Item.AnEditThatChangesNothingRecordsNothing": {
         "kind": "transition",
-        "source": "({ before, command, events }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || before.fields !== command.fields\n  || before.aisle !== command.aisle\n  || A.isReadonlyArrayEmpty(events)"
+        "source": "({ before, command, events }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || before.aisle !== command.aisle\n  || !sameItemValues({ fields: before.fields, values: command.values })\n  || A.isReadonlyArrayEmpty(events)"
       },
       "Item.OnlyAnEditChangesTheAisleLabel": {
         "kind": "transition",

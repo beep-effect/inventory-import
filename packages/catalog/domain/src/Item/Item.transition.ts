@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ItemState from "./Item.state.ts"
+import { fieldsAfterEdit, sameItemValues } from "./ItemEdit.rules.ts"
 import { ItemCommand } from "./commands/ItemCommand.union.ts"
 import { ItemEvent } from "./events/ItemEvent.union.ts"
 
@@ -105,9 +106,11 @@ export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, aft
   !ItemCommand.guards.EditItem(command)
   || !ItemState.guards.Stored(before)
   || !ItemState.guards.Stored(after)
-  || (before.version === command.expect
-    ? after.fields === command.fields && after.aisle === command.aisle
-    : after.fields === before.fields && after.aisle === before.aisle)
+  || (before.version !== command.expect
+  || (before.aisle === command.aisle && sameItemValues({ fields: before.fields, values: command.values }))
+    ? after.fields === before.fields && after.aisle === before.aisle
+    : after.fields === fieldsAfterEdit({ fields: before.fields, values: command.values })
+      && after.aisle === command.aisle)
 
 /**
  * The same edit sent again writes nothing: an edit that says what the item already says records no event.
@@ -117,8 +120,8 @@ export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, aft
 export const AnEditThatChangesNothingRecordsNothing: Rule = ({ before, command, events }) =>
   !ItemCommand.guards.EditItem(command)
   || !ItemState.guards.Stored(before)
-  || before.fields !== command.fields
   || before.aisle !== command.aisle
+  || !sameItemValues({ fields: before.fields, values: command.values })
   || A.isReadonlyArrayEmpty(events)
 
 /**

@@ -21,8 +21,19 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ItemNotFound, openItem } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
 import { replyOf } from "../ItemReply.rules.ts"
-import { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
+import type { Aisle } from "../ItemText.schema.ts"
+import {
+  ConfirmKey,
+  Fields,
+  OrganizationKey,
+  SkuKey,
+  SourcePart,
+  SourceRow,
+  Version,
+  heldAisle
+} from "../ItemText.schema.ts"
 import * as ItemCreated from "../events/ItemCreated.event.ts"
+import type { CreatedOn } from "../values/CreatedOn.value.ts"
 import { createdOnField } from "../values/CreatedOn.value.ts"
 
 /**
@@ -74,6 +85,7 @@ export class Command extends Domain.Command(
       confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its sender names it" })),
       row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it comes from" })),
       part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
+      ...heldAisle(),
       ...createdOnField()
     },
     events: [ItemCreated.Event],
@@ -84,6 +96,26 @@ export class Command extends Domain.Command(
     description: "Create the item of a confirmed import's row, unless its SKU is stored already"
   })
 ) {}
+export declare namespace Command {
+  /**
+   * The CreateItem payload, with the original date and aisle when seeded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "CreateItem"
+    readonly organizationId: OrganizationKey.Encoded
+    readonly sku: SkuKey.Encoded
+    readonly fields: Fields.Encoded
+    readonly version: Version.Encoded
+    readonly importId: string
+    readonly confirm: ConfirmKey.Encoded
+    readonly row: SourceRow.Encoded
+    readonly part: SourcePart.Encoded
+    readonly aisle?: Aisle.Encoded
+    readonly createdOn?: CreatedOn.Encoded
+  }
+}
 
 /**
  * Creates an item that is not stored, recording one `ItemCreated` in the sender's organization; on a stored item it
@@ -168,6 +200,7 @@ export const decide: {
         part: cmd.part,
         fields: cmd.fields,
         version: cmd.version,
+        aisle: cmd.aisle,
         createdOn: cmd.createdOn
       })
     ]

@@ -1,9 +1,12 @@
 /**
- * Proves the item's seventeen rules for each of its five commands, for every state and every input: a second create
+ * Proves the item's sixteen rules for each of its five commands, for every state and every input: a second create
  * changes nothing; a replace, a restore, a removal and an edit each land only on the version they name; a restore puts
  * back exactly what is named; an edit that changes nothing records nothing, and only an edit changes the aisle label;
  * nothing changes organization or creator. It also says that some state lets each command
  * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
+ *
+ * The solver treats fieldsAfterEdit and sameItemValues as pure. EditItem.property.test.ts checks its result against the stored
+ * import-only fields and the requested values.
  *
  * What it does not say: that a valid create, replace, restore, removal or edit is taken. The stories hold that
  * (`Item.story.test.ts`).
@@ -12,7 +15,7 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -21,22 +24,47 @@ import * as Path from "effect/Path"
 import * as Prove from "@alchemy.run/domain/Prove"
 
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+import { fieldsAfterEdit, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 
+import * as Rule from "../src/Item/Item.transition.ts"
 import { aggregateFailures, whatBroke } from "./proving.ts"
+import { recordOf, valuesOf } from "./support.ts"
 
 layer(NodeServices.layer)("Item", (it) => {
   it.effect(
     "each of its commands keeps every rule, for every state and every input",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
-      const report = yield* Prove.report(Item, { source: new URL("../src/Item/Item.aggregate.ts", import.meta.url) })
+      const report = yield* Prove.report(Item, {
+        opaque: [fieldsAfterEdit, sameItemValues],
+        source: new URL("../src/Item/Item.aggregate.ts", import.meta.url)
+      })
       const said = whatBroke(Prove.render(report))
       expect(aggregateFailures(report), said).toEqual([])
-      // The seventeen rules, each asked of each of the five commands.
+      // The sixteen rules, each asked of each of the five commands.
       expect(report.transitions.length, said).toBe(16)
       expect(
         A.every(report.transitions, (rule) => rule.commands.length === 5),
         said
       ).toBe(true)
+      // The edit must keep each rule even when the command names a stale version.
+      for (const name of [
+        "AnEditIsOnlyOfAStoredItemOnTheVersionItNames",
+        "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames",
+        "AnEditThatChangesNothingRecordsNothing"
+      ]) {
+        expect(
+          A.some(
+            report.transitions,
+            (rule) =>
+              rule.name === name &&
+              A.some(rule.commands, (proof) => proof.command === "EditItem" && proof.verdict._tag === "Proved")
+          ),
+          said
+        ).toBe(true)
+      }
       // Past 4,096 paths the prover proves nothing: a check that adds paths shows here first.
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
@@ -50,4 +78,38 @@ layer(NodeServices.layer)("Item", (it) => {
     }),
     600_000
   )
+})
+
+// Feed the rules the steps a broken decision would take. A predicate which accepts every step would otherwise prove.
+it("the edit rules catch a missing version check, a replaced SKU and an event on a retry", () => {
+  const key = { organizationId: "prairie", sku: "BLT-0042" }
+  const values = { name: "Bolt", unitCost: "1.5", quantityOnHand: 4 }
+  const fields = recordOf({ ...values, sku: key.sku })
+  const before = ItemState.Stored.make({ organizationId: key.organizationId, createdBy: "ana", fields, version: "v1" })
+  const command = EditItem.Command.make({
+    ...key,
+    expect: "v1",
+    values: valuesOf(values),
+    aisle: "A-12",
+    version: "e1"
+  })
+  const event = ItemEdited.Event.make({ fields, aisle: command.aisle, version: command.version, by: "dana" })
+  const after = ItemEdited.evolve(before, event)
+  const step = { before, command, events: [event], after }
+  expect(Rule.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames(step)).toBe(true)
+  expect(
+    Rule.AnEditIsOnlyOfAStoredItemOnTheVersionItNames({
+      ...step,
+      command: EditItem.Command.make({ ...command, expect: "older" })
+    })
+  ).toBe(false)
+  const replaced = ItemEdited.Event.make({ ...event, fields: recordOf({ ...values, sku: "BAD-9999" }) })
+  expect(
+    Rule.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames({
+      ...step,
+      events: [replaced],
+      after: ItemEdited.evolve(before, replaced)
+    })
+  ).toBe(false)
+  expect(Rule.AnEditThatChangesNothingRecordsNothing({ ...step, before: after })).toBe(false)
 })

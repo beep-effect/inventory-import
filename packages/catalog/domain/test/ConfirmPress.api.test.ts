@@ -408,6 +408,7 @@ describe("preparing a confirm press on the memory host", () => {
           confirm: "confirm-0",
           row: 3,
           part: 0,
+          aisle: "",
           createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )
@@ -483,6 +484,7 @@ describe("preparing a confirm press on the memory host", () => {
           confirm: "confirm-0",
           row: 3,
           part: 0,
+          aisle: "",
           createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )

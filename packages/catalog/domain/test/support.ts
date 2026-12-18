@@ -281,16 +281,16 @@ export const storedOfActor = Effect.fn("test.storedOfActor")(function* (): Effec
 })
 
 /**
- * An item's whole record as a create or an edit carries it, the text the Items page's queries read back: a component
+ * An item's whole record as a create carries it, the text the Items page's queries read back: a component
  * counted in each, at the cost and quantity given.
  */
-export const recordOf = (input: {
+const recordFields = (input: {
   readonly sku: string
   readonly name: string
   readonly unitCost: string
   readonly quantityOnHand: number
-}): string => {
-  const fields: ItemFields.Encoded = {
+}): ItemFields.Encoded => {
+  return {
     sku: input.sku,
     name: input.name,
     description: null,
@@ -306,5 +306,14 @@ export const recordOf = (input: {
     dimensions: null,
     vendors: []
   }
-  return Effect.runSync(UnknownValue.FromJson.encodeEffect(fields))
+}
+
+/** A complete stored record, including the fields an edit cannot send. */
+export const recordOf = (input: Parameters<typeof recordFields>[0]): string =>
+  Effect.runSync(UnknownValue.FromJson.encodeEffect(recordFields(input)))
+
+/** The corresponding edit, which names the item separately. */
+export const valuesOf = (input: Omit<Parameters<typeof recordFields>[0], "sku">): string => {
+  const values = Struct.omit(recordFields({ ...input, sku: "BLT-0042" }), ["sku", "tags", "dimensions", "vendors"])
+  return Effect.runSync(UnknownValue.FromJson.encodeEffect(values))
 }

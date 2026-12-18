@@ -53,6 +53,7 @@ import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
+import { valuesOf } from "./support.ts"
 
 it("keeps the catalog request context key", () => {
   expect(CurrentActor.key).toBe("@inventory/catalog-domain/Actor/CurrentActor")
@@ -216,6 +217,7 @@ const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unkn
         confirm: "confirm-1",
         row: 2,
         part: 0,
+        aisle: "",
         createdOn: CreatedOn.cases.AtCommit.make({})
       })
     ),
@@ -232,7 +234,15 @@ const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unkn
     ),
   RestoreItem: (client) => answer(client.RestoreItem({ ...bolt, after: "v2", fields: "{}", version: "v1", importId })),
   EditItem: (client) =>
-    answer(client.EditItem({ ...bolt, expect: "v1", fields: '{"name":"Bolt, zinc"}', aisle: "A-12", version: "e1" })),
+    answer(
+      client.EditItem({
+        ...bolt,
+        expect: "v1",
+        values: valuesOf({ name: "Bolt, zinc", unitCost: "3", quantityOnHand: 4 }),
+        aisle: "A-12",
+        version: "e1"
+      })
+    ),
   RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))
 }
 

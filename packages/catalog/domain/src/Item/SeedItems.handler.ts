@@ -28,7 +28,6 @@ import { stepDefect } from "../internal/stepDefect.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemsBeforeTheModel } from "./ItemsBeforeTheModel.port.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
-import * as EditItem from "./commands/EditItem.command.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
 import { CreatedOn } from "./values/CreatedOn.value.ts"
@@ -45,7 +44,7 @@ type Seeded = { readonly created: boolean; readonly placed: boolean }
 const kept: Seeded = { created: false, placed: false }
 
 // One item sent on as the member who confirmed its import, under the version that confirm's create would have given
-// it, then given its aisle label: the label is an edit's, and a create carries none.
+// it. Keeping the aisle on that create lets every seeded item start at revision one.
 const seedOne = Effect.fn("SeedItems.item")(function* ({
   organizationId,
   source
@@ -78,6 +77,7 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
         organizationId,
         sku,
         fields,
+        aisle: O.getOrElse(item.aisleLabel, () => ""),
         version,
         importId: source.importId,
         confirm: source.confirm,
@@ -93,28 +93,7 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
       Effect.provideService(CurrentActor, actor)
     )
   if (!CreateItem.Outcome.is.Created(created.reply.outcome)) return kept
-  if (O.isNone(item.aisleLabel)) return { created: true, placed: false }
-  const placing = `${commandId}/aisle`
-  const placed = yield* items
-    .send(
-      EditItem.Command.make({
-        organizationId,
-        sku,
-        expect: version,
-        fields,
-        aisle: item.aisleLabel.value,
-        version: placing
-      }),
-      { commandId: placing }
-    )
-    .pipe(
-      Effect.as(true),
-      // Someone edited the item between its create and this: their edit stands.
-      Effect.catchTag("ItemChanged", () => Effect.succeed(false)),
-      stepDefect({ step: "SeedItems.aisle", why: "an editor's edit of an item they just created was refused" }),
-      Effect.provideService(CurrentActor, actor)
-    )
-  return { created: true, placed }
+  return { created: true, placed: O.isSome(item.aisleLabel) }
 })
 
 // One item, or nothing when its record no longer reads as an item can be written: it stays where it is, named in the
@@ -185,9 +164,8 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (
  * **Details**
  *
  * The item is created as the member who confirmed its import, with the import, confirm, row and part that import's
- * confirm named and the date it was stored on, under the version that confirm's create would have given it; an item
- * with an aisle label is then
- * edited to hold it. Run again, it reads only the items `ItemRows` has not written yet, and their commands are
+ * confirm named and the date it was stored on, with its aisle label if it had one, under the version
+ * that confirm's create would have given it. Run again, it reads only the items `ItemRows` has not written yet, and their commands are
  * answered with their first receipts.
  *
  * **Gotchas**

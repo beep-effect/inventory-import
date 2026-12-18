@@ -57,6 +57,7 @@ import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
+import { valuesOf } from "./support.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
@@ -195,7 +196,7 @@ const serverItemCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effec
         organizationId: "org_prairie",
         sku: "BLT-0042",
         expect: "v1",
-        fields: '{"name":"Bolt, zinc"}',
+        values: valuesOf({ name: "Bolt, zinc", unitCost: "3", quantityOnHand: 4 }),
         aisle: "A-12",
         version: "e1"
       })
