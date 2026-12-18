@@ -3,7 +3,7 @@
  * names a user and their active organization, their membership there is the member, and the header a page names its
  * member in (`pageMemberHeader`) can only refuse, when the session's member is somebody else by then. The `/api/v1`
  * `Identity` middleware and each model's `Session` middleware use this lookup to resolve the actor consistently.
- * The one thing not to break: nothing in a header or a payload names who acts.
+ * An admin call can also prove its operator by an MCP bearer. No caller can assert an operator id.
  *
  * **Details**
  *
@@ -19,15 +19,14 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Headers from "effect/http/Headers"
 
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import * as Span from "@beep/observability/Span"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { UserId } from "@inventory/kernel/Ids"
+import { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -36,11 +35,138 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { namedOperators } from "./AccountRecovery.config.ts"
+import { itemsReadScope, mcpResourceOf } from "./McpIssuer.config.ts"
+import { GrantClaims, grantedMember } from "./McpItems.http.ts"
 import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
 import { memberNowOf } from "./internal/sessionLookup.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { readRefused, sessionRefused } from "./internal/storage.ts"
+
+/** The site writes this header only on the private admin RPC. @category constants */
+export const foundingIssuerHeader = "x-inventory-founding-issuer"
+
+const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAuth | MemberDirectory> =>
+  Layer.effect(
+    SessionLookup,
+    Effect.gen(function* () {
+      const auth = yield* BetterAuth
+      const directory = yield* MemberDirectory
+      const operators = yield* namedOperators.pipe(
+        Effect.catchTag("ConfigError", () =>
+          Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS is not a comma-separated list of emails" }))
+        )
+      )
+      const verifiedOperator = Effect.fnUntraced(function* (user: {
+        readonly userId: UserId
+        readonly email: Redacted.Redacted<string>
+      }): Effect.fn.Return<boolean, StorageUnavailable> {
+        if (!namesOperator(operators, Redacted.value(user.email))) return false
+        const account = yield* findAuthRow({
+          adapter: auth.adapter,
+          spec: AuthModels.verification,
+          where: [
+            { field: "id", value: user.userId },
+            { field: "email", value: Redacted.value(user.email) }
+          ]
+        }).pipe(readRefused("SessionLookup.verifiedOperator"))
+        return O.exists(account, (row) => row.emailVerified)
+      })
+      const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+        headers: Headers.Headers
+      ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
+        // Better Auth reads the session's row: its failing is the records not reached, as the member directory's is.
+        const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
+        const user = yield* signedIn(session)
+        const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
+        // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
+        // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now. The
+        // header is read as a member's key (`MemberKey`, the page's `Member.key`); a text that is not one names no
+        // member's page and is refused the same way.
+        const named = Headers.get(headers, pageMemberHeader)
+        if (O.isSome(named)) {
+          const page = yield* Effect.option(MemberKey.decodeEffect(named.value))
+          if (!O.contains(page, Member.key(member))) {
+            return yield* NotSignedIn.make({
+              detail: AccessReason.cases.AnotherMember.make({}),
+              cause: "AnotherMember"
+            })
+          }
+        }
+        const now = yield* DateTime.now
+        const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
+        const operator = O.isSome(user) && !asSomebodyElse ? yield* verifiedOperator(user.value) : false
+        // The session's own end, as its stored row says now: a verdict is never trusted past it.
+        const verdict = SessionVerdict.judged({
+          member,
+          at: now,
+          sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt),
+          operator,
+          impersonator: O.flatMap(session, (signedInAs) =>
+            O.flatMap(signedInAs.impersonatorName, (name) => DisplayName.decodeOption(name))
+          )
+        })
+        yield* Span.note(SessionVerdict.annotations(verdict))
+        return verdict
+        // A request that is not signed in reads `refused` with `error.type` NotSignedIn; its reason stays off the span.
+      }, Span.outcome())
+      const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
+      const bearerOperator = Effect.fnUntraced(function* (
+        headers: Headers.Headers
+      ): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
+        const bearer = auth.mcpBearer
+        if (!bearer || Headers.has(headers, "cookie")) return O.none()
+        const origin = onBinding ? Headers.get(headers, foundingIssuerHeader) : O.some(bearer.issuer)
+        if (O.isNone(origin)) return O.none()
+        const issuer = origin.value
+        const web = new Request(bearer.issuer, { headers: webHeadersOf(headers) })
+        const verified = yield* bearer
+          .verify(web, { issuer, audience: mcpResourceOf(issuer), scope: itemsReadScope })
+          .pipe(sessionRefused)
+        if (McpBearerVerdict.$is("Rejected")(verified)) return O.none()
+        const claims = yield* GrantClaims.decodeUnknownEffect(verified.claims).pipe(Effect.option)
+        if (O.isNone(claims)) return O.none()
+        const grant = claims.value
+        const consent = yield* bearer
+          .consentStands({ userId: grant.sub, clientId: grant.client_id, referenceId: grant.organization_id })
+          .pipe(Effect.orElseSucceed(() => false))
+        const member = yield* grantedMember({
+          consent,
+          userId: grant.sub,
+          email: Redacted.value(grant.email),
+          organizationId: grant.organization_id
+        }).pipe(
+          Effect.provideService(MemberDirectory, directory),
+          Effect.asSome,
+          Effect.catchTag("McpRefused", () => Effect.succeedNone)
+        )
+        if (O.isNone(member)) return O.none()
+        const userId = UserId.make(grant.sub)
+        const named = yield* verifiedOperator({ userId, email: grant.email })
+        return named ? O.some(userId) : O.none()
+      })
+      // A session needs no membership. The operator who founds an
+      // organization may belong to none. An operator signed in as somebody else acts as that person, never as the
+      // operator. A listed email nobody has verified names no operator: its account's row is read for the flag, as
+      // impersonation's own check reads it.
+      const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(function* (
+        headers: Headers.Headers
+      ): Effect.fn.Return<O.Option<UserId>, NotSignedIn | StorageUnavailable> {
+        // Never fall back to a session when a bearer fails or the credentials are mixed.
+        if (Headers.has(headers, "authorization")) return yield* bearerOperator(headers)
+        const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
+        const user = yield* signedIn(session)
+        if (O.isNone(user)) {
+          return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+        }
+        const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
+        if (asSomebodyElse) return O.none()
+        const named = yield* verifiedOperator(user.value)
+        return named ? O.some(user.value.userId) : O.none()
+      }, Span.outcome())
+      return SessionLookup.of({ verdictOf, memberNow, operatorOf })
+    })
+  )
 
 /**
  * `SessionLookup` over Better Auth's session and the member directory. A verdict is trusted for a minute at most,
@@ -48,83 +174,7 @@ import { readRefused, sessionRefused } from "./internal/storage.ts"
  *
  * @category layers
  */
-export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | MemberDirectory> = Layer.effect(
-  SessionLookup,
-  Effect.gen(function* () {
-    const auth = yield* BetterAuth
-    const directory = yield* MemberDirectory
-    const operators = yield* namedOperators.pipe(
-      Effect.catchTag("ConfigError", () =>
-        Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS is not a comma-separated list of emails" }))
-      )
-    )
-    const verifiedOperator = Effect.fnUntraced(function* (
-      user: SignedInUser
-    ): Effect.fn.Return<boolean, StorageUnavailable> {
-      if (!namesOperator(operators, Redacted.value(user.email))) return false
-      const account = yield* findAuthRow({
-        adapter: auth.adapter,
-        spec: AuthModels.verification,
-        where: [{ field: "id", value: user.userId }]
-      }).pipe(readRefused("SessionLookup.verifiedOperator"))
-      return O.exists(account, (row) => row.emailVerified)
-    })
-    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
-      headers: Headers.Headers
-    ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
-      // Better Auth reads the session's row: its failing is the records not reached, as the member directory's is.
-      const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
-      const user = yield* signedIn(session)
-      const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
-      // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
-      // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now. The
-      // header is read as a member's key (`MemberKey`, the page's `Member.key`); a text that is not one names no
-      // member's page and is refused the same way.
-      const named = Headers.get(headers, pageMemberHeader)
-      if (O.isSome(named)) {
-        const page = yield* Effect.option(MemberKey.decodeEffect(named.value))
-        if (!O.contains(page, Member.key(member))) {
-          return yield* NotSignedIn.make({
-            detail: AccessReason.cases.AnotherMember.make({}),
-            cause: "AnotherMember"
-          })
-        }
-      }
-      const now = yield* DateTime.now
-      const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
-      const operator = O.isSome(user) && !asSomebodyElse ? yield* verifiedOperator(user.value) : false
-      // The session's own end, as its stored row says now: a verdict is never trusted past it.
-      const verdict = SessionVerdict.judged({
-        member,
-        at: now,
-        sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt),
-        operator,
-        impersonator: O.flatMap(session, (signedInAs) =>
-          O.flatMap(signedInAs.impersonatorName, (name) => DisplayName.decodeOption(name))
-        )
-      })
-      yield* Span.note(SessionVerdict.annotations(verdict))
-      return verdict
-      // A request that is not signed in reads `refused` with `error.type` NotSignedIn; its reason stays off the span.
-    }, Span.outcome())
-    const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
-    // The operator list is read here as on a verdict, without asking for a membership: the operator who founds an
-    // organization may belong to none. An operator signed in as somebody else acts as that person, never as the
-    // operator. A listed email nobody has verified names no operator: its account's row is read for the flag, as
-    // impersonation's own check reads it.
-    const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(function* (
-      headers: Headers.Headers
-    ): Effect.fn.Return<O.Option<UserId>, NotSignedIn | StorageUnavailable> {
-      const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
-      const user = yield* signedIn(session)
-      if (O.isNone(user)) {
-        return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-      }
-      const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
-      if (asSomebodyElse) return O.none()
-      const named = yield* verifiedOperator(user.value)
-      return named ? O.some(user.value.userId) : O.none()
-    }, Span.outcome())
-    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
-  })
-)
+export const SessionLookupLive = lookup(false)
+
+/** Judge the bearer against the issuer set by the site's private admin client. @category layers */
+export const SessionLookupOnBinding = lookup(true)

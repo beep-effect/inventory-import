@@ -161,8 +161,8 @@ export interface SessionLookupShape {
   ) => Effect.Effect<O.Option<Member>, StorageUnavailable>
   /**
    * The account a named operator signed in with on these headers: none when the account is not on the operator list,
-   * or when an operator is signed in as somebody else. Membership is not asked, so an operator who belongs to no
-   * organization is still found. `NotSignedIn` when there is no session; `StorageUnavailable` when it could not be
+   * or when an operator is signed in as somebody else. A session needs no membership. A cookie-free MCP bearer
+   * must still have both consent and membership in the granted organization. `NotSignedIn` when there is no session; `StorageUnavailable` when it could not be
    * read.
    */
   readonly operatorOf: (headers: Headers.Headers) => Effect.Effect<O.Option<UserId>, NotSignedIn | StorageUnavailable>

@@ -5,14 +5,14 @@
  * puts the read itself in `read`. Each is handed to the member Api of the model it names (`Models.member`),
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
  * server Api, which only the site's own code holds (`Models.usageServer`). One more address, `/api/model/access/admin`,
- * founds an organization on the access model, and only for a session the operator list names: any other is not
+ * founds an organization on the access model, and only for a credential the operator list names: any other is not
  * found, so a page is not told the address is there. The operator sends a UUID idempotency key with either the name
  * and founder's account for a new organization or the id of a stored organization.
  *
  * **Details**
  *
  * The one thing not to break: the model's Api has no origin check of its own, so this route is the lock. Every
- * request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
+ * cookie request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
  * although it is a GET: a live read follows a person's data. The route forwards the validated member id from the
  * address so the model can check it against the same session it uses to authorize the read.
  *
@@ -32,10 +32,9 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { nameUuidOf } from "@beep/text/NameUuid"
 
-import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId, RequestId, UserId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -43,6 +42,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Sentence } from "@inventory/kernel/Text"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
+import { adminRoute, Founded, FoundingAsked, FoundingMessage, StoredFoundingAsked } from "../api/Founding.contract.ts"
 import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 import { FoundingAccounts } from "./FoundingAccounts.service.ts"
@@ -62,7 +62,7 @@ export const memberRoute = `${modelRoutePrefix}/:model/member`
  *
  * @category constants
  */
-export const adminRoute = `${modelRoutePrefix}/access/admin`
+export { adminRoute }
 
 /** True for a WebSocket upgrade: a live read. */
 const isUpgrade = (request: HttpServerRequest.HttpServerRequest): boolean =>
@@ -161,103 +161,6 @@ const crossSiteRefusal = Effect.fnUntraced(function* (
   return O.some(refusal)
 })
 
-/**
- * An operator's request to found an organization with an idempotency key
- *
- * @see {@link FoundingAsked.Encoded} for the JSON request
- */
-class FoundingAsked extends S.Opaque<FoundingAsked, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: OrganizationName.pipe(S.annotateKey({ description: "The new organization's name" })),
-    founder: UserId.pipe(S.annotateKey({ description: "The account that becomes the organization's first admin" })),
-    idempotencyKey: RequestId.pipe(S.annotateKey({ description: "The UUID to reuse when resending this founding" }))
-  }).pipe(
-    $I.annotate("FoundingAsked", {
-      description: "An operator's request to found an organization with an idempotency key"
-    })
-  )
-) {}
-
-declare namespace FoundingAsked {
-  /**
-   * The JSON body an operator sends.
-   *
-   * @see {@link FoundingAsked} for the request it decodes to
-   */
-  export interface Encoded {
-    readonly name: OrganizationName.Encoded
-    readonly founder: UserId.Encoded
-    readonly idempotencyKey: RequestId.Encoded
-  }
-}
-
-/** An operator's request to found an organization under its stored id */
-class StoredFoundingAsked extends S.Opaque<StoredFoundingAsked, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The stored organization's id" })),
-    idempotencyKey: RequestId.pipe(S.annotateKey({ description: "The UUID to reuse when resending this founding" }))
-  }).pipe(
-    $I.annotate("StoredFoundingAsked", {
-      description: "An operator's request to found an organization under its stored id"
-    })
-  )
-) {}
-
-/**
- * The ids of the founded organization and its first admin's membership
- *
- * @see {@link Founded.Encoded} for the JSON response
- */
-class Founded extends S.Opaque<Founded, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The id of the founded organization" })),
-    memberId: MemberId.pipe(S.annotateKey({ description: "The id of its first admin's membership" }))
-  }).pipe(
-    $I.annotate("Founded", {
-      description: "The ids of the founded organization and its first admin's membership"
-    })
-  )
-) {}
-
-declare namespace Founded {
-  /**
-   * The JSON body of a recorded founding.
-   *
-   * @see {@link Founded} for the response it decodes to
-   */
-  export interface Encoded {
-    readonly organizationId: OrganizationId.Encoded
-    readonly memberId: MemberId.Encoded
-  }
-}
-
-/**
- * What the operator can do when a founding needs attention
- *
- * @see {@link FoundingMessage.Encoded} for the JSON response
- */
-class FoundingMessage extends S.Opaque<FoundingMessage, { readonly brand: unique symbol }>()(
-  S.Struct({
-    reason: Sentence.pipe(S.annotateKey({ description: "What to send instead, in words" }))
-  }).pipe(
-    $I.annotate("FoundingMessage", {
-      description: "What the operator can do when a founding needs attention"
-    })
-  )
-) {}
-
-declare namespace FoundingMessage {
-  /**
-   * The JSON body explaining a founding response.
-   *
-   * @see {@link FoundingMessage} for the response it decodes to
-   */
-  export interface Encoded {
-    readonly reason: Sentence.Encoded
-  }
-}
-
-/** The refusals the access model answers a founding with, read by their tag. */
 const FoundingRefusal = S.Union([...FoundOrganization.Command.rejects]).pipe(S.toTaggedUnion("_tag"))
 
 /** An answer whose body did not encode: each body here is a value of its own schema, so this is a defect. */
@@ -397,7 +300,7 @@ const newFounding = Effect.fnUntraced(function* ({
   })
 })
 
-/** A same-site POST from a named operator. The model's Worker judges the session again. */
+/** An operator POST. The model's Worker judges the credential again. */
 const forwardAdmin = ({
   models,
   sessions,
@@ -415,8 +318,15 @@ const forwardAdmin = ({
   > {
     const request = yield* HttpServerRequest.HttpServerRequest
     if (request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
-    const refused = yield* crossSiteRefusal(request)
-    if (O.isSome(refused)) return refused.value
+    // A cookie-free bearer is explicit authority, never attached by a browser form. A cookie always
+    // requires the origin check, even alongside an Authorization header.
+    const bearer =
+      !Headers.has(request.headers, "cookie") &&
+      O.exists(Headers.get(request.headers, "authorization"), (value) => /^bearer +\S+ *$/i.test(value))
+    if (!bearer) {
+      const refused = yield* crossSiteRefusal(request)
+      if (O.isSome(refused)) return refused.value
+    }
     const operator = yield* sessions.operatorOf(request.headers).pipe(Effect.orElseSucceed(() => O.none()))
     if (O.isNone(operator)) return HttpServerResponse.empty({ status: 404 })
     const headers = request.headers

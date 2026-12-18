@@ -554,13 +554,12 @@ export const KnowledgeSession = Layer.effect(
 )
 
 /**
- * The access model's `AdminSession` over `SessionLookup`: a call whose session is a named operator's own, signed in
- * under their own name, runs as that operator (`CurrentOperator`); any other session is refused `NotAnOperator`, and no
+ * The access model's `AdminSession` over `SessionLookup`: a call with a named operator's own session or MCP bearer, runs as that operator (`CurrentOperator`); any other session is refused `NotAnOperator`, and no
  * session at all `NotSignedIn`, before a command is decided.
  *
  * **Gotchas**
  *
- * The operator is read from the session alone, never from a header or a payload. An operator signed in as somebody
+ * The model checks the credential itself. The site never states an operator id. An operator signed in as somebody
  * else is that person here, so is refused.
  *
  * @category layers
