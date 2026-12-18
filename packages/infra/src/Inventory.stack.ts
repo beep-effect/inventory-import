@@ -410,26 +410,31 @@ const keepsStorageOf = (plan: StagePlan) => StagePlan.guards.Staging(plan) || St
 
 // decision: 2026-12-17-the-preview-posts-its-address-on-its-pull-request
 // A run without a GitHub token (a workflow that has not granted one yet, or a person's own deploy) posts nothing.
-const previewAddress = Effect.fnUntraced(function* ({
+const previewAddress = ({
   plan,
   body
 }: {
   readonly plan: StagePlan
   readonly body: ReturnType<typeof Output.interpolate>
-}) {
-  const token = yield* Config.option(Config.Redacted("GITHUB_TOKEN"))
-  if (!StagePlan.guards.Preview(plan) || O.isNone(token)) {
-    return
-  }
-  const issueNumber = yield* PreviewIssueNumber.decodeEffect(plan.stage)
-  yield* GitHub.Comment("PreviewAddress", {
-    owner: "beep-effect",
-    repository: "inventory-import",
-    issueNumber,
-    body,
-    allowDelete: false
-  })
-})
+}) =>
+  Config.option(Config.Redacted("GITHUB_TOKEN")).pipe(
+    Effect.flatMap((token) =>
+      StagePlan.guards.Preview(plan) && O.isSome(token)
+        ? PreviewIssueNumber.decodeEffect(plan.stage).pipe(
+            Effect.flatMap((issueNumber) =>
+              GitHub.Comment("PreviewAddress", {
+                owner: "beep-effect",
+                repository: "inventory-import",
+                issueNumber,
+                body,
+                allowDelete: false
+              })
+            ),
+            Effect.asVoid
+          )
+        : Effect.void
+    )
+  )
 
 /**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
