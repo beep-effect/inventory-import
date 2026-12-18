@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd4d7b86c2e8d54867d17744bce207c42878a5db1d442d9b094ef61e0a8d8fdf",
+  "review_key": "similar-code:review:v1:fefd09cfee687c91bd62e7d801db69bf1498fc7aae43f8669df3b48b80750b7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "declareSessionCookie adds one scheme to the app's document and requires it only on operations that answer 401; describeOperatorDocument adds two schemes to the operator's document and makes them alternatives on every operation. Different documents, schemes and selection rules."
+}
