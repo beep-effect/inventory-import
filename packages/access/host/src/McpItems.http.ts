@@ -232,6 +232,29 @@ export const grantedMember = Effect.fn("mcp.grantedMember")(function* (grant: {
 })
 
 /**
+ * The member a signed grant acts as, while its consent row stands and its account is still a member there.
+ *
+ * @category programs
+ */
+export const memberOfGrant = Effect.fn("mcp.memberOfGrant")(function* ({
+  bearer,
+  grant
+}: {
+  readonly bearer: NonNullable<BetterAuthShape["mcpBearer"]>
+  readonly grant: GrantClaims
+}): Effect.fn.Return<Member, McpRefused | StorageUnavailable, MemberDirectory> {
+  const consent = yield* bearer
+    .consentStands({ userId: grant.sub, clientId: grant.client_id, referenceId: grant.organization_id })
+    .pipe(Effect.orElseSucceed(() => false))
+  return yield* grantedMember({
+    consent,
+    userId: grant.sub,
+    email: Redacted.value(grant.email),
+    organizationId: grant.organization_id
+  })
+})
+
+/**
  * The items of the organization the grant names, after the consent row and the current membership are both still there.
  *
  * @category programs

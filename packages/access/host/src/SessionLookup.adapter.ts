@@ -39,7 +39,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { namedOperators } from "./AccountRecovery.config.ts"
 import { itemsReadScope, mcpResourceOf } from "./McpIssuer.config.ts"
-import { GrantClaims, grantedMember } from "./McpItems.http.ts"
+import { GrantClaims, memberOfGrant } from "./McpItems.http.ts"
 import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
 import { memberNowOf } from "./internal/sessionLookup.ts"
@@ -151,15 +151,7 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
         readonly bearer: Bearer
         readonly grant: GrantClaims
       }): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
-        const consent = yield* bearer
-          .consentStands({ userId: grant.sub, clientId: grant.client_id, referenceId: grant.organization_id })
-          .pipe(Effect.orElseSucceed(() => false))
-        const member = yield* grantedMember({
-          consent,
-          userId: grant.sub,
-          email: Redacted.value(grant.email),
-          organizationId: grant.organization_id
-        }).pipe(
+        const member = yield* memberOfGrant({ bearer, grant }).pipe(
           Effect.provideService(MemberDirectory, directory),
           Effect.asSome,
           Effect.catchTag("McpRefused", () => Effect.succeedNone)
