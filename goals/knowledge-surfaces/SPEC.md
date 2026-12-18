@@ -2,7 +2,7 @@
 type: Goal
 title: Propose, rule and read a goal step's state from outside the model
 description: Host the WorkItem model as apps/model's fourth model, with passkey-signed rulings, a propose CLI, read-only MCP, a signing page and an hourly probe recheck, proved end to end on staging.
-status: active
+status: done
 from: explorations/federated-knowledge
 ---
 
@@ -52,19 +52,19 @@ Each test is seen failing in hosted CI before its behaviour is built, then passe
   passkey store.
 - [x] Test 2: each Alchemy block the goal uses (`toCli`, `toMcp`, any `ExternalSystem`) is declared in npm
   `@alchemy.run/domain` 2.0.0-beta.88, recorded in a history note.
-- [ ] Tests 3–5: two concurrent accepts on one step leave one winner and one `HeadMoved`; a resend after a crash,
+- [x] Tests 3–5: two concurrent accepts on one step leave one winner and one `HeadMoved`; a resend after a crash,
   and one 31 days later on the test clock, return the first receipt; a zero-row D1 guard fails the batch and a
   redelivered event applies once.
-- [ ] Test 6: `knowledge:propose` proposes and cannot accept, `knowledge:read` reads only and `items:read` reads
+- [x] Test 6: `knowledge:propose` proposes and cannot accept, `knowledge:read` reads only and `items:read` reads
   items only, across `McpIssuer.config.ts` and `DeviceGrant.config.ts`.
-- [ ] Test 7: the `Propose` route ignores crafted authorship labels, attaches digests and server labels, and refuses
+- [x] Test 7: the `Propose` route ignores crafted authorship labels, attaches digests and server labels, and refuses
   an unreadable pointer with `EvidenceNotFound` before `SubmitProposal`.
-- [ ] Test 8: the CLI's `propose`, `get-work-item` and `list-my-proposals` pass; it writes no hook, memory file or
+- [x] Test 8: the CLI's `propose`, `get-work-item` and `list-my-proposals` pass; it writes no hook, memory file or
   start-up list, and offline it fails "Not sent: no connection." and writes no local file.
-- [ ] Test 9: MCP over HTTP refuses without a grant and exposes `GetWorkItem` and `ListMyProposals` only.
-- [ ] Test 10: the recheck raises one `Recheck` challenge for a merged pull request, changes no answer, and a second
+- [x] Test 9: MCP over HTTP refuses without a grant and exposes `GetWorkItem` and `ListMyProposals` only.
+- [x] Test 10: the recheck raises one `Recheck` challenge for a merged pull request, changes no answer, and a second
   run hits `AlreadyChallenged`.
-- [ ] Test 11: T-17 and one real goal step pass end to end on staging, recorded in `history/`.
+- [x] Test 11: T-17 and one real goal step pass end to end on staging, recorded in `history/`.
 
 ## Decisions
 
