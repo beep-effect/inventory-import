@@ -78,7 +78,7 @@ import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
 
 /** Cache the JSON on first read as HttpApiBuilder does, without registering another POST. */
-const operatorDocument = memoize((api: typeof OperatorApi) => HttpServerResponse.jsonUnsafe(OpenApi.fromApi(api)))
+const operatorDocument = memoize((api: typeof OperatorApi) => api.pipe(OpenApi.fromApi, HttpServerResponse.jsonUnsafe))
 
 /**
  * The name the reference page's document selector gives the app's own API.

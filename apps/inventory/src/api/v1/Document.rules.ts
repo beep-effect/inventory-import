@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -31,10 +31,8 @@ export const sessionCookieScheme = "sessionCookie"
  * The session cookie as an OpenAPI security scheme. Declared here, in the document, and not as `security` on the
  * `Identity` middleware: that would make Effect hand the middleware a decoded cookie, and both implementations (the
  * session's, and the tests' header identity, which reads no cookie) would have to change shape for a line of docs.
- *
- * @category constants
  */
-export const sessionCookie = {
+const sessionCookie = {
   type: "apiKey",
   in: "cookie",
   name: "inventory.session_token",
@@ -213,13 +211,10 @@ const nameOnce = (spec: Json): boolean => {
  * Publish short component names and fold matching copies. Effect names the wire side of a class with
  * `Encoded`, qualifies package names, and appends a number to copies. A copy can match its original after
  * a pass shortens their references, so repeat the pass until nothing changes.
- *
- * @category combinators
  */
-export const nameComponents = (spec: Json): Json => {
+const nameComponents = (spec: Json): void => {
   let passes = 0
   while (passes < 12 && nameOnce(spec)) passes += 1
-  return spec
 }
 
 /**
@@ -275,5 +270,32 @@ export const describeDocument = (spec: Json): Json => {
   nameComponents(spec)
   dropImpossibleResponses(spec)
   declareSessionCookie(spec)
+  return spec
+}
+
+/** The operator's access token, the bearer /mcp accepts, as an OpenAPI security scheme. */
+const operatorBearer = {
+  type: "http",
+  scheme: "Bearer",
+  description: "The operator's OAuth access token accepted by /mcp."
+}
+
+/**
+ * The operator's document with short component names, and either credential (the bearer or the session cookie)
+ * accepted on each of its operations. Given to `OpenApi.Transform` on the `OperatorApi`.
+ *
+ * @category combinators
+ */
+export const describeOperatorDocument = (spec: Json): Json => {
+  nameComponents(spec)
+  const components = objectAt(spec, "components")
+  const schemes = pipe(
+    objectAt(components, "securitySchemes"),
+    R.set("bearer", operatorBearer),
+    R.set(sessionCookieScheme, sessionCookie)
+  )
+  R.assignProperty(components, "securitySchemes", schemes)
+  for (const { operation } of operationsOf(spec))
+    R.assignProperty(operation, "security", [R.singleton("bearer", []), R.singleton(sessionCookieScheme, [])])
   return spec
 }
