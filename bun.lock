@@ -63,6 +63,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
         "@beep/cli-help": "workspace:*",
+        "@beep/cloudflare-analytics": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
@@ -579,6 +580,20 @@
       },
       "devDependencies": {
         "@beep/test-throw": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/cloudflare-analytics": {
+      "name": "@beep/cloudflare-analytics",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@beep/schema-tests": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -2696,6 +2711,8 @@
     "@beep/browser": ["@beep/browser@workspace:packages/foundation/browser/browser"],
 
     "@beep/cli-help": ["@beep/cli-help@workspace:packages/foundation/primitive/cli-help"],
+
+    "@beep/cloudflare-analytics": ["@beep/cloudflare-analytics@workspace:packages/drivers/cloudflare-analytics"],
 
     "@beep/commands": ["@beep/commands@workspace:packages/drivers/commands"],
 

@@ -757,6 +757,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app db` | The local database |
 | `bun run beep app auth` | Sign-in's tables |
 | `bun run beep app admin` | Manage organizations as a verified operator |
+| `bun run beep app analytics` | Read Cloudflare account analytics as the operator |
 | `bun run beep app api` | The versioned HTTP API's own document |
 | `bun run beep app dev` | The dev server |
 | `bun run beep app telemetry` | The optional telemetry stack, in Docker |
@@ -822,6 +823,14 @@ Manage organizations as a verified operator
 | Command | What it does |
 | --- | --- |
 | `bun run beep app admin found-organization` | Found a new or stored organization using INVENTORY_OPERATOR_TOKEN |
+
+### `bun run beep app analytics`
+
+Read Cloudflare account analytics as the operator
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app analytics day` | Print Worker requests, errors and reported subrequests as JSON, with optional database-wide D1 writes |
 
 ### `bun run beep app api`
 

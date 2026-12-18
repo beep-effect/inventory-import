@@ -12,6 +12,7 @@ import { helpTreeCommand } from "@beep/cli-help/Mount"
 
 import { door, example } from "./Door.data.ts"
 import { adminCommand } from "./commands/Admin/Admin.command.ts"
+import { analyticsCommand } from "./commands/Analytics/Analytics.command.ts"
 import { apiCommand } from "./commands/Api/Api.command.ts"
 import { authCommand } from "./commands/Auth/Auth.command.ts"
 import { buildCommand } from "./commands/Build/Build.command.ts"
@@ -39,6 +40,7 @@ export const rootCommand = Command.make("inventory").pipe(
     dbCommand,
     authCommand,
     adminCommand,
+    analyticsCommand,
     apiCommand,
     devCommand,
     telemetryCommand,

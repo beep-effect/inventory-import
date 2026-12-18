@@ -420,7 +420,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
 packages/knowledge/      The knowledge context. contract/ defines goal step claims and review vocabulary. domain/
                         tracks evidence and corrections in memory.
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online, commands, exiftool, github, github-actions, libpff, n3, wink, nlp-mcp). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (cloudflare-analytics, d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online, commands, exiftool, github, github-actions, libpff, n3, wink, nlp-mcp). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
@@ -570,7 +570,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/testing/` | What the tests and test doubles of several packages share. | `@beep/import-graph`, `@beep/layer-tests`, `@beep/memory-file-system`, `@beep/schema-tests`, `@beep/span-tests` |
 | `packages/tooling/tool/doc-model/` | Documentation records consumed by the extractor and the reference site. | `DocModel.schema.ts` |
 | `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
-| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker), `@beep/quickbooks-online` (Intuit QuickBooks Online Accounting API v3 driver) |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/cloudflare-analytics`, `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker), `@beep/quickbooks-online` (Intuit QuickBooks Online Accounting API v3 driver) |
 
 The agent record keeps shared capture evidence under `evidence/` in its private R2 bucket.
 `bun run beep agents rebuild --worker <origin>` reads it through the Worker with the independently revocable

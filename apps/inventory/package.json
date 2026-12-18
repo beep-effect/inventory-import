@@ -54,6 +54,7 @@
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",
     "@beep/cli-help": "workspace:*",
+    "@beep/cloudflare-analytics": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",

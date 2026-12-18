@@ -140,6 +140,8 @@
       "packages/drivers/better-auth/tsconfig.test.json",
       "packages/drivers/box/tsconfig.json",
       "packages/drivers/box/tsconfig.test.json",
+      "packages/drivers/cloudflare-analytics/tsconfig.json",
+      "packages/drivers/cloudflare-analytics/tsconfig.test.json",
       "packages/drivers/commands/tsconfig.json",
       "packages/drivers/commands/tsconfig.test.json",
       "packages/drivers/d1/tsconfig.json",
