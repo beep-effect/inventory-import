@@ -23,7 +23,6 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -36,7 +35,7 @@ import * as Members from "./support/members.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { pageIdOf, storedItems } from "./support/stored.ts"
+import { itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a Confirm whose replacement target was edited after the preview", (it) => {
@@ -54,7 +53,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | ImportStore
+      TestApiNeeds<"imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -80,12 +79,12 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
         set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
       })
       const preview = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      const storedBefore = yield* storedItems("org_prairie")
+      const storedBefore = yield* itemsAs("mem_marcus")
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
       // Another tab edits that item on the Items page.
       yield* client.items
         .edit({
-          params: { id: pageIdOf({ organizationId: "org_prairie", sku: insert.sku }) },
+          params: { id: insert.id },
           payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
         })
         .pipe(marcus)
@@ -107,7 +106,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       expect(refused.reason).toBe(
         "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at SHH-9574 (Oak Foam Insert, edited) before you confirm."
       )
-      const after = yield* storedItems("org_prairie")
+      const after = yield* itemsAs("mem_marcus")
       const kept = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([kept.name, after.length]).toEqual(["Oak Foam Insert, edited", storedBefore.length])
     })

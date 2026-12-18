@@ -74,7 +74,7 @@ import * as Members from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { storedItems } from "./support/stored.ts"
+import { itemsAs, storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
@@ -168,7 +168,8 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
       // One revision on, so the confirmed import is never taken for the open one it was made from.
       expect(confirmed.revision).toBe(newest.revision + 1)
-      expect((yield* storedItems("org_prairie")).length).toBe(155)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      expect(yield* itemsAs("mem_marcus")).toHaveLength(155)
     })
   )
 
@@ -363,7 +364,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | ImportStore
+      TestApiNeeds<"imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -381,8 +382,8 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const again = yield* client.imports.commit({ params, payload }).pipe(marcus)
       expect([again.status, again.history]).toEqual([first.status, first.history])
       expect(A.map(A.getSomes([again.result]), (result) => result.created)).toEqual([25])
-      expect((yield* storedItems("org_prairie")).length).toBe(25)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      expect(yield* itemsAs("mem_marcus")).toHaveLength(25)
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => [event.tag, event.commandId])).toEqual([
         ["ImportStaged", staged.id],
