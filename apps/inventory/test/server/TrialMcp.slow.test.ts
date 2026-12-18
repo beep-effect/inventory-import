@@ -1,7 +1,7 @@
 /**
  * PostgreSQL-backed integration trial routes for OAuth PKCE, read-only `/mcp`, consent revocation, member removal and
- * OAuth device authorization, plus keeping `/mcp` closed when `pluginRoutes` is off while the routes an agent is granted
- * a token by stay served, as on staging.
+ * OAuth device authorization, plus, when `pluginRoutes` is off as on staging, serving the routes an agent is granted a
+ * token by and verifying its token on `/mcp` while the integration-only routes stay closed.
  *
  * @packageDocumentation
  */
@@ -198,7 +198,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
   "integration trial MCP and device routes",
   (it) => {
     it.effect(
-      "keeps /mcp closed but serves the agent grant routes when pluginRoutes is false",
+      "serves the agent grant routes and verifies /mcp tokens when pluginRoutes is false",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
@@ -206,7 +206,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
       > {
         const site = yield* openTrialApp({ pluginRoutes: false })
         const mcpResponse = yield* listItemsCall({ site, bearer: "unused", id: "closed" })
-        expect(mcpResponse.status).toBe(404)
+        expect(mcpResponse.status).toBe(401)
         const deviceResponse = yield* callSite({
           site,
           method: "POST",
