@@ -459,7 +459,10 @@ export const trialSignIn = (input: {
         Effect.exit,
         Effect.map((exit) => Exit.isSuccess(exit) && exit.value)
       )
-      /** A directory write is answered once its revision has been captured. */
+      /**
+       * For a successful directory response other than GET or HEAD, wait for {@link captureDirectoryIntent}
+       * to capture each pending revision. Return a retryable 503 if capture fails.
+       */
       const settled = (input: {
         readonly pool: Pool
         readonly directory: boolean

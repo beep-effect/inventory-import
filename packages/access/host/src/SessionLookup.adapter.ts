@@ -198,6 +198,8 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
 /**
  * Implements {@link SessionLookup} using the {@link BetterAuth} session and {@link MemberDirectory}. A
  * {@link SessionVerdict} is trusted for at most a minute and never past the stored session's `expiresAt`.
+ * This layer checks MCP bearer tokens against the configured issuer. On the private binding,
+ * {@link SessionLookupOnBinding} instead reads the expected issuer from the site's admin request.
  *
  * @category layers
  */

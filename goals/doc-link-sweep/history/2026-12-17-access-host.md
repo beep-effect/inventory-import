@@ -169,3 +169,22 @@ The operator comparison therefore gives the import path in code and
 explains normalization and rejection directly. The sign-in summary now
 links the browser adapter and distinguishes its D1 roster from the other
 models on PostgreSQL.
+
+## Reread at `470d3929ef`
+
+Both readers covered the same 917 items. All 291 source and target hashes,
+917 block hashes and verdict pairs matched. No required direction was
+missing. The credential and browser adapter findings cleared. The local
+archive of receipts and the run log has SHA-256
+`28627d7462fce42456506d0544f70435e77fd20b8cb867f8332a0045bbfa2e71`.
+
+The readers again requested `EmailString`. A trial link against the refreshed
+index still returned `NotFound`. The existing decision to describe the
+comparison directly applies. Six calls to the predicate verified whitespace
+and case normalization, invalid list entries, a bare domain, a one-letter
+suffix and the 254 and 255 character cases.
+
+The new findings concern the private binding's issuer and the directory
+write response. The session layer links its binding counterpart. The write
+comment gives the method and status test directly and links the capture
+operation. The private predicate has no entry in the package target index.
