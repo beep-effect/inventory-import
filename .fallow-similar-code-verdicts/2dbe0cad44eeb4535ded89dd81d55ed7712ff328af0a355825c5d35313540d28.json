@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2dbe0cad44eeb4535ded89dd81d55ed7712ff328af0a355825c5d35313540d28",
+  "review_key": "similar-code:review:v1:91ab9dd81fbe673dbbd463b34cc9db06e5054e8ad705c2f6fdead9f41d9baba8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog proving.ts's aggregateFailures lists every way an aggregate's prove report fails: unproved rules, a refused starting state, unread schema checks, unsettled or refused acceptance, and paths the code did not take as read. missingRules checks a decision's report for an aggregate it reads with no rule, and for an event recorded without a command whose who-may-change rule it does not state. One judges a report's verdicts, the other what a decision forgot to state; they share list-building, not behaviour."
+}

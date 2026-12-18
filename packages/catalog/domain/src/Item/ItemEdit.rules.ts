@@ -46,9 +46,9 @@ export const sameItemValues = (input: Edit): boolean =>
   O.exists(readEdit(input), ({ item, edit }) => ItemValues.equivalence(item, edit))
 
 const merged = (input: Edit): O.Option<string> =>
-  O.filter(
-    O.flatMap(readEdit(input), ({ item, edit }) => ItemFields.WriteFromJson.encodeOption(Struct.assign(item, edit))),
-    fitsRecord
+  readEdit(input).pipe(
+    O.flatMap(({ item, edit }) => ItemFields.WriteFromJson.encodeOption(Struct.assign(item, edit))),
+    O.filter(fitsRecord)
   )
 
 /**

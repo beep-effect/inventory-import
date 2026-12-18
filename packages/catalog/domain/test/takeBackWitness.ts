@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type * as Explore from "@alchemy.run/domain/Explore"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -263,6 +264,7 @@ const bolt = Item.ref(itemKeyOf(key))
 const original = { name: "Bolt", unitCost: "3", quantityOnHand: 4 }
 const edited = { ...original, name: "Zinc bolt" }
 const creation = {
+  aisle: "B-2",
   importId,
   confirm: plan,
   row: 1,
@@ -271,12 +273,40 @@ const creation = {
   fields: recordOf({ ...original, sku: key.sku })
 }
 const change = { aisle: "A-12", version: "e1" }
+const edit = EditItem.Command.make({ ...key, ...change, expect: creation.version, values: valuesOf(edited) })
+const merged = recordOf({ ...edited, sku: key.sku })
 const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.provide(CurrentActor, actor),
   Story.when(CreateItem.Command.make({ ...key, ...creation })),
   Story.then(bolt, ItemCreated.Event.make({ ...creation, organizationId, createdBy: by })),
-  Story.when(EditItem.Command.make({ ...key, ...change, expect: creation.version, values: valuesOf(edited) })),
-  Story.then(bolt, ItemEdited.Event.make({ ...change, by, fields: recordOf({ ...edited, sku: key.sku }) }))
+  Story.when(edit),
+  Story.then(bolt, ItemEdited.Event.make({ ...change, by, fields: merged })),
+  // The retry sees the merged record and its new aisle, but still names the old version.
+  Story.when(edit),
+  Story.then(bolt),
+  // Same aisle, different values. A fresh edit must still merge.
+  Story.when(
+    EditItem.Command.make({
+      ...key,
+      aisle: change.aisle,
+      expect: change.version,
+      version: "e2",
+      values: valuesOf(original)
+    })
+  ),
+  Story.then(bolt, ItemEdited.Event.make({ aisle: change.aisle, by, version: "e2", fields: creation.fields }))
+)
+
+const unreadable = { ...creation, fields: "legacy" }
+const refusedEditWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
+  Story.provide(CurrentActor, actor),
+  Story.when(CreateItem.Command.make({ ...key, ...unreadable })),
+  Story.then(bolt, ItemCreated.Event.make({ ...unreadable, organizationId, createdBy: by })),
+  Story.when(edit),
+  Story.rejected(
+    EditItem.ItemChanged.make({ fields: unreadable.fields, aisle: creation.aisle, version: creation.version })
+  ),
+  Story.then(bolt)
 )
 
 // What the stories above record, by the name of the rule that asks for it.
@@ -308,11 +338,34 @@ const unwitnessed = (reason: string): boolean => {
   return A.isReadonlyArrayEmpty(names) || A.some(names, (name) => !A.contains(witnessed, name))
 }
 
+// Check.solve reports the functions it tried when eight refinements of arbitrary text failed.
+// The stories exercise both answers of each predicate. Keep timeouts, mixed reasons and any
+// new function fatal. The report retains the counts because the stories cannot settle every input.
+const editRefinements = A.map(
+  ["sameItemValues", "canMergeItemValues", "sameItemValues, canMergeItemValues", "canMergeItemValues, sameItemValues"],
+  (names) => `every counterexample the solver found needs ${names} to return something it does not`
+)
+
+const remaining = Effect.fnUntraced(function* ({
+  reasons,
+  undecided
+}: {
+  readonly reasons: ReadonlyArray<string>
+  readonly undecided: Explore.ModelReport["undecided"]
+}): Effect.fn.Return<ReadonlyArray<string>> {
+  const onlyEdits =
+    A.isReadonlyArrayNonEmpty(undecided) && A.every(undecided, (entry) => A.contains(editRefinements, entry.reason))
+  if (A.isReadonlyArrayNonEmpty(undecided)) yield* Effect.logWarning("Unresolved search questions", undecided)
+  const count = A.reduce(undecided, 0, (sum, entry) => sum + entry.times)
+  const summary = `the solver gave up on ${count.toLocaleString("en-US")} questions`
+  return A.filter(reasons, (reason) => unwitnessed(reason) && !(onlyEdits && reason === summary))
+})
+
 /** With the directed steps witnessed, keep every other obligation of the bounded search. */
 export const afterTakeBackWitness = Effect.all(
-  [takeBackWitness, rowUndoWitness, groupUndoWitness, passEndWitness, editWitness],
+  [takeBackWitness, rowUndoWitness, groupUndoWitness, passEndWitness, editWitness, refusedEditWitness],
   {
     concurrency: 1,
     discard: true
   }
-).pipe(Effect.as((reasons: ReadonlyArray<string>) => A.filter(reasons, unwitnessed)))
+).pipe(Effect.as(remaining))

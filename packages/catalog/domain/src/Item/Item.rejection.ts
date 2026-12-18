@@ -106,7 +106,7 @@ export const openStoredItem = Effect.fn("Item.openStoredItem")(function* ({
   CurrentActor
 > {
   const actor = yield* requireItemEditor(organizationId)
-  if (!ItemState.guards.Stored(state)) return yield* ItemNotFound.make({})
+  if (!ItemState.State.isAnyOf(["Stored"])(state)) return yield* ItemNotFound.make({})
   if (actor.organizationId !== state.organizationId) return yield* ItemNotFound.make({})
   return { actor, item: state }
 })

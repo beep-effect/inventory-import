@@ -189,7 +189,7 @@ export const decide: {
   ): Effect.fn.Return<ReadonlyArray<ItemCreated.Event>, NotPermitted | ItemNotFound, CurrentActor> {
     const actor = yield* openItem({ state: s, organizationId: cmd.organizationId })
     // A second import of the same file adds nothing.
-    if (ItemState.guards.Stored(s)) return []
+    if (ItemState.State.isAnyOf(["Stored"])(s)) return []
     return [
       ItemCreated.Event.make({
         organizationId: actor.organizationId,

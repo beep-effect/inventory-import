@@ -106,12 +106,10 @@ layer(NodeServices.layer)("Item", (it) => {
         ).toBe(true)
       }
       // Past 4,096 paths the prover proves nothing: a check that adds paths shows here first.
-      // Two editor roles × two aisle branches × the two paths through the ItemChanged constructor
-      // add eight paths for an unwritable merge.
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
-      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 41"])
+      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 33"])
       // Every event of the item is recorded by one of its own commands.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.

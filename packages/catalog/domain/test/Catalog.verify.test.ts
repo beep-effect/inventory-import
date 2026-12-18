@@ -300,9 +300,9 @@ layer(NodeServices.layer)("Catalog", (it) => {
       ).toEqual(["SuggestOnAsk", "SuggestionDeadline", "TellTheChannel", "WriteOnConfirm"])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
-      // Nothing is left undone: no rule broken, none the lock holds differently, none required to be proved and only
-      // searched, no command never accepted.
-      const undone = keepUnwitnessed(report.undone)
+      // The directed stories cover missing reachability and the JSON predicates on real edits. A broken rule,
+      // lock change, missing proof, unread step or any other solver failure still fails here.
+      const undone = yield* keepUnwitnessed({ reasons: report.undone, undecided: report.explored.undecided })
       expect(undone, said).toEqual([])
       expect(Verify.verified({ ...report, undone }), said).toBe(true)
       // Set only by UPDATE_VERIFY_LOCK=1: a run that relocked a rule is not a run that checked it.

@@ -147,7 +147,7 @@ export const decide: {
   ): Effect.fn.Return<ReadonlyArray<ItemRemoved.Event>, NotPermitted | ItemNotFound, CurrentActor> {
     yield* openItem({ state: s, organizationId: cmd.organizationId })
     // An item that is not stored, or one changed since, is kept as it is, and the reply says so.
-    if (!ItemState.guards.Stored(s)) return []
+    if (!ItemState.State.isAnyOf(["Stored"])(s)) return []
     if (s.version !== cmd.after) return []
     return [ItemRemoved.Event.make({ importId: cmd.importId })]
   })
