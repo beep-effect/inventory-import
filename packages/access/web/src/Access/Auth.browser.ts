@@ -40,8 +40,8 @@ const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAu
 export const signInSocial = (provider: SocialProviderName) => protectedRequest(startSocial(provider))
 
 /**
- * Starts single sign-on with {@link startSso} for a work email; the page then goes to the organization's own
- * sign-in.
+ * Starts single sign-on for a work email with {@link startSso}. When the site presents a challenge,
+ * {@link takeChallenge} supplies the response before the browser goes to the organization's sign-in page.
  *
  * @category programs
  */

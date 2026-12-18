@@ -1,5 +1,7 @@
 /**
- * A device or OAuth request must be reviewed before the member can answer it.
+ * A member must review a device or OAuth request before answering it.
+ * {@link update} checks the current {@link State} before accepting the choice.
+ *
  * @packageDocumentation
  */
 
@@ -82,7 +84,11 @@ export declare namespace Intent {
  */
 export const initial: State = State.cases.Waiting.make({})
 
-/** Refuse early and duplicate presses. A failed save permits another choice.
+/**
+ * Applies a {@link Message} to the current {@link State} and may return an {@link Intent} to save a choice.
+ * Early and duplicate presses are ignored. A failed save permits another choice.
+ * {@link settingsUpdate} supports both calling forms.
+ *
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) =>

@@ -17,7 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The table pairs the {@link Person} with a flag that stays true while their role is being saved.
  *
- * @see {@link PersonRow.Encoded} for the person and the role save flag
+ * @see {@link PersonRow.Encoded} for the encoded shape of the person and the role save flag
  * @category models
  */
 export class PersonRow extends S.Opaque<PersonRow, { readonly brand: unique symbol }>()(
@@ -31,7 +31,7 @@ export declare namespace PersonRow {
   /**
    * The person shown in the table and whether their role change is being saved.
    *
-   * @see {@link PersonRow} for the schema that decodes a row while a role change is pending
+   * @see {@link PersonRow} for the schema that decodes this shape into a table row
    * @category models
    */
   export interface Encoded {

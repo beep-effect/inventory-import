@@ -70,7 +70,7 @@ interface PeopleListProps {
 }
 
 /** The people of the organization, drawn for an admin with Remove ({@link adminPeopleBinding}) and for anyone else
- * without it ({@link peopleBinding}).
+ * without it ({@link peopleBinding}). Admins also see {@link HeldDirectoryChangesPanel} above the list.
  *
  * @category constructors
  */

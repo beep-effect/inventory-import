@@ -328,7 +328,7 @@ const Address = S.String.annotateKey({ description: "The typed code recipient, r
  * In {@link CodeStepStatus.Encoded}, delivery cases carry the address and ResendIn carries the seconds left.
  * {@link codeStepStatusBook} renders both as complete sentences.
  *
- * @see {@link CodeStepStatus.Encoded} for the progress labels shown while sending or checking a code
+ * @see {@link CodeStepStatus.Encoded} for the wire shape carrying the delivery address or the seconds until resend
  * @category models
  */
 export const CodeStepStatus = S.TaggedUnion({
@@ -346,7 +346,7 @@ export declare namespace CodeStepStatus {
   /**
    * The wire shape checked by {@link CodeStepStatus} carries the delivery address or the seconds until resend.
    *
-   * @see {@link CodeStepStatus} for the schema that checks the progress labels shown while sending or checking a code
+   * @see {@link CodeStepStatus} for the schema that checks each delivery or resend status
    * @category models
    */
   export type Encoded =

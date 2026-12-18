@@ -273,7 +273,7 @@ export declare namespace SignUpForm {
  * **Details**
  *
  * Better Auth did not sign the person in, make the account or make its organization. `reason` is the sentence the
- * person reads, the app's for the refusal's code (`authSentence`), said of the form.
+ * person reads, the app's for the refusal's code ({@link authSentence}), said of the form.
  *
  * @see {@link SignInRefused.Encoded} for the refusal tag and the reason displayed on the form
  * @category errors

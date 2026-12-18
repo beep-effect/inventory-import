@@ -81,8 +81,9 @@ const unrecognizedRefusal = ({
 }
 
 /**
- * Classifies a refusal such as {@link BetterAuthRefused} for rendering in the current language. The same provider
- * code can give different next steps depending on whether the proof came from email or an authenticator.
+ * Selects the {@link CodeStepProblem} to render in the current language for a refusal such as {@link BetterAuthRefused}.
+ * The same provider code can give different next steps depending on whether the proof came from email or an
+ * authenticator.
  *
  * @category getters
  */
@@ -114,7 +115,7 @@ export const readAddressOf = (form: HTMLFormElement) =>
   )
 
 /**
- * Read the code of a code step's form, with its second box (a new password or a new address) where it has one.
+ * Use {@link readScalarForm} to read the code and, where present, a new password or a new address.
  * {@link needsSecond} identifies the purposes that require that box.
  *
  * @category getters

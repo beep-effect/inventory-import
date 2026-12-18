@@ -16,12 +16,16 @@ import { location } from "@inventory/ui/Route.atoms"
 import { grantLabels, grantLocked, makeGrant } from "../Consent/Grant.atoms.ts"
 import * as GrantState from "../Consent/Grant.state.ts"
 
-/** The device page's translated tab title.
+/**
+ * The device page's tab title, translated through {@link grantLabels}.
+ *
  * @category constants
  */
 export const deviceTitle = Atom.map(grantLabels, (say) => say("DeviceTitle"))
 
-/** Keep a link's code private until it is shown in the input.
+/**
+ * Keep the user code from the {@link location} query private until the page displays it in the input.
+ *
  * @category constants
  */
 export const linkedCode = Atom.map(location, ({ params }) =>
@@ -40,7 +44,9 @@ export const deviceReview = Atom.make((get) =>
   })
 )
 
-/** Bind the decision to {@link deviceReview} so {@link answerDevice} always receives the reviewed code.
+/**
+ * {@link makeGrant} binds the decision to {@link deviceReview} so {@link answerDevice} receives the reviewed code.
+ *
  * @category constants
  */
 export const deviceGrant = makeGrant({

@@ -26,7 +26,8 @@ import { isOnlyAdmin } from "./People.rules.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
 /**
- * The row of a member, with whether their role is on its way to the server; none once they are gone.
+ * The member's {@link PersonRow} in {@link peopleRows}, including whether their role is on its way to the server.
+ * Once the member leaves, the lookup returns none.
  *
  * @category getters
  */
@@ -37,7 +38,7 @@ const personRowOf = perKey((memberId: string) =>
 )
 
 /**
- * Whether a member is the one signed in: their row says "(you)".
+ * Whether a member is the one signed in ({@link signedIn}). Their row says "(you)".
  *
  * @category getters
  */

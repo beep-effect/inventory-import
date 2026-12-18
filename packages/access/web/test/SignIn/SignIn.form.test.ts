@@ -400,7 +400,7 @@ interface Answers {
   readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
 }
 
-/** A refusal as Better Auth's client gives one, with a code when it has one. */
+/** A {@link BetterAuthRefused} as Better Auth's client gives one, with a code when it has one. */
 const refusal = (refused: Parameters<typeof BetterAuthRefused.make>[0]) => Effect.fail(BetterAuthRefused.make(refused))
 
 type Forms = ReturnType<typeof makeSignInForms>
@@ -426,7 +426,8 @@ interface Page extends ReturnType<ReturnType<typeof makeFormApis>> {
   readonly focused: ReadonlyArray<string>
 }
 
-/** The two forms on a Better Auth stand-in, with their controls and submits mounted in the test scope. */
+/** The two forms {@link makeSignInForms} builds on a Better Auth stand-in, with their controls and submits
+ * mounted in the test scope. */
 const page = Effect.fn("SignInTest.page")(function* (
   answers: Partial<Answers>
 ): Effect.fn.Return<Page, never, Scope.Scope> {

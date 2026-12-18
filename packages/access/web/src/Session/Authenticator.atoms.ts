@@ -81,6 +81,7 @@ export const AuthenticatorStatusScope = ScopedAtom.make(() => Atom.make(readAuth
 
 /**
  * Keep one request alive for the current settings visit. Clear the queued proof as soon as the request reads it.
+ * {@link EnrollmentScope} uses this flow for authenticator enrollment.
  *
  * @category constructors
  */

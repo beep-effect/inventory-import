@@ -45,7 +45,8 @@ export type AccessApiClient = HttpApiClient.Client<
 export interface AccessClientShape extends AccessApiClient {}
 
 /**
- * The access client, as the app's runtime provides it (from its one client for the whole API).
+ * The app provides {@link AccessClientShape} from its shared API client. Screens use {@link accessApi}
+ * to query or update access data through this service.
  *
  * @category services
  */

@@ -556,7 +556,8 @@ const textOf = (node: unknown): string =>
 
 const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must have an admin.") })
 
-/** What the server received for a change: its route, its role payload, and whether it was sent `keepalive`. */
+/** What the server received for a change: its route, its {@link ChangeRole} payload (none for a removal),
+ * and whether it was sent `keepalive`. */
 type Sent = { readonly route: string; readonly payload: O.Option<ChangeRole>; readonly keptAlive: boolean }
 
 /** The server's refusal of either change ({@link LastAdmin}): the organization would lose its last admin. */
@@ -570,8 +571,9 @@ const listBehindAnswer = (behind: ListBehind) =>
   ListBehind.JsonValue.encodeEffect(behind).pipe(Effect.map((json) => Response.json(json, { status: 202 })))
 
 /**
- * Each change's press, what it sends and shows while it waits, the people stored after it and the server's success,
- * how it settles, and what a refusal says.
+ * For a role change ({@link setRole}) or removal ({@link remove}), each case records the press, what it sends and
+ * shows while it waits, the people stored afterward, the server's success response, how the change settles and
+ * what a refusal says.
  */
 const byOperation = {
   role: {

@@ -21,6 +21,7 @@ export type State = Data.TaggedEnum<{
 }>
 
 /** The draft remains intact if the admin keeps the team.
+ * The `Keep` case of {@link Message} returns from `Confirming` to `Editing` with the same name.
  * @category models
  */
 export const State = Data.taggedEnum<State>()
@@ -55,7 +56,7 @@ export const Intent = Data.taggedEnum<Intent>()
  */
 export const initial: State = State.Closed()
 
-/** Only an explicit delete answer in the `Confirming` case of {@link State} produces a delete {@link Intent}.
+/** Only an explicit `Delete` {@link Message} in the `Confirming` case of {@link State} produces a delete {@link Intent}.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) => {

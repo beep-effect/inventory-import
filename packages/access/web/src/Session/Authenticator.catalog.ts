@@ -61,6 +61,7 @@ export declare namespace AuthenticatorCopy {
 
 /**
  * Authenticator enrollment messages for {@link AuthenticatorCopy} in the reader's language.
+ * Each language in the {@link Book} supplies wording for the same messages.
  *
  * @category constants
  */

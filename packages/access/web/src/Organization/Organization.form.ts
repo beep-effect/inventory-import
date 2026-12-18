@@ -29,7 +29,10 @@ export const domainPattern = "(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?
 
 const endpoint = S.String.check(S.isPattern(/^https:\/\/\S+$/))
 
-/** Read a single OIDC connection and redact its secret before handing it to the driver.
+/**
+ * Read one OIDC connection and redact its secret before handing it to the driver.
+ * {@link connectionPattern} checks the provider ID and {@link domainPattern} checks the work email domain.
+ *
  * @category constructors
  */
 export const readProvider = readScalarForm(

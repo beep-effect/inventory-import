@@ -1,5 +1,5 @@
 /**
- * The dialog that adds a person by the email they signed up with, and the form inside it.
+ * The dialog that adds a person by the email they signed up with ({@link AddPersonDialog}), and the form inside it.
  *
  * @packageDocumentation
  */

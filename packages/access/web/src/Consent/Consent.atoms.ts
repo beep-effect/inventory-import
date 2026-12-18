@@ -15,7 +15,9 @@ import { location } from "@inventory/ui/Route.atoms"
 
 import { grantLabels, makeGrant } from "./Grant.atoms.ts"
 
-/** The consent page's translated tab title.
+/**
+ * The consent page's tab title, translated through {@link grantLabels}.
+ *
  * @category constants
  */
 export const consentTitle = Atom.map(grantLabels, (say) => say("ConsentTitle"))

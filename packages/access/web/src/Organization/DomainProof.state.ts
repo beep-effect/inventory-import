@@ -1,5 +1,6 @@
 /**
- * Domain proof for one connection. Keep the TXT record visible during verification and after a failed check.
+ * {@link update} tracks the domain proof {@link State} for one connection.
+ * Keep the TXT record visible during verification and after a failed check.
  *
  * @packageDocumentation
  */
@@ -85,7 +86,9 @@ export declare namespace Intent {
   export type Encoded = { readonly _tag: "Request" } | { readonly _tag: "Verify" }
 }
 
-/** A connection awaiting proof.
+/**
+ * The Pending {@link State} from which {@link update} starts a connection's domain proof.
+ *
  * @category constants
  */
 export const initial: State = State.cases.Pending.make({})

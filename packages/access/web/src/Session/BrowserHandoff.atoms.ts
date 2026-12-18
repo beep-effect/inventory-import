@@ -35,7 +35,8 @@ export const copyHandoff = Atom.fn((code: Redacted.Redacted<string>) =>
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Issue a code only after the member presses the button in Settings.
+ * Issue a {@link HandoffCode} through {@link sessionBrowser} only after the member presses the button in
+ * Settings.
  *
  * @category constants
  */

@@ -36,7 +36,7 @@ export interface SettingsUpdate<State, Message, Intent> {
 export const next = <State>(state: State): Transition<State, never> => ({ state, intents: [] })
 
 /**
- * Support both calling forms for a security form's transition rule.
+ * Support both calling forms of {@link SettingsUpdate} for a security form's transition rule.
  *
  * @category constructors
  */

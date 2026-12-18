@@ -33,7 +33,7 @@ const failed = <A, E>(result: AsyncResult.AsyncResult<A, E>): O.Option<Cause.Cau
  * **Details**
  *
  * {@link OrganizationNameRefused} carries the name box's sentence. {@link sayCause} supplies the wording for
- * other failures.
+ * other failures. For {@link ChunkNotLoaded}, the sentence includes the title because the line has no title of its own.
  *
  * @category converting
  */

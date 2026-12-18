@@ -1,5 +1,5 @@
 /**
- * Review directory assertions on the organization's People page.
+ * Review directory assertions in {@link HeldDirectoryChangesPanel} on the organization's People page.
  *
  * @packageDocumentation
  */

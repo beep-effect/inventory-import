@@ -450,7 +450,7 @@ type Stepped = { readonly state: State; readonly intents: ReadonlyArray<Intent> 
 
 const stay = (state: State): Stepped => ({ state, intents: [] })
 
-/** The step a message to the second factor acts on: the assumed one on a page opened at its address. */
+/** The step a message to the second factor acts on: {@link assumed} on a page opened at its address. */
 const provingOf = (state: State): O.Option<State.Proving> =>
   State.match(state, {
     Credentials: () => O.some(assumed),

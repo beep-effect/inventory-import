@@ -13,7 +13,11 @@ import { $I } from "../internal/identity.ts"
 /**
  * The operator's session notice and return action
  *
- * @see {@link OperatorBannerCopy.Encoded} for the labels the banner accepts
+ * **Details**
+ *
+ * {@link operatorBannerBook} supplies the wording for each case.
+ *
+ * @see {@link OperatorBannerCopy.Encoded} for the encoded message tags
  * @category models
  */
 export const OperatorBannerCopy = S.TaggedUnion({

@@ -40,7 +40,7 @@ const refreshPeople: {
 })
 
 /** Confirm the proposal identified by {@link HeldDirectoryKey} as the acting admin and refresh the membership and
- * Activity reads after the membership write.
+ * Activity reads after the membership write. Refresh {@link directoryChanges} when the request settles.
  *
  * @category programs
  */

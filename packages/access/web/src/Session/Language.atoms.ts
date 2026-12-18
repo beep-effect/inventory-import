@@ -24,7 +24,8 @@ const saveLanguage = accessApi.write<Shipped>()((api, payload) => api.identity.s
 
 /**
  * Selects a language with {@link showLanguage}, reporting a refusal through {@link toastCause} while keeping the
- * current one.
+ * current one. A successful save triggers {@link refreshSession}.
+ * The preview tag in {@link readerTags} shows the language without saving it or refreshing the session.
  *
  * @category programs
  */

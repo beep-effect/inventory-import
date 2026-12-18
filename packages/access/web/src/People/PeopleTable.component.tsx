@@ -91,7 +91,7 @@ export function PeopleTableName({ value, fields }: PeopleTableNameProps) {
 }
 
 /**
- * What the email cell takes: the {@link PersonRow} for that person.
+ * The person's {@link PersonRow} passed to {@link PeopleTableEmailCell}.
  *
  * @category models
  */
@@ -114,7 +114,7 @@ export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
 }
 
 /**
- * What the table gives the Joined cell through {@link CellReadingProps}: the instant, and the reader's formatters.
+ * The table passes the instant and the reader's formatters to {@link PeopleTableJoined} through {@link CellReadingProps}.
  *
  * @category models
  */
@@ -143,6 +143,7 @@ export type PeopleTableRoleCellProps = {
 }
 
 /** A person's role: a choice for an admin, of anyone with an email; its word for everyone else.
+ * {@link roleChoice} labels the choices. Everyone else sees the label from {@link roleWords}.
  *
  * @category constructors
  */
@@ -219,6 +220,7 @@ export type PeopleTableRemoveCellProps = {
 /**
  * Remove, which asks first and names the organization the person leaves. For the only admin it is held, and says why
  * beside it: the whole reason is its description and its tooltip.
+ * {@link removeCellOf} checks whether the person is the only admin.
  *
  * @category constructors
  */
@@ -271,14 +273,14 @@ export function PeopleTableRemoveCell({ say, detail, person, actor, onlyAdmin, o
 }
 
 /**
- * What the Remove column's cell takes: the row's member.
+ * The row's member ID passed to {@link PeopleTableRemove}.
  *
  * @category models
  */
 export type PeopleTableRemoveProps = { readonly memberId: MemberId }
 
-/** The Remove column's cell. In the page registry, {@link removeCellOf} supplies a confirmation only when the
- * selected writer can address the row.
+/** The Remove column's cell. In the page registry, {@link removeCellOf} supplies the props for
+ * {@link PeopleTableRemoveCell} only when the selected writer can address the row.
  *
  * @category constructors
  */

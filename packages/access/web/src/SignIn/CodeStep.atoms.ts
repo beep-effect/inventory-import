@@ -109,7 +109,8 @@ export const codeStepOf = perKey((purpose: CodePurpose): Atom.Writable<CodeStepS
   )
 )
 
-/** Tell the step how the server answered: the message for success, or the refusal said in the step's words. */
+/** Tell {@link codeStepOf} how the server answered. Send the success message or the problem that
+ * {@link codeProblemOf} selects for a refusal. */
 const answer = ({
   purpose,
   done,
@@ -179,7 +180,8 @@ const checkCodeOf = perKey((purpose: CodePurpose) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** Counts the wait down a second at a time, while there is one. */
+/** While {@link CodeStepState.waitOf} reports time left, send {@link CodeStepState.Message.Tick}
+ * to {@link codeStepOf} once a second. */
 const countDownOf = perKey((purpose: CodePurpose) =>
   Atom.fn(
     Effect.fnUntraced(function* (_: void): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {

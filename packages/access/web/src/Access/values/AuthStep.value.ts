@@ -1,6 +1,6 @@
 /**
- * What was asked of Better Auth when it refused: the step a refusal is said for, since a refusal with no code worth
- * reading is said by what did not happen ("You were not signed out. Try again.").
+ * {@link AuthStep} identifies the action Better Auth refused. When the error code gives no useful detail,
+ * the message names the failed action, as in "You were not signed out. Try again."
  *
  * @packageDocumentation
  */

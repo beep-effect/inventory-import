@@ -34,7 +34,7 @@ export declare namespace SocialProvider {
 }
 
 /**
- * The button label for each provider.
+ * The button label for each {@link SocialProvider}.
  *
  * @category constants
  */
@@ -91,7 +91,7 @@ export declare namespace SocialSignInProblem {
 }
 
 /**
- * The card's red line for each failed provider return.
+ * The card's red line for each {@link SocialSignInProblem} a failed provider return can produce.
  *
  * @category constants
  */

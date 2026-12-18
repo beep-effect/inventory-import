@@ -110,7 +110,7 @@ export declare namespace State {
    */
   export type Entering = Extract<State, { readonly _tag: "Entering" }>
   /**
-   * The entering case names the address said back and the last problem.
+   * The entering case names the address said back and the last {@link CodeStepProblem}.
    *
    * @category models
    */
@@ -263,7 +263,7 @@ export declare namespace Message {
    */
   export type SendRefused = Extract<Message, { readonly _tag: "SendRefused" }>
   /**
-   * The refused send carries its sentence and the wait.
+   * The refused send carries its {@link CodeStepProblem} and the wait.
    *
    * @category models
    */
@@ -498,7 +498,7 @@ export declare namespace Intent {
 }
 
 /**
- * A code step starts at an empty address box, free to send.
+ * A code step starts in {@link State.Asking} with an empty address box, free to send.
  *
  * @category constants
  */

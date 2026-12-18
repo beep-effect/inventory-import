@@ -205,7 +205,9 @@ export const askSession = (
 
 /**
  * Starts the first screen for a ready session and uses {@link forgetEarly} to drop it otherwise.
- * {@link takeEnded} supplies the return destination. Only `Session.atoms.ts` calls this outside the runtime.
+ * {@link takeEnded} supplies the page where the session ended. If there is none, {@link leavingSignIn}
+ * reads the return destination from the signed-out view.
+ * Only `Session.atoms.ts` calls this outside the runtime.
  * @category programs
  */
 export const settled = (answer: SessionState): void => {

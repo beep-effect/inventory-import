@@ -34,7 +34,11 @@ interface StateCases extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: State<this["A"]>
 }
 
-/** Where the list stands and which row, if any, is being removed. @category models */
+/**
+ * Where the list stands and which row, if any, is being removed.
+ * {@link update} advances the list as actions and replies arrive.
+ * @category models
+ */
 export const State = Data.taggedEnum<StateCases>()
 
 export type Message<R> = Data.TaggedEnum<{

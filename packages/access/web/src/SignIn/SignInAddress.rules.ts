@@ -84,7 +84,8 @@ export const returnAddressOf = (at: At): string => {
   )
 }
 
-/** A signed-out path with the return address it carries, which is left out when it is the first page. */
+/** A signed-out path carries the result of {@link returnAddressOf} under {@link returnKey} unless it
+ * points to the first page. */
 const carrying = ({ path, at }: { readonly path: string; readonly at: At }): string => {
   const to = returnAddressOf(at)
   return to === "/" ? path : `${path}?${new URLSearchParams([[returnKey, to]]).toString()}`

@@ -29,8 +29,10 @@ export const grantLocked = Atom.readable(
 
 const { Message, update } = GrantState
 
-/** Hold the decision for a single lookup. A different lookup starts a fresh review. {@link GrantState.update}
- * advances the {@link GrantState.State} held for that request.
+/**
+ * A new lookup starts a fresh review. {@link GrantState.update} advances the {@link GrantState.State}
+ * for that request. The page ignores choices while {@link grantLocked} is true.
+ *
  * @category constructors
  */
 export const makeGrant = <Request, Failure>(input: {

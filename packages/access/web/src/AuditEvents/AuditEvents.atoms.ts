@@ -1,6 +1,6 @@
 /**
- * The audit trail of the signed-in member's organization as atoms: the query, read once and shared, and the rows and
- * columns its list follows.
+ * The audit trail shares one {@link auditEvents} query for the signed-in member's organization.
+ * The list draws its rows from {@link auditEventRows} and its columns from {@link auditEventColumnList}.
  *
  * @packageDocumentation
  */

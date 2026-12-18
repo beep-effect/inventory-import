@@ -13,7 +13,11 @@ import { $I } from "../internal/identity.ts"
 /**
  * What the read-only linked sign-ins list says
  *
- * @see {@link LinkedLoginsCopy.Encoded} for the labels for linked sign-in providers
+ * **Details**
+ *
+ * {@link linkedLoginsBook} supplies the words for each message.
+ *
+ * @see {@link LinkedLoginsCopy.Encoded} for the stored names of the list's messages
  * @category models
  */
 export const LinkedLoginsCopy = LiteralKit([
@@ -28,9 +32,9 @@ export const LinkedLoginsCopy = LiteralKit([
 export type LinkedLoginsCopy = typeof LinkedLoginsCopy.Type
 export declare namespace LinkedLoginsCopy {
   /**
-   * The labels for linked sign-in providers.
+   * The stored name of one message in the linked sign-ins list.
    *
-   * @see {@link LinkedLoginsCopy} for the schema that checks the labels for linked sign-in providers
+   * @see {@link LinkedLoginsCopy} for the schema that checks these message names
    * @category models
    */
   export type Encoded = "Title" | "Loading" | "Empty" | "Unavailable" | "Retry" | "Google" | "Microsoft"

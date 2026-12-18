@@ -230,7 +230,8 @@ export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
 export const changedAccountHere = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
- * Blocks writes during an account change and while {@link session} is waiting or unreadable.
+ * Blocks writes while {@link changedAccountHere} signals an account change or {@link session} is waiting or
+ * unreadable.
  * During {@link switching}, the old member can finish work in the Ending phase of {@link SwitchStep}.
  * Writes stop once the app asks Better Auth to switch.
  *
@@ -312,6 +313,8 @@ export const accountChangeCompleted = Atom.fnSync((_: void, get) => {
 /**
  * A fresh proof can temporarily clear the session cookie while the person opens an authenticator app.
  * The prompt checks the resulting identity before releasing the page.
+ * During confirmation, {@link session} keeps its previous answer if available and
+ * {@link askedWhenChangedElsewhere} skips refreshes.
  *
  * @category constants
  */
@@ -384,8 +387,9 @@ export declare namespace SwitchRefused {
 }
 
 /**
- * One switch, from the press to the session's answer, run in its own fiber: what the organization left ends first,
- * then Better Auth, then the session asked again. A refusal ends only the switch it belongs to.
+ * One switch, from the press to the session's answer, run in its own fiber.
+ * Each {@link SwitchStep} tracks progress as work for the previous organization ends, Better Auth switches
+ * organizations and the app asks for the session again. A {@link SwitchRefused} ends only its own switch.
  */
 const switchTo = Effect.fnUntraced(function* ({
   organizationId,

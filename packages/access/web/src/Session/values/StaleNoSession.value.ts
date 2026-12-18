@@ -1,5 +1,5 @@
 /**
- * The page's session ended or lost its organization: one of the two reasons a page is no longer its member's.
+ * The page's session ended or lost its organization. This is the NoSession case of {@link NotSignedInCause}.
  *
  * @packageDocumentation
  */

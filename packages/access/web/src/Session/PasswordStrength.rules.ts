@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import { shortestPassword } from "../SignIn/SignIn.form.ts"
 
 /** Advice levels from an untouched box through a stronger password.
+ * {@link passwordStrength} scores the entered password.
  * @category models
  */
 export type PasswordStrength = 0 | 1 | 2 | 3 | 4

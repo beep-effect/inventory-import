@@ -53,7 +53,7 @@ const waiting = Atom.make(O.none<Pending>()).pipe(Atom.keepAlive)
 const remaining = Atom.make(0).pipe(Atom.keepAlive)
 
 /**
- * The original destination and the server's remaining wait for another sign-in code.
+ * The original email address for the {@link freshSignIn} code and the server's remaining wait for another sign-in code.
  * @category constants
  */
 export const freshEmail = Atom.make((get) => ({

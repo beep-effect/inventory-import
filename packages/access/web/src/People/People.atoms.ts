@@ -46,7 +46,8 @@ import { PersonRow } from "./values/PersonRow.value.ts"
 import { RoleChange } from "./values/RoleChange.value.ts"
 
 /**
- * The server's list for the Stored writer. {@link people} draws pending changes over the selected list.
+ * The server's list when {@link PeopleWritePath} selects the Stored writer.
+ * {@link people} draws pending changes over the selected list.
  *
  * @category constants
  */

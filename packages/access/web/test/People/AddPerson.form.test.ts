@@ -90,7 +90,7 @@ const form = addPersonForm
 /** What the two boxes hold, typed: the email as typed, and the role the dialog opens with unless another is given. */
 const typed = (values: Partial<AddPersonForm.Encoded>): AddPersonForm.Encoded => form.blank(values)
 
-/** Problems said on boxes, none of the form. */
+/** {@link Problems} for individual boxes with no form-wide error. */
 const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 describe("the form opens from its blanks", () => {

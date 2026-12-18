@@ -30,7 +30,7 @@ export declare namespace SignOutCopy {
   /**
    * The confirmation messages and their count parameters on the wire.
    *
-   * @see {@link SignOutCopy} for the catalog that decodes sign-out messages
+   * @see {@link SignOutCopy} for the schema that decodes these confirmation cases
    * @category models
    */
   export type Encoded =

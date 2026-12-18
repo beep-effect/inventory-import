@@ -49,7 +49,9 @@ export const signInView: Atom.Writable<SignInView, SignInView> = Atom.writable(
 )
 
 /**
- * The form shown, signing in or making an account, read and set as {@link signInView} is.
+ * The form shown for signing in or making an account follows the same rules as {@link signInView}. On a signed-out
+ * page, {@link formOfPath} reads the form from the path and {@link addressOfForm} builds the path to visit on a change.
+ * In a dialog, the selection stays local.
  *
  * @category constants
  */

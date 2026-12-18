@@ -84,7 +84,7 @@ export declare namespace CodeStepProblem {
 }
 
 /**
- * Each {@link CodeStepProblem} and the next action available in its flow.
+ * A {@link Book} of translations for each {@link CodeStepProblem} and the next action available in its flow.
  *
  * @category constants
  */

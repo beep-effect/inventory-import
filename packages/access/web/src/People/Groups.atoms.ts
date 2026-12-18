@@ -42,7 +42,7 @@ export const teams = shown(
 )
 
 /**
- * Roles an admin defined for this organization.
+ * Roles an admin defined for this organization with {@link defineNamedRole}.
  *
  * @category constants
  */
@@ -51,7 +51,7 @@ export const definedRoles = shown(
 )
 
 /**
- * Who holds a defined role here.
+ * Who holds one of the {@link definedRoles} granted through {@link grantNamedRole}.
  *
  * @category constants
  */
@@ -60,7 +60,7 @@ export const definedGrants = shown(
 )
 
 /**
- * The name typed for a new team.
+ * The name typed for a new team before the admin submits it to {@link createNamedTeam}.
  *
  * @category constants
  */
@@ -80,7 +80,7 @@ export const createNamedTeam = optimisticWrite({
 })
 
 /**
- * Renames a team.
+ * Renames a team. When {@link teamEditorOf} accepts the new name, this sends it in a {@link RenameTeam} payload.
  *
  * @category programs
  */
@@ -100,7 +100,7 @@ export const renameNamedTeam = optimisticWrite({
 })
 
 /**
- * Deletes a team.
+ * Deletes a team. {@link teamEditorOf} requests deletion only after the admin confirms.
  *
  * @category programs
  */
@@ -133,7 +133,7 @@ export const addMemberToTeam = optimisticWrite({
 })
 
 /**
- * Removes a member from a team.
+ * Removes a member from a team. Use {@link addMemberToTeam} to add them back.
  *
  * @category programs
  */
@@ -184,7 +184,7 @@ export const grantNamedRole = optimisticWrite({
 })
 
 /**
- * Revokes a defined role.
+ * Revokes a defined role granted through {@link grantNamedRole}. The member no longer appears in {@link definedGrants}.
  *
  * @category programs
  */

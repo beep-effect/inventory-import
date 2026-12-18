@@ -1,5 +1,6 @@
 /**
  * One password change at a time, including the wait for a fresh sign-in.
+ * {@link update} ignores a second submission while {@link State} is Changing.
  *
  * @packageDocumentation
  */

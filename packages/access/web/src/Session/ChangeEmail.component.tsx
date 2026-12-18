@@ -1,5 +1,6 @@
 /**
- * Change the signed-in account's address with a code to each address.
+ * Change the signed-in account's address with one {@link CodeStep} for the current address and one for
+ * the new address.
  *
  * @packageDocumentation
  */

@@ -59,6 +59,7 @@ const StoredFlag = S.Option(S.String).pipe(
 /**
  * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
  * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
+ * {@link rememberSignedIn} records the last answer.
  *
  * @category predicates
  */
@@ -312,6 +313,7 @@ export const signOut = signOutAfter(Effect.void)
 /**
  * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page
  * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
+ * The page skips automatic sign-in when {@link signedOutHere} returns true.
  *
  * @category programs
  */

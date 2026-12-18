@@ -48,8 +48,8 @@ export const previousLogin = Atom.make(() =>
 )
 
 /**
- * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
- * none once the form's own button is pressed.
+ * The {@link AccountEmail} of the test account whose one-click sign-in button was pressed last. Only that button
+ * shows that it is working. Pressing the form's own button clears the selection.
  *
  * @category constants
  */
@@ -81,7 +81,7 @@ export const organizationName = Atom.make("")
  * **Details**
  *
  * {@link OrganizationNameField} checks the name before the request. A blank name produces
- * {@link OrganizationNameRefused}.
+ * {@link OrganizationNameRefused}. {@link refusedOf} turns Better Auth's refusal into {@link SignInRefused}.
  */
 const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function* (sent: {
   readonly name: string
@@ -99,6 +99,8 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
 
 /**
  * Creates the organization, then asks the shell to follow the new session.
+ * A blank name fails with {@link OrganizationNameRefused} before anything is sent. A client that fails to load
+ * reports {@link ChunkNotLoaded}, and a refusal from Better Auth arrives as {@link SignInRefused}.
  *
  * @category programs
  */

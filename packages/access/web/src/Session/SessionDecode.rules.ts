@@ -12,10 +12,6 @@ import type * as S from "effect/Schema"
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 
 /**
- * Reads the response body as a signed-in or signed-out session.
- */
-
-/**
  * Decode a JSON response into the signed-in or signed-out {@link SessionState}.
  *
  * @category converting

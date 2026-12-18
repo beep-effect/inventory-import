@@ -75,7 +75,7 @@ export const peopleTable = Result.flatMap(peopleDefinition, (definition) =>
 )
 
 /**
- * The words the People table shows in its search box, count line and empty states.
+ * The {@link HeldTableWords} the People table shows in its search box, count line and empty states.
  *
  * @category constants
  */

@@ -1,7 +1,7 @@
 /**
  * The names the session keeps things under in the browser, and the text kept there, written out byte for byte. The
  * rule that would hurt if wrong: a file moved or split with one of these changed makes the browser forget it was
- * signed in or out, or other tabs miss that who is signed in changed.
+ * signed in or out, or other tabs miss that who is signed in changed ({@link changedKey}).
  *
  * @packageDocumentation
  */
