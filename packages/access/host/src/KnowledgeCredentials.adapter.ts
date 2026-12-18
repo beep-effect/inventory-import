@@ -155,12 +155,14 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
 })
 
 /**
- * A knowledge route calls `identify` to distinguish an agent from a signed-in person. For a ruling,
- * `signedBy` returns the ID of the person's passkey only after verifying the assertion against the ruling digest.
+ * A knowledge route calls `identify` on {@link KnowledgeCredentials} to distinguish an agent from a signed-in person.
+ * For a ruling, `signedBy` returns the ID of the person's passkey only after verifying the assertion against
+ * the ruling digest.
  *
  * **Details**
  *
- * - With an `Authorization` header, {@link BetterAuth} verifies the agent's token for the requested operation.
+ * - With an `Authorization` header, {@link BetterAuth} verifies the agent's token for the scope selected
+ *   by {@link scopeFor}.
  *   Reading requires `knowledge:read` and proposing requires `knowledge:propose`. The `items:read` scope alone
  *   permits neither operation. No bearer token authorizes a ruling.
  *   {@link memberOfGrant} checks consent and current membership through {@link MemberDirectory}.

@@ -214,6 +214,7 @@ const trialApiSecret = ({
   )
 
 /**
+ * For browser requests, {@link trialBrowserDatabase} keeps `member` on D1 and other models on PostgreSQL.
  * {@link BetterAuth} runs the SCIM plugin from {@link directoryPlugins} through {@link trialDirectoryDatabase},
  * whose adapter reads sessions from the directory session view.
  * Before acknowledging a directory write, it calls {@link captureDirectoryIntent} to hold each pending revision

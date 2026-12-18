@@ -151,3 +151,21 @@ helper has no documentation entry.
 The new findings connect the table map to its joins and the configuration
 inputs to the constructor. The schema tools and tests supply different
 databases. The comment now distinguishes those callers from the Worker.
+
+## Reread at `1cd30b02ec`
+
+Both readers covered the same 917 items. Verification matched 291 source
+and target hashes and all 917 block hashes and verdict pairs. No required
+direction was missing. Three of the five previous findings cleared.
+The two escalations remained and one reader asked for the browser adapter
+in the sign-in summary. The local archive of receipts and the run log has
+SHA-256 `07be5a6e02756f046ecf7cc51ecfe900bdb27feb327c4684e41327675f4527eb`.
+
+The earlier knowledge link failures came from a stale local index.
+Rebuilding the knowledge contract model exposed both `KnowledgeCredentials`
+and `scopeFor`. The access host package check then accepted both links.
+The rebuilt schema model still excludes the vendored `EmailString`.
+The operator comparison therefore gives the import path in code and
+explains normalization and rejection directly. The sign-in summary now
+links the browser adapter and distinguishes its D1 roster from the other
+models on PostgreSQL.
