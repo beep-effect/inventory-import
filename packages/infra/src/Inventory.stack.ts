@@ -410,7 +410,13 @@ const keepsStorageOf = (plan: StagePlan) => StagePlan.guards.Staging(plan) || St
 
 // decision: 2026-12-17-the-preview-posts-its-address-on-its-pull-request
 // A run without a GitHub token (a workflow that has not granted one yet, or a person's own deploy) posts nothing.
-const previewAddress = Effect.fnUntraced(function* (plan: StagePlan, body: ReturnType<typeof Output.interpolate>) {
+const previewAddress = Effect.fnUntraced(function* ({
+  plan,
+  body
+}: {
+  readonly plan: StagePlan
+  readonly body: ReturnType<typeof Output.interpolate>
+}) {
   const token = yield* Config.option(Config.Redacted("GITHUB_TOKEN"))
   if (!StagePlan.guards.Preview(plan) || O.isNone(token)) {
     return
@@ -752,10 +758,10 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
-  yield* previewAddress(
+  yield* previewAddress({
     plan,
-    Output.interpolate`[Open the preview](${website.url}). Only email addresses listed in the preview environment can open it.`
-  )
+    body: Output.interpolate`[Open the preview](${website.url}). Only email addresses listed in the preview environment can open it.`
+  })
 
   yield* website
     .bind("purchasing-preview", {
