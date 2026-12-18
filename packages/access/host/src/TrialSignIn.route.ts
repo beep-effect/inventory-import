@@ -364,7 +364,6 @@ export const trialSignIn = (input: {
       )
       const apiAuth = Context.get(apiContext, BetterAuth)
       const api: BetterAuthShape["api"] = apiAuth.api
-      const adapter: BetterAuthShape["adapter"] = apiAuth.adapter
       const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
         Layer.provideMerge(Layer.succeedContext(apiContext)),
         Layer.provideMerge(D1.layer({ db: input.d1 }))
@@ -382,6 +381,21 @@ export const trialSignIn = (input: {
         const pool = yield* input.connection
         return yield* authFor({ pool, directory: false })
       })
+      /**
+       * Each read and write opens the browser driver for its own request, as `session` does: a Worker cannot carry a
+       * PostgreSQL connection from one request into another, and a row read through a connection the first request
+       * opened hangs the later request until the runtime cancels it.
+       */
+      const perRequest = <A>(
+        use: (opened: BetterAuthShape["adapter"]) => Effect.Effect<A, BetterAuthError>
+      ): Effect.Effect<A, BetterAuthError> =>
+        Effect.scoped(Effect.flatMap(browserAuth(), (browser) => use(browser.adapter)))
+      const adapter: BetterAuthShape["adapter"] = {
+        findOne: (query) => perRequest((opened) => opened.findOne(query)),
+        findMany: (query) => perRequest((opened) => opened.findMany(query)),
+        count: (query) => perRequest((opened) => opened.count(query)),
+        createOne: (write) => perRequest((opened) => opened.createOne(write))
+      }
       const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
         headers: Headers
       ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
