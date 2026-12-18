@@ -4,32 +4,36 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { Invariant } from "@inventory/kernel/Invariant"
 
+import { Fields, heldAisle } from "./ItemText.schema.ts"
 import { ItemValues } from "./values/ItemValues.value.ts"
 
-const readRecord = S.decodeOption(ItemFields.FromJson)
-const writeRecord = S.encodeOption(ItemFields.WriteFromJson)
+const decodeAisle = S.decodeEffect(S.Struct(heldAisle()))
+
+/**
+ * Convert the form's optional label to the aisle held by a command. A missing label takes the stored aisle default.
+ *
+ * @category transformations
+ */
+export const commandAisle = (aisle: O.Option<string>): Effect.Effect<string, S.SchemaError> =>
+  decodeAisle(R.getSomes({ aisle })).pipe(Effect.map((held) => held.aisle))
 
 interface Edit {
   readonly fields: string
   readonly values: string
 }
 
-const readEdit = ({ fields, values }: Edit) => {
-  const item = O.getOrThrowWith(readRecord(fields), () =>
-    Invariant.make({ message: "The stored item's record could not be read" })
-  )
-  const edit = O.getOrThrowWith(ItemValues.FromJson.decodeOption(values), () =>
-    Invariant.make({ message: "The edit did not carry the editable item values" })
-  )
-  return { item, edit }
-}
+const fitsRecord = S.is(Fields)
+
+const readEdit = ({ fields, values }: Edit) =>
+  O.all({ item: ItemFields.FromJson.decodeOption(fields), edit: ItemValues.FromJson.decodeOption(values) })
 
 /**
  * Compare only the editable values. A cost with trailing zeros is still the same cost. A retry and a conflict
@@ -37,10 +41,8 @@ const readEdit = ({ fields, values }: Edit) => {
  *
  * @category predicates
  */
-export const sameItemValues = (input: Edit): boolean => {
-  const { item, edit } = readEdit(input)
-  return ItemValues.equivalence(item, edit)
-}
+export const sameItemValues = (input: Edit): boolean =>
+  O.exists(readEdit(input), ({ item, edit }) => ItemValues.equivalence(item, edit))
 
 /**
  * The SKU, tags, dimensions and vendors come exclusively from storage. Apply the write rules even for an
@@ -48,9 +50,8 @@ export const sameItemValues = (input: Edit): boolean => {
  *
  * @category combinators
  */
-export const fieldsAfterEdit = (input: Edit): string => {
-  const { item, edit } = readEdit(input)
-  return O.getOrThrowWith(writeRecord(ItemFields.make(Struct.assign(item, edit))), () =>
-    Invariant.make({ message: "The edited item failed the item write rules" })
+export const mergeItemValues = (input: Edit): O.Option<string> =>
+  O.filter(
+    O.flatMap(readEdit(input), ({ item, edit }) => ItemFields.WriteFromJson.encodeOption(Struct.assign(item, edit))),
+    fitsRecord
   )
-}

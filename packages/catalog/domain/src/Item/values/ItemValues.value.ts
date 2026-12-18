@@ -16,7 +16,7 @@ import { $I } from "../../internal/identity.ts"
 const editable = ItemEdit.mapFields(Struct.omit(["revision", "sku", "aisleLabel"]))
 
 /**
- * The ten editable record values, with the same checks and normalization as the form's save.
+ * The values a person can change in an item's record
  *
  * @category models
  */
@@ -24,7 +24,7 @@ export class ItemValues extends S.Opaque<ItemValues, { readonly brand: unique sy
   editable.pipe($I.annotate("ItemValues", { description: "The values a person can change in an item's record" }))
 ) {
   static readonly equivalence = S.toEquivalence(editable)
-  static readonly FromJson = S.fromJsonString(this).pipe(
+  static readonly FromJson = S.fromJsonString(editable).pipe(
     withStatics((schema) => ({
       decodeOption: S.decodeOption(schema),
       encodeEffect: S.encodeEffect(schema)

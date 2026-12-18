@@ -1,8 +1,8 @@
 /**
  * What the catalog's three-command search does not always reach, replayed in memory beside it: an import's items
  * written, a take-back, its walk and a reopen, the undo of a row's decision and of a group, and the end of a suggestion
- * pass. Each takes four commands or more from nothing, an upload's beginning being the first; a pass is ended by its
- * saga, which the two policies the search skips start.
+ * pass. The import stories take four commands or more from an upload's beginning. The policies the search skips
+ * start the saga that ends a pass. A separate edit supplies the JSON records the search models as bounded text.
  *
  * @packageDocumentation
  */
@@ -41,6 +41,11 @@ import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTa
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
@@ -52,9 +57,11 @@ import * as UploadBegun from "@inventory/catalog-domain/Upload/events/UploadBegu
 import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadFinished.event"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
+import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { ImportKey } from "../src/values/ImportKey.id.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
+import { recordOf, valuesOf } from "./support.ts"
 
 const importId = ImportKey.make("verify-take-back")
 const life = Import.ref(importId)
@@ -250,8 +257,31 @@ const passEndWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   )
 )
 
-// What the four stories above record, by the name of the rule that asks for it.
+// A bounded string need not be JSON. Exercise both the command decoder and the stored-record merge on the host.
+const key = { organizationId, sku: "BLT-0042" }
+const bolt = Item.ref(itemKeyOf(key))
+const original = { name: "Bolt", unitCost: "3", quantityOnHand: 4 }
+const edited = { ...original, name: "Zinc bolt" }
+const creation = {
+  importId,
+  confirm: plan,
+  row: 1,
+  part: 0,
+  version: "v1",
+  fields: recordOf({ ...original, sku: key.sku })
+}
+const change = { aisle: "A-12", version: "e1" }
+const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
+  Story.provide(CurrentActor, actor),
+  Story.when(CreateItem.Command.make({ ...key, ...creation })),
+  Story.then(bolt, ItemCreated.Event.make({ ...creation, organizationId, createdBy: by })),
+  Story.when(EditItem.Command.make({ ...key, ...change, expect: creation.version, values: valuesOf(edited) })),
+  Story.then(bolt, ItemEdited.Event.make({ ...change, by, fields: recordOf({ ...edited, sku: key.sku }) }))
+)
+
+// What the stories above record, by the name of the rule that asks for it.
 const witnessed = [
+  "Catalog.AnItemCanBeEdited",
   "Catalog.ASuggestionPassCanEnd",
   "Catalog.AnImportsItemsCanBeWritten",
   "Catalog.AnImportCanBeTakenBack",
@@ -279,7 +309,10 @@ const unwitnessed = (reason: string): boolean => {
 }
 
 /** With the directed steps witnessed, keep every other obligation of the bounded search. */
-export const afterTakeBackWitness = Effect.all([takeBackWitness, rowUndoWitness, groupUndoWitness, passEndWitness], {
-  concurrency: 1,
-  discard: true
-}).pipe(Effect.as((reasons: ReadonlyArray<string>) => A.filter(reasons, unwitnessed)))
+export const afterTakeBackWitness = Effect.all(
+  [takeBackWitness, rowUndoWitness, groupUndoWitness, passEndWitness, editWitness],
+  {
+    concurrency: 1,
+    discard: true
+  }
+).pipe(Effect.as((reasons: ReadonlyArray<string>) => A.filter(reasons, unwitnessed)))

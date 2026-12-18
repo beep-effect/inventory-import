@@ -122,6 +122,7 @@ import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { commandAisle } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
@@ -1563,7 +1564,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
           Effect.die(Invariant.make({ message: "An item's editable values did not encode" }))
         )
       )
-      const aisle = O.getOrElse(edit.aisleLabel, () => "")
+      const aisle = yield* commandAisle(edit.aisleLabel).pipe(Effect.orDie)
       // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
       // so the same edit sent again names the same command.
       const commandId = `edit/${id}/${edit.revision}`

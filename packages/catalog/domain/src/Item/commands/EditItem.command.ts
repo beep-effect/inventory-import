@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
 import type * as LogLevel from "effect/LogLevel"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -20,13 +21,13 @@ import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
 import type * as ItemState from "../Item.state.ts"
-import { fieldsAfterEdit, sameItemValues } from "../ItemEdit.rules.ts"
+import { mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
 import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
 import { ItemValues } from "../values/ItemValues.value.ts"
 
 /**
- * Someone changed the item after the version this edit was made on
+ * The stored item changed or cannot accept this edit under the current write rules
  *
  * **Details**
  *
@@ -43,7 +44,7 @@ export class ItemChanged extends Domain.Rejection(
     version: Version.pipe(S.annotateKey({ description: "The version the item has now" }))
   },
   $I.named("ItemChanged", {
-    description: "Someone changed the item after the version this edit was made on",
+    description: "The stored item changed or cannot accept this edit under the current write rules",
     httpApiStatus: 409
   })
 ) {
@@ -102,7 +103,9 @@ export class Command extends Domain.Command(
   $I.named("EditItem", {
     description: "Change a stored item by hand, only on the version the person saw"
   })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace Command {
   /**
@@ -130,7 +133,7 @@ export declare namespace Command {
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer;
  * `ItemNotFound` for a key that names another organization than the sender's, an item that is not stored (never
  * created, or removed by a take-back), or one another organization holds; `ItemChanged`, carrying the item as it is,
- * when the item is on another version than `expect`. The same record and aisle label as the item holds is asked
+ * when its version differs from `expect` or the merged record cannot be written. The record and aisle are compared
  * before the version, so the same edit sent again, after it was taken, writes nothing and is not refused.
  *
  * @category combinators
@@ -200,12 +203,16 @@ export const decide: {
     // The item already says what the edit says: the same edit sent again, which writes nothing.
     const input = { fields: item.fields, values: cmd.values }
     if (item.aisle === cmd.aisle && sameItemValues(input)) return []
-    if (item.version !== cmd.expect) {
-      return yield* ItemChanged.make({ fields: item.fields, aisle: item.aisle, version: item.version })
-    }
+    const conflict = () => ItemChanged.make({ fields: item.fields, aisle: item.aisle, version: item.version })
+    if (item.version !== cmd.expect) return yield* conflict()
+    // A legacy record may be readable but no longer writable. Return it intact for reconciliation.
+    const fields = yield* O.match(mergeItemValues(input), {
+      onNone: () => Effect.fail(conflict()),
+      onSome: (record) => Effect.succeed(record)
+    })
     return [
       ItemEdited.Event.make({
-        fields: fieldsAfterEdit(input),
+        fields,
         aisle: cmd.aisle,
         version: cmd.version,
         by: actor.memberId

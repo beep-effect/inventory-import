@@ -9,10 +9,12 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ItemState from "./Item.state.ts"
-import { fieldsAfterEdit, sameItemValues } from "./ItemEdit.rules.ts"
+import { mergeItemValues, sameItemValues } from "./ItemEdit.rules.ts"
+import type * as EditItem from "./commands/EditItem.command.ts"
 import { ItemCommand } from "./commands/ItemCommand.union.ts"
 import { ItemEvent } from "./events/ItemEvent.union.ts"
 
@@ -92,25 +94,39 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
 export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.EditItem(command)
   || (ItemState.guards.Stored(before)
-    ? ItemState.guards.Stored(after)
+    ? ItemState.State.isAnyOf(["Stored"])(after)
       && (after.version === before.version || (before.version === command.expect && after.version === command.version))
     : after.status === before.status)
 
+// The merged record is opaque to the solver. Ask only for the state tag after an edit.
+const holdsEdit = ({
+  before,
+  after,
+  command
+}: {
+  readonly before: ItemState.Stored
+  readonly after: ItemState.Stored
+  readonly command: EditItem.Command
+}): boolean => {
+  const unchanged = () => after.fields === before.fields && after.aisle === before.aisle
+  const input = { fields: before.fields, values: command.values }
+  if (before.version !== command.expect || (before.aisle === command.aisle && sameItemValues(input))) return unchanged()
+  return O.match(mergeItemValues(input), {
+    onNone: unchanged,
+    onSome: (fields) => after.fields === fields && after.aisle === command.aisle
+  })
+}
+
 /**
- * After an edit of a stored item, the item holds exactly the record and the aisle label the edit brings when the edit
- * was made on the version it names, and the record and the aisle label it had on any other version.
+ * A fresh edit applies the editable values and aisle together. A conflict or retry keeps both as they were.
  *
  * @category predicates
  */
 export const AnEditHoldsWhatItSaysOnlyOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.EditItem(command)
   || !ItemState.guards.Stored(before)
-  || !ItemState.guards.Stored(after)
-  || (before.version !== command.expect
-  || (before.aisle === command.aisle && sameItemValues({ fields: before.fields, values: command.values }))
-    ? after.fields === before.fields && after.aisle === before.aisle
-    : after.fields === fieldsAfterEdit({ fields: before.fields, values: command.values })
-      && after.aisle === command.aisle)
+  || !ItemState.State.isAnyOf(["Stored"])(after)
+  || holdsEdit({ before, after, command })
 
 /**
  * The same edit sent again writes nothing: an edit that says what the item already says records no event.
@@ -132,7 +148,7 @@ export const AnEditThatChangesNothingRecordsNothing: Rule = ({ before, command, 
  */
 export const OnlyAnEditChangesTheAisleLabel: Rule = ({ before, after, command }) =>
   !ItemState.guards.Stored(before)
-  || !ItemState.guards.Stored(after)
+  || !ItemState.State.isAnyOf(["Stored"])(after)
   || after.aisle === before.aisle
   || ItemCommand.guards.EditItem(command)
 
@@ -169,7 +185,9 @@ export const OnlyACreateBringsBackARemovedItem: Rule = ({ before, after, command
  * @category predicates
  */
 export const AnItemKeepsWhoCreatedIt: Rule = ({ before, after }) =>
-  !ItemState.guards.Stored(before) || !ItemState.guards.Stored(after) || after.createdBy === before.createdBy
+  !ItemState.guards.Stored(before)
+  || !ItemState.State.isAnyOf(["Stored"])(after)
+  || after.createdBy === before.createdBy
 
 /**
  * An item never changes organization.

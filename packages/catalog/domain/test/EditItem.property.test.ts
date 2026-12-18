@@ -5,13 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -24,6 +21,7 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+import { mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
@@ -75,6 +73,16 @@ it.effect.prop(
 
 const valid = valuesOf({ name: "Bolt", quantityOnHand: 4, unitCost: "1.5" })
 
+const validCommand = EditItem.Command.make({ ...target, values: valid })
+
+it.each([
+  { fields: "", values: "" },
+  { fields: "{}", values: valid }
+])("an unreadable record cannot match or produce a write ($fields)", (input) => {
+  expect(sameItemValues(input)).toBe(false)
+  assertNone(mergeItemValues(input))
+})
+
 it.effect.each([
   { field: "name", value: "" },
   { field: "name", value: "   " },
@@ -87,9 +95,11 @@ it.effect.each([
   Effect.fnUntraced(function* ({ field, value }): Effect.fn.Return<void, S.SchemaError> {
     const edit = yield* S.decodeEffect(S.fromJsonString(S.Record(S.String, S.Unknown)))(valid)
     const values = yield* UnknownValue.FromJson.encodeEffect({ ...edit, [field]: value })
-    const error = yield* S.decodeEffect(EditItem.Command)({ _tag: "EditItem", ...target, values }).pipe(Effect.result)
-    assertTrue(Result.isFailure(error))
-    expect(error.failure.message).toContain(field)
+    const error = yield* EditItem.Command.decodeEffect(Struct.assign(validCommand, { values })).pipe(
+      Effect.flip,
+      Effect.orDie
+    )
+    expect(error.message).toContain(field)
   })
 )
 
@@ -106,7 +116,7 @@ it.effect(
       tags: ["new"],
       vendors: []
     })
-    const command = yield* S.decodeEffect(EditItem.Command)({ _tag: "EditItem", ...target, values })
+    const command = yield* EditItem.Command.decodeEffect(Struct.assign(validCommand, { values }))
     expect(command.values).toBe(valid)
   })
 )
@@ -127,13 +137,14 @@ it.effect(
       dimensions: null,
       vendors: [preferred]
     }
+    const legacyFields = yield* UnknownValue.FromJson.encodeEffect(legacy)
     const before = ItemState.Stored.make({
       organizationId: editor.organizationId,
       createdBy: "ana",
       version: target.expect,
-      fields: yield* UnknownValue.FromJson.encodeEffect(legacy)
+      fields: legacyFields
     })
-    const command = EditItem.Command.make({ ...target, values: valid })
+    const command = validCommand
     const events = yield* EditItem.decide(before, command).pipe(Effect.provideService(CurrentActor, editor))
     const event = yield* Effect.fromOption(A.head(events)).pipe(Effect.orDie)
     const record = yield* ItemFields.FromJson.decodeEffect(event.fields)
@@ -143,19 +154,18 @@ it.effect(
       ...legacy,
       vendors: [preferred, { ...preferred, vendorName: "Second" }]
     })
-    const invalid = ItemState.Stored.make({ ...before, fields })
-    const stale = EditItem.Command.make({ ...command, expect: "previous" })
+    const invalid = ItemState.Stored.make(Struct.assign(before, { fields }))
+    const stale = EditItem.Command.make(Struct.assign(command, { expect: "previous" }))
     const conflict = yield* EditItem.decide(invalid, stale).pipe(
       Effect.provideService(CurrentActor, editor),
       Effect.result
     )
-    assertTrue(Result.isFailure(conflict))
-    expect(conflict.failure).toMatchObject({ _tag: "ItemChanged", fields, version: target.expect })
+    const expected = EditItem.ItemChanged.make({ fields, aisle: invalid.aisle, version: target.expect })
+    assertFailure(conflict, expected)
     const result = yield* EditItem.decide(invalid, command).pipe(
       Effect.provideService(CurrentActor, editor),
-      Effect.exit
+      Effect.result
     )
-    assertTrue(Exit.isFailure(result))
-    expect(Cause.hasDies(result.cause)).toBe(true)
+    assertFailure(result, expected)
   })
 )

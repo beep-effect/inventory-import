@@ -26,6 +26,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { Item } from "./Item.aggregate.ts"
+import { commandAisle } from "./ItemEdit.rules.ts"
 import { ItemsBeforeTheModel } from "./ItemsBeforeTheModel.port.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
@@ -77,7 +78,7 @@ const seedOne = Effect.fn("SeedItems.item")(function* ({
         organizationId,
         sku,
         fields,
-        aisle: O.getOrElse(item.aisleLabel, () => ""),
+        aisle: yield* commandAisle(item.aisleLabel),
         version,
         importId: source.importId,
         confirm: source.confirm,

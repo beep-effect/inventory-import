@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ca0198693976ed94d51b2ec7c3bcfb78679036d1b08f20153dd35785dcbfead",
+  "review_key": "similar-code:review:v1:1790c77cd987284d10bebdcd39aa40c8bf26564bf5d0c3665f36a06e09528fef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The edit rule forbids events for a retry even on a stale version. The replace rule permits a new record and version only when the expected version matches."
+}

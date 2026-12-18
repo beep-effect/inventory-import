@@ -51,7 +51,8 @@ import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { fieldsAfterEdit, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
@@ -66,7 +67,9 @@ import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { ItemCommand } from "../src/Item/commands/ItemCommand.union.ts"
 import { CatalogHandlersSearched } from "./session.ts"
+import { valuesOf } from "./support.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
@@ -173,6 +176,17 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   }
 
   const commandOf = (command: { readonly _tag: string }): { readonly _tag: string } => {
+    if (ItemCommand.guards.EditItem(command)) {
+      // The solver supplies text, but the server decodes it as a complete edit. Keep the actual stored
+      // fields for refusal stories, including unreadable legacy records. The directed edit uses a readable one.
+      return O.match(ItemValues.FromJson.decodeOption(command.values), {
+        onSome: () => command,
+        onNone: () => {
+          const values = valuesOf({ name: `verify-${indexOf(command.values)}`, unitCost: "3", quantityOnHand: 4 })
+          return ItemCommand.cases.EditItem.make(Struct.assign(command, { values }))
+        }
+      })
+    }
     if (StageImport.Command.is(command)) {
       return StageImport.Command.make({ ...command, columns: columnsOf(command.columns) })
     }
@@ -257,7 +271,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
       expect(proved.length).toBe(173)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
-        opaque: [fieldsAfterEdit, sameItemValues],
+        opaque: [mergeItemValues, sameItemValues],
         story: replay,
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         depth: DEPTH,
@@ -303,7 +317,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
         "middleware lets every caller in: who sends a command is anyone its request context allows",
         "what a projection writes, and what a stream or a query gives, is not checked: only what a projection is given",
         "a decision's events commit on every instance it recorded on, or on none: how a platform commits them is not checked",
-        "fieldsAfterEdit, sameItemValues are each a pure function: the same result for the same arguments, nothing changed, and a result its place in a state or an event allows"
+        "mergeItemValues, sameItemValues are each a pure function: the same result for the same arguments, nothing changed, and a result its place in a state or an event allows"
       ])
     }),
     3_000_000

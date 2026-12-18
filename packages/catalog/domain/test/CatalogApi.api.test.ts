@@ -53,7 +53,7 @@ import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
-import { valuesOf } from "./support.ts"
+import { recordOf, valuesOf } from "./support.ts"
 
 it("keeps the catalog request context key", () => {
   expect(CurrentActor.key).toBe("@inventory/catalog-domain/Actor/CurrentActor")
@@ -199,6 +199,7 @@ const cases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>
 
 /** The item every case below names: one SKU of Prairie's. */
 const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
+const original = recordOf({ sku: bolt.sku, name: "Bolt", unitCost: "2", quantityOnHand: 4 })
 
 /**
  * One call of each command of the item, sent in this order after the import's cases. From an editor of Prairie each
@@ -211,7 +212,7 @@ const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unkn
     answer(
       client.CreateItem({
         ...bolt,
-        fields: "{}",
+        fields: original,
         version: "v1",
         importId,
         confirm: "confirm-1",
@@ -226,13 +227,14 @@ const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unkn
       client.ReplaceItem({
         ...bolt,
         expect: "v1",
-        fields: '{"name":"Bolt"}',
+        fields: recordOf({ sku: bolt.sku, name: "Bolt", unitCost: "3", quantityOnHand: 4 }),
         version: "v2",
         importId,
         confirm: "confirm-2"
       })
     ),
-  RestoreItem: (client) => answer(client.RestoreItem({ ...bolt, after: "v2", fields: "{}", version: "v1", importId })),
+  RestoreItem: (client) =>
+    answer(client.RestoreItem({ ...bolt, after: "v2", fields: original, version: "v1", importId })),
   EditItem: (client) =>
     answer(
       client.EditItem({

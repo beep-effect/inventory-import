@@ -5,7 +5,7 @@
  * nothing changes organization or creator. It also says that some state lets each command
  * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
  *
- * The solver treats fieldsAfterEdit and sameItemValues as pure. EditItem.property.test.ts checks its result against the stored
+ * The solver treats mergeItemValues and sameItemValues as pure. EditItem.property.test.ts checks their results against the stored
  * import-only fields and the requested values.
  *
  * What it does not say: that a valid create, replace, restore, removal or edit is taken. The stories hold that
@@ -20,17 +20,18 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import * as Struct from "effect/Struct"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { fieldsAfterEdit, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 
 import * as Rule from "../src/Item/Item.transition.ts"
-import { aggregateFailures, whatBroke } from "./proving.ts"
+import { aggregateFailures, standingOf, whatBroke } from "./proving.ts"
 import { recordOf, valuesOf } from "./support.ts"
 
 layer(NodeServices.layer)("Item", (it) => {
@@ -38,7 +39,7 @@ layer(NodeServices.layer)("Item", (it) => {
     "each of its commands keeps every rule, for every state and every input",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Item, {
-        opaque: [fieldsAfterEdit, sameItemValues],
+        opaque: [mergeItemValues, sameItemValues],
         source: new URL("../src/Item/Item.aggregate.ts", import.meta.url)
       })
       const said = whatBroke(Prove.render(report))
@@ -60,16 +61,18 @@ layer(NodeServices.layer)("Item", (it) => {
             report.transitions,
             (rule) =>
               rule.name === name &&
-              A.some(rule.commands, (proof) => proof.command === "EditItem" && proof.verdict._tag === "Proved")
+              A.some(rule.commands, (proof) => proof.command === "EditItem" && standingOf(proof.verdict) === "proved")
           ),
           said
         ).toBe(true)
       }
       // Past 4,096 paths the prover proves nothing: a check that adds paths shows here first.
+      // Two editor roles × two aisle branches × the two paths through the ItemChanged constructor
+      // add eight paths for an unwritable merge.
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
-      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 33"])
+      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 41"])
       // Every event of the item is recorded by one of its own commands.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
@@ -100,10 +103,10 @@ it("the edit rules catch a missing version check, a replaced SKU and an event on
   expect(
     Rule.AnEditIsOnlyOfAStoredItemOnTheVersionItNames({
       ...step,
-      command: EditItem.Command.make({ ...command, expect: "older" })
+      command: EditItem.Command.make(Struct.assign(command, { expect: "older" }))
     })
   ).toBe(false)
-  const replaced = ItemEdited.Event.make({ ...event, fields: recordOf({ ...values, sku: "BAD-9999" }) })
+  const replaced = ItemEdited.Event.make(Struct.assign(event, { fields: recordOf({ ...values, sku: "BAD-9999" }) }))
   expect(
     Rule.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames({
       ...step,

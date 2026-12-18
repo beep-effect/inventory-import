@@ -644,7 +644,7 @@
       },
       "Item.AnItemKeepsWhoCreatedIt": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n  !ItemState.guards.Stored(before) || !ItemState.guards.Stored(after) || after.createdBy === before.createdBy"
+        "source": "({ before, after }) =>\n  !ItemState.guards.Stored(before)\n  || !ItemState.State.isAnyOf([\"Stored\"])(after)\n  || after.createdBy === before.createdBy"
       },
       "Item.AnItemNeverChangesOrganization": {
         "kind": "transition",
@@ -688,11 +688,11 @@
       },
       "Item.AnEditIsOnlyOfAStoredItemOnTheVersionItNames": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || (ItemState.guards.Stored(before)\n    ? ItemState.guards.Stored(after)\n      && (after.version === before.version || (before.version === command.expect && after.version === command.version))\n    : after.status === before.status)"
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || (ItemState.guards.Stored(before)\n    ? ItemState.State.isAnyOf([\"Stored\"])(after)\n      && (after.version === before.version || (before.version === command.expect && after.version === command.version))\n    : after.status === before.status)"
       },
       "Item.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || (before.version !== command.expect\n  || (before.aisle === command.aisle && sameItemValues({ fields: before.fields, values: command.values }))\n    ? after.fields === before.fields && after.aisle === before.aisle\n    : after.fields === fieldsAfterEdit({ fields: before.fields, values: command.values })\n      && after.aisle === command.aisle)"
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || !ItemState.guards.Stored(before)\n  || !ItemState.State.isAnyOf([\"Stored\"])(after)\n  || holdsEdit({ before, after, command })"
       },
       "Item.AnEditThatChangesNothingRecordsNothing": {
         "kind": "transition",
@@ -700,7 +700,7 @@
       },
       "Item.OnlyAnEditChangesTheAisleLabel": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemState.guards.Stored(before)\n  || !ItemState.guards.Stored(after)\n  || after.aisle === before.aisle\n  || ItemCommand.guards.EditItem(command)"
+        "source": "({ before, after, command }) =>\n  !ItemState.guards.Stored(before)\n  || !ItemState.State.isAnyOf([\"Stored\"])(after)\n  || after.aisle === before.aisle\n  || ItemCommand.guards.EditItem(command)"
       },
       "Import.AnAgentAsksNoHigherThanItsRole": {
         "kind": "transition",

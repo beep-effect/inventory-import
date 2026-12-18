@@ -92,6 +92,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { commandAisle } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog.runtime"
@@ -286,7 +287,7 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
     )
     if (held.id !== params.id) return yield* missing
     const values = yield* ItemValues.FromJson.encodeEffect(ItemValues.make(payload)).pipe(Effect.orDie)
-    const aisle = O.getOrElse(payload.aisleLabel, () => "")
+    const aisle = yield* commandAisle(payload.aisleLabel).pipe(Effect.orDie)
     // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
     const sent = yield* sends.pipe(Ref.getAndUpdate(Num.increment))
     yield* world.server

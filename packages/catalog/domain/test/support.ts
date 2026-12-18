@@ -289,24 +289,22 @@ const recordFields = (input: {
   readonly name: string
   readonly unitCost: string
   readonly quantityOnHand: number
-}): ItemFields.Encoded => {
-  return {
-    sku: input.sku,
-    name: input.name,
-    description: null,
-    category: "Components",
-    uom: "EA",
-    unitCost: input.unitCost,
-    quantityOnHand: input.quantityOnHand,
-    reorderPoint: null,
-    stocking: { kind: "Active" },
-    lotTracked: false,
-    tags: [],
-    firstReceivedOn: null,
-    dimensions: null,
-    vendors: []
-  }
-}
+}): ItemFields.Encoded => ({
+  sku: input.sku,
+  name: input.name,
+  description: null,
+  category: "Components",
+  uom: "EA",
+  unitCost: input.unitCost,
+  quantityOnHand: input.quantityOnHand,
+  reorderPoint: null,
+  stocking: { kind: "Active" },
+  lotTracked: false,
+  tags: [],
+  firstReceivedOn: null,
+  dimensions: null,
+  vendors: []
+})
 
 /** A complete stored record, including the fields an edit cannot send. */
 export const recordOf = (input: Parameters<typeof recordFields>[0]): string =>
