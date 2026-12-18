@@ -871,6 +871,9 @@ jobs:
   # and the newer run deploys the newer head.
   preview:
     name: Preview
+    permissions:
+      contents: read
+      pull-requests: write
     needs: plan
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
@@ -923,6 +926,7 @@ jobs:
       # cannot read (docs/operations.md).
       - name: Show the plan
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           AUTH_PREVIEW_RESEND_KEY: ${{ secrets.AUTH_PREVIEW_RESEND_KEY }}
           AUTH_PREVIEW_FROM: ${{ secrets.AUTH_PREVIEW_FROM }}
         run: |
@@ -933,6 +937,7 @@ jobs:
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
       - name: Deploy the preview
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           AUTH_PREVIEW_RESEND_KEY: ${{ secrets.AUTH_PREVIEW_RESEND_KEY }}
           AUTH_PREVIEW_FROM: ${{ secrets.AUTH_PREVIEW_FROM }}
         run: bunx alchemy deploy --stage "$STAGE" --yes

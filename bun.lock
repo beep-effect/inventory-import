@@ -2121,6 +2121,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/schema-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",

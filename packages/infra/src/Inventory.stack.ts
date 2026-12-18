@@ -27,6 +27,7 @@ import * as Result from "effect/Result"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
+import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
@@ -51,6 +52,7 @@ import {
   AuthAccessPlan,
   AuthIntegrationStageName,
   PlanSource,
+  PreviewIssueNumber,
   StagePlan,
   StagingAuthStore,
   StagingStageName,
@@ -733,6 +735,18 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
+  // decision: 2026-12-17-the-preview-posts-its-address-on-its-pull-request
+  if (StagePlan.guards.Preview(plan)) {
+    const issueNumber = yield* PreviewIssueNumber.decodeEffect(plan.stage)
+    yield* GitHub.Comment("PreviewAddress", {
+      owner: "beep-effect",
+      repository: "inventory-import",
+      issueNumber,
+      body: Output.interpolate`[Open the preview](${website.url}). Only email addresses listed in the preview environment can open it.`,
+      allowDelete: false
+    })
+  }
+
   yield* website
     .bind("purchasing-preview", {
       bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }]
@@ -830,12 +844,17 @@ export const inventory = Effect.gen(function* () {
 /**
  * The providers of every stack that deploys the app, plus Neon's on the auth trial stages and on staging once it
  * names a PostgreSQL phase: Cloudflare's, and the library's for a model hosted on Durable
- * Objects (the backfill a deploy waits on while a new view or projection receives its history). Without the second,
+ * Objects (the backfill a deploy waits on while a new view or projection receives its history), and GitHub for
+ * the preview comment. Without the domain provider,
  * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`.
  *
  * @category layers
  */
-export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
+export const stackProviders = Layer.mergeAll(
+  Cloudflare.providers(),
+  DomainCloudflare.providers(),
+  GitHub.providers()
+).pipe(
   Layer.provideMerge(
     Effect.gen(function* () {
       const stage = yield* Alchemy.Stage
