@@ -795,7 +795,10 @@ const unmountedSessionLayer = <R>(
         session,
         api,
         adapter,
-        ...(built.mcpBearer === undefined ? {} : { mcpBearer: built.mcpBearer })
+        ...O.match(O.fromUndefinedOr(built.mcpBearer), {
+          onNone: () => ({}),
+          onSome: (mcpBearer) => ({ mcpBearer })
+        })
       })
     })
   )
@@ -938,7 +941,10 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         const runAuth = <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
           alchemy.auth.pipe(Effect.provideContext(runtime), Effect.flatMap(body), enterBoundary, withExecutionScope)
         return {
-          ...(mcpIssuer === undefined ? {} : { mcpBearer: bearerOver({ issuer: mcpIssuer, runAuth }) }),
+          ...O.match(O.fromUndefinedOr(mcpIssuer), {
+            onNone: () => ({}),
+            onSome: (issuer) => ({ mcpBearer: bearerOver({ issuer, runAuth }) })
+          }),
           session: tracedSession((headers) =>
             alchemy
               .getSession(headers)

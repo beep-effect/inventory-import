@@ -163,8 +163,9 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
       const bearerOperator = Effect.fnUntraced(function* (
         headers: Headers.Headers
       ): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
-        const bearer = auth.mcpBearer
-        if (bearer === undefined || Headers.has(headers, "cookie")) return O.none()
+        const served = O.fromUndefinedOr(auth.mcpBearer)
+        if (O.isNone(served) || Headers.has(headers, "cookie")) return O.none()
+        const bearer = served.value
         const claims = yield* verifiedGrant({ bearer, headers })
         if (O.isNone(claims)) return O.none()
         return yield* grantOperator({ bearer, grant: claims.value })

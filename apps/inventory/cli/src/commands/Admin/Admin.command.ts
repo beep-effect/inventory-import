@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -26,6 +27,8 @@ import {
 } from "../../../../src/api/Founding.contract.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+
+const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
 
 const failed = (message: string) => CommandFailed.make({ message })
 
@@ -82,12 +85,13 @@ const found = Command.make(
     readonly organization: O.Option<string>
     readonly idempotencyKey: O.Option<string>
   }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-    if (flags.url.protocol !== "https:" && flags.url.protocol !== "http:")
-      return yield* failed("Give an HTTP or HTTPS site URL.")
-    const key = O.match(flags.idempotencyKey, {
-      onSome: (given) => given,
-      onNone: () => RequestId.make(SecureRandom.uuidV4Unsafe())
-    })
+    // The bearer goes in the request, so plain HTTP is only for a site on this machine.
+    if (
+      flags.url.protocol !== "https:" &&
+      !(flags.url.protocol === "http:" && A.contains(loopbackHosts, flags.url.hostname))
+    )
+      return yield* failed("Give an HTTPS site URL; plain HTTP is accepted only for localhost.")
+    const key = O.getOrElse(flags.idempotencyKey, () => RequestId.make(SecureRandom.uuidV4Unsafe()))
     const body = yield* foundingBody({ ...flags, idempotencyKey: key })
     const token = yield* Config.Redacted("INVENTORY_OPERATOR_TOKEN").pipe(
       Effect.mapError(() => failed("Set INVENTORY_OPERATOR_TOKEN to the operator's OAuth bearer."))
