@@ -26,7 +26,7 @@ type TestAccountsCardProps = {
 }
 
 /**
- * Sign in as one of the test accounts offered by the server.
+ * Sign in as one of the test accounts in the server's {@link TestAccountsOffer}.
  *
  * @category constructors
  */

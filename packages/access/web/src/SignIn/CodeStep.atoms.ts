@@ -1,6 +1,6 @@
 /**
- * Runs each emailed-code step's machine: one held state per purpose, its sends and checks through the driver, and its
- * count-down to the next send.
+ * Runs each emailed-code step's machine with {@link CodeStepState.update}: one held state per {@link CodePurpose},
+ * its sends and checks through {@link auth}, and its count-down to the next send.
  *
  * @packageDocumentation
  */
@@ -25,7 +25,8 @@ import { CodePurpose } from "./values/CodePurpose.value.ts"
 /** The state of each purpose's step, kept for the page's life so a view left and opened again is where it was. */
 const heldOf = perKey((_purpose: CodePurpose) => Atom.make(CodeStepState.initial).pipe(Atom.keepAlive))
 
-/** Send the code for a purpose. A new address's code was sent by the current address's check, so it sends nothing. */
+/** Send the code for a purpose. A new address's code was sent by the current address's check ({@link checkFor}),
+ * so it sends nothing. */
 const sendFor = ({
   purpose,
   address
@@ -79,8 +80,9 @@ const checkFor = ({
   })
 
 /**
- * One purpose's code step: read its state, write a message to it. Writing publishes the next state, then starts the
- * work it asks for.
+ * For one {@link CodePurpose}, read the step's {@link CodeStepState.State} or write a
+ * {@link CodeStepState.Message}. Publish the state from {@link CodeStepState.update} before running the work its
+ * {@link CodeStepState.Intent} requests.
  *
  * @category constructors
  */
@@ -134,7 +136,8 @@ const answer = ({
       )
   })
 
-/** Sends the code; the step hears Sent or SendRefused. */
+/** Sends the code; {@link codeStepOf} receives {@link CodeStepState.Message.Sent} or
+ * {@link CodeStepState.Message.SendRefused}. */
 const sendCodeOf = perKey((purpose: CodePurpose) =>
   Atom.fn((address: Redacted.Redacted<string>) =>
     sendFor({ purpose, address }).pipe(
@@ -143,7 +146,8 @@ const sendCodeOf = perKey((purpose: CodePurpose) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** After a code is right: a verified or new address read the session again; the current address opens the new one's step. */
+/** After a code is right: a verified or new address triggers {@link refreshSession}; the current address opens the
+ * new one's step via {@link codeStepOf}. */
 const afterAccepted = ({
   purpose,
   check
@@ -164,7 +168,8 @@ const afterAccepted = ({
     })
   )
 
-/** Checks the code; the step hears Accepted or Refused. */
+/** Checks the code; {@link codeStepOf} receives {@link CodeStepState.Message.Accepted} or
+ * {@link CodeStepState.Message.Refused}. */
 const checkCodeOf = perKey((purpose: CodePurpose) =>
   Atom.fn((check: CodeStepState.Intent.CheckCode) =>
     checkFor({ purpose, intent: check }).pipe(
@@ -188,7 +193,7 @@ const countDownOf = perKey((purpose: CodePurpose) =>
 )
 
 /**
- * True while the step's send or check is on its way.
+ * True while {@link codeStepOf} is in {@link CodeStepState.State.Sending} or {@link CodeStepState.State.Checking}.
  *
  * @category constructors
  */

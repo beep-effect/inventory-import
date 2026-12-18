@@ -1,5 +1,5 @@
 /**
- * Mount the organization page with a controlled session and inspect its native submissions.
+ * Mount the organization page ({@link Organization}) with a controlled session and inspect its native submissions.
  *
  * @packageDocumentation
  */

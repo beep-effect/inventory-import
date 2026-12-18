@@ -1,4 +1,4 @@
-/** Exercise both approval pages with a real form and a browser session.
+/** Exercise both approval pages, {@link Device} and {@link Consent}, with a real form and a browser session.
  * @packageDocumentation
  */
 

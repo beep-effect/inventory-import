@@ -1,4 +1,4 @@
-/** A review permits one decision until the issuer refuses it.
+/** A review permits one decision through {@link GrantState.update} until the issuer refuses it.
  * @packageDocumentation
  */
 

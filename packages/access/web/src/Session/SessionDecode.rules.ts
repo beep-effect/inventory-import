@@ -1,6 +1,7 @@
 /**
- * Decodes the session response with its schema. The sign-in screen loads `decodeSession` alongside the first
- * session request, keeping Effect Schema and the session contract out of the initial download.
+ * Decodes the session response with the {@link SessionState} schema. The sign-in screen loads
+ * {@link decodeSession} alongside the first session request, keeping Effect Schema and the session contract out of
+ * the initial download.
  *
  * @packageDocumentation
  */
@@ -15,7 +16,7 @@ import { SessionState } from "@inventory/access-contract/Session/SessionState.re
  */
 
 /**
- * Decode a JSON response into the signed-in or signed-out session state.
+ * Decode a JSON response into the signed-in or signed-out {@link SessionState}.
  *
  * @category converting
  */

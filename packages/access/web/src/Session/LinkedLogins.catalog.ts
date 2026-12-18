@@ -36,7 +36,7 @@ export declare namespace LinkedLoginsCopy {
   export type Encoded = "Title" | "Loading" | "Empty" | "Unavailable" | "Retry" | "Google" | "Microsoft"
 }
 
-/** Linked sign-ins in the reader's language.
+/** Labels for {@link LinkedLoginsCopy} in the reader's language.
  * @category constants
  */
 export const linkedLoginsBook = {

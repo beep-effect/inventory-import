@@ -1,5 +1,6 @@
 /**
- * Native enrollment and recovery-code controls exercise the scoped atoms and driver boundary.
+ * Native {@link AuthenticatorSettings} enrollment and recovery-code controls exercise the scoped atoms and driver
+ * boundary.
  *
  * @packageDocumentation
  */

@@ -19,7 +19,7 @@ type Notice = Data.TaggedEnum<{
   readonly RemoveFailed: {}
 }>
 
-/** The outcome of the last removal, as displayed beside the list. @category models */
+/** The last removal's outcome in the Ready case of {@link State}. @category models */
 export const Notice = Data.taggedEnum<Notice>()
 
 export type State<R> = Data.TaggedEnum<{
@@ -52,7 +52,7 @@ interface MessageCases extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: Message<this["A"]>
 }
 
-/** User actions and the account driver's answers. @category models */
+/** User actions and account driver replies handled by {@link update}. @category models */
 export const Message = Data.taggedEnum<MessageCases>()
 
 export type Intent<R> = Data.TaggedEnum<{
@@ -64,10 +64,10 @@ interface IntentCases extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: Intent<this["A"]>
 }
 
-/** The work the atoms perform for the list. @category models */
+/** Work {@link update} asks the list atoms to perform. @category models */
 export const Intent = Data.taggedEnum<IntentCases>()
 
-/** Open the panel by reading its list. @category constants */
+/** The Loading case of {@link State} while the panel reads its list. @category constants */
 export const initial = State.Loading()
 
 interface Transition<R> {
@@ -77,7 +77,8 @@ interface Transition<R> {
 
 const ready = <R>(rows: ReadonlyArray<R>): State<R> => State.Ready({ rows, notice: O.none() })
 
-/** Apply one message. A second confirmation cannot start another removal while the first is waiting. @category programs */
+/** Apply a {@link Message} to produce the next {@link State} and any {@link Intent} to run. A second
+ * confirmation cannot start another removal while the first is waiting. @category programs */
 export const update: {
   /**
    * Data-last form for piping a list through a change.

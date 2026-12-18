@@ -105,7 +105,7 @@ export declare namespace Intent {
 export const initial: State = State.cases.Ready.make({})
 
 /**
- * Advance the confirmation and emit the request only once.
+ * Advance the confirmation and emit the replacement request ({@link Intent}) only once.
  *
  * @category combinators
  */

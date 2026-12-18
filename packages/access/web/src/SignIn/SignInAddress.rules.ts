@@ -1,6 +1,7 @@
 /**
- * Reads a signed-out view from the address and writes the address of a view, carrying where the person was going. The
- * one thing not to break: a return address is followed only when it is a path of this site, never another origin.
+ * Reads a signed-out view from the address and writes the address of a view, carrying where the person was going.
+ * The one thing not to break: a return address is followed only when {@link isSafeReturn} accepts it as a path of
+ * this site, never another origin.
  *
  * **Details**
  *
@@ -31,7 +32,7 @@ const isSignedOutPath = (path: string) =>
   A.some(signedOutPrefixes, (prefix) => path === prefix || Str.startsWith(`${prefix}/`)(path))
 
 /**
- * The view an address opens: the one whose path it is, or the password form anywhere else.
+ * The {@link SignInView} an address opens: the match in {@link signInPaths}, or the password form anywhere else.
  *
  * @category getters
  */
@@ -44,7 +45,7 @@ export const viewOfPath = (path: string): SignInView =>
   )
 
 /**
- * The form an address opens: making an account at its path, signing in anywhere else.
+ * The {@link ShownForm} an address opens: making an account at {@link signUpPath}, signing in anywhere else.
  *
  * @category getters
  */
@@ -54,8 +55,8 @@ export const formOfPath = (path: string): ShownForm =>
 const returnOrigin = "https://inventory.invalid"
 
 /**
- * True for a return address the page may follow: a path of this site that is no signed-out view. `//host` and
- * `/\host` are another origin to a browser, so they are refused with every address that does not start with one `/`.
+ * True for a return address the page may follow: a path of this site outside the routes listed in {@link signedOutPrefixes}. `//host` and `/\host` are another origin to a browser, so they are refused with every
+ * address that does not start with one `/`.
  *
  * @category predicates
  */
@@ -67,8 +68,8 @@ export const isSafeReturn = (to: string): boolean =>
   !isSignedOutPath(new URL(to, returnOrigin).pathname)
 
 /**
- * Where the person goes once signed in: where they were, when that is no signed-out view; else the return address the
- * view carries; else the first page.
+ * Where the person goes once signed in: where they were, when that is no signed-out view; else the address carried
+ * under {@link returnKey} if {@link isSafeReturn} accepts it; else the first page.
  *
  * @category getters
  */
@@ -90,7 +91,8 @@ const carrying = ({ path, at }: { readonly path: string; readonly at: At }): str
 }
 
 /**
- * The address that opens a view from where the page is: the password form goes back to where the person was going.
+ * The address that opens a view from where the page is: the password form uses {@link returnAddressOf} and other
+ * views use their paths in {@link signInPaths}.
  *
  * @category getters
  */
@@ -100,7 +102,8 @@ export const addressOfView = ({ view, at }: { readonly view: SignInView; readonl
   )
 
 /**
- * The address that shows a form from where the page is.
+ * The address that shows a {@link ShownForm} from where the page is. Signing in uses {@link returnAddressOf} and
+ * making an account uses {@link signUpPath}.
  *
  * @category getters
  */
@@ -108,7 +111,8 @@ export const addressOfForm = ({ form, at }: { readonly form: ShownForm; readonly
   ShownForm.match(form, { SignIn: () => returnAddressOf(at), SignUp: () => carrying({ path: signUpPath, at }) })
 
 /**
- * Where a page that has just been signed in goes: none when it is not on a signed-out view.
+ * Where a page that has just been signed in goes, as given by {@link returnAddressOf}: none when it is not on a
+ * signed-out view.
  *
  * @category getters
  */

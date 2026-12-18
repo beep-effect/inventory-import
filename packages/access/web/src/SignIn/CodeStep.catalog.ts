@@ -323,6 +323,11 @@ const Address = S.String.annotateKey({ description: "The typed code recipient, r
 /**
  * An emailed-code status carrying the address or seconds
  *
+ * **Details**
+ *
+ * In {@link CodeStepStatus.Encoded}, delivery cases carry the address and ResendIn carries the seconds left.
+ * {@link codeStepStatusBook} renders both as complete sentences.
+ *
  * @see {@link CodeStepStatus.Encoded} for the progress labels shown while sending or checking a code
  * @category models
  */
@@ -339,7 +344,7 @@ export type CodeStepStatus = typeof CodeStepStatus.Type
 
 export declare namespace CodeStepStatus {
   /**
-   * The wire shape of the status and its parameter.
+   * The wire shape checked by {@link CodeStepStatus} carries the delivery address or the seconds until resend.
    *
    * @see {@link CodeStepStatus} for the schema that checks the progress labels shown while sending or checking a code
    * @category models
@@ -354,7 +359,8 @@ export declare namespace CodeStepStatus {
 }
 
 /**
- * Complete sentences for delivery and resend, with the status's parameter in each reader's word order.
+ * Complete delivery and resend sentences with the address or seconds from {@link CodeStepStatus} in each
+ * reader's word order.
  *
  * @category constants
  */

@@ -1,5 +1,5 @@
 /**
- * Define a role from a base and only the permissions it retains.
+ * Define a role from a base {@link Role} and the subset of its {@link PluginPermissions} the admin keeps.
  * @packageDocumentation
  */
 
@@ -39,7 +39,7 @@ export type Message = Data.TaggedEnum<{
   readonly Permission: { readonly key: string; readonly keep: boolean }
   readonly Submit: {}
 }>
-/** Changes available to the admin.
+/** Changes the admin can send to {@link update}.
  * @category models
  */
 export const Message = Data.taggedEnum<Message>()
@@ -47,7 +47,7 @@ export const Message = Data.taggedEnum<Message>()
 export type Intent = Data.TaggedEnum<{
   readonly Define: { readonly name: DefinedRoleName; readonly base: Role; readonly permissions: PluginPermissions }
 }>
-/** The role definition after validating its name.
+/** The role definition after its name passes {@link DefinedRoleName} validation.
  * @category models
  */
 export const Intent = Data.taggedEnum<Intent>()
@@ -58,7 +58,7 @@ export const Intent = Data.taggedEnum<Intent>()
 export const initial: State = State.Closed()
 
 /**
- * A permission's key, `resource:action`, as the draft holds it.
+ * A permission's `resource:action` key for the Permission case of {@link Message}.
  *
  * @category formatting
  */
@@ -90,7 +90,8 @@ export const permissionKey: {
 } = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
 
 /**
- * The plugin permissions still kept: the base, minus what was taken away.
+ * Start with the base role's lists from {@link pluginPermissionsOf} and exclude each action whose
+ * {@link permissionKey} the admin removed.
  *
  * @category getters
  */
@@ -111,7 +112,8 @@ const keptPermissions = ({ base: role, away }: Draft): PluginPermissions => {
   })
 }
 
-/** A base change starts with all of that base's permissions selected.
+/** Apply a {@link Message} to the draft and emit a Define {@link Intent} on valid submission. A base change
+ * starts with all of that base's permissions selected.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) => {

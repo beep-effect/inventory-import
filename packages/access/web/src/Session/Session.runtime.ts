@@ -1,5 +1,5 @@
 /**
- * The session runtime holds the configuration passed to `configureSession`. Each `askSession` starts the request
+ * The session runtime holds the configuration passed to {@link configureSession}. Each {@link askSession} starts the request
  * and loads `decodeSession` together, so the sign-in screen can draw before the contract and decoder arrive.
  *
  * @packageDocumentation
@@ -66,9 +66,8 @@ type SessionSetup = {
 let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn: () => {} }
 
 /**
- * Tells the session where it is asked and what to start for a signed-in member. Called once by the app, as its first
- * module loads. If this browser was signed in last time, the first screen is started at once.
- *
+ * Sets the session endpoint and startup callback when the app's first module loads. If {@link wasSignedIn}
+ * reports a previous sign-in, the first screen starts immediately.
  * @category programs
  */
 export const configureSession = (options: SessionSetup): void => {
@@ -86,6 +85,7 @@ export const configureSession = (options: SessionSetup): void => {
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
  *
+ * @see {@link SessionUnreadable.Encoded} for the tag identifying an unreadable session response
  * @category errors
  */
 export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
@@ -95,6 +95,7 @@ export declare namespace SessionUnreadable {
   /**
    * The tag that identifies a response the session decoder could not read.
    *
+   * @see {@link SessionUnreadable} for the schema that recognizes a session decoding failure
    * @category models
    */
   export interface Encoded {
@@ -103,8 +104,8 @@ export declare namespace SessionUnreadable {
 }
 
 /**
- * Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded.
- *
+ * A session read can fail on the network, return a {@link SessionUnreadable} response or fail to load
+ * the decoder with {@link ChunkNotLoaded}.
  * @category models
  */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded
@@ -120,7 +121,7 @@ const sessionFailure = (cause: unknown): SessionFailure =>
  */
 const cancelBound = Duration.seconds(1)
 
-/** A body's cancellation, waited for no longer than `cancelBound`; its failure or its time running out are said at Debug. */
+/** Waits up to one second for {@link askSession} to cancel a response body. Logs failures and timeouts at Debug. */
 const cancelled = ({
   cancel,
   message
@@ -164,9 +165,8 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
   )
 
 /**
- * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
- * only.
- *
+ * Decodes one session GET and records the sign-in state with {@link rememberSignedIn}. Only `Session.atoms.ts`
+ * calls this outside the runtime.
  * @category programs
  */
 export const askSession = (
@@ -204,9 +204,8 @@ export const askSession = (
   })
 
 /**
- * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
- * Outside this file, for `Session.atoms.ts` only.
- *
+ * Starts the first screen for a ready session and uses {@link forgetEarly} to drop it otherwise.
+ * {@link takeEnded} supplies the return destination. Only `Session.atoms.ts` calls this outside the runtime.
  * @category programs
  */
 export const settled = (answer: SessionState): void => {

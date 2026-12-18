@@ -134,7 +134,8 @@ function AvailableAccounts({ shown }: { readonly shown: Atom.Success<typeof brow
 }
 
 /**
- * Switch or add an account from the Sessions section.
+ * In Sessions, switch between entries in {@link browserAccounts} with {@link changeBrowserAccount} or add an
+ * account through {@link SignIn}.
  *
  * @category constructors
  */

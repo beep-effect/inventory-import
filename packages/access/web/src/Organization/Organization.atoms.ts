@@ -15,7 +15,7 @@ import { perKey } from "@beep/browser/PerKey"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import * as DomainProofState from "./DomainProof.state.ts"
 
-/** Refresh the shell's membership after rename and the connections after registration.
+/** Refresh the shell's membership through {@link refreshSession} after rename and the connections after registration.
  * @category constants
  */
 export const settingsOf = perKey((organizationId: string) => {
@@ -44,7 +44,7 @@ export const settingsOf = perKey((organizationId: string) => {
 
 const answers = DomainProofState.Message.cases
 
-/** Run the DNS request chosen by the connection's machine.
+/** Run the DNS request chosen by {@link DomainProofState.update}.
  * @category constants
  */
 export const proofOf = perKey((providerId: string) => {

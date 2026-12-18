@@ -25,8 +25,8 @@ import { SignInView } from "./values/SignInView.value.ts"
 type SignInViewPanelProps = { readonly view: SignInView }
 
 /**
- * The view's own form, then "Back to sign in". A code already asked for in a view is still awaited when the person
- * goes back and returns, while the page is open.
+ * The form for the selected {@link SignInView}, then "Back to sign in". A code already asked for in a view is
+ * still awaited when the person goes back and returns, while the page is open.
  *
  * @category constructors
  */

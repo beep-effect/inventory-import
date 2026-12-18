@@ -1,6 +1,6 @@
 /**
- * The People list, the optimistic role changes and removals it shows while the server answers, and whether the Add
- * person dialog is open.
+ * The People list ({@link people}), the optimistic role changes ({@link setRole}) and removals ({@link remove}) it
+ * shows while the server answers, and whether the Add person dialog is open ({@link addOpen}).
  *
  * @packageDocumentation
  */
@@ -46,7 +46,7 @@ import { PersonRow } from "./values/PersonRow.value.ts"
 import { RoleChange } from "./values/RoleChange.value.ts"
 
 /**
- * The people of the organization, as the server has them, with each optimistic change on top while it is saved.
+ * The server's list for the Stored writer. {@link people} draws pending changes over the selected list.
  *
  * @category constants
  */
@@ -55,7 +55,7 @@ const storedPeople = accessApi.query((api) => api.people.list(), {
   reactivityKeys: O.some(accessKeys.people)
 })
 
-/** The authoritative writer read, scoped to the page's member.
+/** The authoritative read of {@link PeopleWritePath}, scoped to the page's member.
  *
  * @category constants
  */
@@ -67,7 +67,7 @@ const writePath = accessApi.query((api) => api.people.writePath(), {
 const currentPath = (result: Atom.Type<typeof writePath>): O.Option<PeopleWritePath> =>
   AsyncResult.isSuccess(result) && !result.waiting ? O.some(result.value) : O.none()
 
-/** Whether the page currently has a writer selection.
+/** The page's {@link PeopleWritePath} selection, if known.
  *
  * @category constants
  */
@@ -112,7 +112,7 @@ const roster = Atom.readable(
   }
 )
 
-/** The selected roster with outstanding changes drawn over it.
+/** The selected roster with {@link shown} drawing pending changes from {@link setRole} and {@link remove} over it.
  *
  * @category constants
  */
@@ -127,7 +127,7 @@ const settlingPeople = Struct.assign(people, {
   )
 })
 
-/** Asks for the people again: the selected list, or the selection itself while it is not known.
+/** Asks for the people again: the selected list, or the {@link peopleWritePath} selection while it is not known.
  *
  * @category programs
  */
@@ -135,7 +135,8 @@ export const askPeopleAgain = Atom.fnSync((_: void, get) => {
   askRosterAgain(get.registry)
 })
 
-/** The page owns the retry lifetime. Leaving People ends outstanding list recovery.
+/** The page owns the retry lifetime. Leaving People ends list recovery for {@link refreshAfterAdd},
+ * {@link setRole} and {@link remove}.
  *
  * @category constants
  */
@@ -166,12 +167,14 @@ const pageOfPress = (registry: AtomRegistry.AtomRegistry) => {
   }
 }
 
-/** The people whose role is on its way to the server: their row shows the new role, and waits for it. */
+/** The people whose role is on its way to the server: their row in {@link peopleRows} shows the new role, and
+ * waits for it. */
 const savingRoles = keptOfMember(() => HashSet.empty<MemberId>())
 
 /**
- * A change the server recorded before its list showed it: said as news, with no failure title, in the server's
- * sentence ("Tom Becker was removed. The list will show the change in a moment."). Any other answer says nothing.
+ * A {@link ListBehind} answer describes a change the server recorded before its list showed it: said as news, with
+ * no failure title, in the server's sentence ("Tom Becker was removed. The list will show the change in a
+ * moment."). Any other answer says nothing.
  */
 const sayListBehind: {
   <Input>(input: Input, registry: AtomRegistry.AtomRegistry): (answer: unknown) => void
@@ -300,8 +303,9 @@ const saveRole = (input: RoleChange) =>
   })
 
 /**
- * A role change, shown at once and put back, with the reason, if the server refuses (the last admin of an
- * organization cannot become a viewer). It writes an audit line, so the activity is asked again.
+ * The send behind {@link setRole}. A role change, shown at once and put back, with the reason, if the server
+ * refuses (the last admin of an organization cannot become a viewer). It writes an audit line, so the activity is
+ * asked again.
  */
 const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
   input: RoleChange
@@ -324,7 +328,8 @@ const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
 })
 
 /**
- * The optimistic write behind each role selector. A change recorded before the list showed it is said as news.
+ * The {@link optimisticWrite} behind each role selector. A {@link RoleChange} recorded before the list showed it
+ * is reported as news on {@link ListBehind}.
  *
  * @category programs
  */
@@ -343,8 +348,8 @@ export const setRole = optimisticWrite({
 })
 
 /**
- * A removal, shown at once and put back, with the reason, if the server refuses (an organization keeps an admin). A
- * removal recorded before the list showed it is said as news.
+ * A {@link Person} removal, shown at once and put back, with the reason, if the server refuses (an organization
+ * keeps an admin). A removal recorded before the list showed it is reported as news on {@link ListBehind}.
  *
  * @category programs
  */
@@ -364,7 +369,7 @@ export const remove = optimisticWrite({
   onAnswer: sayListBehind
 })
 
-/** Writes the selected person's role through the same registry as their table.
+/** Writes the selected person's role with {@link setRole} through the same registry as their table.
  *
  * @category programs
  */
@@ -373,7 +378,7 @@ export const changeRole =
   ({ person, role }: { readonly person: Person; readonly role: Role }): void =>
     registry.set(setRole, RoleChange.make({ person, role }))
 
-/** How often the list is asked for a person an answer with no commits says was added. */
+/** How many times to check the list for a person added with a {@link ListBehind} answer that carries no commits. */
 const oldAddAsks = 30
 
 // The person can be gone again before the list first shows them (another admin removed them), so the asking ends:
@@ -430,7 +435,7 @@ const recoverAdd = ({
     })
   )
 
-/** Refresh Add's selected list and recover a committed 202 while People stays open.
+/** Refresh Add's selected list and recover a committed 202 ({@link ListBehind}) while People stays open.
  *
  * @category programs
  */
@@ -465,9 +470,9 @@ export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
 )
 
 /**
- * The list's rows: each says whether its role is on its way to the server. Carried in the row itself: the table
- * redraws a row when its data changes, and the list the server sends back after a change can be the very object shown
- * before.
+ * The list's rows: each {@link PersonRow} says whether its role is on its way to the server. Carried in the row
+ * itself: the table redraws a row when its data changes, and the list the server sends back after a change can be
+ * the very object shown before.
  *
  * @category getters
  */
@@ -481,7 +486,8 @@ export const peopleRows = Atom.readable((get): ReadonlyArray<PersonRow> => {
 })
 
 /**
- * Whether the Add person dialog is open: the signed-in member's, as everything they open is.
+ * Whether the Add person dialog is open: scoped by {@link ofMember} to the signed-in member, as everything they
+ * open is.
  *
  * @category constants
  */

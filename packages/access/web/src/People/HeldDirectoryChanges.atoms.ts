@@ -1,6 +1,11 @@
 /**
  * Session-scoped directory review and the two admin actions.
  *
+ * **Details**
+ *
+ * Admins review {@link directoryChanges} and resolve each proposal with {@link confirmDirectoryChange} or
+ * {@link dismissDirectoryChange}.
+ *
  * @packageDocumentation
  */
 
@@ -15,7 +20,8 @@ import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
 import { accessKeys } from "../Access.data.ts"
 import { accessApi } from "../Access.runtime.ts"
 
-/** Directory changes awaiting this organization's admins.
+/** Directory changes this organization's admins can settle with {@link confirmDirectoryChange} or
+ * {@link dismissDirectoryChange}.
  *
  * @category constants
  */
@@ -33,7 +39,8 @@ const refreshPeople: {
   invalidate(accessKeys.activity)
 })
 
-/** Confirm as the acting admin and refresh the membership and Activity reads after the membership write.
+/** Confirm the proposal identified by {@link HeldDirectoryKey} as the acting admin and refresh the membership and
+ * Activity reads after the membership write.
  *
  * @category programs
  */
@@ -46,7 +53,7 @@ export const confirmDirectoryChange = optimisticWrite({
   onAnswer: refreshPeople
 })
 
-/** Dismiss the proposal and refresh the review list.
+/** Dismiss the proposal identified by {@link HeldDirectoryKey} and refresh {@link directoryChanges}.
  *
  * @category programs
  */

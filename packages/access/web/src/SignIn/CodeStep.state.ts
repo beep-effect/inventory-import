@@ -1,8 +1,9 @@
 /**
- * Where one emailed-code step stands: asking for the address, sending the code, waiting for it to be typed, checking
- * it, and done. One machine serves signing in by code, resetting a password, checking an address and both halves of
- * changing one. The one thing a reader must not break: the typed address is never lost, whatever goes wrong; going
- * back, a refused code and a refused send all keep it, so the person never types it twice.
+ * Where one emailed-code step stands ({@link State}): asking for the address, sending the code, waiting for it to
+ * be typed, checking it, and done. One machine serves signing in by code, resetting a password, checking an
+ * address and both halves of changing one. The one thing a reader must not break: the typed address is never lost,
+ * whatever goes wrong; going back, a refused code and a refused send all keep it when {@link update} handles them,
+ * so the person never types it twice.
  *
  * **Details**
  *
@@ -308,7 +309,7 @@ export declare namespace Message {
    */
   export type Refused = Extract<Message, { readonly _tag: "Refused" }>
   /**
-   * The refused code carries its sentence and the wait.
+   * The refused code carries its {@link CodeStepProblem} and the wait.
    *
    * @category models
    */
@@ -449,7 +450,7 @@ export declare namespace Intent {
    */
   export type CheckCode = Extract<Intent, { readonly _tag: "CheckCode" }>
   /**
-   * The check names the address, the code and the second box.
+   * The check names the address held by the step and the code and second box from {@link Message.Submit}.
    *
    * @category models
    */
@@ -525,8 +526,8 @@ const tick = (state: State): State =>
   State.guards.Done(state) || state.wait === 0 ? state : { ...state, wait: state.wait - 1 }
 
 /**
- * The next state of a code step and the work it asks for. A message the state has no use for leaves it as it is:
- * a send while the wait runs, a code while one is being checked, a late answer after Back.
+ * The next state of a code step and the work it asks for as {@link Intent} values. A message the state has no use
+ * for leaves it as it is: a send while the wait runs, a code while one is being checked, a late answer after Back.
  *
  * @category combinators
  */

@@ -40,7 +40,8 @@ export const sessionDevice = (agent: string) => ({
 })
 
 /**
- * Read the actions and outcomes shared by sessions and app permissions from the panel's own catalogue.
+ * Read the actions and outcomes shared by sessions ({@link AccountSessionsCopy}) and app permissions
+ * ({@link ConnectedAppsCopy}) from the panel's own catalogue.
  *
  * @category constructors
  */

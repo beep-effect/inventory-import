@@ -1,5 +1,6 @@
 /**
- * A language press saves the shipped tag for the member who pressed it. The development preview lives in the tab.
+ * A language press saves the {@link Shipped} tag for the member who pressed it. The development preview from
+ * {@link readerTags} lives in the tab.
  *
  * @packageDocumentation
  */
@@ -22,7 +23,8 @@ const saveLanguage = accessApi.write<Shipped>()((api, payload) => api.identity.s
 })
 
 /**
- * Selects a language, reporting a refusal while keeping the current one.
+ * Selects a language with {@link showLanguage}, reporting a refusal through {@link toastCause} while keeping the
+ * current one.
  *
  * @category programs
  */

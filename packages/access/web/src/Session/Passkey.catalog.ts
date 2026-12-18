@@ -29,7 +29,7 @@ const PasskeyText = LiteralKit([
 ]).pipe($I.annotate("PasskeyText", { description: "Static wording for passkey settings" }))
 
 /**
- * The passkey settings' static wording.
+ * The {@link Book} of static wording for passkey settings.
  *
  * @category constants
  */
@@ -149,6 +149,11 @@ export const passkeyBook = {
 /**
  * An action naming the registered passkey
  *
+ * **Details**
+ *
+ * The Remove case carries the passkey's display name in {@link PasskeyAction.Encoded} so
+ * {@link passkeyActionBook} can name it in the action label.
+ *
  * @see {@link PasskeyAction.Encoded} for the passkey operation names
  * @category models
  */
@@ -158,7 +163,7 @@ export const PasskeyAction = S.TaggedUnion({
 export type PasskeyAction = typeof PasskeyAction.Type
 export declare namespace PasskeyAction {
   /**
-   * The passkey operation names.
+   * The encoded Remove action carries the passkey name checked by {@link PasskeyAction}.
    *
    * @see {@link PasskeyAction} for the schema that checks the passkey operation names
    * @category models
@@ -167,7 +172,7 @@ export declare namespace PasskeyAction {
 }
 
 /**
- * Accessible wording for a passkey row action.
+ * Accessible wording for the row action using the passkey name carried by {@link PasskeyAction}.
  *
  * @category constants
  */

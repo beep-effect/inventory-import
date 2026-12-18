@@ -105,7 +105,7 @@ function ChangePasswordForm({ account }: ChangePasswordFormProps) {
   )
 }
 
-/** Open the inline password form for the account currently on the page.
+/** Open the inline password form for the account identified by {@link sessionView}.
  * @category constructors
  */
 export function ChangePassword() {

@@ -28,29 +28,32 @@ import { sessionBrowser } from "./SessionBrowser.browser.ts"
 export const recoveryHistory = Atom.make(sessionBrowser.recoveryHistory)
 
 /**
- * Review one exact address before confirming recovery against the returned stable account ID.
+ * Review one exact address before confirming recovery with {@link reviewedRecoveryOf} against the returned stable
+ * account ID.
  *
  * @category constants
  */
 export const operatorReview = Atom.fn((email: Redacted.Redacted<string>) => sessionBrowser.review({ email }))
 
 /**
- * The address an operator types to review another member's account.
+ * The address an operator types to review another member's account with {@link operatorReview}.
  *
  * @category constants
  */
 export const reviewAddress = Atom.make("")
 
 /**
- * Whether the operator ticked that they verified the reviewed member's identity.
+ * Whether the operator ticked that they verified the reviewed member's identity before confirming with
+ * {@link reviewedRecoveryOf}.
  *
  * @category constants
  */
 export const recoveryVerified = Atom.make(false)
 
 /**
- * Bind one operator confirmation and its retries to the reviewed member. The operation is drawn anew each time the
- * member is reviewed, and kept while that review is open.
+ * Bind one operator confirmation and its retries to the member returned by {@link operatorReview} using
+ * {@link perKey}. The operation is drawn anew each time the member is reviewed, and kept while that review is
+ * open.
  *
  * @category constants
  */
@@ -69,7 +72,8 @@ export const reviewedRecoveryOf = perKey((target: UserId) => {
 })
 
 /**
- * The account settings request can be refreshed without restarting an open enrollment.
+ * The account settings request ({@link readAuthenticator}) can be refreshed without restarting an open enrollment
+ * in {@link EnrollmentScope}.
  *
  * @category constants
  */
@@ -126,7 +130,8 @@ export const authenticatorFlow = <State, Message, Intent>(flow: {
   })
 
 /**
- * An enrollment instance lives only while its account's settings are on screen.
+ * An enrollment instance created by {@link authenticatorFlow} lives only while its account's settings are on
+ * screen.
  *
  * @category constants
  */

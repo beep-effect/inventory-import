@@ -1,5 +1,6 @@
 /**
- * How a code step says a refusal: the sentence in the step's words, and the seconds the server asked to wait.
+ * How a code step says a refusal: the {@link CodeStepProblem} that selects the sentence in the step's words, and
+ * the seconds the server asked to wait.
  *
  * @packageDocumentation
  */
@@ -17,7 +18,7 @@ import { CodeStepProblem } from "./CodeStepProblem.catalog.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 /**
- * The seconds the server asked to wait before another try: 0 when it asked none.
+ * The seconds to wait before another try, or zero when the error carries no {@link BetterAuthRefused} retry delay.
  *
  * @category getters
  */
@@ -27,7 +28,7 @@ export const retryAfterOf = (error: unknown): number =>
     : 0
 
 /**
- * The failure case when a check has no provider code the step knows.
+ * The fallback {@link CodeStepProblem} for a {@link CodePurpose} when a check has no provider code the step knows.
  *
  * @category getters
  */
@@ -80,8 +81,8 @@ const unrecognizedRefusal = ({
 }
 
 /**
- * Classifies a refusal for rendering in the current language. The same provider code can give different next steps
- * depending on whether the proof came from email or an authenticator.
+ * Classifies a refusal such as {@link BetterAuthRefused} for rendering in the current language. The same provider
+ * code can give different next steps depending on whether the proof came from email or an authenticator.
  *
  * @category getters
  */
@@ -102,7 +103,7 @@ export const codeProblemOf =
 const secret = S.RedactedFromValue(S.String)
 
 /**
- * Read the address box of a code step's form.
+ * Read the address box of a code step's form with {@link readScalarForm}.
  *
  * @category getters
  */
@@ -114,6 +115,7 @@ export const readAddressOf = (form: HTMLFormElement) =>
 
 /**
  * Read the code of a code step's form, with its second box (a new password or a new address) where it has one.
+ * {@link needsSecond} identifies the purposes that require that box.
  *
  * @category getters
  */
@@ -127,7 +129,8 @@ export const readCodeOf = readScalarForm(
 )
 
 /**
- * True for a purpose whose code is sent with a second box: a reset's new password, or the new address of a change.
+ * True for a {@link CodePurpose} whose code is sent with a second box: a reset's new password, or the new address
+ * of a change.
  *
  * @category predicates
  */

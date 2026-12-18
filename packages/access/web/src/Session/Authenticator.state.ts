@@ -176,7 +176,8 @@ const afterFailure = (state: State) =>
   })
 
 /**
- * Advance the enrollment and emit the request for its next step, if any.
+ * Apply a {@link Message} to advance the enrollment {@link State} and emit an {@link Intent} if the next step
+ * needs a request.
  *
  * @category combinators
  */

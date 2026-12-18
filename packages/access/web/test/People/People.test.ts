@@ -559,12 +559,13 @@ const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must
 /** What the server received for a change: its route, its role payload, and whether it was sent `keepalive`. */
 type Sent = { readonly route: string; readonly payload: O.Option<ChangeRole>; readonly keptAlive: boolean }
 
-/** The server's refusal of either change: the organization would lose its last admin. */
+/** The server's refusal of either change ({@link LastAdmin}): the organization would lose its last admin. */
 const refusedWrite = Effect.map(LastAdmin.JsonValue.encodeEffect(lastAdmin), (problem) =>
   Response.json(problem, { status: 409 })
 )
 
-/** A change the server recorded before its list showed it: 202, the member as recorded, and the decided sentence. */
+/** A {@link ListBehind} response for a change the server recorded before its list showed it: 202, the member as
+ * recorded, and the decided sentence. */
 const listBehindAnswer = (behind: ListBehind) =>
   ListBehind.JsonValue.encodeEffect(behind).pipe(Effect.map((json) => Response.json(json, { status: 202 })))
 

@@ -27,15 +27,19 @@ import { OrganizationNameField, organizationMissing, refusedOf } from "./SignIn.
 import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
 
 /**
- * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A client
- * that does not come is logged at Debug; the press that needs it says so, with Reload.
+ * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A
+ * client that does not come is logged at Debug; the press that needs it says so, with Reload.
+ *
+ * **Details**
+ *
+ * {@link auth} preloads the client. A press that still cannot load it reports {@link ChunkNotLoaded}.
  *
  * @category programs
  */
 export const preloadAuth = Atom.fn(() => withPageContext(auth.preload))
 
 /**
- * The method on this browser when the signed-out page mounts.
+ * The method {@link readLastLoginMethod} reads from this browser's cookie when the signed-out page mounts.
  *
  * @category constants
  */
@@ -54,9 +58,9 @@ export const accountPressed = Atom.make<O.Option<AccountEmail>>(O.none())
 const pressSignIn = reportFormPress("The sign-in form stopped before it was sent")
 
 /**
- * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
- * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
- * TanStack's promise and fail every time.
+ * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the
+ * {@link Pressable} form, not a function: a setter given a function calls it as an updater and passes its result
+ * on, so the press would arrive as TanStack's promise and fail every time.
  *
  * @category programs
  */
@@ -73,6 +77,11 @@ export const organizationName = Atom.make("")
  * Creates the first organization under the name typed, read as sign-up reads it: trimmed, and refused with "Give the
  * organization a name." when nothing is left, before anything is sent. Better Auth's refusal is said in the app's
  * sentence for its code, as sign-up's is.
+ *
+ * **Details**
+ *
+ * {@link OrganizationNameField} checks the name before the request. A blank name produces
+ * {@link OrganizationNameRefused}.
  */
 const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function* (sent: {
   readonly name: string
@@ -98,7 +107,7 @@ export const createOrganization = Atom.fn((sent: Parameters<typeof createFirstOr
 )
 
 /**
- * Sign-in forms whose validation messages follow the current reader.
+ * Sign-in forms built by {@link signInFormsFor} with validation messages from {@link readerWording}.
  *
  * @category constants
  */

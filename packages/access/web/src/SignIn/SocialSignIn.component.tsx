@@ -28,7 +28,8 @@ import {
 type SocialSignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
- * Offer each configured provider. One Tap appears for Google and a dismissed prompt leaves this form.
+ * Offer each provider configured by {@link SignInFeatures}. One Tap appears for Google and a dismissed prompt
+ * leaves this form.
  *
  * @category constructors
  */

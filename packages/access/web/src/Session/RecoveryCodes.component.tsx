@@ -111,7 +111,8 @@ function ReplaceCodes({ hasPassword }: ReplaceCodesProps) {
 }
 
 /**
- * Replace codes from the account's enrolled authenticator.
+ * Replace codes from the account's enrolled authenticator. {@link RecoveryCodesScope} tracks the request and
+ * {@link RecoveryCodesSheet} displays the new codes.
  *
  * @category constructors
  */

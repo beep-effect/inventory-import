@@ -1,5 +1,6 @@
 /**
- * A link can fill the code. Continue claims it for the displayed account, so the member can switch first.
+ * A link fills the input through {@link linkedCode}. The member can switch accounts before Continue calls
+ * {@link submitDevice} to start {@link deviceReview} for the displayed account.
  * @packageDocumentation
  */
 
@@ -29,7 +30,7 @@ export const linkedCode = Atom.map(location, ({ params }) =>
 
 const submitted = Atom.make(O.none<Redacted.Redacted<string>>())
 
-/** Every submission runs a new lookup, even when retrying the same code.
+/** Each code sent through {@link submitDevice} triggers a fresh {@link reviewDevice} lookup, even on retry.
  * @category constants
  */
 export const deviceReview = Atom.make((get) =>
@@ -39,7 +40,7 @@ export const deviceReview = Atom.make((get) =>
   })
 )
 
-/** The decision always uses the reviewed code.
+/** Bind the decision to {@link deviceReview} so {@link answerDevice} always receives the reviewed code.
  * @category constants
  */
 export const deviceGrant = makeGrant({
@@ -47,7 +48,7 @@ export const deviceGrant = makeGrant({
   send: ({ request, accept }) => answerDevice({ code: request.code, accept })
 })
 
-/** Clear a previous refusal or start a new lookup.
+/** Clear a previous refusal in {@link deviceGrant} or start a new lookup through {@link deviceReview}.
  * @category constants
  */
 export const submitDevice = Atom.fnSync((code: O.Option<Redacted.Redacted<string>>, get) => {

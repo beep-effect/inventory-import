@@ -10,7 +10,7 @@ import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
 import { OrganizationNameField } from "../SignIn/SignIn.form.ts"
 
-/** Read a nonblank, trimmed name using the same rule as sign-up.
+/** Read a nonblank, trimmed name using {@link OrganizationNameField}, the same rule as sign-up.
  * @category constructors
  */
 export const readName = readScalarForm(

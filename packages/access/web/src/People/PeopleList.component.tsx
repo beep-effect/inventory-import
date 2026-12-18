@@ -1,6 +1,7 @@
 /**
- * The People page below its header: the list as a table, a skeleton of it while it loads, or the sentence for a read
- * that failed with a way to ask again. The one thing a reader must not break: a table that cannot be drawn is said,
+ * The People page below its header: the list as a {@link HeldTable}, a {@link TableSkeleton} while it loads, or
+ * {@link ReadFailed} for a read that failed with a way to ask again.
+ * The one thing a reader must not break: a table that cannot be drawn is said,
  * never guessed at.
  *
  * @packageDocumentation
@@ -30,9 +31,9 @@ import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
 
 /**
- * The columns the skeleton draws while the list loads, in the places the table draws them: the name, the columns held
- * at the start (the email), the rest of the row's, then those held at the end (Remove). None when the table cannot be
- * read.
+ * The columns {@link TableSkeleton} draws while the list loads, in the places the table draws them: the name, the
+ * columns held by {@link ColumnPin} at the start (the email), the rest of the row's, then those held at the end
+ * (Remove). None when the table cannot be read.
  */
 const skeletonColumns = (binding: typeof peopleBinding) =>
   Result.all({ table: peopleTable, bound: binding }).pipe(
@@ -68,7 +69,8 @@ interface PeopleListProps {
   readonly admin: boolean
 }
 
-/** The people of the organization, drawn for an admin with Remove and for anyone else without it.
+/** The people of the organization, drawn for an admin with Remove ({@link adminPeopleBinding}) and for anyone else
+ * without it ({@link peopleBinding}).
  *
  * @category constructors
  */

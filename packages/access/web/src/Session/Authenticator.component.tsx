@@ -180,6 +180,10 @@ function SettingsStatus({ features }: SettingsStatusProps) {
 /**
  * The current account's authenticator and recovery settings, inline on the Security page.
  *
+ * **Details**
+ *
+ * {@link RecoveryCodes} handles replacement codes and {@link RecoveryHistory} shows recovery activity.
+ *
  * @category constructors
  */
 export function AuthenticatorSettings({ features }: AuthenticatorSettingsProps) {

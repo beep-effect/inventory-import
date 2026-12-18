@@ -25,7 +25,8 @@ const callbackProblem = Match.type<string>().pipe(
 )
 
 /**
- * Read only the callback's machine code. Provider descriptions can contain private details.
+ * Read only the callback's machine code to identify a {@link SocialSignInProblem}. Provider descriptions can
+ * contain private details.
  *
  * @category getters
  */

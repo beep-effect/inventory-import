@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * What was asked of Better Auth: signing in (or in as a test account, from the menu) or out, making an account or an
  * organization, or switching to one.
  *
+ * @see {@link AuthStep.Encoded} for the action names used to select refusal messages
  * @category models
  */
 export const AuthStep = LiteralKit([
@@ -37,6 +38,7 @@ export declare namespace AuthStep {
   /**
    * The action name used to choose a message when authentication fails.
    *
+   * @see {@link AuthStep} for the schema that recognizes authentication actions
    * @category models
    */
   export type Encoded =

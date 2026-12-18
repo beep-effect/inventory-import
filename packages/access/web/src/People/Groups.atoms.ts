@@ -1,5 +1,6 @@
 /**
- * Teams and defined roles on the People page. An admin creates them; every member can read the lists.
+ * Teams and defined roles on the People page. An admin creates them and every member can read both lists
+ * through {@link teams} and {@link definedRoles}.
  *
  * @packageDocumentation
  */
@@ -66,7 +67,7 @@ export const definedGrants = shown(
 export const teamName = Atom.make("")
 
 /**
- * Creates the named team and reads the list again.
+ * Creates the named team and reads {@link teams} again.
  *
  * @category programs
  */
@@ -111,7 +112,8 @@ export const deleteNamedTeam = optimisticWrite({
 })
 
 /**
- * Adds a member of this organization to a team.
+ * Adds an existing member of this organization to a team using the member ID required by
+ * {@link AddTeamMember}.
  *
  * @category programs
  */
@@ -146,7 +148,7 @@ export const removeMemberFromTeam = optimisticWrite({
 })
 
 /**
- * Defines a role from the base and the permissions still kept.
+ * Sends {@link DefineRole} with the base {@link Role} and the {@link PluginPermissions} the new role retains.
  *
  * @category programs
  */
@@ -165,7 +167,7 @@ export const defineNamedRole = optimisticWrite({
 })
 
 /**
- * Grants a defined role. The stored role is not changed.
+ * Sends {@link GrantDefinedRole} without changing the member's stored {@link Role}.
  *
  * @category programs
  */
@@ -194,7 +196,8 @@ export const revokeNamedRole = optimisticWrite({
   settled: O.some(accessKeys.roles)
 })
 
-/** Scope the draft and confirmation to the same team as the outgoing request.
+/** Keep the draft and confirmation from {@link TeamEditorState.update} scoped to the team that
+ * {@link renameNamedTeam} or {@link deleteNamedTeam} will change.
  * @category constructors
  */
 export const teamEditorOf = perKey((id: TeamId): Atom.Writable<TeamEditorState.State, TeamEditorState.Message> => {
@@ -214,19 +217,19 @@ export const teamEditorOf = perKey((id: TeamId): Atom.Writable<TeamEditorState.S
   )
 })
 
-/** Labels in the current reader's language.
+/** Labels from {@link peopleBook} in the current reader's language.
  * @category getters
  */
 export const peopleLabels = Atom.map(readerWording, (words) => words.say(peopleBook))
 
-/** Count and action sentences in the current reader's language.
+/** Count and action sentences from {@link peopleDetailBook} in the current reader's language.
  * @category getters
  */
 export const peopleDetails = Atom.map(readerWording, (words) => words.say(peopleDetailBook))
 
 const roleDraft = Atom.make<RoleEditorState.State>(RoleEditorState.initial)
 
-/** Run the define request only when the editor accepts the draft.
+/** Run {@link defineNamedRole} only when {@link RoleEditorState.update} accepts the draft.
  * @category getters
  */
 export const roleEditor: Atom.Writable<RoleEditorState.State, RoleEditorState.Message> = Atom.writable(

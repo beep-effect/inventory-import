@@ -1,6 +1,7 @@
 /**
- * Runs the sign-in card's machine: its state, the view it shows, the check of a second factor through the driver, and
- * the session read again once that check passed.
+ * Run the card's transitions with {@link SignInState.update}, switch views through {@link signInView} and
+ * check the second factor through {@link auth}. After verification, {@link accountChangeCompleted} refreshes
+ * the session.
  *
  * @packageDocumentation
  */
@@ -20,8 +21,8 @@ import { SignInView } from "./values/SignInView.value.ts"
 const held = Atom.make(SignInState.initial).pipe(Atom.keepAlive)
 
 /**
- * The sign-in card: read its state, write a message to it. Writing publishes the next state, then starts the work it
- * asks for.
+ * Read the sign-in card's state or write a message. Each write publishes the next state from
+ * {@link SignInState.update} before running each {@link SignInState.Intent} it returns.
  *
  * @category constants
  */
@@ -41,7 +42,8 @@ export const signInCard: Atom.Writable<SignInState.State, SignInState.Message> =
   }
 )
 
-/** Checks the second factor; the card hears Accepted or Refused, in the sign-in step's words. */
+/** Reports acceptance or refusal to {@link signInCard}, using {@link codeProblemOf} to classify second-factor
+ * failures. */
 const verifySecondFactor = Atom.fn((verify: SignInState.Intent.Verify) =>
   auth.verifySecondFactor({ proof: verify.proof, code: verify.code, trustBrowser: verify.trust }).pipe(
     Effect.matchEffect({

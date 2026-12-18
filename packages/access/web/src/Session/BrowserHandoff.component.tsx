@@ -1,5 +1,6 @@
 /**
- * The signed-in account can display a handoff code. The signed-out browser accepts it through a separate form.
+ * The signed-in account can display a handoff code with {@link BrowserHandoff}. The signed-out browser accepts it
+ * through {@link BrowserHandoffSignIn}.
  *
  * @packageDocumentation
  */
@@ -20,7 +21,7 @@ import { copyHandoff, readHandoff, redeemHandoff, startHandoff } from "./Browser
 import { settingsBook } from "./Settings.catalog.ts"
 
 /**
- * Issue and copy a single-use code from the Sessions section.
+ * Issue and copy a single-use code from the Sessions section. {@link startHandoff} issues the code and {@link copyHandoff} copies it for use in {@link BrowserHandoffSignIn}.
  *
  * @category constructors
  */
@@ -73,8 +74,8 @@ export function BrowserHandoff() {
 }
 
 /**
- * The receiving browser asks for an explicit sign-in before it redeems the entered code. It is the sign-in page's
- * handoff view, reached by "Use a handoff code", where it is the only action, so its button is the filled one.
+ * The receiving browser asks for an explicit sign-in before it redeems the entered code with {@link redeemHandoff}. It is the sign-in page's handoff view, reached by "Use a handoff code", where it is the only
+ * action, so its button is the filled one.
  *
  * @category constructors
  */

@@ -1,6 +1,6 @@
 /**
- * One emailed-code step: the typed address is never lost, a wait from the server counts down before another send,
- * and a late answer leaves the step where the person took it.
+ * One emailed-code step under {@link CodeStepState.update}: the typed address is never lost, a wait from the
+ * server counts down before another send, and a late answer leaves the step where the person took it.
  *
  * @packageDocumentation
  */

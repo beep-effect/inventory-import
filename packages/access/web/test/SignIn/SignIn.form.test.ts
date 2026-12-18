@@ -1,7 +1,8 @@
 /**
- * The sign-in page's two forms on Node: their blanks, their parity with the browser's own check of each box (the rule
- * the page ran before, `required`, `type="email"` and a new password's `minLength`, which the forms' codecs replace),
- * and Better Auth's refusals through a stand-in client, including the box marked and focused for a sign-up refusal.
+ * The sign-in page's two forms ({@link signInForm} and {@link signUpForm}) on Node: their blanks, their parity
+ * with the browser's own check of each box (the rule the page ran before, `required`, `type="email"` and a new
+ * password's `minLength`, which the forms' codecs replace), and Better Auth's refusals through a stand-in
+ * {@link BetterAuthClient}, including the box marked and focused for a sign-up refusal.
  *
  * @packageDocumentation
  */
@@ -63,7 +64,6 @@ import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-/** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
@@ -136,6 +136,7 @@ vi.mock("@beep/better-auth/Client", () => ({
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
+/** Builds {@link Problems} for individual fields without a form-wide error. */
 const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 /** A sign-in form's boxes, each good unless given. */
@@ -384,7 +385,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
   })
 })
 
-/** What the stand-in for Better Auth's client was asked, in order. */
+/** What the stand-in for {@link BetterAuthClient} was asked, in order. */
 const Asked = S.Union([
   S.Struct({ call: S.tag("SignIn"), sent: Credentials }),
   S.Struct({ call: S.tag("SignUp"), sent: NewAccount }),

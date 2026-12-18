@@ -24,7 +24,8 @@ const idlePrompt = Atom.make(Effect.void)
 const promptOf = perKey((clientId: string) => Atom.make(withPageContext(promptOneTap(clientId))))
 
 /**
- * Show Google One Tap when the site published a Google client id. With none, nothing is asked.
+ * Show Google One Tap through {@link promptOneTap} when the site published a Google client id. With none,
+ * nothing is asked.
  *
  * @category constructors
  */
@@ -32,14 +33,15 @@ export const googleOneTapPrompt = (clientId: O.Option<string>) =>
   O.match(clientId, { onNone: () => idlePrompt, onSome: (id) => promptOf(id) })
 
 /**
- * Send the person to the provider. The server links only an existing verified account.
+ * Send the person to the provider through {@link signInSocial}. The server links only an existing verified account.
  *
  * @category programs
  */
 export const signInWithSocial = Atom.fn((provider: SocialProvider) => withPageContext(signInSocial(provider)))
 
 /**
- * The provider error on the address, after a callback returns to this page.
+ * The provider error {@link socialReturnProblem} reads from the parameters of {@link location}, after a callback
+ * returns to this page.
  *
  * @category constants
  */

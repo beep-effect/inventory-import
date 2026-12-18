@@ -1,5 +1,5 @@
 /**
- * Display the provider challenge on sites with a configured public widget.
+ * Display the provider challenge on sites with a public widget configured in {@link SignInFeatures}.
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import { signInLabels } from "./SignInWords.atoms.ts"
 type TurnstileChallengeProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
- * One verification frame serves every sign-in form on this page.
+ * One verification frame serves every sign-in form on this page. The frame appears only when {@link SignInFeatures} includes a widget site key.
  *
  * @category constructors
  */

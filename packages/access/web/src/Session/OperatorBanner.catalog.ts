@@ -38,7 +38,7 @@ export declare namespace OperatorBannerCopy {
     | { readonly _tag: "Failed" }
 }
 
-/** The words for returning to the operator's own session. @category constants */
+/** The words keyed by {@link OperatorBannerCopy} for returning to the operator's own session. @category constants */
 export const operatorBannerBook = {
   cases: OperatorBannerCopy,
   en: {

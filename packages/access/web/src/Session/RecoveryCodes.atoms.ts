@@ -11,6 +11,11 @@ import * as RecoveryCodesState from "./RecoveryCodes.state.ts"
 /**
  * A new replacement flow for each visit to the settings.
  *
+ * **Details**
+ *
+ * {@link authenticatorFlow} holds the visit's {@link RecoveryCodesState.State} and delegates replacement
+ * requests to {@link runReplacement}.
+ *
  * @category constants
  */
 export const RecoveryCodesScope = authenticatorFlow<

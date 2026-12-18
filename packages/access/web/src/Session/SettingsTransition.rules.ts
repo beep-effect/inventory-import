@@ -1,5 +1,5 @@
 /**
- * The result and calling conventions shared by the security forms.
+ * The result ({@link Transition}) and calling conventions ({@link SettingsUpdate}) shared by the security forms.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,7 @@ export interface Transition<State, Intent> {
 }
 
 /**
- * Apply a message to a security form.
+ * Apply a message to a security form. {@link settingsUpdate} supports both calling conventions.
  *
  * @category models
  */

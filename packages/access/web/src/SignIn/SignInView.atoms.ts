@@ -1,7 +1,7 @@
 /**
- * Which signed-out view and which form the sign-in card shows. On the signed-out page they are read from the address
- * and opened by going to theirs; in the dialog that adds an account to a signed-in page they are held in memory, so the
- * page behind keeps its address.
+ * Which signed-out view ({@link SignInView}) and which form ({@link ShownForm}) the sign-in card shows. On the
+ * signed-out page they are read from the address and opened by going to theirs; in the dialog that adds an account
+ * to a signed-in page they are held in memory, so the page behind keeps its address.
  *
  * **Details**
  *
@@ -34,8 +34,8 @@ const heldView = Atom.make<SignInView>(SignInView.Enum.Password)
 const heldForm = Atom.make<ShownForm>(ShownForm.Enum.SignIn)
 
 /**
- * The view shown: the address's on the signed-out page, else the one opened in the dialog. Setting it goes to the
- * view's address, carrying where the person was going.
+ * The view shown: the result of {@link viewOfPath} on the signed-out page, else the one opened in the dialog.
+ * Setting it goes to the address built by {@link addressOfView}, carrying where the person was going.
  *
  * @category constants
  */
@@ -49,7 +49,7 @@ export const signInView: Atom.Writable<SignInView, SignInView> = Atom.writable(
 )
 
 /**
- * The form shown, signing in or making an account, read and set as the view is.
+ * The form shown, signing in or making an account, read and set as {@link signInView} is.
  *
  * @category constants
  */

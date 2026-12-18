@@ -18,7 +18,8 @@ type GrantDecisionProps = {
   readonly onChoose: (accept: boolean) => void
 }
 
-/** Only offer the grant after the public client has been read.
+/** Only offer the grant after the public client has been read. The choices appear in the Review and Refused cases
+ * of {@link GrantState.State}.
  * @category constructors
  */
 export function GrantDecision({ client, state, device, onChoose }: GrantDecisionProps) {

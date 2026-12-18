@@ -17,7 +17,8 @@ import { withFreshSignIn } from "./FreshSignIn.atoms.ts"
 import { accountChangeCompleted } from "./Session.atoms.ts"
 
 /**
- * The passkey list and actions for the member whose Security settings are open.
+ * List and manage passkeys through {@link memberPasskeys} for the member whose Security settings are open.
+ * Adding a passkey uses {@link withFreshSignIn} if the server requires another sign-in.
  *
  * @category constants
  */
@@ -38,7 +39,8 @@ export const passkeySettingsOf = perKey((_member: string) => {
 })
 
 /**
- * Ask the browser to verify a passkey and refresh Inventory's signed-in member.
+ * Verify a passkey through {@link memberPasskeys}. A completed sign-in refreshes the member through
+ * {@link accountChangeCompleted}. A second-factor request goes to {@link signInCard} instead.
  *
  * @category constants
  */

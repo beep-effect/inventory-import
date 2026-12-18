@@ -1,5 +1,6 @@
 /**
- * Wrong, expired and recovery codes remain distinct through classification and catalogue rendering.
+ * Wrong, expired and recovery codes remain distinct through classification by {@link codeProblemOf} and
+ * rendering by {@link codeStepProblemBook}.
  *
  * @packageDocumentation
  */

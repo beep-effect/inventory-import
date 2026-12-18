@@ -21,7 +21,8 @@ type AuthenticatorQrProps = { readonly uri: Redacted.Redacted<string> }
 const copy = Copy.cases
 
 /**
- * Render the code locally and offer the same setup as text for manual entry.
+ * Render the code locally with {@link authenticatorQr} and offer the same setup as text through {@link setupKey}
+ * for manual entry.
  *
  * @category constructors
  */

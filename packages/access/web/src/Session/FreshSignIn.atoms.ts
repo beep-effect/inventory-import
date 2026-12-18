@@ -1,5 +1,6 @@
 /**
- * Runs proofs through the auth driver and retries the waiting action once the same account is fresh.
+ * {@link freshSignIn} runs proofs through the auth driver and {@link withFreshSignIn} retries the waiting action
+ * once the same account is fresh.
  *
  * @packageDocumentation
  */
@@ -251,7 +252,8 @@ const check = Atom.fn(
 ).pipe(Atom.keepAlive)
 
 /**
- * Read the prompt state or send it a message. The next state is installed before the proof starts.
+ * Read the prompt's {@link FreshSignInState.State} or send it a {@link FreshSignInState.Message}. The next state
+ * from {@link FreshSignInState.update} is installed before the proof starts.
  * @category constants
  */
 export const freshSignIn: Atom.Writable<FreshSignInState.State, FreshSignInState.Message> = Atom.writable(
@@ -286,8 +288,8 @@ const hasPasskey = ({ account, offered }: { readonly account: UserId; readonly o
     : Effect.succeed(false)
 
 /**
- * Open the prompt on a freshness refusal and retry once. A concurrent action retains its own refusal while this
- * prompt belongs to the first action. Closing it returns that action's original refusal.
+ * Open the {@link freshSignIn} prompt on {@link FreshSignInNeeded} and retry once. A concurrent action retains its
+ * own refusal while this prompt belongs to the first action. Closing it returns that action's original refusal.
  *
  * @category combinators
  */

@@ -18,7 +18,8 @@ import { OperatorBannerCopy, operatorBannerBook } from "./OperatorBanner.catalog
 
 const copy = OperatorBannerCopy.cases
 
-/** Name the account the operator is using and let them return to their own. @category constructors */
+/** Name the account from {@link actingAs} and let the operator return to their own through
+ * {@link stopActingAs}. @category constructors */
 export function OperatorBanner() {
   const account = useAtomValue(actingAs)
   const [result, stop] = useAtom(stopActingAs)

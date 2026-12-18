@@ -20,7 +20,8 @@ import { accountChangeCompleted, refreshSession } from "./Session.atoms.ts"
 import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 /**
- * Bind the first request and any fresh retry to the account displayed in Settings.
+ * Bind the first request through {@link withFreshAccount} and any retry through {@link withFreshSignIn} to the
+ * account displayed in Settings.
  *
  * @category combinators
  */
@@ -35,7 +36,8 @@ export const withDisplayedAccount =
     )
 
 /**
- * Accounts that Better Auth recognizes in this browser's signed cookies.
+ * Accounts that Better Auth recognizes in this browser's signed cookies. {@link changeBrowserAccount} refreshes
+ * this list after removing an account.
  *
  * @category constants
  */
@@ -51,7 +53,7 @@ export const rememberAccount = Atom.fn((current: UserId) =>
 )
 
 /**
- * Apply a selection to the account menu the member actually saw and refresh the signed-in identity.
+ * Apply a selection to the account menu the member actually saw. Selecting an account triggers {@link accountChangeCompleted} and removing one refreshes {@link browserAccounts}.
  *
  * @category constants
  */
@@ -77,13 +79,15 @@ export const changeBrowserAccount = Atom.fn(
 
 /**
  * Accounts still signed in on this browser after the active one's session ended. Empty while an account is active.
+ * {@link continueAsAccount} opens one of the remaining accounts.
  *
  * @category constants
  */
 export const remainingAccounts = Atom.make(sessionBrowser.remaining)
 
 /**
- * Open the account someone chose on the signed-out page, then ask who is signed in again.
+ * Open the account someone chose from {@link remainingAccounts} on the signed-out page, then ask who is signed in
+ * again through {@link refreshSession}.
  *
  * @category constants
  */

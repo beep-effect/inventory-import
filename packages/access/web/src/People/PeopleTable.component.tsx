@@ -1,10 +1,10 @@
 /**
- * The cells of the People table that draw more than a word: the name with "(you)", the email or "Not set", the role as
- * a choice for an admin, and Remove with its question, held with its reason for the organization's only admin. Each
- * `…Cell` draws from what it is given, with no hook; the cell the table draws (`PeopleTableName`, `PeopleTableRole`,
- * `PeopleTableJoined`, `PeopleTableRemove`) reads what its row's member needs from `PeopleCells.atoms.ts` and draws it.
- * The role select and Remove are controls in their cells, never the table's cell editor: Tab reaches them, and the
- * table stays a plain table.
+ * The cells of the People table that draw more than a word: the name with "(you)", the email or "Not set", the
+ * role as a choice for an admin, and Remove with its question, held with its reason for the organization's only
+ * admin. Each `…Cell` draws from what it is given, with no hook; the cell the table draws
+ * ({@link PeopleTableName}, {@link PeopleTableRole}, {@link PeopleTableJoined}, {@link PeopleTableRemove}) reads
+ * what its row's member needs from `PeopleCells.atoms.ts` and draws it. The role select and Remove are controls
+ * in their cells, never the table's cell editor: Tab reaches them, and the table stays a plain table.
  *
  * @packageDocumentation
  */
@@ -50,7 +50,7 @@ import type { PersonRow } from "./values/PersonRow.value.ts"
 const detailCase = peopleDetailBook.cases.cases
 
 /**
- * What the name cell takes: the name, and whether they are the one signed in.
+ * What {@link PeopleTableNameCell} takes: the name, and whether they are the one signed in.
  *
  * @category models
  */
@@ -72,13 +72,17 @@ export function PeopleTableNameCell({ name, you }: PeopleTableNameCellProps) {
 }
 
 /**
- * What the table gives the name cell: the name, and the row's member.
+ * What the table gives {@link PeopleTableName}: the name, and the row's member.
  *
  * @category models
  */
 export type PeopleTableNameProps = CellReadingProps<DisplayName, { readonly memberId: MemberId }>
 
 /** The name column's cell: the name, with "(you)" on the signed-in person's own row.
+ *
+ * **Details**
+ *
+ * {@link youOf} tells {@link PeopleTableNameCell} whether to mark this row.
  *
  * @category constructors
  */
@@ -87,13 +91,13 @@ export function PeopleTableName({ value, fields }: PeopleTableNameProps) {
 }
 
 /**
- * What the email cell takes: its row.
+ * What the email cell takes: the {@link PersonRow} for that person.
  *
  * @category models
  */
 export type PeopleTableEmailCellProps = PersonRow
 
-/** A person's email, or "Not set".
+/** A person's email, or "Not set" from {@link NotSet}.
  *
  * @category constructors
  */
@@ -110,7 +114,7 @@ export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
 }
 
 /**
- * What the table gives the Joined cell: the instant, and the reader's formatters.
+ * What the table gives the Joined cell through {@link CellReadingProps}: the instant, and the reader's formatters.
  *
  * @category models
  */
@@ -125,7 +129,7 @@ export function PeopleTableJoined({ value, formatters }: PeopleTableJoinedProps)
 }
 
 /**
- * What the role cell takes: its row, whether an admin is looking, and what to do with a role chosen.
+ * What {@link PeopleTableRoleCell} takes: its row, whether an admin is looking, and what to do with a role chosen.
  *
  * @category models
  */
@@ -175,13 +179,17 @@ export function PeopleTableRoleCell({ say, detail, person, saving, admin, onRole
 }
 
 /**
- * What the table gives the role cell: the role, and the row's member.
+ * What the table gives {@link PeopleTableRole}: the role, and the row's member.
  *
  * @category models
  */
 export type PeopleTableRoleProps = CellReadingProps<Role, { readonly memberId: MemberId }>
 
 /** The role column's cell: a choice for an admin, of anyone with an email; the role's word for everyone else.
+ *
+ * **Details**
+ *
+ * {@link roleCellOf} supplies the props for {@link PeopleTableRoleCell} when the member can be read.
  *
  * @category constructors
  */
@@ -194,8 +202,8 @@ export function PeopleTableRole({ value, fields }: PeopleTableRoleProps) {
 }
 
 /**
- * What the Remove cell takes: the person, the member signed in, whether they are the only admin, and what to do once
- * the removal is confirmed.
+ * What {@link PeopleTableRemoveCell} takes: the person, the member signed in, whether they are the only admin,
+ * and what to do once the removal is confirmed.
  *
  * @category models
  */
@@ -269,7 +277,8 @@ export function PeopleTableRemoveCell({ say, detail, person, actor, onlyAdmin, o
  */
 export type PeopleTableRemoveProps = { readonly memberId: MemberId }
 
-/** The Remove column's cell. Its registry supplies a confirmation only when the selected writer can address the row.
+/** The Remove column's cell. In the page registry, {@link removeCellOf} supplies a confirmation only when the
+ * selected writer can address the row.
  *
  * @category constructors
  */

@@ -98,7 +98,7 @@ const wrongPassword = BetterAuthRefused.make({
   code: O.some("INVALID_EMAIL_OR_PASSWORD"),
   sentence: O.some("Invalid email or password")
 })
-/** What the app says of `refused`, which came with no answer: never Better Auth's "Refused". */
+/** What the app says of {@link refused}, which came with no answer: never Better Auth's "Refused". */
 const unreached = "The server could not be reached. Check the connection and try again."
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
@@ -193,7 +193,7 @@ const inNoOrganization = NoOrganization.make({ email, organizations: [], feature
 
 const settled = AtomRegistry.getResult(session, { suspendOnWaiting: true })
 
-/** The session asked on a fresh page, with an optional cross-tab listener. */
+/** The session on a fresh page, optionally listening for changes through {@link askedWhenChangedElsewhere}. */
 const askedOnce = Effect.fnUntraced(function* (input: {
   readonly answer: SessionState
   readonly heard: boolean

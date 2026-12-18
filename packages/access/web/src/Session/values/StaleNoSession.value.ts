@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The page's session ended or lost its organization.
  *
+ * @see {@link StaleNoSession.Encoded} for the session end flag and the previous member, if known
  * @category models
  */
 export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace StaleNoSession {
   /**
    * A stale page with no session, as encoded.
    *
+   * @see {@link StaleNoSession} for the schema that decodes a page without an active session
    * @category models
    */
   export interface Encoded {

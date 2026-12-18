@@ -45,7 +45,7 @@ export type Intent = Data.TaggedEnum<{
   readonly Delete: {}
 }>
 
-/** A validated request for the team that owns this dialog.
+/** A validated request for the team that owns this dialog. A rename requires a valid {@link DisplayName}.
  * @category models
  */
 export const Intent = Data.taggedEnum<Intent>()
@@ -55,7 +55,7 @@ export const Intent = Data.taggedEnum<Intent>()
  */
 export const initial: State = State.Closed()
 
-/** Only the explicit answer to a pending question can delete a team.
+/** Only an explicit delete answer in the `Confirming` case of {@link State} produces a delete {@link Intent}.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) => {

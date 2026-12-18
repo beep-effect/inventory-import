@@ -20,7 +20,7 @@ import { UsernameSettings } from "./Username.component.tsx"
 type ProfileSettingsProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
- * Show the current email and offer username, email verification and email change in place.
+ * Show the current email and offer username, email verification and email change in place. {@link UsernameSettings} handles the username, {@link ProfileVerifyAddress} verifies the current address and {@link ChangeEmailSettings} replaces it.
  *
  * @category constructors
  */

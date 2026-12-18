@@ -46,8 +46,8 @@ export const youOf = perKey((memberId: string) =>
 )
 
 /**
- * What a member's role cell takes: the person, whether their role is being saved, whether an admin is looking, and
- * what to do with a role chosen.
+ * What a member's role cell takes: the person, whether their role is being saved, whether an admin can edit with
+ * the current {@link peopleWritePath}, and how to apply the chosen role with {@link changeRole}.
  *
  * @category getters
  */
@@ -81,8 +81,9 @@ export const roleCellOf = perKey((memberId: string) =>
 )
 
 /**
- * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list as
- * shown (their Remove is then held), and what to do once the removal is confirmed.
+ * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list
+ * as shown ({@link isOnlyAdmin}, which holds their Remove button), and how to call {@link remove} after
+ * confirmation.
  *
  * @category getters
  */

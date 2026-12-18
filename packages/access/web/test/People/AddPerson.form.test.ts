@@ -1,8 +1,8 @@
 /**
- * The Add person form on Node: its blanks, what it says of each box, its parity with the contract's own reading of
- * the two boxes (the rule the screen ran before it sent, `S.decodeEffect(AddPerson)`, which the form's codec replaces),
- * each failure of adding a person put where the person can repair it, and a Save through the write with a stand-in
- * for the people endpoint.
+ * The Add person form ({@link addPersonForm}) on Node: its blanks, what it says of each box, its parity with the
+ * {@link AddPerson} contract's own reading of the two boxes (the rule the screen ran before it sent,
+ * `S.decodeEffect(AddPerson)`, which the form's codec replaces), each failure of adding a person put where the
+ * person can repair it, and a Save through the write with a stand-in for the people endpoint.
  *
  * @packageDocumentation
  */
@@ -283,10 +283,10 @@ describe("each failure of adding a person, where it can be repaired", () => {
   })
 })
 
-/** The reference a dying handler's answer carries. */
+/** The reference a dying handler's answer carries in {@link referenceHeader}. */
 const served = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
 
-/** What the app says of a failure on our side. */
+/** What {@link sayError} says of a failure on our side. */
 const ourSideSentence = "It may not have gone through. Reload the page to see what is stored before trying again."
 
 /** A person as the endpoint answers an add. */
@@ -312,16 +312,20 @@ const addedSam = Activity.json.make({
   createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
 })
 
-/** The `AddPerson` a request carries, read from its JSON body. */
+/** The {@link AddPerson} a request carries, read from its JSON body. */
 const payloadOf = (request: HttpClientRequest.HttpClientRequest): O.Option<AddPerson> =>
   request.body instanceof HttpBody.Uint8Array
     ? S.decodeOption(S.fromJsonString(AddPerson))(new TextDecoder().decode(request.body.body))
     : O.none()
 
 /**
- * The form as the dialog holds it, in a registry whose people endpoint answers `outcome` over HTTP and keeps what it
- * was sent: the browser's typed client over a stand-in for the network, the form mounted with its two boxes on screen
- * and the submit atom mounted, as the screen mounts it.
+ * The form as the dialog holds it, in a registry whose people endpoint answers `outcome` over HTTP and keeps
+ * what it was sent: the browser's typed client over a stand-in for the network, the form mounted with its two
+ * boxes on screen and the submit atom mounted, as the screen mounts it.
+ *
+ * **Details**
+ *
+ * {@link AddPersonOutcome} encodes the reply for the stored write path configured by {@link answeringAs}.
  */
 const opened = (outcome: Result.Result<Person, AddPersonProblem>) =>
   outcome.pipe(
@@ -349,7 +353,7 @@ interface Opened {
   readonly readsRefreshed: Deferred.Deferred<void>
 }
 
-/** The form as `opened` holds it, with a held write and lists that change on refresh. */
+/** The form as {@link opened} holds it, with a held write and lists that change on refresh. */
 const answeringAs = (writer: PeopleWritePath) =>
   Effect.fn("AddPersonTest.answering")(function* (
     answer: Effect.Effect<Response>

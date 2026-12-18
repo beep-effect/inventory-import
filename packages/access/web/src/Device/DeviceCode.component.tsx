@@ -45,7 +45,7 @@ interface DeviceCodeProps {
   readonly busy: boolean
   readonly failed: boolean
 }
-/** Keep the entered code available after a refused lookup.
+/** Keep the entered code available for retry when the lookup started by {@link submitDevice} is refused.
  * @category constructors
  */
 export function DeviceCode({ busy, failed }: DeviceCodeProps) {

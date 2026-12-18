@@ -1,7 +1,8 @@
 /**
- * Where the sign-in card's second factor stands: the password form, the second factor asked after a correct password,
- * and its check. The one thing a reader must not break: a second factor is a step inside the card, never a signed-in
- * page; the session is read again only once the server accepted the proof.
+ * Where the sign-in card's second factor stands ({@link State}): the password form, the second factor asked after
+ * a correct password, and its check. The one thing a reader must not break: a second factor is a step inside the
+ * card, never a signed-in page; {@link update} requests a session refresh only once the server has accepted the
+ * proof.
  *
  * **Details**
  *
@@ -73,7 +74,8 @@ export declare namespace State {
    */
   export type Proving = Extract<State, { readonly _tag: "Proving" }>
   /**
-   * The proving case names the ways the account has, the proof chosen, trust and the last refusal.
+   * The proving case names the available methods ({@link SecondFactorMethod}), the chosen {@link SecondFactorProof},
+   * trust and the last refusal ({@link CodeStepProblem}).
    *
    * @category models
    */
@@ -98,7 +100,8 @@ export declare namespace State {
    */
   export type Checking = Extract<State, { readonly _tag: "Checking" }>
   /**
-   * The checking case keeps the ways, the proof and trust.
+   * The checking case keeps the available methods ({@link SecondFactorMethod}), the chosen {@link SecondFactorProof}
+   * and trust.
    *
    * @category models
    */
@@ -127,7 +130,11 @@ export declare namespace State {
 /**
  * What the server or the person says to the sign-in card
  *
- * @see {@link Message.Encoded} for the events that move between sign-in methods
+ * **Details**
+ *
+ * {@link update} handles the choice of proof, submission, refusal, acceptance and restart.
+ *
+ * @see {@link Message.Encoded} for the encoded events that move the sign-in card between steps
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -148,7 +155,7 @@ export declare namespace Message {
    */
   export type SecondFactorAsked = Extract<Message, { readonly _tag: "SecondFactorAsked" }>
   /**
-   * The ways the account has.
+   * The ways the account has, each a {@link SecondFactorMethod}.
    *
    * @category models
    */
@@ -170,7 +177,7 @@ export declare namespace Message {
    */
   export type ProofChosen = Extract<Message, { readonly _tag: "ProofChosen" }>
   /**
-   * The proof chosen.
+   * The proof chosen, a {@link SecondFactorProof}.
    *
    * @category models
    */
@@ -236,7 +243,7 @@ export declare namespace Message {
    */
   export type Refused = Extract<Message, { readonly _tag: "Refused" }>
   /**
-   * The refusal's sentence.
+   * The {@link CodeStepProblem} that determines the refusal's sentence.
    *
    * @category models
    */
@@ -296,7 +303,7 @@ export declare namespace Message {
   /**
    * Every encoded message to the sign-in card.
    *
-   * @see {@link Message} for the schema that checks the events that move between sign-in methods
+   * @see {@link Message} for the schema that checks events sent to the sign-in card
    * @category models
    */
   export type Encoded =
@@ -372,7 +379,7 @@ export declare namespace Intent {
    */
   export type Verify = Extract<Intent, { readonly _tag: "Verify" }>
   /**
-   * The proof, the code and trust.
+   * The chosen {@link SecondFactorProof}, the code and whether to trust this browser.
    *
    * @category models
    */
@@ -452,7 +459,8 @@ const provingOf = (state: State): O.Option<State.Proving> =>
   })
 
 /**
- * True when the account can use a recovery code: recovery codes come with an authenticator.
+ * True when the account can use a recovery code: recovery codes come with an authenticator, identified by the
+ * `totp` case of {@link SecondFactorMethod}.
  *
  * @category predicates
  */
@@ -460,7 +468,8 @@ export const offersRecovery = (state: State.Proving | State.Checking): boolean =
   A.contains(state.methods, SecondFactorMethod.Enum.totp)
 
 /**
- * The next state of the sign-in card and the work it asks for. A message the state has no use for leaves it as it is.
+ * The next state of the sign-in card and the work it asks for as {@link Intent} values. A message the state has no
+ * use for leaves it as it is.
  *
  * @category combinators
  */

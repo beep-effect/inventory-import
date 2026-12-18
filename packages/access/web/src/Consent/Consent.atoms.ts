@@ -20,7 +20,8 @@ import { grantLabels, makeGrant } from "./Grant.atoms.ts"
  */
 export const consentTitle = Atom.map(grantLabels, (say) => say("ConsentTitle"))
 
-/** An address without a client cannot be approved.
+/** Without a client ID in {@link location} there is nothing for {@link consentGrant} to approve. Otherwise
+ * {@link publicClientName} identifies the application.
  * @category constants
  */
 export const consentReview = Atom.make((get) => {
@@ -31,7 +32,7 @@ export const consentReview = Atom.make((get) => {
   return publicClientName(id.value).pipe(Effect.map((name) => O.some({ client: { id: id.value, name }, query })))
 })
 
-/** Only follow the redirect returned for the reviewed query.
+/** Follow only the redirect {@link answerConsent} returns for the query captured by {@link consentReview}.
  * @category constants
  */
 export const consentGrant = makeGrant({

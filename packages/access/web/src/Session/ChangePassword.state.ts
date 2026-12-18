@@ -103,7 +103,7 @@ export declare namespace Intent {
  */
 export const initial: State = State.cases.Ready.make({})
 
-/** Step the form and send at most one password change.
+/** Apply a form {@link Message} and emit at most one password change {@link Intent}.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) =>

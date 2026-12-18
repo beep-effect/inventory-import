@@ -62,7 +62,7 @@ function AddressProof({ email, nextStarted }: ChangeEmailSettingsProps & { reado
 }
 
 /**
- * Confirm the current email and then confirm the replacement.
+ * Confirm the current email and then confirm the replacement. Each {@link CodeStep} uses a different {@link CodePurpose}, first `CurrentAddress` and then `NewAddress`.
  *
  * @category constructors
  */

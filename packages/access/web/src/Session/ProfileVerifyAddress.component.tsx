@@ -25,7 +25,7 @@ const purpose = CodePurpose.Enum.VerifyAddress
 type ProfileVerifyAddressProps = { readonly email: Redacted.Redacted<string> }
 
 /**
- * Send the verification code to the address shown in Profile.
+ * Use {@link CodeStep} to send the verification code to the address shown in Profile.
  *
  * @category constructors
  */

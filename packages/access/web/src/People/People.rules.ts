@@ -24,7 +24,8 @@ export const roleChoice = (role: Role) =>
     viewer: () => "ViewerChoice" as const
   })
 
-/** The failure of a read that is not being asked again: what the page says instead of the list.
+/** The failure of a read that is not being asked again: what the page says instead of the list, extracted from the
+ * cause by {@link failureOf}.
  *
  * @category getters
  */

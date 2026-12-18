@@ -24,7 +24,7 @@ interface SingleSignOnProps {
   readonly busy: boolean
 }
 
-/** Register an OIDC connection or continue proof of a connection already saved.
+/** Register an OIDC connection or use {@link DomainProof} to continue proof of a connection already saved.
  * @category constructors
  */
 export function SingleSignOn({ organizationId, busy }: SingleSignOnProps) {

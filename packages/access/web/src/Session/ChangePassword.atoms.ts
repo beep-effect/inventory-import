@@ -1,5 +1,6 @@
 /**
- * Run the password-change machine for the current account through the auth driver.
+ * Run the password-change machine ({@link ChangePasswordState.update}) for the current account through
+ * {@link accountSettings}.
  *
  * @packageDocumentation
  */
@@ -42,7 +43,8 @@ const problemOf = (error: unknown): ChangePasswordProblem => {
   return problems.TryAgain.make({})
 }
 
-/** The password change's state and strength hint, scoped to the signed-in account.
+/** The password change's state ({@link ChangePasswordState.State}) and strength hint ({@link PasswordStrength}),
+ * scoped to the signed-in account.
  * @category constants
  */
 export const changePasswordOf = perKey((account: Email) => {

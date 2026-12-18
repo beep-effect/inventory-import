@@ -13,7 +13,7 @@ import { auth } from "../Access/Auth.browser.ts"
 import { sessionView } from "./Session.atoms.ts"
 
 /**
- * The username on the current account, refreshed when the signed-in identity changes.
+ * The username read from {@link auth} for the current account, refreshed when {@link sessionView} changes.
  *
  * @category constants
  */
@@ -23,7 +23,8 @@ export const accountUsername = Atom.make((get) => {
 })
 
 /**
- * Save the entered username and read the authoritative value from the account.
+ * Save the entered username through {@link auth} and refresh {@link accountUsername} to read the authoritative
+ * value.
  *
  * @category constants
  */

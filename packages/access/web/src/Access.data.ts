@@ -25,7 +25,7 @@ export const accessKeys = {
 } as const
 
 /**
- * The short label for each membership role, shared by People and the test account choices.
+ * The short label for each membership {@link Role}, shared by People and the test account choices.
  *
  * @category constants
  */

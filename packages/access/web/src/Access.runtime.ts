@@ -1,7 +1,7 @@
 /**
- * The access screens' way to the API: the client for the identity, people and activity groups, as a tag the app's
- * runtime provides, and the read and write atoms made against it. A screen here can reach these three groups and
- * nothing else.
+ * The app's runtime provides {@link AccessClient} for exactly three groups: {@link IdentityApi},
+ * {@link PeopleApi} and {@link ActivityApi}. Access screens read and write through the atoms on
+ * {@link accessApi}.
  *
  * @packageDocumentation
  */
@@ -20,15 +20,15 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
- * on its assembled `Api` (a cross-site refusal, a problem document).
+ * Errors shared by every API group include cross-site refusals from {@link SameOrigin}, invalid requests from
+ * {@link RequestValidation}, problem documents and {@link StorageUnavailable}.
  */
 type AnyEndpointError =
   | StorageUnavailable
   | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
 /**
- * The typed client for the access context's three groups.
+ * The typed client for {@link IdentityApi}, {@link PeopleApi} and {@link ActivityApi}.
  *
  * @category models
  */
@@ -38,7 +38,7 @@ export type AccessApiClient = HttpApiClient.Client<
 >
 
 /**
- * What the access client is: the typed client for the identity, people and activity groups.
+ * The {@link AccessApiClient} provided under the {@link AccessClient} service tag.
  *
  * @category services
  */
@@ -52,7 +52,8 @@ export interface AccessClientShape extends AccessApiClient {}
 export class AccessClient extends Context.Service<AccessClient, AccessClientShape>()($I.id("AccessClient")) {}
 
 /**
- * Reads, writes and the write retries against the access groups, as atoms on the app's one runtime.
+ * The read, write and retry atoms {@link makeApiAtoms} builds for {@link AccessClient} on the app's one
+ * runtime.
  *
  * @category constants
  */

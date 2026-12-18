@@ -13,6 +13,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A provider the sign-in page can offer
  *
+ * @see {@link SocialProvider.Encoded} for the provider IDs accepted by the sign-in page
  * @category models
  */
 // literal-case: Better Auth's provider ids, sent to its social sign-in as written
@@ -26,6 +27,7 @@ export declare namespace SocialProvider {
   /**
    * The provider id on the wire.
    *
+   * @see {@link SocialProvider} for the schema that recognizes Google and Microsoft provider IDs
    * @category models
    */
   export type Encoded = "google" | "microsoft"

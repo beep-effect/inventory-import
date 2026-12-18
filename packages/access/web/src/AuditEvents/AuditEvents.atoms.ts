@@ -18,8 +18,8 @@ import { accessApi } from "../Access.runtime.ts"
 import { auditEventColumns } from "./AuditEvents.data.ts"
 
 /**
- * The audit trail of the signed-in member's organization, newest first, fetched once and shared. Anything that writes
- * an audit line says `accessKeys.activity` changed, and it is asked again.
+ * The audit trail of the signed-in member's organization, newest first, fetched once and shared. Anything that
+ * writes an audit line says the activity key in {@link accessKeys} changed, and it is asked again.
  *
  * @category programs
  */
@@ -30,7 +30,7 @@ export const auditEvents = accessApi.query((api) => api.activity.recent(), {
 
 const auditEventAnswer = answerOf(auditEvents)
 /**
- * The audit trail's rows as the list follows them: empty until the trail has been read.
+ * The audit trail's rows as the list follows them: empty until {@link auditEvents} has loaded.
  *
  * @category getters
  */
@@ -38,7 +38,7 @@ export const auditEventRows = Atom.map(auditEventAnswer, (answer) =>
   O.match(answer, { onNone: A.empty<AuditTrail[number]>, onSome: identity })
 )
 /**
- * The audit trail's columns as the list follows them.
+ * The audit trail's columns from {@link auditEventColumns} as the list follows them.
  *
  * @category constants
  */

@@ -16,7 +16,7 @@ import { accountChangeCompleted } from "./Session.atoms.ts"
 import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 /**
- * Read the token entered in the receiving browser with the same schema as the issued code.
+ * Read the token entered in the receiving browser with the same {@link HandoffCode} schema as the issued code.
  *
  * @category constructors
  */
@@ -42,7 +42,8 @@ export const copyHandoff = Atom.fn((code: Redacted.Redacted<string>) =>
 export const startHandoff = Atom.fn(() => sessionBrowser.startHandoff).pipe(Atom.setIdleTTL(0))
 
 /**
- * Redeem the code submitted by the receiving browser and refresh its Inventory identity.
+ * Redeem the code submitted by the receiving browser and refresh its Inventory identity through
+ * {@link accountChangeCompleted}.
  *
  * @category constants
  */

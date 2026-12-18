@@ -90,7 +90,7 @@ export declare namespace Intent {
  */
 export const initial: State = State.cases.Pending.make({})
 
-/** Allow one request at a time and accept only the expected answer.
+/** Issue one {@link Intent} at a time and accept only the {@link Message} expected by the current {@link State}.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) =>
