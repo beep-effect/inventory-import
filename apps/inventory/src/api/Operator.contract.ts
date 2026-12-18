@@ -14,7 +14,6 @@ import * as OpenApi from "effect/http-api/OpenApi"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 
-import { $I } from "../internal/identity.ts"
 import { Founded, FoundingAsked, FoundingMessage, StoredFoundingAsked, adminRoute } from "./Founding.contract.ts"
 import { modelRoutePrefix } from "./Model.contract.ts"
 import { describeOperatorDocument } from "./v1/Document.rules.ts"
