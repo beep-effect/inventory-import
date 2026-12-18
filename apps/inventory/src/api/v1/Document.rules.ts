@@ -31,8 +31,10 @@ export const sessionCookieScheme = "sessionCookie"
  * The session cookie as an OpenAPI security scheme. Declared here, in the document, and not as `security` on the
  * `Identity` middleware: that would make Effect hand the middleware a decoded cookie, and both implementations (the
  * session's, and the tests' header identity, which reads no cookie) would have to change shape for a line of docs.
+ *
+ * @category constants
  */
-const sessionCookie = {
+export const sessionCookie = {
   type: "apiKey",
   in: "cookie",
   name: "inventory.session_token",
@@ -211,10 +213,13 @@ const nameOnce = (spec: Json): boolean => {
  * Publish short component names and fold matching copies. Effect names the wire side of a class with
  * `Encoded`, qualifies package names, and appends a number to copies. A copy can match its original after
  * a pass shortens their references, so repeat the pass until nothing changes.
+ *
+ * @category combinators
  */
-const nameComponents = (spec: Json): void => {
+export const nameComponents = (spec: Json): Json => {
   let passes = 0
   while (passes < 12 && nameOnce(spec)) passes += 1
+  return spec
 }
 
 /**
