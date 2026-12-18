@@ -54,6 +54,7 @@ import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { isolatedGit } from "../../internal/isolatedGit.ts"
 import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
+import type { ProcMemory } from "../Check/ProcessTable.schema.ts"
 import { procMemoryOf } from "../Check/ProcessTable.schema.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
 import { FixEnd } from "../Fix/Fix.schema.ts"
@@ -299,12 +300,14 @@ const fixStage = (input: {
 
 /** What the hook did to the file: what the fixing made of it, kept as written only when it was written. */
 const doneOf = (at: {
+  readonly fileBytes: PeakBytes
   readonly written: EditWrite
   readonly formatted: boolean
   readonly stage: FixStage
   readonly fixMs: number
 }): EditDone =>
   EditDone.make({
+    fileBytes: at.fileBytes,
     written: at.written,
     formatted: at.formatted,
     fixEnd: at.stage.end,
@@ -329,20 +332,23 @@ export const writtenOnce = Effect.fn("EditOnce.writtenOnce")(function* (input: {
   const repo = yield* Repo
   const { file, root } = input.edited
   const bytes = yield* repo.bytes(file)
+  const fileBytes = ByteSize.bytes(bytes.byteLength)
   const read = yield* Effect.option(exactText({ file, bytes }))
   const untouched = formattedOnly({ source: "", end: "NotRun", counts: counted })
-  if (O.isNone(read)) return doneOf({ written: "Undecoded", formatted: false, stage: untouched, fixMs: 0 })
+  if (O.isNone(read)) {
+    return doneOf({ fileBytes, written: "Undecoded", formatted: false, stage: untouched, fixMs: 0 })
+  }
   const started = yield* Clock.currentTimeMillis
   const stage = yield* fixStage({ file, source: read.value, fixes: input.fixes })
   const fixMs = yield* msSince(started)
   const final = yield* formattedText({ root, file, source: stage.text })
   const formatted = final !== stage.text
-  if (final === read.value) return doneOf({ written: "Kept", formatted, stage, fixMs })
+  if (final === read.value) return doneOf({ fileBytes, written: "Kept", formatted, stage, fixMs })
   const now = yield* repo.bytes(file)
   const still = yield* Effect.option(exactText({ file, bytes: now }))
-  if (!O.contains(still, read.value)) return doneOf({ written: "ChangedUnder", formatted, stage, fixMs })
+  if (!O.contains(still, read.value)) return doneOf({ fileBytes, written: "ChangedUnder", formatted, stage, fixMs })
   yield* repo.writeBytes(file, new TextEncoder().encode(final))
-  return doneOf({ written: "Written", formatted, stage, fixMs })
+  return doneOf({ fileBytes, written: "Written", formatted, stage, fixMs })
 })
 
 /** Whether another checkout's `hook edit` answered: it passed (exit 0) or refused with words (exit 2). */
@@ -522,11 +528,13 @@ const recipientOf = Effect.fnUntraced(function* (shared: boolean): Effect.fn.Ret
   return { harness, shared, relay: O.contains(raw, relayHarness) }
 })
 
-/** The call's peak resident memory from `/proc/self/status`, none where that file is missing or the size is 0. */
-const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakBytes>, never, FileSystem.FileSystem> {
+/** Read current or high-water RSS. Missing procfs readings remain unknown. */
+const memoryOf = Effect.fnUntraced(function* (
+  select: (memory: ProcMemory) => number
+): Effect.fn.Return<O.Option<PeakBytes>, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const text = yield* fs.readFileString("/proc/self/status").pipe(Effect.orElseSucceed(() => ""))
-  const kib = procMemoryOf(text).peakKib
+  const kib = select(procMemoryOf(text))
   if (kib <= 0) return O.none()
   return O.flatMap(ByteSize.toNumber(ByteSize.kibibytes(kib)), (bytes) => S.decodeOption(PeakBytes)(bytes))
 })
@@ -542,6 +550,7 @@ interface Measurement {
   readonly hookDigest: O.Option<string>
   readonly total: number
   readonly harness: O.Option<PressureHarness>
+  readonly startRss: O.Option<PeakBytes>
   readonly peak: O.Option<PeakBytes>
 }
 
@@ -572,6 +581,7 @@ const relayedRecord =
         hookRoute: O.some("Relayed" as const),
         hookDigest: O.filter(child.hookDigest, (digest) => O.contains(at.hookDigest, digest)),
         peak: higherPeak(child.peak, at.peak),
+        startRss: Order.isGreaterThan(O.makeOrder(ByteSize.Order))(at.peak, child.peak) ? at.startRss : child.startRss,
         diagnostic: O.zipWith(child.diagnostic, at.delivered, ({ first }, delivered) => ({
           written: at.written,
           delivered,
@@ -610,6 +620,8 @@ const recordOf = (at: Measurement): EditRecord => {
               (entry) => entry.law
             )
           }),
+    fileBytes: O.map(at.call.done, (done) => done.fileBytes),
+    startRss: at.startRss,
     peak: at.peak
   })
 }
@@ -738,6 +750,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   readonly recipient: Recipient
   readonly source: Effect.Effect<HookSource, never, Repo>
   readonly digest: Effect.Effect<O.Option<string>, never, Repo>
+  readonly startRss: O.Option<PeakBytes>
   readonly written: DateTime.Utc
   readonly payload: string
   readonly here: string
@@ -757,7 +770,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   const total = yield* msSince(started)
   const { harness, relay } = input.recipient
   const records = yield* relay ? Effect.succeedNone : Effect.asSome(recordsHere)
-  const peak = yield* peakOf()
+  const peak = yield* memoryOf((memory) => memory.peakKib)
   const record = Effect.fnUntraced(function* (
     delivered: O.Option<DateTime.Utc>
   ): Effect.fn.Return<void, never, Stdio.Stdio> {
@@ -771,6 +784,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
           hookDigest,
           total,
           harness,
+          startRss: input.startRss,
           peak,
           written: input.written,
           delivered
@@ -834,6 +848,7 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
   readonly shared: boolean
 }): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
   const written = yield* DateTime.now
+  const startRss = yield* memoryOf((memory) => memory.residentKib)
   const recipient = yield* recipientOf(input.shared)
   const source = yield* Effect.cached(
     sourceOf({ payload: input.payload, harness: recipient.harness }).pipe(
@@ -851,7 +866,7 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
     payloadsOf(input.payload),
     (one) =>
       fromHere((here) =>
-        recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, source, digest, main })
+        recordedCall({ payload: one, here, fixes: hereFixes, written, startRss, recipient, source, digest, main })
       ),
     { concurrency: 1 }
   )

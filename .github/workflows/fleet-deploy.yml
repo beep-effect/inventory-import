@@ -241,6 +241,9 @@ jobs:
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       # true only when the repository's stack was deployed without a model key on purpose.
       DEPLOY_WITHOUT_MODEL_KEY: ${{ vars.DEPLOY_WITHOUT_MODEL_KEY }}
+      # A review site needs both secrets and no verification mailbox. Leave both unset for normal releases.
+      REVIEW_OPERATOR_EMAIL: ${{ secrets.AUTH_OPERATOR_EMAILS }}
+      DEMO_MAIL: ${{ secrets.DEMO_MAIL }}
       # Optional mail settings for verifying the configured account. Leave unset to disable verification mail.
       PROFILE_VERIFICATION_MAIL: ${{ secrets.PROFILE_VERIFICATION_MAIL }}
       # The emails that may make an account, from the production environment's secret; unset, sign-up is closed. A

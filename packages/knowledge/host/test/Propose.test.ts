@@ -16,7 +16,6 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as HttpRouter from "effect/http/HttpRouter"
 
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -40,10 +39,8 @@ import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.v
 import { KnowledgeRoutes, knowledgePaths } from "@inventory/knowledge-host/KnowledgeRoutes"
 
 import { recordingCommands } from "./knowledgeSite.ts"
-
-class RouteCallFailed extends S.TaggedError<RouteCallFailed, { readonly brand: unique symbol }>()("RouteCallFailed", {
-  step: S.String.annotateKey({ description: "Which step of the call failed." })
-}) {}
+import type { RouteCallFailed } from "./routeCall.ts"
+import { routeCalled } from "./routeCall.ts"
 
 const organizationId = OrganizationId.make("org-propose")
 const memberId = MemberId.make("member-propose")
@@ -150,35 +147,15 @@ const proposed = Effect.fn("ProposeTest.proposed")(function* (call: {
     )
   )
   const body = yield* bodyCiting(call.pointers)
-  return yield* Effect.acquireUseRelease(
-    Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
-    Effect.fnUntraced(function* ({
-      handler
-    }): Effect.fn.Return<
-      { readonly status: number; readonly answer: RouteAnswer; readonly sent: ReadonlyArray<Submit.Command> },
-      RouteCallFailed | S.SchemaError
-    > {
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          handler(
-            new Request(`http://localhost${knowledgePaths.propose}`, {
-              method: "POST",
-              headers: { "content-type": "application/json", authorization: "Bearer token" },
-              body
-            })
-          ),
-        catch: () => RouteCallFailed.make({ step: "handle" })
-      })
-      const text = yield* Effect.tryPromise({
-        try: () => response.text(),
-        catch: () => RouteCallFailed.make({ step: "read" })
-      })
-      const answer = yield* RouteAnswer.decodeEffect(text)
-      const commands = yield* Ref.get(sent)
-      return { status: response.status, answer, sent: commands }
-    }),
-    ({ dispose }) => Effect.promise(() => dispose())
-  )
+  const reply = yield* routeCalled({
+    mounted,
+    path: knowledgePaths.propose,
+    headers: { authorization: "Bearer token" },
+    body
+  })
+  const answer = yield* RouteAnswer.decodeEffect(reply.text)
+  const commands = yield* Ref.get(sent)
+  return { status: reply.status, answer, sent: commands }
 })
 
 it.effect(

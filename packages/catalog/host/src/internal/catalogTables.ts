@@ -29,6 +29,7 @@ import { item } from "../Item.table.ts"
 import { itemRow } from "../ItemRow.table.ts"
 import { itemRowCopy } from "../ItemRowCopy.table.ts"
 import { projectionMarker } from "../ProjectionMarker.table.ts"
+import { teamChannel } from "../TeamChannel.table.ts"
 
 /**
  * The stored tables keyed by the names of their row codecs.
@@ -36,6 +37,7 @@ import { projectionMarker } from "../ProjectionMarker.table.ts"
  * @category constants
  */
 export const catalogTables = {
+  teamChannel,
   importUpload,
   importUploadChunk,
   importDraft,

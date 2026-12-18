@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13081c8161c984367973fa69305905bf4e1eaa801059ab006dbff323b8f4e334",
+  "review_key": "similar-code:review:v1:3cb6a0eb35f56f12723fb323697773216ff5a8ed0b3341fd6eef8f98985f2288",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "actorOf (catalog test) builds the catalog context's Actor from a Member, with a name and never an agent; actorOfCaller builds the knowledge context's Actor from a checked KnowledgeCaller, keeping an agent's run. Two contexts' Actor types, which may not import each other."
+}

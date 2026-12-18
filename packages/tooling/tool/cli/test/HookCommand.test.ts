@@ -36,6 +36,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { vi } from "vitest"
 
+import * as Utf8 from "@beep/text/Utf8"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -820,7 +822,8 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
     > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const folder = yield* planted({ "edited.ts": `${header}${hazardBody}export const one   =  1;\n` })
+      const original = `${header}${hazardBody}export const one   =  1;\n`
+      const folder = yield* planted({ "edited.ts": original })
       const file = path.join(folder, "edited.ts")
       const record = yield* recordFile()
       const ran = yield* hooked({ hook: "edit", stdin: edit(file) }).pipe(recordedAt(record))
@@ -832,6 +835,10 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       assertSuccess(ran.ended, undefined)
       expect([ran.err, hintOf(ran.out), text]).toEqual([[], hazardNotice, expected])
       const said = yield* recordsIn(record)
+      const size = Utf8.size(original)
+      expect(A.map(said.lines, (line) => line.fileBytes)).toEqual([O.some(size)])
+      const measured = A.map(said.lines, (line) => O.isSome(line.peak))
+      expect(A.map(said.lines, (line) => O.isSome(line.startRss))).toEqual(measured)
       expect(A.getSomes(A.map(said.lines, (line) => line.hookDigest))).toHaveLength(1)
       expect(A.map(said.lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
         ["Passed", "Settled", O.some("ts"), [["hazards", 1, 0]]]
@@ -896,6 +903,9 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
         const context = CursorEditReply.FromJson.decodeOption(ran.out)
         expect(O.map(context, (reply) => Str.length(reply.additional_context))).toEqual(O.some(cursorContextLimit))
         const { lines } = yield* recordsIn(record)
+        const sizes = A.map([source, A.join(hints, "\n"), source], (text) => O.some(Utf8.size(text)))
+        expect(A.map(lines, (line) => line.fileBytes)).toEqual(sizes)
+        expect(A.dedupe(A.map(lines, (line) => line.startRss))).toHaveLength(1)
         expect(A.map(lines, (line) => [line.outcome, O.isSome(line.diagnostic)])).toEqual([
           ["Refused", true],
           ["Passed", false],

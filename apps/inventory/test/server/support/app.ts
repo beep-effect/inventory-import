@@ -80,6 +80,8 @@ import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchSto
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
+import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -96,7 +98,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { HostedModels } from "@inventory/model-app/Models"
 
@@ -357,6 +359,14 @@ const InMemoryStores = Layer.mergeAll(
  * The knowledge routes reach the in-memory knowledge model as the Worker's do.
  */
 const InMemoryStorage = Layer.mergeAll(
+  TeamChannelSettingEmpty,
+  Layer.sync(TeamChannelWriter, () => {
+    const setChannel: TeamChannelWriterShape["setChannel"] = () =>
+      Effect.fail(StorageUnavailable.make({ during: "Write" }))
+    const clearChannel: TeamChannelWriterShape["clearChannel"] = () =>
+      Effect.fail(StorageUnavailable.make({ during: "Write" }))
+    return TeamChannelWriter.of({ setChannel, clearChannel })
+  }),
   InMemoryStores,
   PeopleFoundingLive.pipe(Layer.provide(MemberCommandsOverAccess)),
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),

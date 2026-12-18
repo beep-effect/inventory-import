@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:55b96ad54651f472f54c72649e3455bf42ac344754363ace1112b4c55c066af7",
+  "review_key": "similar-code:review:v1:1a75e463d1d6669b731d7d94c008d3219f03801954023258468eab3c8bcbf5eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two different refusal bodies from two different servers. The signing page's refusalOf decodes a knowledge route's { refused, reason? } and fails with the typed KnowledgeRouteRefused the page words by name; Device's decodes Better Auth's { message } and fails with that text, falling back to its own unsaved sentence when the body does not read. Only the decode-then-fail pipe is shared."
+}

@@ -35,7 +35,12 @@ vi.mock("@inventory/catalog-web/Result/ResultStep.screen", loadedResult)
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/Items/ItemsPage.screen", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
-vi.mock("@inventory/access-web/People/PeoplePage.screen", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
+vi.mock("@inventory/access-web/People/PeoplePage.screen", () => ({
+  PeoplePage: ({ view }: { readonly view: string }) => `THE PEOPLE PAGE ${view}`
+}))
+vi.mock("@inventory/access-web/Organization/Organization.screen", () => ({
+  Organization: () => "THE ORGANIZATION PAGE"
+}))
 vi.mock("@/Activity/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
 
 /** Where this tab's notices for Dana are kept, and one: an import of hers was removed while the tab was away. */
@@ -109,7 +114,11 @@ const pages = {
   "/": "THE IMPORT PAGE",
   "/items": "THE ITEMS PAGE",
   "/activity": "THE ACTIVITY PAGE",
-  "/people": "THE PEOPLE PAGE"
+  "/people": "THE PEOPLE PAGE people",
+  "/people?view=teams": "THE PEOPLE PAGE teams",
+  "/people?view=roles": "THE PEOPLE PAGE roles",
+  "/people?view=unknown": "THE PEOPLE PAGE people",
+  "/organization": "THE ORGANIZATION PAGE"
 }
 
 describe("the workspace", () => {

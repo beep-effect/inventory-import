@@ -30,21 +30,3 @@ export const accessKeys = {
  * @category constants
  */
 export const roleWords = { viewer: "Viewer", editor: "Editor", admin: "Admin" } as const satisfies Record<Role, string>
-
-/**
- * What each role may do, as People's role boxes say it beside its label.
- *
- * @category constants
- */
-export const roleCapabilityWords = {
-  viewer: "can look",
-  editor: "can import",
-  admin: "can manage people"
-} as const satisfies Record<Role, string>
-
-/**
- * What People's Remove says beside itself when it is held: the person is the organization's only admin.
- *
- * @category constants
- */
-export const removeWords = { onlyAdmin: "Only admin" } as const

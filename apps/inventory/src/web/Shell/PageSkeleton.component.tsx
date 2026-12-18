@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
 
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
+import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
 import { stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
 import { ImportStep } from "@inventory/catalog-web/Import/values/ImportStep.value"
 import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
@@ -39,6 +40,7 @@ export type PageSkeletonProps = { readonly path: AppPath; readonly params: URLSe
  */
 export function PageSkeleton(props: PageSkeletonProps) {
   const { path, params } = props
+  const say = useAtomValue(settingsLabels)
   const { actor } = useAtomValue(sessionView)
   // A place is held for a page's action only for the person who gets one: on a phone the action has a row of its
   // own under the title, so holding it for a viewer moves the page up when it arrives.
@@ -49,12 +51,13 @@ export function PageSkeleton(props: PageSkeletonProps) {
       <TablePageSkeleton title="Items" line action={may("editor")} caption="Items" columns={someColumns(7)} />
     ),
     "/activity": () => <TablePageSkeleton title="Activity" views={2} caption="Activity" columns={someColumns(8)} />,
+    "/organization": () => <Skeleton aria-label={say("Organization")} className="mx-4 mt-6 h-48 sm:mx-9" />,
     "/people": () => (
       <TablePageSkeleton
-        title="People"
+        title={say("People")}
         line
         action={may("admin")}
-        caption="People in the organization"
+        caption={say("People")}
         columns={someColumns(4)}
       />
     ),

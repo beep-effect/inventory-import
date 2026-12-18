@@ -116,26 +116,27 @@ const browserPaths = HashSet.fromIterable([
 const browserPrefixes = ["/api/auth/organization/", "/api/auth/api-key/"]
 
 /**
- * The integration stage serves these prefixes and the exact routes in {@link pluginPaths}, excluding
- * {@link closedPaths}, when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`): OpenAPI, admin, OAuth, MCP and
- * device authorization with the JWT key set, Agent Auth and the three Stripe proof endpoints. Sign-up and organization
- * creation and deletion stay closed.
+ * Every PostgreSQL stage serves OAuth, MCP and device authorization under these prefixes, along with
+ * discovery metadata. {@link agentPaths} adds the exact device and JWT key set paths so agents can obtain
+ * the scopes required by knowledge routes.
+ */
+const agentPrefixes = ["/api/auth/mcp/", "/api/auth/oauth2/", "/api/auth/device/", "/.well-known/"]
+const agentPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/device"])
+
+/**
+ * On the integration stage, `AUTH_TRIAL_PLUGIN_ROUTES` enables these prefixes and {@link pluginPaths}
+ * for OpenAPI, admin, the session token, Agent Auth and the three Stripe proof endpoints.
+ * Sign-up stays closed. {@link closedPaths} excludes organization creation and deletion.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
   "/api/auth/admin/",
-  "/api/auth/mcp/",
-  "/api/auth/oauth2/",
-  "/api/auth/device/",
-  "/.well-known/",
   "/api/auth/agent/",
   "/api/auth/capability/",
   "/api/auth/host/"
 ]
 const pluginPaths = HashSet.fromIterable([
-  "/api/auth/jwks",
   "/api/auth/token",
-  "/api/auth/device",
   "/api/auth/agent-configuration",
   "/api/auth/subscription/upgrade",
   "/api/auth/subscription/list",
@@ -152,16 +153,28 @@ const pluginPaths = HashSet.fromIterable([
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 
+/** Exact paths and allowed prefixes for the route matcher built by {@link listed}. */
+interface RouteList {
+  readonly paths: HashSet.HashSet<string>
+  readonly prefixes: ReadonlyArray<string>
+}
+
+/** Matches an exact path or any prefix in the supplied {@link RouteList}. */
+const listed =
+  (list: RouteList) =>
+  (path: string): boolean =>
+    HashSet.has(list.paths, path) || A.some(list.prefixes, (prefix) => Str.startsWith(prefix)(path))
+
+const browserRoute = listed({ paths: browserPaths, prefixes: browserPrefixes })
+const agentRoute = listed({ paths: agentPaths, prefixes: agentPrefixes })
+const pluginRoute = listed({ paths: pluginPaths, prefixes: pluginPrefixes })
+
 /**
- * Allows {@link browserPaths} and {@link browserPrefixes}. When `pluginRoutes` is on, it also allows
- * {@link pluginPaths} and {@link pluginPrefixes}. Paths in {@link closedPaths} are always excluded.
+ * Rejects {@link closedPaths} first. Browser routes matched by {@link browserRoute} and grant routes matched
+ * by {@link agentRoute} are available on every stage. Only {@link pluginRoute} depends on `pluginRoutes`.
  */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
-  !HashSet.has(closedPaths, path) &&
-  (HashSet.has(browserPaths, path) ||
-    A.some(browserPrefixes, (prefix) => Str.startsWith(prefix)(path)) ||
-    (pluginRoutes &&
-      (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path)))))
+  !HashSet.has(closedPaths, path) && (browserRoute(path) || agentRoute(path) || (pluginRoutes && pluginRoute(path)))
 
 /** The SCIM directory routes, which the directory driver answers. */
 const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")

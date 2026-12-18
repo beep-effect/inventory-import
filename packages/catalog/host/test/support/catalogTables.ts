@@ -12,6 +12,7 @@ const at = "2026-01-01T00:00:00.000Z"
 
 /** One related row per table in foreign-key order. */
 export const catalogFixtures = {
+  teamChannel: { organizationId: "org_prairie", channelId: "123456789012345678", setBy: "mem_marcus", setAt: at },
   importUpload: {
     id,
     organizationId: "org_prairie",

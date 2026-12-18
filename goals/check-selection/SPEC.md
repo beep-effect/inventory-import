@@ -79,7 +79,7 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 - [x] Each law run by file is listed with its both-ways comparison over history, and the count of differing
       verdicts is 0.
 - [x] A pull request that changes one file under `goals/` ends in under 3 minutes with both gates green.
-- [ ] A pull request that changes one `package.json` runs that workspace and what depends on it, not everything;
+- [x] A pull request that changes one `package.json` runs that workspace and what depends on it, not everything;
       one that changes a rule file of the plan runs everything; one that adds a file under the root `decisions/` is
       a documents run. Each read from a run, after `check replay` printed 0 for the rule.
 - [x] `bun run check:changed` and the pre-push hook run what the first stage runs: a documents push and a code push

@@ -33,7 +33,9 @@ revision. [Both reports passed on December 17](history/2026-12-17-observations.m
 Check them again at closeout.
 
 The [December 16 rates](history/2026-12-16-live-rates.md) cover 69 of 2,180 first-parent commits.
-The [settlement reader](history/2026-12-15-settlement.md) still found zero labelled proposals.
+The [December 17 follow-up](history/2026-12-17-rollout.md) found zero labelled proposals.
+Check the December 20, 2026 03:20 UTC run at 04:15 UTC. A qualifying proposal still needs
+Benjamin’s approval and follow-up through the later of its prediction date and 30 days after merge.
 The [weekly run](../agent-loop/history/2026-12-15-weekly-rework-budget.md) needs a qualifying pattern
 before it can propose a change. Never create a proposal just to close this goal.
 
@@ -41,6 +43,14 @@ The [December 17 reading](history/2026-12-17-observations.md) counted 2,324 late
 None had a known write time. The [hook cost](history/2026-12-16-hook-cost.md) informs the
 back-pressure rollout. Each comparison week needs stable checks and ordinary edits with measured
 delivery of useful late refusals.
+
+The [first timed by-file refusal](history/2026-12-17-rollout.md) makes December 18–25, 2026
+a candidate first week. Target December 25, 2026 to January 1, 2027 for the second only if
+the matched replay and change of placement finish at the boundary. Both ranges start at
+00:00 UTC and exclude the end. If the change lands later, start the second week at the
+next UTC midnight. Restart an affected week if placement changes or coverage breaks.
+The memory reading still exceeds the [agreed ceiling](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md).
+Recheck it with the back-pressure owner before adding work to the hook.
 
 ## Decisions and closeout
 

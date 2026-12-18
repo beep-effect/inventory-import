@@ -114,6 +114,26 @@ describe("demo link entry", () => {
   )
 
   it.effect(
+    "requires a 200 receipt and keeps throttling distinct from unreadable answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
+      const post = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ status: true }, { status: 201 }))
+        .mockResolvedValueOnce(new Response("private refusal", { status: 429 }))
+        .mockResolvedValueOnce(new Response("not JSON"))
+      vi.stubGlobal("fetch", post)
+      const mailbox = yield* Effect.fromOption(DemoMailbox.decodeUnknownOption({ email: "member@example.test" }))
+      const send = Effect.result(requestDemoLink(mailbox))
+      const unexpected = yield* send
+      const throttled = yield* send
+      const unreadable = yield* send
+      expect(unexpected).toEqual(Result.fail("Unavailable"))
+      expect(throttled).toEqual(Result.fail("SlowDown"))
+      expect(unreadable).toEqual(Result.fail("Unavailable"))
+    })
+  )
+
+  it.effect(
     "requests an email with only the address and accepts the generic response",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const post = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ status: true }))

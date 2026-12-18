@@ -1,68 +1,47 @@
 /**
- * Private sign-in requests made in the current page. Only the request body carries the encoded proof or email.
+ * Translate private demo sign-in refusals into the outcomes the page shows.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import * as HttpBody from "effect/http/HttpBody"
-import * as HttpClient from "effect/http/HttpClient"
+
+import { makeDemoBrowser } from "@beep/better-auth/Client"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
 import { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
 import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
+import { request } from "@inventory/client/Http.browser"
 
-import { browserClient } from "../Access/AuthRequest.browser.ts"
 import { DemoSignIn } from "./values/DemoSignIn.value.ts"
 
-const readRequest = S.decodeUnknownOption(S.Struct({ status: S.Literal(true) }))
-const encodeEntry = S.encodeEffect(S.fromJsonString(DemoEntry))
-const encodeMailbox = S.encodeEffect(S.fromJsonString(DemoMailbox))
-const unavailable = () => DemoSignIn.Enum.Unavailable
+const demo = makeDemoBrowser<DemoEntry, DemoMailbox, DemoSession>({
+  request,
+  paths: demoPaths,
+  entry: DemoEntry,
+  mailbox: DemoMailbox,
+  session: DemoSession
+})
 
-const refusalOf = (status: number) => {
+const refusalOf = (error: BetterAuthRefused | "InvalidLink") => {
+  if (error === "InvalidLink") return DemoSignIn.Enum.InvalidLink
+  if (O.isNone(error.status)) return DemoSignIn.Enum.Unavailable
+  const status = error.status.value
   if (status === 409) return DemoSignIn.Enum.AccountOpen
   if (status === 429) return DemoSignIn.Enum.SlowDown
   if (status >= 400 && status < 500) return DemoSignIn.Enum.InvalidLink
   return DemoSignIn.Enum.Unavailable
 }
 
-// Keep private bodies outside the traced client and discard error bodies before returning to the page.
-const post = Effect.fnUntraced(function* <Value>(input: {
-  readonly path: string
-  readonly body: string
-  readonly read: (json: unknown) => O.Option<Value>
-}): Effect.fn.Return<Value, DemoSignIn> {
-  const client = yield* browserClient()
-  const body = HttpBody.raw(input.body, { contentType: "application/json" })
-  const response = yield* client.post("/api/auth" + input.path, { body }).pipe(
-    Effect.provideService(FetchHttpClient.RequestInit, {
-      credentials: "same-origin",
-      redirect: "error",
-      cache: "no-store"
-    }),
-    Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-    Effect.mapError(unavailable)
-  )
-  if (response.status !== 200) return yield* Effect.fail(refusalOf(response.status))
-  const json = yield* response.json.pipe(Effect.mapError(unavailable))
-  return yield* input.read(json).pipe(Effect.fromOption, Effect.mapError(unavailable))
-})
-
 /**
  * Open the workspace bound to the link.
  *
  * @category programs
  */
-export const redeemDemoLink = (entry: DemoEntry) =>
-  encodeEntry(entry).pipe(
-    Effect.mapError(() => DemoSignIn.Enum.InvalidLink),
-    Effect.flatMap((body) => post({ path: demoPaths.redeem, body, read: DemoSession.decodeUnknownOption }))
-  )
+export const redeemDemoLink = (entry: DemoEntry) => demo.redeem(entry).pipe(Effect.mapError(refusalOf))
 
 /**
  * Request a sign-in email. The response says only that the request was accepted.
@@ -70,8 +49,4 @@ export const redeemDemoLink = (entry: DemoEntry) =>
  * @category programs
  */
 export const requestDemoLink = (mailbox: DemoMailbox) =>
-  encodeMailbox(mailbox).pipe(
-    Effect.mapError(unavailable),
-    Effect.flatMap((body) => post({ path: demoPaths.request, body, read: readRequest })),
-    Effect.asVoid
-  )
+  demo.request(mailbox).pipe(Effect.mapError(refusalOf), Effect.asVoid)

@@ -13,6 +13,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
 
+import { PeopleView } from "@inventory/access-web/People/values/PeopleView.value"
+import { OperatorBanner } from "@inventory/access-web/Session/OperatorBanner.component"
 import { session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
@@ -27,7 +29,7 @@ import { reloadAction } from "@inventory/client/Toast.browser"
 import { contentBelowOf, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { location } from "@inventory/ui/Route.atoms"
-import { linkTo } from "@inventory/ui/Route.browser"
+import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   Breadcrumb,
@@ -44,8 +46,9 @@ import { AppSidebar } from "./AppSidebar.component.tsx"
 import { PageSkeleton } from "./PageSkeleton.component.tsx"
 import type { AppPage } from "./Pages.data.ts"
 import { Qualification } from "./Qualification.component.tsx"
-import { noImport, qualificationView } from "./Shell.atoms.ts"
+import { noImport, pageLabel, qualificationView } from "./Shell.atoms.ts"
 import { offeredPages } from "./Shell.rules.ts"
+import { TeamChannel } from "./TeamChannel.component.tsx"
 import { AppPath } from "./values/AppPath.value.ts"
 
 import "@/Runtime/Catalog.runtime"
@@ -65,6 +68,12 @@ const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/Items/Ite
 const activityPageScreen = loadChunk(() => import("@/Activity/ActivityPage.screen")).pipe(
   Effect.map((module) => module.ActivityPage)
 )
+const organizationScreen = loadChunk(() => import("@inventory/access-web/Organization/Organization.screen")).pipe(
+  Effect.map((module) => module.Organization)
+)
+const showPeopleView = (view: PeopleView) =>
+  navigate(PeopleView.is.people(view) ? "/people" : `/people?view=${view}`, { replace: false })
+
 const peoplePageScreen = loadChunk(() => import("@inventory/access-web/People/PeoplePage.screen")).pipe(
   Effect.map((module) => module.PeoplePage)
 )
@@ -78,6 +87,7 @@ const modelCallsPageScreen = loadChunk(() => import("@/Usage/ModelCallsPage.scre
  */
 function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<ImportId> }) {
   const { actor } = useAtomValue(sessionView)
+  const label = useAtomValue(pageLabel)
   // The same read the import page shows: no second request.
   const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShownOf }))
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
@@ -103,9 +113,9 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
         )}
         <BreadcrumbItem>
           {inImport ? (
-            <BreadcrumbLink {...linkTo("/", O.none())}>{props.page.label}</BreadcrumbLink>
+            <BreadcrumbLink {...linkTo("/", O.none())}>{label(props.page)}</BreadcrumbLink>
           ) : (
-            <BreadcrumbPage>{props.page.label}</BreadcrumbPage>
+            <BreadcrumbPage>{label(props.page)}</BreadcrumbPage>
           )}
         </BreadcrumbItem>
         {fileName.pipe(
@@ -196,6 +206,7 @@ function SessionNotice() {
 
 function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URLSearchParams }) {
   const { current, params } = props
+  const view = params.get("view")
   return (
     <AppShell
       fill
@@ -205,6 +216,7 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
     >
       <div className="flex h-full flex-col">
         {/* Whatever page is shown: what became of the person's unsaved decisions while this tab was away. */}
+        <OperatorBanner />
         <KeptNotices />
         <SessionNotice />
         <div className="min-h-0 flex-1">
@@ -214,7 +226,20 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
               "/": () => <LazyScreen key="/" screen={importPageScreen} props={{}} />,
               "/items": () => <LazyScreen key="/items" screen={itemsPageScreen} props={{}} />,
               "/activity": () => <LazyScreen key="/activity" screen={activityPageScreen} props={{}} />,
-              "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />,
+              "/people": () => (
+                <LazyScreen
+                  key="/people"
+                  screen={peoplePageScreen}
+                  props={{ view: PeopleView.is(view) ? view : PeopleView.Enum.people, onViewChange: showPeopleView }}
+                />
+              ),
+              "/organization": () => (
+                <LazyScreen
+                  key="/organization"
+                  screen={organizationScreen}
+                  props={{ adminSections: (member) => <TeamChannel member={member} /> }}
+                />
+              ),
               "/model-calls": () => <LazyScreen key="/model-calls" screen={modelCallsPageScreen} props={{}} />,
               "/qualification": () => <Qualification />
             })}

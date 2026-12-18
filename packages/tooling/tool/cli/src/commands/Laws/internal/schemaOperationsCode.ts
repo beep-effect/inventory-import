@@ -211,24 +211,42 @@ const formReader = (node: ts.CallExpression) => {
   return member?.key === "get" || member?.key === "getAll" ? member : undefined
 }
 
+// A top-level preset can be constructed from an object literal, even through an aliased factory.
+const possibleConstruction = (node: ts.VariableDeclaration): boolean =>
+  P.isNotUndefined(node.initializer) && ts.isCallExpression(node.initializer) && O.isSome(presetSpelling(node))
+
 const possibleAliasOrPreset = (node: ts.VariableDeclaration): boolean => {
   if (!isConst(node) || P.isUndefined(node.initializer)) return false
+  if (possibleConstruction(node)) return true
   const member = memberAccess(unwrapped(node.initializer))
   if (P.isNotUndefined(member) && possibleAlias(member)) return true
   return P.isNotUndefined(presetType(node.type)) && P.isNotUndefined(presetLiteral(node))
 }
 
+/** A fresh literal or callback cannot refer to a declared schema or an immutable alias of a view. */
+const possibleOperand = (node: ts.CallExpression): boolean => {
+  const [first] = node.arguments
+  if (P.isUndefined(first)) return false
+  const value = unwrapped(first)
+  return (
+    !ts.isLiteralExpression(value) &&
+    !ts.isObjectLiteralExpression(value) &&
+    !ts.isArrayLiteralExpression(value) &&
+    !ts.isArrowFunction(value) &&
+    !ts.isFunctionExpression(value)
+  )
+}
+
 const hasOperationSite = (node: ts.Node): boolean => {
-  if (ts.isCallExpression(node) && (P.isNotUndefined(node.arguments[0]) || P.isNotUndefined(formReader(node))))
-    return true
+  if (ts.isCallExpression(node) && (possibleOperand(node) || P.isNotUndefined(formReader(node)))) return true
   if (ts.isVariableDeclaration(node) && possibleAliasOrPreset(node)) return true
-  return ts.forEachChild(node, (child) => (hasOperationSite(child) ? true : undefined)) === true
+  return ts.forEachChild(node, hasOperationSite) === true
 }
 
 /**
- * Decide whether edit advice needs a type checker before loading the file's imports. Any call with
- * an operand can use a renamed factory. Keep form reads even without a key. A detached member
- * must have a recognized spelling or belong to a guard group. Always visit nested expressions.
+ * Decide whether edit advice needs a type checker before loading the file's imports. Keep renamed
+ * factories, form reads without a key and preset constructors. Inspect nested calls even when the
+ * enclosing call only takes a callback or data.
  *
  * @category predicates
  */
@@ -602,6 +620,7 @@ const reader = ({
     (presetMember.test(input.member.key) && P.isNotUndefined(input.symbol.valueDeclaration))
 
   const canonicalMember = (member: Access): boolean => {
+    if (!possibleAlias(member)) return false
     const symbol = memberSymbol(member)
     if (P.isUndefined(symbol)) return false
     return (
@@ -855,6 +874,7 @@ const reader = ({
     }
     const atCall = (node: ts.CallExpression): void => {
       checkFormRead(node)
+      if (!possibleOperand(node)) return
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
@@ -915,6 +935,8 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
     ({ file, source }) => [`${root}/${file}`, source] as const
   )
   const host = ts.createCompilerHost(options, true)
+  // Keep type-bearing JavaScript comments without building documentation trees for TS dependencies.
+  host.jsDocParsingMode = ts.JSDocParsingMode.ParseForTypeInfo
   const read = host.readFile
   const get = host.getSourceFile
   const exists = host.fileExists

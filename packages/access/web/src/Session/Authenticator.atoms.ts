@@ -7,109 +7,32 @@
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
-import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
+import type * as Redacted from "effect/Redacted"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { perKey } from "@beep/browser/PerKey"
-import { UnknownValue, withJsonText } from "@beep/schema/Wire"
 
-import { request } from "@inventory/client/Http.browser"
-import { UserId } from "@inventory/kernel/Ids"
+import type { UserId } from "@inventory/kernel/Ids"
 
-import { $I } from "../internal/identity.ts"
 import { readAuthenticator, runEnrollment } from "./Authenticator.browser.ts"
 import * as AuthenticatorState from "./Authenticator.state.ts"
-
-const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withJsonText)
-
-const json = Effect.fnUntraced(function* (input: {
-  readonly path: string
-  readonly init: RequestInit
-}): Effect.fn.Return<unknown, BetterAuthRefused> {
-  const response = yield* request("/api/auth/" + input.path, {
-    ...input.init,
-    credentials: "same-origin",
-    cache: "no-store",
-    redirect: "error",
-    referrerPolicy: "same-origin"
-  }).pipe(Effect.mapError(BetterAuthRefused.unanswered))
-  if (!response.ok) return yield* BetterAuthRefused.unanswered()
-  return yield* Effect.tryPromise({ try: () => response.text(), catch: BetterAuthRefused.unanswered }).pipe(
-    Effect.flatMap(UnknownValue.FromJson.decodeEffect),
-    Effect.mapError(BetterAuthRefused.unanswered)
-  )
-})
-
-const post = (input: { readonly path: string; readonly fields: Record<string, string | boolean> }) =>
-  AuthenticatorFields.FromJson.encodeEffect(input.fields).pipe(
-    Effect.mapError(BetterAuthRefused.unanswered),
-    Effect.flatMap((body) =>
-      json({
-        path: input.path,
-        init: { method: "POST", headers: { "content-type": "application/json" }, body }
-      })
-    )
-  )
-
-class RecoveryActivity extends S.Opaque<RecoveryActivity, { readonly brand: unique symbol }>()(
-  S.Struct({
-    entries: S.Array(
-      S.Struct({
-        actorId: UserId,
-        actorName: S.NonEmptyString,
-        createdAt: S.DateTimeUtcFromString
-      })
-    ),
-    canReview: S.Boolean
-  }).pipe($I.annotate("RecoveryActivity", { description: "The account recoveries a member may read, newest first" }))
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
-
-class ReviewedAccount extends S.Opaque<ReviewedAccount, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: UserId,
-    name: S.NonEmptyString,
-    email: S.String.pipe(S.RedactedFromValue),
-    factorId: S.OptionFromNullOr(S.NonEmptyString)
-  }).pipe($I.annotate("ReviewedAccount", { description: "The account an operator reviewed before recovering it" }))
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
-
-class RecoveryReset extends S.Opaque<RecoveryReset, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.Literal(true) }).pipe(
-    $I.annotate("RecoveryReset", { description: "The server's confirmation that a recovery reset was applied" })
-  )
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
+import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 /**
  * The current member's private recovery history, fetched anew each time account settings open.
  *
  * @category constants
  */
-export const recoveryHistory = Atom.make(
-  json({ path: "account-recovery/activity", init: { method: "GET" } }).pipe(
-    Effect.flatMap(RecoveryActivity.decodeUnknownEffect)
-  )
-)
+export const recoveryHistory = Atom.make(sessionBrowser.recoveryHistory)
 
 /**
  * Review one exact address before confirming recovery against the returned stable account ID.
  *
  * @category constants
  */
-export const operatorReview = Atom.fn((email: Redacted.Redacted<string>) =>
-  post({ path: "account-recovery/review", fields: { email: Redacted.value(email) } }).pipe(
-    Effect.flatMap(ReviewedAccount.decodeUnknownEffect)
-  )
-)
+export const operatorReview = Atom.fn((email: Redacted.Redacted<string>) => sessionBrowser.review({ email }))
 
 /**
  * The address an operator types to review another member's account.
@@ -133,19 +56,11 @@ export const recoveryVerified = Atom.make(false)
  */
 export const reviewedRecoveryOf = perKey((target: UserId) => {
   const operation = Atom.make(() => SecureRandom.uuidV4Unsafe())
-  const activity = Atom.make(
-    json({ path: "account-recovery/activity?target=" + encodeURIComponent(target), init: { method: "GET" } }).pipe(
-      Effect.flatMap(RecoveryActivity.decodeUnknownEffect)
-    )
-  )
+  const activity = Atom.make(sessionBrowser.recoveryFor(target))
   return {
     activity,
     reset: Atom.fn((confirmation: { readonly identityVerified: boolean; readonly factorId: string }, get) =>
-      post({
-        path: "account-recovery/reset",
-        fields: { target, operationId: get(operation), ...confirmation }
-      }).pipe(
-        Effect.flatMap(RecoveryReset.decodeUnknownEffect),
+      sessionBrowser.reset({ target, operationId: get(operation), ...confirmation }).pipe(
         Effect.tap(() => Effect.sync(() => get.refresh(activity))),
         Effect.asVoid
       )

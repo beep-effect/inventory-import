@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4663029fb5ffa868a9687ed649234cdecd907115b7a0e10c29860295fc8aa7f3",
+  "review_key": "similar-code:review:v1:03b0fae7280b71dc02deb95058968378fd1e6c798c9f19f474e4e6c2c72d0eff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "costsByDigest and costsByHook (Pressure.task.ts) both group edit records and call editCost, which holds the shared count and 95th-percentile time. costsByDigest groups by hook digest alone, pooling harnesses, and adds the 95th-percentile peak, the median starting memory and the peaks by file-size band; costsByHook groups by digest and harness and returns editCost's fields with the highest peak. The groupings and the returned shapes differ; the shared work is already editCost."
+}

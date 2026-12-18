@@ -37,6 +37,7 @@ import {
   UploadRejection
 } from "./Import/Import.rejection.ts"
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
+import { DiscordChannelId } from "./Import/values/DiscordChannelId.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
@@ -50,6 +51,67 @@ import { ItemId } from "./values/ItemId.id.ts"
 import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
 import { RowId } from "./values/RowId.id.ts"
 
+/**
+ * The team channel must be a Discord channel ID
+ *
+ * **Details**
+ *
+ * The submitted text does not identify a Discord channel.
+ *
+ * @see {@link InvalidTeamChannel.Encoded} for what the server answers: the tag and the sentence that says how to enter the ID
+ * @category errors
+ */
+export class InvalidTeamChannel extends S.TaggedError<InvalidTeamChannel, { readonly brand: unique symbol }>(
+  $I.id("InvalidTeamChannel")
+)(
+  "InvalidTeamChannel",
+  { reason: ReasonForPerson.annotateKey({ description: "How to enter the channel ID" }) },
+  { description: "The team channel must be a Discord channel ID", httpApiStatus: 400 }
+) {
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+  static readonly is = S.is(this)
+}
+export declare namespace InvalidTeamChannel {
+  /**
+   * The refusal sent to the administrator.
+   *
+   * @see {@link InvalidTeamChannel} for how the schema reads this answer
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "InvalidTeamChannel"
+    readonly reason: string
+  }
+}
+
+/**
+ * Where import notices go
+ *
+ * @see {@link TeamChannelDestination.Encoded} for what travels.
+ * @category models
+ */
+export class TeamChannelDestination extends S.Opaque<TeamChannelDestination, { readonly brand: unique symbol }>()(
+  S.Struct({
+    channelId: S.OptionFromNullOr(DiscordChannelId).annotateKey({
+      description: "The organization's Discord channel, if set"
+    })
+  }).pipe($I.annotate("TeamChannelDestination", { description: "Where import notices go" }))
+) {}
+
+export declare namespace TeamChannelDestination {
+  /**
+   * The destination on the wire: the channel id, or null when none is set.
+   *
+   * @see {@link TeamChannelDestination} for how the schema reads it.
+   * @category models
+   */
+  export interface Encoded {
+    readonly channelId: string | null
+  }
+}
+
 const importId = {
   id: ImportId.annotateKey({
     description: "The id `beginUpload` answered: the upload's, and the import's once the upload has finished"
@@ -58,7 +120,7 @@ const importId = {
 
 /**
  * Bringing a file in: stage it, read it back, confirm it, and take it back. Reading needs membership of the organization.
- * Every write needs the editor role. The browser never sends an item: it sends the file's rows once, and the
+ * Import writes need an editor. Any member may read the team channel; only admins may change it. The browser never sends an item: it sends the file's rows once, and the
  * server works out what to write from them.
  *
  * @category models
@@ -66,6 +128,22 @@ const importId = {
 // literal-case: HttpApi accessor name
 export class ImportsApi extends HttpApiGroup.make("imports")
   .add(
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.get("teamChannel", "/team-channel", { success: TeamChannelDestination }).annotate(
+      OpenApi.Summary,
+      "Read the organization's team channel"
+    ),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.put("setTeamChannel", "/team-channel", {
+      payload: S.Struct({ channelId: S.String.annotateKey({ description: "The text copied from Discord" }) }),
+      success: TeamChannelDestination,
+      error: [Forbidden, InvalidTeamChannel]
+    }).annotate(OpenApi.Summary, "Set the organization's team channel as an admin"),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.delete("clearTeamChannel", "/team-channel", {
+      success: TeamChannelDestination,
+      error: Forbidden
+    }).annotate(OpenApi.Summary, "Clear the organization's team channel as an admin"),
     // Declared before `/:id`, which would read "open" as an id.
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("open", "/open", { success: OpenImports })

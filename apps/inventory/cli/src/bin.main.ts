@@ -21,6 +21,8 @@ import * as Command from "effect/cli/Command"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
+import { dockerLive } from "@alchemy.run/docker/Docker"
+
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
@@ -33,6 +35,7 @@ import { Journey } from "./commands/Journey/Journey.service.ts"
 
 /** What every command runs with: the app, a journey's ground, Bun's services, secure randomness and an HTTP client. */
 const services = Layer.mergeAll(
+  dockerLive(),
   Journey.layer.pipe(Layer.provideMerge(App.layer)),
   SecureRandom.layerWebCrypto,
   FetchHttpClient.layer

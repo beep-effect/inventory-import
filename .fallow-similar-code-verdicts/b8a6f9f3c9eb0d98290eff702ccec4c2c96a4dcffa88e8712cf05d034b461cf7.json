@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b8a6f9f3c9eb0d98290eff702ccec4c2c96a4dcffa88e8712cf05d034b461cf7",
+  "review_key": "similar-code:review:v1:52595bca4af2085f0709183976006f6c47ca7f5738b4c64324cec341f154faef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each draws its own page's loading boxes: SigningBodySkeleton says the signing page's loading words and holds the claim's line and tables in the body, under the page's own header; ModelCallsSkeleton draws the whole usage page, its header skeleton and the two count boxes. Both compose the kit's Skeleton; their shapes differ by page."
+}

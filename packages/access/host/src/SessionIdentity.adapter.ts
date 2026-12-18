@@ -176,7 +176,11 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
           })
           const user = yield* signedIn(session)
           return yield* accessHandlers
-            .sessionState({ user, features })
+            .sessionState({
+              user,
+              features,
+              impersonatorName: O.flatMap(session, (current) => current.impersonatorName)
+            })
             .pipe(Effect.provideService(MemberDirectory, directory))
         })
         return Sessions.of({ state })

@@ -44,6 +44,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { KnowledgeCaller } from "@inventory/knowledge-contract/values/KnowledgeCaller.value"
 import { StatedCaller, statedCallerHeader } from "@inventory/knowledge-contract/values/StatedCaller.value"
 import * as KnowledgeActor from "@inventory/knowledge-domain/Actor/Actor.context"
+import { actorOfCaller } from "@inventory/knowledge-domain/Actor/Caller.rules"
 import * as KnowledgeSessionMiddleware from "@inventory/knowledge-domain/Actor/Session.middleware"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -484,15 +485,6 @@ const statedAgent = Effect.fn("Knowledge.statedAgent")(function* (
   return agent
 })
 
-/** The knowledge actor a stated agent acts as: the member its token names, capped by its run. */
-const statedActor = (agent: KnowledgeCaller.Agent): KnowledgeActor.Actor =>
-  KnowledgeActor.Actor.make({
-    organizationId: agent.organizationId,
-    memberId: agent.memberId,
-    role: agent.role,
-    agent: O.some(agent.run)
-  })
-
 /** The knowledge actor the session on a call's headers signs in: a person, with no agent run. */
 const sessionActor = Effect.fn("Knowledge.sessionActor")(function* (
   headers: Headers.Headers
@@ -541,7 +533,7 @@ export const KnowledgeSession = Layer.effect(
       const stated = yield* statedAgent(call.headers)
       const actor = yield* O.match(stated, {
         onNone: () => sessionActor(call.headers),
-        onSome: (agent) => Effect.succeed(statedActor(agent))
+        onSome: (agent) => Effect.succeed(actorOfCaller(agent))
       })
       const who = {
         "actor.id": actor.memberId,

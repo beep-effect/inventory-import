@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $I } from "../internal/identity.ts"
+import { SpanUnit } from "./SpanUnit.value.ts"
 
 /**
  * A half-open evidence range measured in lines or Unicode code points.
@@ -19,7 +20,7 @@ import { $I } from "../internal/identity.ts"
  */
 export class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
   S.Struct({
-    unit: S.Literals(["Line", "CodePoint"]).annotateKey({ description: "How offsets are counted." }),
+    unit: SpanUnit.annotateKey({ description: "How offsets are counted." }),
     start: S.Natural.annotateKey({ description: "First included offset." }),
     end: S.Natural.annotateKey({ description: "First excluded offset." })
   })
@@ -71,7 +72,7 @@ export declare namespace Span {
    * @category models
    */
   export interface Encoded {
-    readonly unit: "Line" | "CodePoint"
+    readonly unit: SpanUnit.Encoded
     readonly start: number
     readonly end: number
   }

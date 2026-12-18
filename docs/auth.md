@@ -126,6 +126,22 @@ in that site's exact list. A copied origin, a different inbox on a preview or ma
 off. A release does not turn it on. Disable the binding to remove these routes and new passkey sign-ins on the
 site. Existing accounts, credentials, and sessions remain.
 
+### Production review settings
+
+Keep both review secrets unset during account verification. While `PROFILE_VERIFICATION_MAIL` is present,
+the production stack ignores the review pair. Verify the operator's account through Profile and confirm that
+it is verified and active before approving the switch. The operator can impersonate users.
+
+After separate approval, remove the verification setting and supply one address in `AUTH_OPERATOR_EMAILS`
+and the restricted mailbox in `DEMO_MAIL` through the production environment. Deploy through the protected
+release workflow. Both Workers receive the same operator address. Only the website receives the mailbox.
+A missing half, multiple operators or a mailbox for another origin leaves both review settings unbound.
+Check the deployed bindings and sign in again before testing. Issuing a link sends email immediately.
+Use synthetic recipients for rehearsal and obtain approval before issuing real invitations.
+
+To disable review access, remove both settings and redeploy. Check that neither Worker has the operator
+binding and the website has no review mailbox. Review existing sessions separately.
+
 ### Issuing and returning
 
 All four operations are same-origin POSTs below `/api/auth/demo`. Use the signed-in operator's own session to

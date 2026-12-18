@@ -717,3 +717,28 @@ export declare namespace AuthenticatorEnrollment {
     readonly backupCodes: readonly [string, ...ReadonlyArray<string>]
   }
 }
+
+/**
+ * The code the issuing browser displays for handoff
+ *
+ * @see {@link HandoffCode.Encoded} for the private token the other browser submits.
+ *
+ * @category models
+ */
+export class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(
+  S.Struct({
+    token: S.NonEmptyString.pipe(S.RedactedFromValue, S.annotateKey({ description: "One-time browser handoff token" }))
+  }).pipe($I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" }))
+) {}
+
+export declare namespace HandoffCode {
+  /**
+   * The one-time code sent in the private JSON body.
+   *
+   * @see {@link HandoffCode} for how the token becomes a redacted value.
+   * @category models
+   */
+  export interface Encoded {
+    readonly token: string
+  }
+}

@@ -201,6 +201,7 @@ const fixLeft = {
  */
 export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol }>()(
   S.Struct({
+    fileBytes: PeakBytes.pipe(S.annotateKey({ description: "Original file size before fixing or formatting" })),
     written: EditWrite.pipe(S.annotateKey({ description: "What the hook did to the file it read" })),
     formatted: S.Boolean.pipe(S.annotateKey({ description: "Whether oxfmt changed the text it was given" })),
     ...fixStage,
@@ -222,6 +223,7 @@ export declare namespace EditDone {
    * @category models
    */
   export interface Encoded {
+    readonly fileBytes: number
     readonly written: EditWrite.Encoded
     readonly formatted: boolean
     readonly fixEnd: FixStageEnd.Encoded
@@ -375,6 +377,16 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
       }),
       S.OptionFromOptionalKey
     ),
+    fileBytes: PeakBytes.pipe(
+      S.annotateKey({ description: "Original bytes of this file, absent when unread or on older lines" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    startRss: PeakBytes.pipe(
+      S.annotateKey({ description: "Resident bytes on entry to the hook, shared by files in a batch" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     peak: PeakBytes.pipe(
       S.annotateKey({ description: "The call's peak memory; none when it was not measured" }),
       S.OptionFromOptionalKey
@@ -414,6 +426,8 @@ export declare namespace EditRecord {
     readonly diagnostic?: { readonly written: string; readonly delivered: string; readonly first?: string }
     readonly ms: EditTimes.Encoded
     readonly harness?: PressureHarness.Encoded
+    readonly fileBytes?: number
+    readonly startRss?: number
     readonly peak?: number
   }
 }
@@ -452,12 +466,14 @@ const readFirst = "The file on disk now differs from what you wrote, so read it 
  * **Example** (A fix and the formatting written)
  *
  * ```ts
+ * import * as ByteSize from "effect/ByteSize"
  * import * as O from "effect/Option"
  * import * as Str from "effect/String"
  *
  * import { EditDone, LawFixed, editNotice } from "./EditOnce.schema.ts"
  *
  * const done = EditDone.make({
+ *   fileBytes: ByteSize.bytes(42),
  *   written: "Written",
  *   formatted: true,
  *   fixEnd: "Settled",

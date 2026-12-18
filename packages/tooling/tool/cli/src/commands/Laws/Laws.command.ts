@@ -538,6 +538,25 @@ export const exportsCommand = Command.make("exports", {}, () =>
 )
 
 /**
+ * Checks for a direct import of every outside client in a caller and a test.
+ *
+ * @category programs
+ */
+export const clientsCommand = Command.make("clients", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./Clients.check.ts")),
+    ({ clients }) =>
+      Effect.flatMap(
+        clients(),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Each outside client has a caller and a test that import its package"),
+  example({ does: "Names outside clients missing a caller or a direct test import" })
+)
+
+/**
  * `laws clones`: `fallow dupes` finds no clone group in the repository.
  *
  * @category programs
@@ -1943,6 +1962,7 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
     ciPartitionsCommand.pipe(withReach("own")),
+    clientsCommand.pipe(withReach("own")),
     clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),

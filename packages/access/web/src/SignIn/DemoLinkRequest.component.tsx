@@ -11,6 +11,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as React from "react"
 
 import { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import {
@@ -26,10 +27,12 @@ import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { DemoMailScope } from "./DemoLinkRequest.atoms.ts"
+import { demoLinkBook } from "./DemoLinkRequest.catalog.ts"
 
 const readMailbox = readScalarForm(DemoMailbox)
 
 function RequestForm() {
+  const say = useAtomValue(readerWording).say(demoLinkBook)
   const id = React.useId()
   const form = useAtomValue(DemoMailScope.use())
   const [invalid, setInvalid] = useAtom(form.invalid)
@@ -38,8 +41,8 @@ function RequestForm() {
   if (AsyncResult.isSuccess(result))
     return (
       <>
-        <p role="status">If that address can sign in with a link, we'll send one. Check your email.</p>
-        <DialogClose render={<Button variant="outline" />}>Done</DialogClose>
+        <p role="status">{say("DemoSent")}</p>
+        <DialogClose render={<Button variant="outline" size="touch" />}>{say("DemoDone")}</DialogClose>
       </>
     )
   return (
@@ -58,7 +61,7 @@ function RequestForm() {
       }}
     >
       <Field data-agent-secret>
-        <FieldLabel htmlFor={id}>Email address</FieldLabel>
+        <FieldLabel htmlFor={id}>{say("DemoAddress")}</FieldLabel>
         <Input
           id={id}
           name="email"
@@ -71,21 +74,22 @@ function RequestForm() {
         />
         {invalid ? (
           <p id={id + "-error"} role="alert">
-            Enter a valid email address.
+            {say("DemoInvalid")}
           </p>
         ) : null}
       </Field>
-      {AsyncResult.isFailure(result) ? (
-        <p role="alert">We couldn't accept the request. Wait a moment and try again.</p>
-      ) : null}
+      {AsyncResult.isFailure(result) ? <p role="alert">{say("DemoFailed")}</p> : null}
       <Button
         type="submit"
+        size="touch"
+        className="h-auto min-h-11 whitespace-normal"
         focusableWhenDisabled
         disabled={result.waiting}
         data-agent-confirm="Requests a one-time sign-in link by email"
       >
-        {result.waiting ? "Requesting link…" : "Send sign-in link"}
+        {result.waiting ? say("DemoPending") : say("DemoSend")}
       </Button>
+      <DialogClose render={<Button type="button" variant="outline" size="touch" />}>{say("DemoCancel")}</DialogClose>
     </form>
   )
 }
@@ -96,13 +100,18 @@ function RequestForm() {
  * @category constructors
  */
 export function DemoLinkRequest() {
+  const say = useAtomValue(readerWording).say(demoLinkBook)
   return (
     <Dialog>
-      <DialogTrigger render={<Button type="button" variant="quiet" size="sm" />}>Email me a sign-in link</DialogTrigger>
-      <DialogContent>
+      <DialogTrigger
+        render={<Button type="button" variant="quiet" size="touch" className="h-auto min-h-11 whitespace-normal" />}
+      >
+        {say("DemoLink")}
+      </DialogTrigger>
+      <DialogContent showCloseButton={false} className="[&_input]:min-h-11">
         <DialogHeader>
-          <DialogTitle>Email me a sign-in link</DialogTitle>
-          <DialogDescription>Use the email address where you received your invitation.</DialogDescription>
+          <DialogTitle>{say("DemoLink")}</DialogTitle>
+          <DialogDescription>{say("DemoInstructions")}</DialogDescription>
         </DialogHeader>
         <DemoMailScope.Provider>
           <RequestForm />

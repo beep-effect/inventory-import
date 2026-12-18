@@ -14,7 +14,12 @@ import type * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { activityCount, activityEndpoints, identityEndpoints, peopleEndpoints } from "@inventory/access-host/Http"
-import { assistantEndpoints, importsEndpoints, itemsEndpoints } from "@inventory/catalog-host/Http"
+import {
+  assistantEndpoints,
+  importsEndpoints,
+  itemsEndpoints,
+  teamChannelEndpoints
+} from "@inventory/catalog-host/Http"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -103,9 +108,9 @@ const ImportHandlers = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["imports"]>,
     never,
-    Effect.Services<typeof importsEndpoints>
+    Effect.Services<typeof importsEndpoints> | Effect.Services<typeof teamChannelEndpoints>
   > {
-    const endpoints = yield* importsEndpoints
+    const endpoints = { ...(yield* importsEndpoints), ...(yield* teamChannelEndpoints) }
     return handlers.handleAll(finishingWrites(endpoints, Api.groups.imports.endpoints))
   })
 )

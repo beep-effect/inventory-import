@@ -13,14 +13,17 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import { consentTitle } from "@inventory/access-web/Consent/Consent.atoms"
 import { Consent } from "@inventory/access-web/Consent/Consent.screen"
-import { deviceWords } from "@inventory/access-web/Device/Device.data"
+import { deviceTitle } from "@inventory/access-web/Device/Device.atoms"
 import { Device } from "@inventory/access-web/Device/Device.screen"
+import { OperatorBanner } from "@inventory/access-web/Session/OperatorBanner.component"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
+import { signingPathPrefix, signingWords } from "@/Knowledge/Signing.data"
 import { ready } from "@/Runtime/Api.runtime"
 
 import { AppShell } from "./AppShell.component.tsx"
@@ -41,15 +44,14 @@ const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency:
 
 const settingsScreen = loadChunk(() => import("./Settings.screen.tsx")).pipe(Effect.map((module) => module.Settings))
 
+// The signing page is its own chunk, drawn once the runtime's clients are here: its read and its rulings run there.
+const signingScreen = Effect.all([loadChunk(() => import("@/Knowledge/SigningPage.screen")), ready], {
+  concurrency: "unbounded"
+}).pipe(Effect.map(([module]) => module.SigningPage))
+
 const demoEntryScreen = loadChunk(() => import("./DemoEntry.component.tsx")).pipe(
   Effect.map((module) => module.DemoEntryScreen)
 )
-
-const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
-  if (consent) return "Allow access"
-  if (device) return deviceWords.title
-  return "Inventory import"
-}
 
 // Development only: the review region's gallery at /gallery/review. In a production build the condition is a
 // constant false, so the page and its made-up data are not in the bundle.
@@ -86,36 +88,55 @@ const developmentGallery = (path: string) => {
 }
 
 function SignedInPage({ path }: { readonly path: string }) {
+  const allow = useAtomValue(consentTitle)
+  const connect = useAtomValue(deviceTitle)
   const settings = A.findFirst(settingsPages, (entry) => entry.path === path)
   if (O.isSome(settings))
     return (
       <SignedIn title="Inventory" accountPage>
+        <OperatorBanner />
         <React.Suspense fallback={<Skeleton className="mx-auto mt-8 h-64 max-w-xl" />}>
           <LazyScreen screen={settingsScreen} props={{ section: settings.value.label }} />
         </React.Suspense>
       </SignedIn>
     )
-  const consent = path === "/consent"
-  const device = path === "/device"
-  const title = pageTitle({ consent, device })
-  return (
-    <SignedIn title={title}>
-      {consent ? (
+  if (Str.startsWith(signingPathPrefix)(path))
+    return (
+      <SignedIn title={signingWords.title}>
+        <OperatorBanner />
+        <AppShell title="Inventory import">
+          <React.Suspense fallback={<Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />}>
+            <LazyScreen screen={signingScreen} props={{}} />
+          </React.Suspense>
+        </AppShell>
+      </SignedIn>
+    )
+  if (path === "/consent")
+    return (
+      <SignedIn title={allow}>
+        <OperatorBanner />
         <Consent />
-      ) : device ? (
+      </SignedIn>
+    )
+  if (path === "/device")
+    return (
+      <SignedIn title={connect}>
+        <OperatorBanner />
         <Device />
-      ) : (
-        <React.Suspense
-          fallback={
-            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-            <AppShell title="Inventory import">
-              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-            </AppShell>
-          }
-        >
-          <LazyScreen screen={workspaceScreen} props={{}} />
-        </React.Suspense>
-      )}
+      </SignedIn>
+    )
+  return (
+    <SignedIn title="Inventory import">
+      <React.Suspense
+        fallback={
+          // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+          <AppShell title="Inventory import">
+            <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+          </AppShell>
+        }
+      >
+        <LazyScreen screen={workspaceScreen} props={{}} />
+      </React.Suspense>
     </SignedIn>
   )
 }

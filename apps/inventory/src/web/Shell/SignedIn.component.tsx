@@ -22,6 +22,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as React from "react"
 
 import { ContinueAsAccount } from "@inventory/access-web/Session/ContinueAsAccount.component"
+import { OperatorBanner } from "@inventory/access-web/Session/OperatorBanner.component"
 import { refreshSession, session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { sessionEnded, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
@@ -115,6 +116,7 @@ function FirstOrganization() {
   const leave = useAtomSet(signOutHere)
   return (
     <>
+      <OperatorBanner />
       {O.exists(features, (site) => site.canCreateOrganization) ? (
         <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
       ) : (

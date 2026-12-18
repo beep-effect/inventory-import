@@ -80,7 +80,7 @@ function SidebarFrame(props: AppShellProps & { readonly main: string }) {
       {/* min-w-0: a wide table scrolls inside its own frame instead of pushing the page past the screen. */}
       <SidebarInset className={props.fill === true ? "min-h-0 min-w-0 overflow-hidden" : "min-w-0"}>
         <header className="flex h-12 flex-none items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
+          <SidebarTrigger className="-ml-1 max-sm:size-11" />
           <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
           <span className="sr-only">{props.title}</span>
           <div className="min-w-0">{props.crumbs}</div>

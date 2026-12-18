@@ -114,7 +114,8 @@ export const recordingCommands = (recorded: {
     const accept: KnowledgeCommandsShape["accept"] = notInThisTest
     const reject: KnowledgeCommandsShape["reject"] = notInThisTest
     const withdraw: KnowledgeCommandsShape["withdraw"] = notInThisTest
-    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, myProposals })
+    const pendingProposal: KnowledgeCommandsShape["pendingProposal"] = notInThisTest
+    return KnowledgeCommands.of({ submit, accept, reject, withdraw, workItem, myProposals, pendingProposal })
   })
 
 /**

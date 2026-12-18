@@ -6,6 +6,7 @@
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
+import { modelEntry } from "@beep/locale/Entry"
 
 import { $I } from "../internal/identity.ts"
 
@@ -53,6 +54,42 @@ export const signOutBook = {
     Stay: "Stay signed in",
     Leave: "Sign out of all accounts on this browser"
   },
-  es: {},
+  es: {
+    Title: modelEntry({
+      text: "¿Cerrar sesión y descartar el trabajo no guardado?",
+      sourceHash: "b232c897a3953d4d87d996f02723185609c0e71e0a0bd5c6649e64b3f8d84a06",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Files: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} archivo no cargado}}\n* {{{$count} archivos no cargados}}",
+      sourceHash: "354d1e90ac3dba94318a5591f88f5c8519c71f7a6a2538f3b0d08f6217907d7c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Decisions: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} decisión no guardada}}\n* {{{$count} decisiones no guardadas}}",
+      sourceHash: "7be4639bbb3226ce30f21327c499d763bad71a6d67a1da79030abdf7512b76f2",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Stay: modelEntry({
+      text: "Mantener la sesión iniciada",
+      sourceHash: "b0a1ca803387ac6ec0f2123f8ca09989ed21f441f2bdb7b62f87cda275837031",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    }),
+    Leave: modelEntry({
+      text: "Cerrar sesión en todas las cuentas de este navegador",
+      sourceHash: "e0d3e23cfa4ad3f2412aeeda356171bc5826eb19818f169d86552848329fd5cd",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-17",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof SignOutCopy>

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d5f1f584f23d19eca6832e57f216d7d0343fa362851c8450729c6be5dc19f36",
+  "review_key": "similar-code:review:v1:d939bd485e58a94cea5b31a7b79ecb6e8a8373bca7b96e3f5a0c27f730c2a5ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relayedRecord and recordOf (EditOnce.task.ts) both make an EditRecord from a Measurement and share callerFields for the caller's time, harness and session. relayedRecord amends the record a child hook already wrote: it keeps the child's counts, marks the route Relayed, keeps the higher of two process peaks and the starting memory of that process. recordOf builds the record of a call this process ran itself from its own outcome, laws and file size, and delegates to relayedRecord when a child answered. One is the other's branch, not its copy."
+}

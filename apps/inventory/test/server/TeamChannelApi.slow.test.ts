@@ -1,0 +1,46 @@
+/**
+ * Authorization and validation through the catalog's HTTP handlers on D1.
+ *
+ * @packageDocumentation
+ */
+
+import { layer } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as Effect from "effect/Effect"
+import * as HttpApiTest from "effect/http-api/HttpApiTest"
+
+import { InvalidTeamChannel } from "@inventory/catalog-contract/Catalog.contract"
+import { Forbidden } from "@inventory/kernel/AccessError"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
+import { TypedApp, as } from "./support/app.ts"
+
+layer(TypedApp)("team channel permissions", (it) => {
+  it.effect(
+    "a member reads the channel, only admins replace or clear it, and a bad ID leaves it intact",
+    // literal-case: HttpApi group name.
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestApiNeeds<"imports">> {
+      const { imports } = yield* HttpApiTest.groups(Api, ["imports"])
+      const admin = as("mem_dana")
+      const editor = as("mem_marcus")
+      const save = (channelId: string) => imports.setTeamChannel({ payload: { channelId } })
+      yield* save("123456789012345678").pipe(admin, Effect.orDie)
+      const read = yield* imports.teamChannel().pipe(editor, Effect.orDie)
+      assertSome(read.channelId, "123456789012345678")
+      const refusedSave = yield* save("456").pipe(editor, Effect.flip, Effect.orDie)
+      assertTrue(Forbidden.is(refusedSave))
+      const refusedClear = yield* imports.clearTeamChannel().pipe(editor, Effect.flip, Effect.orDie)
+      assertTrue(Forbidden.is(refusedClear))
+      for (const value of ["", "#general", "123456789012345678901"]) {
+        const failure = yield* save(value).pipe(admin, Effect.flip, Effect.orDie)
+        assertTrue(InvalidTeamChannel.is(failure))
+      }
+      const saved = yield* imports.teamChannel().pipe(admin, Effect.orDie)
+      assertSome(saved.channelId, "123456789012345678")
+      yield* imports.clearTeamChannel().pipe(admin, Effect.orDie)
+      const cleared = yield* imports.teamChannel().pipe(admin, Effect.orDie)
+      assertNone(cleared.channelId)
+    })
+  )
+})
