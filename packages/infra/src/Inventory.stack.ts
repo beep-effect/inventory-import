@@ -408,6 +408,23 @@ const profileMailFor = (plan: StagePlan) =>
 /** Staging and production keep their database and the models' Durable Object classes: no deploy deletes them. */
 const keepsStorageOf = (plan: StagePlan) => StagePlan.guards.Staging(plan) || StagePlan.guards.Production(plan)
 
+// decision: 2026-12-17-the-preview-posts-its-address-on-its-pull-request
+// A run without a GitHub token (a workflow that has not granted one yet, or a person's own deploy) posts nothing.
+const previewAddress = Effect.fnUntraced(function* (plan: StagePlan, body: ReturnType<typeof Output.interpolate>) {
+  const token = yield* Config.option(Config.Redacted("GITHUB_TOKEN"))
+  if (!StagePlan.guards.Preview(plan) || O.isNone(token)) {
+    return
+  }
+  const issueNumber = yield* PreviewIssueNumber.decodeEffect(plan.stage)
+  yield* GitHub.Comment("PreviewAddress", {
+    owner: "beep-effect",
+    repository: "inventory-import",
+    issueNumber,
+    body,
+    allowDelete: false
+  })
+})
+
 /**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
@@ -735,17 +752,10 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
-  // decision: 2026-12-17-the-preview-posts-its-address-on-its-pull-request
-  if (StagePlan.guards.Preview(plan)) {
-    const issueNumber = yield* PreviewIssueNumber.decodeEffect(plan.stage)
-    yield* GitHub.Comment("PreviewAddress", {
-      owner: "beep-effect",
-      repository: "inventory-import",
-      issueNumber,
-      body: Output.interpolate`[Open the preview](${website.url}). Only email addresses listed in the preview environment can open it.`,
-      allowDelete: false
-    })
-  }
+  yield* previewAddress(
+    plan,
+    Output.interpolate`[Open the preview](${website.url}). Only email addresses listed in the preview environment can open it.`
+  )
 
   yield* website
     .bind("purchasing-preview", {

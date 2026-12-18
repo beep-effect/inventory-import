@@ -24,17 +24,19 @@ import { declarationLayer } from "./declarationLayer.ts"
 
 const declarations = inventory.pipe(InfraStage.provided, refusalsAsConfig, Effect.andThen(Alchemy.Stack))
 
+const previewEnv = {
+  PREVIEW_ACCESS: "reviewer@example.test",
+  PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
+  SEED_OPERATOR_EMAIL: "operator@example.test"
+}
+
 const comments = (stack: Alchemy.Stack["Service"]) =>
   A.filter(R.values(stack.resources), (resource) => resource.Type === GitHub.Comment.Type)
 
 layer(
   declarationLayer({
     stage: "pr-42",
-    env: {
-      PREVIEW_ACCESS: "reviewer@example.test",
-      PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
-      SEED_OPERATOR_EMAIL: "operator@example.test"
-    }
+    env: { ...previewEnv, GITHUB_TOKEN: "synthetic-github-token" }
   })
 )("preview inventory", (it) => {
   it.effect(
@@ -60,6 +62,16 @@ layer(
       expect(body).toBe(
         `[Open the preview](${url}). Only email addresses listed in the preview environment can open it.`
       )
+    })
+  )
+})
+
+layer(declarationLayer({ stage: "pr-42", env: previewEnv }))("preview inventory without a GitHub token", (it) => {
+  it.effect(
+    "deploys without a comment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
+      const stack = yield* declarations
+      expect(comments(stack)).toHaveLength(0)
     })
   )
 })
