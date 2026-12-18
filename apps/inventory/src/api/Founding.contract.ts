@@ -45,7 +45,7 @@ export declare namespace FoundingAsked {
    * @category models
    * @see {@link FoundingAsked} for the request it decodes to
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly name: OrganizationName.Encoded
     readonly founder: UserId.Encoded
     readonly idempotencyKey: RequestId.Encoded
@@ -80,7 +80,7 @@ export declare namespace StoredFoundingAsked {
    * @category models
    * @see {@link StoredFoundingAsked} for the decoded request
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly idempotencyKey: RequestId.Encoded
   }
@@ -112,7 +112,7 @@ export declare namespace Founded {
    * @category models
    * @see {@link Founded} for the response it decodes to
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly memberId: MemberId.Encoded
   }
@@ -143,7 +143,7 @@ export declare namespace FoundingMessage {
    * @category models
    * @see {@link FoundingMessage} for the response it decodes to
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly reason: Sentence.Encoded
   }
 }
