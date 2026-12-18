@@ -134,6 +134,7 @@ const answerApiKeyItems = ({
 /**
  * Serves read-only `GET /api/keys/organizations/:organizationId/items` requests at {@link apiKeyItemsPath}.
  * Clients build the path with {@link apiKeyItemsPathOf} and send their Better Auth key in {@link apiKeyHeader}.
+ * The route reads items from {@link McpItemSource} and reports key refusals as {@link ApiKeyRefused}.
  *
  * @category layers
  */

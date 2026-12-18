@@ -122,7 +122,7 @@ const identifying = (call: { readonly grant: Grant; readonly need: KnowledgeNeed
     )
   )
 
-/** The refusal a call meets, or `Identified` when nothing refused it. */
+/** The {@link KnowledgeRefused} value for a denied call, or `Identified` when the call succeeds. */
 const refusalOf = (call: { readonly grant: Grant; readonly need: KnowledgeNeed }) =>
   identifying(call).pipe(Effect.match({ onFailure: (refusal) => refusal, onSuccess: () => "Identified" }))
 

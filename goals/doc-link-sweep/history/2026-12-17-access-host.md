@@ -115,3 +115,19 @@ links. The package model alone has no records for the two imported targets.
 Explain the read and proposal scopes, the restriction on rulings and the
 email comparison directly. Leave out the three links that failed lookup.
 The six edits changed only JSDoc and the package reported zero findings.
+
+## Reread at `a042a313a6`
+
+The second run resumed after the first subscription reached its limit.
+Both readers covered 917 items, including three new IDs. Verification
+matched every verdict pair, every block hash and all 291 source and target
+hashes. No required companion direction was missing. Thirty of the 33
+previous findings cleared. Three remained open and 13 were new.
+The local archive of receipts and both logs has SHA-256
+`30addcdbe234a1098a091fb2f2c643c28bde701bae6e413cfd42fb2ec7c2f6a7`.
+
+Both escalations repeated the earlier requests to link `KnowledgeCredentials`
+and `EmailString`. The package checker again returned `NotFound` for both.
+The next edits apply the existing decision to describe the behavior directly.
+They also name the issuer stub in code formatting because the private test
+helper has no documentation entry. The other 13 blocks link their collaborators.

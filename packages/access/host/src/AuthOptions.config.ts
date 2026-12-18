@@ -133,7 +133,7 @@ declare namespace EarliestMembership {
   }
 }
 
-/** The id of a stored member row, read only to name the row in the log; any text. */
+/** Any text can identify the stored member row in the {@link StoredMembershipUnreadable} log entry. */
 class StoredRowId extends S.Opaque<StoredRowId, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The member row's id as stored" })) }).pipe(
     $I.annotate("StoredRowId", { description: "The id of a stored member row" })

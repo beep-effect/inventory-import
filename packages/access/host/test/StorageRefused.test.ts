@@ -1,7 +1,7 @@
 /**
  * With a database that fails every statement, each access store method returns {@link StorageUnavailable}: reads
  * use "read" and each batch as "write"; a session Better Auth cannot read refuses the same, and the `/api/v1`
- * identity answers it as a 503 whose body holds the step and nothing of the database's error.
+ * {@link Identity} answers it as a 503 whose body holds the step and nothing of the database's error.
  *
  * @packageDocumentation
  */

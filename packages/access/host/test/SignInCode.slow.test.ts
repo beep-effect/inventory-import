@@ -106,7 +106,7 @@ const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
     return { status: response.status, body: text, cookie: O.fromNullOr(response.headers.get("set-cookie")) }
   })
 
-/** Better Auth with sign-in by code over `store`, delivering through `delivery`, answering one POST at a time. */
+/** Serves one POST at a time with {@link withSignInCodes} using `store` for data and `delivery` for codes. */
 const codeRoutes = ({ store, delivery }: { readonly store: Store; readonly delivery: SignInCodeDeliveryShape }) =>
   post(
     betterAuth(

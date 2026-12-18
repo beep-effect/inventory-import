@@ -260,11 +260,11 @@ const findMemberMany = <T>(input: {
   )
 
 /**
- * Browser sign-in keeps both reads and writes of `member` on the D1 member roster accessed through
- * {@link authDatabase} so SCIM tombstones, People additions and role updates, and D1 composite foreign keys
- * share one authority. Organization reads and writes, user and session writes, teams, API keys, and native
- * transactions run on PostgreSQL through {@link trialDatabase} with {@link trialAdapterOptions}.
- * Cross-store joins hydrate `member` onto organizations as well as
+ * Browser sign-in keeps both reads and writes of `member` on the D1 member roster through
+ * {@link authDatabase} with {@link authAdapterOptions}. SCIM tombstones, People additions and role updates,
+ * and D1 composite foreign keys share one authority. Organization reads and writes, user and session
+ * writes, teams, API keys, and native transactions run on PostgreSQL through {@link trialDatabase}
+ * with {@link trialAdapterOptions}. Cross-store joins hydrate `member` onto organizations as well as
  * `organization` and `user` onto members across both stores. The directory uses its own PostgreSQL adapter,
  * {@link trialDirectoryDatabase}.
  *

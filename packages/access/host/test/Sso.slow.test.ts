@@ -1,5 +1,5 @@
 /**
- * OIDC sign-in against the issuer stubbed by {@link withIssuer} and SAML sign-in with the assertion signed by
+ * OIDC sign-in against the issuer stubbed by `withIssuer` and SAML sign-in with the assertion signed by
  * {@link samlFixture}. An unverified domain, a foreign domain and another organization's member are refused.
  * Removing the Prairie membership leaves Northline's session usable.
  *

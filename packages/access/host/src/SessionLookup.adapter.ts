@@ -47,7 +47,12 @@ import { memberNowOf } from "./internal/sessionLookup.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { readRefused, sessionRefused } from "./internal/storage.ts"
 
-/** The site writes this header only on the private admin RPC. @category constants */
+/**
+ * The site writes this header only on the private admin RPC. {@link SessionLookupOnBinding} reads it
+ * as the expected issuer of the MCP bearer token.
+ *
+ * @category constants
+ */
 export const foundingIssuerHeader = "x-inventory-founding-issuer"
 
 const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAuth | MemberDirectory> =>

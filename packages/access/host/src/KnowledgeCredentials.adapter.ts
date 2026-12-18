@@ -155,7 +155,7 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
 })
 
 /**
- * Identifies agents by bearer token and people by session, and verifies passkey assertions for rulings.
+ * Identifies who called a knowledge route and verifies which of the signed-in person's passkeys signed a ruling.
  *
  * **Details**
  *

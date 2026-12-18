@@ -1,5 +1,6 @@
 /**
- * A signed Stripe webhook updates one organization's subscription and leaves the other organization's alone.
+ * With {@link configuredBilling}, a signed Stripe webhook updates one organization's subscription
+ * and leaves the other organization's alone.
  *
  * @packageDocumentation
  */

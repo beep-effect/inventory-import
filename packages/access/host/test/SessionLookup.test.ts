@@ -2,8 +2,8 @@
  * Tests of {@link SessionLookupLive} for every model's `Session` middleware, using the twins from
  * {@link accessMemory} and sessions from {@link BetterAuthTest}: who a session acts as, the page that names
  * somebody else, the minute a verdict is trusted for, and whether a member is still in the organization a
- * guarded read asks about, and whether the person signed in is a named operator, which the model's Worker reads
- * before an operator's founding.
+ * guarded read asks about. Before founding, the model's Worker uses {@link SessionLookupOnBinding} to check
+ * whether the caller is a named operator by session or MCP bearer token.
  *
  * @packageDocumentation
  */

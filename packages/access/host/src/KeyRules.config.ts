@@ -1,7 +1,8 @@
 /**
- * The rules around Better Auth's API key routes. An organization key stores the ceiling its admin picked, viewer or
- * editor. A personal key stores its member's own {@link Role}, never a higher one, and names that member. An admin may
- * revoke a personal key; another member may not.
+ * Better Auth routes distinguish organization keys ({@link organizationKeyConfigId}) from personal keys
+ * ({@link personalKeyConfigId}). An organization key stores the viewer or editor ceiling its admin picked.
+ * A personal key names its member and stores that member's own {@link Role}, never a higher one.
+ * Only an admin may revoke another member's personal key.
  *
  * @packageDocumentation
  */
@@ -183,7 +184,7 @@ const removeKey = (input: { readonly ctx: GenericEndpointContext; readonly id: s
     catch: () => refused("That key could not be revoked.")
   })
 
-/** The key a revocation names, when its body names a personal key by its id. */
+/** The key ID from a revocation request that names the personal key configuration {@link personalKeyConfigId}. */
 const personalKeyNamed = (body: unknown): O.Option<string> =>
   O.flatMap(Fields.decodeUnknownOption(body), (fields) =>
     O.contains(Text.decodeUnknownOption(fields["configId"]), personalKeyConfigId)

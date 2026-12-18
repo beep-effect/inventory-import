@@ -1,7 +1,7 @@
 /**
- * What Better Auth's session says, in the access context's own ids: the two share their text and their rules. Read by
- * the session lookup and by the session answer the browser asks for, so both start from the same user. And the
- * request's headers as Better Auth reads them, the Fetch API's `Headers`.
+ * {@link signedIn} converts a Better Auth session to access IDs with the same text and validation rules.
+ * The session lookup and the browser's session response start from the same user.
+ * {@link webHeadersOf} converts request headers to the Fetch API's `Headers` for Better Auth.
  *
  * @packageDocumentation
  */
