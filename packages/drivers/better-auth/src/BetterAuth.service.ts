@@ -788,18 +788,8 @@ const unmountedSessionLayer = <R>(
       const session: BetterAuthShape["session"] = built.session
       const api: BetterAuthShape["api"] = built.api
       const adapter: BetterAuthShape["adapter"] = built.adapter
-      return BetterAuth.of({
-        publicOrigin,
-        handle,
-        endpoint,
-        session,
-        api,
-        adapter,
-        ...O.match(O.fromUndefinedOr(built.mcpBearer), {
-          onNone: () => ({}),
-          onSome: (mcpBearer) => ({ mcpBearer })
-        })
-      })
+      const mcpBearer: BetterAuthShape["mcpBearer"] = built.mcpBearer
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
     })
   )
 
@@ -856,15 +846,17 @@ export interface BetterAuthShape {
    * Verifies an MCP access token and reads whether its consent row is still stored. Present on the site's auth
    * instance. Absent on a test double that only reads sessions.
    */
-  readonly mcpBearer?: {
-    /** The origin that signs MCP tokens: the public origin, or the loopback issuer without one. */
-    readonly issuer: string
-    readonly verify: {
-      (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
-      (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
-    }
-    readonly consentStands: (query: ConsentQuery) => Effect.Effect<boolean, BetterAuthError>
-  }
+  readonly mcpBearer?:
+    | {
+        /** The origin that signs MCP tokens: the public origin, or the loopback issuer without one. */
+        readonly issuer: string
+        readonly verify: {
+          (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+          (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
+        }
+        readonly consentStands: (query: ConsentQuery) => Effect.Effect<boolean, BetterAuthError>
+      }
+    | undefined
 }
 
 /**

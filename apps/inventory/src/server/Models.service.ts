@@ -421,7 +421,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const knowledgeServer: ModelsShape["knowledgeServer"] = KnowledgeServer.clientHttp(
           `${bound}${HostedModel.serverPath("knowledge")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http))
-
+        const knowledgeMember: ModelsShape["knowledgeMember"] = KnowledgeMember.clientHttp(
+          `${bound}${HostedModel.memberPath("knowledge")}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
         const answered = answeredOver(binding)
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
@@ -438,7 +440,13 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           if (O.isSome(addressedMember)) forwarded.headers.set(addressedMemberHeader, addressedMember.value)
           return yield* answered(forwarded)
         })
-        return modelsWithAdmin({
+        const found: ModelsShape["found"] = foundOver({
+          issuer: O.fromUndefinedOr(binding.siteIssuer),
+          admin: AccessAdminApi.clientHttp(`${bound}${accessAdminPath}`).pipe(
+            Effect.provideService(HttpClient.HttpClient, http)
+          )
+        })
+        return Models.of({
           usageServer,
           catalogServer,
           catalogMember,
@@ -446,13 +454,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           accessServer,
           accessMember,
           knowledgeServer,
-          knowledgeMember: KnowledgeMember.clientHttp(`${bound}${HostedModel.memberPath("knowledge")}`).pipe(
-            Effect.provideService(HttpClient.HttpClient, http)
-          ),
-          issuer: O.fromUndefinedOr(binding.siteIssuer),
-          admin: AccessAdminApi.clientHttp(`${bound}${accessAdminPath}`).pipe(
-            Effect.provideService(HttpClient.HttpClient, http)
-          )
+          knowledgeMember,
+          found
         })
       })
     ).pipe(Layer.provide(SessionSaidPerCall), Layer.provide(FetchHttpClient.layer))
@@ -529,7 +532,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const knowledgeServer: ModelsShape["knowledgeServer"] = KnowledgeServer.clientInProcess.pipe(
           Effect.provideContext(hosted.knowledge)
         )
-
+        const knowledgeMember: ModelsShape["knowledgeMember"] = KnowledgeMember.clientInProcess.pipe(
+          Effect.provideContext(hosted.knowledge)
+        )
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
@@ -547,7 +552,11 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             step: "Models.member"
           })
         })
-        return modelsWithAdmin({
+        const found: ModelsShape["found"] = foundOver({
+          issuer: O.none(),
+          admin: AccessAdminApi.clientInProcess.pipe(Effect.provideContext(hosted.access))
+        })
+        return Models.of({
           usageServer,
           catalogServer,
           catalogMember,
@@ -555,9 +564,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           accessServer,
           accessMember,
           knowledgeServer,
-          knowledgeMember: KnowledgeMember.clientInProcess.pipe(Effect.provideContext(hosted.knowledge)),
-          issuer: O.none(),
-          admin: AccessAdminApi.clientInProcess.pipe(Effect.provideContext(hosted.access))
+          knowledgeMember,
+          found
         })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
@@ -762,20 +770,17 @@ const FoundingRefused = S.Union([...FoundOrganization.Command.rejects]).pipe(
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
-/** Both transports expose the same clients and send founding through the access admin API. */
-const modelsWithAdmin = ({ admin, issuer, ...clients }: Omit<ModelsShape, "found"> & FoundingClient): ModelsShape =>
-  Models.of({ ...clients, found: foundOver({ admin, issuer }) })
-
-interface FoundingClient {
-  readonly issuer: O.Option<string>
-  readonly admin: Effect.Effect<ClientOf<typeof AccessAdminApi>, never, Scope.Scope>
-}
-
 /**
  * `found` over the access model's admin Api, however this Worker reaches it: the founding sent with only the headers
  * a model call carries, its declared refusals typed, anything else the records not reached.
  */
-const foundOver = ({ admin, issuer }: FoundingClient): ModelsShape["found"] =>
+const foundOver = ({
+  admin,
+  issuer
+}: {
+  readonly issuer: O.Option<string>
+  readonly admin: Effect.Effect<ClientOf<typeof AccessAdminApi>, never, Scope.Scope>
+}): ModelsShape["found"] =>
   Effect.fn("Models.found")(function* ({
     commandId,
     command,

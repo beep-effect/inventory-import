@@ -42,7 +42,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Sentence } from "@inventory/kernel/Text"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
-import { adminRoute, Founded, FoundingAsked, FoundingMessage, StoredFoundingAsked } from "../api/Founding.contract.ts"
+import { Founded, FoundingAsked, FoundingMessage, StoredFoundingAsked, adminRoute } from "../api/Founding.contract.ts"
 import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 import { FoundingAccounts } from "./FoundingAccounts.service.ts"
