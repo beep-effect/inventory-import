@@ -205,7 +205,10 @@ interface Watched<A> {
   readonly calls: ReadonlyArray<string>
 }
 
-/** The breach service answers that the password of SHA-1 `hash` was seen 4 times, and every request is recorded. */
+/**
+ * Simulates four sightings of the password whose {@link sha1} digest is `hash`.
+ * The returned {@link Watched} value records the result and every request URL.
+ */
 const watchingBreach: {
   (hash: string): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<Watched<A>, E, R>
   <A, E, R>(effect: Effect.Effect<A, E, R>, hash: string): Effect.Effect<Watched<A>, E, R>

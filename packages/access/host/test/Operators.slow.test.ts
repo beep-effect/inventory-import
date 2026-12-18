@@ -1,7 +1,7 @@
 /**
- * Named operators on the Admin plugin: an organization admin is refused, operators cannot use the routes in
- * {@link closedOperatorPaths} to set passwords or change memberships, and signing in as a person lasts at most an hour
- * and records both people.
+ * An organization admin cannot act as a named operator. {@link closedOperatorPaths} disables admin routes
+ * including password changes. A separate check blocks membership changes. Signing in as another person
+ * lasts at most an hour and records both people.
  *
  * @packageDocumentation
  */

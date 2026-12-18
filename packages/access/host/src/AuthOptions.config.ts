@@ -1044,7 +1044,10 @@ export const signInCodes = (delivery: SignInCodeDeliveryShape): AuthPluginDeclar
   disabledPaths: signInCodeClosedPaths
 })
 
-/** The configuration `rules` with the email-code plugin and its closed routes added. */
+/**
+ * The configuration `rules` with the email-code plugin from {@link signInCodes} added and the routes in
+ * {@link signInCodeClosedPaths} disabled.
+ */
 const signInCodesAdded = <Rules extends AuthRules>({
   rules,
   delivery

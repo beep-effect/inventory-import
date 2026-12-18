@@ -32,6 +32,8 @@ const operatorList = S.String.pipe(
 
 /**
  * Read the stage's explicitly named operator accounts. An unconfigured stage grants no operator authority.
+ * {@link accountRecovery} limits review and resets to these operators. A nonempty list disables self-service
+ * creation in {@link organizationCreation}.
  *
  * @category programs
  */

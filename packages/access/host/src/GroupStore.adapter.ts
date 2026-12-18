@@ -1,8 +1,8 @@
 /**
  * {@link GroupStoreD1} implements {@link GroupStore} using the membership tables shared with Better Auth's
  * organization plugin. Reads use the {@link BetterAuth} adapter. Team writes and defined role creation use its
- * `api` endpoints. Team after-hooks record audit lines. The app writes `member.definedRole` directly for
- * `grant` and `revoke`.
+ * `api` endpoints. Team after-hooks record audit lines through {@link TeamAuditHooks} provided for each call.
+ * The app writes `member.definedRole` directly for `grant` and `revoke`.
  *
  * @packageDocumentation
  */

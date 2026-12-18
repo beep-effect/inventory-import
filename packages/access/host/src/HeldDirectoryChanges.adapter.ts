@@ -397,8 +397,9 @@ const beginConfirming = ({ actor, confirmingBy, scope }: HeldReview) =>
   O.isSome(confirmingBy) ? Effect.void : confirming({ scope, by: O.some(actor.id) })
 
 /**
- * Confirm one held change as the admin who began confirming it and mark it confirmed; the model's commits, when it
- * holds the organization. A refusal applied nothing, so it clears who was confirming and the change can be dismissed;
+ * Confirm one held change as the admin who began confirming it and mark it confirmed.
+ * Return the model's commits when {@link peopleFounded} finds that the model holds the organization.
+ * A refusal applied nothing, so it clears who was confirming and the change can be dismissed;
  * any other failure keeps it, since the change may have applied.
  */
 const confirmHeld = Effect.fnUntraced(function* ({

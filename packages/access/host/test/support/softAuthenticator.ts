@@ -91,7 +91,7 @@ export interface SoftPasskey {
   readonly assert: (challenge: string) => Effect.Effect<AssertionAnswer, AuthCallFailed>
 }
 
-/** A fresh passkey whose credential ID is the sixteen bytes given, answering for `site`. */
+/** A fresh {@link SoftPasskey} whose credential ID is the sixteen bytes given, answering for `site`. */
 export const makeSoftPasskey = Effect.fnUntraced(function* (input: {
   readonly site: URL
   readonly credential: Uint8Array

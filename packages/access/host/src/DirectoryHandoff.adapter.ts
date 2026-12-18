@@ -230,7 +230,8 @@ export const directoryPlugins = (credential: Redacted.Redacted<string>): AuthPlu
 }
 
 /**
- * The change a directory link's new revision asks of today's member, if any: a return, a removal or the viewer role.
+ * The {@link HeldDirectoryChange} a directory link's new revision asks of today's member, if any: a return,
+ * a removal or the viewer role.
  */
 const directoryChangeOf = Effect.fnUntraced(function* ({
   row,

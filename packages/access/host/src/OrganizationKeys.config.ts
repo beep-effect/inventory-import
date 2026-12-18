@@ -35,7 +35,8 @@ export const organizationKeyConfigId = "organization"
 export const personalKeyConfigId = "personal"
 
 /**
- * The only permission a key carries today. An editor ceiling is stored and gains writes when a write route is named.
+ * The only permission keys carry today. {@link organizationKeys} sets it by default for both key types.
+ * An editor ceiling is stored and gains writes when a write route is named.
  *
  * @category constants
  */

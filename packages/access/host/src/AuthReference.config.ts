@@ -30,7 +30,8 @@ import { hook } from "@beep/better-auth/Hooks"
 export const authReferencePath = "/open-api/generate-schema"
 
 /**
- * Where a page on this origin fetches Better Auth's document.
+ * With {@link withAuthReference} enabled, pages on this origin fetch Better Auth's document at
+ * {@link authReferencePath} under the `/api/auth` base path.
  *
  * @category constants
  */

@@ -1,6 +1,6 @@
 /**
- * The host's schemas generate only values they accept. The sign-in rows also redact secrets and email addresses
- * and decode millisecond counts to instants.
+ * The host's schemas generate only values they accept. Sign-in rows redact secrets and email addresses.
+ * {@link RateLimitRow} decodes millisecond counts to instants.
  *
  * @packageDocumentation
  */

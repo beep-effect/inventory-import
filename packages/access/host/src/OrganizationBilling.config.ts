@@ -304,8 +304,8 @@ export const stripeClient = (secretKey: Redacted.Redacted<string>): Effect.Effec
   )
 
 /**
- * The billing plugin when both secrets are present, absent when neither is, and a {@link BillingSecretsIncomplete}
- * failure when only one is.
+ * Returns the billing plugin when both {@link StripeSecretSetting} and {@link WebhookSecretSetting} supply secrets.
+ * Returns none when both are absent and fails with {@link BillingSecretsIncomplete} when only one is present.
  *
  * @category constructors
  */

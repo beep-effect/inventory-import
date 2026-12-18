@@ -131,8 +131,8 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
 )
 
 /**
- * The access ports in memory ({@link accessMemory}) for a fast test that acts as one member whatever the header
- * says: {@link MemberDirectory} resolves every request to `member`, and the audit trail starts with `lines`.
+ * The access ports in memory ({@link accessMemory}) for a fast test that acts as one member whatever the
+ * {@link actingAsHeader} header says: {@link MemberDirectory} resolves every request to `member`, and the audit trail starts with `lines`.
  *
  * @category layers
  */

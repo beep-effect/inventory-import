@@ -1,7 +1,7 @@
 /**
  * {@link KeyItemsRoute} reads an organization's items using the `x-api-key` header ({@link apiKeyHeader}). The
- * key must grant items-read under the organization or personal configuration. The route refuses another
- * organization and rejects personal keys once the member leaves {@link MemberDirectory}.
+ * key must grant items-read under the organization or personal configuration. The route returns
+ * {@link ApiKeyRefused} for another organization and for personal keys once the member leaves {@link MemberDirectory}.
  *
  * @packageDocumentation
  */

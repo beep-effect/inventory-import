@@ -44,7 +44,7 @@ const Fields = S.Record(S.String, S.Unknown).pipe(
   withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
-/** A key's metadata as the adapter may hand it back: the stored JSON text of its fields. */
+/** A key's metadata as the adapter may hand it back: JSON text encoding its {@link Fields}. */
 const StoredFields = S.fromJsonString(Fields).pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
 
 /** A field that holds text, at least one character of it. */

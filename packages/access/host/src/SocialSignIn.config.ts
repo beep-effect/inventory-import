@@ -18,7 +18,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 
 /**
- * A provider's public client id and its secret, both present.
+ * A provider's public client id and its secret, paired by {@link configuredProviders}.
  *
  * @category models
  */
@@ -39,6 +39,7 @@ export interface SocialProviders {
 
 /**
  * Pair a client id with its secret. Either one missing leaves the provider off.
+ * {@link socialAuthOptions} uses the resulting {@link SocialProviders}. {@link googleOneTap} uses the Google client.
  *
  * @category constructors
  */
@@ -66,7 +67,8 @@ const microsoftProvider = (client: ProviderClient) => ({
 })
 
 /**
- * Better Auth's social providers and its verified-email linking rule, or nothing when no provider is configured.
+ * Better Auth's social providers and its verified-email linking rule, or nothing when
+ * {@link configuredProviders} leaves both providers off.
  * Linking stays on Better Auth's own rule: the provider must say the address is verified, and the Inventory account's
  * address must already be verified (Better Auth's default, which its next minor makes unconditional). Providers are
  * not marked trusted, which would skip that check.

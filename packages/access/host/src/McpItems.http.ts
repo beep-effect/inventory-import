@@ -196,11 +196,11 @@ const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
 })
 
 /**
- * The member a grant acts for, after the consent row and the current membership are both still there.
+ * The member a grant acts for, provided consent still exists and {@link MemberDirectory} confirms membership.
  *
  * **When to use**
  *
- * Behind any route a verified access token reaches: the items list here, the knowledge routes beside it.
+ * Use this check after token verification in {@link listGrantedItems} and the knowledge routes.
  *
  * **Details**
  *

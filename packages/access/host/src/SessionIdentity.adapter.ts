@@ -103,8 +103,10 @@ export interface SessionsShape {
 
 /**
  * The browser's {@link SessionState} in one answer (`GET /api/v1/identity/session`): the Better Auth session, the
- * same membership rule as {@link SessionIdentityLive}, and the sign-in features the settings turned on. The test accounts
- * are read from the database, so an unseeded one offers none.
+ * same membership rule as {@link SessionIdentityLive}, and the {@link SignInFeatures} enabled by the settings.
+ * The test accounts are read from the database, so an unseeded one offers none.
+ *
+ * @see {@link SessionsShape} for the operation this service supplies
  *
  * @category services
  */

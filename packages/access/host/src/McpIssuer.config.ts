@@ -60,6 +60,7 @@ export const mcpResourceOf = (issuer: string): string => `${issuer}/mcp`
 
 /**
  * The path of the consent screen, relative to the site origin.
+ * {@link oauthAndMcp} uses this path for both the MCP consent page and the post-login page.
  *
  * @category constants
  */

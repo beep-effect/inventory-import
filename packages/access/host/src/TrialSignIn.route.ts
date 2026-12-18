@@ -182,7 +182,10 @@ const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")
 /** The single sign-on routes. */
 const isSsoPath = (path: string) => path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
 
-/** Every path the trial answers: SCIM, single sign-on, and the served list. */
+/**
+ * Accepts SCIM routes matched by {@link isDirectoryPath}, single sign-on routes matched by {@link isSsoPath},
+ * and the browser, grant and plugin routes allowed by {@link servedPaths}.
+ */
 const isServed = (pluginRoutes: boolean) => (path: string) =>
   isDirectoryPath(path) || isSsoPath(path) || servedPaths(pluginRoutes)(path)
 

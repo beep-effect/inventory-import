@@ -1,5 +1,5 @@
 /**
- * The stored columns and constraints of `accessProjectionMarker`.
+ * The stored columns and constraints of {@link accessProjectionMarker}.
  *
  * @packageDocumentation
  */

@@ -1,6 +1,6 @@
 /**
- * Better Auth's `team` table: a named group of one organization's members. Membership in a team changes nothing
- * about who may see or change items and imports.
+ * Better Auth's {@link team} table stores named groups of members within one {@link organization}.
+ * Membership in a team changes nothing about who may see or change items and imports.
  *
  * @packageDocumentation
  */

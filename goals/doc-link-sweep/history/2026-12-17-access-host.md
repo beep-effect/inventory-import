@@ -78,3 +78,27 @@ For the people group, Benjamin chose to name both exceptions to
 `accessHandlers`. The write path comes from `PeopleFounding`. The
 optional `HeldDirectoryChanges` service lists, confirms and dismisses
 pending changes. Both summaries need fresh independent readings.
+
+## Verification after the agent routes merged
+
+Merging `32c9382bec` kept the agent grant routes available on every
+PostgreSQL stage. All 150 changed TypeScript files produced the same Bun
+output as the merged main branch. All four required checks passed on
+`99a3650335`.
+
+The resumed review took 32 minutes 20 seconds and made 44 reader calls.
+It covered 914 items, including the new operator session test. All 291
+source and target hashes and 914 block hashes and verdict pairs matched.
+No required companion direction was missing. Of the previous 94 findings,
+87 cleared and seven remained open. Another 26 were new.
+
+Both readers accepted the identity summary. The people summary now names
+both exceptions. One reader also requested a link to the result returned
+by `writePath`. This was one of six escalations. The local archive of
+receipts and the run log has SHA-256
+`87ec21981f53f07c6a2b2a8f2c2c559bd8ce12487f0a562495a08a199b3a0dd4`.
+
+The next edits cover 27 blocks outside the escalations. A separate
+package check on this revision reproduced `NotFound` for all three
+proposed targets `KnowledgeCredentials`, `scopeFor` and `EmailString`.
+Those trial links were removed before committing.
