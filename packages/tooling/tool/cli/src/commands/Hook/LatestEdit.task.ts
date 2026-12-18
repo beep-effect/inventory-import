@@ -51,24 +51,24 @@ const cleanMainSource = Effect.fn("LatestEdit.cleanMainSource")(function* (
   return changes.code === 0 && Str.isEmpty(changes.stdout)
 })
 
+const selectSources = Effect.fn("LatestEdit.selectSources")(function* (
+  allowSelf: boolean
+): Effect.fn.Return<O.Option<string>, RepoError, Repo | Path.Path> {
+  const path = yield* Path.Path
+  const repo = yield* sourceRepo
+  const configured = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
+  const root = Str.trim(configured.stdout)
+  if (configured.code !== 0 || !path.isAbsolute(root) || (!allowSelf && root === repo.root)) return O.none()
+  const eligible = yield* cleanMainSource(root)
+  return eligible ? O.some(repo.join(root, sources)) : O.none()
+})
+
 /**
  * The CLI source directory in the clean checkout nominated by this clone, when available.
  *
  * @category programs
  */
-export const sharedSources = Effect.fn("LatestEdit.sharedSources")(function* (): Effect.fn.Return<
-  O.Option<string>,
-  RepoError,
-  Repo | Path.Path
-> {
-  const path = yield* Path.Path
-  const repo = yield* sourceRepo
-  const configured = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
-  const root = Str.trim(configured.stdout)
-  if (configured.code !== 0 || !path.isAbsolute(root) || root === repo.root) return O.none()
-  const eligible = yield* cleanMainSource(root)
-  return eligible ? O.some(repo.join(root, sources)) : O.none()
-})
+export const sharedSources = Effect.fn("LatestEdit.sharedSources")(() => selectSources(false))
 
 /**
  * Loads the shared edit program only for a named agent. A manual run or a relay stays local.
@@ -83,7 +83,8 @@ export const latestEdit = Effect.fn("LatestEdit.latestEdit")(function* (): Effec
 > {
   const harness = yield* Config.option(Config.String("BEEP_EDIT_HARNESS")).parse(ConfigProvider.fromEnv())
   if (!O.exists(harness, PressureHarness.is)) return O.none()
-  const root = yield* sharedSources()
+  // A stable launcher can start this CLI directly. Loading the edit function cannot re-enter the command tree.
+  const root = yield* selectSources(true)
   if (O.isNone(root)) return O.none()
   const repo = yield* Repo
   const path = yield* Path.Path
