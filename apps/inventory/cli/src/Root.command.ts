@@ -11,6 +11,7 @@ import * as Command from "effect/cli/Command"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
 import { door, example } from "./Door.data.ts"
+import { adminCommand } from "./commands/Admin/Admin.command.ts"
 import { apiCommand } from "./commands/Api/Api.command.ts"
 import { authCommand } from "./commands/Auth/Auth.command.ts"
 import { buildCommand } from "./commands/Build/Build.command.ts"
@@ -37,6 +38,7 @@ export const rootCommand = Command.make("inventory").pipe(
   Command.withSubcommands([
     dbCommand,
     authCommand,
+    adminCommand,
     apiCommand,
     devCommand,
     telemetryCommand,

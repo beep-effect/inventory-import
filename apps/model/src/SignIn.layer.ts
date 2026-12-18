@@ -16,12 +16,13 @@ import * as O from "effect/Option"
 
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
 
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { authRules } from "@inventory/access-host/AuthOptions"
-import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { oauthAndMcp } from "@inventory/access-host/McpIssuer"
+import { SessionLookupOnBinding } from "@inventory/access-host/SessionLookup"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { secretBinding, secureCookiesBinding } from "./Bindings.rules.ts"
@@ -95,6 +96,10 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) => {
   })
   return BetterAuth.sessionsFrom({
     ...rules,
+    // Register the jwks and oauthConsent models without mounting endpoints. The binding supplies
+    // the stage issuer on each admin call (a workers.dev URL can be assigned after this Worker).
+    plugins: [...rules.plugins, ...oauthAndMcp(loopbackIssuer).plugins],
+    mcpIssuer: loopbackIssuer,
     // Never renewed here: a read past the session's first day would move its stored end on and set a renewed
     // cookie this Worker cannot hand back, and the site's next read would then find nothing to renew, so the
     // browser's cookie would keep its first end and sign a daily user out a week after signing in. The site's
@@ -127,5 +132,5 @@ export const sessionsOver = <E, R, E2, R2>(stores: {
   readonly secureCookies: boolean
 }) => {
   const signIn = ModelSignIn({ secureCookies: stores.secureCookies }).pipe(Layer.provide(stores.auth))
-  return SessionLookupLive.pipe(Layer.provideMerge(stores.directory.pipe(Layer.provideMerge(signIn))))
+  return SessionLookupOnBinding.pipe(Layer.provideMerge(stores.directory.pipe(Layer.provideMerge(signIn))))
 }

@@ -57,6 +57,10 @@ export const closedOperatorPaths = [
   "/admin/has-permission"
 ]
 
+// A token can outlive the marked session. Guard the initial authorization (including prior consent),
+// consent itself and the device path before any grant can be made as the impersonated person.
+const grantPaths = ["/oauth2/authorize", "/oauth2/consent", "/oauth2/continue", "/device/approve"]
+
 const membershipPaths = [
   "/organization/update-member-role",
   "/organization/invite-member",
@@ -77,6 +81,18 @@ const refused: {
   (message: string): (code: string) => APIError
   (code: string, message: string): APIError
 } = dual(2, (code: string, message: string): APIError => APIError.from("FORBIDDEN", { code, message }))
+
+const guardImpersonation = Effect.fnUntraced(function* (path: string): Effect.fn.Return<void, APIError> {
+  if (A.contains(grantPaths, path))
+    return yield* Effect.fail(
+      refused("OPERATOR_CANNOT_AUTHORIZE", "An operator cannot authorize a client while signed in as a person.")
+    )
+  if (path === "/change-password")
+    return yield* Effect.fail(
+      refused("OPERATOR_CANNOT_SET_PASSWORD", "An operator cannot set a password while signed in as a person.")
+    )
+})
+
 const missing = () => APIError.from("NOT_FOUND", { code: "USER_NOT_FOUND", message: "No account has that id." })
 const unavailable = () =>
   APIError.from("SERVICE_UNAVAILABLE", {
@@ -385,7 +401,10 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       ...native.hooks,
       before: [
         {
-          matcher: (context) => A.contains(membershipPaths, context.path) || context.path === "/change-password",
+          matcher: (context) =>
+            A.contains(membershipPaths, context.path) ||
+            A.contains(grantPaths, context.path) ||
+            context.path === "/change-password",
           handler: createAuthMiddleware(
             Effect.fn("Operators.guardMembership")(function* (ctx): Effect.fn.Return<void, APIError> {
               const found = yield* Effect.tryPromise({
@@ -396,13 +415,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
               const session = found.value
               const impersonating = marked(session.session)
               const operator = namedOperator(operators, session.user)
-              if (ctx.path === "/change-password" && impersonating)
-                return yield* Effect.fail(
-                  refused(
-                    "OPERATOR_CANNOT_SET_PASSWORD",
-                    "An operator cannot set a password while signed in as a person."
-                  )
-                )
+              if (impersonating) yield* guardImpersonation(ctx.path)
               if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
                 return yield* Effect.fail(
                   refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership.")

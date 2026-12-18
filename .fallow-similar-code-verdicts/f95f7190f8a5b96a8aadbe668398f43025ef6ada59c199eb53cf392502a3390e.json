@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f95f7190f8a5b96a8aadbe668398f43025ef6ada59c199eb53cf392502a3390e",
+  "review_key": "similar-code:review:v1:f6f406094ba316ee5fd1d6a6a0701455da3983378b88556b79b3e9b0dc031a1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookup verifies real sessions and operator grants. The gateway test's lookupSeeing records forwarded headers and recognizes a fixture cookie so the test can observe what crossed the gateway."
+}

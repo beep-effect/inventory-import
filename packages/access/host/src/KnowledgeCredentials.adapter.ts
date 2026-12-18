@@ -9,7 +9,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Base64 from "effect/encoding/Base64"
@@ -38,7 +37,7 @@ import { KnowledgeNeed, agentCapFor, scopeFor } from "@inventory/knowledge-contr
 import type { PasskeyAssertion } from "@inventory/knowledge-contract/values/PasskeyAssertion.value"
 
 import { mcpResourceOf } from "./McpIssuer.config.ts"
-import { GrantClaims, McpRefused, grantedMember } from "./McpItems.http.ts"
+import { GrantClaims, McpRefused, memberOfGrant } from "./McpItems.http.ts"
 import { findAuthRow } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import { webHeadersOf } from "./internal/signedIn.ts"
@@ -82,15 +81,9 @@ const agentOf = Effect.fn("KnowledgeCredentials.agent")(function* (call: {
   const claims = yield* GrantClaims.decodeUnknownEffect(verdict.claims).pipe(Effect.option)
   if (O.isNone(claims)) return yield* refused("UnreadableGrant")
   const grant = claims.value
-  const consent = yield* bearer
-    .consentStands({ userId: grant.sub, clientId: grant.client_id, referenceId: grant.organization_id })
-    .pipe(Effect.orElseSucceed(() => false))
-  const member = yield* grantedMember({
-    consent,
-    userId: grant.sub,
-    email: Redacted.value(grant.email),
-    organizationId: grant.organization_id
-  }).pipe(Effect.catchIf(McpRefused.is, (refusal) => refused(refusal.reason)))
+  const member = yield* memberOfGrant({ bearer, grant }).pipe(
+    Effect.catchIf(McpRefused.is, (refusal) => refused(refusal.reason))
+  )
   const agent = DisplayName.decodeOption(grant.client_id)
   if (O.isNone(agent)) return yield* refused("UnreadableGrant")
   return KnowledgeCaller.cases.Agent.make({
@@ -169,7 +162,7 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
  * - A request with an `Authorization` header is an agent's: its token is verified for the scope the route needs
  *   (`scopeFor`), so a `knowledge:read` token cannot propose, a `knowledge:propose` token cannot read, an `items:read`
  *   token reaches neither, and no token reaches a ruling.
- *   {@link grantedMember} checks that consent and membership still stand.
+ *   {@link memberOfGrant} checks that consent and membership still stand.
  * - Any other request is a person's, judged by the session lookup as every model call is.
  * - A ruling's assertion is verified with the signed-in person's own passkey, the one it names, against the ruling
  *   digest as the challenge, on the site's public origin. A site with no public origin verifies none.

@@ -23,13 +23,14 @@ import * as Struct from "effect/Struct"
 import * as Headers from "effect/http/Headers"
 import * as TestClock from "effect/testing/TestClock"
 
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
-import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { SessionLookupLive, SessionLookupOnBinding, foundingIssuerHeader } from "@inventory/access-host/SessionLookup"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -327,3 +328,92 @@ layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in, asked for an oper
     })
   )
 })
+
+const issuer = "https://inventory.example"
+type Bearer = NonNullable<BetterAuthShape["mcpBearer"]>
+const verify: Bearer["verify"] = dual(2, (request: Request, options: Parameters<Bearer["verify"]>[1]) =>
+  Effect.succeed(
+    request.headers.get("authorization") === "Bearer dana" &&
+      options.issuer === issuer &&
+      options.audience === `${issuer}/mcp` &&
+      options.scope === "items:read"
+      ? McpBearerVerdict.Verified({
+          claims: {
+            sub: danaAccount.userId,
+            email: danaAccount.email,
+            organization_id: dana.organizationId,
+            client_id: "cli"
+          }
+        })
+      : McpBearerVerdict.Rejected({ response: new Response(null, { status: 401 }) })
+  )
+)
+
+const bearerLookup = (input: {
+  readonly binding: boolean
+  readonly consent: boolean
+  readonly verified: boolean
+  readonly operators: string
+}) => {
+  const consentStands: Bearer["consentStands"] = (query) =>
+    Effect.succeed(
+      input.consent &&
+        query.userId === danaAccount.userId &&
+        query.referenceId === dana.organizationId &&
+        query.clientId === "cli"
+    )
+  const mcpBearer: BetterAuthShape["mcpBearer"] = {
+    issuer: input.binding ? "http://127.0.0.1" : issuer,
+    verify,
+    consentStands
+  }
+  const auth = Layer.effect(
+    BetterAuth,
+    BetterAuth.pipe(Effect.map((base) => BetterAuth.of(Struct.assign(base, { mcpBearer }))))
+  ).pipe(Layer.provide(danaVerified(input.verified)))
+  return (input.binding ? SessionLookupOnBinding : SessionLookupLive).pipe(
+    Layer.provide(Layer.merge(twins, auth)),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ AUTH_OPERATOR_EMAILS: input.operators })))
+  )
+}
+
+const listed = { operators: danaAccount.email, verified: true, consent: true, binding: false }
+const grant = { authorization: "Bearer dana" }
+for (const binding of [false, true]) {
+  layer(bearerLookup({ ...listed, binding }))(
+    binding ? "the model's operator bearer" : "the site's operator bearer",
+    (it) => {
+      it.effect(
+        "requires the configured issuer and refuses mixed credentials or a failed bearer despite a valid session",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+          const headers = { ...grant, [foundingIssuerHeader]: binding ? issuer : "https://forged.example" }
+          const bearer = yield* operatorOf(Headers.fromInput(headers))
+          const mixed = yield* operatorOf(Headers.fromInput({ ...headers, cookie: "session=browser" }))
+          const unknown = yield* operatorOf(Headers.fromInput({ ...headers, authorization: "Bearer unknown" }))
+          assertSome(bearer, UserId.make(danaAccount.userId))
+          assertNone(mixed)
+          assertNone(unknown)
+          if (binding) {
+            const unstated = yield* operatorOf(Headers.fromInput(grant))
+            assertNone(unstated)
+          }
+        })
+      )
+    }
+  )
+}
+for (const [reason, settings] of [
+  ["consent revoked", { ...listed, consent: false }],
+  ["unverified email", { ...listed, verified: false }],
+  ["unlisted member", { ...listed, operators: "other@example.com" }]
+] as const) {
+  layer(bearerLookup(settings))(reason, (it) => {
+    it.effect(
+      "finds no operator for a signed grant",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+        const found = yield* operatorOf(Headers.fromInput(grant))
+        assertNone(found)
+      })
+    )
+  })
+}

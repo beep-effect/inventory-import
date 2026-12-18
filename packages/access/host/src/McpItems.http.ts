@@ -232,6 +232,30 @@ export const grantedMember = Effect.fn("mcp.grantedMember")(function* (grant: {
 })
 
 /**
+ * Checks consent for the user, client and organization in {@link GrantClaims}. {@link grantedMember} then
+ * resolves the current member or refuses the grant. A failed consent lookup counts as revoked consent.
+ *
+ * @category programs
+ */
+export const memberOfGrant = Effect.fn("mcp.memberOfGrant")(function* ({
+  bearer,
+  grant
+}: {
+  readonly bearer: NonNullable<BetterAuthShape["mcpBearer"]>
+  readonly grant: GrantClaims
+}): Effect.fn.Return<Member, McpRefused | StorageUnavailable, MemberDirectory> {
+  const consent = yield* bearer
+    .consentStands({ userId: grant.sub, clientId: grant.client_id, referenceId: grant.organization_id })
+    .pipe(Effect.orElseSucceed(() => false))
+  return yield* grantedMember({
+    consent,
+    userId: grant.sub,
+    email: Redacted.value(grant.email),
+    organizationId: grant.organization_id
+  })
+})
+
+/**
  * Reads the organization's items from {@link McpItemSource} after {@link grantedMember} checks consent and membership.
  *
  * @category programs

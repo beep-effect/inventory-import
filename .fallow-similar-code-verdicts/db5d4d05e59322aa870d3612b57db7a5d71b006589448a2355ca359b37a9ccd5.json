@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db5d4d05e59322aa870d3612b57db7a5d71b006589448a2355ca359b37a9ccd5",
+  "review_key": "similar-code:review:v1:0be412c0d9af7fc5030d2b705c8b3f6e1de3e3d87a7d31a8a7bfada0cacecd58",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookup resolves signed-in users and checks current membership against the directory. The import review test's recordOf always refuses sign-in and simulates member removal with a set of ids."
+}

@@ -124,7 +124,13 @@ const operatorHeader = "x-test-operator"
 const OperatorLookup = Layer.sync(SessionLookup, () => {
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
   const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) =>
-    Headers.get(headers, operatorHeader).pipe(O.map(UserId.make), Effect.succeed)
+    Headers.get(headers, "authorization").pipe(
+      O.match({
+        onNone: () => Headers.get(headers, operatorHeader).pipe(O.map(UserId.make)),
+        onSome: (credential) => (credential === "Bearer operator" ? O.some(UserId.make("user_operator")) : O.none())
+      }),
+      Effect.succeed
+    )
   )
   const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
   return SessionLookup.of({ verdictOf, memberNow, operatorOf })
@@ -334,6 +340,29 @@ layer(App)("the route a page reaches the models by", (it) => {
         })
         expect([read.status, read.forwarded]).toEqual([404, []])
       }
+    })
+  )
+
+  it.effect(
+    "accepts a cookie-free operator bearer across origins, hides the route from others and checks cookies first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
+      const body = yield* foundingBody({})
+      const post = (headers: Record<string, string>) =>
+        sent("/api/model/access/admin", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body
+        })
+      const bearer = { ...from("Other"), authorization: "Bearer operator" }
+      const founded = yield* post(bearer)
+      expect(founded.status).toBe(201)
+      expect(MutableRef.get(foundings)).toHaveLength(1)
+      const mixed = yield* post({ ...bearer, cookie: "session=browser" })
+      expect([mixed.status, MutableRef.get(foundings)]).toEqual([403, []])
+      const member = yield* post({ authorization: "Bearer member" })
+      expect([member.status, MutableRef.get(foundings)]).toEqual([404, []])
+      const anonymous = yield* post({})
+      expect([anonymous.status, MutableRef.get(foundings)]).toEqual([404, []])
     })
   )
 
