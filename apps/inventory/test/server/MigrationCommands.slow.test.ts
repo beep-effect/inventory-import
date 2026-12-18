@@ -49,6 +49,8 @@ const fixture = Effect.gen(function* () {
       [
         "cli/src",
         "src/api/v1",
+        "src/api/Founding.contract.ts",
+        "src/api/Model.contract.ts",
         "src/build",
         "src/internal/identity.ts",
         "package.json",
