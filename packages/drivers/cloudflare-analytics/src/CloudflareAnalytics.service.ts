@@ -12,13 +12,14 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as GraphQL from "effect/graphql/GraphQL"
 import * as GraphQLClient from "effect/graphql/GraphQLClient"
 import * as GraphQLGroup from "effect/graphql/GraphQLGroup"
 import * as GraphQLProtocol from "effect/graphql/GraphQLProtocol"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { AnalyticsUnavailable, Count, DayOfRequests } from "./Analytics.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -53,8 +54,11 @@ export class CloudflareAnalytics extends Context.Service<CloudflareAnalytics, Cl
     Effect.gen(function* () {
       const token = yield* Config.Redacted("CLOUDFLARE_ANALYTICS_TOKEN")
       const account = yield* Config.String("CLOUDFLARE_ACCOUNT_ID")
-      const protocol = yield* GraphQLProtocol.makeHttp({ url: "https://api.cloudflare.com/client/v4/graphql" })
-      const dayOfRequests: CloudflareAnalyticsShape["dayOfRequests"] = yield* reader({ protocol, account, token })
+      const http = yield* HttpClient.HttpClient
+      const protocol = yield* GraphQLProtocol.makeHttp({ url: "https://api.cloudflare.com/client/v4/graphql" }).pipe(
+        Effect.provideService(HttpClient.HttpClient, HttpClient.mapRequest(http, HttpClientRequest.bearerToken(token)))
+      )
+      const dayOfRequests: CloudflareAnalyticsShape["dayOfRequests"] = yield* reader({ protocol, account })
       return CloudflareAnalytics.of({ dayOfRequests })
     }).pipe(
       Effect.mapError(() =>
@@ -76,8 +80,7 @@ export class CloudflareAnalytics extends Context.Service<CloudflareAnalytics, Cl
       Effect.gen(function* () {
         const dayOfRequests: CloudflareAnalyticsShape["dayOfRequests"] = yield* reader({
           protocol: { execute, subscribe: () => Stream.empty },
-          account: "account",
-          token: Redacted.make("fixture")
+          account: "account"
         })
         return CloudflareAnalytics.of({ dayOfRequests })
       })
@@ -139,12 +142,10 @@ const normalize = (body: unknown) =>
 /** Build the same client over a live or recorded transport. */
 const reader = Effect.fn("CloudflareAnalytics.reader")(function* ({
   protocol,
-  account,
-  token
+  account
 }: {
   readonly protocol: GraphQLProtocol.GraphQLProtocol["Service"]
   readonly account: string
-  readonly token: Redacted.Redacted<string>
 }): Effect.fn.Return<CloudflareAnalyticsShape["dayOfRequests"]> {
   const client = yield* GraphQLClient.make(GraphQLGroup.make(workers, writes)).pipe(
     Effect.provideService(GraphQLProtocol.GraphQLProtocol, {
@@ -163,18 +164,14 @@ const reader = Effect.fn("CloudflareAnalytics.reader")(function* ({
       if (O.isNone(date) || DateTime.formatIsoDateUtc(date.value) !== day) {
         return yield* AnalyticsUnavailable.make({ message: "Use a calendar day in YYYY-MM-DD format." })
       }
-      const options = { headers: { authorization: `Bearer ${Redacted.value(token)}` } }
       const end = date.value.pipe(DateTime.add({ days: 1 }), DateTime.formatIso)
       const result = yield* client
-        .WorkerDay(
-          {
-            account,
-            start: DateTime.formatIso(date.value),
-            end,
-            ...O.match(O.fromUndefinedOr(scriptName), { onNone: () => ({}), onSome: (script) => ({ script }) })
-          },
-          options
-        )
+        .WorkerDay({
+          account,
+          start: DateTime.formatIso(date.value),
+          end,
+          ...O.match(O.fromUndefinedOr(scriptName), { onNone: () => ({}), onSome: (script) => ({ script }) })
+        })
         .pipe(Effect.mapError(unavailable))
       const totals = A.head(result.viewer.accounts[0].workersInvocationsAdaptive).pipe(
         O.match({
@@ -185,7 +182,7 @@ const reader = Effect.fn("CloudflareAnalytics.reader")(function* ({
       const database = O.fromUndefinedOr(databaseId)
       if (O.isNone(database)) return DayOfRequests.make({ ...totals, rowsWritten: O.none() })
       const d1 = yield* client
-        .DatabaseDay({ account, database: database.value, day }, options)
+        .DatabaseDay({ account, database: database.value, day })
         .pipe(Effect.mapError(unavailable))
       const rowsWritten = A.reduce(
         d1.viewer.accounts[0].d1AnalyticsAdaptiveGroups,

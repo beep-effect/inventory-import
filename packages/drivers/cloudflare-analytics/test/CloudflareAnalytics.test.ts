@@ -9,6 +9,8 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import type * as GraphQLProtocol from "effect/graphql/GraphQLProtocol"
 
 import { AnalyticsUnavailable, DayOfRequests } from "@beep/cloudflare-analytics/Analytics"
@@ -27,7 +29,7 @@ const database = { data: { viewer: { accounts: [{ d1AnalyticsAdaptiveGroups: [{ 
 describe("dayOfRequests", () => {
   it.effect(
     "keeps the next UTC midnight out and selects one database",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnalyticsUnavailable | S.SchemaError, Scope.Scope> {
       const analytics = yield* replay((request) => {
         if (request.operationName === "WorkerDay") {
           expect(request.variables).toEqual({
@@ -50,7 +52,7 @@ describe("dayOfRequests", () => {
   )
   it.effect(
     "omits D1 and the script filter for account totals",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnalyticsUnavailable | S.SchemaError, Scope.Scope> {
       const analytics = yield* replay((request) => {
         expect(request.operationName).toBe("WorkerDay")
         expect(request.variables).not.toHaveProperty("script")
@@ -64,7 +66,7 @@ describe("dayOfRequests", () => {
   )
   it.effect(
     "refuses malformed, inaccessible and partial results",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnalyticsUnavailable | S.SchemaError, Scope.Scope> {
       for (const body of [
         { data: { viewer: { accounts: [] } } },
         { data: { viewer: { accounts: [{ workersInvocationsAdaptive: [{ sum: { requests: -1, errors: 0 } }] }] } } },
@@ -79,7 +81,7 @@ describe("dayOfRequests", () => {
   )
   it.effect(
     "refuses an impossible calendar date",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AnalyticsUnavailable | S.SchemaError, Scope.Scope> {
       const analytics = yield* replay(() => Effect.succeed({ body: worker }))
       const failure = yield* Effect.flip(analytics.dayOfRequests({ day: "2026-02-29" }))
       expect(failure).toBeInstanceOf(AnalyticsUnavailable)
