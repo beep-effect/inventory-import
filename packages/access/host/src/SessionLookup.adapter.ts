@@ -110,7 +110,8 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
           }
         }
         const now = yield* DateTime.now
-        const operator = O.isSome(yield* operatorId)
+        const operatorFound = yield* operatorId
+        const operator = O.isSome(operatorFound)
         // The session's own end, as its stored row says now: a verdict is never trusted past it.
         const verdict = SessionVerdict.judged({
           member,
