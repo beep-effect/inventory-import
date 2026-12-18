@@ -389,7 +389,10 @@ export const trialSignIn = (input: {
       const perRequest = <A>(
         use: (opened: BetterAuthShape["adapter"]) => Effect.Effect<A, BetterAuthError>
       ): Effect.Effect<A, BetterAuthError> =>
-        Effect.scoped(Effect.flatMap(browserAuth(), (browser) => use(browser.adapter)))
+        browserAuth().pipe(
+          Effect.flatMap((browser) => use(browser.adapter)),
+          Effect.scoped
+        )
       const adapter: BetterAuthShape["adapter"] = {
         findOne: (query) => perRequest((opened) => opened.findOne(query)),
         findMany: (query) => perRequest((opened) => opened.findMany(query)),
