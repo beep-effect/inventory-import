@@ -102,3 +102,16 @@ The next edits cover 27 blocks outside the escalations. A separate
 package check on this revision reproduced `NotFound` for all three
 proposed targets `KnowledgeCredentials`, `scopeFor` and `EmailString`.
 Those trial links were removed before committing.
+
+## Six reader decisions
+
+Keep the four identity handlers and both exceptions to the people handler
+delegation. Link the write result to `PeopleWritePath`, the test session
+header to `actingAsHeader`, the role-bearing operation to
+`MembershipAction.CreateMembership.Encoded` and the directory adapter to
+`trialDirectoryDatabase`. The package findings check accepted all four
+links. The package model alone has no records for the two imported targets.
+
+Explain the read and proposal scopes, the restriction on rulings and the
+email comparison directly. Leave out the three links that failed lookup.
+The six edits changed only JSDoc and the package reported zero findings.

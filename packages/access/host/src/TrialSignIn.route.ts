@@ -214,7 +214,8 @@ const trialApiSecret = ({
   )
 
 /**
- * Runs the SCIM plugin installed by {@link directoryPlugins} in {@link BetterAuth} against the session view.
+ * {@link BetterAuth} runs the SCIM plugin from {@link directoryPlugins} through {@link trialDirectoryDatabase},
+ * whose adapter reads sessions from the directory session view.
  * Before acknowledging a directory write, it calls {@link captureDirectoryIntent} to hold each pending revision
  * for review. The capture runs in a context that includes {@link AccessAdaptersD1}. A failed handoff returns a
  * retryable error while both Workers withhold the pending grant.

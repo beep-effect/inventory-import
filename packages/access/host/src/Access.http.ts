@@ -105,7 +105,7 @@ export const identityEndpoints = Effect.gen(function* () {
  *
  * **Details**
  *
- * `writePath` consults {@link PeopleFounding} to report whether the organization uses model or stored writes.
+ * `writePath` consults {@link PeopleFounding} and returns the `Model` or `Stored` case of {@link PeopleWritePath}.
  * When available, {@link HeldDirectoryChanges} handles listing, confirming and dismissing pending directory changes.
  *
  * @category programs

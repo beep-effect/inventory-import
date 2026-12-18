@@ -110,7 +110,8 @@ export declare namespace MembershipAction {
     }
   }
   /**
-   * The member and organization IDs tagged with the operation. Only `CreateMembership` carries a role.
+   * The member and organization IDs tagged with the operation.
+   * Only {@link MembershipAction.CreateMembership.Encoded} carries a role.
    *
    * @see {@link MembershipAction} for the schema that decodes the tagged operation
    * @category models

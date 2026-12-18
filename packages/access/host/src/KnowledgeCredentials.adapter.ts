@@ -155,15 +155,15 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
 })
 
 /**
- * Implements `KnowledgeCredentials` over {@link BetterAuth}, {@link MemberDirectory} and {@link SessionLookup}.
+ * Identifies agents by bearer token and people by session, and verifies passkey assertions for rulings.
  *
  * **Details**
  *
- * - A request with an `Authorization` header is an agent's: its token is verified for the scope the route needs
- *   (`scopeFor`), so a `knowledge:read` token cannot propose, a `knowledge:propose` token cannot read, an `items:read`
- *   token reaches neither, and no token reaches a ruling.
- *   {@link memberOfGrant} checks that consent and membership still stand.
- * - Any other request is a person's, judged by the session lookup as every model call is.
+ * - With an `Authorization` header, {@link BetterAuth} verifies the agent's token for the requested operation.
+ *   Reading requires `knowledge:read` and proposing requires `knowledge:propose`. The `items:read` scope alone
+ *   permits neither operation. No bearer token authorizes a ruling.
+ *   {@link memberOfGrant} checks consent and current membership through {@link MemberDirectory}.
+ * - Without that header, {@link SessionLookup} identifies the signed-in person.
  * - A ruling's assertion is verified with the signed-in person's own passkey, the one it names, against the ruling
  *   digest as the challenge, on the site's public origin. A site with no public origin verifies none.
  *
