@@ -688,4 +688,6 @@ proof streak and resets the count to **zero of seven**.
 
 [Pull request #2135](https://github.com/beep-effect/inventory-import/pull/2135) aligned `Catalog.explore.test.ts`'s
 `SKIPPED` list and sorted comparison with `Catalog.verify.test.ts` (merged to `main` through the queue as `dc997c5` on
-December 17). The new seven-night streak counts from the next scheduled `proofs-nightly.yml` run on or after `dc997c5`.
+December 17). The [scheduled run of 2026-12-18](https://github.com/beep-effect/inventory-import/actions/runs/50323203901)
+(started 2026-12-18 15:09:29 UTC on `b756606f720cb1741976663f8e6f4d5120016e95`) passed all eleven jobs: **one
+consecutive night of seven**.
