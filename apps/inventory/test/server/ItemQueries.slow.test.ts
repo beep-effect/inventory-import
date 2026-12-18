@@ -123,7 +123,8 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
       )
       const ownFacets = yield* member.ItemFacets({}, asked).pipe(marcus, Effect.orDie)
       expect(ownFacets.total).toBe(25)
-      expect(ownFacets).toEqual(yield* store.facets(prairie))
+      const storedFacets = yield* store.facets(prairie)
+      expect(ownFacets).toEqual(storedFacets)
 
       // Facets have no filter input. Each list counts the entire organization, including the last partial SKU page.
       const stored = yield* itemsAs("mem_tom")

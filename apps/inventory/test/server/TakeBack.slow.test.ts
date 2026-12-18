@@ -145,13 +145,15 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
         .pipe(marcus)
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(156)
+      const storedAt148 = yield* itemsAs("mem_marcus")
+      expect(storedAt148).toHaveLength(156)
 
       const back = yield* client.imports.takeBack({ params, payload: takeBackOf(second) }).pipe(marcus)
       const takeBacks = A.filter(back.history, ImportEvent.guards.TakenBack)
       expect(A.map(takeBacks, (event) => [event.removed, event.kept])).toEqual([[156, 0]])
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(0)
+      const storedAt154 = yield* itemsAs("mem_marcus")
+      expect(storedAt154).toHaveLength(0)
       // Still listed, so its result stays one click away, with nothing of it left in the system.
       const after = yield* pastImportsOf("org_prairie")
       expect(A.map(after, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
@@ -718,7 +720,8 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
         "ItemsTakenBack",
         "ImportReopened"
       ])
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(0)
+      const storedAt721 = yield* itemsAs("mem_marcus")
+      expect(storedAt721).toHaveLength(0)
     })
   )
 })

@@ -169,7 +169,8 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       // One revision on, so the confirmed import is never taken for the open one it was made from.
       expect(confirmed.revision).toBe(newest.revision + 1)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(155)
+      const storedAt172 = yield* itemsAs("mem_marcus")
+      expect(storedAt172).toHaveLength(155)
     })
   )
 
@@ -383,7 +384,8 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       expect([again.status, again.history]).toEqual([first.status, first.history])
       expect(A.map(A.getSomes([again.result]), (result) => result.created)).toEqual([25])
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(25)
+      const storedAt386 = yield* itemsAs("mem_marcus")
+      expect(storedAt386).toHaveLength(25)
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => [event.tag, event.commandId])).toEqual([
         ["ImportStaged", staged.id],

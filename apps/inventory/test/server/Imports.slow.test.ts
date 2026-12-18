@@ -323,7 +323,8 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const secondResult = yield* Effect.fromOption(second.result)
       expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
       yield* itemsWritten({ importId: again.id, memberId: "mem_marcus" })
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(156)
+      const storedAt326 = yield* itemsAs("mem_marcus")
+      expect(storedAt326).toHaveLength(156)
 
       // A file whose row says something else than a stored item: it waits, and only "replace" changes the item.
       const changed = yield* stage(
@@ -400,7 +401,8 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const takenResult = yield* Effect.fromOption(taken.result)
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["TakenBack", 24, 1])
       yield* itemsTakenBack({ importId: first.id, memberId: "mem_marcus" })
-      expect(yield* itemsAs("mem_marcus")).toHaveLength(157)
+      const storedAt403 = yield* itemsAs("mem_marcus")
+      expect(storedAt403).toHaveLength(157)
     })
   )
 })
