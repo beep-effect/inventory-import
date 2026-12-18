@@ -125,6 +125,36 @@ export declare namespace PreviewStageName {
 }
 
 /**
+ * The pull request number encoded in a preview stage name
+ *
+ * @see {@link PreviewIssueNumber.Encoded} for the stage name it is read from
+ * @category models
+ */
+export const PreviewIssueNumber = PreviewStageName.pipe(
+  S.decodeTo(
+    S.NumberFromString.check(S.isInt(), S.isBetween({ minimum: 1, maximum: 999_999_999 })),
+    SchemaTransformation.transform({
+      decode: Str.slice("pr-".length),
+      encode: (digits: string) => `pr-${digits}`
+    })
+  ),
+  $I.annotate("PreviewIssueNumber", { description: "The pull request number encoded in a preview stage name" }),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), decodeOption: S.decodeOption(schema) }))
+)
+
+export type PreviewIssueNumber = typeof PreviewIssueNumber.Type
+
+export declare namespace PreviewIssueNumber {
+  /**
+   * The preview stage name that identifies the pull request
+   *
+   * @see {@link PreviewIssueNumber} for the number read from it
+   * @category models
+   */
+  export type Encoded = PreviewStageName.Encoded
+}
+
+/**
  * A test stage's name: test_ and its owner's user name
  *
  * **Details**

@@ -231,6 +231,7 @@ layer(
         ["TURBO_CACHE_TEAM", undefined, "inventory"]
       ])
       expect(stack.resources).not.toHaveProperty("ProductionDeployToken")
+      expect(stack.resources.Repository?.Type).toBe(GitHub.Repository.Type)
       expect(resourceProps(stack, "Repository")).toMatchObject({ allowAutoMerge: false, deleteBranchOnMerge: true })
     })
   )

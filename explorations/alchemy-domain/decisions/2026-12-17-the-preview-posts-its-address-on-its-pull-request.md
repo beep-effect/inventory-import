@@ -11,6 +11,8 @@ options:
   - "No, keep it in the log"
 recommended: "Yes, preview jobs only"
 answer: "Yes, preview jobs only"
+governs:
+  - packages/infra/src/Inventory.stack.ts#previewAddress
 ---
 
 Asked as move 9 began, for host-33.

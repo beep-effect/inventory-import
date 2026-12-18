@@ -27,6 +27,7 @@ import * as Result from "effect/Result"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
+import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
@@ -51,6 +52,7 @@ import {
   AuthAccessPlan,
   AuthIntegrationStageName,
   PlanSource,
+  PreviewIssueNumber,
   StagePlan,
   StagingAuthStore,
   StagingStageName,
@@ -406,6 +408,34 @@ const profileMailFor = (plan: StagePlan) =>
 /** Staging and production keep their database and the models' Durable Object classes: no deploy deletes them. */
 const keepsStorageOf = (plan: StagePlan) => StagePlan.guards.Staging(plan) || StagePlan.guards.Production(plan)
 
+// decision: 2026-12-17-the-preview-posts-its-address-on-its-pull-request
+// A run without a GitHub token (a workflow that has not granted one yet, or a person's own deploy) posts nothing.
+const previewAddress = ({
+  plan,
+  body
+}: {
+  readonly plan: StagePlan
+  readonly body: ReturnType<typeof Output.interpolate>
+}) =>
+  Config.option(Config.Redacted("GITHUB_TOKEN")).pipe(
+    Effect.flatMap((token) =>
+      StagePlan.guards.Preview(plan) && O.isSome(token)
+        ? PreviewIssueNumber.decodeEffect(plan.stage).pipe(
+            Effect.flatMap((issueNumber) =>
+              GitHub.Comment("PreviewAddress", {
+                owner: "beep-effect",
+                repository: "inventory-import",
+                issueNumber,
+                body,
+                allowDelete: false
+              })
+            ),
+            Effect.asVoid
+          )
+        : Effect.void
+    )
+  )
+
 /**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
@@ -733,6 +763,11 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
+  yield* previewAddress({
+    plan,
+    body: Output.interpolate`[Open the preview](${website.url}). Only email addresses listed in the preview environment can open it.`
+  })
+
   yield* website
     .bind("purchasing-preview", {
       bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }]
@@ -830,12 +865,17 @@ export const inventory = Effect.gen(function* () {
 /**
  * The providers of every stack that deploys the app, plus Neon's on the auth trial stages and on staging once it
  * names a PostgreSQL phase: Cloudflare's, and the library's for a model hosted on Durable
- * Objects (the backfill a deploy waits on while a new view or projection receives its history). Without the second,
+ * Objects (the backfill a deploy waits on while a new view or projection receives its history), and GitHub for
+ * the preview comment. Without the domain provider,
  * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`.
  *
  * @category layers
  */
-export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
+export const stackProviders = Layer.mergeAll(
+  Cloudflare.providers(),
+  DomainCloudflare.providers(),
+  GitHub.providers()
+).pipe(
   Layer.provideMerge(
     Effect.gen(function* () {
       const stage = yield* Alchemy.Stage

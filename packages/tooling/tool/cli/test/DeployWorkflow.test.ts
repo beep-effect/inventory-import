@@ -201,7 +201,7 @@ const onlyTheBranchsHead = 'bun run beep ci release-head "$BRANCH" "$TAG" "$CHEC
 
 layer(here)("the deploy workflow", (it) => {
   it.effect(
-    "starts when a pull request closes and on CI's completed run on main or a release branch, on no push of a tag or a branch, and may only read the repository",
+    "starts on pull request close or completed CI on main or a release branch and allows only previews to write pull requests",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const workflow = yield* deploy
       expect(workflow.on).toEqual({
@@ -211,7 +211,7 @@ layer(here)("the deploy workflow", (it) => {
       expect(workflow.permissions).toEqual({ contents: "read" })
       // Staging's guard asks GitHub for main's last passing run, so that job alone may also read the runs.
       expect(R.map(workflow.jobs, (job) => job.permissions ?? {})).toEqual({
-        preview: {},
+        preview: { contents: "read", "pull-requests": "write" },
         cleanup: {},
         staging: { contents: "read", actions: "read" },
         "release-tag": {},
@@ -568,7 +568,8 @@ layer(here)("the deploy workflow", (it) => {
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
       const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
-      const previewSender = {
+      const previewStack = {
+        GITHUB_TOKEN: "${{ github.token }}",
         AUTH_PREVIEW_RESEND_KEY: "${{ secrets.AUTH_PREVIEW_RESEND_KEY }}",
         AUTH_PREVIEW_FROM: "${{ secrets.AUTH_PREVIEW_FROM }}"
       }
@@ -584,9 +585,9 @@ layer(here)("the deploy workflow", (it) => {
             when: "always",
             told: { BASE: "HEAD^1", PLAN: "${{ needs.plan.outputs.plan }}" }
           }),
-          runs("Show the plan", showThePlan('"$STAGE"'), { told: previewSender }),
+          runs("Show the plan", showThePlan('"$STAGE"'), { told: previewStack }),
           runs("Stop a plan that loses the database", planGuard, {}),
-          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', { told: previewSender }),
+          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', { told: previewStack }),
           // The seed reads the operator's password and the Access pair in its own step, and nothing else does.
           runs("Seed the preview's people", seedThePreview, {
             told: {
