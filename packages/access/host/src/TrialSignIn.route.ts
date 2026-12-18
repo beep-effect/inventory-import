@@ -461,10 +461,8 @@ export const trialSignIn = (input: {
         const response = yield* auth.handle(request)
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
-      // The request opens the selected driver. Until then there is no registered route to report.
-      if (input.pluginRoutes) {
-        return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
-      }
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
+      // The request opens the selected driver. Until then there is no registered route to report. Every PostgreSQL
+      // stage grants agents their tokens, so every one verifies them.
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
     })
   )

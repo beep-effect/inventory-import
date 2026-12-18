@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86a5846b0a892945b16e069416e544ae0a7a158fb57ff335182dc9c81a09b923",
+  "review_key": "similar-code:review:v1:a948495673753a6cf3eeb9b9bc36a3e205ec6659760085b4b5cfbf65b5ed861d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialSignIn builds the PostgreSQL stages sign-in: a pool per request through Hyperdrive, separate browser and SCIM directory instances, a served-path list, directory write capture and a bearer verifier that opens the browser instance per call. signIn builds the D1 site sign-in over one D1 binding with the demo, profile and sign-in-code options. Both end in BetterAuth.of over a composed rule set, but their stores, lifetimes and route handling differ; merging them would couple the D1 site to the trial PostgreSQL drivers."
+}
