@@ -379,6 +379,56 @@ layer(App)("the API over HTTP", (it) => {
   )
 
   it.effect(
+    "serves only the operator's founding POST in the model document even with the reference page off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
+      const document = yield* send({
+        method: "GET",
+        body: O.none(),
+        actingAs: O.none(),
+        headers: {},
+        path: "/api/model/openapi.json"
+      })
+      expect(document.status).toBe(200)
+      expect(document.headers.get("content-type")).toContain("application/json")
+      const spec = yield* OpenApiDocument.decodeUnknownEffect(document.json)
+      const path = "/api/model/access/admin"
+      expect(R.keys(spec.paths)).toEqual([path])
+      expect(A.flatMap(R.values(spec.paths), R.keys)).toEqual(["post"])
+      expect(spec.components.securitySchemes).toMatchObject({
+        bearer: { type: "http", scheme: "Bearer", description: expect.stringContaining("/mcp") },
+        sessionCookie: { type: "apiKey", in: "cookie", name: "inventory.session_token" }
+      })
+      const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
+      const json = (schema: unknown) => ({ content: { "application/json": { schema } } })
+      const message = ref("FoundingMessage")
+      expect(document.json).toMatchObject({
+        paths: {
+          [path]: {
+            post: {
+              description: expect.stringMatching(/\S/),
+              security: [{ bearer: [] }, { sessionCookie: [] }],
+              requestBody: {
+                required: true,
+                ...json({ anyOf: [ref("FoundingAsked"), ref("StoredFoundingAsked")] })
+              },
+              responses: {
+                "201": json(ref("Founded")),
+                "400": json(message),
+                "403": json({
+                  anyOf: expect.arrayContaining([message, ref("FounderIsTheOperator"), ref("CrossSiteRequest")])
+                }),
+                "404": json(message),
+                "409": json({ anyOf: expect.arrayContaining([message, ref("AlreadyFounded")]) }),
+                "503": json(message)
+              }
+            }
+          }
+        }
+      })
+    })
+  )
+
+  it.effect(
     "serves the OpenAPI document with the descriptions written on the schemas, and no reference page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const document = yield* send({

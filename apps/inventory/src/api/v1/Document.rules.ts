@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -270,5 +270,32 @@ export const describeDocument = (spec: Json): Json => {
   nameComponents(spec)
   dropImpossibleResponses(spec)
   declareSessionCookie(spec)
+  return spec
+}
+
+/** The operator's access token, the bearer /mcp accepts, as an OpenAPI security scheme. */
+const operatorBearer = {
+  type: "http",
+  scheme: "Bearer",
+  description: "The operator's OAuth access token accepted by /mcp."
+}
+
+/**
+ * The operator's document with short component names, and either credential (the bearer or the session cookie)
+ * accepted on each of its operations. Given to `OpenApi.Transform` on the `OperatorApi`.
+ *
+ * @category combinators
+ */
+export const describeOperatorDocument = (spec: Json): Json => {
+  nameComponents(spec)
+  const components = objectAt(spec, "components")
+  const schemes = pipe(
+    objectAt(components, "securitySchemes"),
+    R.set("bearer", operatorBearer),
+    R.set(sessionCookieScheme, sessionCookie)
+  )
+  R.assignProperty(components, "securitySchemes", schemes)
+  for (const { operation } of operationsOf(spec))
+    R.assignProperty(operation, "security", [R.singleton("bearer", []), R.singleton(sessionCookieScheme, [])])
   return spec
 }

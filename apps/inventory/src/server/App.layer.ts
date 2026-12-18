@@ -8,7 +8,7 @@
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, memoize } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as S from "effect/Schema"
@@ -16,9 +16,11 @@ import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpApiScalar from "effect/http-api/HttpApiScalar"
+import * as OpenApi from "effect/http-api/OpenApi"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -47,6 +49,7 @@ import { KnowledgeMcp } from "@inventory/knowledge-host/KnowledgeMcp"
 import { KnowledgeRoutes } from "@inventory/knowledge-host/KnowledgeRoutes"
 import { CatalogStoresD1, ImportLinesFromCatalogD1 } from "@inventory/model-app/CatalogHost"
 
+import { OperatorApi, operatorOpenApiPath } from "../api/Operator.contract.ts"
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import { sessionCookieScheme } from "../api/v1/Document.rules.ts"
 import type { AddressLimit } from "./AddressLimit.service.ts"
@@ -73,6 +76,9 @@ import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
 import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
+
+/** Cache the JSON on first read as HttpApiBuilder does, without registering another POST. */
+const operatorDocument = memoize((api: typeof OperatorApi) => api.pipe(OpenApi.fromApi, HttpServerResponse.jsonUnsafe))
 
 /**
  * The name the reference page's document selector gives the app's own API.
@@ -157,6 +163,11 @@ export const makeRoutes = <E, R>(options: {
 }) =>
   Layer.mergeAll(
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
+    HttpRouter.add(
+      "GET",
+      operatorOpenApiPath,
+      Effect.sync(() => operatorDocument(OperatorApi))
+    ),
     SignInRoute,
     McpRoute,
     KnowledgeRoutes,
