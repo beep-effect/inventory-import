@@ -112,6 +112,7 @@
     "@beep/layer-tests": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/quickbooks-online": "workspace:*",
+    "@beep/schema-tests": "workspace:*",
     "@beep/system-chrome": "workspace:*",
     "@beep/test-throw": "workspace:*",
     "@better-auth/drizzle-adapter": "catalog:",

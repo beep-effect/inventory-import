@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60dc3ba70300e977ee1805aaa31f27f82be2db9af7763abdb69db37e70e6b8b2",
+  "review_key": "similar-code:review:v1:1c3a046dda319a8a117f513e2e6579dcba3f867c40b5dcdb777fb916f22ddfc0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The CLI explains a founding conflict or an ineligible first admin. For the same HTTP statuses, purchasingProblem tells an importer to refresh the sample or choose a workspace with edit access."
+}

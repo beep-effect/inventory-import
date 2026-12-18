@@ -2,7 +2,7 @@
 type: Decision
 title: "POST /system/ai-check becomes the operator command line's model check"
 date: 2026-12-17
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#9
@@ -12,6 +12,8 @@ options:
   - "Delete it"
 recommended: "Move it to the operator CLI"
 answer: "Move it to the operator CLI"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-17-the-model-check-stays-removed"
 ---
 
 Asked as move 9 began, for usage-11.

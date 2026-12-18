@@ -1,0 +1,108 @@
+/**
+ * The operator's command over a recording HTTP client.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import { assertFailure, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as HttpBody from "effect/http/HttpBody"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { OrganizationId, RequestId, UserId } from "@inventory/kernel/Ids"
+
+import { FoundingAsked, StoredFoundingAsked } from "../../src/api/Founding.contract.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
+import { adminCommand } from "../src/commands/Admin/Admin.command.ts"
+import { cliOf, ranIn } from "./support/folder.ts"
+
+const key = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"
+const site = "https://inventory.example"
+const receipt = '{"organizationId":"org_harbor","memberId":"mem_hal"}'
+
+const run = (words: ReadonlyArray<string>) =>
+  ranIn({
+    tree: {},
+    env: { INVENTORY_OPERATOR_TOKEN: "stand-in" },
+    run: cliOf(adminCommand)(["admin", ...words]).pipe(
+      Effect.provideServiceEffect(
+        HttpClient.HttpClient,
+        Effect.sync(() =>
+          HttpClient.make((request) => {
+            expect(request.method).toBe("POST")
+            expect(request.url).toBe(`${site}/api/model/access/admin`)
+            assertTrue(request.headers.authorization === "Bearer stand-in")
+            assertTrue(request.body instanceof HttpBody.Uint8Array)
+            const text = new TextDecoder().decode(request.body.body)
+            if (!A.contains(words, "--idempotency-key")) {
+              const asked = FoundingAsked.decodeJsonOption(text)
+              assertTrue(asked.pipe(O.exists((body) => RequestId.is(body.idempotencyKey))))
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response('{"reason":"Choose a linked account."}', { status: 400 })
+                )
+              )
+            }
+            if (A.contains(words, "--organization")) {
+              assertSome(
+                StoredFoundingAsked.decodeJsonOption(text),
+                StoredFoundingAsked.make({
+                  organizationId: OrganizationId.make("org_harbor"),
+                  idempotencyKey: RequestId.make(key)
+                })
+              )
+            } else {
+              assertSome(
+                FoundingAsked.decodeJsonOption(text),
+                FoundingAsked.make({
+                  name: "Harbor",
+                  founder: UserId.make("usr_hal"),
+                  idempotencyKey: RequestId.make(key)
+                })
+              )
+            }
+            return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(receipt, { status: 201 })))
+          })
+        )
+      )
+    )
+  })
+
+it.effect(
+  "lists found-organization in admin --help",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const answer = yield* run(["--help"])
+    expect(A.join(answer.out, " ")).toContain("found-organization")
+  })
+)
+
+it.effect(
+  "posts the site's exact new and stored requests and prints the receipt",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    for (const flags of [
+      ["--name", "Harbor", "--founder", "usr_hal"],
+      ["--organization", "org_harbor"]
+    ]) {
+      const answer = yield* run(["found-organization", "--url", site, "--idempotency-key", key, ...flags])
+      assertSuccess(answer.result, undefined)
+      expect(answer.out).toEqual([receipt])
+      expect(answer.err).toEqual([])
+    }
+  })
+)
+
+it.effect(
+  "prints a generated retry key and returns the site's refusal for the entry point to report",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const answer = yield* run(["found-organization", "--url", site, "--name", "Harbor", "--founder", "usr_hal"])
+    assertFailure(answer.result, CommandFailed.make({ message: "Choose a linked account." }))
+    expect(answer.out).toEqual([])
+    expect(answer.err).toHaveLength(1)
+    expect(answer.err[0]).toMatch(/^--idempotency-key [0-9a-f-]{36}$/)
+  })
+)

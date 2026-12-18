@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3651a899bad4043515b9b8f2f8a8b00c5f12277d4c8577b15a7045d4ddfab54",
+  "review_key": "similar-code:review:v1:f3e38ba259eb38a264d0ecceaa25489d80fcc695b928fd261f52956aadfaaa6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "forwardAdmin checks the HTTP request and operator, then decodes either request shape. Both paths use founding to check account eligibility, derive the command id and send the command."
+}

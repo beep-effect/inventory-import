@@ -12,10 +12,11 @@ import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { D1 } from "@beep/d1/D1"
 
 import { withAuthReference } from "@inventory/access-host/AuthReference"
@@ -63,7 +64,16 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   // With the MODEL binding, the app uses the model Worker. Plain Vite runs without that binding and hosts the
   // models in memory. The in-memory host's background work runs under waitUntil after each response.
   const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
-    onSome: (binding) => ({ models: Models.overBinding(binding), settled: Effect.void }),
+    onSome: (binding) => ({
+      models: Models.overBinding({
+        fetch: binding.fetch.bind(binding),
+        siteIssuer: O.match(S.decodeUnknownOption(S.URLFromString)(env.BETTER_AUTH_URL), {
+          onNone: () => loopbackIssuer,
+          onSome: (url) => url.origin
+        })
+      }),
+      settled: Effect.void
+    }),
     onNone: () =>
       import.meta.env.DEV
         ? modelsHere()

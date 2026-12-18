@@ -654,7 +654,26 @@ const readStartupInfo = Effect.fnUntraced(function* (
   }
 })
 
+/** Both Workers read the same signing keys and consent rows, even where no auth routes are mounted. */
+const bearerOver = ({
+  issuer,
+  runAuth
+}: {
+  readonly issuer: string
+  readonly runAuth: <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>) => Effect.Effect<A, E>
+}): NonNullable<BetterAuthShape["mcpBearer"]> => ({
+  issuer,
+  verify: dual(2, (request: Request, options: BearerAudience) =>
+    O.match(bearerToken(request), {
+      onNone: () => Effect.succeed(rejected(401)),
+      onSome: (token) => runAuth((raw) => verifyMcpAccessToken(raw, { ...options, token }))
+    })
+  ),
+  consentStands: (query) => runAuth((raw) => oauthConsentStands(raw, query))
+})
+
 interface SessionApi {
+  readonly mcpBearer?: NonNullable<BetterAuthShape["mcpBearer"]>
   readonly session: BetterAuthShape["session"]
   readonly api: BetterAuthShape["api"]
   readonly adapter: BetterAuthShape["adapter"]
@@ -769,7 +788,8 @@ const unmountedSessionLayer = <R>(
       const session: BetterAuthShape["session"] = built.session
       const api: BetterAuthShape["api"] = built.api
       const adapter: BetterAuthShape["adapter"] = built.adapter
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
+      const mcpBearer: BetterAuthShape["mcpBearer"] = built.mcpBearer
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
     })
   )
 
@@ -826,15 +846,17 @@ export interface BetterAuthShape {
    * Verifies an MCP access token and reads whether its consent row is still stored. Present on the site's auth
    * instance. Absent on a test double that only reads sessions.
    */
-  readonly mcpBearer?: {
-    /** The origin that signs MCP tokens: the public origin, or the loopback issuer without one. */
-    readonly issuer: string
-    readonly verify: {
-      (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
-      (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
-    }
-    readonly consentStands: (query: ConsentQuery) => Effect.Effect<boolean, BetterAuthError>
-  }
+  readonly mcpBearer?:
+    | {
+        /** The origin that signs MCP tokens: the public origin, or the loopback issuer without one. */
+        readonly issuer: string
+        readonly verify: {
+          (options: BearerAudience): (request: Request) => Effect.Effect<McpBearerVerdict, BetterAuthError>
+          (request: Request, options: BearerAudience): Effect.Effect<McpBearerVerdict, BetterAuthError>
+        }
+        readonly consentStands: (query: ConsentQuery) => Effect.Effect<boolean, BetterAuthError>
+      }
+    | undefined
 }
 
 /**
@@ -884,9 +906,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
    * `handle` answers 404, `session` decodes via `authSessionOf` under a `BetterAuth.session` span, and `api` and
    * `adapter` run against the provided Database Layer.
    */
-  static readonly sessionsFrom = (
-    props: Omit<BetterAuthProps, "migrate">
-  ): Layer.Layer<BetterAuth, never, AuthDatabase> =>
+  static readonly sessionsFrom = ({
+    mcpIssuer,
+    ...props
+  }: Omit<BetterAuthProps, "migrate"> & { readonly mcpIssuer?: string }): Layer.Layer<
+    BetterAuth,
+    never,
+    AuthDatabase
+  > =>
     unmountedSessionLayer(
       Effect.gen(function* () {
         const authDatabase = yield* AuthDatabase
@@ -906,6 +933,10 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         const runAuth = <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
           alchemy.auth.pipe(Effect.provideContext(runtime), Effect.flatMap(body), enterBoundary, withExecutionScope)
         return {
+          ...O.match(O.fromUndefinedOr(mcpIssuer), {
+            onNone: () => ({}),
+            onSome: (issuer) => ({ mcpBearer: bearerOver({ issuer, runAuth }) })
+          }),
           session: tracedSession((headers) =>
             alchemy
               .getSession(headers)
@@ -1104,16 +1135,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               })
             )
           )
-          const mcpBearer: BetterAuthShape["mcpBearer"] = {
-            issuer,
-            verify: dual(2, (request: Request, options: BearerAudience) =>
-              O.match(bearerToken(request), {
-                onNone: () => Effect.succeed(rejected(401)),
-                onSome: (token) => runAuth((raw) => verifyMcpAccessToken(raw, { ...options, token }))
-              })
-            ),
-            consentStands: (query) => runAuth((raw) => oauthConsentStands(raw, query))
-          }
+          const mcpBearer: BetterAuthShape["mcpBearer"] = bearerOver({ issuer, runAuth })
           const api: BetterAuthShape["api"] = wrapApiWithHookBoundary({
             api: alchemy.api,
             enter: (effect) => inRequestBoundary(() => effect)

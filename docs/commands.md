@@ -756,6 +756,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | --- | --- |
 | `bun run beep app db` | The local database |
 | `bun run beep app auth` | Sign-in's tables |
+| `bun run beep app admin` | Manage organizations as a verified operator |
 | `bun run beep app api` | The versioned HTTP API's own document |
 | `bun run beep app dev` | The dev server |
 | `bun run beep app telemetry` | The optional telemetry stack, in Docker |
@@ -813,6 +814,14 @@ Sign-in's tables
 | `bun run beep app auth trial-sso` | Check step 13's SSO, SAML replay/provisioning, and Prairie removal rows on the stage |
 | `bun run beep app auth trial-stripe` | Check, exercise, or verify teardown of the hosted Stripe test checkout. |
 | `bun run beep app auth trial-tokens` | Check step 15's JWT and MCP rows that need no client grant on the integration stage |
+
+### `bun run beep app admin`
+
+Manage organizations as a verified operator
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app admin found-organization` | Found a new or stored organization using INVENTORY_OPERATOR_TOKEN |
 
 ### `bun run beep app api`
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6909e18e3902e161ed73158bc96b97e6bac59888c55f077770fd1c5dbb86530",
+  "review_key": "similar-code:review:v1:799fbd65017c6636f0609bd73fbc9a4ccde851bbead11f4abf03121486f9d021",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookup reads Better Auth and the member directory directly. The stack test's sessionsOverSite calls the site's identity endpoint with a cookie and remembers the members it sees."
+}
