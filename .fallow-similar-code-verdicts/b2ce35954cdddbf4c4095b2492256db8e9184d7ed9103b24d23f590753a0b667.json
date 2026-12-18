@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2ce35954cdddbf4c4095b2492256db8e9184d7ed9103b24d23f590753a0b667",
+  "review_key": "similar-code:review:v1:6d16e54abf76dd67be9d2c72f07a1b97640e989db4d8f2c7e0be20bb5afa8354",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ARestoreIsOnlyOfAnUnchangedItemAndExact asks that a take-back's restore applies only on the version written after the replace, putting back exactly the record and version it names. holdsEdit compares the merged editable values and the aisle after an edit, keeping both when the edit is a conflict, a retry or cannot be written. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

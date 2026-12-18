@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b23f0a02ca9aed29a56a272cc994595149c762c58b3c0e86c36b558da7380af8",
+  "review_key": "similar-code:review:v1:1dd8a3b0e66265bfd1da7c9e449877f8b6f43deeaef9b99af2f691f97babb097",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdsEdit compares the merged editable values and the aisle after an edit, keeping both when the edit is a conflict, a retry or cannot be written. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

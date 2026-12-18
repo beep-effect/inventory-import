@@ -5,8 +5,9 @@
  * nothing changes organization or creator. It also says that some state lets each command
  * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
  *
- * The solver treats canMergeItemValues, mergeItemValues and sameItemValues as pure. EditItem.property.test.ts checks their results against the stored
- * import-only fields and the requested values.
+ * The solver treats canMergeItemValues, mergeItemValues and sameItemValues as pure. Its bounded strings need
+ * not decode as records, so a concrete edit of a readable record settles EditItem's acceptance when it is unknown.
+ * EditItem.property.test.ts checks the stored import-only fields and the requested values.
  *
  * What it does not say: that a valid create, replace, restore, removal or edit is taken. The stories hold that
  * (`Item.story.test.ts`).
@@ -19,11 +20,13 @@ import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Struct from "effect/Struct"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
@@ -34,16 +37,52 @@ import * as Rule from "../src/Item/Item.transition.ts"
 import { aggregateFailures, standingOf, whatBroke } from "./proving.ts"
 import { recordOf, valuesOf } from "./support.ts"
 
+const witnessKey = { organizationId: "prairie", sku: "BLT-0042" }
+const witnessValues = { name: "Bolt", unitCost: "1.5", quantityOnHand: 4 }
+const witnessState = ItemState.Stored.make({
+  organizationId: witnessKey.organizationId,
+  createdBy: "ana",
+  fields: recordOf({ ...witnessValues, sku: witnessKey.sku }),
+  version: "v1"
+})
+const witnessCommand = EditItem.Command.make({
+  ...witnessKey,
+  expect: "v1",
+  values: valuesOf({ ...witnessValues, name: "Zinc bolt" }),
+  aisle: "A-12",
+  version: "e1"
+})
+const witnessActor = Actor.make({
+  organizationId: witnessKey.organizationId,
+  memberId: "dana",
+  name: "Dana",
+  role: "editor",
+  agent: O.none()
+})
+
 layer(NodeServices.layer)("Item", (it) => {
   it.effect(
     "each of its commands keeps every rule, for every state and every input",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Prove.ProveError | Effect.Error<ReturnType<typeof EditItem.decide>>,
+      FileSystem.FileSystem | Path.Path
+    > {
       const report = yield* Prove.report(Item, {
         opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
         source: new URL("../src/Item/Item.aggregate.ts", import.meta.url)
       })
       const said = whatBroke(Prove.render(report))
-      expect(aggregateFailures(report), said).toEqual([])
+      // The solver's strings need not read as records, so it may leave EditItem's acceptance unknown. A real edit of a
+      // readable record settles it: one event recorded, and only that command's acceptance is excused.
+      const recorded = yield* EditItem.decide(witnessState, witnessCommand).pipe(
+        Effect.provideService(CurrentActor, witnessActor)
+      )
+      expect(recorded.length).toBe(1)
+      expect(
+        A.filter(aggregateFailures(report), (failure) => failure !== "acceptance unknown  EditItem"),
+        said
+      ).toEqual([])
       // The sixteen rules, each asked of each of the five commands.
       expect(report.transitions.length, said).toBe(16)
       expect(

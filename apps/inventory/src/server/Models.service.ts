@@ -1564,7 +1564,11 @@ export const ItemCommandsOverCatalog = Layer.effect(
           Effect.die(Invariant.make({ message: "An item's editable values did not encode" }))
         )
       )
-      const aisle = yield* commandAisle(edit.aisleLabel).pipe(Effect.orDie)
+      const aisle = yield* commandAisle(edit.aisleLabel).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "An edit's aisle label did not decode as the command's aisle" }))
+        )
+      )
       // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
       // so the same edit sent again names the same command.
       const commandId = `edit/${id}/${edit.revision}`
