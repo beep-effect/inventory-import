@@ -424,6 +424,12 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const knowledgeMember: ModelsShape["knowledgeMember"] = KnowledgeMember.clientHttp(
           `${bound}${HostedModel.memberPath("knowledge")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const found: ModelsShape["found"] = foundOver({
+          issuer: O.fromUndefinedOr(binding.siteIssuer),
+          admin: AccessAdminApi.clientHttp(`${bound}${accessAdminPath}`).pipe(
+            Effect.provideService(HttpClient.HttpClient, http)
+          )
+        })
         const answered = answeredOver(binding)
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
@@ -439,12 +445,6 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           forwarded.headers.delete(statedCallerHeader)
           if (O.isSome(addressedMember)) forwarded.headers.set(addressedMemberHeader, addressedMember.value)
           return yield* answered(forwarded)
-        })
-        const found: ModelsShape["found"] = foundOver({
-          issuer: O.fromUndefinedOr(binding.siteIssuer),
-          admin: AccessAdminApi.clientHttp(`${bound}${accessAdminPath}`).pipe(
-            Effect.provideService(HttpClient.HttpClient, http)
-          )
         })
         return Models.of({
           usageServer,
@@ -535,6 +535,10 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const knowledgeMember: ModelsShape["knowledgeMember"] = KnowledgeMember.clientInProcess.pipe(
           Effect.provideContext(hosted.knowledge)
         )
+        const found: ModelsShape["found"] = foundOver({
+          issuer: O.none(),
+          admin: AccessAdminApi.clientInProcess.pipe(Effect.provideContext(hosted.access))
+        })
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
@@ -551,10 +555,6 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             request: request.modify({ headers, url: memberForwardPath({ model, request }) }),
             step: "Models.member"
           })
-        })
-        const found: ModelsShape["found"] = foundOver({
-          issuer: O.none(),
-          admin: AccessAdminApi.clientInProcess.pipe(Effect.provideContext(hosted.access))
         })
         return Models.of({
           usageServer,
