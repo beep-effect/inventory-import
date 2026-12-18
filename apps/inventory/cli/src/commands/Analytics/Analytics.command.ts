@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import type * as HttpClient from "effect/http/HttpClient"
 
 import { DayOfRequests } from "@beep/cloudflare-analytics/Analytics"
 import { CloudflareAnalytics } from "@beep/cloudflare-analytics/CloudflareAnalytics"
@@ -38,17 +37,14 @@ const dayCommand = Command.make(
     readonly day: string
     readonly worker: O.Option<string>
     readonly database: O.Option<string>
-  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  }): Effect.fn.Return<void, CommandFailed, CloudflareAnalytics> {
     const totals = yield* CloudflareAnalytics.use((analytics) =>
       analytics.dayOfRequests({
         day,
         ...O.match(worker, { onNone: () => ({}), onSome: (scriptName) => ({ scriptName }) }),
         ...O.match(database, { onNone: () => ({}), onSome: (databaseId) => ({ databaseId }) })
       })
-    ).pipe(
-      Effect.provide(CloudflareAnalytics.layer),
-      Effect.mapError((error) => CommandFailed.make({ message: error.message }))
-    )
+    ).pipe(Effect.mapError((error) => CommandFailed.make({ message: error.message })))
     const json = yield* DayOfRequests.json(totals).pipe(
       Effect.mapError(() => CommandFailed.make({ message: "Could not encode Cloudflare totals." }))
     )
@@ -58,7 +54,8 @@ const dayCommand = Command.make(
   Command.withDescription(
     "Print Worker requests, errors and reported subrequests as JSON, with optional database-wide D1 writes"
   ),
-  example({ words: "--day 2026-12-17", does: "Reads the account's Worker totals for one UTC day" })
+  example({ words: "--day 2026-12-17", does: "Reads the account's Worker totals for one UTC day" }),
+  Command.provide(CloudflareAnalytics.layer)
 )
 
 /** Read account analytics from the operator's terminal.
