@@ -42,7 +42,11 @@ export declare namespace OperatorBannerCopy {
     | { readonly _tag: "Failed" }
 }
 
-/** The words keyed by {@link OperatorBannerCopy} for returning to the operator's own session. @category constants */
+/**
+ * The words keyed by {@link OperatorBannerCopy} for returning to the operator's own session.
+ * This {@link Book} pairs the English messages with their Spanish translations.
+ * @category constants
+ */
 export const operatorBannerBook = {
   cases: OperatorBannerCopy,
   en: {

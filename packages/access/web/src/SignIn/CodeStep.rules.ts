@@ -82,6 +82,8 @@ const unrecognizedRefusal = ({
 
 /**
  * Selects the {@link CodeStepProblem} to render in the current language for a refusal such as {@link BetterAuthRefused}.
+ * A {@link ChunkNotLoaded} error always selects `Reload`. For `Check`, the caller uses {@link checkFailureOf}
+ * to choose the fallback for the code’s purpose.
  * The same provider code can give different next steps depending on whether the proof came from email or an
  * authenticator.
  *

@@ -17,7 +17,8 @@ import { CodeStepProblem as Problem, codeStepProblemBook } from "./CodeStepProbl
 type CodeStepProblemProps = { readonly problem: O.Option<Problem> }
 
 /**
- * Word a refusal with {@link codeStepProblemBook} in the reader's language as a red line under the form fields.
+ * Show a refusal in red under the form fields. {@link readerWording} selects the reader's language
+ * for the message from {@link codeStepProblemBook}.
  *
  * @category constructors
  */

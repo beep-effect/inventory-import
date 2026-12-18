@@ -24,7 +24,11 @@ export const mount = (open: () => () => void) => Effect.acquireRelease(Effect.sy
 
 const accessGroups = HttpApi.make("access").add(IdentityApi).add(PeopleApi).add(ActivityApi).prefix("/api/v1")
 
-/** The real typed {@link AccessClient} on a test's network, mounted in a scoped registry by {@link makeRegistry}. */
+/**
+ * The real typed {@link AccessClient} on a test's network, mounted in a scoped registry by {@link makeRegistry}.
+ * {@link provideApi} supplies the client layer to the API runtime after merging it with the {@link AccessMemberApi}
+ * client layer if the test provides one through `model`.
+ */
 export const accessRegistry = ({
   network,
   initialValues,

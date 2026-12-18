@@ -1,6 +1,8 @@
 /**
- * The sign-in page's state and actions: Better Auth's client fetched as the person reaches for the page, which form is
- * shown, which press is working, and the first organization's name and its creation.
+ * {@link preloadAuth} fetches Better Auth's client as the person reaches for the sign-in page.
+ * {@link readerSignInForms} supplies the forms in the reader's language. {@link accountPressed} tracks the selected
+ * test account and {@link formPressed} submits the form. {@link organizationName} holds the name sent to
+ * {@link createOrganization} for the first organization.
  *
  * @packageDocumentation
  */
@@ -67,7 +69,7 @@ const pressSignIn = reportFormPress("The sign-in form stopped before it was sent
 export const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
 
 /**
- * The name typed on the page that creates a first organization, kept as typed after a refusal.
+ * The first organization's name, kept as typed after a refusal from {@link createOrganization}.
  *
  * @category constants
  */

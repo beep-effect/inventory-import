@@ -393,7 +393,7 @@ const Asked = S.Union([
 ]).pipe(S.toTaggedUnion("call"), $I.annotate("Asked", { description: "A recorded call to Better Auth." }))
 type Asked = typeof Asked.Type
 
-/** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
+/** Calls to the {@link BetterAuthClient} stand-in succeed unless given a refusal or defect. */
 interface Answers {
   readonly signIn: Effect.Effect<SignInOutcome, BetterAuthRefused>
   readonly signUp: Effect.Effect<void, BetterAuthRefused>

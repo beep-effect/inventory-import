@@ -55,6 +55,7 @@ export const deviceGrant = makeGrant({
 })
 
 /** Clear a previous refusal in {@link deviceGrant} or start a new lookup through {@link deviceReview}.
+ * Submissions are ignored while {@link grantLocked} is true, a lookup is pending or a decision is saving.
  * @category constants
  */
 export const submitDevice = Atom.fnSync((code: O.Option<Redacted.Redacted<string>>, get) => {

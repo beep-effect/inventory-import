@@ -33,7 +33,7 @@ import * as RoleEditorState from "./RoleEditor.state.ts"
 import * as TeamEditorState from "./TeamEditor.state.ts"
 
 /**
- * The organization's teams.
+ * The organization's teams. An admin can add a team with {@link createNamedTeam}.
  *
  * @category constants
  */

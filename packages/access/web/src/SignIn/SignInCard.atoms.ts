@@ -42,8 +42,8 @@ export const signInCard: Atom.Writable<SignInState.State, SignInState.Message> =
   }
 )
 
-/** Reports acceptance or refusal to {@link signInCard}, using {@link codeProblemOf} to classify second-factor
- * failures. */
+/** Sends the proof and code from {@link SignInState.Intent.Verify} to {@link auth} and reports acceptance
+ * or refusal to {@link signInCard}, using {@link codeProblemOf} to classify second-factor failures. */
 const verifySecondFactor = Atom.fn((verify: SignInState.Intent.Verify) =>
   auth.verifySecondFactor({ proof: verify.proof, code: verify.code, trustBrowser: verify.trust }).pipe(
     Effect.matchEffect({

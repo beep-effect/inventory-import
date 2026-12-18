@@ -18,8 +18,8 @@ import { accessApi } from "../Access.runtime.ts"
 import { auditEventColumns } from "./AuditEvents.data.ts"
 
 /**
- * The audit trail of the signed-in member's organization, newest first, fetched once and shared. Anything that
- * writes an audit line says the activity key in {@link accessKeys} changed, and it is asked again.
+ * Fetches and shares the {@link AuditTrail} for the signed-in member's organization, up to 500 entries,
+ * newest first. The query runs again when a writer invalidates the activity key in {@link accessKeys}.
  *
  * @category programs
  */

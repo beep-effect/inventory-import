@@ -23,7 +23,7 @@ import { sessionBrowser } from "./SessionBrowser.browser.ts"
 export const readHandoff = readScalarForm(HandoffCode)
 
 /**
- * Copy only a code the person explicitly asked to share.
+ * Copy only the {@link HandoffCode} token the person explicitly asked to share.
  *
  * @category programs
  */

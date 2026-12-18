@@ -427,15 +427,15 @@ export declare namespace Intent {
 }
 
 /**
- * The card starts at the password form.
+ * The card starts at the password form in {@link State.Credentials}.
  *
  * @category constants
  */
 export const initial: State = State.cases.Credentials.make({})
 
 /**
- * The second factor a page opened at its own address assumes: the server's list was in the answer it did not see, and an
- * authenticator is the factor this app enrols.
+ * When the second-factor page opens directly, the card assumes {@link State.Proving} for the first message.
+ * The page missed the server's list of methods, so it assumes the authenticator this app enrols.
  *
  * @category constants
  */
@@ -468,8 +468,8 @@ export const offersRecovery = (state: State.Proving | State.Checking): boolean =
   A.contains(state.methods, SecondFactorMethod.Enum.totp)
 
 /**
- * The next state of the sign-in card and the work it asks for as {@link Intent} values. A message the state has no
- * use for leaves it as it is.
+ * The next {@link State} of the sign-in card and the work it asks for as {@link Intent} values.
+ * A {@link Message} the state has no use for leaves it unchanged.
  *
  * @category combinators
  */

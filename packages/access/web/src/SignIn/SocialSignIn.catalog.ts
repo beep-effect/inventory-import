@@ -1,5 +1,6 @@
 /**
- * The labels on the Google and Microsoft sign-in buttons.
+ * {@link socialProviderBook} labels the Google and Microsoft sign-in buttons.
+ * {@link socialSignInProblemBook} supplies the message when social sign-in fails.
  *
  * @packageDocumentation
  */

@@ -1,5 +1,5 @@
 /**
- * Settings stay with the organization and each DNS check stays with its provider.
+ * {@link settingsOf} groups settings by organization and {@link proofOf} tracks DNS checks by provider.
  *
  * @packageDocumentation
  */

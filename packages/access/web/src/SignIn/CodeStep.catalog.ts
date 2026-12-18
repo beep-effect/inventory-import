@@ -49,7 +49,8 @@ const CodeStepText = LiteralKit([
 ]).pipe($I.annotate("CodeStepText", { description: "The static text of the emailed-code steps" }))
 
 /**
- * Labels and actions for every emailed-code purpose.
+ * Labels and actions for every emailed-code purpose. Each translation follows {@link Book}.
+ * See {@link codeStepStatusBook} for delivery and resend messages that include an address or a wait in seconds.
  *
  * @category constants
  */

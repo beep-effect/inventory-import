@@ -74,8 +74,9 @@ export function BrowserHandoff() {
 }
 
 /**
- * The receiving browser asks for an explicit sign-in before it redeems the entered code with {@link redeemHandoff}. It is the sign-in page's handoff view, reached by "Use a handoff code", where it is the only
- * action, so its button is the filled one.
+ * The receiving browser asks for an explicit sign-in before calling {@link redeemHandoff} with the code
+ * issued by {@link BrowserHandoff} in the signed-in browser. “Use a handoff code” opens this view on the
+ * sign-in page. Signing in is the only action here, so its button is the filled one.
  *
  * @category constructors
  */

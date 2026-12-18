@@ -312,7 +312,7 @@ const FieldSentence = S.String.check(
  *
  * **Details**
  *
- * Better Auth refused one box when making an account, in the app's sentence for its code.
+ * {@link RefusedBox} maps the refusal code to the field. {@link authSentence} supplies the reason shown beside it.
  *
  * @see {@link SignUpFieldRefused.Encoded} for the rejected field and the reason to show beside it
  * @category errors
@@ -362,6 +362,7 @@ export const refusedOf =
  * **Details**
  *
  * A duplicate account's two codes refuse the email. The Have I Been Pwned plugin refuses the password.
+ * The box becomes the `field` of a {@link SignUpFieldRefused}.
  *
  * @see {@link RefusedBox.Encoded} for the Better Auth codes that identify a rejected field
  * @category models
@@ -410,14 +411,14 @@ const signUpRefusedOf =
           })
         )
 
-/** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
+/** After sign-in, {@link accountChangeCompleted} asks who is signed in again to determine the first screen. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
   const registry = yield* AtomRegistry.AtomRegistry
   registry.set(accountChangeCompleted, undefined)
 })
 
 /**
- * A correct password for an account with a second factor: the card moves to the step that asks for it.
+ * A correct password for an account with a second factor means {@link signInCard} moves to the step that asks for it.
  * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
  */
 const askSecondFactor = Effect.fnUntraced(function* (
@@ -439,7 +440,8 @@ const fieldLabels = [
 ] as const
 
 /**
- * Builds the credential forms with the page's Better Auth client or a test double. Only success runs
+ * Builds forms for {@link SignInForm}, {@link SignUpForm} and {@link AccountSignUpForm} with the page's
+ * Better Auth client or a test double. Only success runs
  * `signedIn`. Each field shows errors on submission and then as the person types. {@link SignUpFieldRefused}
  * marks a duplicate email or breached password on its field. {@link SignInRefused} applies to the form.
  *

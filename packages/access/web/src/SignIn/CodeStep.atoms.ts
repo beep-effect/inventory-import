@@ -22,7 +22,7 @@ import * as SignInState from "./SignIn.state.ts"
 import { signInCard } from "./SignInCard.atoms.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
-/** The state of each purpose's step, kept for the page's life so a view left and opened again is where it was. */
+/** {@link perKey} keeps each purpose's step for the life of the page so a reopened view resumes where it left off. */
 const heldOf = perKey((_purpose: CodePurpose) => Atom.make(CodeStepState.initial).pipe(Atom.keepAlive))
 
 /** Send the code for a purpose. A new address's code was sent by the current address's check ({@link checkFor}),
@@ -42,7 +42,8 @@ const sendFor = ({
     NewAddress: () => Effect.void
   })
 
-/** Check the code for a purpose: sign in, set the password, verify the address, or move to the new address. */
+/** Check the code for a purpose: sign in, set the password, verify the address, or move to the new address.
+ * Sign-in completes through {@link accountChangeCompleted} or moves to a second factor through {@link signInCard}. */
 const checkFor = ({
   purpose,
   intent

@@ -42,7 +42,7 @@ const loadDecoder = loadChunk(() => import("./SessionDecode.rules.ts")).pipe(
   Effect.withSpan("Session.loadDecoder")
 )
 
-/** Owned by the first session read, after the app installs its runtime and before the request is made. */
+/** The first call to {@link askSession} starts the decoder on {@link pageRuntime} before sending the request. */
 const startDecoder = () => {
   if (O.isSome(decoder)) return decoder.value
   const started = pageRuntime().runFork(loadDecoder)
@@ -50,7 +50,7 @@ const startDecoder = () => {
   return started
 }
 
-/** What the app tells the session once, before anything is drawn. */
+/** What the app passes to {@link configureSession} once, before anything is drawn. */
 type SessionSetup = {
   /** Where the browser asks who is signed in: the session endpoint under the app's API prefix. */
   readonly sessionPath: string
@@ -110,7 +110,7 @@ export declare namespace SessionUnreadable {
  */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded
 
-/** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
+/** Keep HTTP client errors as the {@link SessionFailure} and map other rejections to {@link SessionUnreadable}. */
 const sessionFailure = (cause: unknown): SessionFailure =>
   HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
 
@@ -121,7 +121,10 @@ const sessionFailure = (cause: unknown): SessionFailure =>
  */
 const cancelBound = Duration.seconds(1)
 
-/** Waits up to one second for {@link askSession} to cancel a response body. Logs failures and timeouts at Debug. */
+/**
+ * Waits up to {@link cancelBound} for {@link askSession} or {@link readSessionBody} to cancel a response body.
+ * Logs failures and timeouts at Debug.
+ */
 const cancelled = ({
   cancel,
   message

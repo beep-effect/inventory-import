@@ -160,7 +160,7 @@ vi.mock("@inventory/client/Http.browser", () => ({
     })
 }))
 
-/** A page whose browser keeps `shared` for every tab and `tab` for this one. */
+/** A page where {@link StorageTwin} writes to `shared` for every tab and `tab` for this one. */
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
   vi.stubGlobal(
     "window",
@@ -447,8 +447,8 @@ it.live(
 /**
  * A browser that refuses every write to both storages (a full disk, blocked site data): a frozen record refuses each
  * `setItem` and `removeItem` by throwing, as the browser does. What the session keeps there is a hint, so a refusal
- * changes nothing the person sees: who is signed in is still read, and signing out or in as another account still
- * leaves the page.
+ * changes nothing the person sees: who is signed in is still read, and signing out ({@link signOut}) or signing in
+ * as another account ({@link signInAs}) still leaves the page.
  */
 describe("a browser that refuses every write to its storage", () => {
   it.live(
@@ -693,7 +693,10 @@ describe("a switch of organization locks until the session answers", () => {
   const inNorth = Ready.make(
     Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { organizationId: north })) })
   )
-  /** A page signed in as Dana, with the switch's atoms mounted and Better Auth holding its answer. */
+  /**
+   * A page signed in as Dana, with {@link switchOrganization}, {@link switching} and {@link signedInAsked} mounted
+   * and Better Auth holding its answer.
+   */
   const heldSwitch = Effect.fnUntraced(function* (): Effect.fn.Return<
     { readonly registry: AtomRegistry.AtomRegistry; readonly gate: Deferred.Deferred<void> },
     S.SchemaError | SessionFailure,

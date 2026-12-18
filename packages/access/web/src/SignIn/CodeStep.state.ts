@@ -62,7 +62,7 @@ export declare namespace State {
    */
   export type Asking = Extract<State, { readonly _tag: "Asking" }>
   /**
-   * The asking case keeps the address typed before, the last problem and the wait.
+   * The asking case keeps the address typed before, the last {@link CodeStepProblem} and the wait.
    *
    * @category models
    */
@@ -368,7 +368,7 @@ export declare namespace Message {
     }
   }
   /**
-   * Back to the address box.
+   * Return to the address box in {@link State.Asking}.
    *
    * @category models
    */
@@ -468,7 +468,7 @@ export declare namespace Intent {
     }
   }
   /**
-   * Count the wait down.
+   * Count down the wait by sending a {@link Message.Tick} each second.
    *
    * @category models
    */
@@ -515,7 +515,7 @@ const counting = ({ state, wait }: { readonly state: State; readonly wait: numbe
 })
 
 /**
- * Seconds before another code may be sent: 0 once the step is done.
+ * Seconds before another code may be sent. Returns 0 in {@link State.Done}.
  *
  * @category getters
  */

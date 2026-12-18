@@ -80,6 +80,7 @@ export declare namespace Intent {
 }
 
 /** No application has been identified yet.
+ * In this initial {@link State}, {@link update} moves the page to review on `Reviewed`.
  * @category constants
  */
 export const initial: State = State.cases.Waiting.make({})

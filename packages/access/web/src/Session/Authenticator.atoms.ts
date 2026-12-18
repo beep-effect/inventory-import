@@ -132,7 +132,8 @@ export const authenticatorFlow = <State, Message, Intent>(flow: {
 
 /**
  * An enrollment instance created by {@link authenticatorFlow} lives only while its account's settings are on
- * screen.
+ * screen. Write an {@link AuthenticatorState.Message} to advance the flow. {@link runEnrollment} handles
+ * the resulting requests.
  *
  * @category constants
  */

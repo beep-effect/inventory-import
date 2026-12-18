@@ -18,6 +18,7 @@ export const readName = readScalarForm(
 )
 
 /** The DNS label includes a 19-character prefix and can hold at most 63 characters.
+ * {@link readProvider} checks the provider ID against this pattern.
  * @category constants
  */
 export const connectionPattern = "[a-z0-9][a-z0-9\\-]{0,43}"

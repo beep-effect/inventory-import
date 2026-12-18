@@ -92,8 +92,8 @@ const carrying = ({ path, at }: { readonly path: string; readonly at: At }): str
 }
 
 /**
- * The address that opens a view from where the page is: the password form uses {@link returnAddressOf} and other
- * views use their paths in {@link signInPaths}.
+ * The address that opens a {@link SignInView} from the current page. The password form uses {@link returnAddressOf}
+ * and other views use their paths in {@link signInPaths}.
  *
  * @category getters
  */

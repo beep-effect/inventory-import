@@ -42,7 +42,8 @@ export declare namespace SignOutCopy {
 }
 
 /**
- * The sign-out confirmation messages for {@link SignOutCopy}.
+ * The sign-out confirmation messages for {@link SignOutCopy}. This {@link Book} pairs the English
+ * messages with their Spanish translations.
  * @category constants
  */
 export const signOutBook = {

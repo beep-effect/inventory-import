@@ -83,7 +83,7 @@ export const reloadStalePage = Atom.fnSync((_: void, get) => {
  */
 const switchingTo = Atom.make<O.Option<OrganizationSwitch>>(O.none()).pipe(Atom.keepAlive)
 
-/** The switch's own fiber, while it runs: a second pick waits for it instead of replacing it. */
+/** A second pick in {@link switchOrganization} waits for the running fiber instead of replacing it. */
 const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotLoaded>>>(O.none()).pipe(Atom.keepAlive)
 
 /**
@@ -190,7 +190,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
 }).pipe(Atom.keepAlive)
 
 /**
- * The language selected for the signed-in reader.
+ * The language selected for the signed-in reader. Change it with {@link showLanguage} to update the document language too.
  *
  * @category constants
  */

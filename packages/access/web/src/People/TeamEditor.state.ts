@@ -37,6 +37,7 @@ export type Message = Data.TaggedEnum<{
 }>
 
 /** Actions available in the team dialog.
+ * {@link update} decides what each action does in the current state.
  * @category models
  */
 export const Message = Data.taggedEnum<Message>()

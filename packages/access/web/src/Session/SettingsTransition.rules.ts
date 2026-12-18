@@ -7,7 +7,7 @@
 import { dual } from "effect/Function"
 
 /**
- * The next visible form and any requests its atoms must run.
+ * The next visible form and any requests its atoms must run. Use {@link next} when only the form changes.
  *
  * @category models
  */

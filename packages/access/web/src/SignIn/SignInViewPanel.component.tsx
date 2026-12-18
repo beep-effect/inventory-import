@@ -1,5 +1,5 @@
 /**
- * One other way of signing in, opened from the password form, with the way back to it.
+ * {@link SignInViewPanel} shows another way to sign in and a way back to the password form.
  *
  * @packageDocumentation
  */
@@ -27,6 +27,8 @@ type SignInViewPanelProps = { readonly view: SignInView }
 /**
  * The form for the selected {@link SignInView}, then "Back to sign in". A code already asked for in a view is
  * still awaited when the person goes back and returns, while the page is open.
+ * Back opens the password form through {@link signInView}. From the second-factor step, Back restarts
+ * {@link signInCard} and is disabled while the code is being checked.
  *
  * @category constructors
  */

@@ -28,9 +28,10 @@ import { roleWords } from "../Access.data.ts"
 import { PeopleTableJoined, PeopleTableName, PeopleTableRole } from "./PeopleTable.component.tsx"
 
 /**
- * {@link floorKit} with the cells named by {@link PeopleRow}: the name with "(you)", the role, a choice for an
- * admin, read in its words wherever a value is said (the quick filter, the filter menu, the search), and when
- * they joined as a medium date with the full date and time on hover.
+ * {@link floorKit} with the cells named by {@link PeopleRow}. {@link PeopleTableName} marks the signed-in member
+ * with "(you)". {@link PeopleTableRole} lets admins choose a role. The quick filter, filter menu and search use
+ * {@link roleWords} for role labels. {@link PeopleTableJoined} shows a medium date with the full date and time
+ * on hover.
  *
  * @category constants
  */

@@ -1,6 +1,7 @@
 /**
- * What each cell of the People table draws, by the member its row is: the table hands a cell the row's fields only, so
- * a cell finds the person, whether their role is being saved, and who is looking here.
+ * People table cells receive only the row's fields. Given a member ID, {@link roleCellOf} finds the person and
+ * whether their role is being saved. {@link removeCellOf} identifies the person and the signed-in member, and
+ * {@link youOf} tells the name cell whether to show "(you)".
  *
  * @packageDocumentation
  */

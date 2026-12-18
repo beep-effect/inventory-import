@@ -87,7 +87,9 @@ type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
 const form = addPersonForm
 
-/** What the two boxes hold, typed: the email as typed, and the role the dialog opens with unless another is given. */
+/**
+ * {@link AddPersonForm.Encoded} holds the email as typed and the dialog's default role unless another is given.
+ */
 const typed = (values: Partial<AddPersonForm.Encoded>): AddPersonForm.Encoded => form.blank(values)
 
 /** {@link Problems} for individual boxes with no form-wide error. */
@@ -289,7 +291,7 @@ const served = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
 /** What {@link sayError} says of a failure on our side. */
 const ourSideSentence = "It may not have gone through. Reload the page to see what is stored before trying again."
 
-/** A person as the endpoint answers an add. */
+/** A {@link Person} as the endpoint answers an add. */
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   userId: UserId.makeOption("usr_sam"),
@@ -353,7 +355,10 @@ interface Opened {
   readonly readsRefreshed: Deferred.Deferred<void>
 }
 
-/** The form as {@link opened} holds it, with a held write and lists that change on refresh. */
+/**
+ * Returns the {@link Opened} form for the given {@link PeopleWritePath}. The test network holds the write until
+ * `answer` completes and serves updated People and Activity lists on refresh. {@link opened} uses the Stored writer.
+ */
 const answeringAs = (writer: PeopleWritePath) =>
   Effect.fn("AddPersonTest.answering")(function* (
     answer: Effect.Effect<Response>

@@ -1,6 +1,6 @@
 /**
  * The session's browser half: the flags kept in storage (whether this browser was signed in, whether the person signed
- * out in this tab, where a session ended), the word said to the other tabs, leaving the page, and Better Auth's sign-in
+ * out in this tab, where a session ended), the {@link changedKey} signal to other tabs, leaving the page, and Better Auth's sign-in
  * and sign-out. The rule this file protects: every stored key and every stored text keeps its bytes, since a browser
  * keeps them from one deploy to the next.
  *
@@ -226,7 +226,7 @@ const leaveSignedOut = (): void => {
   leavePage()
 }
 
-/** A refusal of Better Auth's, of the step asked from the person's menu, in the app's sentence for its code. */
+/** For a menu action, turn a {@link BetterAuthRefused} into a {@link SessionRefused} using {@link authSentence}. */
 const refusedAs =
   (step: AuthStep) =>
   (refused: BetterAuthRefused): SessionRefused =>

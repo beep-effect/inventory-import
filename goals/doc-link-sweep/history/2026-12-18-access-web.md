@@ -54,3 +54,42 @@ that block by hash in the next inventory because the duplicate used the
 same declaration ID with a different ordinal. The other edits distinguish
 the events a form accepts, the conditions for retrying a grant and the
 values used by session, team and people views.
+
+## Reread at `d32d8fa641`
+
+All four required checks passed. The Fable subscription reached its limit
+after 56 minutes. The other three subscriptions also reported limits. A
+local launcher selected Opus 5.5 at medium effort for the remaining calls.
+The same runner checked isolation, model attribution and ballot coverage.
+After 41 minutes it rejected reader 2's ballot for `SocialSignIn.atoms.ts`.
+The last run took 27 minutes and made 61 calls. The 460 saved readings
+include 166 reused readings, 157 new Fable readings and 137 Opus readings.
+
+Both readers covered 1,012 items. All 367 source and target hashes and
+1,012 block hashes matched. The attached `decodeSession` block kept its
+hash when the detached summary was removed. Of the 93 previous findings,
+91 cleared, one disappeared with that summary and one reached escalation
+on `codeProblemOf`. Another 62 findings were new. No required companion
+directions were missing.
+
+Of the 63 open items, both readers requested edits on 27 and one reader
+requested an edit on 34. On the private test helpers `saved` and `entering`,
+the readers chose different labels (`Keep` and `Standalone`) but both
+recommended leaving the text alone. The original receipts retain those
+disagreements. The local archive of receipts and logs has SHA-256
+`4a0f80abc95b59a9bb867c5754b6efc4fc3b5458e8e52facfd3b526475cb69a0`.
+
+The request to move the `Intent.Encoded` cross-reference was already
+satisfied. Its only `@see` links to `Intent` with the requested purpose
+and precedes `@category models`. The original block hash matched, as did
+the hashes of both private helpers. All three remain unchanged.
+
+Benjamin chose both links for `codeProblemOf` after three rounds.
+`ChunkNotLoaded` always selects `Reload`. Only the `Check` caller uses
+`checkFailureOf` to select a fallback for the code’s purpose. The `Send`
+and `SecondFactor` callers supply `SendFailed` and `SignInFailed` respectively.
+
+The follow-up changed 60 blocks in 38 files. The baseline hashes and
+UTF-16 ranges matched, text outside the blocks stayed unchanged, and Bun
+produced identical runtime output. All seven package documentation checks
+returned zero findings. The new revision still needs independent review.
