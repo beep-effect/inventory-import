@@ -153,18 +153,28 @@ const pluginPaths = HashSet.fromIterable([
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete", "/api/auth/organization/create"])
 
+/** A list of routes: whole paths and the prefixes a path may start with. */
+interface RouteList {
+  readonly paths: HashSet.HashSet<string>
+  readonly prefixes: ReadonlyArray<string>
+}
+
+/** Whether a path is on `list`: one of its paths, or starting with one of its prefixes. */
+const listed =
+  (list: RouteList) =>
+  (path: string): boolean =>
+    HashSet.has(list.paths, path) || A.some(list.prefixes, (prefix) => Str.startsWith(prefix)(path))
+
+const browserRoute = listed({ paths: browserPaths, prefixes: browserPrefixes })
+const agentRoute = listed({ paths: agentPaths, prefixes: agentPrefixes })
+const pluginRoute = listed({ paths: pluginPaths, prefixes: pluginPrefixes })
+
 /**
  * The browser routes, the non-creating prefixes and the agent grant routes always; the integration-only plugin routes
  * when `pluginRoutes` is on.
  */
 const servedPaths = (pluginRoutes: boolean) => (path: string) =>
-  !HashSet.has(closedPaths, path) &&
-  (HashSet.has(browserPaths, path) ||
-    A.some(browserPrefixes, (prefix) => Str.startsWith(prefix)(path)) ||
-    HashSet.has(agentPaths, path) ||
-    A.some(agentPrefixes, (prefix) => Str.startsWith(prefix)(path)) ||
-    (pluginRoutes &&
-      (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path)))))
+  !HashSet.has(closedPaths, path) && (browserRoute(path) || agentRoute(path) || (pluginRoutes && pluginRoute(path)))
 
 /** The SCIM directory routes, which the directory driver answers. */
 const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")
