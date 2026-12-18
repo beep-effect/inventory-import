@@ -57,13 +57,6 @@ import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
  */
 export const memberRoute = `${modelRoutePrefix}/:model/member`
 
-/**
- * Where a named operator's own session founds an organization on the access model: `/api/model/access/admin`.
- *
- * @category constants
- */
-export { adminRoute }
-
 /** True for a WebSocket upgrade: a live read. */
 const isUpgrade = (request: HttpServerRequest.HttpServerRequest): boolean =>
   O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
@@ -300,6 +293,15 @@ const newFounding = Effect.fnUntraced(function* ({
   })
 })
 
+const adminCrossSiteRefusal = (request: HttpServerRequest.HttpServerRequest) => {
+  // A cookie-free bearer is explicit authority, never attached by a browser form. A cookie always
+  // requires the origin check, even alongside an Authorization header.
+  const bearer =
+    !Headers.has(request.headers, "cookie") &&
+    O.exists(Headers.get(request.headers, "authorization"), (value) => /^bearer +\S+ *$/i.test(value))
+  return bearer ? Effect.succeedNone : crossSiteRefusal(request)
+}
+
 /** An operator POST. The model's Worker judges the credential again. */
 const forwardAdmin = ({
   models,
@@ -318,15 +320,8 @@ const forwardAdmin = ({
   > {
     const request = yield* HttpServerRequest.HttpServerRequest
     if (request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
-    // A cookie-free bearer is explicit authority, never attached by a browser form. A cookie always
-    // requires the origin check, even alongside an Authorization header.
-    const bearer =
-      !Headers.has(request.headers, "cookie") &&
-      O.exists(Headers.get(request.headers, "authorization"), (value) => /^bearer +\S+ *$/i.test(value))
-    if (!bearer) {
-      const refused = yield* crossSiteRefusal(request)
-      if (O.isSome(refused)) return refused.value
-    }
+    const refused = yield* adminCrossSiteRefusal(request)
+    if (O.isSome(refused)) return refused.value
     const operator = yield* sessions.operatorOf(request.headers).pipe(Effect.orElseSucceed(() => O.none()))
     if (O.isNone(operator)) return HttpServerResponse.empty({ status: 404 })
     const headers = request.headers

@@ -795,7 +795,7 @@ const unmountedSessionLayer = <R>(
         session,
         api,
         adapter,
-        ...(built.mcpBearer ? { mcpBearer: built.mcpBearer } : {})
+        ...(built.mcpBearer === undefined ? {} : { mcpBearer: built.mcpBearer })
       })
     })
   )

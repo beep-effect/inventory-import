@@ -79,6 +79,18 @@ const refused: {
   (message: string): (code: string) => APIError
   (code: string, message: string): APIError
 } = dual(2, (code: string, message: string): APIError => APIError.from("FORBIDDEN", { code, message }))
+
+const guardImpersonation = Effect.fnUntraced(function* (path: string): Effect.fn.Return<void, APIError> {
+  if (A.contains(grantPaths, path))
+    return yield* Effect.fail(
+      refused("OPERATOR_CANNOT_AUTHORIZE", "An operator cannot authorize a client while signed in as a person.")
+    )
+  if (path === "/change-password")
+    return yield* Effect.fail(
+      refused("OPERATOR_CANNOT_SET_PASSWORD", "An operator cannot set a password while signed in as a person.")
+    )
+})
+
 const missing = () => APIError.from("NOT_FOUND", { code: "USER_NOT_FOUND", message: "No account has that id." })
 const unavailable = () =>
   APIError.from("SERVICE_UNAVAILABLE", {
@@ -396,20 +408,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
               const session = found.value
               const impersonating = marked(session.session)
               const operator = namedOperator(operators, session.user)
-              if (impersonating && A.contains(grantPaths, ctx.path))
-                return yield* Effect.fail(
-                  refused(
-                    "OPERATOR_CANNOT_AUTHORIZE",
-                    "An operator cannot authorize a client while signed in as a person."
-                  )
-                )
-              if (ctx.path === "/change-password" && impersonating)
-                return yield* Effect.fail(
-                  refused(
-                    "OPERATOR_CANNOT_SET_PASSWORD",
-                    "An operator cannot set a password while signed in as a person."
-                  )
-                )
+              if (impersonating) yield* guardImpersonation(ctx.path)
               if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
                 return yield* Effect.fail(
                   refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership.")

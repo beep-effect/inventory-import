@@ -77,7 +77,7 @@ it.effect(
   "lists found-organization in admin --help",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const answer = yield* run(["--help"])
-    expect(answer.out.join(" ")).toContain("found-organization")
+    expect(A.join(answer.out, " ")).toContain("found-organization")
   })
 )
 

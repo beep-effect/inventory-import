@@ -386,10 +386,16 @@ for (const binding of [false, true]) {
         "requires the configured issuer and refuses mixed credentials or a failed bearer despite a valid session",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
           const headers = { ...grant, [foundingIssuerHeader]: binding ? issuer : "https://forged.example" }
-          assertSome(yield* operatorOf(Headers.fromInput(headers)), UserId.make(danaAccount.userId))
-          assertNone(yield* operatorOf(Headers.fromInput({ ...headers, cookie: "session=browser" })))
-          assertNone(yield* operatorOf(Headers.fromInput({ ...headers, authorization: "Bearer unknown" })))
-          if (binding) assertNone(yield* operatorOf(Headers.fromInput(grant)))
+          const bearer = yield* operatorOf(Headers.fromInput(headers))
+          const mixed = yield* operatorOf(Headers.fromInput({ ...headers, cookie: "session=browser" }))
+          const unknown = yield* operatorOf(Headers.fromInput({ ...headers, authorization: "Bearer unknown" }))
+          assertSome(bearer, UserId.make(danaAccount.userId))
+          assertNone(mixed)
+          assertNone(unknown)
+          if (binding) {
+            const unstated = yield* operatorOf(Headers.fromInput(grant))
+            assertNone(unstated)
+          }
         })
       )
     }
@@ -404,7 +410,8 @@ for (const [reason, settings] of [
     it.effect(
       "finds no operator for a signed grant",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
-        assertNone(yield* operatorOf(Headers.fromInput(grant)))
+        const found = yield* operatorOf(Headers.fromInput(grant))
+        assertNone(found)
       })
     )
   })

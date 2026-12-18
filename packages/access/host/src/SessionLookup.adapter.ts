@@ -19,12 +19,15 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Headers from "effect/http/Headers"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import * as Span from "@beep/observability/Span"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -60,8 +63,8 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
       const verifiedOperator = Effect.fnUntraced(function* (user: {
         readonly userId: UserId
         readonly email: Redacted.Redacted<string>
-      }): Effect.fn.Return<boolean, StorageUnavailable> {
-        if (!namesOperator(operators, Redacted.value(user.email))) return false
+      }): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
+        if (!namesOperator(operators, Redacted.value(user.email))) return O.none()
         const account = yield* findAuthRow({
           adapter: auth.adapter,
           spec: AuthModels.verification,
@@ -70,14 +73,27 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
             { field: "email", value: Redacted.value(user.email) }
           ]
         }).pipe(readRefused("SessionLookup.verifiedOperator"))
-        return O.exists(account, (row) => row.emailVerified)
+        return O.exists(account, (row) => row.emailVerified) ? O.some(user.userId) : O.none()
+      })
+      // Keep verification lazy so a refused page never needs an operator account read.
+      const sessionIdentity = Effect.fnUntraced(function* (headers: Headers.Headers): Effect.fn.Return<
+        {
+          readonly session: O.Option<AuthSession>
+          readonly user: O.Option<SignedInUser>
+          readonly operatorId: Effect.Effect<O.Option<UserId>, StorageUnavailable>
+        },
+        StorageUnavailable
+      > {
+        const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
+        const user = yield* signedIn(session)
+        const impersonating = O.exists(session, (current) => O.isSome(current.impersonatorName))
+        const operatorId = O.isSome(user) && !impersonating ? verifiedOperator(user.value) : Effect.succeedNone
+        return { session, user, operatorId }
       })
       const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
         headers: Headers.Headers
       ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
-        // Better Auth reads the session's row: its failing is the records not reached, as the member directory's is.
-        const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
-        const user = yield* signedIn(session)
+        const { session, user, operatorId } = yield* sessionIdentity(headers)
         const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
         // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
         // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now. The
@@ -94,8 +110,7 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
           }
         }
         const now = yield* DateTime.now
-        const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
-        const operator = O.isSome(user) && !asSomebodyElse ? yield* verifiedOperator(user.value) : false
+        const operator = O.isSome(yield* operatorId)
         // The session's own end, as its stored row says now: a verdict is never trusted past it.
         const verdict = SessionVerdict.judged({
           member,
@@ -111,11 +126,14 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
         // A request that is not signed in reads `refused` with `error.type` NotSignedIn; its reason stays off the span.
       }, Span.outcome())
       const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
-      const bearerOperator = Effect.fnUntraced(function* (
-        headers: Headers.Headers
-      ): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
-        const bearer = auth.mcpBearer
-        if (!bearer || Headers.has(headers, "cookie")) return O.none()
+      type Bearer = NonNullable<BetterAuthShape["mcpBearer"]>
+      const verifiedGrant = Effect.fnUntraced(function* ({
+        bearer,
+        headers
+      }: {
+        readonly bearer: Bearer
+        readonly headers: Headers.Headers
+      }): Effect.fn.Return<O.Option<GrantClaims>, StorageUnavailable> {
         const origin = onBinding ? Headers.get(headers, foundingIssuerHeader) : O.some(bearer.issuer)
         if (O.isNone(origin)) return O.none()
         const issuer = origin.value
@@ -124,9 +142,15 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
           .verify(web, { issuer, audience: mcpResourceOf(issuer), scope: itemsReadScope })
           .pipe(sessionRefused)
         if (McpBearerVerdict.$is("Rejected")(verified)) return O.none()
-        const claims = yield* GrantClaims.decodeUnknownEffect(verified.claims).pipe(Effect.option)
-        if (O.isNone(claims)) return O.none()
-        const grant = claims.value
+        return yield* GrantClaims.decodeUnknownEffect(verified.claims).pipe(Effect.option)
+      })
+      const grantOperator = Effect.fnUntraced(function* ({
+        bearer,
+        grant
+      }: {
+        readonly bearer: Bearer
+        readonly grant: GrantClaims
+      }): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
         const consent = yield* bearer
           .consentStands({ userId: grant.sub, clientId: grant.client_id, referenceId: grant.organization_id })
           .pipe(Effect.orElseSucceed(() => false))
@@ -141,9 +165,16 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
           Effect.catchTag("McpRefused", () => Effect.succeedNone)
         )
         if (O.isNone(member)) return O.none()
-        const userId = UserId.make(grant.sub)
-        const named = yield* verifiedOperator({ userId, email: grant.email })
-        return named ? O.some(userId) : O.none()
+        return yield* verifiedOperator({ userId: UserId.make(grant.sub), email: grant.email })
+      })
+      const bearerOperator = Effect.fnUntraced(function* (
+        headers: Headers.Headers
+      ): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
+        const bearer = auth.mcpBearer
+        if (bearer === undefined || Headers.has(headers, "cookie")) return O.none()
+        const claims = yield* verifiedGrant({ bearer, headers })
+        if (O.isNone(claims)) return O.none()
+        return yield* grantOperator({ bearer, grant: claims.value })
       })
       // A session needs no membership. The operator who founds an
       // organization may belong to none. An operator signed in as somebody else acts as that person, never as the
@@ -154,15 +185,11 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
       ): Effect.fn.Return<O.Option<UserId>, NotSignedIn | StorageUnavailable> {
         // Never fall back to a session when a bearer fails or the credentials are mixed.
         if (Headers.has(headers, "authorization")) return yield* bearerOperator(headers)
-        const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
-        const user = yield* signedIn(session)
+        const { user, operatorId } = yield* sessionIdentity(headers)
         if (O.isNone(user)) {
           return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
         }
-        const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
-        if (asSomebodyElse) return O.none()
-        const named = yield* verifiedOperator(user.value)
-        return named ? O.some(user.value.userId) : O.none()
+        return yield* operatorId
       }, Span.outcome())
       return SessionLookup.of({ verdictOf, memberNow, operatorOf })
     })

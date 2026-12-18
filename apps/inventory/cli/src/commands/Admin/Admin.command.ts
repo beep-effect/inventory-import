@@ -97,15 +97,17 @@ const found = Command.make(
       Effect.mapError(() => failed("The founding request could not be written."))
     )
     if (O.isNone(flags.idempotencyKey)) yield* Console.error(`--idempotency-key ${key}`)
-    const response = yield* HttpClient.execute(HttpClientRequest.bearerToken(request, token)).pipe(
+    const response = yield* request.pipe(
+      HttpClientRequest.bearerToken(token),
+      HttpClient.execute,
       Effect.mapError(() => failed("The site could not be reached. Retry with the same idempotency key."))
     )
     const text = yield* response.text.pipe(Effect.mapError(() => failed("The site's answer could not be read.")))
     if (response.status !== 201) {
-      const message = FoundingMessage.decodeJsonOption(text)
-      return yield* failed(
-        O.match(message, { onSome: (answer) => answer.reason, onNone: () => refusal(response.status) })
+      const reason = FoundingMessage.decodeJsonOption(text).pipe(
+        O.match({ onSome: (answer) => answer.reason, onNone: () => refusal(response.status) })
       )
+      return yield* failed(reason)
     }
     yield* Founded.decodeJsonEffect(text).pipe(
       Effect.mapError(() => failed("The site did not return a founding receipt."))
