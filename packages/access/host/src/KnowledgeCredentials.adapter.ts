@@ -155,7 +155,8 @@ const verifies = Effect.fn("KnowledgeCredentials.verifies")(function* (call: {
 })
 
 /**
- * Identifies who called a knowledge route and verifies which of the signed-in person's passkeys signed a ruling.
+ * A knowledge route calls `identify` to distinguish an agent from a signed-in person. For a ruling,
+ * `signedBy` returns the ID of the person's passkey only after verifying the assertion against the ruling digest.
  *
  * **Details**
  *

@@ -466,9 +466,11 @@ export const pwnedPasswordMessage =
   "This password appears in known data breaches, so it is easy to guess. Choose a different one."
 
 /**
- * The full Better Auth configuration for this app. `database` is the Drizzle adapter in the Worker and an in-memory
- * SQLite database in the schema script and the fast tests. The rest comes from the settings (`authSettings` in
- * Settings.config.ts) through `signIn` (SignIn.layer.ts).
+ * The inputs {@link authOptions} turns into the full Better Auth configuration. {@link AuthRulesInput}
+ * omits the database and secret. The schema tools supply a SQLite database or a PostgreSQL pool,
+ * while the fast tests use Better Auth's memory adapter. The site's `signIn` in SignIn.route.ts gets
+ * its settings from `authSettings` in Auth.config.ts through `authStartup` and supplies the Drizzle
+ * adapter separately from the rules.
  */
 type AuthOptionsInput = {
   readonly database: NonNullable<BetterAuthOptions["database"]>

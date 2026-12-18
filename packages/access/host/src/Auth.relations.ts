@@ -29,7 +29,8 @@ import { verification } from "./Verification.table.ts"
 import { authJoins } from "./internal/authJoins.ts"
 
 /**
- * Better Auth's tables, keyed by the model name its adapter addresses each by.
+ * Better Auth's tables, keyed by the model names its adapter uses.
+ * {@link authRelations} adds the {@link passkey} table and defines the joins for the adapter.
  *
  * @category models
  */

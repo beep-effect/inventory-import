@@ -15,9 +15,10 @@ import { EmailString } from "@beep/schema/Email"
 const emailOf = S.decodeOption(EmailString)
 
 /**
- * Matches a valid account address against the operator list. Both sides are trimmed and lowercased, so
- * ` Ops@Example.com ` matches `ops@example.com`. An invalid account address never matches, and invalid
- * entries in the list are ignored.
+ * Returns true if the account and a listed operator have the same valid email address. The email decoder
+ * trims surrounding whitespace and lowercases both inputs before comparison, so ` Ops@Example.com ` matches
+ * `ops@example.com`. Invalid list entries are ignored. An invalid account address returns false even when
+ * the same invalid text appears in the list.
  *
  * @category predicates
  */

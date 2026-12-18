@@ -131,3 +131,23 @@ and `EmailString`. The package checker again returned `NotFound` for both.
 The next edits apply the existing decision to describe the behavior directly.
 They also name the issuer stub in code formatting because the private test
 helper has no documentation entry. The other 13 blocks link their collaborators.
+
+## Reread at `fb64cedcaf`
+
+The readers covered the same 917 items. All 291 source and target hashes,
+917 block hashes and verdict pairs matched. No required direction was
+missing. Thirteen of the previous 16 findings cleared. Three remained
+open and the readers raised two more. The local archive of receipts and
+the run log has SHA-256
+`53a0a5689be66ab5591985e266f751c0eb887530ca136bc586be00272643471d`.
+
+The two escalations again requested the links rejected by the package
+checker. The existing decision still applies. The descriptions now explain
+what the two credential methods return and how an invalid operator address
+compares with identical invalid text. The SSO header describes the stubbed
+endpoints and links the plugin configuration because the private issuer
+helper has no documentation entry.
+
+The new findings connect the table map to its joins and the configuration
+inputs to the constructor. The schema tools and tests supply different
+databases. The comment now distinguishes those callers from the Worker.
