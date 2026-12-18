@@ -21,7 +21,7 @@ const decodeAisle = S.decodeEffect(S.Struct(heldAisle()))
 /**
  * Convert the form's optional label to the aisle held by a command. A missing label takes the stored aisle default.
  *
- * @category transformations
+ * @category converting
  */
 export const commandAisle = (aisle: O.Option<string>): Effect.Effect<string, S.SchemaError> =>
   decodeAisle(R.getSomes({ aisle })).pipe(Effect.map((held) => held.aisle))
