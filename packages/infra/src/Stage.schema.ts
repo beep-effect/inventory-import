@@ -127,7 +127,7 @@ export declare namespace PreviewStageName {
 /**
  * The pull request number encoded in a preview stage name
  *
- * @see {@link PreviewIssueNumber.Encoded}
+ * @see {@link PreviewIssueNumber.Encoded} for the stage name it is read from
  * @category models
  */
 export const PreviewIssueNumber = PreviewStageName.pipe(
@@ -148,7 +148,7 @@ export declare namespace PreviewIssueNumber {
   /**
    * The preview stage name that identifies the pull request
    *
-   * @see {@link PreviewIssueNumber}
+   * @see {@link PreviewIssueNumber} for the number read from it
    * @category models
    */
   export type Encoded = PreviewStageName.Encoded
