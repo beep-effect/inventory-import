@@ -351,3 +351,23 @@ inline links.
 All six original ranges and hashes matched. Only those six comments
 changed in the source. Bun produced identical runtime output and all seven
 package documentation checks passed. Independent review is pending.
+
+## Reread at `b19c35b2f7`
+
+All four required checks passed. The readers covered 1,012 items
+in 24 minutes and 19 seconds with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`a3604dbd2c462e3d1c2f6c22ec58750c221fe2ef57416955ed5471fcc7b5016d`.
+The verified local archive has SHA-256
+`98403a5a04a73dfb96d3e8f96ca8fc07c11e21bea961dde1ed31f05cf181c582`.
+
+All six previous findings cleared. Both readers requested a link from
+`Message.Refused` to `Intent.CountDown`. No item reached escalation and
+no required direction was missing. The follow-up explains that the step
+keeps the longer wait and requests a countdown only when the server
+specifies a positive wait.
+
+The original range and hash matched. Only that comment changed in the
+source. Bun produced identical runtime output and all seven package
+documentation checks passed. Independent review is pending.

@@ -317,6 +317,8 @@ export declare namespace Message {
   /**
    * The server refused the code. {@link update} returns from {@link State.Checking} to
    * {@link State.Entering} and keeps the address.
+   * The step keeps the longer of the remaining wait and the wait the server specifies.
+   * If the server specifies a positive wait, the step also requests {@link Intent.CountDown}.
    *
    * @category models
    */
