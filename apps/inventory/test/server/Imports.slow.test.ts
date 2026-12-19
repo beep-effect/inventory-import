@@ -394,8 +394,8 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         ["fragile"]
       ])
       const mirrored = yield* storedItems("org_prairie")
-      const legacy = yield* Effect.fromOption(A.findFirst(mirrored, (row) => row.id === crate.id))
-      expect([legacy.name, digits(legacy.unitCost), legacy.revision, legacy.tags]).toEqual([
+      const mirroredCrate = yield* Effect.fromOption(A.findFirst(mirrored, (row) => row.id === crate.id))
+      expect([mirroredCrate.name, digits(mirroredCrate.unitCost), mirroredCrate.revision, mirroredCrate.tags]).toEqual([
         edited.name,
         "4.6",
         2,
