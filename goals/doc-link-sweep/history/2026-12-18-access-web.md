@@ -391,3 +391,24 @@ and request no work.
 The original range and hash matched. Only that comment changed in the
 source. Bun produced identical runtime output and all seven package
 documentation checks passed. Independent review is pending.
+
+## Reread at `504432da42` and CodeRabbit review
+
+All four required checks passed. The readers covered 1,012 items in
+23 minutes and 58 seconds with 22 new readings and 438 reused. All 367
+source and target hashes and every block hash and verdict pair matched.
+The finding on `update` cleared. The report was complete with no open
+items, escalations or missing required directions. Its SHA-256 is
+`c5087d6a29c1df8491ea5e614ddb29b8b875e7fa9eb16cfc972b127b6b0f8266`.
+The verified local archive has SHA-256
+`77b9d16d81bce0417a4a4b294001dcecc65736f59238c3711b2de4cddd24fcd0`.
+
+After #2163 became ready for review, CodeRabbit flagged two inaccurate
+overviews. The follow-up corrects the status fallbacks in both
+`AuthWords.rules` and `AuthStep.value` and documents the name cell's
+subscription to localized labels in `PeopleTable.component`.
+
+All three original block hashes matched. Only overview prose changed
+in the source. All existing links survived, Bun output stayed identical,
+all seven package documentation checks passed and all 29 focused tests
+passed. The revised head needs independent review.

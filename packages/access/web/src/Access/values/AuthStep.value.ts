@@ -1,6 +1,7 @@
 /**
- * {@link AuthStep} identifies the action Better Auth refused. When the error code gives no useful detail,
- * the message names the failed action, as in "You were not signed out. Try again."
+ * {@link AuthStep} identifies the action Better Auth refused. Status 429 selects the rate-limit message even for an unknown code.
+ * If no more specific message applies, a missing status prompts a connection check. The failed action supplies
+ * the final fallback, as in "You were not signed out. Try again."
  *
  * @packageDocumentation
  */

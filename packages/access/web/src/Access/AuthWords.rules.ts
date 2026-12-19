@@ -1,6 +1,8 @@
 /**
- * Maps a {@link BetterAuthRefused} to the app's own wording and gives the person a next step. Provider messages
- * can be blank or change independently. An unknown code uses the {@link AuthStep} that failed.
+ * Maps a {@link BetterAuthRefused} to the app's own wording and gives the person a next step.
+ * Status 429 always selects the rate-limit message. Even with an unknown code, the status can indicate
+ * an expired session or closed sign-up. If no more specific message applies, a missing status points to
+ * a connection problem. Otherwise the message names the failed {@link AuthStep}.
  *
  * **Details**
  *

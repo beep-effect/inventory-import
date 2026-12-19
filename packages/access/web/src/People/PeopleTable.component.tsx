@@ -1,10 +1,11 @@
 /**
- * The cells of the People table that draw more than a word: the name with "(you)", the email or "Not set", the
- * role as a choice for an admin, and Remove with its question, held with its reason for the organization's only
- * admin. Each `…Cell` draws from what it is given, with no hook; the cell the table draws
- * ({@link PeopleTableName}, {@link PeopleTableRole}, {@link PeopleTableJoined}, {@link PeopleTableRemove}) reads
- * what its row's member needs from `PeopleCells.atoms.ts` and draws it. The role select and Remove are controls
- * in their cells, never the table's cell editor: Tab reaches them, and the table stays a plain table.
+ * The People table shows each member's name, email, role and join date. {@link PeopleTableName} checks
+ * whether the row belongs to the viewer. {@link PeopleTableNameCell} reads {@link peopleLabels} to add
+ * the localized "(you)" label. The email, role and remove cells receive their data through props.
+ * {@link PeopleTableJoined} formats the date with the time available on hover.
+ * {@link PeopleTableRole} and {@link PeopleTableRemove} read the row data and actions available to the viewer.
+ * Tab reaches the role selector and Remove button directly. The table has no cell editor.
+ * The Remove cell explains why the organization's only admin cannot be removed.
  *
  * @packageDocumentation
  */
