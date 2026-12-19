@@ -43,7 +43,7 @@ import { signInCard } from "./SignInCard.atoms.ts"
 import { PasswordHint, passwordHintBook, signInBook } from "./SignInWords.catalog.ts"
 
 /**
- * What the name box on {@link AccountSignUpForm} says when it is empty.
+ * What the name box on {@link AccountSignUpForm} and {@link SignUpForm} says when it is empty.
  *
  * @category constants
  */
@@ -57,7 +57,7 @@ export const nameMissing = signInBook.en.NameMissing
 export const emailMissing = signInBook.en.EmailMissing
 
 /**
- * What the password box on {@link SignInForm} or {@link AccountSignUpForm} says when it is empty.
+ * What the password box on {@link SignInForm}, {@link AccountSignUpForm} or {@link SignUpForm} says when it is empty.
  *
  * @category constants
  */
@@ -154,7 +154,8 @@ const EmailField = BlankText.pipe(
 export const identifierMissing = signInBook.en.IdentifierMissing
 
 /**
- * The prompt for a password sign-in identifier that is neither an email nor a valid {@link TypedUsername}.
+ * The prompt {@link SignInForm} shows when a password sign-in identifier is neither an email
+ * nor a valid {@link TypedUsername}.
  *
  * @category constants
  */

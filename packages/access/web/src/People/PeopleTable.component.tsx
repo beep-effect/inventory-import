@@ -58,6 +58,7 @@ const detailCase = peopleDetailBook.cases.cases
 export type PeopleTableNameCellProps = { readonly name: string; readonly you: boolean }
 
 /** A person's name. The signed-in person's own row says so: the role and Remove beside it act on themself.
+ * {@link PeopleTableName} decides whether this is the viewer's row. {@link peopleLabels} supplies the "(you)" label.
  *
  * @category constructors
  */

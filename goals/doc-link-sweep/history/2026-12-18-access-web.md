@@ -412,3 +412,24 @@ All three original block hashes matched. Only overview prose changed
 in the source. All existing links survived, Bun output stayed identical,
 all seven package documentation checks passed and all 29 focused tests
 passed. The revised head needs independent review.
+
+## Reread at `8a8587803f`
+
+All four required checks passed. The readers covered 1,012 items
+in 26 minutes and 1 second with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`92aab941761c654b5481025823ff83b88715d6d97438a5f053c2f5d3e756f9f1`.
+The verified local archive has SHA-256
+`59f3e0643c02f20534ba0fa7e603c755cbac497c15e4bd0542494a00f61d2432`.
+
+Seven new findings concerned the credential message catalog, the viewer's
+row label, session notifications across tabs, sign-out after cleanup
+and three shared form prompts. No item reached escalation and no required
+direction was missing. The follow-up links those declarations and
+preserves the existing examples and links.
+
+All seven original ranges and hashes matched. Only those comments
+changed in the four source files. Bun produced identical runtime output.
+All seven package documentation checks and 177 focused tests passed.
+Independent review is pending.

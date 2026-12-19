@@ -148,6 +148,7 @@ const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/)).pipe(
 /**
  * Records a session ending in this tab so {@link sessionEnded} can tell the sign-in page to say so and
  * {@link takeEnded} can return the address to that member alone. Two lines: the member, and the address.
+ * Before storing the address, it calls {@link sayChanged} to notify other tabs that the session may have changed.
  * Outside this file, for `Session.atoms.ts` only.
  *
  * @category programs
@@ -203,8 +204,8 @@ const leaveFor = (path: string): void => {
 /**
  * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory,
  * and a browser that brings the page back as it was (its back button) loads it again instead. Outside this
- * file, for `Session.atoms.ts` only: the app leaves the page through {@link signOut}, {@link signInAs} or the
- * atoms.
+ * file, for `Session.atoms.ts` only: the app leaves the page through {@link signOut}, {@link signOutAfter},
+ * {@link signInAs} or the atoms.
  *
  * @category programs
  */

@@ -86,8 +86,9 @@ const sentenceOfStatus = ({
 
 /**
  * For a {@link BetterAuthRefused}, check for too many attempts first, then a test account the menu could
- * not sign in as, then a banned account from {@link socialSignInProblemBook}. Next look up the code in
- * {@link credentialProblems} and then {@link byCode}, then check for an email address already in use.
+ * not sign in as, then a banned account from {@link socialSignInProblemBook}. For a code in
+ * {@link credentialProblems}, read the message from {@link signInBook}. Otherwise look up the code in
+ * {@link byCode}, then check for an email address already in use.
  * Fall back to an expired session (outside sign-in and sign-up), a closed sign-up, no response, and
  * finally the failure at the requested {@link AuthStep}.
  *
