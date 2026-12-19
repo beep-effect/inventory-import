@@ -488,17 +488,17 @@ active stays open with its owner named.
 At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache still report the
 unchecked criteria above. Their closing notes preserve the limits of the evidence.
 
-The [19:01 UTC scheduled run](history/2026-12-16-nightly-proofs.md#the-first-scheduled-pass) on
-December 16 started a new streak. One of seven consecutive scheduled runs has passed.
+The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) passed.
+The streak is two of seven. On December 17 Catalog exploration reported a fourth skipped
+policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
+aligned the assertion with Verify. The search still skips all four policies.
 
-The [03:49 UTC run](history/2026-12-16-nightly-proofs.md) that day reset the previous streak to zero.
-The [manual recovery](history/2026-12-16-nightly-proofs.md#the-manual-recovery) passed all 11 jobs
-and caught all 608 mutations across nine packages. It does not count toward the scheduled streak.
-The following changes landed after the failed run.
+The [December 16 history](history/2026-12-16-nightly-proofs.md) separates the manual recovery
+from the scheduled pass that followed it. These changes addressed that morning's failures.
 
 - [#1982](https://github.com/beep-effect/inventory-import/pull/1982) changed the Access reachability rules and lock.
 - [#1986](https://github.com/beep-effect/inventory-import/pull/1986) moved the three Usage rollover mutations to the closed day. The PR checked a sample. The nightly job runs all 41.
-- [#1987](https://github.com/beep-effect/inventory-import/pull/1987) aligned the Catalog search with Verify's list of unread policies. The search still skips both suggestion policies and `WriteOnConfirm`.
+- [#1987](https://github.com/beep-effect/inventory-import/pull/1987) aligned the Catalog search with Verify's list of unread policies. At that point the search skipped both suggestion policies and `WriteOnConfirm`.
 - [#1989](https://github.com/beep-effect/inventory-import/pull/1989) split Catalog mutations across four jobs and Access mutations across two, and limited the remaining story-only packages to one at a time.
 
 Once alchemy-domain-uptake is complete,
