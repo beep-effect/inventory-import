@@ -193,7 +193,7 @@ const inNoOrganization = NoOrganization.make({ email, organizations: [], feature
 
 const settled = AtomRegistry.getResult(session, { suspendOnWaiting: true })
 
-/** The session on a fresh page, optionally listening for changes through {@link askedWhenChangedElsewhere}. */
+/** The {@link session} on a fresh page, optionally listening for changes through {@link askedWhenChangedElsewhere}. */
 const askedOnce = Effect.fnUntraced(function* (input: {
   readonly answer: SessionState
   readonly heard: boolean

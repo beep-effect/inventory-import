@@ -35,6 +35,7 @@ export const consentReview = Atom.make((get) => {
 })
 
 /** Follow only the redirect {@link answerConsent} returns for the query captured by {@link consentReview}.
+ * {@link makeGrant} supplies `state` and `choose`. Choices are ignored while the session is locked.
  * @category constants
  */
 export const consentGrant = makeGrant({

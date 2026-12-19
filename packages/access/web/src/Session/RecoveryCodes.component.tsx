@@ -34,7 +34,8 @@ type RecoveryCodesProps = { readonly hasPassword: boolean; readonly userId: stri
 type ReplaceCodesProps = Pick<RecoveryCodesProps, "hasPassword">
 
 /**
- * Display newly issued codes until the person is done saving them.
+ * Display newly issued codes until the person is done saving them. {@link AuthenticatorCopy} copies all
+ * the codes at once. The replacement flow in {@link RecoveryCodes} sets `replaced` so the title identifies the new codes.
  *
  * @category constructors
  */

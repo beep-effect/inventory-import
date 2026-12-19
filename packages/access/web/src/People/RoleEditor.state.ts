@@ -113,8 +113,8 @@ const keptPermissions = ({ base: role, away }: Draft): PluginPermissions => {
   })
 }
 
-/** Apply a {@link Message} to the draft and emit a Define {@link Intent} on valid submission. A base change
- * starts with all of that base's permissions selected.
+/** Apply a {@link Message} to the draft. On submission, emit a Define {@link Intent} if the name passes
+ * {@link DefinedRoleName} validation. A base change starts with all of that base's permissions selected.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) => {

@@ -1,5 +1,5 @@
 /**
- * Google and Microsoft buttons, and the Google prompt, when those providers are configured.
+ * {@link SocialSignIn} shows the Google and Microsoft buttons, and the Google prompt, when those providers are configured.
  *
  * @packageDocumentation
  */

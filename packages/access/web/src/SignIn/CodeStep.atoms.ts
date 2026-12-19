@@ -1,6 +1,6 @@
 /**
- * Runs each emailed-code step's machine with {@link CodeStepState.update}: one held state per {@link CodePurpose},
- * its sends and checks through {@link auth}, and its count-down to the next send.
+ * {@link codeStepOf} holds one state per {@link CodePurpose}. It runs {@link CodeStepState.update},
+ * sends and checks codes through {@link auth}, and counts down to the next send.
  *
  * @packageDocumentation
  */
@@ -110,8 +110,9 @@ export const codeStepOf = perKey((purpose: CodePurpose): Atom.Writable<CodeStepS
   )
 )
 
-/** Tell {@link codeStepOf} how the server answered. Send the success message or the problem that
- * {@link codeProblemOf} selects for a refusal. */
+/** Tell {@link codeStepOf} how the server answered. On success, send the success message. On refusal, send
+ * the problem selected by {@link codeProblemOf} and the wait read by {@link retryAfterOf}. For a code check,
+ * {@link checkFailureOf} supplies the fallback problem. */
 const answer = ({
   purpose,
   done,

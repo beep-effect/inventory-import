@@ -80,7 +80,8 @@ export declare namespace State {
     }
   }
   /**
-   * The code is on its way.
+   * The code is on its way. {@link update} enters this state with {@link Intent.SendCode} and leaves it
+   * on {@link Message.Sent} or {@link Message.SendRefused}.
    *
    * @category models
    */
@@ -214,7 +215,8 @@ export const Message = S.TaggedUnion({
 export type Message = typeof Message.Type
 export declare namespace Message {
   /**
-   * Send a code to an address.
+   * Send a code to an address. Only when the wait is zero does {@link update} move from {@link State.Asking}
+   * or {@link State.Entering} to {@link State.Sending} and request {@link Intent.SendCode}.
    *
    * @category models
    */
@@ -236,7 +238,7 @@ export declare namespace Message {
     }
   }
   /**
-   * The server took the send.
+   * The server accepted the send. {@link update} moves from {@link State.Sending} to {@link State.Entering}.
    *
    * @category models
    */
@@ -257,7 +259,8 @@ export declare namespace Message {
     }
   }
   /**
-   * The server refused the send.
+   * The server refused the send. {@link update} keeps the address and returns from {@link State.Sending}
+   * to {@link State.Entering} for a resend or {@link State.Asking} for the first send.
    *
    * @category models
    */
@@ -280,7 +283,8 @@ export declare namespace Message {
     }
   }
   /**
-   * The person entered the code.
+   * The person entered the code. {@link update} moves from {@link State.Entering} to {@link State.Checking}
+   * and requests {@link Intent.CheckCode}.
    *
    * @category models
    */

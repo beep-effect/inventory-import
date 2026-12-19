@@ -55,8 +55,9 @@ type SessionSetup = {
   /** Where the browser asks who is signed in: the session endpoint under the app's API prefix. */
   readonly sessionPath: string
   /**
-   * Started the moment a member is known, or likely, to be signed in: the app's first screen (its code and data),
-   * so it is on its way before the session answer is decoded. Safe to call more than once.
+   * Start loading the first screen's code and data. If the browser remembers a sign-in, {@link configureSession}
+   * calls this before the session response arrives. {@link settled} calls it for a ready session, so it must
+   * be safe to call twice.
    */
   readonly onSignedIn: () => void
   /** {@link settled} starts workspace state through this callback only for a `Ready` session. */

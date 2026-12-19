@@ -161,3 +161,24 @@ return destinations. All seven package documentation checks passed.
 The original hashes and offsets matched, every byte outside the assigned
 blocks in those files stayed unchanged, and Bun produced identical runtime
 output. The new revision still needs independent review.
+
+## Reread at `7990034a43`
+
+All four required checks passed after retrying the take-back journey.
+The two readers covered all 1,012 items in 57 minutes with 146 new
+readings and 314 reused readings. Each response schema specified the
+batch's exact IDs and length. No retry was needed. All 367 source and
+target hashes and the 1,012 block hashes and verdict pairs matched.
+The local archive of receipts, logs and launcher changes has SHA-256
+`17264d3e720c40b41dd2b962611edb13223f6d54c083e942922102b2af272143`.
+
+All 47 previous findings cleared. The readers raised 29 new findings.
+Both requested an edit on seven and one requested an edit on 22.
+No item reached escalation and no required companion directions were missing.
+
+The follow-up changed 29 blocks in 17 files. The first layout check
+flagged a second summary paragraph on `authSentence`. Moving the optional
+words reader explanation under Details cleared both layout findings.
+All seven checks passed. The original block hashes and offsets matched,
+text outside the assigned blocks stayed unchanged, and Bun produced
+identical runtime output. The new revision still needs independent review.

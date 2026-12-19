@@ -83,10 +83,16 @@ const sentenceOfStatus = ({
 }
 
 /**
- * The person's sentence for a {@link BetterAuthRefused}: too many attempts first, then a test account the menu
- * could not sign in as, then the sentence for its code from {@link credentialProblems} or {@link byCode}, then a
- * session that ended (outside the sign-in page), a closed sign-up, no answer at all, and finally what failed
- * at the requested {@link AuthStep}.
+ * For a {@link BetterAuthRefused}, check for too many attempts first, then a test account the menu could
+ * not sign in as, then a banned account from {@link socialSignInProblemBook}. Next look up the code in
+ * {@link credentialProblems} and then {@link byCode}, then check for an email address already in use.
+ * Fall back to an expired session (outside sign-in and sign-up), a closed sign-up, no response, and
+ * finally the failure at the requested {@link AuthStep}.
+ *
+ * **Details**
+ *
+ * The optional `words` reader ({@link WordsShape}) supplies the banned-account and credential messages
+ * and defaults to English.
  *
  * **Example** (Explaining a rejected sign-in in the app’s words)
  *

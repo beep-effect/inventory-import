@@ -73,7 +73,8 @@ const bindingWith = (display: ReadonlyArray<DisplayColumn<PeopleRow>>) =>
   )
 
 /**
- * The People table built with {@link heldTableOf} for non-admins. Only {@link adminPeopleBinding} includes Remove.
+ * For non-admins, build the table with {@link heldTableOf} if {@link peopleTable} passes validation.
+ * Otherwise, return its failure. Only {@link adminPeopleBinding} includes Remove.
  *
  * @category constants
  */

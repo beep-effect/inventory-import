@@ -1,6 +1,5 @@
 /**
- * The page for an account that is signed in but in no organization yet (one whose organization was not created): it
- * creates one, and the account becomes its admin.
+ * {@link CreateOrganization} lets a signed-in person without an organization create one and become its admin.
  *
  * @packageDocumentation
  */

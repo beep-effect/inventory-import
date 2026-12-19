@@ -1,5 +1,6 @@
 /**
- * Organization settings for the current membership. This page is original to the inventory app.
+ * {@link Organization} shows the organization settings for the current membership.
+ * This page is original to the inventory app.
  *
  * @packageDocumentation
  */

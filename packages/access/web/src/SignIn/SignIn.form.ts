@@ -43,21 +43,21 @@ import { signInCard } from "./SignInCard.atoms.ts"
 import { PasswordHint, passwordHintBook, signInBook } from "./SignInWords.catalog.ts"
 
 /**
- * What the name box says when it is empty.
+ * What the name box on {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
 export const nameMissing = signInBook.en.NameMissing
 
 /**
- * What the email box says when it is empty.
+ * What the email box on {@link AccountSignUpForm} and {@link SignUpForm} says when it is empty.
  *
  * @category constants
  */
 export const emailMissing = signInBook.en.EmailMissing
 
 /**
- * What the password box says when it is empty.
+ * What the password box on {@link SignInForm} or {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
@@ -65,6 +65,8 @@ export const passwordMissing = signInBook.en.PasswordMissing
 
 /**
  * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
+ * {@link AccountSignUpForm} checks the new password against this minimum and shows {@link passwordShort}
+ * if the password is too short.
  *
  * @category constants
  */
@@ -145,7 +147,7 @@ const EmailField = BlankText.pipe(
 )
 
 /**
- * The prompt for an empty password sign-in identifier.
+ * The prompt for an empty password sign-in identifier on {@link SignInForm}.
  *
  * @category constants
  */
@@ -352,7 +354,8 @@ export declare namespace SignUpFieldRefused {
   }
 }
 
-/** Builds a {@link SignInRefused} with the message {@link authSentence} selects for the requested {@link AuthStep}.
+/** Converts a {@link BetterAuthRefused} into a {@link SignInRefused} with the message
+ * {@link authSentence} selects for the requested {@link AuthStep}.
  * @category converting
  */
 export const refusedOf =
@@ -510,7 +513,8 @@ export const makeSignInForms = (options: {
     }
   }
 
-  /** Makes the account, then its organization: one Better Auth refused is the last step taken. */
+  /** Makes the account, then its organization. The first Better Auth refusal ({@link SignUpFieldRefused}
+   * or {@link SignInRefused}) ends sign-up at that step. */
   const signUp = Effect.fn("SignIn.signUp")(function* (
     account: SignUpForm
   ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
@@ -547,7 +551,7 @@ export const makeSignInForms = (options: {
 }
 
 /**
- * The forms built by {@link makeSignInForms} with the page's Better Auth client.
+ * The forms built by {@link makeSignInForms} with the page's Better Auth client, {@link auth}.
  * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constants
  */
