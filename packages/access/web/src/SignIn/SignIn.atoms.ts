@@ -1,6 +1,9 @@
 /**
- * The sign-in page's state and actions: Better Auth's client fetched as the person reaches for the page, which form is
- * shown, which press is working, and the first organization's name and its creation.
+ * {@link preloadAuth} fetches Better Auth's client as the person reaches for the sign-in page.
+ * {@link readerSignInForms} supplies the forms in the reader's language. {@link accountPressed} tracks the selected
+ * test account and {@link formPressed} submits the form. {@link organizationName} holds the name sent to
+ * {@link createOrganization} for the first organization.
+ * {@link previousLogin} reads the last sign-in method from this browser's cookie when available.
  *
  * @packageDocumentation
  */
@@ -27,15 +30,19 @@ import { OrganizationNameField, organizationMissing, refusedOf } from "./SignIn.
 import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
 
 /**
- * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A client
- * that does not come is logged at Debug; the press that needs it says so, with Reload.
+ * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A
+ * client that does not come is logged at Debug; the press that needs it says so, with Reload.
+ *
+ * **Details**
+ *
+ * {@link auth} preloads the client. A press that still cannot load it reports {@link ChunkNotLoaded}.
  *
  * @category programs
  */
 export const preloadAuth = Atom.fn(() => withPageContext(auth.preload))
 
 /**
- * The method on this browser when the signed-out page mounts.
+ * The method {@link readLastLoginMethod} reads from this browser's cookie when the signed-out page mounts.
  *
  * @category constants
  */
@@ -44,8 +51,8 @@ export const previousLogin = Atom.make(() =>
 )
 
 /**
- * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
- * none once the form's own button is pressed.
+ * The {@link AccountEmail} of the test account whose one-click sign-in button was pressed last. Only that button
+ * shows that it is working. Pressing the form's own button clears the selection.
  *
  * @category constants
  */
@@ -54,16 +61,17 @@ export const accountPressed = Atom.make<O.Option<AccountEmail>>(O.none())
 const pressSignIn = reportFormPress("The sign-in form stopped before it was sent")
 
 /**
- * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
- * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
- * TanStack's promise and fail every time.
+ * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the
+ * {@link Pressable} form, not a function: a setter given a function calls it as an updater and passes its result
+ * on, so the press would arrive as TanStack's promise and fail every time.
+ * {@link reportFormPress} logs a rejected submission promise. The submit atom handles its own refusals.
  *
  * @category programs
  */
 export const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
 
 /**
- * The name typed on the page that creates a first organization, kept as typed after a refusal.
+ * The first organization's name, kept as typed after a refusal from {@link createOrganization}.
  *
  * @category constants
  */
@@ -73,6 +81,13 @@ export const organizationName = Atom.make("")
  * Creates the first organization under the name typed, read as sign-up reads it: trimmed, and refused with "Give the
  * organization a name." when nothing is left, before anything is sent. Better Auth's refusal is said in the app's
  * sentence for its code, as sign-up's is.
+ *
+ * **Details**
+ *
+ * {@link OrganizationNameField} checks the name before the request. A blank name produces
+ * {@link OrganizationNameRefused} with the message {@link organizationMissing}.
+ * {@link organizationSlug} builds the slug from the trimmed name.
+ * {@link refusedOf} turns Better Auth's refusal into {@link SignInRefused}.
  */
 const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function* (sent: {
   readonly name: string
@@ -90,6 +105,8 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
 
 /**
  * Creates the organization, then asks the shell to follow the new session.
+ * A blank name fails with {@link OrganizationNameRefused} before anything is sent. A client that fails to load
+ * reports {@link ChunkNotLoaded}, and a refusal from Better Auth arrives as {@link SignInRefused}.
  *
  * @category programs
  */
@@ -98,7 +115,7 @@ export const createOrganization = Atom.fn((sent: Parameters<typeof createFirstOr
 )
 
 /**
- * Sign-in forms whose validation messages follow the current reader.
+ * Sign-in forms built by {@link signInFormsFor} with validation messages from {@link readerWording}.
  *
  * @category constants
  */

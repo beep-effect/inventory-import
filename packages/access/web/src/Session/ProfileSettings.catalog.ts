@@ -33,7 +33,7 @@ const ProfileText = LiteralKit([
 ]).pipe($I.annotate("ProfileText", { description: "Labels and feedback for profile settings" }))
 
 /**
- * Labels and feedback for the username and email settings.
+ * The {@link Book} of labels and feedback for the username and email settings.
  *
  * @category constants
  */

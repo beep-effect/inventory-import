@@ -1,5 +1,5 @@
 /**
- * The dialog that adds a person by the email they signed up with, and the form inside it.
+ * The dialog that adds a person by the email they signed up with ({@link AddPersonDialog}), and the form inside it.
  *
  * @packageDocumentation
  */
@@ -29,9 +29,9 @@ import { addOpen } from "./People.atoms.ts"
 import { roleChoice } from "./People.rules.ts"
 
 /**
- * The dialog that adds a person by the email they signed up with. Not optimistic: only the server knows whose email it
- * is. Its boxes are the Add person form's (`AddPerson.form.ts`), opened blank each time the dialog opens; closing it
- * lets go of an add on its way, as before.
+ * The dialog that adds a person by the email they signed up with. Not optimistic: only the server knows whose
+ * email it is. Each time {@link addOpen} opens the dialog, the fields from {@link readerAddPersonForm} start
+ * blank. Closing it calls {@link letGoOfAdd} to release a pending add.
  *
  * @category constructors
  */
@@ -58,8 +58,10 @@ export function AddPersonDialog() {
 const pressAddPerson = reportFormPress("Add a person's form stopped before it was sent")
 
 /**
- * The form inside the dialog. The button says it is adding while it waits, a box shows its problem on Save, and an
- * email nobody signed up with comes back as data, said on the email box so it can be corrected in place.
+ * The fields from {@link readerAddPersonForm} inside {@link AddPersonDialog}. The button says it is adding
+ * while it waits, a box shows its problem on Save, and an email nobody signed up with comes back as data, said
+ * on the email box so it can be corrected in place. {@link drawnFormOf} identifies the form so {@link letGoOfAdd}
+ * resets only its submission when the dialog closes.
  */
 function AddPersonFields() {
   const say = useAtomValue(peopleLabels)

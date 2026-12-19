@@ -19,8 +19,8 @@ import type { SignInCopy } from "../SignIn/SignInWords.catalog.ts"
 export const tooManyAttempts = "Too many attempts. Wait a minute, then try again."
 
 /**
- * The same email validation message appears on the sign-in form and in Add person, whether the browser or the
- * server detects the malformed address.
+ * The sign-in form and Add person use the same email validation message from {@link sayRequestIssue} whether
+ * the browser or the server detects the malformed address.
  *
  * **Details**
  *
@@ -88,7 +88,7 @@ export const emailCodeWords = {
 } as const
 
 /**
- * Credential refusals that use the sign-in card's catalogue.
+ * Credential refusals mapped to {@link SignInCopy} cases in the sign-in card's catalogue.
  *
  * @category constants
  */

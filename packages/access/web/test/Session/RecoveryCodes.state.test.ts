@@ -1,5 +1,6 @@
 /**
- * The replacement request cannot run before confirmation or twice while pending.
+ * {@link RecoveryCodesState.update} prevents the replacement request from running before confirmation or twice
+ * while pending.
  *
  * @packageDocumentation
  */

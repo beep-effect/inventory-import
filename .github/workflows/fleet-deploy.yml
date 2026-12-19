@@ -26,9 +26,13 @@ permissions:
   contents: read
 
 jobs:
+  # The preview's removal and the staging deploy are off while the app is local-only, with no Cloudflare account to
+  # deploy to: each condition starts `false &&`, and deploying again removes it
+  # (explorations/check-selection/decisions/2026-12-19-preview-and-deploys-are-off-while-the-app-is-local-only.md).
   cleanup:
     name: Remove the preview
     if: >-
+      false &&
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -68,6 +72,7 @@ jobs:
     # `branches: [main]` reads only the branch's name, so a pull request from a fork's own `main` starts this workflow
     # too; this condition is what keeps it out.
     if: >-
+      false &&
       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository

@@ -1,5 +1,6 @@
 /**
- * Account settings keep one selected row and release it with the panel or account.
+ * In account settings, {@link accountSessions} and {@link connectedApps} each keep one selected row
+ * and release it with the panel or account.
  * @packageDocumentation
  */
 

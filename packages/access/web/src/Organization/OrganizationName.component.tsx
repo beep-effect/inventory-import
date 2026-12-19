@@ -1,5 +1,5 @@
 /**
- * Rename the active organization in place.
+ * {@link OrganizationName} renames the active organization in place.
  *
  * @packageDocumentation
  */
@@ -23,7 +23,8 @@ interface OrganizationNameProps {
   readonly busy: boolean
 }
 
-/** Send a name only while the membership is confirmed.
+/** Read a name with {@link readName} and send it through {@link settingsOf} only while the membership is
+ * confirmed.
  * @category constructors
  */
 export function OrganizationName({ organizationId, name, busy }: OrganizationNameProps) {

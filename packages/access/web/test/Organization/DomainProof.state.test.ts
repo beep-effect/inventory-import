@@ -1,5 +1,5 @@
 /**
- * Check the proof flow independently of DNS and the clipboard.
+ * Check the proof flow in {@link DomainProofState.update} independently of DNS and the clipboard.
  *
  * @packageDocumentation
  */

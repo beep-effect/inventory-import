@@ -1,5 +1,5 @@
 /**
- * Authenticator enrollment and recovery codes in signed-in settings.
+ * {@link AuthenticatorSettings} lets signed-in members enroll an authenticator and manage recovery codes.
  *
  * @packageDocumentation
  */
@@ -179,6 +179,12 @@ function SettingsStatus({ features }: SettingsStatusProps) {
 
 /**
  * The current account's authenticator and recovery settings, inline on the Security page.
+ *
+ * **Details**
+ *
+ * {@link RecoveryCodes} handles replacement codes and {@link RecoveryHistory} shows recovery activity.
+ * Accounts without a password can enroll only if {@link SignInFeatures} enables email codes.
+ * The email steps use {@link TurnstileChallenge} when a widget is configured.
  *
  * @category constructors
  */

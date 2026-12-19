@@ -20,7 +20,8 @@ export interface PeopleCountProps {
 }
 
 /**
- * The organization and how many people it has; still loading unless the read failed, which the page says below.
+ * A {@link PageHeaderLine} showing the organization and how many people it has; still loading unless the read
+ * failed, which the page says below.
  *
  * @category constructors
  */

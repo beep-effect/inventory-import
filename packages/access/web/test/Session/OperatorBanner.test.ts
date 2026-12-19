@@ -1,5 +1,6 @@
 /**
- * The banner belongs only to marked sessions, even before an organization is chosen.
+ * {@link OperatorBanner} belongs only to marked sessions, including those in the {@link NoOrganization}
+ * state before an organization is chosen.
  * @packageDocumentation
  */
 

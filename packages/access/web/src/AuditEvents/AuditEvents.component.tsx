@@ -1,8 +1,9 @@
 /**
- * The audit trail of the signed-in member's organization, as a list a person searches and filters: every upload,
- * import, take-back and change of role, newest first. The one thing a reader must not break: the trail is read once and
- * shared, and anything that writes an audit line says `accessKeys.activity` changed, so the list is asked again and
- * never shows a trail older than the write the person just made.
+ * The audit trail of the signed-in member's organization, in a searchable, filterable {@link ListTable}: every
+ * upload, import, take-back and change of role, newest first. The one thing a reader must not break:
+ * {@link auditEventRows} reads the trail once and shares it, and anything that writes an audit line says
+ * `accessKeys.activity` changed, so the list is asked again and never shows a trail older than the write the
+ * person just made.
  *
  * @packageDocumentation
  */
@@ -13,13 +14,14 @@ import { auditEventColumnList, auditEventRows } from "./AuditEvents.atoms.ts"
 import { auditEventsCaption } from "./AuditEvents.data.ts"
 
 /**
- * What the audit trail's list takes: whether a newer trail is on its way.
+ * Tells {@link AuditEvents} whether {@link ListTable} should show that a newer trail is on its way.
  *
  * @category models
  */
 export type AuditEventsProps = { readonly updating?: boolean }
 
-/** The audit trail as a list a person searches and filters: every upload, import, take-back and change of role.
+/** Show uploads, imports, take-backs and role changes in a searchable, filterable {@link ListTable} using
+ * {@link auditEventRows} and {@link auditEventColumnList}.
  *
  * @category constructors
  */

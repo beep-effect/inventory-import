@@ -1,5 +1,5 @@
 /**
- * Read the native password controls into redacted values.
+ * Read the native password controls into redacted values with {@link readChangePassword}.
  *
  * @packageDocumentation
  */
@@ -10,12 +10,14 @@ import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
 import { shortestPassword } from "../SignIn/SignIn.form.ts"
 
-/** Maximum new-password length accepted by the server.
+/** Maximum new-password length accepted by the server, paired with {@link shortestPassword} in
+ * {@link readChangePassword}.
  * @category constants
  */
 export const longestPassword = 128
 
-/** The password fields are decoded together, and omitted or out-of-policy fields cannot produce a submission.
+/** Decode both required fields together with {@link readScalarForm}. The new password must be between
+ * {@link shortestPassword} and {@link longestPassword} characters inclusive.
  * @category constructors
  */
 export const readChangePassword = readScalarForm(

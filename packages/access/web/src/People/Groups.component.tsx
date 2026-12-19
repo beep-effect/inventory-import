@@ -1,6 +1,7 @@
 /**
- * Teams and defined roles on the People page. An admin groups members and defines a role under the three. A team
- * does not change who may see or change items and imports.
+ * Teams and defined roles on the People page. An admin groups members in {@link GroupsTeams} and defines roles
+ * under the three base roles in {@link GroupsRoles}. A team does not change who may see or change items and
+ * imports.
  *
  * @packageDocumentation
  */
@@ -303,7 +304,7 @@ function TeamCard({ team, members }: { readonly team: Team; readonly members: Re
   )
 }
 
-/** Manage teams without changing members' access to inventory.
+/** Manage each {@link Team} without changing members' access to inventory.
  * @category constructors
  */
 export function GroupsTeams() {
@@ -594,7 +595,8 @@ function GrantLines() {
   ))
 }
 
-/** Define roles within the base permissions and grant them to eligible members.
+/** Define each {@link DefinedRole} within the base permissions from {@link pluginPermissionsOf} and grant it to
+ * eligible members.
  * @category constructors
  */
 export function GroupsRoles() {

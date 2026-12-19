@@ -17,7 +17,7 @@ import * as GrantState from "./Grant.state.ts"
 import { GrantDecision } from "./GrantDecision.component.tsx"
 import { GrantFrame } from "./GrantFrame.component.tsx"
 
-/** Allow or deny the application named on this address.
+/** Allow or deny the application named on this address. {@link consentReview} loads the request and {@link consentGrant} records the choice.
  * @category constructors
  */
 export function Consent() {

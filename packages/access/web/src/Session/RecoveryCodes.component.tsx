@@ -1,5 +1,6 @@
 /**
- * Save the original recovery codes or confirm and save a replacement set.
+ * Save the original recovery codes with {@link RecoveryCodesSheet} or confirm and save a replacement
+ * set with {@link RecoveryCodes}.
  *
  * @packageDocumentation
  */
@@ -33,7 +34,8 @@ type RecoveryCodesProps = { readonly hasPassword: boolean; readonly userId: stri
 type ReplaceCodesProps = Pick<RecoveryCodesProps, "hasPassword">
 
 /**
- * Display newly issued codes until the person is done saving them.
+ * Display newly issued codes until the person is done saving them. {@link AuthenticatorCopy} copies all
+ * the codes at once. The replacement flow in {@link RecoveryCodes} sets `replaced` so the title identifies the new codes.
  *
  * @category constructors
  */
@@ -111,7 +113,8 @@ function ReplaceCodes({ hasPassword }: ReplaceCodesProps) {
 }
 
 /**
- * Replace codes from the account's enrolled authenticator.
+ * Replace codes from the account's enrolled authenticator. {@link RecoveryCodesScope} tracks the request and
+ * {@link RecoveryCodesSheet} displays the new codes.
  *
  * @category constructors
  */

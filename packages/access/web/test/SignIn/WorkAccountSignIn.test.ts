@@ -1,5 +1,5 @@
 /**
- * The work-account view retains the address it was given when discovery finds no provider.
+ * {@link WorkAccountSignIn} retains the address from {@link workAddress} when discovery finds no provider.
  *
  * @packageDocumentation
  */

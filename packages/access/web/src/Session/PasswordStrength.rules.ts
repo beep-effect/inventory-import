@@ -1,5 +1,5 @@
 /**
- * Browser-only advice about the shape of a new password.
+ * {@link passwordStrength} scores the shape of a new password in the browser only.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import { shortestPassword } from "../SignIn/SignIn.form.ts"
 
 /** Advice levels from an untouched box through a stronger password.
+ * {@link passwordStrength} scores the entered password.
  * @category models
  */
 export type PasswordStrength = 0 | 1 | 2 | 3 | 4
@@ -20,7 +21,8 @@ export type PasswordStrength = 0 | 1 | 2 | 3 | 4
 const variety = [/\p{Ll}/u, /\p{Lu}/u, /\p{N}/u, /[^\p{L}\p{N}]/u]
 const commonRun = /abcd|dcba|1234|4321|qwer|rewq|password/iu
 
-/** Rate the password locally and keep only its score for the hint.
+/** Rate the password locally and keep only its score for the hint. Nonempty passwords shorter than
+ * {@link shortestPassword} score one.
  * @category combinators
  */
 export const passwordStrength = (value: Redacted.Redacted<string>): PasswordStrength => {

@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A role change the person made on one row.
  *
+ * @see {@link RoleChange.Encoded} for the person and the newly selected role
  * @category models
  */
 export class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace RoleChange {
   /**
    * The encoded selection of a new role.
    *
+   * @see {@link RoleChange} for the schema that decodes a role selection
    * @category models
    */
   export interface Encoded {

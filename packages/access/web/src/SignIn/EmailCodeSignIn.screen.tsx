@@ -10,7 +10,7 @@ import { CodeStep } from "./CodeStep.component.tsx"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 /**
- * The sign-in page's email-code view, where it is the only action, so its button is the filled one.
+ * The sign-in page's email-code view, where {@link CodeStep} is the only action, so its button is the filled one.
  *
  * @category constructors
  */
