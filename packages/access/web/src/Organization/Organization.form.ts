@@ -11,7 +11,8 @@ import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
 import { OrganizationNameField } from "../SignIn/SignIn.form.ts"
 
-/** Read a nonblank, trimmed name using {@link OrganizationNameField}, the same rule as sign-up.
+/** Read a nonblank, trimmed name from the submitted form with {@link readScalarForm}.
+ * {@link OrganizationNameField} applies the same rule as sign-up.
  * @category constructors
  */
 export const readName = readScalarForm(
@@ -33,7 +34,8 @@ export const domainPattern = "(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?
 const endpoint = S.String.check(S.isPattern(/^https:\/\/\S+$/))
 
 /**
- * Read one OIDC connection and redact its secret before handing it to the driver.
+ * Read one OIDC connection from the submitted form with {@link readScalarForm}
+ * and redact its secret before handing it to the driver.
  * {@link connectionPattern} checks the provider ID and {@link domainPattern} checks the work email domain.
  *
  * @category constructors

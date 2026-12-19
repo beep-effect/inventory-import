@@ -1,7 +1,8 @@
 /**
  * The People table shows each member's name, email, role and join date. {@link PeopleTableName} checks
  * whether the row belongs to the viewer. {@link PeopleTableNameCell} reads {@link peopleLabels} to add
- * the localized "(you)" label. The email, role and remove cells receive their data through props.
+ * the localized "(you)" label. {@link PeopleTableEmailCell}, {@link PeopleTableRoleCell} and
+ * {@link PeopleTableRemoveCell} receive their data through props.
  * {@link PeopleTableJoined} formats the date with the time available on hover.
  * {@link PeopleTableRole} and {@link PeopleTableRemove} read the row data and actions available to the viewer.
  * Tab reaches the role selector and Remove button directly. The table has no cell editor.

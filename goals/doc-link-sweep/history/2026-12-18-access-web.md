@@ -453,3 +453,25 @@ All six original ranges and hashes matched. Only those comments changed
 in the four source files. Existing links survived and Bun produced
 identical runtime output. All seven package documentation checks and
 135 focused tests passed. Independent review is pending.
+
+## Reread at `38b89ed8b7`
+
+All four required checks passed. The readers covered 1,012 items in
+30 minutes and 17 seconds with 46 new readings and 414 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`bbc5145436f5e30c5a6b8e97da0b1400a09a401e34a7c980524f339c56779b8f`.
+The verified local archive has SHA-256
+`5208a9246988edb4272d7bc043492708dde3a3f6b9fd91830ee5d65674936edb`.
+
+All six previous findings cleared. The follow-up addresses four new
+findings by linking the shared form reader from both organization form
+readers, the three People cells that receive their data through props,
+and the rules the browser test uses to check the reload offer after
+organization creation fails. No item reached escalation and no required
+direction was missing.
+
+All four original ranges and hashes matched. Only those comments changed
+in the three files. Existing links survived and Bun produced identical
+runtime output. All seven package documentation checks and 12 focused
+tests passed. Independent review is pending.
