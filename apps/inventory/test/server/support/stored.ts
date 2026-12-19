@@ -1,16 +1,18 @@
 /**
- * Every item an organization holds in today's `item` table, by SKU, read through the import store the handlers write
- * with. The one thing not to break: it reads what a confirm, a take-back or an edit stored, the truth these tests
- * check, which `GET /items` answered before that endpoint gave way to the catalog's model (`ItemsBySku`). And the id
- * the Items page names an item by, which an edit is sent with: the one `ItemsPage` gives, never the `item` table's.
- * The confirmed imports are read the same way, since `GET /imports/past` gave way to the model's `PastImports`.
+ * Items read as a member through the catalog model, or directly from the import store when the test checks
+ * the old table or its memory twin. The two stores give an item different ids. Only the model's id names it
+ * on the Items page.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 
+import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -23,8 +25,28 @@ import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstan
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { Models } from "../../../src/server/Models.service.ts"
+import { as } from "./app.ts"
+
 /**
- * Every item `organizationId` holds, by SKU (the seeded members Marcus, Priya and Dana are of `org_prairie`).
+ * All of the member's items in SKU order. The client's entries stream follows the cursor until the last page.
+ * Wait for the import's write or take-back before asking when the test needs its result.
+ *
+ * @category programs
+ */
+export const itemsAs = Effect.fn("test.itemsAs")(function* (
+  memberId: string
+): Effect.fn.Return<ReadonlyArray<StoredItem>, never, Models | Scope.Scope> {
+  const member = yield* (yield* Models).catalogMember
+  return yield* member.ItemsBySku.entries({}, { headers: R.singleton(actingAsHeader, memberId), take: 50 }).pipe(
+    Stream.runCollect,
+    as(memberId),
+    Effect.orDie
+  )
+}, Effect.scoped)
+
+/**
+ * Every item in the import store for `organizationId`, for checks of that store itself.
  *
  * @category programs
  */

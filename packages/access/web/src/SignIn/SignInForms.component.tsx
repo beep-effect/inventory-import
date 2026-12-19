@@ -1,8 +1,9 @@
 /**
  * The sign-in page, drawn with the first paint (the app's sign-in gate says why). Better Auth's client is loaded
  * only when a person reaches for the page or presses, so the first page of the app does not carry it
- * (`betterAuthClient`, which fetches it when first run). Its two forms are `SignIn.form.ts`'s: what is typed in the
- * email and password boxes goes with the person from one form to the other, as it always has.
+ * ({@link preloadAuth} starts the download on pointer entry or focus). {@link readerSignInForms} supplies the
+ * forms built by {@link signInFormsFor}: what is typed in the email and password boxes goes with the person from
+ * one form to the other, as it always has.
  *
  * @packageDocumentation
  */
@@ -533,7 +534,9 @@ function useCredentialForms({
 }
 
 /**
- * Show the credential forms and additional methods offered by this site.
+ * Show the credential form selected by {@link shownForm}. On sign-in, {@link OtherSignInMethods}
+ * offers the site's alternatives and {@link SignInViewPanel} replaces the password form when
+ * {@link signInView} selects one.
  *
  * @category constructors
  */

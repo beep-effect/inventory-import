@@ -80,10 +80,10 @@ import { TestFetch, TypedApp, as, send, testOrigin } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
-import { itemsWritten, recorded } from "./support/model.ts"
+import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { pageIdOf, storedItems } from "./support/stored.ts"
+import { itemsAs, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 import { BrowserPage, previews, requests } from "./supported/page.ts"
 
@@ -184,18 +184,17 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         ])
       )
 
-      // What landed, as any member reads it: nested values decoded, the cost as the digits said.
-      const stored = yield* storedItems("org_prairie")
-      expect(stored.length).toBe(155)
+      // The ontology export names the original D1 rows by their own ids.
+      const legacy = yield* storedItems("org_prairie")
       // Gate 11 consumes the read before another import or edit, without loading ontology code in the app.
       const confirmations = A.filter(confirmed.history, ImportEvent.guards.Confirmed)
       expect(confirmations).toHaveLength(1)
       const { batchId, at } = yield* Effect.fromOption(A.head(confirmations))
       const expected = A.sort(
-        A.map(stored, (item) => "org_prairie/" + item.id),
+        A.map(legacy, (item) => "org_prairie/" + item.id),
         Order.String
       )
-      const encodedItems = yield* StoredItem.Collection.encodeEffect(stored)
+      const encodedItems = yield* StoredItem.Collection.encodeEffect(legacy)
       const input = yield* UnknownValue.FromJson.encodeEffect({
         organizationId: "org_prairie",
         importId: staged.id,
@@ -225,6 +224,11 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         return yield* UnknownValue.FromJson.decodeEffect(out)
       }).pipe(Effect.timeout("60 seconds"), Effect.scoped, Effect.orDie)
       expect(receipt).toEqual({ targets: expected, controls: ["name", "unknown"], violations: 0 })
+      // The model's cursor walk must return the same SKUs in the same order across all four pages.
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const stored = yield* itemsAs("mem_marcus")
+      expect(stored).toHaveLength(155)
+      expect(A.map(stored, (item) => item.sku)).toEqual(A.map(legacy, (item) => item.sku))
       const bySku = (sku: string) => Effect.fromOption(A.findFirst(stored, (item) => item.sku === sku))
       const comma = yield* Effect.fromOption(outcomeOf(55))
       const bolt = yield* bySku(comma.sku)
@@ -270,11 +274,10 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       expect(
         A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "FinishedGoods")
       ).toBe(true)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       yield* Effect.scoped(
         Effect.gen(function* () {
           const member = yield* (yield* Models).catalogMember
-          const initial = { data: A.take(stored, 10), total: 155, pageCount: 16 }
+          const initial = { data: A.take(legacy, 10), total: 155, pageCount: 16 }
           const empty = { data: [], total: 0, pageCount: 0 }
           for (const [name, request, who, expected] of [
             ["initial", requests.initial, "mem_marcus", initial],
@@ -319,7 +322,9 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         .pipe(marcus)
       const secondResult = yield* Effect.fromOption(second.result)
       expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
-      expect((yield* storedItems("org_prairie")).length).toBe(156)
+      yield* itemsWritten({ importId: again.id, memberId: "mem_marcus" })
+      const storedAt326 = yield* itemsAs("mem_marcus")
+      expect(storedAt326).toHaveLength(156)
 
       // A file whose row says something else than a stored item: it waits, and only "replace" changes the item.
       const changed = yield* stage(
@@ -356,14 +361,15 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         .pipe(marcus)
       const replacedResult = yield* Effect.fromOption(replaced.result)
       expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
-      const after = yield* storedItems("org_prairie")
+      yield* itemsWritten({ importId: third.id, memberId: "mem_marcus" })
+      const after = yield* itemsAs("mem_marcus")
       const insert = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
 
       // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
       const edited = yield* client.items
         .edit({
-          params: { id: pageIdOf({ organizationId: "org_prairie", sku: crate.sku }) },
+          params: { id: crate.id },
           payload: ItemEdit.make({
             revision: crate.revision,
             sku: crate.sku,
@@ -402,7 +408,9 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         .pipe(marcus)
       const takenResult = yield* Effect.fromOption(taken.result)
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["TakenBack", 24, 1])
-      expect((yield* storedItems("org_prairie")).length).toBe(157)
+      yield* itemsTakenBack({ importId: first.id, memberId: "mem_marcus" })
+      const storedAt403 = yield* itemsAs("mem_marcus")
+      expect(storedAt403).toHaveLength(157)
     })
   )
 })

@@ -12,7 +12,8 @@ import { CodePurpose } from "./values/CodePurpose.value.ts"
 type VerifyAddressProps = { readonly primary: boolean }
 
 /**
- * Ask for a verification code, then enter it.
+ * Use {@link CodeStep} with the VerifyAddress case of {@link CodePurpose} to request and enter a verification
+ * code.
  *
  * @category constructors
  */

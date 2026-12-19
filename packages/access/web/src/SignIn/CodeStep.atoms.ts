@@ -1,6 +1,6 @@
 /**
- * Runs each emailed-code step's machine: one held state per purpose, its sends and checks through the driver, and its
- * count-down to the next send.
+ * {@link codeStepOf} holds one state per {@link CodePurpose}. It runs {@link CodeStepState.update},
+ * sends and checks codes through {@link auth}, and counts down to the next send.
  *
  * @packageDocumentation
  */
@@ -22,10 +22,11 @@ import * as SignInState from "./SignIn.state.ts"
 import { signInCard } from "./SignInCard.atoms.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
-/** The state of each purpose's step, kept for the page's life so a view left and opened again is where it was. */
+/** {@link perKey} keeps each purpose's step for the life of the page so a reopened view resumes where it left off. */
 const heldOf = perKey((_purpose: CodePurpose) => Atom.make(CodeStepState.initial).pipe(Atom.keepAlive))
 
-/** Send the code for a purpose. A new address's code was sent by the current address's check, so it sends nothing. */
+/** Send the code for a purpose. A new address's code was sent by the current address's check ({@link checkFor}),
+ * so it sends nothing. */
 const sendFor = ({
   purpose,
   address
@@ -41,7 +42,8 @@ const sendFor = ({
     NewAddress: () => Effect.void
   })
 
-/** Check the code for a purpose: sign in, set the password, verify the address, or move to the new address. */
+/** Check the code for a purpose: sign in, set the password, verify the address, or move to the new address.
+ * Sign-in completes through {@link accountChangeCompleted} or moves to a second factor through {@link signInCard}. */
 const checkFor = ({
   purpose,
   intent
@@ -79,8 +81,9 @@ const checkFor = ({
   })
 
 /**
- * One purpose's code step: read its state, write a message to it. Writing publishes the next state, then starts the
- * work it asks for.
+ * For one {@link CodePurpose}, read the step's {@link CodeStepState.State} or write a
+ * {@link CodeStepState.Message}. Publish the state from {@link CodeStepState.update} before running the work its
+ * {@link CodeStepState.Intent} requests.
  *
  * @category constructors
  */
@@ -107,7 +110,9 @@ export const codeStepOf = perKey((purpose: CodePurpose): Atom.Writable<CodeStepS
   )
 )
 
-/** Tell the step how the server answered: the message for success, or the refusal said in the step's words. */
+/** Tell {@link codeStepOf} how the server answered. On success, send the success message. On refusal, send
+ * the problem selected by {@link codeProblemOf} and the wait read by {@link retryAfterOf}. For a code check,
+ * {@link checkFailureOf} supplies the fallback problem. */
 const answer = ({
   purpose,
   done,
@@ -134,7 +139,8 @@ const answer = ({
       )
   })
 
-/** Sends the code; the step hears Sent or SendRefused. */
+/** Sends the code; {@link codeStepOf} receives {@link CodeStepState.Message.Sent} or
+ * {@link CodeStepState.Message.SendRefused}. */
 const sendCodeOf = perKey((purpose: CodePurpose) =>
   Atom.fn((address: Redacted.Redacted<string>) =>
     sendFor({ purpose, address }).pipe(
@@ -143,7 +149,8 @@ const sendCodeOf = perKey((purpose: CodePurpose) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** After a code is right: a verified or new address read the session again; the current address opens the new one's step. */
+/** After a code is right: a verified or new address triggers {@link refreshSession}; the current address opens the
+ * new one's step via {@link codeStepOf}. */
 const afterAccepted = ({
   purpose,
   check
@@ -164,7 +171,8 @@ const afterAccepted = ({
     })
   )
 
-/** Checks the code; the step hears Accepted or Refused. */
+/** Checks the code; {@link codeStepOf} receives {@link CodeStepState.Message.Accepted} or
+ * {@link CodeStepState.Message.Refused}. */
 const checkCodeOf = perKey((purpose: CodePurpose) =>
   Atom.fn((check: CodeStepState.Intent.CheckCode) =>
     checkFor({ purpose, intent: check }).pipe(
@@ -174,7 +182,8 @@ const checkCodeOf = perKey((purpose: CodePurpose) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** Counts the wait down a second at a time, while there is one. */
+/** While {@link CodeStepState.waitOf} reports time left, send {@link CodeStepState.Message.Tick}
+ * to {@link codeStepOf} once a second. */
 const countDownOf = perKey((purpose: CodePurpose) =>
   Atom.fn(
     Effect.fnUntraced(function* (_: void): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
@@ -188,7 +197,7 @@ const countDownOf = perKey((purpose: CodePurpose) =>
 )
 
 /**
- * True while the step's send or check is on its way.
+ * True while {@link codeStepOf} is in {@link CodeStepState.State.Sending} or {@link CodeStepState.State.Checking}.
  *
  * @category constructors
  */

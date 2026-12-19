@@ -30,7 +30,7 @@ export declare namespace PasswordStrengthCopy {
   export type Encoded = "Weak" | "Fair" | "Good" | "Strong"
 }
 
-/** Strength advice in the reader's language.
+/** Strength advice for each {@link PasswordStrengthCopy} rating in the reader's language.
  * @category constants
  */
 export const passwordStrengthBook = {

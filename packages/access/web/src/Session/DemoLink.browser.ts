@@ -1,5 +1,5 @@
 /**
- * Translate private demo sign-in refusals into the outcomes the page shows.
+ * Translate private demo sign-in refusals into the {@link DemoSignIn} outcomes the page shows.
  *
  * @packageDocumentation
  */
@@ -37,14 +37,15 @@ const refusalOf = (error: BetterAuthRefused | "InvalidLink") => {
 }
 
 /**
- * Open the workspace bound to the link.
+ * Redeem a {@link DemoEntry} for the workspace's {@link DemoSession} or report a {@link DemoSignIn} refusal.
  *
  * @category programs
  */
 export const redeemDemoLink = (entry: DemoEntry) => demo.redeem(entry).pipe(Effect.mapError(refusalOf))
 
 /**
- * Request a sign-in email. The response says only that the request was accepted.
+ * Request a sign-in email for a {@link DemoMailbox}. The response says only that the request was accepted.
+ * Refusals use {@link DemoSignIn}.
  *
  * @category programs
  */

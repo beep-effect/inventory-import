@@ -1,5 +1,5 @@
 /**
- * The session runtime holds the configuration passed to `configureSession`. Each `askSession` starts the request
+ * The session runtime holds the configuration passed to {@link configureSession}. Each {@link askSession} starts the request
  * and loads `decodeSession` together, so the sign-in screen can draw before the contract and decoder arrive.
  *
  * @packageDocumentation
@@ -42,7 +42,7 @@ const loadDecoder = loadChunk(() => import("./SessionDecode.rules.ts")).pipe(
   Effect.withSpan("Session.loadDecoder")
 )
 
-/** Owned by the first session read, after the app installs its runtime and before the request is made. */
+/** The first call to {@link askSession} starts the decoder on {@link pageRuntime} before sending the request. */
 const startDecoder = () => {
   if (O.isSome(decoder)) return decoder.value
   const started = pageRuntime().runFork(loadDecoder)
@@ -50,25 +50,25 @@ const startDecoder = () => {
   return started
 }
 
-/** What the app tells the session once, before anything is drawn. */
+/** What the app passes to {@link configureSession} once, before anything is drawn. */
 type SessionSetup = {
   /** Where the browser asks who is signed in: the session endpoint under the app's API prefix. */
   readonly sessionPath: string
   /**
-   * Started the moment a member is known, or likely, to be signed in: the app's first screen (its code and data),
-   * so it is on its way before the session answer is decoded. Safe to call more than once.
+   * Start loading the first screen's code and data. If the browser remembers a sign-in, {@link configureSession}
+   * calls this before the session response arrives. {@link settled} calls it for a ready session, so it must
+   * be safe to call twice.
    */
   readonly onSignedIn: () => void
-  /** Starts workspace state only after the page has a member. */
+  /** {@link settled} starts workspace state through this callback only for a `Ready` session. */
   readonly onSettledMember?: () => void
 }
 
 let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn: () => {} }
 
 /**
- * Tells the session where it is asked and what to start for a signed-in member. Called once by the app, as its first
- * module loads. If this browser was signed in last time, the first screen is started at once.
- *
+ * Sets the session endpoint and startup callback when the app's first module loads. If {@link wasSignedIn}
+ * reports a previous sign-in, the first screen starts immediately.
  * @category programs
  */
 export const configureSession = (options: SessionSetup): void => {
@@ -86,6 +86,7 @@ export const configureSession = (options: SessionSetup): void => {
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
  *
+ * @see {@link SessionUnreadable.Encoded} for the tag identifying an unreadable session response
  * @category errors
  */
 export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
@@ -95,6 +96,7 @@ export declare namespace SessionUnreadable {
   /**
    * The tag that identifies a response the session decoder could not read.
    *
+   * @see {@link SessionUnreadable} for the schema that recognizes a session decoding failure
    * @category models
    */
   export interface Encoded {
@@ -103,13 +105,14 @@ export declare namespace SessionUnreadable {
 }
 
 /**
- * Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded.
- *
+ * When reading the response body, {@link askSession} preserves HTTP client errors and maps other read
+ * failures to {@link SessionUnreadable}. If the browser cannot load the decoder, the read fails with
+ * {@link ChunkNotLoaded}.
  * @category models
  */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded
 
-/** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
+/** Keep HTTP client errors as the {@link SessionFailure} and map other rejections to {@link SessionUnreadable}. */
 const sessionFailure = (cause: unknown): SessionFailure =>
   HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
 
@@ -120,7 +123,10 @@ const sessionFailure = (cause: unknown): SessionFailure =>
  */
 const cancelBound = Duration.seconds(1)
 
-/** A body's cancellation, waited for no longer than `cancelBound`; its failure or its time running out are said at Debug. */
+/**
+ * Waits up to {@link cancelBound} for {@link askSession} or {@link readSessionBody} to cancel a response body.
+ * Logs failures and timeouts at Debug.
+ */
 const cancelled = ({
   cancel,
   message
@@ -164,9 +170,8 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
   )
 
 /**
- * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
- * only.
- *
+ * Decodes one session GET and records the sign-in state with {@link rememberSignedIn}. Only `Session.atoms.ts`
+ * calls this outside the runtime.
  * @category programs
  */
 export const askSession = (
@@ -204,9 +209,12 @@ export const askSession = (
   })
 
 /**
- * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
- * Outside this file, for `Session.atoms.ts` only.
- *
+ * For a ready session, the `onSignedIn` callback registered through {@link configureSession} starts the first screen.
+ * Otherwise, {@link forgetEarly} discards the early requests.
+ * {@link takeEnded} supplies the page where the session ended. If there is none, {@link leavingSignIn}
+ * reads the return destination from the signed-out view. If either supplies a destination, {@link navigate}
+ * replaces the current history entry.
+ * Only `Session.atoms.ts` calls this outside the runtime.
  * @category programs
  */
 export const settled = (answer: SessionState): void => {

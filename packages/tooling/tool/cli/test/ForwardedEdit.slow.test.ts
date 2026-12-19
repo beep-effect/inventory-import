@@ -185,6 +185,37 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
   )
 )
 
+it.effect("a launcher in the nominated checkout judges a linked file once without starting its CLI", () =>
+  inGitTree(
+    {
+      ".gitignore": "/linked/\n/node_modules\n/ledgers\n",
+      "packages/x/src/first.ts": refusal
+    },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const other = yield* linkedCli()
+      yield* committed("publish the launcher")
+      yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "HEAD"])
+      yield* repo.run("git", ["config", "--local", "beep.editHookRoot", repo.root])
+      yield* repo.write(repo.join(other, cli, "src/bin.main.ts"), "throw new Error('unexpected relay')\n")
+      const file = repo.join(other, "packages/x/src/first.ts")
+      const response = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
+        stdin: json({ tool_input: { file_path: file } }),
+        env: { BEEP_EDIT_HARNESS: "codex" }
+      })
+      expect(response.code, response.stderr).toBe(2)
+      expect(response.stderr).toContain("dual:check")
+      const log = yield* repo.text(repo.join(repo.root, ".git/beep/edit-hook.ndjson"))
+      const lines = yield* readLines(log)
+      expect(lines).toHaveLength(1)
+      const line = yield* Effect.fromOption(A.head(lines))
+      const record = yield* EditRecord.FromJson.decodeEffect(line)
+      expect(record.hookRoute).toEqual(O.some("Shared"))
+      expect(record.outcome).toBe("Refused")
+    })
+  )
+)
+
 it.effect("uses merged commands with the caller's stdin and temporary index, falling back only before launch", () =>
   inGitTree(
     {

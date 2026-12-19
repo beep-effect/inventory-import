@@ -95,7 +95,8 @@ function RequestForm() {
 }
 
 /**
- * Request a link without exposing whether an address belongs to an invited account.
+ * Request a link without exposing whether an address belongs to an invited account. {@link demoLinkBook} supplies
+ * the form's wording.
  *
  * @category constructors
  */

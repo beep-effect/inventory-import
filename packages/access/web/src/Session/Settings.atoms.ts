@@ -11,7 +11,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { settingsBook } from "./Settings.catalog.ts"
 
 /**
- * The settings labels in the current reader's language.
+ * The labels from {@link settingsBook} in the language supplied by {@link readerWording}.
  *
  * @category getters
  */

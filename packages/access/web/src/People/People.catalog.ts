@@ -95,7 +95,8 @@ const PeopleLabel = LiteralKit([
   "ShowFailed"
 ]).pipe($I.annotate("PeopleLabel", { description: "Labels for people, teams and defined roles" }))
 
-/** The actions and explanations on People.
+/** The actions and explanations on People. {@link peopleDetailBook} supplies counts and messages that name a person
+ * or team.
  * @category constants
  */
 export const peopleBook = {
@@ -774,7 +775,8 @@ const PeopleDetail = S.TaggedUnion({
   Holds: { name, role: S.String.annotateKey({ description: "The defined role granted to this person" }) }
 }).pipe($I.annotate("PeopleDetail", { description: "Messages naming the selected person or team" }))
 
-/** The count and actions that name the selected person or team.
+/** The count and actions that name the selected person or team. {@link peopleBook} supplies the labels that need
+ * neither a count nor a name.
  * @category constants
  */
 export const peopleDetailBook = {

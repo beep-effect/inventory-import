@@ -16,7 +16,7 @@ import { request } from "@inventory/client/Http.browser"
 import { withAccountSelection } from "./AccountSelection.browser.ts"
 import { accountChangeCompleted, session } from "./Session.atoms.ts"
 
-/** The marked account, including when it has no organization. @category getters */
+/** The account {@link session} marks as impersonated, including when it has no organization. @category getters */
 export const actingAs = Atom.map(session, (answer) =>
   answer.pipe(
     AsyncResult.value,
@@ -26,7 +26,11 @@ export const actingAs = Atom.map(session, (answer) =>
   )
 )
 
-/** Release all account-specific page state after the signed cookie changes. @category programs */
+/** Release account-specific page state through {@link accountChangeCompleted} after {@link stopImpersonating}
+ * changes the signed cookie. Where Web Locks are available, {@link withAccountSelection} serializes
+ * the cookie change with account selections in other tabs.
+ * @category programs
+ */
 export const stopActingAs = Atom.fn((_: void, get) =>
   stopImpersonating(request).pipe(
     withAccountSelection,

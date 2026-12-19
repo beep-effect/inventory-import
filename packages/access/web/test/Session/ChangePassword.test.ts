@@ -1,5 +1,5 @@
 /**
- * Drive the native change-password form and observe its effects at the auth driver.
+ * Drive the native form in {@link ChangePassword} and observe its effects at the auth driver.
  *
  * @packageDocumentation
  */

@@ -1,6 +1,7 @@
 /**
- * The People table's bindings: its rows, read from the people list, its words, and the two columns the screen draws
- * beside the row's own (the email, and Remove, which only an admin's table has).
+ * The People table's bindings ({@link peopleBinding} and {@link adminPeopleBinding}): its rows
+ * ({@link peopleTableRows}) read from {@link peopleRows}, its words ({@link peopleWords}), and the two columns the
+ * screen draws beside the row's own (the email, and {@link PeopleTableRemove}, which only an admin's table has).
  *
  * @packageDocumentation
  */
@@ -21,7 +22,8 @@ import { PeopleTableRemove } from "./PeopleTable.component.tsx"
 import { peopleTable, peopleWords } from "./PeopleTable.data.ts"
 
 /**
- * The rows of the People table, one for each person the list shows, with each optimistic change on top.
+ * The People table's rows, one {@link PeopleRow} for each person in {@link peopleRows}, with each optimistic
+ * change on top.
  *
  * @category getters
  */
@@ -71,14 +73,16 @@ const bindingWith = (display: ReadonlyArray<DisplayColumn<PeopleRow>>) =>
   )
 
 /**
- * The People table as anyone but an admin sees it: no Remove.
+ * For non-admins, build the table with {@link heldTableOf} if {@link peopleTable} passes validation.
+ * Otherwise, return its failure. Only {@link adminPeopleBinding} includes Remove.
  *
  * @category constants
  */
 export const peopleBinding = bindingWith([])
 
 /**
- * The People table as an admin sees it: Remove at the end of each row.
+ * The People table as an admin sees it: {@link PeopleTableRemove} at the end of each row, omitted from
+ * {@link peopleBinding}.
  *
  * @category constants
  */

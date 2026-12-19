@@ -132,6 +132,15 @@ through a workstation adapter before its own CLI starts. With either route, chan
 programs need no branch merges. A new hook registration still needs to reach the checkout's
 settings.
 
+Keep the registered command stable. A launcher for an existing registration can invoke
+`bun --no-env-file <shared-root>/packages/tooling/tool/cli/src/bin.main.ts hook edit`
+with the agent's `BEEP_EDIT_HARNESS` and an absolute edited path in the normal JSON payload
+on standard input. The launcher must validate the nominated checkout before starting Bun.
+The command checks the nomination, clean merged source and linked worktree before judging
+a shared edit. It reads the payload once. Never retry an edit after a refusal.
+This lets an open session pick up changes on its next matching call after the timer updates
+the checkout. A session that never loaded the registration cannot call it.
+
 The [user service](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.service)
 fetches main in the background. Its [timer](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.timer)
 runs it every five minutes. It fast-forwards only the detached copy and skips tracked changes.

@@ -32,7 +32,8 @@ type MemberSettings = ReturnType<typeof passkeySettingsOf>
 type PasskeySignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
- * Offer passkey sign-in where the server registered this site's HTTPS origin.
+ * Offer passkey sign-in where the server registered this site's HTTPS origin and {@link SignInFeatures} enables
+ * passkeys.
  *
  * @category constructors
  */
@@ -158,7 +159,8 @@ function AddPasskey({ settings }: { readonly settings: MemberSettings }) {
 type PasskeySettingsProps = { readonly member: string }
 
 /**
- * Manage passkeys registered to the signed-in member on this site.
+ * Manage passkeys registered to the signed-in member on this site. {@link passkeySettingsOf} supplies the member's
+ * list, add and remove actions.
  *
  * @category constructors
  */

@@ -85,7 +85,8 @@ export declare namespace FreshSignInCopy {
 }
 
 /**
- * Words read in the current reader's language.
+ * A {@link Book} of {@link FreshSignInCopy} in the reader's language, including messages for
+ * {@link FreshSignInProblem}.
  * @category constants
  */
 export const freshSignInBook = {

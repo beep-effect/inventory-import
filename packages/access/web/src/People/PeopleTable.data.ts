@@ -1,6 +1,7 @@
 /**
- * The People table's definition, read from the annotation on its row (`PeopleRow`), checked against the row and the
- * People kit: the floor's cells and offers, with the name and the role drawn by People's own cells.
+ * The People table's definition, read from the annotation on its row ({@link PeopleRow}), checked against the
+ * row and the People kit ({@link peopleKit}): the floor's cells and offers, with the name and the role drawn by
+ * People's own cells.
  *
  * @packageDocumentation
  */
@@ -27,9 +28,10 @@ import { roleWords } from "../Access.data.ts"
 import { PeopleTableJoined, PeopleTableName, PeopleTableRole } from "./PeopleTable.component.tsx"
 
 /**
- * The floor, with the cells People's row names: the name with "(you)", the role, a choice for an admin, read in
- * its words wherever a value is said (the quick filter, the filter menu, the search), and when they joined as a
- * medium date with the full date and time on hover.
+ * {@link floorKit} with the cells named by {@link PeopleRow}. {@link PeopleTableName} marks the signed-in member
+ * with "(you)". {@link PeopleTableRole} lets admins choose a role. The quick filter, filter menu and search use
+ * {@link roleWords} for role labels. {@link PeopleTableJoined} shows a medium date with the full date and time
+ * on hover.
  *
  * @category constants
  */
@@ -40,14 +42,16 @@ export const peopleKit = Kit.withCells(floorKit, {
 })
 
 /**
- * Where People keeps its search, order and filters: in the address, as the list kept them, under no prefix.
+ * Where People keeps its search, order and filters: in the address through {@link TableKeep}, as the list kept
+ * them, under no prefix.
  *
  * @category constants
  */
 export const peopleKeep = TableKeep.cases.Address.make({ prefix: "" })
 
 /**
- * The row as the table reads it: the member's id its key, the name its title.
+ * {@link Metadata.fromSchema} reads {@link PeopleRow} using the value types from {@link peopleKit}.
+ * The member ID is the row key and the name is its title.
  *
  * @category constants
  */
@@ -57,14 +61,16 @@ export const peopleMetadata = Metadata.fromSchema(PeopleRow, peopleKit.valueType
 })
 
 /**
- * The table People opens with, as its row declares it.
+ * The table People opens with, read by {@link definitionFromAnnotations} from the annotation on
+ * {@link PeopleRow} with the address settings from {@link peopleKeep}.
  *
  * @category constants
  */
 export const peopleDefinition = definitionFromAnnotations(PeopleRow, peopleKeep)
 
 /**
- * The checked table: the annotation read, then checked against the row and the kit.
+ * {@link withDefinition} builds the table after {@link checkDefinition} checks {@link peopleDefinition}
+ * against {@link peopleMetadata} and {@link peopleKit}.
  *
  * @category constants
  */
@@ -73,7 +79,7 @@ export const peopleTable = Result.flatMap(peopleDefinition, (definition) =>
 )
 
 /**
- * The words the People table shows in its search box, count line and empty states.
+ * The {@link HeldTableWords} the People table shows in its search box, count line and empty states.
  *
  * @category constants
  */

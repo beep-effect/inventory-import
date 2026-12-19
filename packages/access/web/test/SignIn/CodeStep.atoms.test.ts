@@ -1,5 +1,6 @@
 /**
- * Cross-step transitions after proof of an email address.
+ * Cross-step transitions after proof of an email address. {@link codeStepOf} moves from the current address to
+ * the new one and back, and passes a sign-in challenge to {@link signInCard}.
  * @packageDocumentation
  */
 

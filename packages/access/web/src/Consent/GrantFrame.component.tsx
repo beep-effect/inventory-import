@@ -1,5 +1,6 @@
 /**
- * The account and organization that will own the grant, with in-place choices.
+ * The account and organization that will own the grant, with in-place choices through {@link changeBrowserAccount}
+ * and {@link switchOrganization}.
  * @packageDocumentation
  */
 
@@ -103,7 +104,7 @@ type GrantFrameProps = {
   readonly children: React.ReactNode
 }
 
-/** Show the granting identity above the request without workspace navigation.
+/** Show the granting identity from {@link sessionView} above the request without workspace navigation.
  * @category constructors
  */
 export function GrantFrame({ title, busy, children }: GrantFrameProps) {

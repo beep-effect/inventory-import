@@ -34,7 +34,7 @@ function CopyButton({ label }: CopyButtonProps) {
 }
 
 /**
- * Copy private text on demand and report whether the clipboard accepted it.
+ * Copy private text on demand through {@link ClipboardScope} and report whether the clipboard accepted it.
  *
  * @category constructors
  */

@@ -21,7 +21,7 @@ const SecondFactorText = LiteralKit([
 ]).pipe($I.annotate("SecondFactorText", { description: "Labels and actions for the second step of signing in" }))
 
 /**
- * The words of the authenticator and recovery-code form.
+ * The {@link Book} of labels for the authenticator and recovery-code form.
  *
  * @category constants
  */

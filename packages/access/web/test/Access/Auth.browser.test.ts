@@ -1,6 +1,8 @@
 /**
- * Better Auth's client that could not be fetched (a deploy replaced its chunk) reaches the access screens as the app's
- * `ChunkNotLoaded`: said as a newer version, with Reload in the place of trying again.
+ * When a deploy replaces the Better Auth client chunk, {@link auth} translates {@link BetterAuthClientNotLoaded}
+ * into the app's {@link ChunkNotLoaded}. For the failed {@link createOrganization} request,
+ * {@link refusalOf} supplies the newer-version message and {@link reloadOffered} signals that the page
+ * should offer Reload instead of another attempt.
  *
  * @packageDocumentation
  */

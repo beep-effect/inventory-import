@@ -1,5 +1,6 @@
 /**
- * Each signed-out view has its own address, and a return address is followed only on this site.
+ * Each signed-out view has its own address, and a return address is followed only when
+ * {@link isSafeReturn} accepts it as a path on this site.
  *
  * decision: 2026-12-16-each-signed-out-view-has-its-own-address
  *
