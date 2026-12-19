@@ -246,3 +246,25 @@ All three block hashes and ranges matched. Text outside those blocks in
 the two source files stayed unchanged. Bun produced identical runtime
 output and all seven package documentation checks passed. The revised
 comments still need independent review.
+
+## Reread at `2ca16cc0bd`
+
+All four required checks passed. The readers covered 1,012 items in
+26 minutes and 7 seconds with 32 new readings and 428 reused. All 367
+source and target hashes and every block hash and verdict pair matched.
+The report has SHA-256
+`340ceef168f0ff10c141b1202059d8bde2ef624915d2de837e0cdb0edd984ffb`.
+The verified local archive has SHA-256
+`5449f24412aea0cb6161a055f0d2cdcebb70d82e05f51fee89742159f062fb70`.
+
+All three previous findings cleared. Two new disagreements remained,
+with no escalation or missing required direction. Both readers wanted
+to keep the existing `CodeStepProblem` link on the `State.Asking`
+namespace. Their labels differed (`Standalone` and `Keep`), so the
+comment stayed unchanged. On `State.Entering`, the follow-up links
+`Message.SendRefused` specifically for a failed resend. A failed initial
+send returns to `Asking`.
+
+Both original ranges and hashes matched. Only the `State.Entering` block
+changed in the source. Bun produced identical runtime output and all
+seven package documentation checks passed. Independent review is pending.

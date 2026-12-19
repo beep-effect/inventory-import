@@ -107,8 +107,9 @@ export declare namespace State {
     }
   }
   /**
-   * The person types the code. {@link update} returns here after {@link Message.Refused} or a failed resend
-   * and first enters this state on {@link Message.Sent}. {@link Message.Submit} moves to {@link State.Checking}.
+   * The person types the code. {@link update} first enters this state on {@link Message.Sent}.
+   * It returns here after {@link Message.Refused} or when {@link Message.SendRefused} reports a failed resend.
+   * {@link Message.Submit} moves to {@link State.Checking}.
    *
    * @category models
    */
