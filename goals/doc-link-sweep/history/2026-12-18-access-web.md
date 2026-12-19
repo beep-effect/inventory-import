@@ -371,3 +371,23 @@ specifies a positive wait.
 The original range and hash matched. Only that comment changed in the
 source. Bun produced identical runtime output and all seven package
 documentation checks passed. Independent review is pending.
+
+## Reread at `0a135db292`
+
+All four required checks passed. The readers covered 1,012 items
+in 24 minutes and 49 seconds with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`27dfaa617ae2afff4b47a1667db0ea1aabe434871eeb2b15fd3782d78afd18bf`.
+The verified local archive has SHA-256
+`e4999850ecad177b8440837c5db6f34f0b6ae5f5c372c479cf22a03fb062ffa7`.
+
+The previous finding on `Message.Refused` cleared. The readers split on
+`update`. No item reached escalation and no required direction was missing.
+The follow-up links `Message.Send` and `Message.Submit` in the examples
+of ignored messages and explains that they leave the state unchanged
+and request no work.
+
+The original range and hash matched. Only that comment changed in the
+source. Bun produced identical runtime output and all seven package
+documentation checks passed. Independent review is pending.

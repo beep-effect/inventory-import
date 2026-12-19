@@ -544,9 +544,10 @@ const tick = (state: State): State =>
   State.guards.Done(state) || state.wait === 0 ? state : { ...state, wait: state.wait - 1 }
 
 /**
- * The next state of a code step and the work it asks for as {@link Intent} values. A message the state has no use
- * for leaves it as it is: a send while the wait runs, a code while one is being checked, a late answer after
- * {@link Message.Back}.
+ * Returns the next state of a code step and the work it requests as {@link Intent} values.
+ * The step ignores {@link Message.Send} while the wait runs, {@link Message.Submit} while a code is being checked,
+ * and late replies in the address box after {@link Message.Back}. Ignored messages leave the state unchanged
+ * and request no work.
  *
  * @category combinators
  */
