@@ -69,7 +69,7 @@ import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
 import {
   answerWords,
   askItsCheckout,
-  editedIn,
+  selectEdit,
   fromHere,
   idiomHints,
   lawHooksAnswerOn,
@@ -85,6 +85,7 @@ import {
   EditRecord,
   EditTimes,
   LawFixed,
+  LawRefused,
   editNotice,
   lawCountsOf
 } from "./EditOnce.schema.ts"
@@ -372,7 +373,11 @@ const askedAnswer = Effect.fn("EditOnce.askedAnswer")(function* (input: {
 
 // Only names known to this checkout can enter its record. An older or unreadable reply still
 // carries its refusal on standard error, with delivery classified as unknown.
-const knownLaws: ReadonlyArray<string> = [...editStageLaws, ...A.map(safeFixSpecs, (spec) => lawName(spec.check))]
+const knownLaws: ReadonlyArray<string> = [
+  "document-edit",
+  ...editStageLaws,
+  ...A.map(safeFixSpecs, (spec) => lawName(spec.check))
+]
 const knownLaw = (name: string) => A.contains(knownLaws, name)
 const relayPrefix = `${relayHarness} `
 
@@ -437,6 +442,7 @@ const withNotice = (at: {
 
 /** One call of the hook: what it says, what it did to the file, the file's ending, and how it ended. */
 interface EditCall {
+  readonly skipReason: EditRecord["skipReason"]
   readonly child: O.Option<EditRecord>
   readonly answer: O.Option<LawHookAnswer>
   readonly done: O.Option<EditDone>
@@ -445,7 +451,14 @@ interface EditCall {
 }
 
 /** A call that judged nothing and did nothing to a file. */
-const skipped: EditCall = { child: O.none(), answer: O.none(), done: O.none(), ending: O.none(), outcome: "Skipped" }
+const emptyCall: EditCall = {
+  skipReason: O.none(),
+  child: O.none(),
+  answer: O.none(),
+  done: O.none(),
+  ending: O.none(),
+  outcome: "Skipped"
+}
 
 /** The ending of a file, when it is one the record names. */
 const endingOf = (file: string): O.Option<EditEnding> =>
@@ -469,42 +482,76 @@ const judgesHere = Effect.fn("EditOnce.judgesHere")(function* (input: {
   return yield* linkedCheckout(input.root)
 })
 
-/**
- * One call of `hook edit` for one payload, judged from `here`, the call begun at `started` (a clock reading): the
- * three hooks' refusals, the notice and the idioms hint, or none, with what it did. It judges nothing for a payload it
- * cannot read, a file that is gone, outside a checkout or of an ending oxfmt does not format, and a file that changed
- * under the hook; laws that outlast the deadline say nothing, and the notice is said all the same.
- */
-const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
+const skipped = (reason: NonNullable<EditRecord.Encoded["skipReason"]>): EditCall => ({
+  ...emptyCall,
+  skipReason: O.some(reason)
+})
+
+const documentEnding = /\.(?:mdx?|ya?ml)$/
+const checkedEndings = new RegExp(`${formatted.source}|${documentEnding.source}`)
+
+const checkDocument = Effect.fn("EditOnce.checkDocument")(function* (
+  file: string
+): Effect.fn.Return<EditCall, never, FileSystem.FileSystem> {
+  const { documentationEdit } = yield* Effect.promise(() => import("./DocumentationEdit.task.ts"))
+  const result = yield* documentationEdit(file)
+  const ending = endingOf(file)
+  if (Result.isFailure(result)) return { ...skipped(result.failure), ending }
+  const answer = O.map(result.success, (message): LawHookAnswer => ({
+    refusal: O.some(message),
+    hint: "",
+    refused: [LawRefused.make({ law: "document-edit", lines: 1, useful: true })]
+  }))
+  return { ...emptyCall, ending, answer, outcome: judgedAs(answer) }
+})
+
+interface EditInput {
   readonly main: EditLedger
   readonly payload: string
   readonly here: string
   readonly fixes: EditFixes
   readonly started: number
   readonly recipient: Recipient
-}): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
-  const edited = yield* editedIn({ payload: input.payload, endings: formatted })
-  if (O.isNone(edited)) return skipped
-  const ending = endingOf(edited.value.file)
-  const judged = { edited: edited.value, payload: input.payload, here: input.here }
-  const local = edited.value.root === input.here
-  if (!(yield* judgesHere({ local, shared: input.recipient.shared, root: edited.value.root }))) {
-    const { answer, child } = yield* elsewhere(judged)
-    return { child, answer, done: O.none(), ending, outcome: judgedAs(answer) }
-  }
-  const write = writtenOnce({ edited: edited.value, fixes: input.fixes })
-  const done = yield* local ? write : write.pipe(within(Repo.layer({ cwd: edited.value.root })))
-  if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
+}
+
+const checkSource = Effect.fn("EditOnce.checkSource")(function* (
+  input: EditInput & { readonly edited: Edited }
+): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
+  const { edited } = input
+  const local = edited.root === input.here
+  const ending = endingOf(edited.file)
+  const judged = { edited, payload: input.payload, here: input.here }
+  const write = writtenOnce({ edited, fixes: input.fixes })
+  const done = yield* local ? write : write.pipe(within(Repo.layer({ cwd: edited.root })))
+  if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped("ChangedUnder"), done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
   const said = yield* lawHooksAnswerOn({
     ...judged,
     main: input.main,
-    here: edited.value.root,
+    here: edited.root,
     relay: input.recipient.relay
   }).pipe(Effect.timeoutOption(left))
   const answer = withNotice({ answer: O.flatten(said), done })
-  const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
-  return { child: O.none(), answer, done: O.some(done), ending, outcome }
+  const base = O.isNone(said) ? skipped("TimedOut") : { ...emptyCall, outcome: judgedAs(answer) }
+  return { ...base, answer, done: O.some(done), ending }
+})
+
+/** Select a file once, then run only the checks for its kind. */
+const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (
+  input: EditInput
+): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
+  const selected = yield* selectEdit({ payload: input.payload, endings: checkedEndings })
+  if (Result.isFailure(selected)) return skipped(selected.failure)
+  const edited = selected.success
+  const local = edited.root === input.here
+  const document = documentEnding.test(edited.file)
+  if (!(yield* judgesHere({ local, shared: input.recipient.shared, root: edited.root }))) {
+    if (document) return skipped("ForeignCheckout")
+    const { answer, child } = yield* elsewhere({ edited, payload: input.payload, here: input.here })
+    return { ...emptyCall, child, answer, ending: endingOf(edited.file), outcome: judgedAs(answer) }
+  }
+  if (document) return yield* checkDocument(edited.file)
+  return yield* checkSource({ ...input, edited })
 })
 
 /**
@@ -561,6 +608,7 @@ const callerFields = (at: Measurement) => ({
   at: at.began,
   harness: at.harness,
   sessionHash: at.source.sessionHash,
+  observationHash: at.source.observationHash,
   ms: EditTimes.make({
     fix: O.match(at.call.child, {
       onNone: () => O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
@@ -590,6 +638,11 @@ const relayedRecord =
       })
     )
 
+const digestForCall = (at: Measurement) =>
+  O.isSome(at.call.done) || O.exists(at.call.ending, (suffix) => documentEnding.test(`.${suffix}`))
+    ? at.hookDigest
+    : O.none()
+
 const recordOf = (at: Measurement): EditRecord => {
   if (O.isSome(at.call.child)) return relayedRecord(at)(at.call.child.value)
   const fixEnd = O.match(at.call.done, { onNone: (): FixStageEnd => "NotRun", onSome: (done) => done.fixEnd })
@@ -601,8 +654,9 @@ const recordOf = (at: Measurement): EditRecord => {
     hook: "edit",
     hookRevision: at.source.hookRevision,
     hookRoute: at.shared ? O.some("Shared" as const) : O.some("Local" as const),
-    hookDigest: O.isSome(at.call.done) ? at.hookDigest : O.none(),
+    hookDigest: digestForCall(at),
     ending: at.call.ending,
+    skipReason: at.call.skipReason,
     outcome: at.call.outcome,
     fixEnd,
     passes: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.passes }),
@@ -641,15 +695,17 @@ const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.File
 )
 
 interface HookSource {
+  readonly observationHash: O.Option<string>
   readonly hookRevision: O.Option<string>
   readonly sessionHash: O.Option<string>
 }
 
-const unknownSource: HookSource = { hookRevision: O.none(), sessionHash: O.none() }
+const unknownSource: HookSource = { observationHash: O.none(), hookRevision: O.none(), sessionHash: O.none() }
 
 const sessionPayload = S.decodeOption(
   S.fromJsonString(
     S.Struct({
+      shellBatch: S.Unknown.pipe(S.OptionFromOptionalKey),
       session_id: S.Unknown.pipe(S.OptionFromOptionalKey),
       sessionId: S.Unknown.pipe(S.OptionFromOptionalKey),
       conversation_id: S.Unknown.pipe(S.OptionFromOptionalKey)
@@ -657,8 +713,8 @@ const sessionPayload = S.decodeOption(
   )
 )
 
-const sessionOf = (payload: string) =>
-  sessionPayload(payload).pipe(
+const sessionOf = (payload: ReturnType<typeof sessionPayload>) =>
+  payload.pipe(
     O.flatMap((fields) =>
       pipe(
         A.getSomes([fields.session_id, fields.sessionId, fields.conversation_id]),
@@ -705,16 +761,26 @@ const sourceOf = Effect.fn("EditOnce.sourceOf")(function* (input: {
   if (result.code !== 0) return unknownSource
   const [head, common] = Str.split(result.stdout, "\n")
   const hookRevision = O.fromNullishOr(head).pipe(O.filter((value) => /^[0-9a-f]{40}$/.test(value)))
-  if (common === undefined || O.isNone(input.harness)) return { hookRevision, sessionHash: O.none() }
+  if (common === undefined || O.isNone(input.harness)) return { ...unknownSource, hookRevision }
   const harness = input.harness.value
-  const session = yield* O.match(sessionOf(input.payload), {
+  const payload = sessionPayload(input.payload)
+  const batch = payload.pipe(
+    O.flatMap((fields) => fields.shellBatch),
+    O.filter(S.is(S.String)),
+    O.filter((token) => /^[a-f0-9]{32}$/.test(token))
+  )
+  const observationHash = yield* O.match(batch, {
+    onNone: () => Effect.succeedNone,
+    onSome: (token) => repo.sha256(new TextEncoder().encode(token)).pipe(Effect.asSome)
+  })
+  const session = yield* O.match(sessionOf(payload), {
     onNone: () => nativeSession(harness),
     onSome: Effect.succeedSome
   })
-  if (O.isNone(session)) return { hookRevision, sessionHash: O.none() }
+  if (O.isNone(session)) return { hookRevision, observationHash, sessionHash: O.none() }
   const key = A.join(["edit-session-v1", common, input.harness.value, session.value], "\0")
   const hash = yield* repo.sha256(new TextEncoder().encode(key))
-  return { hookRevision, sessionHash: O.some(hash) }
+  return { hookRevision, observationHash, sessionHash: O.some(hash) }
 })
 
 interface TimedCall {
@@ -729,6 +795,7 @@ const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.
     [
       "EditOnce.task.ts",
       "EditHook.task.ts",
+      "DocumentationEdit.task.ts",
       "EditStage.data.ts",
       "../Laws/internal/listed.ts",
       "../Laws/internal/ledger.ts",
@@ -763,7 +830,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   const call = yield* editHookCall({ ...input, started }).pipe(
     Effect.catchCause((cause) =>
       Effect.logDebug("The edit hook failed; a hook never stops an edit", cause).pipe(
-        Effect.as<EditCall>({ ...skipped, outcome: "Erred" })
+        Effect.as<EditCall>({ ...emptyCall, outcome: "Erred" })
       )
     )
   )
