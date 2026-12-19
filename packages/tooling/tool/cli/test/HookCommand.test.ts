@@ -918,7 +918,46 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
   )
 
   it.effect(
-    "says nothing for a .md file, leaves it as written, and records a call that judged nothing",
+    "records why an edit was skipped without recording its path or shell token",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const path = yield* Path.Path
+      const folder = yield* planted({ "invalid.yml": "key: [\n" })
+      const record = yield* recordFile()
+      const shellBatch = "1234567890abcdef1234567890abcdef"
+      const calls = [
+        "not json",
+        edit(path.join(folder, "other.txt")),
+        edit(path.join(folder, "missing.ts")),
+        json({ shellBatch, tool_input: { file_path: path.join(folder, "invalid.yml") } })
+      ]
+      const results = yield* Effect.forEach(
+        calls,
+        (stdin) => hooked({ hook: "edit", stdin }).pipe(recordedAt(record)),
+        { concurrency: 1 }
+      )
+      const refused = yield* Effect.fromOption(A.last(results)).pipe(Effect.orDie)
+      assertFailure(refused.ended, HookRefused.make({}))
+      const { text, lines } = yield* recordsIn(record)
+      expect(text).not.toContain(shellBatch)
+      expect(text).not.toContain(folder)
+      expect(A.map(lines, (line) => line.skipReason)).toEqual([
+        O.some("InvalidPayload"),
+        O.some("UnsupportedEnding"),
+        O.some("MissingFile"),
+        O.none()
+      ])
+      const hashes = A.getSomes(A.map(lines, (line) => line.observationHash))
+      expect(hashes).toHaveLength(1)
+      expect(hashes).not.toContain(shellBatch)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "checks Markdown without formatting the file or running source fixes",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       PlatformError.PlatformError | S.SchemaError,
@@ -937,7 +976,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       expect(text).toBe("#   notes\n")
       const { lines } = yield* recordsIn(record)
       expect(A.map(lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
-        ["Skipped", "NotRun", O.none(), []]
+        ["Passed", "NotRun", O.some("md"), []]
       ])
     }, Effect.scoped)
   )

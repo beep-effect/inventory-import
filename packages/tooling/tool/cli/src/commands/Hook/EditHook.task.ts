@@ -23,6 +23,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -56,6 +57,7 @@ import { editLedger } from "../Laws/internal/ledger.ts"
 import type { ListedEdit, ListedSpec } from "../Laws/internal/listed.ts"
 import { ListedFinding, listedEdit, listedSentence } from "../Laws/internal/listed.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+import type { EditRecord } from "./EditOnce.schema.ts"
 import { LawRefused } from "./EditOnce.schema.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
@@ -198,6 +200,30 @@ export interface Edited {
   readonly root: string
 }
 
+/** The selected file or the reason this call cannot check it.
+ *
+ * @category programs
+ */
+export const selectEdit = Effect.fn("EditHook.selectEdit")(function* (input: {
+  readonly payload: string
+  readonly endings: RegExp
+}): Effect.fn.Return<
+  Result.Result<Edited, NonNullable<EditRecord.Encoded["skipReason"]>>,
+  RepoError,
+  Repo | Path.Path
+> {
+  const decoded = FormatHookInput.FromJson.decodeUnknownOption(input.payload)
+  if (O.isNone(decoded)) return Result.fail("InvalidPayload" as const)
+  const path = yield* Path.Path
+  const repo = yield* Repo
+  const file = path.resolve(decoded.value.tool_input.file_path)
+  if (O.isNone(Str.match(input.endings)(file))) return Result.fail("UnsupportedEnding" as const)
+  if (!(yield* repo.exists(file))) return Result.fail("MissingFile" as const)
+  const root = yield* checkoutOf(path.dirname(file))
+  if (O.isNone(root)) return Result.fail("NoCheckout" as const)
+  return Result.succeed({ file, root: root.value })
+})
+
 /**
  * The file a payload names, when it ends as `endings` asks, is there and is in a checkout; none otherwise.
  *
@@ -207,14 +233,8 @@ export const editedIn = Effect.fn("EditHook.editedIn")(function* (input: {
   readonly payload: string
   readonly endings: RegExp
 }): Effect.fn.Return<O.Option<Edited>, RepoError, Repo | Path.Path> {
-  const decoded = FormatHookInput.FromJson.decodeUnknownOption(input.payload)
-  if (O.isNone(decoded)) return O.none()
-  const path = yield* Path.Path
-  const repo = yield* Repo
-  const file = path.resolve(decoded.value.tool_input.file_path)
-  if (O.isNone(Str.match(input.endings)(file)) || !(yield* repo.exists(file))) return O.none()
-  const root = yield* checkoutOf(path.dirname(file))
-  return O.map(root, (root): Edited => ({ file, root }))
+  const selected = yield* selectEdit(input)
+  return Result.getSuccess(selected)
 })
 
 /**

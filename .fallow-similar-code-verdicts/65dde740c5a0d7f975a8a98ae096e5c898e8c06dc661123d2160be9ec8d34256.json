@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65dde740c5a0d7f975a8a98ae096e5c898e8c06dc661123d2160be9ec8d34256",
+  "review_key": "similar-code:review:v1:d1b24e4515f61ea7542908b45d2caf2b88683b06bb7672037362a75e64752da5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordOf delegates to relayedRecord when a child answered. Both use callerFields for the observation hash, session and timing. Local calls derive the skip reason and law counts from this edit. A relay preserves those fields from the child, checks digest agreement and pairs the higher peak with that process's starting memory. Rebuilding the relay from local fields would discard the child's evidence."
+}
