@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: graduated
 stage: graduated
-next: "goals/knowledge-domain is being built; goals/knowledge-surfaces was seeded on 2026-12-17 and starts with its passkey proof."
+next: "goals/knowledge-domain and goals/knowledge-surfaces are done; goals/knowledge-app is seeded and waits for a month of the CLI on a local site."
 ---
 
 # Federated knowledge

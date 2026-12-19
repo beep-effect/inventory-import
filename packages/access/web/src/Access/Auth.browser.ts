@@ -1,6 +1,7 @@
 /**
- * Better Auth's browser client as the access screens ask it: the driver's, with a client that could not be fetched
- * failing as the app's `ChunkNotLoaded`, which every screen says as a newer version with Reload (`newerVersion`). The
+ * Better Auth's browser client as the access screens ask it: the driver's {@link betterAuthClient}, with a client
+ * that could not be fetched failing as the app's {@link ChunkNotLoaded}, which every screen says as a newer
+ * version with Reload (`newerVersion`). The
  * one thing a reader must not break: the client is still fetched only when first asked (or preloaded), never as this
  * module loads, so the sign-in page's first download does not carry it.
  *
@@ -20,7 +21,8 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
 import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
 
-/** A step of the driver's client, failing with `ChunkNotLoaded` where its client could not be fetched. */
+/** A step of the driver's client, failing with {@link ChunkNotLoaded} when the driver reports
+ * {@link BetterAuthClientNotLoaded}. */
 const asChunk = <A>(
   step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>
 ): Effect.Effect<A, BetterAuthRefused | ChunkNotLoaded> =>
@@ -30,21 +32,24 @@ const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAu
   asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
 /**
- * Starts Google or Microsoft sign-in, sending the page's challenge when the site shows one.
+ * Starts Google or Microsoft sign-in with {@link startSocial}, sending the page's challenge from
+ * {@link takeChallenge} when the site shows one.
  *
  * @category programs
  */
 export const signInSocial = (provider: SocialProviderName) => protectedRequest(startSocial(provider))
 
 /**
- * Starts single sign-on for a work email; the page then goes to the organization's own sign-in.
+ * Starts single sign-on for a work email with {@link startSso}. When the site presents a challenge,
+ * {@link takeChallenge} supplies the response before the browser goes to the organization's sign-in page.
  *
  * @category programs
  */
 export const signInSso = (email: Redacted.Redacted<string>) => startSso(email).pipe(protectedRequest)
 
 /**
- * The page's Better Auth client, for the access screens.
+ * The access screens' {@link BetterAuthClient} wraps {@link betterAuthClient} and reports a failed client download
+ * as {@link ChunkNotLoaded}.
  *
  * @category constants
  */

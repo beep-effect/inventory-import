@@ -101,6 +101,7 @@ const answeredViews = SessionStatus.mapMembers(
  *
  * The shell's view of the session, with a refresh error kept independently of the displayed answer.
  *
+ * @see {@link SessionView.Encoded} for the fields available in each session state
  * @category models
  */
 export const SessionView = S.Union([LoadingView, ...answeredViews.members]).pipe(
@@ -118,6 +119,7 @@ export declare namespace SessionView {
   /**
    * The shell view as its schema encodes it.
    *
+   * @see {@link SessionView} for the schema that decodes the shell's session state
    * @category models
    */
   export type Encoded =

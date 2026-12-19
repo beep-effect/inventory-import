@@ -1,5 +1,6 @@
 /**
- * Admin-only OpenID Connect registration and domain verification.
+ * Admins register OpenID Connect connections with {@link SingleSignOn} and verify each saved connection's domain
+ * with {@link DomainProof}.
  *
  * @packageDocumentation
  */
@@ -24,7 +25,8 @@ interface SingleSignOnProps {
   readonly busy: boolean
 }
 
-/** Register an OIDC connection or continue proof of a connection already saved.
+/** Decode the OIDC form with {@link readProvider} and register the connection through {@link settingsOf}.
+ * Use {@link DomainProof} to continue domain verification for a saved connection.
  * @category constructors
  */
 export function SingleSignOn({ organizationId, busy }: SingleSignOnProps) {

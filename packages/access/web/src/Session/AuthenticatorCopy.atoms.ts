@@ -1,5 +1,5 @@
 /**
- * A clipboard action scoped to the private material on screen.
+ * {@link ClipboardScope} limits a clipboard action to the private material on screen.
  *
  * @packageDocumentation
  */

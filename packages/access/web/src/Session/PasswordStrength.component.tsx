@@ -27,7 +27,8 @@ interface PasswordStrengthProps {
   readonly strength: Strength
 }
 
-/** Announce changed advice and paint its strength with theme tokens.
+/** Announce changed advice from {@link passwordStrengthBook} and paint the {@link Strength} rating with theme
+ * tokens.
  * @category constructors
  */
 export function PasswordStrength({ id, strength }: PasswordStrengthProps) {

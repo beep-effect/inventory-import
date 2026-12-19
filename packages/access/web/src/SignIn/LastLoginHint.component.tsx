@@ -20,7 +20,8 @@ import { previousLogin } from "./SignIn.atoms.ts"
 type LastLoginHintProps = { readonly method: LoginMethod }
 
 /**
- * Identifies the last successful method on its control on this browser.
+ * Mark the control whose {@link LoginMethod} matches this browser's last successful method in
+ * {@link previousLogin}.
  *
  * @category constructors
  */

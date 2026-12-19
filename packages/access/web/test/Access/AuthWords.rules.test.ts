@@ -1,5 +1,6 @@
 /**
- * A Better Auth refusal is said in the app's sentence for its code, never in Better Auth's own text.
+ * {@link authSentence} expresses a {@link BetterAuthRefused} in the app's sentence for its code, never in Better
+ * Auth's own text.
  *
  * @packageDocumentation
  */

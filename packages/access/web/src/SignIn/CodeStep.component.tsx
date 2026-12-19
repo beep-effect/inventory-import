@@ -1,6 +1,7 @@
 /**
- * One emailed-code step, for any purpose: the address box, then the code in the kit's one-time-code input with the
- * address said back, a count-down to the next send, and a way back to the address box with the address kept.
+ * One emailed-code step, for any {@link CodePurpose}: the address box, then the code in the kit's {@link OTPInput}
+ * with the address said back, a count-down to the next send, and a way back to the address box with the address
+ * kept.
  *
  * @packageDocumentation
  */
@@ -33,7 +34,8 @@ type CodeStepProps = {
   readonly purpose: CodePurpose
   /** The address the code goes to when the step knows it (the signed-in account's own): no address box is shown. */
   readonly address?: Redacted.Redacted<string>
-  /** A box shown with the code: the new password, or the new address. Named `second`. */
+  /** {@link readCodeOf} reads the new password or address as `second`.
+   * {@link needsSecond} identifies which purposes require that value on submission. */
   readonly second?: React.ReactNode
   /** The step is the only action of its surface, so its send and submit button is the filled one. */
   readonly primary?: boolean
@@ -208,7 +210,8 @@ function CodeStepEntry({
 }
 
 /**
- * One emailed-code step: the address box, the code, and the sentence once it is done.
+ * One emailed-code step driven by {@link codeStepOf} for the given {@link CodePurpose}: the address box, the code,
+ * and the sentence once it is done.
  *
  * @category constructors
  */

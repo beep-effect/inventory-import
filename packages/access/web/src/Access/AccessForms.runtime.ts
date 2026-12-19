@@ -1,8 +1,9 @@
 /**
- * The access screens' forms, made once from the app's words: `accessForms.make(...)` defines a form here (Add person,
- * and sign-in and sign-up). The one thing a reader must not break: a failure reaches the person only in
- * `sayError`'s words, a server's refusal of a request included. The server's own message for a box is a schema's
- * text for whoever debugs, so a box it refused is said in the sentence `sayError` says of that box, never in it.
+ * The access screens' forms, made once from the app's words: {@link accessFormsFor} supplies the `make` used for
+ * Add person, sign-in and sign-up. The one thing a reader must not break: a failure reaches the person only in the
+ * words {@link sayCause} supplies, a server's refusal of a request included. The server's own message for a box is
+ * a schema's text for whoever debugs, so {@link formIssuesOfRequest} supplies field issues for the app to word
+ * instead.
  *
  * @packageDocumentation
  */
@@ -21,7 +22,8 @@ import { makeForms } from "@inventory/form/Form.runtime"
 import { $I } from "../internal/identity.ts"
 
 /**
- * Build access forms with the field wording chosen by the screen.
+ * Build access forms with the field wording chosen by the screen, passing its formatter to {@link makeForms}.
+ * {@link accessFormsFor} supplies the standard wording.
  *
  * @category constructors
  */
@@ -46,7 +48,7 @@ export const accessFormsWith = (formatIssue: ReturnType<typeof formIssueFormatte
   })
 
 /**
- * Build the access screen forms with validation messages in the reader’s language.
+ * Build the access screen forms with validation messages in the reader’s language. Pass the reader’s {@link WordsShape} to {@link formIssueFormatter} and use the result with {@link accessFormsWith}.
  *
  * @category constructors
  */
@@ -65,7 +67,8 @@ class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: u
   static readonly fromCause = (cause: unknown) => FormPressFailed.make({ cause })
 }
 
-/** A form press can reject independently of the submit atom's typed refusal.
+/** A form press can reject independently of the submit atom's typed refusal. {@link reportFormPress} logs that
+ * rejection.
  *
  * @category programs
  */
@@ -75,7 +78,7 @@ export const submitForm = Effect.fnUntraced(function* (
   yield* Effect.tryPromise({ try: press, catch: FormPressFailed.fromCause })
 })
 
-/** Reports a rejected form press while the submit atom retains responsibility for its own refusals.
+/** Logs a rejection from {@link submitForm} while the submit atom retains responsibility for its own refusals.
  *
  * @category programs
  */

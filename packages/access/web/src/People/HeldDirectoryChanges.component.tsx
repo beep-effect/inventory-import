@@ -1,5 +1,5 @@
 /**
- * Review directory assertions on the organization's People page.
+ * Review directory assertions in {@link HeldDirectoryChangesPanel} on the organization's People page.
  *
  * @packageDocumentation
  */
@@ -25,7 +25,8 @@ const actLabel = HeldDirectoryChange.match({
   ViewerGrant: () => directoryChangeWords.ViewerGrant
 })
 
-/** Review pending directory changes. The People page renders this section for admins.
+/** Show admins each {@link HeldDirectoryChange} from {@link directoryChanges} on the People page. They can
+ * accept it with {@link confirmDirectoryChange} or dismiss it with {@link dismissDirectoryChange}.
  *
  * @category constructors
  */

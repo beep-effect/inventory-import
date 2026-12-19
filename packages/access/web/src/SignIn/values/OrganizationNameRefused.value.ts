@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The first organization's name was refused before anything was sent; `message` is the box's sentence.
  *
+ * @see {@link OrganizationNameRefused.Encoded} for the refusal tag and the message beside the name field
  * @category errors
  */
 export class OrganizationNameRefused extends S.TaggedError<OrganizationNameRefused, { readonly brand: unique symbol }>(
@@ -36,6 +37,7 @@ export declare namespace OrganizationNameRefused {
   /**
    * The refusal tag and the message shown beside the organization name.
    *
+   * @see {@link OrganizationNameRefused} for the schema that decodes a refused organization name
    * @category models
    */
   export interface Encoded {

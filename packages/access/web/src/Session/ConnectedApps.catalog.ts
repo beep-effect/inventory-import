@@ -45,7 +45,7 @@ export declare namespace ConnectedAppsCopy {
   export type Encoded = ConnectedAppsCopy
 }
 
-/** The sentences in the connected apps list. @category constants */
+/** The connected apps list's sentences and their parameters from {@link ConnectedAppsCopy}. @category constants */
 export const connectedAppsBook = {
   cases: ConnectedAppsCopy,
   en: {

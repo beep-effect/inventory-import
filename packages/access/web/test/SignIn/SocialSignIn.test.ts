@@ -1,5 +1,6 @@
 /**
- * The provider controls show only the app's callback wording, and the last-used badge belongs to its control.
+ * The provider controls in {@link SocialSignIn} show only the app's callback wording from
+ * {@link socialReturnProblem}, and the last-used badge belongs to its control.
  *
  * @packageDocumentation
  */

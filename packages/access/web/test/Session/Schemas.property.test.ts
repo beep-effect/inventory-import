@@ -1,5 +1,6 @@
 /**
- * Generation checks for the access forms and the session data the shell reads.
+ * Generation checks for {@link SignInForm}, {@link SignUpForm}, {@link AddPersonForm} and the
+ * {@link SessionView} the shell reads.
  *
  * @packageDocumentation
  */

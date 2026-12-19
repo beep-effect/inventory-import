@@ -111,6 +111,7 @@ function CurrentUsername() {
 
 /**
  * Claim or change the account's sign-in username.
+ * The form shows the current name from {@link accountUsername} and submits the entry through {@link saveUsername}.
  *
  * @category constructors
  */

@@ -7,7 +7,7 @@
 import * as O from "effect/Option"
 
 /**
- * What the failure line takes: the failure's own sentence, when it gave one, and the page's sentence otherwise.
+ * What {@link FailureLine} takes: the failure's own sentence, when it gave one, and the page's sentence otherwise.
  *
  * @category models
  */

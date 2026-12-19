@@ -54,7 +54,7 @@ export declare namespace AccountSessionsCopy {
   export type Encoded = AccountSessionsCopy
 }
 
-/** The sentences in the sessions list. @category constants */
+/** The sessions list sentences for {@link AccountSessionsCopy}. @category constants */
 export const accountSessionsBook = {
   cases: AccountSessionsCopy,
   en: {

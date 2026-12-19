@@ -1,5 +1,5 @@
 /**
- * The browser's session now belongs to AnotherMember: one of the two reasons a page is no longer its member's.
+ * The AnotherMember case of {@link NotSignedInCause} means the browser session now belongs to a different member.
  *
  * @packageDocumentation
  */
@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The browser's session now belongs to another member.
  *
+ * @see {@link StaleAnotherMember.Encoded} for the member change and the previous member, if known
  * @category models
  */
 export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace StaleAnotherMember {
   /**
    * A stale page with another member, as encoded.
    *
+   * @see {@link StaleAnotherMember} for the schema that recognizes a page owned by another member
    * @category models
    */
   export interface Encoded {

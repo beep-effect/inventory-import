@@ -21,6 +21,7 @@ export type State = Data.TaggedEnum<{
 }>
 
 /** The draft remains intact if the admin keeps the team.
+ * The `Keep` case of {@link Message} returns from `Confirming` to `Editing` with the same name.
  * @category models
  */
 export const State = Data.taggedEnum<State>()
@@ -36,6 +37,7 @@ export type Message = Data.TaggedEnum<{
 }>
 
 /** Actions available in the team dialog.
+ * {@link update} decides what each action does in the current state.
  * @category models
  */
 export const Message = Data.taggedEnum<Message>()
@@ -45,17 +47,18 @@ export type Intent = Data.TaggedEnum<{
   readonly Delete: {}
 }>
 
-/** A validated request for the team that owns this dialog.
+/** A validated request for the team that owns this dialog. A rename requires a valid {@link DisplayName}.
  * @category models
  */
 export const Intent = Data.taggedEnum<Intent>()
 
-/** A team starts with its dialog closed.
+/** The team dialog starts in the `Closed` case of {@link State}.
  * @category constants
  */
 export const initial: State = State.Closed()
 
-/** Only the explicit answer to a pending question can delete a team.
+/** Only an explicit `Delete` {@link Message} in the `Confirming` case of {@link State} produces a delete {@link Intent}.
+ * {@link settingsUpdate} supports both `(state, message)` and `(message)(state)`. Each returns the next state and any intents.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) => {

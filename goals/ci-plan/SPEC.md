@@ -111,3 +111,4 @@ In the exploration's `decisions/`, answered on 2026-12-05 unless dated otherwise
 - [Fallow similar code review is the second indivisible exception](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md) (2026-12-10)
 - [The pre-push box accepts the hosted receipt test and recorded Hook entries](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md) (2026-12-10)
 - [Split tracks: Dec 17 local back-pressure and ~Dec 22 CI verdict](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15)
+- [Post-step-4 cuts on ubuntu-latest wait until the December 24 census](../../explorations/ci-sharding/decisions/2026-12-18-hold-post-step-4-cuts-until-the-december-24-census.md) (2026-12-18)

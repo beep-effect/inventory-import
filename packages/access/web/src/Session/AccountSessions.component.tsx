@@ -18,7 +18,7 @@ import { AccountSessionsList } from "./AccountSessionsList.component.tsx"
 
 const copy = AccountSessionsCopy.cases
 
-/** Show and sign out individual sessions, inline in Settings. @category constructors */
+/** Show and revoke {@link accountSessions} in {@link AccountSessionsList}. @category constructors */
 export function AccountSessions() {
   const panel = useAtomValue(accountSessions)
   const say = useAtomValue(readerWording).say(accountSessionsBook)

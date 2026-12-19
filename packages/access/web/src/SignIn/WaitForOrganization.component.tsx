@@ -10,14 +10,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@inventory/ui/componen
 import { organizationOnboardingWords } from "../Access/AuthWords.data.ts"
 
 /**
- * What the card takes: how to sign out instead of waiting.
+ * What {@link WaitForOrganization} takes: how to sign out instead of waiting.
  *
  * @category models
  */
 export type WaitForOrganizationProps = { readonly onSignOut: () => void }
 
 /**
- * Show what happens next when the signed-in account needs its first membership.
+ * Use {@link organizationOnboardingWords} to show what happens next when the signed-in account needs its first
+ * membership.
  *
  * @category constructors
  */

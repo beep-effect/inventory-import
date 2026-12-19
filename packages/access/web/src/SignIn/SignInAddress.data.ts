@@ -32,7 +32,7 @@ export const signInPaths = {
 export const signUpPath = "/sign-up"
 
 /**
- * Every signed-out path starts with one of these.
+ * Every signed-out path starts with the shared prefix of {@link signInPaths} or with {@link signUpPath}.
  *
  * @category constants
  */

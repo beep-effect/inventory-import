@@ -1,6 +1,6 @@
 /**
- * The fresh sign-in prompt: it opens when the server asks, says a refusal in place, and lets the waiting action go on
- * only once the person proved it is them.
+ * The fresh sign-in prompt driven by {@link FreshSignInState.update}: it opens when the server asks, says a
+ * refusal in place, and lets the waiting action go on only once the person proved it is them.
  *
  * @packageDocumentation
  */

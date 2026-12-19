@@ -7,7 +7,7 @@
 import * as Identity from "@beep/identity/Identity"
 
 /**
- * Names the declarations in `@inventory/access-web`.
+ * The {@link Identity.Composer} that names the declarations in `@inventory/access-web`.
  *
  * @category constants
  */

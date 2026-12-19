@@ -13,7 +13,11 @@ import { $I } from "../internal/identity.ts"
 /**
  * The operator's session notice and return action
  *
- * @see {@link OperatorBannerCopy.Encoded} for the labels the banner accepts
+ * **Details**
+ *
+ * {@link operatorBannerBook} supplies the wording for each case.
+ *
+ * @see {@link OperatorBannerCopy.Encoded} for the encoded message tags
  * @category models
  */
 export const OperatorBannerCopy = S.TaggedUnion({
@@ -38,7 +42,11 @@ export declare namespace OperatorBannerCopy {
     | { readonly _tag: "Failed" }
 }
 
-/** The words for returning to the operator's own session. @category constants */
+/**
+ * The words keyed by {@link OperatorBannerCopy} for returning to the operator's own session.
+ * This {@link Book} pairs the English messages with their Spanish translations.
+ * @category constants
+ */
 export const operatorBannerBook = {
   cases: OperatorBannerCopy,
   en: {

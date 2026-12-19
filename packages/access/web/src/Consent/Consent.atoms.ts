@@ -1,5 +1,5 @@
 /**
- * Read the public application before answering its signed OAuth query.
+ * {@link consentReview} reads the application's public name before {@link consentGrant} answers the signed OAuth query.
  * @packageDocumentation
  */
 
@@ -15,12 +15,15 @@ import { location } from "@inventory/ui/Route.atoms"
 
 import { grantLabels, makeGrant } from "./Grant.atoms.ts"
 
-/** The consent page's translated tab title.
+/**
+ * The consent page's tab title, translated through {@link grantLabels}.
+ *
  * @category constants
  */
 export const consentTitle = Atom.map(grantLabels, (say) => say("ConsentTitle"))
 
-/** An address without a client cannot be approved.
+/** Without a client ID in {@link location} there is nothing for {@link consentGrant} to approve. Otherwise
+ * {@link publicClientName} identifies the application.
  * @category constants
  */
 export const consentReview = Atom.make((get) => {
@@ -31,7 +34,8 @@ export const consentReview = Atom.make((get) => {
   return publicClientName(id.value).pipe(Effect.map((name) => O.some({ client: { id: id.value, name }, query })))
 })
 
-/** Only follow the redirect returned for the reviewed query.
+/** Follow only the redirect {@link answerConsent} returns for the query captured by {@link consentReview}.
+ * {@link makeGrant} supplies `state` and `choose`. Choices are ignored while the session is locked.
  * @category constants
  */
 export const consentGrant = makeGrant({

@@ -1,5 +1,6 @@
 /**
- * QR geometry encodes the full setup URI and retains a quiet zone.
+ * Check that {@link authenticatorQr} encodes the full setup URI with a quiet zone and {@link setupKey}
+ * extracts the manual key.
  *
  * @packageDocumentation
  */

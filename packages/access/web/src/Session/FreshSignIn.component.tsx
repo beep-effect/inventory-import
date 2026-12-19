@@ -1,5 +1,6 @@
 /**
- * The fresh sign-in prompt keeps the page in place while the account's proofs are checked.
+ * The fresh sign-in prompt ({@link FreshSignInDialog}) keeps the page in place while the account's
+ * proofs are checked.
  *
  * @packageDocumentation
  */
@@ -324,6 +325,8 @@ function PromptStep({ state }: { readonly state: FreshSignInState.State }) {
  * Show the fresh sign-in and any second factor over the signed-in page.
  *
  * **Details**
+ *
+ * The dialog reads its step from {@link freshSignIn} and sends each choice back to it.
  *
  * decision: 2026-12-16-a-fresh-sign-in-is-asked-in-place
  *

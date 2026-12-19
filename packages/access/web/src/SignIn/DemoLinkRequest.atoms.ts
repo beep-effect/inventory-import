@@ -12,7 +12,7 @@ import type { DemoMailbox } from "@inventory/access-contract/Session/values/Demo
 import { requestDemoLink } from "../Session/DemoLink.browser.ts"
 
 /**
- * Keep the validation and generic result only while this request dialog is open.
+ * Keep the validation and generic result from {@link requestDemoLink} only while this request dialog is open.
  *
  * @category programs
  */

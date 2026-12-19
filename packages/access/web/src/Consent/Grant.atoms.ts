@@ -1,5 +1,6 @@
 /**
- * Bind a choice to the request the person reviewed and lock the session controls until it settles.
+ * {@link makeGrant} binds a choice to the request the person reviewed. {@link grantLocked} blocks the choice
+ * while the session is changing, unconfirmed or stale.
  * @packageDocumentation
  */
 
@@ -15,12 +16,12 @@ import { signedInAsked, stalePage, switching } from "../Session/Session.atoms.ts
 import { grantBook } from "./Grant.catalog.ts"
 import * as GrantState from "./Grant.state.ts"
 
-/** Approval labels in the session's language.
+/** Approval labels from {@link grantBook} in the language supplied by {@link readerWording}.
  * @category constants
  */
 export const grantLabels = Atom.map(readerWording, (words) => words.say(grantBook))
 
-/** A pending or stale session must not authorize a request.
+/** A pending or stale session must not authorize a request. {@link switching}, {@link signedInAsked}, {@link stalePage} and a pending {@link changeBrowserAccount} each block approval.
  * @category constants
  */
 export const grantLocked = Atom.readable(
@@ -29,7 +30,10 @@ export const grantLocked = Atom.readable(
 
 const { Message, update } = GrantState
 
-/** Hold the decision for a single lookup. A different lookup starts a fresh review.
+/**
+ * A new lookup starts a fresh review. {@link GrantState.update} advances the {@link GrantState.State}
+ * for that request. The page ignores choices while {@link grantLocked} is true.
+ *
  * @category constructors
  */
 export const makeGrant = <Request, Failure>(input: {

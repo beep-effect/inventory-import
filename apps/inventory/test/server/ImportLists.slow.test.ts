@@ -29,7 +29,6 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ImportView, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -40,7 +39,7 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
-import { pageIdOf, storedItems } from "./support/stored.ts"
+import { itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** What the test may fail with: the client's calls, the staging of the file and the SQL it reads. */
@@ -136,7 +135,7 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
       void,
       Failure,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | ImportStore | SqlClient.SqlClient
+      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
@@ -167,11 +166,11 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
 
       // Marcus edits the item one changed value went into, then takes the import back: that item is kept.
       const changed = yield* Effect.fromOption(A.head(before.changes))
-      const storedOfMarcus = yield* storedItems("org_prairie")
+      const storedOfMarcus = yield* itemsAs("mem_marcus")
       const item = yield* Effect.fromOption(A.findFirst(storedOfMarcus, (one) => one.sku === changed.sku))
       yield* client.items
         .edit({
-          params: { id: pageIdOf({ organizationId: "org_prairie", sku: item.sku }) },
+          params: { id: item.id },
           payload: ItemEdit.make(Struct.assign(item, { name: `${item.name}, edited` }))
         })
         .pipe(marcus)
