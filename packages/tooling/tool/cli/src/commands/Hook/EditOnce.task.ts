@@ -69,13 +69,13 @@ import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
 import {
   answerWords,
   askItsCheckout,
-  selectEdit,
   fromHere,
   idiomHints,
   lawHooksAnswerOn,
   relayHarness,
   sayAnswer,
-  sayOnStandardOutput
+  sayOnStandardOutput,
+  selectEdit
 } from "./EditHook.task.ts"
 import type { FixStageEnd } from "./EditOnce.schema.ts"
 import {
