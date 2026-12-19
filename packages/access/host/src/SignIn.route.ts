@@ -53,7 +53,7 @@ import { profileVerification } from "./internal/profileVerification.ts"
  * A hosted D1 site still serves passkeys only with its review mailbox; a plain `http:` address never does, since
  * WebAuthn needs a secure origin.
  *
- * @category rules
+ * @category getters
  */
 export const localPasskeySite = (address: O.Option<URL>): O.Option<URL> =>
   O.filter(address, (url) => url.protocol === "https:" && Str.endsWith(".localhost")(url.hostname))
@@ -136,9 +136,9 @@ export const signIn = (options: {
           declared: [
             ...profile,
             ...authPlugins({
-              passkeySite: O.orElse(
-                O.map(demo, ({ site }) => site),
-                () => localPasskeySite(settings.publicUrl)
+              passkeySite: demo.pipe(
+                O.map(({ site }) => site),
+                O.orElse(() => localPasskeySite(settings.publicUrl))
               ),
               demo,
               challenge: O.none(),
