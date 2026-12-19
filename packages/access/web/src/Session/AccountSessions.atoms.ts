@@ -18,9 +18,9 @@ const currentThenRecent = Order.make<AccountSession>((a, b) =>
   a.current === b.current ? DateTime.Order(b.updatedAt, a.updatedAt) : a.current ? -1 : 1
 )
 
-/** Active {@link AccountSession} rows managed by {@link accountList}, with this browser first and the rest
- * ordered by most recent use. Removing this browser's session triggers {@link accountChangeCompleted}
- * to release the page's account state.
+/** {@link accountList} shows active {@link AccountSession} rows with this browser first and the rest
+ * ordered by most recent use. {@link accountSettings} lists sessions and revokes the selected one.
+ * Revoking this browser's session also triggers {@link accountChangeCompleted} to release its account state.
  * @category getters
  */
 export const accountSessions = accountList<AccountSession>({

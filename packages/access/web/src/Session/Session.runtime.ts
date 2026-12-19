@@ -105,8 +105,8 @@ export declare namespace SessionUnreadable {
 }
 
 /**
- * {@link askSession} preserves HTTP client errors when reading the response body. An unreadable response
- * produces {@link SessionUnreadable}. If the browser cannot load the decoder, the read fails with
+ * When reading the response body, {@link askSession} preserves HTTP client errors and maps other read
+ * failures to {@link SessionUnreadable}. If the browser cannot load the decoder, the read fails with
  * {@link ChunkNotLoaded}.
  * @category models
  */

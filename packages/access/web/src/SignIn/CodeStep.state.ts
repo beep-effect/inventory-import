@@ -466,7 +466,7 @@ export declare namespace Intent {
    */
   export namespace CheckCode {
     /**
-     * The encoded check uses `null` for a missing second box, just like {@link Message.Submit}.
+     * The encoded check uses `null` for a missing second box, just like {@link Message.Submit.Encoded}.
      *
      * @category models
      */

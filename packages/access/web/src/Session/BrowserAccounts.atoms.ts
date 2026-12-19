@@ -86,8 +86,8 @@ export const changeBrowserAccount = Atom.fn(
 export const remainingAccounts = Atom.make(sessionBrowser.remaining)
 
 /**
- * Open the account someone chose from {@link remainingAccounts} on the signed-out page, then ask who is signed in
- * again through {@link refreshSession}.
+ * Open the account chosen on the signed-out page. On success, refresh both {@link remainingAccounts} and
+ * {@link browserAccounts}, then ask who is signed in through {@link refreshSession}.
  *
  * @category constants
  */

@@ -205,3 +205,23 @@ The follow-up changed ten blocks in five files. The original block
 hashes and offsets matched, text outside the assigned blocks stayed
 unchanged, and Bun produced identical runtime output. All seven package
 documentation checks passed. The new revision still needs independent review.
+
+## Reread at `7b47d0ca54`
+
+All four required checks passed. Both readers covered all 1,012 items
+in 47 minutes with 110 new readings and 350 reused readings. All 367
+source and target hashes and each block hash and verdict pair matched.
+The local archive has SHA-256
+`b1ac6a015e297e149047fa157e0391f8dd4b28594a6edf0c68b1f206c3b9564b`.
+
+All 11 previous findings cleared. The readers split on five items.
+Each had one edit request. No item reached escalation and no required
+companion direction was missing.
+
+The follow-up changed five blocks in five files. The checker returned
+`NotFound` for the proposed labeled link to `HttpClientError.HttpClientError`.
+The comment now explains which response body errors `askSession` preserves
+and which it maps to `SessionUnreadable`. All seven checks then passed.
+The original hashes and offsets matched, text outside the five blocks
+stayed unchanged, and Bun produced identical runtime output. The new
+revision still needs independent review.

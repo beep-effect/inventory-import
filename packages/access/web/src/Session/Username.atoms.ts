@@ -1,5 +1,5 @@
 /**
- * Read and claim the signed-in account's username from its settings.
+ * Read the signed-in account's username with {@link accountUsername} and claim a new one with {@link saveUsername}.
  *
  * @packageDocumentation
  */
