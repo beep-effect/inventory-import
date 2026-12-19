@@ -16,14 +16,15 @@ import { accountChangeCompleted } from "./Session.atoms.ts"
 import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 /**
- * Read the token entered in the receiving browser with the same schema as the issued code.
+ * Use {@link readScalarForm} to read the token entered in the receiving browser with the same
+ * {@link HandoffCode} schema as the issued code.
  *
  * @category constructors
  */
 export const readHandoff = readScalarForm(HandoffCode)
 
 /**
- * Copy only a code the person explicitly asked to share.
+ * Copy only the {@link HandoffCode} token the person explicitly asked to share.
  *
  * @category programs
  */
@@ -35,14 +36,17 @@ export const copyHandoff = Atom.fn((code: Redacted.Redacted<string>) =>
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Issue a code only after the member presses the button in Settings.
+ * Issue a {@link HandoffCode} through {@link sessionBrowser} only after the member presses the button in
+ * Settings.
  *
  * @category constants
  */
 export const startHandoff = Atom.fn(() => sessionBrowser.startHandoff).pipe(Atom.setIdleTTL(0))
 
 /**
- * Redeem the code submitted by the receiving browser and refresh its Inventory identity.
+ * Use {@link sessionBrowser} to redeem the token from the {@link HandoffCode} that {@link readHandoff}
+ * reads from the form. Then refresh the receiving browser's Inventory identity through
+ * {@link accountChangeCompleted}.
  *
  * @category constants
  */

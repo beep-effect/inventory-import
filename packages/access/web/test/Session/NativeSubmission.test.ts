@@ -154,7 +154,7 @@ it("submits the username with the previous value from session state", () => {
   ReactDOM.flushSync(() => root.unmount())
 })
 
-/** A code step waiting for the code sent to this address. */
+/** A {@link CodeStepState.State.Entering} code step waiting for the code sent to this address. */
 const entering = (address: string) =>
   CodeStepState.State.cases.Entering.make({
     address: Redacted.make(address),

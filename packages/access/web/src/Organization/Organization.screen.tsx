@@ -1,5 +1,6 @@
 /**
- * Organization settings for the current membership. This page is original to the inventory app.
+ * {@link Organization} shows the organization settings for the current membership.
+ * This page is original to the inventory app.
  *
  * @packageDocumentation
  */
@@ -24,8 +25,8 @@ type OrganizationProps = {
   readonly adminSections?: (member: Member) => React.ReactNode
 }
 
-/** Members see the current name. Only admins see controls, with SSO limited to stages that serve it, and the
- * sections the app adds for them.
+/** Members see the current name. Only admins see {@link OrganizationName} controls, {@link SingleSignOn} on stages
+ * that serve it, and the sections the app adds for them.
  * @category constructors
  */
 export function Organization({ adminSections }: OrganizationProps) {

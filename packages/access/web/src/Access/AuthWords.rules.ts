@@ -1,6 +1,6 @@
 /**
- * Maps a Better Auth refusal to the app's own wording and gives the person a next step. Provider messages can be
- * blank or change independently. An unknown code uses the action that failed.
+ * Maps a {@link BetterAuthRefused} to the app's own wording and gives the person a next step. Provider messages
+ * can be blank or change independently. An unknown code uses the {@link AuthStep} that failed.
  *
  * **Details**
  *
@@ -83,8 +83,16 @@ const sentenceOfStatus = ({
 }
 
 /**
- * The person's sentence for a Better Auth refusal: too many attempts first, then a test account the menu could not
- * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
+ * For a {@link BetterAuthRefused}, check for too many attempts first, then a test account the menu could
+ * not sign in as, then a banned account from {@link socialSignInProblemBook}. Next look up the code in
+ * {@link credentialProblems} and then {@link byCode}, then check for an email address already in use.
+ * Fall back to an expired session (outside sign-in and sign-up), a closed sign-up, no response, and
+ * finally the failure at the requested {@link AuthStep}.
+ *
+ * **Details**
+ *
+ * The optional `words` reader ({@link WordsShape}) supplies the banned-account and credential messages
+ * and defaults to English.
  *
  * **Example** (Explaining a rejected sign-in in the app’s words)
  *

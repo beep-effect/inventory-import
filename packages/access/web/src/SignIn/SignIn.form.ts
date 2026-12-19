@@ -1,7 +1,7 @@
 /**
- * Sign-in and sign-up share an email box that removes newlines and decodes an account email. Sign-up also
- * collects a name and a new password, with an organization on self-service hosts. A duplicate email or breached password is said on its
- * box. A wrong email or password is said of the form.
+ * {@link SignInForm} and {@link SignUpForm} share an email field that strips newlines. Sign-up also asks for
+ * a name, a new password and, on self-service hosts, an organization. {@link SignUpFieldRefused} marks a
+ * duplicate email or breached password on its field. {@link SignInRefused} reports wrong credentials on the form.
  *
  * @packageDocumentation
  */
@@ -43,21 +43,21 @@ import { signInCard } from "./SignInCard.atoms.ts"
 import { PasswordHint, passwordHintBook, signInBook } from "./SignInWords.catalog.ts"
 
 /**
- * What the name box says when it is empty.
+ * What the name box on {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
 export const nameMissing = signInBook.en.NameMissing
 
 /**
- * What the email box says when it is empty.
+ * What the email box on {@link AccountSignUpForm} and {@link SignUpForm} says when it is empty.
  *
  * @category constants
  */
 export const emailMissing = signInBook.en.EmailMissing
 
 /**
- * What the password box says when it is empty.
+ * What the password box on {@link SignInForm} or {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
@@ -65,20 +65,21 @@ export const passwordMissing = signInBook.en.PasswordMissing
 
 /**
  * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
+ * {@link AccountSignUpForm} checks the new password against this minimum and shows {@link passwordShort}
+ * if the password is too short.
  *
  * @category constants
  */
 export const shortestPassword = 12
 
 /**
- * What the new password box says of one shorter than that.
- *
+ * The message shown for a new password shorter than {@link shortestPassword} characters.
  * @category constants
  */
 export const passwordShort = `Use at least ${shortestPassword} characters.`
 
 /**
- * What the organization box says when it is empty.
+ * The message {@link OrganizationNameField} reports when the organization box is empty.
  *
  * @category constants
  */
@@ -91,7 +92,8 @@ export const organizationMissing = signInBook.en.OrganizationMissing
 const sanitized = flow(Str.replace(/[\r\n]/g, ""), Str.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, ""))
 
 /**
- * Preserve the empty and malformed field messages while decoding the normalized account email.
+ * Preserve the empty ({@link emailMissing}) and malformed ({@link emailRefused}) field messages while decoding
+ * the normalized account email.
  */
 const emailPresent = S.isNonEmpty({ message: emailMissing }).abort()
 const emailAllowed = S.makeFilter((text: string) => O.isSome(S.decodeOption(Email)(text)), { message: emailRefused })
@@ -99,7 +101,8 @@ const BrowserEmail = S.String.check(emailPresent, emailAllowed).pipe(S.decodeTo(
 
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
-/** A name of spaces only gets the same sentence as an empty box. */
+/** A name containing only spaces gets the same message as an empty box,
+ * {@link nameMissing} for a person or {@link organizationMissing} for an organization. */
 const personNamed = S.isNonEmpty({ message: nameMissing })
 const organizationNamed = S.isNonEmpty({ message: organizationMissing })
 const named = (present: typeof personNamed) =>
@@ -112,8 +115,10 @@ const named = (present: typeof personNamed) =>
  *
  * **Details**
  *
- * Sign-up and the first-organization page both say "Give the organization a name." if the field is blank.
+ * Sign-up and the first-organization page both say "Give the organization a name." ({@link organizationMissing})
+ * if the field is blank.
  *
+ * @see {@link OrganizationNameField.Encoded} for the organization name before trimming
  * @category models
  */
 export const OrganizationNameField = named(organizationNamed).pipe(
@@ -131,6 +136,7 @@ export declare namespace OrganizationNameField {
   /**
    * The organization name as entered.
    *
+   * @see {@link OrganizationNameField} for the schema that trims the name and rejects blank input
    * @category models
    */
   export type Encoded = string
@@ -141,14 +147,14 @@ const EmailField = BlankText.pipe(
 )
 
 /**
- * The prompt for an empty password sign-in identifier.
+ * The prompt for an empty password sign-in identifier on {@link SignInForm}.
  *
  * @category constants
  */
 export const identifierMissing = signInBook.en.IdentifierMissing
 
 /**
- * The prompt for a password sign-in identifier that is neither an email nor a valid username.
+ * The prompt for a password sign-in identifier that is neither an email nor a valid {@link TypedUsername}.
  *
  * @category constants
  */
@@ -214,6 +220,7 @@ export declare namespace AccountSignUpForm {
  *
  * The sign-in form's typed text decodes to either an email or a username, and to a redacted password.
  *
+ * @see {@link SignInForm.Encoded} for the credentials as entered on the sign-in page
  * @category models
  */
 export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique symbol }>()(
@@ -227,6 +234,7 @@ export declare namespace SignInForm {
   /**
    * What the sign-in form holds as typed.
    *
+   * @see {@link SignInForm} for the schema that validates the email or username and password
    * @category models
    */
   export interface Encoded {
@@ -240,7 +248,8 @@ export declare namespace SignInForm {
  *
  * **Details**
  *
- * What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run.
+ * The form reads each box separately. It shares the three account fields with {@link AccountSignUpForm}
+ * and uses {@link OrganizationNameField} for the organization the new account will run.
  *
  * @see {@link SignUpForm.Encoded} for the typed field values.
  * @category models
@@ -270,8 +279,9 @@ export declare namespace SignUpForm {
  * **Details**
  *
  * Better Auth did not sign the person in, make the account or make its organization. `reason` is the sentence the
- * person reads, the app's for the refusal's code (`authSentence`), said of the form.
+ * person reads, the app's for the refusal's code ({@link authSentence}), said of the form.
  *
+ * @see {@link SignInRefused.Encoded} for the refusal tag and the reason displayed on the form
  * @category errors
  */
 export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand: unique symbol }>(
@@ -286,6 +296,7 @@ export declare namespace SignInRefused {
   /**
    * The refusal tag and the reason shown on the sign-in form.
    *
+   * @see {@link SignInRefused} for the schema that decodes a sign-in or sign-up refusal
    * @category models
    */
   export interface Encoded {
@@ -307,8 +318,9 @@ const FieldSentence = S.String.check(
  *
  * **Details**
  *
- * Better Auth refused one box when making an account, in the app's sentence for its code.
+ * {@link RefusedBox} maps the refusal code to the field. {@link authSentence} supplies the reason shown beside it.
  *
+ * @see {@link SignUpFieldRefused.Encoded} for the rejected field and the reason to show beside it
  * @category errors
  */
 export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>(
@@ -331,6 +343,7 @@ export declare namespace SignUpFieldRefused {
   /**
    * The encoded refusal of a sign-up field.
    *
+   * @see {@link SignUpFieldRefused} for the schema that decodes a field-specific sign-up refusal
    * @category models
    */
   export interface Encoded {
@@ -341,8 +354,8 @@ export declare namespace SignUpFieldRefused {
   }
 }
 
-/** A refusal of Better Auth's, of the step asked, in the person's sentence.
- *
+/** Converts a {@link BetterAuthRefused} into a {@link SignInRefused} with the message
+ * {@link authSentence} selects for the requested {@link AuthStep}.
  * @category converting
  */
 export const refusedOf =
@@ -356,7 +369,9 @@ export const refusedOf =
  * **Details**
  *
  * A duplicate account's two codes refuse the email. The Have I Been Pwned plugin refuses the password.
+ * The box becomes the `field` of a {@link SignUpFieldRefused}.
  *
+ * @see {@link RefusedBox.Encoded} for the Better Auth codes that identify a rejected field
  * @category models
  */
 // literal-case: Better Auth error codes and field names.
@@ -379,6 +394,7 @@ export declare namespace RefusedBox {
   /**
    * The Better Auth codes that name a box.
    *
+   * @see {@link RefusedBox} for the schema that maps a refusal code to its sign-up field
    * @category models
    */
   // literal-case: Better Auth error codes.
@@ -386,8 +402,7 @@ export declare namespace RefusedBox {
 }
 
 /**
- * A sign-up refusal said on the box its code names, in the app's sentence for that code; one said of the form where too
- * many attempts were made or the code names no box.
+ * {@link RefusedBox} selects the sign-up field for a known code. Rate limits and other codes apply to the form.
  */
 const signUpRefusedOf =
   (words: WordsShape) =>
@@ -403,14 +418,14 @@ const signUpRefusedOf =
           })
         )
 
-/** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
+/** After sign-in, {@link accountChangeCompleted} asks who is signed in again to determine the first screen. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
   const registry = yield* AtomRegistry.AtomRegistry
   registry.set(accountChangeCompleted, undefined)
 })
 
 /**
- * A correct password for an account with a second factor: the card moves to the step that asks for it.
+ * A correct password for an account with a second factor means {@link signInCard} moves to the step that asks for it.
  * decision: 2026-12-16-the-second-factor-is-a-step-inside-sign-in
  */
 const askSecondFactor = Effect.fnUntraced(function* (
@@ -432,9 +447,10 @@ const fieldLabels = [
 ] as const
 
 /**
- * The credential forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
- * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
- * duplicate email or breached password at sign-up is said on its box. Other refusals are said of the form.
+ * Builds forms for {@link SignInForm}, {@link SignUpForm} and {@link AccountSignUpForm} with the page's
+ * {@link BetterAuthClient} or a test double. Only success runs `signedIn`.
+ * Each field shows errors on submission and then as the person types. {@link SignUpFieldRefused}
+ * marks a duplicate email or breached password on its field. {@link SignInRefused} applies to the form.
  *
  * @category constructors
  */
@@ -497,7 +513,8 @@ export const makeSignInForms = (options: {
     }
   }
 
-  /** Makes the account, then its organization: one Better Auth refused is the last step taken. */
+  /** Makes the account, then its organization. The first Better Auth refusal ({@link SignUpFieldRefused}
+   * or {@link SignInRefused}) ends sign-up at that step. */
   const signUp = Effect.fn("SignIn.signUp")(function* (
     account: SignUpForm
   ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
@@ -534,8 +551,8 @@ export const makeSignInForms = (options: {
 }
 
 /**
- * The page's two forms, on the page's Better Auth client; a good sign-in or sign-up asks who is signed in again.
- *
+ * The forms built by {@link makeSignInForms} with the page's Better Auth client, {@link auth}.
+ * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constants
  */
 export const { signInForm, signUpForm } = makeSignInForms({
@@ -546,8 +563,8 @@ export const { signInForm, signUpForm } = makeSignInForms({
 })
 
 /**
- * Build the page’s sign-in forms with the reader’s messages and the active session refresh.
- *
+ * Calls {@link makeSignInForms} with the reader's messages ({@link WordsShape}).
+ * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constructors
  */
 export const signInFormsFor = (words: WordsShape) =>

@@ -1,5 +1,6 @@
 /**
- * The labels on the Google and Microsoft sign-in buttons.
+ * {@link socialProviderBook} labels the Google and Microsoft sign-in buttons.
+ * {@link socialSignInProblemBook} supplies the message when social sign-in fails.
  *
  * @packageDocumentation
  */
@@ -13,6 +14,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A provider the sign-in page can offer
  *
+ * @see {@link SocialProvider.Encoded} for the provider IDs accepted by the sign-in page
  * @category models
  */
 // literal-case: Better Auth's provider ids, sent to its social sign-in as written
@@ -26,13 +28,14 @@ export declare namespace SocialProvider {
   /**
    * The provider id on the wire.
    *
+   * @see {@link SocialProvider} for the schema that recognizes Google and Microsoft provider IDs
    * @category models
    */
   export type Encoded = "google" | "microsoft"
 }
 
 /**
- * The button label for each provider.
+ * The button label for each {@link SocialProvider}, written as a {@link Book} of English and translated words.
  *
  * @category constants
  */
@@ -64,7 +67,7 @@ export const socialProviderBook = {
 /**
  * A social sign-in failure the card can explain
  *
- * @see {@link SocialSignInProblem.Encoded} for the reasons a provider can refuse a sign-in
+ * @see {@link SocialSignInProblem.Encoded} for the failure cases as written on the wire
  * @category models
  */
 export const SocialSignInProblem = LiteralKit([
@@ -82,14 +85,15 @@ export declare namespace SocialSignInProblem {
   /**
    * The card's message case.
    *
-   * @see {@link SocialSignInProblem} for the schema that checks the reasons a provider can refuse a sign-in
+   * @see {@link SocialSignInProblem} for the schema that checks the social sign-in failure cases the card can explain
    * @category models
    */
   export type Encoded = "Cancelled" | "Expired" | "Unverified" | "RegistrationClosed" | "Banned" | "Unavailable"
 }
 
 /**
- * The card's red line for each failed provider return.
+ * The card's red line for each {@link SocialSignInProblem} a failed provider return can produce,
+ * written as a {@link Book} of English and translated words.
  *
  * @category constants
  */

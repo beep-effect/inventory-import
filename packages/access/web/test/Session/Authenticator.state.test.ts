@@ -1,5 +1,6 @@
 /**
- * Authenticator enrollment only reveals recovery codes after a verified authenticator.
+ * {@link AuthenticatorState.update} moves enrollment into the `Codes` case of {@link AuthenticatorState.State}
+ * only after the authenticator has been verified.
  *
  * @packageDocumentation
  */

@@ -50,7 +50,8 @@ interface AccountSessionsListProps<R> {
   }
 }
 
-/** Draw the current rows, leaving the page available while a fresh sign-in is requested. @category constructors */
+/** Draw rows from {@link AccountSessionsListState.State} and send each action as an
+ * {@link AccountSessionsListState.Message}. Keep the page usable during fresh sign-in. @category constructors */
 export function AccountSessionsList<R extends Row>(props: AccountSessionsListProps<R>) {
   return (
     <section className="grid gap-3">

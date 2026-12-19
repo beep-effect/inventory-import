@@ -1,8 +1,8 @@
 /**
- * The Add person form: an email and a role, read into the contract's `AddPerson` and sent to the people endpoint. The
- * one thing a reader must not break: the email is read by the contract's own schema (`EmailToFind`), so the form
+ * The Add person form: an email and a role, read into the contract's {@link AddPerson} and sent to the people endpoint. The
+ * one thing a reader must not break: the email is read by the contract's own schema ({@link EmailToFind}), so the form
  * refuses exactly what the server would and sends what the server reads. Whose email it is only the server knows: an
- * email nobody signed up with, or a member's, comes back as data (`AddPersonProblem`) and is said on the email box.
+ * email nobody signed up with, or a member's, comes back as data ({@link AddPersonProblem}) and is said on the email box.
  *
  * @packageDocumentation
  */
@@ -39,22 +39,22 @@ import { $I } from "../internal/identity.ts"
 import { addOpen, refreshAfterAdd } from "./People.atoms.ts"
 
 /**
- * What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`.
+ * What the email box says when it is empty: the contract's own sentence for an email left out of {@link AddPerson}.
  *
  * @category constants
  */
 export const emailMissing = "Give the email the person signed up with."
 
 /**
- * What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`.
+ * What the role box says of a value that is no role: the contract's own sentence for a role left out of {@link AddPerson}.
  *
  * @category constants
  */
 export const roleRefused = "Choose a role: viewer, editor or admin."
 
 /**
- * The email as typed, read once through the contract: an empty box, or one of spaces only, is said as missing and
- * stops there; what the contract does not read as an email is said as refused.
+ * An empty or whitespace-only field stops at {@link emailMissing}. Other input that {@link EmailToFind}
+ * rejects produces {@link emailRefused}.
  */
 const EmailField = S.String.pipe(
   S.withConstructorDefault(Effect.succeed("")),
@@ -67,7 +67,7 @@ const EmailField = S.String.pipe(
   S.decodeTo(EmailToFind)
 )
 
-/** A role, as the role box chooses it: a value that is no role is said in the contract's sentence. */
+/** Checks the selection against {@link Role} and reports {@link roleRefused} for an unknown value. */
 const ChosenRole = Role.annotate({ message: roleRefused })
 
 /** What the two boxes hold, each read on its own. */
@@ -86,9 +86,10 @@ class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique
  *
  * **Details**
  *
- * The Add person form's boxes read into the `AddPerson` that is sent. Its encoded side is what the form holds: the
+ * The Add person form's boxes read into the {@link AddPerson} that is sent. Its encoded side is what the form holds: the
  * email as typed, and the role chosen.
  *
+ * @see {@link AddPersonForm.Encoded} for the email and role before validation
  * @category models
  */
 export const AddPersonForm = AddPersonFields.pipe(
@@ -102,6 +103,7 @@ export declare namespace AddPersonForm {
   /**
    * What the Add person form holds as typed: the email as typed, and the role chosen.
    *
+   * @see {@link AddPersonForm} for the schema that turns the fields into an AddPerson request
    * @category models
    */
   export interface Encoded {
@@ -111,20 +113,19 @@ export declare namespace AddPersonForm {
 }
 
 /**
- * Adding a person, as the people endpoint is asked. Who is in the organization and the audit trail change, so both
- * are asked again.
+ * Sends the request to add a person. After the answer, {@link refreshAfterAdd} refreshes the roster and audit trail.
  */
 const sendAdd = accessApi.write<AddPerson>()((api, payload) => outlivesThePage(api.people.add({ payload })), {
   reactivityKeys: O.none()
 })
 
-/** What adding a person can fail with: what the endpoint fails with, a member's switch, and the answer's own refusal. */
+/** Adding a person can fail with an API error, {@link NotSentElsewhere} on a switch, or an {@link AddPersonProblem}. */
 type AddFailure = Effect.Error<ReturnType<AccessApiClient["people"]["add"]>> | NotSentElsewhere | AddPersonProblem
 
 /**
- * Sends what was read and waits for the answer. Not optimistic: only the server knows whose email it is. An answer
- * that adds nobody fails with its `AddPersonProblem`; one that adds them says so and closes the dialog; one recorded
- * before the list showed it says the server's sentence as news, with no failure title, and closes the dialog too.
+ * Waits for the server to identify the account. An {@link AddPersonProblem} leaves the dialog open.
+ * A successful add closes it. If the list has yet to catch up, {@link ListBehind} supplies an informational
+ * message in place of the usual success notice.
  */
 const add = Effect.fn("AddPerson.send")(function* (
   payload: AddPerson
@@ -153,9 +154,8 @@ const add = Effect.fn("AddPerson.send")(function* (
 })
 
 /**
- * The Add person form. Each box shows its problem on Save, then as it is typed in; the answer's refusal is put on the
- * email box, the problem first and what to do after it, and any other failure is said of the form.
- *
+ * Validates {@link AddPersonForm} on Save, then as each field changes. The email field shows the problem
+ * and next action from {@link AddPersonProblem}. Other failures appear on the form.
  * @category constructors
  */
 export const addPersonFormFor = (words: WordsShape) =>
@@ -168,8 +168,7 @@ export const addPersonFormFor = (words: WordsShape) =>
   })
 
 /**
- * The English add-person form for callers without a reader.
- *
+ * The English form built by {@link addPersonFormFor} for callers without a reader.
  * @category constants
  */
 export const addPersonForm = addPersonFormFor(English.words)

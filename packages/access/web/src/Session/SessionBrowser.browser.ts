@@ -11,7 +11,8 @@ import { request } from "@inventory/client/Http.browser"
 import { UserId } from "@inventory/kernel/Ids"
 
 /**
- * The browser's account, handoff and recovery operations.
+ * Browser account, handoff and recovery operations built by {@link makeSessionBrowser} using {@link request}
+ * and the {@link UserId} and {@link AccountEmail} schemas.
  *
  * @category constants
  */

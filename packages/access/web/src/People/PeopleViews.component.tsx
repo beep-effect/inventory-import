@@ -1,5 +1,5 @@
 /**
- * Each view has its own address so history can restore the admin's place.
+ * Each {@link PeopleView} has its own address so history can restore the admin's place.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,7 @@ interface PeopleViewsProps {
   readonly current: PeopleView
   readonly onViewChange: ((view: PeopleView) => void) | undefined
 }
-/** Offer the three organization views to admins.
+/** Offer admins the three organization views defined by {@link PeopleView}.
  * @category constructors
  */
 export function PeopleViews({ admin, current, onViewChange }: PeopleViewsProps) {

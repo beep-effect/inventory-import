@@ -15,7 +15,7 @@ const LastLoginLabel = LiteralKit(["LastUsed"]).pipe(
 )
 
 /**
- * The sign-in form that this browser last used successfully.
+ * A {@link Book} of labels for the sign-in form that this browser last used successfully.
  *
  * @category constants
  */

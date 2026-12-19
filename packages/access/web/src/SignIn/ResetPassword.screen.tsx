@@ -19,7 +19,8 @@ import { shortestPassword } from "./SignIn.form.ts"
 import { CodePurpose } from "./values/CodePurpose.value.ts"
 
 /**
- * Ask for a reset code, then set a new password with it: the sign-in page's own view, so its button is the filled one.
+ * Use {@link CodeStep} to ask for a reset code, then set a new password with it: the sign-in page's own view, so
+ * its button is the filled one.
  *
  * @category constructors
  */

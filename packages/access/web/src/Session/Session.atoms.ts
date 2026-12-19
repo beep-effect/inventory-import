@@ -1,13 +1,13 @@
 /**
  * The session atoms share one request per page load. Signing in, creating or switching organization, and a server
  * response that invalidates the current session each trigger a fresh read. The first sign-in screen can draw while
- * `askSession` loads `decodeSession` alongside the request.
+ * {@link askSession} loads `decodeSession` alongside the request.
  *
  * **Details**
  *
  * A page belongs to one member. When a refresh finds an unexpected member, organization, or signed-out session,
  * the page stops writes and offers Reload. An intentional switch keeps the same member's per-organization reads,
- * so switching back can show the previous rows immediately. Tabs share the session cookie and use `changedKey` to
+ * so switching back can show the previous rows immediately. Tabs share the session cookie and use {@link changedKey} to
  * tell each other to refresh after a sign-in, sign-out, switch, or expiry. Returning to a tab also refreshes it.
  *
  * decision: 2026-11-19-atoms-the-reads-after-a-sign-out-or-a-switch
@@ -53,8 +53,8 @@ import { SessionView } from "./values/SessionView.value.ts"
 import { StalePage } from "./values/StalePage.value.ts"
 
 /**
- * Holds the notice when the session no longer belongs to this page's member. The stale page stops reads and writes
- * and shows the notice with a Reload button.
+ * Holds a {@link StalePage} notice when the session no longer belongs to this page's member. The page stops
+ * reads and writes until the person presses Reload to run {@link reloadStalePage}.
  *
  * **Details**
  *
@@ -67,8 +67,7 @@ export const stalePage: Atom.Writable<O.Option<StalePage>> = Atom.make<O.Option<
 )
 
 /**
- * The person pressed Reload on a stale page: it is left for a fresh one, as whoever is signed in now.
- *
+ * Reloads the page for whoever is signed in now when the person accepts the {@link stalePage} notice.
  * @category programs
  */
 export const reloadStalePage = Atom.fnSync((_: void, get) => {
@@ -78,18 +77,18 @@ export const reloadStalePage = Atom.fnSync((_: void, get) => {
   })
 })
 /**
- * The switch of organization under way in this tab, from the person's press until the session has answered for the
- * organization they chose; none otherwise. What tells their own switch from another organization found (switched in
- * another tab), and what locks the picker (`switching`). Only the session's answer after Better Auth has answered ends
- * it (`answered`): a read already under way that settles meanwhile leaves it, so nothing is written mid-switch.
+ * Tracks this tab's {@link OrganizationSwitch} to distinguish it from a change in another tab.
+ * The picker stays locked via {@link switching} until a session read after the Answered phase of
+ * {@link SwitchStep} confirms the destination. A read already in flight cannot release the lock.
  */
 const switchingTo = Atom.make<O.Option<OrganizationSwitch>>(O.none()).pipe(Atom.keepAlive)
 
-/** The switch's own fiber, while it runs: a second pick waits for it instead of replacing it. */
+/** A second pick in {@link switchOrganization} waits for the running fiber instead of replacing it. */
 const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotLoaded>>>(O.none()).pipe(Atom.keepAlive)
 
 /**
- * Locks the organization picker from the press until the session confirms the chosen organization.
+ * Locks the picker when {@link switchOrganization} starts and releases it when {@link session} confirms
+ * the chosen organization.
  *
  * **Details**
  *
@@ -115,10 +114,9 @@ const isChosen = (input: {
     O.exists((email) => O.contains(emailOf(input.answer), email))
   )
 /**
- * Who is signed in, and as whom they act: one request (`GET /api/v1/identity/session`, always a 200), kept all tab.
- * Asked again while the page is a member's, an unexpected session change shows a stale-page notice. The page stays open and offers Reload as a
- * way out (`answeredFor`).
- *
+ * Keeps the {@link SessionState} returned by `GET /api/v1/identity/session` for this tab. The endpoint always
+ * answers with HTTP 200. If {@link answeredFor} detects an unexpected change on a member's page,
+ * {@link stalePage} offers Reload and keeps the page open.
  * @category getters
  */
 export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFailure>> = Atom.make((get) => {
@@ -192,14 +190,13 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
 }).pipe(Atom.keepAlive)
 
 /**
- * The language selected for the signed-in reader.
+ * The language selected for the signed-in reader. Change it with {@link showLanguage} to update the document language too.
  *
  * @category constants
  */
 export { readerLanguage } from "@inventory/client/Reader.atoms"
 
-/** Applies the same tag to the language selector and the document.
- *
+/** Sets {@link readerLanguage} and the document language to the same tag.
  * @category programs
  */
 export const showLanguage = ({
@@ -215,8 +212,8 @@ export const showLanguage = ({
 }
 
 /**
- * The member this page is for: the session's, kept while the session is asked again and when it could not be read;
- * none before the first answer, while nobody is signed in, and with no organization.
+ * Keeps the member from {@link session} during a refresh or read failure. There is no member before the
+ * first answer, after sign-out or while the account has no organization.
  *
  * @category getters
  */
@@ -225,16 +222,18 @@ export const actor: Atom.Atom<O.Option<Member>> = Atom.map(session, (result) =>
 )
 
 /**
- * A successful account choice in this tab ends the previous account's page. The shell starts a clean
- * registry before showing the new account, so no draft, dialog or response crosses the switch.
+ * After an account choice, {@link accountChangeCompleted} signals the end of the previous account's page.
+ * The shell starts a fresh registry so drafts, dialogs and responses cannot cross accounts.
  *
  * @category constants
  */
 export const changedAccountHere = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
- * True while who is signed in is not known for certain: asked (again), not read, or the person is switching
- * organization. Nothing is written until it is.
+ * Blocks writes while {@link changedAccountHere} signals an account change or {@link session} is waiting or
+ * unreadable.
+ * During {@link switching}, the old member can finish work in the Ending phase of {@link SwitchStep}.
+ * Writes stop once the app asks Better Auth to switch.
  *
  * @category getters
  */
@@ -256,9 +255,9 @@ const some = <A>(value: A): O.Some<A> => {
   return present
 }
 /**
- * The session as the shell reads it. The first time it is asked, and after the sign-in page has signed somebody in, it
- * reads as loading until it answers. Asked again while signed in, it keeps the account visible even without an organization. Settings stay
- * drawn, with whatever is being typed in it.
+ * The shell's {@link SessionView} shows loading until {@link session} first answers or confirms a new sign-in.
+ * During a refresh it keeps the signed-in account visible, even without an organization, so Settings retains
+ * the person's edits.
  *
  * @category getters
  */
@@ -290,9 +289,8 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
 })
 
 /**
- * Asks who is signed in again, for a new member (after signing in or creating an organization): every read of the
- * API follows the member, so nothing else has to be emptied.
- *
+ * Refreshes {@link session} after sign-in or organization creation. API reads follow the new member,
+ * so they need no separate reset.
  * @category programs
  */
 export const refreshSession = Atom.fnSync((_: void, get) => {
@@ -301,9 +299,9 @@ export const refreshSession = Atom.fnSync((_: void, get) => {
 })
 
 /**
- * Finish a sign-in, current-session revocation or explicit browser-account selection. A sign-in from a signed-out page can keep
- * its registry. An existing account's page must release it. Other tabs still get the stale-page check.
- *
+ * Finishes sign-in, session revocation or browser account selection. A signed-out page can use
+ * {@link refreshSession} with its existing registry. A page with an account signals {@link changedAccountHere}
+ * to release the registry. Other tabs still check for a {@link stalePage} notice.
  * @category programs
  */
 export const accountChangeCompleted = Atom.fnSync((_: void, get) => {
@@ -315,17 +313,20 @@ export const accountChangeCompleted = Atom.fnSync((_: void, get) => {
 /**
  * A fresh proof can temporarily clear the session cookie while the person opens an authenticator app.
  * The prompt checks the resulting identity before releasing the page.
+ * During confirmation, {@link session} keeps its previous answer if available and
+ * {@link askedWhenChangedElsewhere} skips refreshes.
  *
  * @category constants
  */
 export const confirmingAccount = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
- * Asks who is signed in again whenever another tab of this browser says it may have changed, and when this tab is
- * shown, or gains focus, after it was hidden: the cookie is the browser's, not the tab's, and whoever pressed and read
- * here may not be who it names now. Until the answer comes nothing is written (`signedInAsked`), and the server refuses
- * a request named for another member than its cookie's (`pageMemberHeader`). Kept for the page's life.
- *
+ * Refreshes {@link session} when another tab writes {@link changedKey} or when this tab becomes visible or
+ * regains focus after being hidden. While {@link confirmingAccount} is set, the listener skips refreshes
+ * because a fresh proof can temporarily clear the cookie.
+ * Tabs share the cookie, so {@link signedInAsked} blocks writes until the answer arrives.
+ * The server refuses a request whose `pageMemberHeader` names a different member from the
+ * cookie. The listener stays active for the page's lifetime.
  * @category programs
  */
 export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) => {
@@ -362,8 +363,9 @@ export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) =>
  * **Details**
  *
  * Better Auth refused a switch of organization. `reason` is the sentence the person reads: the app's for the refusal's
- * code (`authSentence`), never Better Auth's own text.
+ * code ({@link authSentence}), never Better Auth's own text.
  *
+ * @see {@link SwitchRefused.Encoded} for the refusal tag and the reason shown to the member
  * @category errors
  */
 export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>(
@@ -377,6 +379,7 @@ export declare namespace SwitchRefused {
   /**
    * The refusal tag and the reason shown when an organization switch fails.
    *
+   * @see {@link SwitchRefused} for the schema that decodes a rejected organization switch
    * @category models
    */
   export interface Encoded {
@@ -386,8 +389,9 @@ export declare namespace SwitchRefused {
 }
 
 /**
- * One switch, from the press to the session's answer, run in its own fiber: what the organization left ends first,
- * then Better Auth, then the session asked again. A refusal ends only the switch it belongs to.
+ * One switch, from the press to the session's answer, run in its own fiber.
+ * Each {@link SwitchStep} tracks progress as work for the previous organization ends, Better Auth switches
+ * organizations and the app asks for the session again. A {@link SwitchRefused} ends only its own switch.
  */
 const switchTo = Effect.fnUntraced(function* ({
   organizationId,
@@ -431,13 +435,10 @@ const switchTo = Effect.fnUntraced(function* ({
 }, withPageContext)
 
 /**
- * Switches the session to another organization the person belongs to: the server checks the membership, then the
- * session is asked again and every read follows the new member. What must end first as the member of the organization
- * left (an upload's last request) ends before the switch is sent (`beforeOwnSwitch`); from then until the session has
- * answered nothing else is written (`signedInAsked`). From the press until the session answers the picker is locked
- * (`switching`), and the switch runs to its end in its own fiber: a second pick meanwhile waits for it and changes
- * nothing. Ends when the session has answered.
- *
+ * Waits for {@link settledBeforeOwnSwitch} to finish work such as the last upload request for the old member.
+ * The server checks membership and a refusal produces {@link SwitchRefused}. On success, {@link session}
+ * refreshes so reads follow the new member. The picker stays locked via {@link switching}, and {@link signedInAsked}
+ * blocks writes after the old member finishes work. A second selection waits for the first switch's fiber to finish and changes nothing.
  * @category programs
  */
 export const switchOrganization = Atom.fn((organizationId: string, { registry }) =>

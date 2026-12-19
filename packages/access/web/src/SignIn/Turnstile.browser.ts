@@ -13,7 +13,8 @@ import * as Str from "effect/String"
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 /**
- * The token for the current form submission. Sites without a widget continue without a challenge header.
+ * The token for the current form submission. Sites without a widget continue without a challenge header. A widget
+ * with no response fails with {@link BetterAuthRefused} (`MISSING_RESPONSE`).
  *
  * @category programs
  */

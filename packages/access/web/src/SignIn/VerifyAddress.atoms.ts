@@ -1,5 +1,5 @@
 /**
- * Whether the signed-in verify dialog is open.
+ * {@link verifyAddressOpen} tracks whether the signed-in verify dialog is open.
  *
  * @packageDocumentation
  */

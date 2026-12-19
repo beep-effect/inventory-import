@@ -26,9 +26,10 @@ import type { SignInView } from "./values/SignInView.value.ts"
 type OtherSignInMethodsProps = SignInProps
 
 /**
- * Offer the methods this site serves. Every button of the group is outline and full width; the ways that need a form
- * of their own (an email code, a password reset, verifying an address, a handoff code) are quiet links, each opening
- * its view, so no two forms are open at once.
+ * Offer the methods this site serves, including {@link PasskeySignIn} and {@link SocialSignIn}. Every button of
+ * the group is outline and full width; the ways that need a form of their own (an email code, a password reset,
+ * verifying an address, a handoff code) are quiet links, each opening its own {@link SignInView}, so no two forms
+ * are open at once.
  *
  * @category constructors
  */

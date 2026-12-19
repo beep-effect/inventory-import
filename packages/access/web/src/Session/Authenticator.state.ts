@@ -1,5 +1,7 @@
 /**
  * Authenticator enrollment, from account proof through verification and saving recovery codes.
+ * Enrollment starts at {@link initial}. Each call to {@link update} applies a {@link Message} to the
+ * current {@link State} and emits an {@link Intent} if a request is needed.
  *
  * @packageDocumentation
  */
@@ -155,7 +157,7 @@ export declare namespace Intent {
 }
 
 /**
- * The closed enrollment starts with no secret material.
+ * Enrollment starts in the `Ready` case of {@link State} with no secret material.
  *
  * @category constants
  */
@@ -176,7 +178,8 @@ const afterFailure = (state: State) =>
   })
 
 /**
- * Advance the enrollment and emit the request for its next step, if any.
+ * Apply a {@link Message} to advance the enrollment {@link State} and emit an {@link Intent} if the next step
+ * needs a request. {@link settingsUpdate} supports both `update(state, message)` and `update(message)` in a pipe.
  *
  * @category combinators
  */

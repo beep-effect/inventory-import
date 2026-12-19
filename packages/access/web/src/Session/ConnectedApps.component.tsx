@@ -19,7 +19,8 @@ import { sessionView } from "./Session.atoms.ts"
 
 const copy = ConnectedAppsCopy.cases
 
-/** Show the account's consents and revoke an individual grant, inline in Settings. @category constructors */
+/** Show the consents from {@link connectedApps} in {@link AccountSessionsList} and allow individual grants to be
+ * revoked, inline in Settings. @category constructors */
 export function ConnectedApps() {
   const panel = useAtomValue(connectedApps)
   const { organizations } = useAtomValue(sessionView)

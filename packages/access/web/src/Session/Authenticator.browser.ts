@@ -1,5 +1,5 @@
 /**
- * The authenticator settings' calls to the browser auth driver.
+ * Authenticator settings use {@link accountSettings} to read enrollment status and manage authenticators.
  *
  * @packageDocumentation
  */
@@ -19,14 +19,18 @@ const protectedRequest = <A, E, R>(request: Effect.Effect<A, E, R>) =>
   request.pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
 /**
- * Read whether this account has enrolled and which proof it can present.
+ * Read the authenticator status from {@link accountSettings} to see whether this account has enrolled and
+ * which proof it can present.
  *
  * @category programs
  */
 export const readAuthenticator = accountSettings.authenticatorStatus
 
 /**
- * Fulfill one enrollment intent and map the outcome to the machine.
+ * Carry out one {@link AuthenticatorState.Intent} and return the outcome as an
+ * {@link AuthenticatorState.Message}. {@link withFreshAccount} binds each request through
+ * {@link accountSettings} to this account. Sending or redeeming an enrollment code requires the browser
+ * challenge from {@link takeChallenge}. A refusal produces a `Failed` message.
  *
  * @category programs
  */
@@ -58,7 +62,9 @@ export const runEnrollment = ({
 }
 
 /**
- * Replace the codes, using the in-place fresh sign-in and bound retry when required by the server.
+ * Replace the codes requested by {@link RecoveryCodesState.Intent} and report the outcome as a
+ * {@link RecoveryCodesState.Message}. If the server requires fresh sign-in, {@link withFreshSignIn} prompts in
+ * place and {@link withFreshAccount} binds the retry to this account.
  *
  * @category programs
  */

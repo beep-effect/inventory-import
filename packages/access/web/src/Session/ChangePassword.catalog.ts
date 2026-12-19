@@ -68,7 +68,7 @@ export declare namespace ChangePasswordCopy {
   export type Encoded = ChangePasswordCopy
 }
 
-/** Words for the inline form and its result.
+/** Words for the inline form and its result, keyed by {@link ChangePasswordCopy}.
  * @category constants
  */
 export const changePasswordBook = {

@@ -1,6 +1,6 @@
 /**
- * The audit trail's list as a table of constants: its columns, each cell drawn by a component of
- * `AuditEventsTable.component.tsx`, and its caption.
+ * The audit trail's list as a table of constants: its columns ({@link auditEventColumns}), each cell drawn by a
+ * component of `AuditEventsTable.component.tsx`, and its caption ({@link auditEventsCaption}).
  *
  * @packageDocumentation
  */
@@ -16,7 +16,8 @@ import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { AuditEventsTableDetailCell, AuditEventsTableWhenCell } from "./AuditEventsTable.component.tsx"
 
 /**
- * The columns of the audit trail's list: what was done, who did it, the sentence, and when.
+ * The {@link ListColumn} definitions for each row of {@link AuditTrail}: what was done, who did it, the
+ * sentence, and when.
  *
  * @category constants
  */

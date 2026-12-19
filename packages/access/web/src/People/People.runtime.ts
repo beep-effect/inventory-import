@@ -1,5 +1,10 @@
 /** Access model calls and receipt-aware recovery for the People page.
  *
+ * **Details**
+ *
+ * {@link AccessMemberApi} serves the roster read in {@link modelPeople} and the writes in {@link modelRole} and
+ * {@link modelRemove}. After a write, {@link readThrough} reads the roster with the receipt's commits.
+ *
  * @packageDocumentation
  */
 
@@ -27,7 +32,7 @@ const model = makeModelAtoms(AccessMemberApi.Client, {
   liveClient: () => AccessMemberApi.Client.pipe(Layer.effect(AccessMemberApi.Client))
 })
 
-/** The roster read for a founded organization.
+/** The roster read through {@link AccessMemberApi} for a founded organization.
  *
  * @category constants
  */
@@ -39,7 +44,7 @@ export const modelPeople = model.queried((client, _get, atLeast) => client.Peopl
 // A direct write waits for its own receipt below. Refreshing here would expose an intermediate roster and Activity.
 const writeOptions = { shows: O.none(), reactivityKeys: O.none() }
 
-/** Send a role change with a command id stable across retries.
+/** Send a role change ({@link ChangeRole.Command}) with a command id stable across retries.
  *
  * @category constructors
  */
@@ -48,7 +53,7 @@ export const modelRole = () =>
     outlivesThePage(client.ChangeRole(input, { commandId, consistency: "eventual" }))
   )
 
-/** Send a removal with a command id stable across retries.
+/** Send a removal ({@link RemoveMember.Command}) with a command id stable across retries.
  *
  * @category constructors
  */
@@ -57,14 +62,15 @@ export const modelRemove = () =>
     outlivesThePage(client.RemoveMember(input, { commandId, consistency: "eventual" }))
   )
 
-/** A retry of the roster read, using every commit from the original write.
+/** A retry of the roster read in {@link modelPeople}, using every commit from the original write.
  *
  * @category programs
  */
 export const readThrough = (commits: ReadonlyArray<Command.Commit>) =>
   AccessMemberApi.Client.pipe(Effect.flatMap((client) => readAsPageMember(client.People({}, { atLeast: commits }))))
 
-/** Wait for an individual command atom, so concurrent presses each get their own receipt.
+/** Wait for a fresh command atom from {@link modelRole} or {@link modelRemove}, so concurrent presses each get
+ * their own receipt.
  *
  * @category programs
  */
@@ -80,7 +86,7 @@ export const sendModelPress = <I, A, E>(press: {
     )
   )
 
-/** Space out repeated attempts to read a committed change.
+/** Space out repeated attempts by {@link readThrough} to read a committed change.
  *
  * @category constants
  */

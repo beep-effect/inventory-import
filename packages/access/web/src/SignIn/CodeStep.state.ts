@@ -1,8 +1,9 @@
 /**
- * Where one emailed-code step stands: asking for the address, sending the code, waiting for it to be typed, checking
- * it, and done. One machine serves signing in by code, resetting a password, checking an address and both halves of
- * changing one. The one thing a reader must not break: the typed address is never lost, whatever goes wrong; going
- * back, a refused code and a refused send all keep it, so the person never types it twice.
+ * Each emailed-code step has a {@link State}. It asks for an address ({@link State.Asking}), sends the code
+ * ({@link State.Sending}), waits for input ({@link State.Entering}), checks the code ({@link State.Checking})
+ * and finishes on success ({@link State.Done}). Sign-in, password resets, address verification and both halves
+ * of an address change share this flow. {@link update} keeps the typed address when the person goes back or
+ * the server refuses a send or a code, so the person can retry without typing the address again.
  *
  * **Details**
  *
@@ -55,19 +56,20 @@ export const State = S.TaggedUnion({
 export type State = typeof State.Type
 export declare namespace State {
   /**
-   * The address is being typed.
+   * The step starts here with {@link initial}. {@link update} keeps the address when {@link Message.Back}
+   * or a first-send {@link Message.SendRefused} returns the person to the address box.
    *
    * @category models
    */
   export type Asking = Extract<State, { readonly _tag: "Asking" }>
   /**
-   * The asking case keeps the address typed before, the last problem and the wait.
+   * The asking case keeps the address typed before, the last {@link CodeStepProblem} and the wait.
    *
    * @category models
    */
   export namespace Asking {
     /**
-     * The encoded asking case: a missing address or problem is null.
+     * In the encoded form of {@link State.Asking}, a missing address or problem is null.
      *
      * @category models
      */
@@ -79,19 +81,21 @@ export declare namespace State {
     }
   }
   /**
-   * The code is on its way.
+   * The code is on its way. When the wait is over, {@link update} handles {@link Message.Send} by entering
+   * this state and issuing {@link Intent.SendCode}. It leaves this state on {@link Message.Sent}
+   * or {@link Message.SendRefused}.
    *
    * @category models
    */
   export type Sending = Extract<State, { readonly _tag: "Sending" }>
   /**
-   * The sending case names the address and whether the send came from the code box.
+   * The sending case names the address and whether the send came from the code box ({@link State.Entering}).
    *
    * @category models
    */
   export namespace Sending {
     /**
-     * The encoded sending case.
+     * In the encoded form of {@link State.Sending}, `again` is true when the person requested a resend from the code box.
      *
      * @category models
      */
@@ -103,19 +107,22 @@ export declare namespace State {
     }
   }
   /**
-   * The person types the code.
+   * The person types the code. {@link update} first enters this state on {@link Message.Sent}.
+   * It returns here after {@link Message.Refused} or when {@link Message.SendRefused} reports a failed resend.
+   * {@link Message.Submit} moves to {@link State.Checking}.
    *
    * @category models
    */
   export type Entering = Extract<State, { readonly _tag: "Entering" }>
   /**
-   * The entering case names the address said back and the last problem.
+   * The entering case names the address said back and the last {@link CodeStepProblem}.
    *
    * @category models
    */
   export namespace Entering {
     /**
-     * The encoded entering case: no problem is null.
+     * In the encoded form of {@link State.Entering}, `problem` holds a {@link CodeStepProblem.Encoded} tag
+     * or `null` when there is no problem.
      *
      * @category models
      */
@@ -128,7 +135,8 @@ export declare namespace State {
     }
   }
   /**
-   * The typed code is being checked.
+   * On {@link Message.Submit}, {@link update} requests {@link Intent.CheckCode}. The step waits here for
+   * {@link Message.Accepted} or {@link Message.Refused}.
    *
    * @category models
    */
@@ -140,7 +148,7 @@ export declare namespace State {
    */
   export namespace Checking {
     /**
-     * The encoded checking case.
+     * The encoded form of {@link State.Checking} retains the address and the remaining wait.
      *
      * @category models
      */
@@ -151,7 +159,8 @@ export declare namespace State {
     }
   }
   /**
-   * The code was right and its action done.
+   * {@link update} finishes the step on {@link Message.Accepted}. {@link Message.Back} returns to
+   * {@link State.Asking} with the address intact.
    *
    * @category models
    */
@@ -163,7 +172,7 @@ export declare namespace State {
    */
   export namespace Done {
     /**
-     * The encoded done case.
+     * The encoded form of {@link State.Done} keeps the address but drops the wait.
      *
      * @category models
      */
@@ -213,7 +222,8 @@ export const Message = S.TaggedUnion({
 export type Message = typeof Message.Type
 export declare namespace Message {
   /**
-   * Send a code to an address.
+   * Send a code to an address. Only when the wait is zero does {@link update} move from {@link State.Asking}
+   * or {@link State.Entering} to {@link State.Sending} and request {@link Intent.SendCode}.
    *
    * @category models
    */
@@ -225,7 +235,7 @@ export declare namespace Message {
    */
   export namespace Send {
     /**
-     * The encoded send message.
+     * The encoded form of {@link Message.Send} carries the address to send the code to.
      *
      * @category models
      */
@@ -235,7 +245,7 @@ export declare namespace Message {
     }
   }
   /**
-   * The server took the send.
+   * The server accepted the send. {@link update} moves from {@link State.Sending} to {@link State.Entering}.
    *
    * @category models
    */
@@ -247,7 +257,7 @@ export declare namespace Message {
    */
   export namespace Sent {
     /**
-     * The encoded sent message.
+     * The encoded form of {@link Message.Sent} contains only the `Sent` tag.
      *
      * @category models
      */
@@ -256,19 +266,21 @@ export declare namespace Message {
     }
   }
   /**
-   * The server refused the send.
+   * The server refused the send. {@link update} keeps the address and returns from {@link State.Sending}
+   * to {@link State.Entering} for a resend or {@link State.Asking} for the first send.
+   * If the server specifies a positive wait, the step also requests {@link Intent.CountDown}.
    *
    * @category models
    */
   export type SendRefused = Extract<Message, { readonly _tag: "SendRefused" }>
   /**
-   * The refused send carries its sentence and the wait.
+   * The refused send carries its {@link CodeStepProblem} and the wait.
    *
    * @category models
    */
   export namespace SendRefused {
     /**
-     * The encoded refused send.
+     * The encoded form of {@link Message.SendRefused} identifies the refusal with a {@link CodeStepProblem.Encoded} tag.
      *
      * @category models
      */
@@ -279,7 +291,8 @@ export declare namespace Message {
     }
   }
   /**
-   * The person entered the code.
+   * The person entered the code. {@link update} moves from {@link State.Entering} to {@link State.Checking}
+   * and requests {@link Intent.CheckCode}.
    *
    * @category models
    */
@@ -291,7 +304,7 @@ export declare namespace Message {
    */
   export namespace Submit {
     /**
-     * The encoded submit message: no second box is null.
+     * The encoded {@link Message.Submit}. A missing second box is encoded as `null`.
      *
      * @category models
      */
@@ -302,19 +315,20 @@ export declare namespace Message {
     }
   }
   /**
-   * The server refused the code.
+   * The server refused the code. {@link update} returns from {@link State.Checking} to
+   * {@link State.Entering} and keeps the address.
    *
    * @category models
    */
   export type Refused = Extract<Message, { readonly _tag: "Refused" }>
   /**
-   * The refused code carries its sentence and the wait.
+   * The refused code carries its {@link CodeStepProblem} and the wait.
    *
    * @category models
    */
   export namespace Refused {
     /**
-     * The encoded refused code.
+     * The encoded form of {@link Message.Refused} identifies the refusal with a {@link CodeStepProblem.Encoded} tag.
      *
      * @category models
      */
@@ -325,7 +339,7 @@ export declare namespace Message {
     }
   }
   /**
-   * The code was right.
+   * The code was right. {@link update} moves from {@link State.Checking} to {@link State.Done}.
    *
    * @category models
    */
@@ -337,7 +351,7 @@ export declare namespace Message {
    */
   export namespace Accepted {
     /**
-     * The encoded accepted message.
+     * The encoded form of {@link Message.Accepted} contains only the `Accepted` tag.
      *
      * @category models
      */
@@ -346,7 +360,9 @@ export declare namespace Message {
     }
   }
   /**
-   * A second passed.
+   * Each tick of the {@link Intent.CountDown} timer marks one second of the wait.
+   * {@link update} subtracts one second unless the wait is zero or the step is done.
+   * {@link waitOf} returns the remaining seconds.
    *
    * @category models
    */
@@ -358,7 +374,7 @@ export declare namespace Message {
    */
   export namespace Tick {
     /**
-     * The encoded tick.
+     * The encoded form of {@link Message.Tick} contains only the `Tick` tag.
      *
      * @category models
      */
@@ -367,7 +383,8 @@ export declare namespace Message {
     }
   }
   /**
-   * Back to the address box.
+   * {@link update} returns from {@link State.Entering} or {@link State.Done} to {@link State.Asking}
+   * and keeps the address in the box.
    *
    * @category models
    */
@@ -379,7 +396,7 @@ export declare namespace Message {
    */
   export namespace Back {
     /**
-     * The encoded back message.
+     * The encoded form of {@link Message.Back} contains only the `Back` tag.
      *
      * @category models
      */
@@ -421,7 +438,7 @@ export const Intent = S.TaggedUnion({
 export type Intent = typeof Intent.Type
 export declare namespace Intent {
   /**
-   * Send a code.
+   * Send a code. The result is {@link Message.Sent} or {@link Message.SendRefused}.
    *
    * @category models
    */
@@ -433,7 +450,7 @@ export declare namespace Intent {
    */
   export namespace SendCode {
     /**
-     * The encoded send.
+     * The encoded form of {@link Intent.SendCode} carries the address to send the code to.
      *
      * @category models
      */
@@ -443,19 +460,19 @@ export declare namespace Intent {
     }
   }
   /**
-   * Check a code.
+   * Check a code. The result is {@link Message.Accepted} or {@link Message.Refused}.
    *
    * @category models
    */
   export type CheckCode = Extract<Intent, { readonly _tag: "CheckCode" }>
   /**
-   * The check names the address, the code and the second box.
+   * The check names the address held by the step and the code and second box from {@link Message.Submit}.
    *
    * @category models
    */
   export namespace CheckCode {
     /**
-     * The encoded check: no second box is null.
+     * The encoded {@link Intent.CheckCode} uses `null` for a missing second box, just like {@link Message.Submit.Encoded}.
      *
      * @category models
      */
@@ -467,7 +484,7 @@ export declare namespace Intent {
     }
   }
   /**
-   * Count the wait down.
+   * Count down the wait by sending a {@link Message.Tick} each second.
    *
    * @category models
    */
@@ -479,7 +496,7 @@ export declare namespace Intent {
    */
   export namespace CountDown {
     /**
-     * The encoded count-down.
+     * The encoded form of {@link Intent.CountDown} contains only the `CountDown` tag.
      *
      * @category models
      */
@@ -497,7 +514,7 @@ export declare namespace Intent {
 }
 
 /**
- * A code step starts at an empty address box, free to send.
+ * A code step starts in {@link State.Asking} with an empty address box, free to send.
  *
  * @category constants
  */
@@ -514,7 +531,7 @@ const counting = ({ state, wait }: { readonly state: State; readonly wait: numbe
 })
 
 /**
- * Seconds before another code may be sent: 0 once the step is done.
+ * Seconds before another code may be sent. Returns 0 in {@link State.Done}.
  *
  * @category getters
  */
@@ -525,8 +542,9 @@ const tick = (state: State): State =>
   State.guards.Done(state) || state.wait === 0 ? state : { ...state, wait: state.wait - 1 }
 
 /**
- * The next state of a code step and the work it asks for. A message the state has no use for leaves it as it is:
- * a send while the wait runs, a code while one is being checked, a late answer after Back.
+ * The next state of a code step and the work it asks for as {@link Intent} values. A message the state has no use
+ * for leaves it as it is: a send while the wait runs, a code while one is being checked, a late answer after
+ * {@link Message.Back}.
  *
  * @category combinators
  */

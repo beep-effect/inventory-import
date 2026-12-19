@@ -1,6 +1,5 @@
 /**
- * The page for an account that is signed in but in no organization yet (one whose organization was not created): it
- * creates one, and the account becomes its admin.
+ * {@link CreateOrganization} lets a signed-in person without an organization create one and become its admin.
  *
  * @packageDocumentation
  */
@@ -23,13 +22,15 @@ import { createOrganization, organizationName } from "./SignIn.atoms.ts"
 import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 
 /**
- * What the page takes: what to do once the organization is created, and how to sign out instead.
+ * What {@link CreateOrganization} takes: what to do once the organization is created, and how to sign out instead.
  *
  * @category models
  */
 export type CreateOrganizationProps = { readonly onCreated: () => void; readonly onSignOut: () => void }
 
-/** Signed in, but in no organization yet (an account whose organization was not created): create one.
+/** Signed in, but in no organization yet (an account whose organization was not created): create one through
+ * {@link createOrganization} and show failures with {@link refusalOf}. Offer the {@link reloadAction} button
+ * instead of submitting when {@link reloadOffered} detects that part of the page code failed to load.
  *
  * @category constructors
  */

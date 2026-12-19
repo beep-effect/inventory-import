@@ -12,7 +12,8 @@ import type { Email } from "@beep/schema/Email"
 
 import { withDisplayedAccount } from "./BrowserAccounts.atoms.ts"
 
-/** Read linked providers only while the account's supported settings section is open.
+/** Read linked providers from {@link accountSettings} only while the supported settings section is open.
+ * {@link withDisplayedAccount} binds the read to the displayed account.
  * @category constants
  */
 export const linkedLoginsOf = perKey((account: Email) =>

@@ -1,6 +1,6 @@
 /**
  * The session's browser half: the flags kept in storage (whether this browser was signed in, whether the person signed
- * out in this tab, where a session ended), the word said to the other tabs, leaving the page, and Better Auth's sign-in
+ * out in this tab, where a session ended), the {@link changedKey} signal to other tabs, leaving the page, and Better Auth's sign-in
  * and sign-out. The rule this file protects: every stored key and every stored text keeps its bytes, since a browser
  * keeps them from one deploy to the next.
  *
@@ -59,13 +59,14 @@ const StoredFlag = S.Option(S.String).pipe(
 /**
  * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
  * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
+ * {@link rememberSignedIn} records the last answer.
  *
  * @category predicates
  */
 export const wasSignedIn = (): boolean =>
   sharedStorage.read(signedInKey).pipe(StoredFlag.decodeOption, O.contains(true))
 
-/** Keeps a flag under its key in one storage: written while it encodes, removed when it does not. */
+/** Writes the flag when {@link StoredFlag} encodes a value and removes its key otherwise. */
 const rememberedFlag =
   ({ storage, key }: { readonly storage: BrowserStorage; readonly key: string }) =>
   (flag: boolean) =>
@@ -78,17 +79,18 @@ const rememberedFlag =
     )
 
 /**
- * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
- * then drawn until the answer comes. Outside this file, for `Session.runtime.ts` only: the app reads who is signed in
- * through the atoms.
+ * Keeps whether someone is signed in so {@link wasSignedIn} can read it on the next page load. Private windows
+ * can refuse storage: the placeholder is then drawn until the answer comes. Outside this file, for
+ * `Session.runtime.ts` only: the app reads who is signed in through the atoms.
  *
  * @category programs
  */
 export const rememberSignedIn = rememberedFlag({ storage: sharedStorage, key: signedInKey })
 
 /**
- * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
- * (the app's sign-in gate); after a sign-out it does not, so the sign-in page can be seen and another account chosen there.
+ * Whether the person signed out in this tab. In development the app's sign-in gate calls
+ * {@link signInWithPassword} for the first test account automatically. After a sign-out it skips that call so
+ * the person can choose another account on the sign-in page.
  *
  * @category predicates
  */
@@ -99,8 +101,8 @@ export const signedOutHere = (): boolean =>
 const rememberSignedOut = rememberedFlag({ storage: tabStorage, key: signedOutKey })
 
 /**
- * Tells the other tabs of this browser that who is signed in may have changed. Outside this file, for
- * `Session.atoms.ts` only.
+ * Writes a fresh value under {@link changedKey} to tell the other tabs of this browser that who is signed in
+ * may have changed. Outside this file, for `Session.atoms.ts` only.
  *
  * @category programs
  */
@@ -144,8 +146,9 @@ const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/)).pipe(
 )
 
 /**
- * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
- * they were, for them alone. Two lines: the member, and the address. Outside this file, for `Session.atoms.ts` only.
+ * Records a session ending in this tab so {@link sessionEnded} can tell the sign-in page to say so and
+ * {@link takeEnded} can return the address to that member alone. Two lines: the member, and the address.
+ * Outside this file, for `Session.atoms.ts` only.
  *
  * @category programs
  */
@@ -159,15 +162,16 @@ export const rememberEnded = (who: O.Option<Member>) => {
   )
 }
 
-/** Whether this tab's last page was left because its member's session had ended.
+/** Whether this tab still holds the session ending recorded by {@link rememberEnded} and cleared by
+ * {@link takeEnded}.
  *
  * @category predicates
  */
 export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
 
 /**
- * Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first
- * screen. Outside this file, for `Session.runtime.ts` only.
+ * Takes the address {@link rememberEnded} kept for `who` in this tab, once only. Anybody else gets none and
+ * lands on the first screen. Outside this file, for `Session.runtime.ts` only.
  *
  * @category programs
  */
@@ -197,9 +201,10 @@ const leaveFor = (path: string): void => {
 }
 
 /**
- * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory, and a
- * browser that brings the page back as it was (its back button) loads it again instead. Outside this file, for
- * `Session.atoms.ts` only: the app leaves the page through `signOut`, `signInAs` or the atoms.
+ * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory,
+ * and a browser that brings the page back as it was (its back button) loads it again instead. Outside this
+ * file, for `Session.atoms.ts` only: the app leaves the page through {@link signOut}, {@link signInAs} or the
+ * atoms.
  *
  * @category programs
  */
@@ -212,7 +217,10 @@ const leaveForChallenge = () => {
   leaveFor(signInPaths.SecondFactor)
 }
 
-/** The page as nobody's: forgotten as signed in, signed out in this tab, said to the other tabs, and left. */
+/**
+ * Clear the sign-in flag with {@link rememberSignedIn}, mark this tab signed out, notify other tabs
+ * with {@link sayChanged} and leave through {@link leavePage}.
+ */
 const leaveSignedOut = (): void => {
   sharedStorage.remove("reader-language")
   rememberSignedIn(false)
@@ -221,19 +229,19 @@ const leaveSignedOut = (): void => {
   leavePage()
 }
 
-/** A refusal of Better Auth's, of the step asked from the person's menu, in the app's sentence for its code. */
+/** For a menu action, turn a {@link BetterAuthRefused} into a {@link SessionRefused} using {@link authSentence}. */
 const refusedAs =
   (step: AuthStep) =>
   (refused: BetterAuthRefused): SessionRefused =>
     SessionRefused.make({ reason: authSentence({ refused, step }) })
 
 /**
- * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a full
- * reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not stop it: the
- * sign-in that follows replaces the session either way. When the sign-out went through and the sign-in is refused,
- * the page returns to sign-in and the other tabs refresh their sessions. If both requests fail, the original account
- * remains signed in and the caller displays the app's wording for the refusal. A client that did not load changes
- * no session.
+ * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a
+ * full reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not
+ * stop it: the sign-in that follows replaces the session either way. When the sign-out went through and the
+ * sign-in is refused, the page returns to sign-in and the other tabs refresh their sessions. If both requests
+ * fail, the original account remains signed in and the caller displays the reason from {@link SessionRefused}.
+ * If the client fails to load, {@link ChunkNotLoaded} leaves the session unchanged.
  *
  * **Details**
  *
@@ -281,8 +289,8 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
 })
 
 /**
- * Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. A refusal is said in
- * the app's sentence for its code.
+ * Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. On refusal,
+ * {@link SessionRefused} carries the message {@link authSentence} selects for the code.
  *
  * @category programs
  */
@@ -298,7 +306,8 @@ export const signOutAfter = (
   )
 
 /**
- * Signs out when the caller has no app progress to clear.
+ * Signs out when the caller has no app progress to clear. Use {@link signOutAfter} to clear progress before
+ * reloading.
  *
  * @category programs
  */
@@ -307,6 +316,9 @@ export const signOut = signOutAfter(Effect.void)
 /**
  * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page
  * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
+ * The page skips automatic sign-in when {@link signedOutHere} returns true.
+ * Sign-in propagates {@link BetterAuthRefused} directly. A client load failure raises
+ * {@link ChunkNotLoaded}.
  *
  * @category programs
  */

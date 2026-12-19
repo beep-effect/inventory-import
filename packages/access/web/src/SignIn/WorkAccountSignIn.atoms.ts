@@ -18,8 +18,8 @@ import { withPageContext } from "../Access/PageContext.runtime.ts"
 export const workAddress = Atom.make(Redacted.make("")).pipe(Atom.keepAlive)
 
 /**
- * Send the person to their organization's sign-in for the work email typed. The server finds the provider by the
- * email's domain and opens only an existing membership.
+ * Send the person to their organization's sign-in through {@link signInSso} for the work email typed. The server
+ * finds the provider by the email's domain and opens only an existing membership.
  *
  * @category programs
  */

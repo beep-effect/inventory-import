@@ -1,5 +1,6 @@
 /**
- * Confirm the account before claiming a device code. A failed lookup leaves the form available.
+ * Confirm the account before claiming a device code. A failed lookup leaves the {@link DeviceCode} form available
+ * in {@link GrantFrame}.
  * @packageDocumentation
  */
 
@@ -18,7 +19,7 @@ import { GrantFrame } from "../Consent/GrantFrame.component.tsx"
 import { deviceGrant, deviceReview, deviceTitle, submitDevice } from "./Device.atoms.ts"
 import { DeviceCode } from "./DeviceCode.component.tsx"
 
-/** Check a code, then approve or deny the device.
+/** Check a code with {@link DeviceCode}, then approve or deny the device with {@link GrantDecision}.
  * @category constructors
  */
 export function Device() {
