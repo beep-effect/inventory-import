@@ -59,7 +59,7 @@ type SessionSetup = {
    * so it is on its way before the session answer is decoded. Safe to call more than once.
    */
   readonly onSignedIn: () => void
-  /** Starts workspace state only after the page has a member. */
+  /** {@link settled} starts workspace state through this callback only for a `Ready` session. */
   readonly onSettledMember?: () => void
 }
 
@@ -104,8 +104,8 @@ export declare namespace SessionUnreadable {
 }
 
 /**
- * A session read can fail on the network, return a {@link SessionUnreadable} response or fail to load
- * the decoder with {@link ChunkNotLoaded}.
+ * A session read can fail with an HTTP client error (`HttpClientError.HttpClientError`), an unreadable
+ * response ({@link SessionUnreadable}) or a decoder that failed to load ({@link ChunkNotLoaded}).
  * @category models
  */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded

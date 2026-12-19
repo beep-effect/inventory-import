@@ -1,5 +1,6 @@
 /**
- * Bind a choice to the request the person reviewed and lock the session controls until it settles.
+ * {@link makeGrant} binds a choice to the request the person reviewed. {@link grantLocked} blocks the choice
+ * while the session is changing, unconfirmed or stale.
  * @packageDocumentation
  */
 

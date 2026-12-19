@@ -155,7 +155,7 @@ export declare namespace Intent {
 }
 
 /**
- * The closed enrollment starts with no secret material.
+ * Enrollment starts in the `Ready` case of {@link State} with no secret material.
  *
  * @category constants
  */

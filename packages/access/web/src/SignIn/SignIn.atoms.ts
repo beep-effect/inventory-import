@@ -83,7 +83,9 @@ export const organizationName = Atom.make("")
  * **Details**
  *
  * {@link OrganizationNameField} checks the name before the request. A blank name produces
- * {@link OrganizationNameRefused}. {@link refusedOf} turns Better Auth's refusal into {@link SignInRefused}.
+ * {@link OrganizationNameRefused} with the message {@link organizationMissing}.
+ * {@link organizationSlug} builds the slug from the trimmed name.
+ * {@link refusedOf} turns Better Auth's refusal into {@link SignInRefused}.
  */
 const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function* (sent: {
   readonly name: string

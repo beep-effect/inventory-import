@@ -35,7 +35,7 @@ export declare namespace SocialProvider {
 }
 
 /**
- * The button label for each {@link SocialProvider}.
+ * The button label for each {@link SocialProvider}, written as a {@link Book} of English and translated words.
  *
  * @category constants
  */
@@ -92,7 +92,8 @@ export declare namespace SocialSignInProblem {
 }
 
 /**
- * The card's red line for each {@link SocialSignInProblem} a failed provider return can produce.
+ * The card's red line for each {@link SocialSignInProblem} a failed provider return can produce,
+ * written as a {@link Book} of English and translated words.
  *
  * @category constants
  */

@@ -15,7 +15,8 @@ import { perKey } from "@beep/browser/PerKey"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import * as DomainProofState from "./DomainProof.state.ts"
 
-/** Refresh the shell's membership through {@link refreshSession} after rename and the connections after registration.
+/** Rename the organization and list or register connections through {@link organizationClient}.
+ * Refresh the shell's membership through {@link refreshSession} after rename and the connections after registration.
  * @category constants
  */
 export const settingsOf = perKey((organizationId: string) => {

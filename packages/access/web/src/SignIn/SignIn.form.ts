@@ -90,7 +90,8 @@ export const organizationMissing = signInBook.en.OrganizationMissing
 const sanitized = flow(Str.replace(/[\r\n]/g, ""), Str.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, ""))
 
 /**
- * Preserve the empty and malformed field messages while decoding the normalized account email.
+ * Preserve the empty ({@link emailMissing}) and malformed ({@link emailRefused}) field messages while decoding
+ * the normalized account email.
  */
 const emailPresent = S.isNonEmpty({ message: emailMissing }).abort()
 const emailAllowed = S.makeFilter((text: string) => O.isSome(S.decodeOption(Email)(text)), { message: emailRefused })
@@ -348,7 +349,7 @@ export declare namespace SignUpFieldRefused {
   }
 }
 
-/** Builds a {@link SignInRefused} with the message {@link authSentence} selects for the requested step.
+/** Builds a {@link SignInRefused} with the message {@link authSentence} selects for the requested {@link AuthStep}.
  * @category converting
  */
 export const refusedOf =
@@ -543,7 +544,8 @@ export const makeSignInForms = (options: {
 }
 
 /**
- * The forms built by {@link makeSignInForms} with the page's Better Auth client. Success refreshes the session.
+ * The forms built by {@link makeSignInForms} with the page's Better Auth client.
+ * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constants
  */
 export const { signInForm, signUpForm } = makeSignInForms({
@@ -554,7 +556,8 @@ export const { signInForm, signUpForm } = makeSignInForms({
 })
 
 /**
- * Calls {@link makeSignInForms} with the reader's messages and the active session refresh.
+ * Calls {@link makeSignInForms} with the reader's messages.
+ * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constructors
  */
 export const signInFormsFor = (words: WordsShape) =>

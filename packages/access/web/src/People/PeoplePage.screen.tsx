@@ -52,7 +52,8 @@ interface PeoplePageProps {
 }
 
 /** Who is in the organization and with what role. An admin adds people through {@link AddPersonDialog} and
- * changes roles or removes members in {@link PeopleList}.
+ * changes roles or removes members in {@link PeopleList}. Admins can use {@link PeopleViews} to switch to
+ * {@link GroupsTeams} or {@link GroupsRoles}. For everyone else, {@link PeopleView} stays on people.
  *
  * @category constructors
  */

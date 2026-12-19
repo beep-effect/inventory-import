@@ -139,11 +139,11 @@ type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 /** Builds {@link Problems} for individual fields without a form-wide error. */
 const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
-/** A sign-in form's boxes, each good unless given. */
+/** Builds valid {@link SignInForm} input, then applies the test’s field overrides. */
 const signInTyped = (values: Partial<SignInForm.Encoded>): SignInForm.Encoded =>
   signInForm.blank({ email: "dana@example-works.test", password: "local-test-password", ...values })
 
-/** A sign-up form's boxes, each good unless given. */
+/** Builds valid {@link SignUpForm} input, then applies the test’s field overrides. */
 const signUpTyped = (values: Partial<SignUpForm.Encoded>): SignUpForm.Encoded =>
   signUpForm.blank({
     name: "Rosa Lindqvist",
@@ -512,7 +512,7 @@ const page = Effect.fn("SignInTest.page")(function* (
   return { forms, registry, signIn, signUp, asked, signedIn, secondFactor, focused }
 })
 
-/** Presses Sign in on what was typed, and waits for Better Auth's answer. */
+/** Uses {@link submitForm} to press Sign in on what was typed and waits for Better Auth's answer. */
 const signedInWith = Effect.fn("signedInWith")(function* ({
   opened,
   typed
@@ -534,7 +534,7 @@ const signedInWith = Effect.fn("signedInWith")(function* ({
   return opened
 })
 
-/** Presses Create account on what was typed, and waits for Better Auth's answers. */
+/** Uses {@link submitForm} to press Create account on what was typed and waits for Better Auth's answers. */
 const signedUpWith = Effect.fn("signedUpWith")(function* ({
   opened,
   typed

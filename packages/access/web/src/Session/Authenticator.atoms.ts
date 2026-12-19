@@ -21,7 +21,8 @@ import * as AuthenticatorState from "./Authenticator.state.ts"
 import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 /**
- * The current member's private recovery history, fetched anew each time account settings open.
+ * The current member's private recovery history from {@link sessionBrowser}, fetched anew each time account
+ * settings open.
  *
  * @category constants
  */
@@ -51,9 +52,9 @@ export const reviewAddress = Atom.make("")
 export const recoveryVerified = Atom.make(false)
 
 /**
- * Bind one operator confirmation and its retries to the member returned by {@link operatorReview} using
- * {@link perKey}. The operation is drawn anew each time the member is reviewed, and kept while that review is
- * open.
+ * Bind one operator confirmation and its retries to the member's {@link UserId} from {@link operatorReview}
+ * using {@link perKey}. The operation is drawn anew each time the member is reviewed, and kept while that
+ * review is open.
  *
  * @category constants
  */

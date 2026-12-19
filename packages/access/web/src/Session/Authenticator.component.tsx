@@ -183,6 +183,8 @@ function SettingsStatus({ features }: SettingsStatusProps) {
  * **Details**
  *
  * {@link RecoveryCodes} handles replacement codes and {@link RecoveryHistory} shows recovery activity.
+ * Accounts without a password can enroll only if {@link SignInFeatures} enables email codes.
+ * The email steps use {@link TurnstileChallenge} when a widget is configured.
  *
  * @category constructors
  */

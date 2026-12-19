@@ -14,7 +14,7 @@ import * as RecoveryCodesState from "./RecoveryCodes.state.ts"
  * **Details**
  *
  * {@link authenticatorFlow} holds the visit's {@link RecoveryCodesState.State} and delegates replacement
- * requests to {@link runReplacement}.
+ * requests to {@link runReplacement}. Write a {@link RecoveryCodesState.Message} to advance the flow.
  *
  * @category constants
  */

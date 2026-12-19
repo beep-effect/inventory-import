@@ -66,7 +66,7 @@ const StoredFlag = S.Option(S.String).pipe(
 export const wasSignedIn = (): boolean =>
   sharedStorage.read(signedInKey).pipe(StoredFlag.decodeOption, O.contains(true))
 
-/** Keeps a flag under its key in one storage: written while it encodes, removed when it does not. */
+/** Writes the flag when {@link StoredFlag} encodes a value and removes its key otherwise. */
 const rememberedFlag =
   ({ storage, key }: { readonly storage: BrowserStorage; readonly key: string }) =>
   (flag: boolean) =>
@@ -217,7 +217,10 @@ const leaveForChallenge = () => {
   leaveFor(signInPaths.SecondFactor)
 }
 
-/** The page as nobody's: forgotten as signed in, signed out in this tab, said to the other tabs, and left. */
+/**
+ * Clear the sign-in flag with {@link rememberSignedIn}, mark this tab signed out, notify other tabs
+ * with {@link sayChanged} and leave through {@link leavePage}.
+ */
 const leaveSignedOut = (): void => {
   sharedStorage.remove("reader-language")
   rememberSignedIn(false)
@@ -287,7 +290,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
 
 /**
  * Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. On refusal,
- * {@link SessionRefused} carries the app's sentence for the code.
+ * {@link SessionRefused} carries the message {@link authSentence} selects for the code.
  *
  * @category programs
  */
@@ -314,6 +317,8 @@ export const signOut = signOutAfter(Effect.void)
  * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page
  * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
  * The page skips automatic sign-in when {@link signedOutHere} returns true.
+ * Sign-in propagates {@link BetterAuthRefused} directly. A client load failure raises
+ * {@link ChunkNotLoaded}.
  *
  * @category programs
  */

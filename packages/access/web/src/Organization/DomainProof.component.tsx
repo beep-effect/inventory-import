@@ -1,5 +1,5 @@
 /**
- * The TXT record for the installed SSO plugin's default verification prefix.
+ * {@link DomainProof} shows the TXT record for the installed SSO plugin's default verification prefix.
  *
  * @packageDocumentation
  */

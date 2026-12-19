@@ -535,7 +535,8 @@ function useCredentialForms({
 
 /**
  * Show the credential form selected by {@link shownForm}. On sign-in, {@link OtherSignInMethods}
- * offers the site's alternatives and {@link SignInViewPanel} replaces the password form when one is selected.
+ * offers the site's alternatives and {@link SignInViewPanel} replaces the password form when
+ * {@link signInView} selects one.
  *
  * @category constructors
  */

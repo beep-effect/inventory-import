@@ -1,6 +1,7 @@
 /**
- * Better Auth's client that could not be fetched (a deploy replaced its chunk) reaches the access screens as
- * the app's {@link ChunkNotLoaded}: said as a newer version, with Reload in the place of trying again.
+ * When a deploy replaces the Better Auth client chunk, {@link auth} translates {@link BetterAuthClientNotLoaded}
+ * into the app's {@link ChunkNotLoaded}. The access screens announce a newer version and offer Reload
+ * in place of trying again.
  *
  * @packageDocumentation
  */

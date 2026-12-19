@@ -322,8 +322,10 @@ export const confirmingAccount = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
  * Refreshes {@link session} when another tab writes {@link changedKey} or when this tab becomes visible or
- * regains focus after being hidden. Tabs share the cookie, so {@link signedInAsked} blocks writes until the
- * answer arrives. The server refuses a request whose `pageMemberHeader` names a different member from the
+ * regains focus after being hidden. While {@link confirmingAccount} is set, the listener skips refreshes
+ * because a fresh proof can temporarily clear the cookie.
+ * Tabs share the cookie, so {@link signedInAsked} blocks writes until the answer arrives.
+ * The server refuses a request whose `pageMemberHeader` names a different member from the
  * cookie. The listener stays active for the page's lifetime.
  * @category programs
  */

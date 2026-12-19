@@ -85,7 +85,8 @@ export const roleCellOf = perKey((memberId: string) =>
 /**
  * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list
  * as shown ({@link isOnlyAdmin}, which holds their Remove button), and how to call {@link remove} after
- * confirmation.
+ * confirmation. There is no cell until {@link peopleWritePath} is known. The Model case of
+ * {@link PeopleWritePath} also requires a linked account.
  *
  * @category getters
  */

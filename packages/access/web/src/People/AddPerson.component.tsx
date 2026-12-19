@@ -60,7 +60,8 @@ const pressAddPerson = reportFormPress("Add a person's form stopped before it wa
 /**
  * The fields from {@link readerAddPersonForm} inside {@link AddPersonDialog}. The button says it is adding
  * while it waits, a box shows its problem on Save, and an email nobody signed up with comes back as data, said
- * on the email box so it can be corrected in place.
+ * on the email box so it can be corrected in place. {@link drawnFormOf} identifies the form so {@link letGoOfAdd}
+ * resets only its submission when the dialog closes.
  */
 function AddPersonFields() {
   const say = useAtomValue(peopleLabels)

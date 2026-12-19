@@ -99,7 +99,7 @@ export declare namespace Intent {
   }
 }
 
-/** The form before any submission.
+/** The form starts in the `Ready` case of {@link State} before {@link update} handles the first submission.
  * @category constants
  */
 export const initial: State = State.cases.Ready.make({})

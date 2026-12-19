@@ -17,7 +17,8 @@ import * as SignInState from "./SignIn.state.ts"
 import { signInView } from "./SignInView.atoms.ts"
 import { SignInView } from "./values/SignInView.value.ts"
 
-/** The card's state, kept for the page's life. */
+/** The card starts at {@link SignInState.initial} and keeps its state for the page's life.
+ * Read and update it through {@link signInCard}. */
 const held = Atom.make(SignInState.initial).pipe(Atom.keepAlive)
 
 /**

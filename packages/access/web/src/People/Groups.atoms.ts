@@ -67,7 +67,7 @@ export const definedGrants = shown(
 export const teamName = Atom.make("")
 
 /**
- * Creates the named team and reads {@link teams} again.
+ * Sends the name in a {@link CreateTeam} payload and reads {@link teams} again.
  *
  * @category programs
  */

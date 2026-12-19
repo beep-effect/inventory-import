@@ -1,5 +1,5 @@
 /**
- * Read the native password controls into redacted values.
+ * Read the native password controls into redacted values with {@link readChangePassword}.
  *
  * @packageDocumentation
  */

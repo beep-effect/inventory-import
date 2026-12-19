@@ -93,3 +93,37 @@ The follow-up changed 60 blocks in 38 files. The baseline hashes and
 UTF-16 ranges matched, text outside the blocks stayed unchanged, and Bun
 produced identical runtime output. All seven package documentation checks
 returned zero findings. The new revision still needs independent review.
+
+## Reread at `563f408860`
+
+All four required checks passed after a retry of the take-back journey.
+The optional preview failed after the project moved to local-only use.
+
+The runner rejected reader 2's ballot for `PeopleTable.component.tsx` and
+twice rejected reader 1's ballot for `SignInAddress.rules.ts`. The first
+three runs took 39, 64 and 19 minutes. For the last run, a local launcher
+restricted the response schema for that file to its ten supplied IDs and
+ten verdicts. The original validator still checked each ID exactly once
+and enforced exemptions. The final run took 32 minutes and made 64 calls.
+The review used 236 new Opus readings and reused 224 earlier readings.
+The local archive of receipts, logs and launcher changes has SHA-256
+`7c9a18f3a361f71824192715011b3486c9d75018bab5cae3b0b2c928481c9032`.
+
+Both readers covered all 1,012 items. All 367 source and target hashes
+and 1,012 block hashes matched. No required companion directions were
+missing. Both readers accepted `codeProblemOf`. Of the previous 63 findings,
+60 cleared. The remaining three concerned `runEnrollment`, `addressOfView`
+and the `saved` test helper. Both readers now requested a link from
+`saved` to `submitForm`. Another 64 findings were new.
+
+Of 67 open items, 24 had two edit requests and 42 had one. Both readers
+recommended leaving the private address field in `CodeStepProps` alone,
+using different labels. No item reached escalation.
+
+The follow-up changed 66 JSDoc blocks in 47 files. The package checker
+could not resolve the external Effect type `HttpClientError.HttpClientError`.
+The `SessionFailure` comment names it in code and retains the links to
+`SessionUnreadable` and `ChunkNotLoaded`. All seven documentation checks
+then reported zero findings. The original block hashes and offsets matched,
+text outside those blocks stayed unchanged, and Bun produced identical
+runtime output. The new revision still needs independent review.

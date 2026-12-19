@@ -93,7 +93,8 @@ const carrying = ({ path, at }: { readonly path: string; readonly at: At }): str
 
 /**
  * The address that opens a {@link SignInView} from the current page. The password form uses {@link returnAddressOf}
- * and other views use their paths in {@link signInPaths}.
+ * and other views use their paths in {@link signInPaths}. Those paths carry the return address in the
+ * {@link returnKey} query parameter unless the destination is `/`.
  *
  * @category getters
  */
@@ -104,7 +105,8 @@ export const addressOfView = ({ view, at }: { readonly view: SignInView; readonl
 
 /**
  * The address that shows a {@link ShownForm} from where the page is. Signing in uses {@link returnAddressOf} and
- * making an account uses {@link signUpPath}.
+ * making an account uses {@link signUpPath}. The sign-up URL includes the return address under
+ * {@link returnKey} unless the destination is `/`.
  *
  * @category getters
  */
@@ -112,8 +114,8 @@ export const addressOfForm = ({ form, at }: { readonly form: ShownForm; readonly
   ShownForm.match(form, { SignIn: () => returnAddressOf(at), SignUp: () => carrying({ path: signUpPath, at }) })
 
 /**
- * Where a page that has just been signed in goes, as given by {@link returnAddressOf}: none when it is not on a
- * signed-out view.
+ * After sign-in, use {@link returnAddressOf} when the current path matches a prefix in {@link signedOutPrefixes}
+ * or lies below it. Otherwise there is no redirect.
  *
  * @category getters
  */

@@ -26,7 +26,7 @@ export type State = Data.TaggedEnum<{
   readonly Closed: {}
   readonly Editing: Draft
 }>
-/** A draft belongs to one opening of the dialog.
+/** A draft belongs to one opening of the dialog. {@link update} discards it on close or valid submission.
  * @category models
  */
 export const State = Data.taggedEnum<State>()

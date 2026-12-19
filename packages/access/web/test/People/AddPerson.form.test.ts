@@ -422,7 +422,7 @@ const answeringAs = (writer: PeopleWritePath) =>
 
 const answering = answeringAs(PeopleWritePath.cases.Stored.make({}))
 
-/** Presses Add on what was typed, and waits for the answer. */
+/** Presses Add through {@link submitForm} and waits for the form’s submit atom to return a result. */
 const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Opened, PressFailure> {
   yield* submitForm(() => opened.api.handleSubmit())
   yield* Effect.exit(AtomRegistry.getResult(opened.registry, form.submitOf(opened.api), { suspendOnWaiting: true }))

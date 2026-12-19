@@ -29,7 +29,8 @@ export const readAuthenticator = accountSettings.authenticatorStatus
 /**
  * Carry out one {@link AuthenticatorState.Intent} and return the outcome as an
  * {@link AuthenticatorState.Message}. {@link withFreshAccount} binds each request through
- * {@link accountSettings} to this account. A refusal produces a `Failed` message.
+ * {@link accountSettings} to this account. Sending or redeeming an enrollment code requires the browser
+ * challenge from {@link takeChallenge}. A refusal produces a `Failed` message.
  *
  * @category programs
  */

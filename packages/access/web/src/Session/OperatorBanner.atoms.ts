@@ -27,7 +27,10 @@ export const actingAs = Atom.map(session, (answer) =>
 )
 
 /** Release account-specific page state through {@link accountChangeCompleted} after {@link stopImpersonating}
- * changes the signed cookie. @category programs */
+ * changes the signed cookie. Where Web Locks are available, {@link withAccountSelection} serializes
+ * the cookie change with account selections in other tabs.
+ * @category programs
+ */
 export const stopActingAs = Atom.fn((_: void, get) =>
   stopImpersonating(request).pipe(
     withAccountSelection,

@@ -37,7 +37,7 @@ export const withDisplayedAccount =
 
 /**
  * Accounts that Better Auth recognizes in this browser's signed cookies. {@link changeBrowserAccount} refreshes
- * this list after removing an account.
+ * this list after removing an account and {@link continueAsAccount} refreshes it after reopening one.
  *
  * @category constants
  */

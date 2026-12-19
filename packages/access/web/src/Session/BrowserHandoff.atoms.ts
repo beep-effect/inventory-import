@@ -16,7 +16,8 @@ import { accountChangeCompleted } from "./Session.atoms.ts"
 import { sessionBrowser } from "./SessionBrowser.browser.ts"
 
 /**
- * Read the token entered in the receiving browser with the same {@link HandoffCode} schema as the issued code.
+ * Use {@link readScalarForm} to read the token entered in the receiving browser with the same
+ * {@link HandoffCode} schema as the issued code.
  *
  * @category constructors
  */

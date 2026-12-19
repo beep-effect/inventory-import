@@ -94,6 +94,7 @@ export declare namespace Intent {
 export const initial: State = State.cases.Pending.make({})
 
 /** Issue one {@link Intent} at a time and accept only the {@link Message} expected by the current {@link State}.
+ * Start each connection's verification from {@link initial}.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) =>

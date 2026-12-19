@@ -86,7 +86,7 @@ export declare namespace State {
    */
   export type Sending = Extract<State, { readonly _tag: "Sending" }>
   /**
-   * The sending case names the address and whether the send came from the code box.
+   * The sending case names the address and whether the send came from the code box ({@link State.Entering}).
    *
    * @category models
    */
@@ -347,7 +347,7 @@ export declare namespace Message {
     }
   }
   /**
-   * A second passed.
+   * Each tick of the {@link Intent.CountDown} timer marks one second of the wait.
    *
    * @category models
    */
@@ -527,7 +527,8 @@ const tick = (state: State): State =>
 
 /**
  * The next state of a code step and the work it asks for as {@link Intent} values. A message the state has no use
- * for leaves it as it is: a send while the wait runs, a code while one is being checked, a late answer after Back.
+ * for leaves it as it is: a send while the wait runs, a code while one is being checked, a late answer after
+ * {@link Message.Back}.
  *
  * @category combinators
  */

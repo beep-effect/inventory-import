@@ -98,14 +98,15 @@ export declare namespace Intent {
 }
 
 /**
- * No replacement is pending.
+ * In the `Ready` case of {@link State}, no replacement is pending.
  *
  * @category constants
  */
 export const initial: State = State.cases.Ready.make({})
 
 /**
- * Advance the confirmation and emit the replacement request ({@link Intent}) only once.
+ * Apply a {@link Message} to the current {@link State}. Only a confirmation in `Confirming` emits a
+ * replacement request ({@link Intent}), so repeated confirmations are ignored while it is pending.
  *
  * @category combinators
  */

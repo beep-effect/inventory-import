@@ -1,5 +1,6 @@
 /**
- * Interpret Better Auth's OAuth callback codes in the sign-in card.
+ * {@link socialReturnProblem} maps Better Auth's OAuth error codes to a {@link SocialSignInProblem}
+ * for the sign-in card.
  *
  * @packageDocumentation
  */

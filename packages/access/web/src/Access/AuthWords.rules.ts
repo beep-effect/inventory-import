@@ -85,7 +85,8 @@ const sentenceOfStatus = ({
 /**
  * The person's sentence for a {@link BetterAuthRefused}: too many attempts first, then a test account the menu
  * could not sign in as, then the sentence for its code from {@link credentialProblems} or {@link byCode}, then a
- * session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
+ * session that ended (outside the sign-in page), a closed sign-up, no answer at all, and finally what failed
+ * at the requested {@link AuthStep}.
  *
  * **Example** (Explaining a rejected sign-in in the app’s words)
  *

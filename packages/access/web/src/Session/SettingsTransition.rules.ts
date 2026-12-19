@@ -29,7 +29,7 @@ export interface SettingsUpdate<State, Message, Intent> {
 }
 
 /**
- * Change the visible form without sending a request.
+ * Build a {@link Transition} that changes the visible form without sending a request.
  *
  * @category constructors
  */

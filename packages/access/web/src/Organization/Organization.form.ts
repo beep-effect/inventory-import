@@ -1,5 +1,6 @@
 /**
- * Decode the admin's changes before a request can leave the page.
+ * Before a request can leave the page, {@link readName} decodes the new organization name and
+ * {@link readProvider} decodes an OIDC connection.
  *
  * @packageDocumentation
  */
@@ -24,6 +25,7 @@ export const readName = readScalarForm(
 export const connectionPattern = "[a-z0-9][a-z0-9\\-]{0,43}"
 
 /** A single email domain, with no scheme or mailbox.
+ * {@link readProvider} checks the work email domain against this pattern.
  * @category constants
  */
 export const domainPattern = "(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}"

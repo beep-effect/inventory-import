@@ -60,14 +60,16 @@ export const peopleMetadata = Metadata.fromSchema(PeopleRow, peopleKit.valueType
 })
 
 /**
- * The table People opens with, as {@link PeopleRow} declares it, with the address settings from {@link peopleKeep}.
+ * The table People opens with, read by {@link definitionFromAnnotations} from the annotation on
+ * {@link PeopleRow} with the address settings from {@link peopleKeep}.
  *
  * @category constants
  */
 export const peopleDefinition = definitionFromAnnotations(PeopleRow, peopleKeep)
 
 /**
- * The checked table: {@link peopleDefinition} checked against {@link peopleMetadata} and {@link peopleKit}.
+ * {@link withDefinition} builds the table after {@link checkDefinition} checks {@link peopleDefinition}
+ * against {@link peopleMetadata} and {@link peopleKit}.
  *
  * @category constants
  */

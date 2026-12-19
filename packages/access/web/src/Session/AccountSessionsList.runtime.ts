@@ -79,8 +79,10 @@ const panel = <R extends Row>({ list, remove, onRemoved, email }: Operations<R> 
 }
 
 /**
- * A new panel for each account identified by {@link session}. {@link AccountSessionsListState.update} handles the
- * panel's messages. The last read is discarded when its panel stops being observed.
+ * A new panel for each account identified by {@link session}. There is no panel without a signed-in account,
+ * while {@link changedAccountHere} signals a change or while {@link stalePage} holds a notice.
+ * {@link AccountSessionsListState.update} handles the panel's messages.
+ * The last read is discarded when its panel stops being observed.
  * @category programs
  */
 export const accountList = <R extends Row>(operations: Operations<R>) =>

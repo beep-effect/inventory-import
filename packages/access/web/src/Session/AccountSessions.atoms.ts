@@ -19,7 +19,10 @@ const currentThenRecent = Order.make<AccountSession>((a, b) =>
 )
 
 /** Active {@link AccountSession} rows managed by {@link accountList}, with this browser first and the rest
- * ordered by most recent use. @category getters */
+ * ordered by most recent use. Removing this browser's session triggers {@link accountChangeCompleted}
+ * to release the page's account state.
+ * @category getters
+ */
 export const accountSessions = accountList<AccountSession>({
   list: Effect.map(accountSettings.listSessions, A.sort(currentThenRecent)),
   remove: ({ token }) => accountSettings.revokeSession(token),

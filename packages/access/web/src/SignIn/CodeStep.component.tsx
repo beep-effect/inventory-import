@@ -34,7 +34,8 @@ type CodeStepProps = {
   readonly purpose: CodePurpose
   /** The address the code goes to when the step knows it (the signed-in account's own): no address box is shown. */
   readonly address?: Redacted.Redacted<string>
-  /** A box shown with the code: the new password, or the new address. {@link readCodeOf} reads it as `second`. */
+  /** {@link readCodeOf} reads the new password or address as `second`.
+   * {@link needsSecond} identifies which purposes require that value on submission. */
   readonly second?: React.ReactNode
   /** The step is the only action of its surface, so its send and submit button is the filled one. */
   readonly primary?: boolean

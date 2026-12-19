@@ -171,8 +171,8 @@ function AccountHistory({ history, own }: { readonly history: typeof recoveryHis
 }
 
 /**
- * Show the member's recovery activity from {@link recoveryHistory}, with review controls for a currently named
- * operator.
+ * Show the member's recovery activity from {@link recoveryHistory}, with controls for a currently named
+ * operator to look up another member through {@link operatorReview}.
  *
  * @category constructors
  */
