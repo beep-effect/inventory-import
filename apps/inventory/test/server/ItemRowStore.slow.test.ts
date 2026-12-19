@@ -449,17 +449,19 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       yield* store.write([bolt.created(1)], prairie)
       // No matching member means a NULL actorName. The audit constraint must roll back even the search trigger.
       const invalid = ItemRowWrite.cases.Edited.make(Struct.assign(edit, { by: "mem_elena" }))
-      expect(yield* Effect.flip(store.write([invalid], prairie)).pipe(Effect.orDie)).toMatchObject({ during: "Write" })
-      expect(
+      const read5 = yield* Effect.flip(store.write([invalid], prairie)).pipe(Effect.orDie)
+      expect(read5).toMatchObject({ during: "Write" })
+      const read1 =
         yield* sql`SELECT revision, version FROM itemRow WHERE organizationId = ${prairie} AND item = ${bolt.item}`
-      ).toEqual([{ revision: 1, version: "v1" }])
-      expect(
+      expect(read1).toEqual([{ revision: 1, version: "v1" }])
+      const read2 =
         yield* sql`SELECT name FROM itemRowSearch WHERE rowid IN (SELECT rowid FROM itemRow WHERE item = ${bolt.item})`
-      ).toEqual([{ name: "Steel Bolt" }])
-      expect(
+      expect(read2).toEqual([{ name: "Steel Bolt" }])
+      const read3 =
         yield* sql`SELECT seq FROM projectionMarker WHERE projection = 'ItemRows' AND stream = ${edit.place.stream}`
-      ).toEqual([{ seq: 1 }])
-      expect(yield* lines).toEqual([])
+      expect(read3).toEqual([{ seq: 1 }])
+      const read6 = yield* lines
+      expect(read6).toEqual([])
       yield* store.write([edit, edit], prairie)
       yield* store.write([edit], prairie)
       const at = "2026-12-19T13:00:00.000Z"
@@ -482,7 +484,8 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
         }
       ])
       expect(A.every(original, (line) => S.is(ActivityId)(line["id"]))).toBe(true)
-      expect(yield* mirror).toEqual([
+      const read7 = yield* mirror
+      expect(read7).toEqual([
         { name, aisleLabel: "A-12", revision: 2, updatedById: "mem_dana", updatedBy: "Dana Whitfield", updatedAt: at }
       ])
       const missing = itemOf({ organizationId: prairie, sku: "PIN-0001" })
@@ -497,9 +500,11 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
         })
       )
       yield* store.write([historical, edit], prairie)
-      expect(yield* lines).toEqual(original)
+      const read8 = yield* lines
+      expect(read8).toEqual(original)
       // An edit recorded before the projection owned its line was mirrored by the legacy edit: the row alone moves.
-      expect(yield* mirror).toMatchObject([{ name, revision: 2, aisleLabel: "A-12" }])
+      const read9 = yield* mirror
+      expect(read9).toMatchObject([{ name, revision: 2, aisleLabel: "A-12" }])
       const again = ItemRowWrite.cases.Edited.make(
         Struct.assign(edit, {
           place: WritePlace.make({ stream: edit.place.stream, seq: 4 }),
@@ -514,12 +519,15 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       )
       expect(A.dedupe(A.map(both, (line) => line["id"]))).toHaveLength(2)
       expect(A.map(both, (line) => line["operator"])).toEqual(["Casey", null])
-      expect(yield* mirror).toMatchObject([{ name, revision: 3 }])
+      const read10 = yield* mirror
+      expect(read10).toMatchObject([{ name, revision: 3 }])
       // A rebuild clears the markers and replays: the lines it kept say both owned edits are mirrored already.
       yield* sql`DELETE FROM projectionMarker WHERE projection = 'ItemRows' AND organizationId = ${prairie}`
       yield* store.write([again, historical, edit], prairie)
-      expect(yield* lines).toEqual(both)
-      expect(yield* mirror).toMatchObject([{ name, revision: 3 }])
+      const read11 = yield* lines
+      expect(read11).toEqual(both)
+      const read12 = yield* mirror
+      expect(read12).toMatchObject([{ name, revision: 3 }])
       const theirs = itemOf({ organizationId: northline, sku: "BLT-0042" })
       const otherEdit = ItemRowWrite.cases.Edited.make(
         Struct.assign(
@@ -533,11 +541,13 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
         )
       )
       yield* store.write([theirs.created(1), otherEdit, otherEdit], northline)
-      expect(
+      const read4 =
         yield* sql`SELECT actorName FROM activity WHERE organizationId = ${northline} AND action = 'ItemEdited'`
-      ).toEqual([{ actorName: "Elena Sokolova" }])
-      expect(yield* lines).toEqual(both)
-      expect(yield* mirror).toMatchObject([{ name, revision: 3 }])
+      expect(read4).toEqual([{ actorName: "Elena Sokolova" }])
+      const read13 = yield* lines
+      expect(read13).toEqual(both)
+      const read14 = yield* mirror
+      expect(read14).toMatchObject([{ name, revision: 3 }])
     })
   )
 

@@ -346,7 +346,8 @@ layer(ItemRowStoreD1.pipe(Layer.provideMerge(TestDatabase)))("Activity across a 
       ])
       yield* emptied
       yield* store.write(writes, prairie)
-      expect(yield* lines).toEqual(before)
+      const read1 = yield* lines
+      expect(read1).toEqual(before)
     })
   )
 })

@@ -105,7 +105,8 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
 
       // One is edited on the Items page, so the take-back keeps it and names it.
       const edited = yield* Effect.fromOption(A.head(stored))
-      expect(yield* itemsPage("Quicksilver")).toEqual([])
+      const read1 = yield* itemsPage("Quicksilver")
+      expect(read1).toEqual([])
       const rename = ({ item, name }: { readonly item: typeof edited; readonly name: string }) =>
         client.items
           .edit({
@@ -114,11 +115,15 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
           })
           .pipe(marcus)
       const first = yield* rename({ item: edited, name: "Zirconium" })
-      expect(yield* itemsPage("Zirconium")).toEqual([edited.sku])
+      const read2 = yield* itemsPage("Zirconium")
+      expect(read2).toEqual([edited.sku])
       const last = yield* rename({ item: first, name: "Quicksilver" })
 
-      expect(yield* itemsPage("Quicksilver")).toEqual([edited.sku])
-      expect(yield* itemsPage("Zirconium")).toEqual([])
+      const read3 = yield* itemsPage("Quicksilver")
+
+      expect(read3).toEqual([edited.sku])
+      const read4 = yield* itemsPage("Zirconium")
+      expect(read4).toEqual([])
       expect([last.id, last.revision]).toEqual([first.id, first.revision + 1])
       yield* client.imports.takeBack({ params: { id }, payload: takeBackOf(confirmed) }).pipe(marcus)
       const left = yield* storedItems("org_prairie")
