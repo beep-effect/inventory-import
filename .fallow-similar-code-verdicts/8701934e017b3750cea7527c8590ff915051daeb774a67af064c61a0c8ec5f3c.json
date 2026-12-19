@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8701934e017b3750cea7527c8590ff915051daeb774a67af064c61a0c8ec5f3c",
+  "review_key": "similar-code:review:v1:a0ddb9ef62855311f692805e899dceff775351e48eb8c4b0c01eefcc1e5c6bc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are NOT EXISTS guards over activity, for different lines: noOriginalTakeBack looks for a stored take-back line of the batch's take-back press, by its press id or, for older lines with none, by the member and time the press stamped, over the four take-back actions; noExistingConfirmLine looks for a confirm line of the batch's own press id over the confirm actions, through an alias because the insert it guards writes activity itself. The matching keys and actions differ."
+}
