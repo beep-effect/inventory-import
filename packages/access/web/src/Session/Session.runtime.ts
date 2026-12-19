@@ -209,7 +209,8 @@ export const askSession = (
   })
 
 /**
- * Starts the first screen for a ready session and uses {@link forgetEarly} to drop it otherwise.
+ * For a ready session, the `onSignedIn` callback registered through {@link configureSession} starts the first screen.
+ * Otherwise, {@link forgetEarly} discards the early requests.
  * {@link takeEnded} supplies the page where the session ended. If there is none, {@link leavingSignIn}
  * reads the return destination from the signed-out view. If either supplies a destination, {@link navigate}
  * replaces the current history entry.

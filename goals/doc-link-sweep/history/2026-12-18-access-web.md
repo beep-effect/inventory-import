@@ -225,3 +225,24 @@ and which it maps to `SessionUnreadable`. All seven checks then passed.
 The original hashes and offsets matched, text outside the five blocks
 stayed unchanged, and Bun produced identical runtime output. The new
 revision still needs independent review.
+
+## Reread at `070fd07790`
+
+All four required checks passed. The two readers covered 1,012 items
+in 33 minutes and 50 seconds, with 58 new readings and 402 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`be6e10f5bd3e5cc16cec98d6283d4d2ffe29ca3f89b28e8ae3ea37713c54287c`.
+The verified local archive has SHA-256
+`f4d66741986683ececaed0d1f944cc8ff4bcc85e9c43e66b396964037b7fc3d6`.
+
+All five earlier findings cleared. The readers split on three new items.
+None reached escalation and no required companion direction was missing.
+The follow-up links the first-screen callback to its registration in
+`configureSession`, distinguishes the `Send` message from the `SendCode`
+intent, and explains how ticks affect the remaining wait.
+
+All three block hashes and ranges matched. Text outside those blocks in
+the two source files stayed unchanged. Bun produced identical runtime
+output and all seven package documentation checks passed. The revised
+comments still need independent review.

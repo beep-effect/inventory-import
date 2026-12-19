@@ -81,8 +81,9 @@ export declare namespace State {
     }
   }
   /**
-   * The code is on its way. {@link update} enters this state with {@link Intent.SendCode} and leaves it
-   * on {@link Message.Sent} or {@link Message.SendRefused}.
+   * The code is on its way. When the wait is over, {@link update} handles {@link Message.Send} by entering
+   * this state and issuing {@link Intent.SendCode}. It leaves this state on {@link Message.Sent}
+   * or {@link Message.SendRefused}.
    *
    * @category models
    */
@@ -357,6 +358,8 @@ export declare namespace Message {
   }
   /**
    * Each tick of the {@link Intent.CountDown} timer marks one second of the wait.
+   * {@link update} subtracts one second unless the wait is zero or the step is done.
+   * {@link waitOf} returns the remaining seconds.
    *
    * @category models
    */
