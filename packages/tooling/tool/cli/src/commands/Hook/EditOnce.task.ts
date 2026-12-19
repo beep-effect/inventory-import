@@ -773,10 +773,13 @@ const sourceOf = Effect.fn("EditOnce.sourceOf")(function* (input: {
     onNone: () => Effect.succeedNone,
     onSome: (token) => repo.sha256(new TextEncoder().encode(token)).pipe(Effect.asSome)
   })
-  const session = yield* O.match(sessionOf(payload), {
-    onNone: () => nativeSession(harness),
-    onSome: Effect.succeedSome
-  })
+  const session = yield* payload.pipe(
+    sessionOf,
+    O.match({
+      onNone: () => nativeSession(harness),
+      onSome: Effect.succeedSome
+    })
+  )
   if (O.isNone(session)) return { hookRevision, observationHash, sessionHash: O.none() }
   const key = A.join(["edit-session-v1", common, input.harness.value, session.value], "\0")
   const hash = yield* repo.sha256(new TextEncoder().encode(key))
