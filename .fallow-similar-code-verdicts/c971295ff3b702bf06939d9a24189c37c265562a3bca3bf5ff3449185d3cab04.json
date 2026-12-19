@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c971295ff3b702bf06939d9a24189c37c265562a3bca3bf5ff3449185d3cab04",
+  "review_key": "similar-code:review:v1:2d5456cc2db91873f754e44ac35aa076af664d49a5e078608225b1a1dee2344c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. AReplaceIsOnlyOfAStoredItemOnTheVersionItNames asks that a replace changes a stored item only on the version it expects, to exactly the record and version it brings. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

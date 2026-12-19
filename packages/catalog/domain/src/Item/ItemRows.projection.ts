@@ -125,6 +125,7 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
           item,
           organizationId: e.organizationId,
           createdBy: e.createdBy,
+          aisle: e.aisle,
           importId: e.importId,
           confirm: e.confirm,
           row: e.row,

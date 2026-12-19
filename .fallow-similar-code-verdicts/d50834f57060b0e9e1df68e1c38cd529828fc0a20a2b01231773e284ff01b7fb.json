@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d50834f57060b0e9e1df68e1c38cd529828fc0a20a2b01231773e284ff01b7fb",
+  "review_key": "similar-code:review:v1:c748d31a2ee4b5488e61eba711dc041f5d3eb66a14d54b372a60031de8191f9d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AReplaceIsOnlyOfAStoredItemOnTheVersionItNames asks that a replace changes a stored item only on the version it expects, to exactly the record and version it brings. holdsEdit compares the merged editable values and the aisle after an edit, keeping both when the edit is a conflict, a retry or cannot be written. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

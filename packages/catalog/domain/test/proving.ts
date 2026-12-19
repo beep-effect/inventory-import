@@ -141,7 +141,7 @@ export const missingRules = (proof: {
  * state its schema or an invariant refuses, a command that can leave a state its schema refuses, a command that never
  * records anything, and a path where the code did not do what the prover read. Empty when nothing is. Ours, because
  * `Prove` takes no lock and no `require`: which rules there are, and that each stays proved, is the library's, in the
- * search of the whole model.
+ * search of the whole model. Acceptance the solver could not settle is said apart, for a story to settle.
  */
 export const aggregateFailures = (report: Prove.Report): ReadonlyArray<string> => [
   ...notProved(
@@ -156,8 +156,8 @@ export const aggregateFailures = (report: Prove.Report): ReadonlyArray<string> =
   ),
   ...notProved(A.map(report.commands, (command) => `${standingOf(command.schema)}  ${command.command}`)),
   ...A.map(
-    A.filter(report.commands, (command) => command.accepted !== true),
-    (command) => `never accepted  ${command.command}`
+    A.filter(report.commands, ({ accepted }) => accepted !== true),
+    ({ accepted, command }) => (accepted === false ? `never accepted  ${command}` : `acceptance unknown  ${command}`)
   ),
   ...A.map(report.agreement.differs, (path) => `the code differs from what was read: ${path}`)
 ]

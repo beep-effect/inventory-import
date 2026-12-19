@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:58dd485ca61197279fb34a1eeea2c827ffbcc8f29c46c35b6dbdd516701fd13b",
+  "review_key": "similar-code:review:v1:69f572c577e4da4778396408d9a5e70870303429344ce48bf426b3b0c65d7c05",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames narrows to an edit of a stored item and delegates the record and aisle comparison to holdsEdit. AReplaceIsOnlyOfAStoredItemOnTheVersionItNames asks that a replace changes a stored item only on the version it expects, to exactly the record and version it brings. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

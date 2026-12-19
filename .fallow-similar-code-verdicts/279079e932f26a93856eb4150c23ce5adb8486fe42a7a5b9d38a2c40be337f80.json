@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:279079e932f26a93856eb4150c23ce5adb8486fe42a7a5b9d38a2c40be337f80",
+  "review_key": "similar-code:review:v1:147f95f600e603275d69eed74d5c2f8b4d752b540a133e31e454c491df4e80d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AReplaceIsOnlyOfAStoredItemOnTheVersionItNames asks that a replace changes a stored item only on the version it expects, to exactly the record and version it brings. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

@@ -44,5 +44,7 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve = evolveBy((s: ItemState.State, _event: Event): ItemState.State =>
-  ItemState.guards.Stored(s) ? ItemState.Removed.make({ status: "Removed", organizationId: s.organizationId }) : s
+  ItemState.State.isAnyOf(["Stored"])(s)
+    ? ItemState.Removed.make({ status: "Removed", organizationId: s.organizationId })
+    : s
 )

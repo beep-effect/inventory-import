@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f86a1588431a76facd56e2ec567e10e03644d6e3eb2fface08e8be485f056564",
+  "review_key": "similar-code:review:v1:ac5453a7d45b03c270106378f5d665280261204dafd0c8179d17a7e6ccb3c04e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "HeldItems builds test writes with a fixed timestamp and versions derived from sequence numbers. The projection takes versions from actual events and resolves creation time from the event or commit."
+}

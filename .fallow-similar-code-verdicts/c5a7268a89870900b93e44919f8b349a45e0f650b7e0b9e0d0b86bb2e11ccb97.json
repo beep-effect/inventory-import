@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5a7268a89870900b93e44919f8b349a45e0f650b7e0b9e0d0b86bb2e11ccb97",
+  "review_key": "similar-code:review:v1:332631a79331bf4eeec69603effaf88c582e1a5205234abb69992b54ed9fedbe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The edit rule requires an empty event list when the values and aisle already match. The second-create rule checks the stored identity, record and version after another create."
+}

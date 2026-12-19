@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84716e2efe994b38246ce0784696a5b9295a790abc0437ee19a53e12f55c4d14",
+  "review_key": "similar-code:review:v1:5bf50103d6a5ed69b96205ed68be18ce79a613306e6df4aefd436a57a468ed02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. ASecondCreateChangesNothing asks that a create of a stored item leaves its organization, creator, record and version as they were. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

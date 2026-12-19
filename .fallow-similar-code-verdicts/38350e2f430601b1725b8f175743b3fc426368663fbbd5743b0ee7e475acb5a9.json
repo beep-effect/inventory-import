@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38350e2f430601b1725b8f175743b3fc426368663fbbd5743b0ee7e475acb5a9",
+  "review_key": "similar-code:review:v1:9dfa77e8847d05db6b2718fa87d3cafcdc0b9f824594b2c376b7fb6155ad89e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. holdsEdit compares the merged editable values and the aisle after an edit, keeping both when the edit is a conflict, a retry or cannot be written. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

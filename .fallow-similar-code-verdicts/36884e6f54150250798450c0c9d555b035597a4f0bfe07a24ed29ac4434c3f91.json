@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36884e6f54150250798450c0c9d555b035597a4f0bfe07a24ed29ac4434c3f91",
+  "review_key": "similar-code:review:v1:38bcfbf00bc50a6c9f03dfc8c2c597cac5d1ada4e6358991263b455990695412",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames narrows to an edit of a stored item and delegates the record and aisle comparison to holdsEdit. ASecondCreateChangesNothing asks that a create of a stored item leaves its organization, creator, record and version as they were. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

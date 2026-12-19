@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45c66c0605311ef1318ddcd8d512532d1e83f38f149b675f6f2d26fb9d7875f3",
+  "review_key": "similar-code:review:v1:0cd7d6beead57cc8f16e9c10679233ef200a00921f04be6a25e1e6ed830aa70a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ARestoreIsOnlyOfAnUnchangedItemAndExact asks that a take-back's restore applies only on the version written after the replace, putting back exactly the record and version it names. OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

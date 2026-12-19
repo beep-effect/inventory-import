@@ -434,6 +434,7 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
           confirm: "confirm-1",
           row: 7,
           part: 0,
+          aisle: "",
           createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )

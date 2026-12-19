@@ -60,7 +60,7 @@ export declare namespace ItemBeforeTheModel {
  * **Details**
  *
  * How many items it created in the model, how many the model held already (a seed run twice, or an import that
- * stored the SKU since), how many it gave their aisle label after creating them, and how many of its earlier copies
+ * stored the SKU since), how many kept an aisle label, and how many of its earlier copies
  * it removed from the model because the stored records no longer hold them (a take-back whose removal was missed).
  *
  * @category models
@@ -69,7 +69,7 @@ export class SeedTotals extends S.Opaque<SeedTotals, { readonly brand: unique sy
   S.Struct({
     created: S.Natural.annotateKey({ description: "Items the seed created in the model" }),
     alreadyThere: S.Natural.annotateKey({ description: "Items the model held already" }),
-    placed: S.Natural.annotateKey({ description: "Created items the seed then gave their aisle label" }),
+    placed: S.Natural.annotateKey({ description: "Created items that kept their aisle label" }),
     removed: S.Natural.annotateKey({ description: "Seeded items removed because no stored item holds their SKU" })
   }).pipe(
     $I.annotate("SeedTotals", {
