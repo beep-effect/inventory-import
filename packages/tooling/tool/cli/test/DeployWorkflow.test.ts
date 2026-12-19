@@ -163,6 +163,9 @@ const flat = (value: string) => Str.trim(Str.replace(/\s+/g, " ")(value))
 const greenRelease =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'release/') && github.event.workflow_run.head_repository.full_name == github.repository"
 const ownPullRequest = "github.event.pull_request.head.repo.full_name == github.repository"
+// The app is local-only, with no Cloudflare account to deploy to: the preview, its removal and staging start on no
+// event until this is taken out of their conditions.
+const localOnly = "false && "
 const greenMain =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository"
 const install = "bun install --frozen-lockfile"
@@ -221,13 +224,13 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "has five jobs, each on its own event, the preview only when CI's plan starts it, and production only after the release's guard named a tag",
+    "has five jobs, each on its own event, the preview, its removal and staging off while the app is local-only, and production only after the release's guard named a tag",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       expect(R.map(jobs, (job) => flat(job.if))).toEqual({
-        preview: `github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest} && contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')`,
-        cleanup: `github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
-        staging: greenMain,
+        preview: `${localOnly}github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest} && contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')`,
+        cleanup: `${localOnly}github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
+        staging: `${localOnly}${greenMain}`,
         "release-tag": greenRelease,
         production: "needs.release-tag.outputs.tag != ''"
       })
