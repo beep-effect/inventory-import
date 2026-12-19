@@ -287,3 +287,24 @@ type so readers can see how the two nullable fields become options.
 The original range and hash matched. Only that sentence changed in
 the source. Bun produced identical runtime output and all seven package
 documentation checks passed. Independent review is pending.
+
+## Reread at `0871796edb`
+
+All four required checks passed. The two readers covered 1,012 items
+in 23 minutes and 42 seconds with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`c9fbe2f2e8dde1d9c4a1c3ec14718c184b7b6c6148bd9d2458dbdbb4be73fdeb`.
+The verified local archive has SHA-256
+`6cdd13e2b919bee3b2cfa517bdbfb8a8c171f00c6ad1f8fe0e9a72a27ce887b7`.
+
+The previous finding cleared. The readers split on three encoded types.
+No item reached escalation and no required direction was missing.
+The follow-up links the decoded sending and entering states and the
+refused-send message. It explains when `again` is true and distinguishes
+the nullable problem in the entering state from the required refusal tag
+in the message. Both comments link the set of encoded refusal tags.
+
+All three original ranges and hashes matched. Only those three comments
+changed in the source. Bun produced identical runtime output and all seven
+package documentation checks passed. Independent review is pending.

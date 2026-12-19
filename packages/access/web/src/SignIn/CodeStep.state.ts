@@ -95,7 +95,7 @@ export declare namespace State {
    */
   export namespace Sending {
     /**
-     * The encoded sending case.
+     * In the encoded form of {@link State.Sending}, `again` is true when the person requested a resend from the code box.
      *
      * @category models
      */
@@ -121,7 +121,8 @@ export declare namespace State {
    */
   export namespace Entering {
     /**
-     * The encoded entering case: no problem is null.
+     * In the encoded form of {@link State.Entering}, `problem` holds a {@link CodeStepProblem.Encoded} tag
+     * or `null` when there is no problem.
      *
      * @category models
      */
@@ -278,7 +279,7 @@ export declare namespace Message {
    */
   export namespace SendRefused {
     /**
-     * The encoded refused send.
+     * The encoded form of {@link Message.SendRefused} identifies the refusal with a {@link CodeStepProblem.Encoded} tag.
      *
      * @category models
      */
