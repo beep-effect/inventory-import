@@ -33,7 +33,6 @@ import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
-import { member } from "@inventory/access-host/Member.table"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -54,6 +53,7 @@ import { itemRowCopy } from "./ItemRowCopy.table.ts"
 import { activityColumns } from "./internal/auditLine.ts"
 import { columnsOfEdit, editColumns } from "./internal/editColumns.ts"
 import { $I } from "./internal/identity.ts"
+import { memberNameOf } from "./internal/memberName.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -169,19 +169,6 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
           .where(and(item(at), fresh({ db, at })))
     })
     const author = { at: WriteAt, by: MemberId, committed: D1Instant }
-    const memberName = ({
-      db,
-      at,
-      by
-    }: {
-      readonly db: DrizzleBuilders
-      readonly at: WriteAt.Encoded
-      readonly by: string
-    }) =>
-      sql`(${db
-        .select({ name: member.name })
-        .from(member)
-        .where(and(eq(member.organizationId, at.organizationId), eq(member.id, by)))})`
     // Read from the row just updated. A missing row produces no line, whereas a missing member fails the batch.
     const editedLine = yield* Drizzle.statement({
       Request: S.Struct({ ...author, id: ActivityId, operator: S.OptionFromNullOr(DisplayName) }),
@@ -197,7 +184,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                     activity: id,
                     org: at.organizationId,
                     actor: by,
-                    name: memberName({ db, at, by }),
+                    name: memberNameOf({ db, organizationId: at.organizationId, by }),
                     operator,
                     at: committed
                   },
@@ -227,7 +214,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             ...columns,
             revision: sql`${legacy.revision} + 1`,
             updatedById: by,
-            updatedBy: memberName({ db, at, by }),
+            updatedBy: memberNameOf({ db, organizationId: at.organizationId, by }),
             updatedAt: committed
           })
           .where(
@@ -379,7 +366,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             return [
               edit({ at, fields, aisle, version }),
               ...A.flatMap(O.toArray(w.audit), ({ operator }) => {
-                const id = O.match(editLineId(w), {
+                const id: Effect.Effect<ActivityId> = O.match(editLineId(w), {
                   onNone: () =>
                     Effect.die(Invariant.make({ message: "ItemRowStore.write: an edit's place gave no Activity id" })),
                   onSome: Effect.succeed

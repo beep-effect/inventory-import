@@ -29,7 +29,6 @@ import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
-import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -81,6 +80,7 @@ import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
+import { memberNameOf } from "./internal/memberName.ts"
 import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -638,19 +638,6 @@ export const DraftStoreD1 = Layer.effect(
         onNone: () => sql`1`,
         onSome: (by) => uploading({ db, at, by })
       })
-    const memberName = ({
-      db,
-      at,
-      by
-    }: {
-      readonly db: DrizzleBuilders
-      readonly at: DraftAt.Encoded
-      readonly by: string
-    }) =>
-      sql`(${db
-        .select({ name: member.name })
-        .from(member)
-        .where(and(eq(member.organizationId, at.organizationId), eq(member.id, by)))})`
     const ofImport = <T extends ImportChild>({ table, at }: { readonly table: T; readonly at: DraftAt.Encoded }) =>
       and(eq(table.organizationId, at.organizationId), eq(table.importId, at.importId))
 
@@ -675,7 +662,7 @@ export const DraftStoreD1 = Layer.effect(
                 organizationId: sql`${at.organizationId}`.as("organizationId"),
                 id: sql`${at.importId}`.as("id"),
                 actorId: sql`${by}`.as("actorId"),
-                actorName: sql`${memberName({ db, at, by })}`.as("actorName"),
+                actorName: sql`${memberNameOf({ db, organizationId: at.organizationId, by })}`.as("actorName"),
                 fileName: sql`${r.fileName}`.as("fileName"),
                 headJson: sql`COALESCE((${db
                   .select({ headJson: importUpload.headJson })
@@ -766,7 +753,7 @@ export const DraftStoreD1 = Layer.effect(
               organizationId: sql`${r.at.organizationId}`.as("organizationId"),
               id: sql`${r.id}`.as("id"),
               actorId: sql`${r.by}`.as("actorId"),
-              actorName: sql`${memberName({ db, at: r.at, by: r.by })}`.as("actorName"),
+              actorName: sql`${memberNameOf({ db, organizationId: r.at.organizationId, by: r.by })}`.as("actorName"),
               operator: sql`${r.operator}`.as("operator"),
               action: sql`${r.action}`.as("action"),
               detail: sql`${r.detail}`.as("detail"),
@@ -813,7 +800,9 @@ export const DraftStoreD1 = Layer.effect(
                 rowId: sql`${r.row}`.as("rowId"),
                 decisionJson: sql`${r.decision}`.as("decisionJson"),
                 decidedById: sql`${r.by}`.as("decidedById"),
-                decidedByName: sql`${memberName({ db, at: r.at, by: r.by })}`.as("decidedByName"),
+                decidedByName: sql`${memberNameOf({ db, organizationId: r.at.organizationId, by: r.by })}`.as(
+                  "decidedByName"
+                ),
                 updatedAt: sql`${r.now}`.as("updatedAt"),
                 draftHolds: sql`${r.holds}`.as("draftHolds")
               })
