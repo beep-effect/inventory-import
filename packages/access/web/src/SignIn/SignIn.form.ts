@@ -65,8 +65,8 @@ export const passwordMissing = signInBook.en.PasswordMissing
 
 /**
  * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
- * {@link AccountSignUpForm} checks the new password against this minimum and shows {@link passwordShort}
- * if the password is too short.
+ * {@link AccountSignUpForm} and {@link SignUpForm} check the new password against this minimum and show
+ * {@link passwordShort} if the password is too short.
  *
  * @category constants
  */
@@ -219,7 +219,8 @@ export declare namespace AccountSignUpForm {
  *
  * **Details**
  *
- * The sign-in form's typed text decodes to either an email or a username, and to a redacted password.
+ * The sign-in form's typed text decodes to either an email or a redacted {@link TypedUsername},
+ * and to a redacted password.
  *
  * @see {@link SignInForm.Encoded} for the credentials as entered on the sign-in page
  * @category models

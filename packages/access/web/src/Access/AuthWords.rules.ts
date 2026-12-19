@@ -44,8 +44,8 @@ const notDone = AuthStep.match({
 })
 
 /**
- * The sentence an answer itself decides: too many attempts, a test account the menu could not sign in as, a code the
- * app has a sentence for, or an address already in use; none when the status and the step decide.
+ * Checks for too many attempts, a refused test account, a banned account, a code in {@link credentialProblems}
+ * or {@link byCode}, then an address already in use. Returns none when the status and the step decide.
  */
 const sentenceOfAnswer = ({
   refused,

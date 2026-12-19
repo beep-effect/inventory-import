@@ -146,6 +146,8 @@ export type PeopleTableRoleCellProps = {
 
 /** A person's role: a choice for an admin, of anyone with an email; its word for everyone else.
  * {@link roleChoice} labels the choices. Everyone else sees the label from {@link roleWords}.
+ * {@link PeopleTableRole} passes the props from {@link roleCellOf}, including whether the viewer can edit
+ * the role and whether a save is in progress.
  *
  * @category constructors
  */

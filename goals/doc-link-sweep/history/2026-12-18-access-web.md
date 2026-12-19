@@ -433,3 +433,23 @@ All seven original ranges and hashes matched. Only those comments
 changed in the four source files. Bun produced identical runtime output.
 All seven package documentation checks and 177 focused tests passed.
 Independent review is pending.
+
+## Reread at `0421eabadb`
+
+All four required checks passed. The readers covered 1,012 items in
+31 minutes and 54 seconds with 42 new readings and 418 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`ccf26642960cfaa501582e484e2028c6787732039a4dfb624c1ec3ab12c003f6`.
+The verified local archive has SHA-256
+`cf9fc81b2be78a6aafe14cf6bfaf55cc30ac44756ad17a85bd02de816d87b10a`.
+
+All seven previous findings cleared. Six new findings concerned the
+refusal lookup tables, role cell data, the previous login method, rejected
+form submissions, the shared password minimum and the decoded username.
+No item reached escalation and no required direction was missing.
+
+All six original ranges and hashes matched. Only those comments changed
+in the four source files. Existing links survived and Bun produced
+identical runtime output. All seven package documentation checks and
+135 focused tests passed. Independent review is pending.

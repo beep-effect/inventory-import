@@ -3,6 +3,7 @@
  * {@link readerSignInForms} supplies the forms in the reader's language. {@link accountPressed} tracks the selected
  * test account and {@link formPressed} submits the form. {@link organizationName} holds the name sent to
  * {@link createOrganization} for the first organization.
+ * {@link previousLogin} reads the last sign-in method from this browser's cookie when available.
  *
  * @packageDocumentation
  */
@@ -63,6 +64,7 @@ const pressSignIn = reportFormPress("The sign-in form stopped before it was sent
  * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the
  * {@link Pressable} form, not a function: a setter given a function calls it as an updater and passes its result
  * on, so the press would arrive as TanStack's promise and fail every time.
+ * {@link reportFormPress} logs a rejected submission promise. The submit atom handles its own refusals.
  *
  * @category programs
  */
