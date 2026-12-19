@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -42,6 +43,20 @@ import { testAccountPassword } from "./TestAccounts.config.ts"
 import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 import { profileVerification } from "./internal/profileVerification.ts"
+
+/**
+ * The site's own address when it is a local HTTPS site (a `*.localhost` origin, as `bun run dev` serves it), which
+ * serves passkeys with no review mailbox: an agent's signing page needs a person's passkey on the local site too.
+ *
+ * **Details**
+ *
+ * A hosted D1 site still serves passkeys only with its review mailbox; a plain `http:` address never does, since
+ * WebAuthn needs a secure origin.
+ *
+ * @category rules
+ */
+export const localPasskeySite = (address: O.Option<URL>): O.Option<URL> =>
+  O.filter(address, (url) => url.protocol === "https:" && Str.endsWith(".localhost")(url.hostname))
 
 /**
  * Builds the Worker's {@link BetterAuth} layer with the D1 adapter from {@link authDatabaseOver}.
@@ -121,7 +136,10 @@ export const signIn = (options: {
           declared: [
             ...profile,
             ...authPlugins({
-              passkeySite: O.map(demo, ({ site }) => site),
+              passkeySite: O.orElse(
+                O.map(demo, ({ site }) => site),
+                () => localPasskeySite(settings.publicUrl)
+              ),
               demo,
               challenge: O.none(),
               usernames,

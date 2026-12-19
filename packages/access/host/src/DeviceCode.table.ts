@@ -8,6 +8,7 @@ import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core
 
 import { date } from "@beep/d1/DrizzleColumn"
 
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
@@ -30,7 +31,7 @@ export const deviceCode = sqliteTable(
     clientId: text("clientId"),
     scope: text("scope"),
     oauthClientId: text("oauthClientId"),
-    resources: text("resources")
+    resources: d1ColumnKinds.json("resources")
   },
   (table) => [
     ...oauthChecks({ table: "deviceCode", columns: table }),
