@@ -6,7 +6,7 @@
  *
  * It names no `activity` line as stood in for, and asks no press to be held: in memory, today's confirm writes its
  * line to the catalog's own twin, which no audit trail reads. A take-back's line is read only once `takeBackLineKept`
- * says the model keeps it, as on D1.
+ * says the model keeps it and the original write did not store its own line.
  *
  * @packageDocumentation
  */
@@ -14,6 +14,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -23,6 +24,7 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ImportLine, ImportLines } from "@inventory/kernel/ImportLine"
 
 import { LineKept, takeBackLineKept } from "../Import/values/LineKept.value.ts"
+import { LegacyMemory } from "../internal/legacyMemory.ts"
 import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
 import type { ModelLineStoreShape } from "./ModelLineStore.port.ts"
 import { ModelLineStore } from "./ModelLineStore.port.ts"
@@ -55,15 +57,20 @@ const storedOf = (line: BatchLine): ImportLine =>
 export const ModelLineStoreMemory: Layer.Layer<ModelLineStore, never, ImportBatchesMemory> = Layer.effect(
   ModelLineStore,
   Effect.gen(function* () {
+    const legacy = yield* Effect.serviceOption(LegacyMemory)
     const { ref } = yield* ImportBatchesMemory
     const recent: ModelLineStoreShape["recent"] = Effect.fn("ModelLineStore.recent")(
       function* (asked): Effect.fn.Return<ImportLines> {
         const state = yield* Ref.get(ref)
+        const originals = O.isSome(legacy)
+          ? yield* legacy.value.originalLines(asked.organizationId)
+          : HashSet.empty<string>()
         const ours = A.filter(
           state.lines,
           (line) =>
             line.organizationId === asked.organizationId &&
-            (BatchAction.is.ImportedItems(line.action) || LineKept.is.ByTheModel(takeBackLineKept))
+            (BatchAction.is.ImportedItems(line.action) ||
+              (LineKept.is.ByTheModel(takeBackLineKept) && !HashSet.has(originals, line.press)))
         )
         return ImportLines.make({ lines: A.map(A.take(A.sort(ours, newestFirst), asked.most), storedOf), standIn: [] })
       }

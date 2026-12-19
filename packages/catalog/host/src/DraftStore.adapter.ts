@@ -877,30 +877,22 @@ export const DraftStoreD1 = Layer.effect(
         build: ({ request: at, db }) => db.delete(table).where(and(ofImport({ table, at }), fresh({ db, at })))
       })
     const eraseHistory = yield* erase(importDecisionHistory)
-    const preserveModelLines = yield* Drizzle.statement({
-      Request: DraftAt,
-      Result: NoRows,
-      build: ({ request: at, db }) =>
-        preserveConfirmLines({
-          db,
-          organizationId: at.organizationId,
-          importId: at.importId,
-          guard: fresh({ db, at }),
-          source: "Model"
-        })
-    })
-    const preserveBatchLines = yield* Drizzle.statement({
-      Request: DraftAt,
-      Result: NoRows,
-      build: ({ request: at, db }) =>
-        preserveConfirmLines({
-          db,
-          organizationId: at.organizationId,
-          importId: at.importId,
-          guard: fresh({ db, at }),
-          source: "Batch"
-        })
-    })
+    const preserveLines = (source: "Model" | "Batch" | "TakeBack") =>
+      Drizzle.statement({
+        Request: DraftAt,
+        Result: NoRows,
+        build: ({ request: at, db }) =>
+          preserveConfirmLines({
+            db,
+            organizationId: at.organizationId,
+            importId: at.importId,
+            guard: fresh({ db, at }),
+            source
+          })
+      })
+    const preserveModelLines = yield* preserveLines("Model")
+    const preserveBatchLines = yield* preserveLines("Batch")
+    const preserveTakeBacks = yield* preserveLines("TakeBack")
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
     const clearDecision = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, row: S.String }),
@@ -1105,6 +1097,7 @@ export const DraftStoreD1 = Layer.effect(
           ? [
               preserveModelLines(at),
               preserveBatchLines(at),
+              preserveTakeBacks(at),
               ...A.map(eraseChildren, (eraseOne) => eraseOne(at)),
               removeDraft(at)
             ]

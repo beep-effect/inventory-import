@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
 import type * as LogLevel from "effect/LogLevel"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -23,6 +24,7 @@ import type * as ItemState from "../Item.state.ts"
 import { canMergeItemValues, mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
 import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
+import { EditAudit } from "../values/EditAudit.value.ts"
 import { ItemValues } from "../values/ItemValues.value.ts"
 
 /**
@@ -216,7 +218,8 @@ export const decide: {
         fields,
         aisle: cmd.aisle,
         version: cmd.version,
-        by: actor.memberId
+        by: actor.memberId,
+        audit: O.some(EditAudit.make({ operator: actor.operator }))
       })
     ]
   })

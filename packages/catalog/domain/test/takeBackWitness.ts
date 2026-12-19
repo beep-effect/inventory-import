@@ -47,6 +47,7 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
@@ -280,7 +281,15 @@ const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.when(CreateItem.Command.make({ ...key, ...creation })),
   Story.then(bolt, ItemCreated.Event.make({ ...creation, organizationId, createdBy: by })),
   Story.when(edit),
-  Story.then(bolt, ItemEdited.Event.make({ ...change, by, fields: merged })),
+  Story.then(
+    bolt,
+    ItemEdited.Event.make({
+      ...change,
+      by,
+      fields: merged,
+      audit: O.some(EditAudit.make({ operator: actor.operator }))
+    })
+  ),
   // The retry sees the merged record and its new aisle, but still names the old version.
   Story.when(edit),
   Story.then(bolt),
@@ -294,7 +303,16 @@ const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       values: valuesOf(original)
     })
   ),
-  Story.then(bolt, ItemEdited.Event.make({ aisle: change.aisle, by, version: "e2", fields: creation.fields }))
+  Story.then(
+    bolt,
+    ItemEdited.Event.make({
+      aisle: change.aisle,
+      by,
+      version: "e2",
+      fields: creation.fields,
+      audit: O.some(EditAudit.make({ operator: actor.operator }))
+    })
+  )
 )
 
 const unreadable = { ...creation, fields: "legacy" }

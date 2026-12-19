@@ -759,6 +759,7 @@ export const takeBackStep: {
       ? Struct.assign(confirm, {
           takeBack: O.some(
             MemTakeBack.make({
+              withLine: LineKept.is.WithTheWrite(write.line),
               id: write.takeBack,
               byName: takenBackBy,
               at,

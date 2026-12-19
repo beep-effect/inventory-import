@@ -1,12 +1,12 @@
 /**
- * Preserves committed confirm lines into `activity` in the same D1 batch before an import's removal erases
+ * Preserves committed confirm and take-back lines into `activity` in the same D1 batch before an import's removal erases
  * `importBatch`. A confirm whose D1 write was refused holds no `importBatch` row and is never copied.
  *
  * @packageDocumentation
  */
 
 import type { SQL } from "drizzle-orm"
-import { and, eq, inArray, notExists, sql } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { DrizzleBuilders, DrizzleBuilt } from "@beep/d1/Drizzle"
@@ -25,13 +25,40 @@ import { importLineRow } from "../ImportLineRow.table.ts"
  */
 export const confirmActions = ["Imported", "ImportedItems"] as const
 
+/**
+ * A take-back keeps its original counts. Older lines without a press id share the member and
+ * timestamp stamped on every batch the press reversed.
+ *
+ * @category predicates
+ */
+export const noOriginalTakeBack = (db: Pick<DrizzleBuilders, "select">) =>
+  notExists(
+    db
+      .select({ one: sql`1` })
+      .from(activity)
+      .where(
+        and(
+          eq(activity.organizationId, importBatch.organizationId),
+          inArray(activity.action, ["TookBack", "TookBackAnImport", "FinishedTakeBack", "FinishedACutOffTakeBack"]),
+          or(
+            eq(activity.pressId, importBatch.takeBackId),
+            and(
+              isNull(activity.pressId),
+              eq(activity.actorId, importBatch.takenBackById),
+              eq(activity.createdAt, importBatch.takenBackAt)
+            )
+          )
+        )
+      )
+  )
+
 /** Inputs shared by the confirm-line preservation statements before `importBatch` is deleted. */
 interface PreserveConfirmInput {
   readonly db: DrizzleBuilders
   readonly organizationId: string
   readonly importId: string
   readonly guard: SQL | undefined
-  readonly source: "Model" | "Batch"
+  readonly source: "Model" | "Batch" | "TakeBack"
 }
 
 const noExistingConfirmLine = (db: DrizzleBuilders) => {
@@ -60,7 +87,8 @@ const freshActivityUuid = () =>
 /**
  * Preserves every committed confirm line for `importId` into `activity` before `importBatch` is deleted:
  * from projected `importLineRow` (`"Model"`) or synthesized from `importBatch`, `importDraft`, and
- * `importBatchRow` when `importLineRow` has not been projected yet (`"Batch"`).
+ * `importBatchRow` when `importLineRow` has not been projected yet (`"Batch"`). The `"TakeBack"` pass
+ * keeps one line per reversal, summing its batches only if the projected line is still pending.
  *
  * @category constructors
  */
@@ -70,8 +98,56 @@ export const preserveConfirmLines = ({
   importId,
   guard,
   source
-}: PreserveConfirmInput): DrizzleBuilt =>
-  source === "Model"
+}: PreserveConfirmInput): DrizzleBuilt => {
+  if (source === "TakeBack")
+    return db
+      .insert(activity)
+      .select(
+        db
+          .select({
+            organizationId: importBatch.organizationId,
+            id: sql`coalesce(${importLineRow.id}, ${freshActivityUuid().sql})`.as("id"),
+            actorId: sql`${importBatch.takenBackById}`.as("actorId"),
+            actorName: sql`coalesce(${importLineRow.actorName}, ${importBatch.takenBackByName})`.as("actorName"),
+            operator: sql`coalesce(${importLineRow.operator}, ${importBatchRow.takenBackOperator})`.as("operator"),
+            action: sql`coalesce(${importLineRow.action}, 'TookBack')`.as("action"),
+            detail: sql`coalesce(${importLineRow.detail}, '')`.as("detail"),
+            createdAt: sql`coalesce(${importLineRow.createdAt}, ${importBatch.takenBackAt})`.as("createdAt"),
+            fact: sql`CASE WHEN ${importLineRow.id} IS NOT NULL THEN ${importLineRow.fact}
+          ELSE json_object('_tag','TookBack','fileName',${importDraft.fileName},'removed',sum(${importBatch.removed}),
+            'restored',sum(${importBatch.restored}),'kept',sum(${importBatch.kept})) END`.as("fact"),
+            pressId: importBatch.takeBackId
+          })
+          .from(importBatch)
+          .innerJoin(
+            importDraft,
+            and(eq(importDraft.organizationId, importBatch.organizationId), eq(importDraft.id, importBatch.importId))
+          )
+          .leftJoin(
+            importLineRow,
+            and(
+              eq(importLineRow.organizationId, importBatch.organizationId),
+              eq(importLineRow.pressId, importBatch.takeBackId),
+              inArray(importLineRow.action, ["TookBack", "TookBackAnImport"])
+            )
+          )
+          .leftJoin(
+            importBatchRow,
+            and(eq(importBatchRow.organizationId, importBatch.organizationId), eq(importBatchRow.id, importBatch.id))
+          )
+          .where(
+            and(
+              eq(importBatch.organizationId, organizationId),
+              eq(importBatch.importId, importId),
+              isNotNull(importBatch.takeBackId),
+              guard,
+              noOriginalTakeBack(db)
+            )
+          )
+          .groupBy(importBatch.organizationId, importBatch.takeBackId)
+      )
+      .onConflictDoNothing({ target: [activity.organizationId, activity.id] })
+  return source === "Model"
     ? db
         .insert(activity)
         .select(
@@ -146,3 +222,4 @@ export const preserveConfirmLines = ({
             )
         )
         .onConflictDoNothing({ target: [activity.organizationId, activity.id] })
+}

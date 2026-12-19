@@ -1533,8 +1533,7 @@ export const importsEndpoints = Effect.gen(function* () {
       // Nothing stands to take back (a second press): nothing is written, and the import is answered as it is.
       if (A.isReadonlyArrayEmpty(standing.confirms)) return yield* viewOf(actor, draft)
       // Where the take-back's Activity line is kept: with D1's write wherever the model did not record the take-back,
-      // and where it did, as `takeBackLineKept` says (with the write until `EditItem`: the model's walk can count items
-      // an Items-page edit kept in D1), so each take-back is said once and none is lost. `unrecorded` is true where the
+      // and with the model for a recorded press. `unrecorded` is true where the
       // model has no record of the import (staged before it): its items in the model are the seed's copies.
       const { line, unrecorded }: { readonly line: LineKept; readonly unrecorded: boolean } = O.isNone(commands)
         ? { line: LineKept.Enum.WithTheWrite, unrecorded: false }

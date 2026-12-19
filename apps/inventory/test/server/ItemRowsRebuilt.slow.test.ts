@@ -20,6 +20,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -40,15 +41,22 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { CatalogHandled } from "@inventory/catalog-domain/Catalog.model"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as RestoreItem from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { CallAllowanceTaken } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1, catalogLayerOptions } from "@inventory/model-app/CatalogHost"
 
 import { TestDatabase } from "./support/app.ts"
@@ -273,6 +281,75 @@ const hosted = Effect.fn("test.hosted")(function* (input: {
 })
 
 type Errors = SqlError.SqlError | S.SchemaError
+
+layer(ItemRowStoreD1.pipe(Layer.provideMerge(TestDatabase)))("Activity across a rebuild", (it) => {
+  it.effect(
+    "keeps a historical random id and reuses the projected id after the markers are cleared",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      ItemRowStore | SqlClient.SqlClient
+    > {
+      const store = yield* ItemRowStore
+      const sql = yield* SqlClient.SqlClient
+      const item = `${prairie}/BLT-0042`
+      const place = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
+      const at = DateTime.makeUnsafe("2026-12-19T12:00:00Z")
+      const oldId = "9db00eb3-1894-4be7-9097-01434f848005"
+      yield* sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
+        VALUES (${oldId}, ${prairie}, 'mem_dana', 'Dana Whitfield', 'ItemEdited', 'original', '2026-12-18T12:00:00.000Z')`
+      const fields =
+        '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.10","description":null,"category":"Components","uom":"EA","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"tags":[],"firstReceivedOn":null,"dimensions":null,"vendors":[]}'
+      const writes = [
+        ItemRowWrite.cases.Created.make({
+          place: place(1),
+          at,
+          row: ItemRow.make({
+            item,
+            organizationId: prairie,
+            createdBy: "mem_dana",
+            importId: firstImport,
+            confirm: "first-confirm",
+            row: 2,
+            part: 0,
+            fields: asFirst,
+            version: "v1"
+          })
+        }),
+        ItemRowWrite.cases.Edited.make({
+          item,
+          place: place(2),
+          at,
+          fields,
+          by: "mem_dana",
+          version: "old",
+          aisle: "",
+          audit: O.none()
+        }),
+        ItemRowWrite.cases.Edited.make({
+          item,
+          place: place(3),
+          at,
+          fields,
+          by: "mem_dana",
+          version: "new",
+          aisle: "A",
+          audit: O.some(EditAudit.make({ operator: "" }))
+        })
+      ]
+      const lines = sql`SELECT id, detail FROM activity WHERE organizationId = ${prairie} AND action = 'ItemEdited' ORDER BY rowid`
+      yield* store.write(writes, prairie)
+      const before = yield* lines
+      expect(before).toEqual([
+        { id: oldId, detail: "original" },
+        { id: expect.any(String), detail: "" }
+      ])
+      yield* emptied
+      yield* store.write(writes, prairie)
+      expect(yield* lines).toEqual(before)
+    })
+  )
+})
 
 layer(TestDatabase)("ItemRows rebuilt by a new version, on D1", (it) => {
   it.effect(

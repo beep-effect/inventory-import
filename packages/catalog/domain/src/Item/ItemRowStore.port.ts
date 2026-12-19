@@ -28,7 +28,9 @@ import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 export interface ItemRowStoreShape {
   /**
    * Writes one organization's writes, of one item or several, in order, each at most once by its place. A write of an
-   * item another organization's instance names is never made.
+   * item another organization's instance names is never made. In one batch a fresh edit updates the projected row,
+   * writes its Activity line when the event carries audit, mirrors the change into the legacy item if present,
+   * then marks the event. An older edit updates both rows without adding a line.
    */
   readonly write: {
     /**

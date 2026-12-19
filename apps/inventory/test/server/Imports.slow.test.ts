@@ -387,6 +387,14 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         2,
         ["fragile"]
       ])
+      const mirrored = yield* storedItems("org_prairie")
+      const legacy = yield* Effect.fromOption(A.findFirst(mirrored, (row) => row.id === crate.id))
+      expect([legacy.name, digits(legacy.unitCost), legacy.revision, legacy.tags]).toEqual([
+        edited.name,
+        "4.6",
+        2,
+        ["fragile"]
+      ])
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
       const taken = yield* client.imports

@@ -7,8 +7,8 @@
  *
  * **Details**
  *
- * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are D1's `item` table,
- * which the Items page no longer reads (it asks the model's queries, over these rows). Two things `ItemPages` here does
+ * Its own rows feed the Items page. When the catalog twin is present, it also receives fresh edits so its
+ * take-back sees the changed revisions. Two things `ItemPages` here does
  * not imitate, and a test of them belongs on D1: the search's forgiveness of one wrong letter and its ranking, and
  * the creator's name, which the D1 adapter reads from the member record (here the creator is named by their member
  * id).
@@ -33,18 +33,23 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { WritePlace } from "@inventory/kernel/EventPlace"
-import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ImportLine } from "@inventory/kernel/ImportLine"
 import { ownValue } from "@inventory/kernel/Invariant"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
+import { LegacyMemory } from "../internal/legacyMemory.ts"
 import { facetsOf, pageOf, storedItemOf } from "./ItemPage.rules.ts"
 import type { ItemPagesShape } from "./ItemPages.port.ts"
 import { ItemPages } from "./ItemPages.port.ts"
 import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
-import { onlyOfOrganization } from "./ItemRowWrite.rules.ts"
+import { editLineId, onlyOfOrganization } from "./ItemRowWrite.rules.ts"
 import type { Version } from "./ItemText.schema.ts"
 import { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
@@ -94,8 +99,9 @@ export declare namespace RowStanding {
  *
  * What the item rows in memory hold: each stored item's row by its instance, when it was created and how many changes
  * it has had (`standing`, by the same instance), every copy a replace put aside in the order they were written, and
- * the place of every write already made.
+ * the edit lines by Activity id and the place of every write already made.
  *
+ * @see {@link ItemRowsState.Encoded} for the encoded state
  * @category models
  */
 export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: unique symbol }>()(
@@ -103,6 +109,7 @@ export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: uni
     rows: S.HashMap(ItemInstance, ItemRow).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     standing: S.HashMap(ItemInstance, RowStanding).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     copies: S.Array(ReplacedCopy).pipe(S.withConstructorDefault(Effect.sync(A.empty<ReplacedCopy>))),
+    editLines: S.HashMap(ActivityId, ImportLine).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).pipe($I.annotate("ItemRowsState", { description: "The item projection's in-memory records and write marks." }))
 ) {}
@@ -110,12 +117,14 @@ export declare namespace ItemRowsState {
   /**
    * The `ItemRowsState` shape as it is encoded.
    *
+   * @see {@link ItemRowsState} for the decoded state
    * @category models
    */
   export interface Encoded {
     readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
     readonly standing: HashMap.HashMap<ItemInstance.Encoded, RowStanding.Encoded>
     readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
+    readonly editLines: HashMap.HashMap<ActivityId.Encoded, ImportLine.Encoded>
     readonly marks: HashSet.HashSet<WritePlace.Encoded>
   }
 }
@@ -200,13 +209,41 @@ const applied: {
         rows: HashMap.remove(state.rows, w.item),
         standing: HashMap.remove(state.standing, w.item)
       }),
-    Edited: (w) =>
-      Struct.assign(state, {
+    Edited: (w) => {
+      const line = O.all({
+        row: HashMap.get(state.rows, w.item),
+        audit: w.audit,
+        id: editLineId(w),
+        fields: ItemFields.FromJson.decodeOption(w.fields)
+      })
+      const lines = state.editLines
+      return Struct.assign(state, {
+        editLines: O.match(line, {
+          onNone: () => lines,
+          onSome: ({ row, audit, id, fields }) =>
+            HashMap.set(
+              lines,
+              id,
+              ImportLine.make({
+                id,
+                organizationId: OrganizationId.make(row.organizationId),
+                actorId: MemberId.make(w.by),
+                // The twin holds no members, so the line names the member by id where D1 reads the name.
+                actorName: w.by,
+                createdAt: w.at,
+                operator: DisplayName.decodeOption(audit.operator),
+                action: "ItemEdited",
+                detail: "",
+                fact: O.some(ActivityFact.cases.ItemEdited.make({ sku: fields.sku, name: fields.name }))
+              })
+            )
+        }),
         rows: HashMap.modify(state.rows, w.item, (row) =>
           ItemRow.make(Struct.assign(row, { fields: w.fields, aisle: w.aisle, version: w.version }))
         ),
         standing: changedOnce(state.standing, w.item)
       })
+    }
   })
 )
 
@@ -429,11 +466,27 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
   ItemRowStore,
   Effect.gen(function* () {
     const { ref } = yield* ItemRowsMemory
+    const legacy = yield* Effect.serviceOption(LegacyMemory)
     const write: ItemRowStoreShape["write"] = dual(
       2,
       Effect.fnUntraced(function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void> {
         yield* onlyOfOrganization(self, organizationId)
-        yield* Ref.update(ref, (state) => A.reduce(self, state, writeOnce))
+        const edits = yield* Ref.modify(ref, (state) => {
+          let fresh: ReadonlyArray<ItemRowWrite.Edited> = []
+          const next = A.reduce(self, state, (before, change) => {
+            const after = writeOnce(before, change)
+            if (
+              before !== after &&
+              ItemRowWrite.guards.Edited(change) &&
+              O.isSome(change.audit) &&
+              HashMap.has(before.rows, change.item)
+            )
+              fresh = A.append(fresh, change)
+            return after
+          })
+          return Tuple.make(fresh, next)
+        })
+        if (O.isSome(legacy) && A.isReadonlyArrayNonEmpty(edits)) yield* legacy.value.mirror(edits)
       })
     )
     const versions: ItemRowStoreShape["versions"] = dual(

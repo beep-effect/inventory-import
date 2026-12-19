@@ -18,10 +18,12 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -30,8 +32,9 @@ import * as Span from "@beep/observability/Span"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
   suggestionFromStored,
@@ -70,12 +73,15 @@ import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
 import { facetsOf, pageOf } from "./Item/ItemPage.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { ItemStore } from "./Item/ItemStore.port.ts"
+import { itemKeyOf } from "./Item/ItemText.schema.ts"
 import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
 import { EditOutcome } from "./Item/values/EditOutcome.value.ts"
 import type { SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
 import { $I } from "./internal/identity.ts"
+import type { LegacyMemoryShape } from "./internal/legacyMemory.ts"
+import { LegacyMemory } from "./internal/legacyMemory.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
@@ -525,6 +531,48 @@ export interface CatalogMemoryOptions {
  */
 export const offline: CatalogMemoryOptions = { answerer: Answerer.off, calls: 40 }
 
+const legacyMemory = Layer.effect(
+  LegacyMemory,
+  Effect.gen(function* () {
+    const ref = yield* CatalogMemoryRef
+    const mirror: LegacyMemoryShape["mirror"] = (edits) =>
+      Ref.update(ref, (state) =>
+        Struct.assign(state, {
+          items: A.map(state.items, (entry) =>
+            A.reduce(edits, entry, (current, edit) => {
+              if (itemKeyOf({ organizationId: entry.organizationId, sku: entry.item.sku }) !== edit.item) return current
+              const record = ItemFields.FromJson.decodeOption(edit.fields)
+              if (O.isNone(record)) return current
+              return Struct.assign(current, {
+                item: StoredItem.make({
+                  ...current.item,
+                  ...record.value,
+                  aisleLabel: O.liftPredicate(edit.aisle, Str.isNonEmpty),
+                  revision: current.item.revision + 1
+                }),
+                updated: O.some(MemUpdate.make({ by: edit.by, at: edit.at }))
+              })
+            })
+          )
+        })
+      )
+    const originalLines: LegacyMemoryShape["originalLines"] = (organizationId) =>
+      Effect.map(Ref.get(ref), (state) =>
+        HashSet.fromIterable(
+          A.flatMap(state.confirms, (confirm) =>
+            confirm.organizationId === organizationId
+              ? A.map(
+                  A.filter(O.toArray(confirm.takeBack), (taken) => taken.withLine),
+                  (taken) => taken.id
+                )
+              : []
+          )
+        )
+      )
+    return LegacyMemory.of({ mirror, originalLines })
+  })
+)
+
 /**
  * Every port of the catalog in memory, and the state they share, set up as `options` says: a test that wants a model
  * passes `Answerer.scripted(...)`, and one that wants the allowance used passes `calls: 0`. The table assistant's
@@ -532,9 +580,12 @@ export const offline: CatalogMemoryOptions = { answerer: Answerer.off, calls: 40
  *
  * @category layers
  */
-export const catalogMemoryWith = (options: CatalogMemoryOptions): Layer.Layer<CatalogPorts | CatalogMemoryRef> =>
+export const catalogMemoryWith = (
+  options: CatalogMemoryOptions
+): Layer.Layer<CatalogPorts | CatalogMemoryRef | LegacyMemory> =>
   Layer.mergeAll(
     ImportStoreMemory,
+    legacyMemory,
     ItemStoreMemory,
     SuggestionStoreMemory,
     AssistantLogMemory,
@@ -547,4 +598,4 @@ export const catalogMemoryWith = (options: CatalogMemoryOptions): Layer.Layer<Ca
  *
  * @category layers
  */
-export const catalogMemory: Layer.Layer<CatalogPorts | CatalogMemoryRef> = catalogMemoryWith(offline)
+export const catalogMemory: Layer.Layer<CatalogPorts | CatalogMemoryRef | LegacyMemory> = catalogMemoryWith(offline)

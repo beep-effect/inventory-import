@@ -32,6 +32,7 @@ import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 
 import * as Rule from "../src/Item/Item.transition.ts"
 import { aggregateFailures, standingOf, whatBroke } from "./proving.ts"
@@ -79,6 +80,9 @@ layer(NodeServices.layer)("Item", (it) => {
         Effect.provideService(CurrentActor, witnessActor)
       )
       expect(recorded.length).toBe(1)
+      expect(A.map(recorded, (event) => [event.by, event.audit])).toEqual([
+        ["dana", O.some(EditAudit.make({ operator: "" }))]
+      ])
       expect(
         A.filter(aggregateFailures(report), (failure) => failure !== "acceptance unknown  EditItem"),
         said
@@ -133,7 +137,13 @@ it("the edit rules catch a missing version check, a replaced SKU and an event on
     aisle: "A-12",
     version: "e1"
   })
-  const event = ItemEdited.Event.make({ fields, aisle: command.aisle, version: command.version, by: "dana" })
+  const event = ItemEdited.Event.make({
+    fields,
+    aisle: command.aisle,
+    version: command.version,
+    by: "dana",
+    audit: O.some(EditAudit.make({ operator: "" }))
+  })
   const after = ItemEdited.evolve(before, event)
   const step = { before, command, events: [event], after }
   expect(Rule.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames(step)).toBe(true)

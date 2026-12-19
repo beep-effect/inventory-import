@@ -474,9 +474,9 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
       const stored = A.findFirst(final, (item) => item.id === original.id)
       expect(stored).toEqual(O.some(edited))
       const activity =
-        yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
+        yield* sql`SELECT actorId, detail, json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
        AND action = 'ItemEdited'`
-      expect(activity).toEqual([{ sku: "ABC-0002", name: "Steel Bracket, checked" }])
+      expect(activity).toEqual([{ actorId: editor.id, detail: "", sku: "ABC-0002", name: "Steel Bracket, checked" }])
     })
   )
   it.effect(

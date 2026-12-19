@@ -24,6 +24,7 @@ import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 
 import { valuesOf } from "./support.ts"
@@ -32,6 +33,7 @@ const editor = Actor.make({
   organizationId: "prairie",
   memberId: "dana",
   name: "Dana",
+  operator: "Casey Operator",
   role: "editor",
   agent: O.none()
 })
@@ -57,6 +59,8 @@ it.effect.prop(
     const events = yield* EditItem.decide(before, command).pipe(Effect.provideService(CurrentActor, editor))
     expect(events).toHaveLength(1)
     const event = yield* Effect.fromOption(A.head(events)).pipe(Effect.orDie)
+    expect(event.by).toBe(editor.memberId)
+    expect(event.audit).toEqual(O.some(EditAudit.make({ operator: "Casey Operator" })))
     const after = ItemEdited.evolve(before, event)
     assertTrue(ItemState.guards.Stored(after))
     expect(after.organizationId).toBe(before.organizationId)

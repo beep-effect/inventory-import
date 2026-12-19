@@ -42,6 +42,7 @@ import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 
 import { ItemFacets } from "../src/Item/ItemFacets.query.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
@@ -165,7 +166,14 @@ const edit = EditItem.Command.make({
   version: "e1"
 })
 /** What that edit records when `by` sends it. */
-const edited = (by: Actor) => ItemEdited.Event.make({ fields: asEdited, aisle: "A-12", version: "e1", by: by.memberId })
+const edited = (by: Actor) =>
+  ItemEdited.Event.make({
+    fields: asEdited,
+    aisle: "A-12",
+    version: "e1",
+    by: by.memberId,
+    audit: O.some(EditAudit.make({ operator: by.operator }))
+  })
 /** The bolt after that edit. */
 const storedAsEdited = {
   status: "Stored",
@@ -615,7 +623,16 @@ it.effect(
           version: "e2"
         })
       ),
-      Story.then(bolt, ItemEdited.Event.make({ fields: asThird, aisle: "", version: "e2", by: "dana" })),
+      Story.then(
+        bolt,
+        ItemEdited.Event.make({
+          fields: asThird,
+          aisle: "",
+          version: "e2",
+          by: "dana",
+          audit: O.some(EditAudit.make({ operator: dana.operator }))
+        })
+      ),
       Story.state(bolt, { status: "Stored", createdBy: "ana", fields: asThird, aisle: "", version: "e2" })
     )
 )
