@@ -117,7 +117,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   const demoEnabled = O.isSome(mailbox)
   // A local HTTPS site offers passkeys as the review site does, so a person can sign an agent's proposal there.
   const passkeysOffered =
-    demoEnabled || O.isSome(localPasskeySite(S.decodeUnknownOption(S.URLFromString)(env.BETTER_AUTH_URL)))
+    demoEnabled || S.decodeUnknownOption(S.URLFromString)(env.BETTER_AUTH_URL).pipe(localPasskeySite, O.isSome)
   const regularAuth = HttpClient.HttpClient.pipe(
     Effect.map((http) =>
       signIn({
