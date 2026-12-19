@@ -11,7 +11,9 @@ import * as Domain from "@alchemy.run/domain"
 import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import * as ItemState from "../Item.state.ts"
-import { Version, createdFields } from "../ItemText.schema.ts"
+import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow } from "../ItemText.schema.ts"
+import { Version, createdFields, heldAisle } from "../ItemText.schema.ts"
+import type { CreatedOn } from "../values/CreatedOn.value.ts"
 import { createdOnField } from "../values/CreatedOn.value.ts"
 
 /**
@@ -25,6 +27,7 @@ import { createdOnField } from "../values/CreatedOn.value.ts"
  * `importId`, `confirm`, `row` and `part` are the item's origin, which the table keeps so a result can tell "created
  * by this import" from "was there". `createdBy` is a member's id, never a name.
  *
+ * @see {@link Event.Encoded} for the event as stored, where an older one carries no aisle or date
  * @category models
  */
 export class Event extends Domain.Event(
@@ -33,10 +36,32 @@ export class Event extends Domain.Event(
     organizationId: S.String.pipe(S.annotateKey({ description: "The organization the item is" })),
     ...createdFields(),
     version: Version.pipe(S.annotateKey({ description: "The id of this create, which the record's version becomes" })),
+    ...heldAisle(),
     ...createdOnField()
   },
   $I.named("ItemCreated", { description: "An import's confirm created the item" })
 ) {}
+export declare namespace Event {
+  /**
+   * The ItemCreated payload, with the original date and aisle when seeded.
+   *
+   * @see {@link Event} for how the schema reads this input
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ItemCreated"
+    readonly organizationId: string
+    readonly createdBy: string
+    readonly importId: string
+    readonly confirm: ConfirmKey.Encoded
+    readonly row: SourceRow.Encoded
+    readonly part: SourcePart.Encoded
+    readonly fields: Fields.Encoded
+    readonly version: Version.Encoded
+    readonly aisle?: Aisle.Encoded
+    readonly createdOn?: CreatedOn.Encoded
+  }
+}
 
 /**
  * Makes a stored item of the event's organization, creator, record and version, whatever was there.
@@ -68,6 +93,7 @@ export const evolve = evolveBy((_: ItemState.State, e: Event): ItemState.State =
     organizationId: e.organizationId,
     createdBy: e.createdBy,
     fields: e.fields,
+    aisle: e.aisle,
     version: e.version
   })
 )

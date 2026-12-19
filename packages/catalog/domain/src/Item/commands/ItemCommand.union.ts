@@ -7,17 +7,7 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type {
-  Aisle,
-  ConfirmKey,
-  Fields,
-  OrganizationKey,
-  SkuKey,
-  SourcePart,
-  SourceRow,
-  Version
-} from "../ItemText.schema.ts"
-import type { CreatedOn } from "../values/CreatedOn.value.ts"
+import type { ConfirmKey, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as CreateItem from "./CreateItem.command.ts"
 import * as EditItem from "./EditItem.command.ts"
 import * as RemoveItem from "./RemoveItem.command.ts"
@@ -49,18 +39,7 @@ export declare namespace ItemCommand {
    * @category models
    */
   export type Encoded =
-    | {
-        readonly _tag: "CreateItem"
-        readonly organizationId: OrganizationKey.Encoded
-        readonly sku: SkuKey.Encoded
-        readonly fields: Fields.Encoded
-        readonly version: Version.Encoded
-        readonly importId: string
-        readonly confirm: ConfirmKey.Encoded
-        readonly row: SourceRow.Encoded
-        readonly part: SourcePart.Encoded
-        readonly createdOn?: CreatedOn.Encoded
-      }
+    | CreateItem.Command.Encoded
     | {
         readonly _tag: "ReplaceItem"
         readonly organizationId: OrganizationKey.Encoded
@@ -87,13 +66,5 @@ export declare namespace ItemCommand {
         readonly after: Version.Encoded
         readonly importId: string
       }
-    | {
-        readonly _tag: "EditItem"
-        readonly organizationId: OrganizationKey.Encoded
-        readonly sku: SkuKey.Encoded
-        readonly expect: Version.Encoded
-        readonly fields: Fields.Encoded
-        readonly aisle: Aisle.Encoded
-        readonly version: Version.Encoded
-      }
+    | EditItem.Command.Encoded
 }

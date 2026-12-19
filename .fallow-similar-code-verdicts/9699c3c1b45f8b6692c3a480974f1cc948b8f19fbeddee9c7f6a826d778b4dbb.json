@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9699c3c1b45f8b6692c3a480974f1cc948b8f19fbeddee9c7f6a826d778b4dbb",
+  "review_key": "similar-code:review:v1:8d89a226158fee6bb32564f72b55913616754cda38f53d160501a0053f410e0d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditThatChangesNothingRecordsNothing asks that an edit whose values and aisle already match records no event. holdsEdit compares the merged editable values and the aisle after an edit, keeping both when the edit is a conflict, a retry or cannot be written. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

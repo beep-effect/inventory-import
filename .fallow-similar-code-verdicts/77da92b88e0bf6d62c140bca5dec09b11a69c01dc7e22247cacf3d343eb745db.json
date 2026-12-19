@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77da92b88e0bf6d62c140bca5dec09b11a69c01dc7e22247cacf3d343eb745db",
+  "review_key": "similar-code:review:v1:ed71e57e4c282a8a690ae235541011c878a5fbc00503f2d3acc7a8903b0a6d80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnActThatChangesNothingLeavesTheImport is a rule of the import's review aggregate about acts that leave the import as it was. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

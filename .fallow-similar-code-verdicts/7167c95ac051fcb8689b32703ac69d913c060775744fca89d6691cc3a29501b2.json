@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7167c95ac051fcb8689b32703ac69d913c060775744fca89d6691cc3a29501b2",
+  "review_key": "similar-code:review:v1:c2e6fd16cb3284f20e0d1c7133869a36e6ee589f7c0249d499604affa7718427",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditThatChangesNothingRecordsNothing asks that an edit whose values and aisle already match records no event. OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

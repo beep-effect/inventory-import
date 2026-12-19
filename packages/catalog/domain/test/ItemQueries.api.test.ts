@@ -46,7 +46,7 @@ import { ItemRows } from "../src/Item/ItemRows.projection.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
-import { recordOf } from "./support.ts"
+import { recordOf, valuesOf } from "./support.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const ana: Actor = Actor.make({
@@ -215,7 +215,7 @@ describe("The Items page's queries through the member Api", () => {
           organizationId: "org_prairie",
           sku: "BLT-0042",
           expect: "confirm-q/2/0",
-          fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "2.50", quantityOnHand: 4 }),
+          values: valuesOf({ name: "Steel Bolt, zinc plated", unitCost: "2.50", quantityOnHand: 4 }),
           aisle: "A-12",
           version: "e1"
         },
@@ -277,7 +277,7 @@ describe("The Items page's queries through the member Api", () => {
           organizationId: "org_prairie",
           sku: "BLT-0042",
           expect: "confirm-m/2/0",
-          fields: recordOf({ sku: "BLT-0042", name: "Steel Bolt, zinc plated", unitCost: "9.75", quantityOnHand: 4 }),
+          values: valuesOf({ name: "Steel Bolt, zinc plated", unitCost: "9.75", quantityOnHand: 4 }),
           aisle: "A-12",
           version: "e1"
         },

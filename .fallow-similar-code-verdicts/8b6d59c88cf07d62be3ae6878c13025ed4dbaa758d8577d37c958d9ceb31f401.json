@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b6d59c88cf07d62be3ae6878c13025ed4dbaa758d8577d37c958d9ceb31f401",
+  "review_key": "similar-code:review:v1:8f49544193b49980981d0004c4e4274a2bd3a09fb3b21d32beaa4488bfdff55c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames narrows to an edit of a stored item and delegates the record and aisle comparison to holdsEdit. ARemovalIsOnlyOfAnUnchangedItem asks that an item becomes removed only by a remove on the version written by its create. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

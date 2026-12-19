@@ -85,6 +85,26 @@ export const openItem = Effect.fn("Item.openItem")(function* ({
 })
 
 /**
+ * Whether a take-back may act on the item: the sender opens it as `openItem` reads them, and it is stored on the
+ * version the take-back names. An item not stored, or changed since, is kept as it is, and the reply says so.
+ *
+ * @category programs
+ */
+export const openUnchangedItem = Effect.fn("Item.openUnchangedItem")(function* ({
+  state,
+  organizationId,
+  after
+}: {
+  readonly state: ItemState.State
+  readonly organizationId: string
+  readonly after: string
+}): Effect.fn.Return<boolean, NotPermitted | ItemNotFound, CurrentActor> {
+  yield* openItem({ state, organizationId })
+  if (!ItemState.State.isAnyOf(["Stored"])(state)) return false
+  return state.version === after
+})
+
+/**
  * The sender, as `requireItemEditor` reads them, and the item, when it is stored and their organization's.
  *
  * **Details**
@@ -106,7 +126,7 @@ export const openStoredItem = Effect.fn("Item.openStoredItem")(function* ({
   CurrentActor
 > {
   const actor = yield* requireItemEditor(organizationId)
-  if (!ItemState.guards.Stored(state)) return yield* ItemNotFound.make({})
+  if (!ItemState.State.isAnyOf(["Stored"])(state)) return yield* ItemNotFound.make({})
   if (actor.organizationId !== state.organizationId) return yield* ItemNotFound.make({})
   return { actor, item: state }
 })

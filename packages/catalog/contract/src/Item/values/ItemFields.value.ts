@@ -239,12 +239,16 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
 
   /** The item's fields as JSON text. */
   static readonly FromJson = S.fromJsonString(this).pipe(
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      decodeOption: S.decodeOption(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
   )
 
   /** The item's fields as written to storage, with at most one preferred vendor. */
   static readonly WriteFromJson = S.fromJsonString(this.toWrite).pipe(
-    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema), encodeOption: S.encodeOption(schema) }))
   )
 
   static readonly isSku = S.is(this.fields.sku)

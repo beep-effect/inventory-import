@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0e3b5668d435f0305ae7aa3add667227985dbf3de0c2ff36853bc6617b2a21f",
+  "review_key": "similar-code:review:v1:8f3157fa9ec1f423d44385f609130fbca40d816dbab71459f4341a61b6bb45b6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog proving.ts's aggregateFailures lists every way a catalog aggregate's prove report fails: unproved rules, a refused starting state, unread schema checks, unsettled or refused acceptance, and paths the code did not take as read. access proving.ts's decisionFailures reads a decision report of the access model, which has no starting state, no path agreement and no acceptance of its own. They read different report shapes in different packages; one shared helper would couple two models' test kits for a dozen lines."
+}

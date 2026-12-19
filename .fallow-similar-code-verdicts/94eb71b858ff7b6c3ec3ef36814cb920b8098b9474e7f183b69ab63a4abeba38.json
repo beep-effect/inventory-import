@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94eb71b858ff7b6c3ec3ef36814cb920b8098b9474e7f183b69ab63a4abeba38",
+  "review_key": "similar-code:review:v1:c1db046c757225f511adf5d826505f123c1b9b7d746554e774a2ba06656c6d28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditThatChangesNothingRecordsNothing asks that an edit whose values and aisle already match records no event. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

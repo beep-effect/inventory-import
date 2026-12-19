@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:349c856084fc90aa186c20570bcc66eeafe3f092ce0c113c6e4244358c85691b",
+  "review_key": "similar-code:review:v1:e3b423386e503bfebfe949893454996600f95e20a2888092c0cce2c7c96151fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ASecondCreateChangesNothing asks that a create of a stored item leaves its organization, creator, record and version as they were. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}
