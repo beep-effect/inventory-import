@@ -18,7 +18,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ItemNotFound, openItem } from "../Item.rejection.ts"
+import { ItemNotFound, openUnchangedItem } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
 import { replyOf } from "../ItemReply.rules.ts"
 import { Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
@@ -148,11 +148,10 @@ export const decide: {
     s: ItemState.State,
     cmd: Command
   ): Effect.fn.Return<ReadonlyArray<ItemRestored.Event>, NotPermitted | ItemNotFound, CurrentActor> {
-    yield* openItem({ state: s, organizationId: cmd.organizationId })
-    // An item that is not stored, or one changed since, is kept as it is, and the reply says so.
-    if (!ItemState.State.isAnyOf(["Stored"])(s)) return []
-    if (s.version !== cmd.after) return []
-    return [ItemRestored.Event.make({ importId: cmd.importId, fields: cmd.fields, version: cmd.version })]
+    const unchanged = yield* openUnchangedItem({ state: s, organizationId: cmd.organizationId, after: cmd.after })
+    return unchanged
+      ? [ItemRestored.Event.make({ importId: cmd.importId, fields: cmd.fields, version: cmd.version })]
+      : []
   })
 )
 
