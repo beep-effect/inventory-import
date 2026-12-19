@@ -390,19 +390,24 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                   )
                 )
                 return [
-                  Effect.flatMap(Effect.zip(id, record), ([line, values]) =>
-                    mirror({
-                      ...who,
-                      line,
-                      sku: values.sku,
-                      columns: columnsOfEdit({
-                        ...ItemValues.make(values),
-                        aisleLabel: O.liftPredicate(aisle, Str.isNonEmpty)
+                  id.pipe(
+                    Effect.zip(record),
+                    Effect.flatMap(([line, values]) =>
+                      mirror({
+                        ...who,
+                        line,
+                        sku: values.sku,
+                        columns: columnsOfEdit({
+                          ...ItemValues.make(values),
+                          aisleLabel: O.liftPredicate(aisle, Str.isNonEmpty)
+                        })
                       })
-                    })
+                    )
                   ),
-                  Effect.flatMap(id, (line) =>
-                    editedLine({ ...who, id: line, operator: DisplayName.decodeOption(operator) })
+                  id.pipe(
+                    Effect.flatMap((line) =>
+                      editedLine({ ...who, id: line, operator: DisplayName.decodeOption(operator) })
+                    )
                   )
                 ]
               })
