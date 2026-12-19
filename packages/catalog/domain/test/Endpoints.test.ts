@@ -919,7 +919,8 @@ layer(itemRowsMemory.pipe(Layer.provideMerge(App)))("an item's edit, sent to the
       expect(answered.name).toBe("Oak Crate, overtaken")
       const { editLines } = yield* Ref.get(memory.ref)
       expect(HashMap.size(editLines)).toBe(1)
-      expect(yield* said("Edited an item")).toEqual([])
+      const editsSaid = yield* said("Edited an item")
+      expect(editsSaid).toEqual([])
       const overtaken = yield* d1Row
       expect([overtaken.name, overtaken.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
     })
