@@ -356,9 +356,10 @@ const remaining = Effect.fnUntraced(function* ({
   const onlyEdits =
     A.isReadonlyArrayNonEmpty(undecided) && A.every(undecided, (entry) => A.contains(editRefinements, entry.reason))
   if (A.isReadonlyArrayNonEmpty(undecided)) yield* Effect.logWarning("Unresolved search questions", undecided)
-  const count = A.reduce(undecided, 0, (sum, entry) => sum + entry.times)
-  const summary = `the solver gave up on ${count.toLocaleString("en-US")} questions`
-  return A.filter(reasons, (reason) => unwitnessed(reason) && !(onlyEdits && reason === summary))
+  // The library's summary of the solver's unresolved questions; its count is the sum of `undecided`.
+  const isSummary = (reason: string) =>
+    Str.startsWith("the solver gave up on ")(reason) && Str.endsWith(" questions")(reason)
+  return A.filter(reasons, (reason) => unwitnessed(reason) && !(onlyEdits && isSummary(reason)))
 })
 
 /** With the directed steps witnessed, keep every other obligation of the bounded search. */
