@@ -66,4 +66,4 @@ export const canMergeItemValues = (input: Edit): boolean => O.isSome(merged(inpu
  *
  * @category combinators
  */
-export const mergeItemValues = (input: Edit): string => A.join(O.toArray(merged(input)), "")
+export const mergeItemValues = (input: Edit): string => merged(input).pipe(O.toArray, A.join(""))
