@@ -1,7 +1,7 @@
 /**
  * The names the session keeps things under in the browser, and the text kept there, written out byte for byte. The
  * rule that would hurt if wrong: a file moved or split with one of these changed makes the browser forget it was
- * signed in or out, or other tabs miss that who is signed in changed.
+ * signed in or out, or other tabs miss that who is signed in changed ({@link changedKey}).
  *
  * @packageDocumentation
  */
@@ -92,13 +92,13 @@ const auth = vi.hoisted(() => ({
   wrongPassword: false
 }))
 const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Refused") })
-/** Better Auth's answer to a wrong email or password, with its own text, which the app never shows. */
+/** Better Auth's answer ({@link BetterAuthRefused}) to a wrong email or password, with its own text, which the app never shows. */
 const wrongPassword = BetterAuthRefused.make({
   status: O.some(401),
   code: O.some("INVALID_EMAIL_OR_PASSWORD"),
   sentence: O.some("Invalid email or password")
 })
-/** What the app says of `refused`, which came with no answer: never Better Auth's "Refused". */
+/** What the app says of {@link refused}, which came with no answer: never Better Auth's "Refused". */
 const unreached = "The server could not be reached. Check the connection and try again."
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
@@ -160,7 +160,7 @@ vi.mock("@inventory/client/Http.browser", () => ({
     })
 }))
 
-/** A page whose browser keeps `shared` for every tab and `tab` for this one. */
+/** A page where {@link StorageTwin} writes to `shared` for every tab and `tab` for this one. */
 const openPage = (page: { readonly shared: Record<string, string>; readonly tab: Record<string, string> }) => {
   vi.stubGlobal(
     "window",
@@ -193,7 +193,7 @@ const inNoOrganization = NoOrganization.make({ email, organizations: [], feature
 
 const settled = AtomRegistry.getResult(session, { suspendOnWaiting: true })
 
-/** The session asked on a fresh page, with an optional cross-tab listener. */
+/** The {@link session} on a fresh page, optionally listening for changes through {@link askedWhenChangedElsewhere}. */
 const askedOnce = Effect.fnUntraced(function* (input: {
   readonly answer: SessionState
   readonly heard: boolean
@@ -447,8 +447,8 @@ it.live(
 /**
  * A browser that refuses every write to both storages (a full disk, blocked site data): a frozen record refuses each
  * `setItem` and `removeItem` by throwing, as the browser does. What the session keeps there is a hint, so a refusal
- * changes nothing the person sees: who is signed in is still read, and signing out or in as another account still
- * leaves the page.
+ * changes nothing the person sees: who is signed in is still read, and signing out ({@link signOut}) or signing in
+ * as another account ({@link signInAs}) still leaves the page.
  */
 describe("a browser that refuses every write to its storage", () => {
   it.live(
@@ -693,7 +693,10 @@ describe("a switch of organization locks until the session answers", () => {
   const inNorth = Ready.make(
     Struct.assign(dana, { actor: Member.make(Struct.assign(dana.actor, { organizationId: north })) })
   )
-  /** A page signed in as Dana, with the switch's atoms mounted and Better Auth holding its answer. */
+  /**
+   * A page signed in as Dana, with {@link switchOrganization}, {@link switching} and {@link signedInAsked} mounted
+   * and Better Auth holding its answer.
+   */
   const heldSwitch = Effect.fnUntraced(function* (): Effect.fn.Return<
     { readonly registry: AtomRegistry.AtomRegistry; readonly gate: Deferred.Deferred<void> },
     S.SchemaError | SessionFailure,

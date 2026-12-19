@@ -11,16 +11,16 @@ import type { SignInFeatures } from "@inventory/access-contract/Session/values/S
 import { SignInForms } from "./SignInForms.component.tsx"
 
 /**
- * What the page takes: what the server offers on it (test accounts, sign-up), once known.
+ * What the page takes: the {@link SignInFeatures} the server offers (test accounts, sign-up), once known.
  *
  * @category models
  */
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
- * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. Each view
- * has its own address; the second factor is a step of the same card. A good sign-in asks who is signed in again, and
- * the app follows the answer to where the person was going.
+ * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. {@link SignInForms} renders the card and its views. Each view has its own address; the second factor is a step of the
+ * same card. A good sign-in asks who is signed in again, and the app follows the answer to where the person was
+ * going.
  *
  * @category converting
  */

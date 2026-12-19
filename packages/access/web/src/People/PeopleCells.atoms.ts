@@ -1,6 +1,7 @@
 /**
- * What each cell of the People table draws, by the member its row is: the table hands a cell the row's fields only, so
- * a cell finds the person, whether their role is being saved, and who is looking here.
+ * People table cells receive only the row's fields. Given a member ID, {@link roleCellOf} finds the person and
+ * whether their role is being saved. {@link removeCellOf} identifies the person and the signed-in member, and
+ * {@link youOf} tells the name cell whether to show "(you)".
  *
  * @packageDocumentation
  */
@@ -26,7 +27,8 @@ import { isOnlyAdmin } from "./People.rules.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
 /**
- * The row of a member, with whether their role is on its way to the server; none once they are gone.
+ * The member's {@link PersonRow} in {@link peopleRows}, including whether their role is on its way to the server.
+ * Once the member leaves, the lookup returns none.
  *
  * @category getters
  */
@@ -37,7 +39,7 @@ const personRowOf = perKey((memberId: string) =>
 )
 
 /**
- * Whether a member is the one signed in: their row says "(you)".
+ * Whether a member is the one signed in ({@link signedIn}). Their row says "(you)".
  *
  * @category getters
  */
@@ -46,8 +48,8 @@ export const youOf = perKey((memberId: string) =>
 )
 
 /**
- * What a member's role cell takes: the person, whether their role is being saved, whether an admin is looking, and
- * what to do with a role chosen.
+ * What a member's role cell takes: the person, whether their role is being saved, whether an admin can edit with
+ * the current {@link peopleWritePath}, and how to apply the chosen role with {@link changeRole}.
  *
  * @category getters
  */
@@ -81,8 +83,10 @@ export const roleCellOf = perKey((memberId: string) =>
 )
 
 /**
- * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list as
- * shown (their Remove is then held), and what to do once the removal is confirmed.
+ * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list
+ * as shown ({@link isOnlyAdmin}, which holds their Remove button), and how to call {@link remove} after
+ * confirmation. There is no cell until {@link peopleWritePath} is known. The Model case of
+ * {@link PeopleWritePath} also requires a linked account.
  *
  * @category getters
  */

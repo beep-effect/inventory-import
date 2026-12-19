@@ -43,7 +43,7 @@ export declare namespace RecoveryCodesCopy {
 }
 
 /**
- * Recovery-code messages in the reader's language.
+ * Messages for each {@link RecoveryCodesCopy} case in the reader's language.
  *
  * @category constants
  */

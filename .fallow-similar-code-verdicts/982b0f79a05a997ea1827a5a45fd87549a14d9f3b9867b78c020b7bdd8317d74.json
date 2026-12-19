@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:982b0f79a05a997ea1827a5a45fd87549a14d9f3b9867b78c020b7bdd8317d74",
+  "review_key": "similar-code:review:v1:e080197230d8b01ff6a0760022f99aa49671813e47b36eae8ce83e2e89b45b47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeBetterAuthClient loads the browser SDK, attaches request options and decodes sign-in replies. makeSignInForms uses that client to submit validated fields, display localized refusals and dispatch signed-in or second-factor callbacks. Combining them would make the SDK adapter depend on form state and UI callbacks."
+}

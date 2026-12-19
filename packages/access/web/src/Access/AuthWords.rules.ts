@@ -1,6 +1,8 @@
 /**
- * Maps a Better Auth refusal to the app's own wording and gives the person a next step. Provider messages can be
- * blank or change independently. An unknown code uses the action that failed.
+ * Maps a {@link BetterAuthRefused} to the app's own wording and gives the person a next step.
+ * Status 429 always selects the rate-limit message. Even with an unknown code, the status can indicate
+ * an expired session or closed sign-up. If no more specific message applies, a missing status points to
+ * a connection problem. Otherwise the message names the failed {@link AuthStep}.
  *
  * **Details**
  *
@@ -42,8 +44,8 @@ const notDone = AuthStep.match({
 })
 
 /**
- * The sentence an answer itself decides: too many attempts, a test account the menu could not sign in as, a code the
- * app has a sentence for, or an address already in use; none when the status and the step decide.
+ * Checks for too many attempts, a refused test account, a banned account, a code in {@link credentialProblems}
+ * or {@link byCode}, then an address already in use. Returns none when the status and the step decide.
  */
 const sentenceOfAnswer = ({
   refused,
@@ -83,8 +85,17 @@ const sentenceOfStatus = ({
 }
 
 /**
- * The person's sentence for a Better Auth refusal: too many attempts first, then a test account the menu could not
- * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
+ * For a {@link BetterAuthRefused}, check for too many attempts first, then a test account the menu could
+ * not sign in as, then a banned account from {@link socialSignInProblemBook}. For a code in
+ * {@link credentialProblems}, read the message from {@link signInBook}. Otherwise look up the code in
+ * {@link byCode}, then check for an email address already in use.
+ * Fall back to an expired session (outside sign-in and sign-up), a closed sign-up, no response, and
+ * finally the failure at the requested {@link AuthStep}.
+ *
+ * **Details**
+ *
+ * The optional `words` reader ({@link WordsShape}) supplies the banned-account and credential messages
+ * and defaults to English.
  *
  * **Example** (Explaining a rejected sign-in in the app’s words)
  *

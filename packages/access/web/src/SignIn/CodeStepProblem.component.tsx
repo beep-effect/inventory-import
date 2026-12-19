@@ -1,5 +1,5 @@
 /**
- * An inline refusal in a code form, with Reload when the auth client failed to load.
+ * An inline refusal in a code form, with Reload ({@link reloadAction}) when the auth client failed to load.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,8 @@ import { CodeStepProblem as Problem, codeStepProblemBook } from "./CodeStepProbl
 type CodeStepProblemProps = { readonly problem: O.Option<Problem> }
 
 /**
- * Word a refusal in the reader's language as a red line under the form fields.
+ * Show a refusal in red under the form fields. {@link readerWording} selects the reader's language
+ * for the message from {@link codeStepProblemBook}.
  *
  * @category constructors
  */

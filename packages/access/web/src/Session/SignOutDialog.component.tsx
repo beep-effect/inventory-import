@@ -21,7 +21,7 @@ import {
 import { SignOutCopy, signOutBook } from "./SignOut.catalog.ts"
 
 /**
- * Unsaved work across the account's organizations and the response to the confirmation.
+ * Unsaved work across the account's organizations and the callback {@link SignOutDialog} runs on confirmation.
  *
  * @category models
  */
@@ -32,7 +32,7 @@ export interface SignOutDialogProps {
 }
 
 /**
- * Shows the exact counts and lets the person keep working by staying signed in.
+ * Shows the exact counts using {@link signOutBook} and lets the person keep working by staying signed in.
  *
  * @category constructors
  */

@@ -14,15 +14,15 @@ import { whenShort } from "@inventory/ui/Dates.rules"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 
 /**
- * What the detail cell takes: its row, one line of the audit trail.
+ * What the detail cell takes: its row, one line of {@link AuditTrail}.
  *
  * @category models
  */
 export type AuditEventsTableDetailCellProps = AuditTrail[number]
 
 /**
- * A line's detail. A confirm or take-back that failed on our side carries its reference, under its detail, for the
- * person to quote.
+ * A line's detail. A confirm or take-back that failed on our side shows its reference in {@link ReferenceLine},
+ * under its detail, for the person to quote.
  *
  * @category constructors
  */
@@ -43,13 +43,14 @@ function AuditEventsTableDate({ at }: AuditEventsTableDateProps) {
 }
 
 /**
- * What the when cell takes: its row, one line of the audit trail.
+ * What the when cell takes: its row, one line of {@link AuditTrail}.
  *
  * @category models
  */
 export type AuditEventsTableWhenCellProps = AuditTrail[number]
 
-/** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike.
+/** When a line was written, formatted by {@link whenShort} in the same short form as the decisions' column, so the
+ * lists on the Activity page read alike.
  *
  * @category constructors
  */

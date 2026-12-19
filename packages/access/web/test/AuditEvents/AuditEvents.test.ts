@@ -1,5 +1,5 @@
 /**
- * Search through the columns AuditEvents gives its list.
+ * Search through the columns ({@link auditEventColumns}) that {@link AuditEvents} gives its list.
  *
  * @packageDocumentation
  */

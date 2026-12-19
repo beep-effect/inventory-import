@@ -1,7 +1,8 @@
 /**
- * The sign-in page's two forms on Node: their blanks, their parity with the browser's own check of each box (the rule
- * the page ran before, `required`, `type="email"` and a new password's `minLength`, which the forms' codecs replace),
- * and Better Auth's refusals through a stand-in client, including the box marked and focused for a sign-up refusal.
+ * The sign-in page's two forms ({@link signInForm} and {@link signUpForm}) on Node: their blanks, their parity
+ * with the browser's own check of each box (the rule the page ran before, `required`, `type="email"` and a new
+ * password's `minLength`, which the forms' codecs replace), and Better Auth's refusals through a stand-in
+ * {@link BetterAuthClient}, including the box marked and focused for a sign-up refusal.
  *
  * @packageDocumentation
  */
@@ -63,7 +64,6 @@ import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-/** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
@@ -136,13 +136,14 @@ vi.mock("@beep/better-auth/Client", () => ({
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
+/** Builds {@link Problems} for individual fields without a form-wide error. */
 const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
-/** A sign-in form's boxes, each good unless given. */
+/** Builds valid {@link SignInForm} input, then applies the test’s field overrides. */
 const signInTyped = (values: Partial<SignInForm.Encoded>): SignInForm.Encoded =>
   signInForm.blank({ email: "dana@example-works.test", password: "local-test-password", ...values })
 
-/** A sign-up form's boxes, each good unless given. */
+/** Builds valid {@link SignUpForm} input, then applies the test’s field overrides. */
 const signUpTyped = (values: Partial<SignUpForm.Encoded>): SignUpForm.Encoded =>
   signUpForm.blank({
     name: "Rosa Lindqvist",
@@ -384,7 +385,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
   })
 })
 
-/** What the stand-in for Better Auth's client was asked, in order. */
+/** What the stand-in for {@link BetterAuthClient} was asked, in order. */
 const Asked = S.Union([
   S.Struct({ call: S.tag("SignIn"), sent: Credentials }),
   S.Struct({ call: S.tag("SignUp"), sent: NewAccount }),
@@ -392,14 +393,14 @@ const Asked = S.Union([
 ]).pipe(S.toTaggedUnion("call"), $I.annotate("Asked", { description: "A recorded call to Better Auth." }))
 type Asked = typeof Asked.Type
 
-/** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
+/** Calls to the {@link BetterAuthClient} stand-in succeed unless given a refusal or defect. */
 interface Answers {
   readonly signIn: Effect.Effect<SignInOutcome, BetterAuthRefused>
   readonly signUp: Effect.Effect<void, BetterAuthRefused>
   readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
 }
 
-/** A refusal as Better Auth's client gives one, with a code when it has one. */
+/** A {@link BetterAuthRefused} as Better Auth's client gives one, with a code when it has one. */
 const refusal = (refused: Parameters<typeof BetterAuthRefused.make>[0]) => Effect.fail(BetterAuthRefused.make(refused))
 
 type Forms = ReturnType<typeof makeSignInForms>
@@ -425,7 +426,8 @@ interface Page extends ReturnType<ReturnType<typeof makeFormApis>> {
   readonly focused: ReadonlyArray<string>
 }
 
-/** The two forms on a Better Auth stand-in, with their controls and submits mounted in the test scope. */
+/** The two forms {@link makeSignInForms} builds on a Better Auth stand-in, with their controls and submits
+ * mounted in the test scope. */
 const page = Effect.fn("SignInTest.page")(function* (
   answers: Partial<Answers>
 ): Effect.fn.Return<Page, never, Scope.Scope> {
@@ -510,7 +512,7 @@ const page = Effect.fn("SignInTest.page")(function* (
   return { forms, registry, signIn, signUp, asked, signedIn, secondFactor, focused }
 })
 
-/** Presses Sign in on what was typed, and waits for Better Auth's answer. */
+/** Uses {@link submitForm} to press Sign in on what was typed and waits for Better Auth's answer. */
 const signedInWith = Effect.fn("signedInWith")(function* ({
   opened,
   typed
@@ -532,7 +534,7 @@ const signedInWith = Effect.fn("signedInWith")(function* ({
   return opened
 })
 
-/** Presses Create account on what was typed, and waits for Better Auth's answers. */
+/** Uses {@link submitForm} to press Create account on what was typed and waits for Better Auth's answers. */
 const signedUpWith = Effect.fn("signedUpWith")(function* ({
   opened,
   typed

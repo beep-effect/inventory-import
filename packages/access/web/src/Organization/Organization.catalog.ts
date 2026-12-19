@@ -53,7 +53,7 @@ const OrganizationText = LiteralKit([
   "Refresh"
 ]).pipe($I.annotate("OrganizationText", { description: "Organization name and single sign-on settings" }))
 
-/** The words shown to members and administrators.
+/** The {@link Book} of words shown to members and administrators.
  * @category constants
  */
 export const organizationBook = {

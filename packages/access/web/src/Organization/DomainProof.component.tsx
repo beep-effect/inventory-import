@@ -1,5 +1,5 @@
 /**
- * The TXT record for the installed SSO plugin's default verification prefix.
+ * {@link DomainProof} shows the TXT record for the installed SSO plugin's default verification prefix.
  *
  * @packageDocumentation
  */
@@ -22,7 +22,8 @@ interface DomainProofProps {
   readonly busy: boolean
 }
 
-/** Copy each DNS field separately and retry a check without registering again.
+/** Copy each DNS field separately with {@link AuthenticatorCopy} and retry the check through {@link proofOf}
+ * without registering again.
  * @category constructors
  */
 export function DomainProof({ connection, busy }: DomainProofProps) {

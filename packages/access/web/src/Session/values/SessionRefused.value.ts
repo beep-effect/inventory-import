@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Better Auth refused a sign-in as another account or a sign-out; `reason` is the sentence the person reads.
  *
+ * @see {@link SessionRefused.Encoded} for the refusal tag and the explanation shown to the user
  * @category errors
  */
 export class SessionRefused extends S.TaggedError<SessionRefused, { readonly brand: unique symbol }>(
@@ -32,6 +33,7 @@ export declare namespace SessionRefused {
   /**
    * The refusal tag and the reason shown when the session request fails.
    *
+   * @see {@link SessionRefused} for the schema that decodes a refused session request
    * @category models
    */
   export interface Encoded {

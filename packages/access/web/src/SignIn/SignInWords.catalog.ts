@@ -168,7 +168,7 @@ export declare namespace SignInCopy {
 }
 
 /**
- * Labels and instructions for signing in.
+ * The {@link Book} of labels and instructions for each {@link SignInCopy} case.
  *
  * @category constants
  */
@@ -742,7 +742,8 @@ export declare namespace PasswordHint {
     | { readonly _tag: "Checked"; readonly count: number }
 }
 /**
- * Explain the minimum length before a person chooses a password.
+ * The {@link Book} that uses the minimum length from {@link PasswordHint} to explain the rule before a person
+ * chooses a password.
  *
  * @category constants
  */

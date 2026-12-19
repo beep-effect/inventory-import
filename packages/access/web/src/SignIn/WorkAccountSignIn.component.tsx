@@ -29,8 +29,8 @@ const readWorkEmail = readScalarForm(
 )
 
 /**
- * Ask for the work email and start single sign-on with it. Its button is the view's only action, so it is the filled
- * one; while the organization's page opens, the view says so.
+ * Ask for the work email and start single sign-on with {@link signInWithWorkAccount}. Its button is the view's
+ * only action, so it is the filled one; while the organization's page opens, the view says so.
  *
  * @category constructors
  */

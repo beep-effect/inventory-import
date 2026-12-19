@@ -1,5 +1,6 @@
 /**
- * Tracks this tab's organization switch from the person's press until the session confirms the chosen organization.
+ * {@link OrganizationSwitch} records this tab's destination and {@link SwitchStep} from the person's selection
+ * until the session confirms the chosen organization.
  *
  * **Details**
  *
@@ -19,9 +20,10 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * Where a switch is: the organization left still ending its work (`ending`: an upload's last request goes as its
+ * The phase of {@link OrganizationSwitch}: the organization left still ending its work (`ending`: an upload's last request goes as its
  * member), Better Auth asked (`asked`), or Better Auth answered and the session asked again (`answered`).
  *
+ * @see {@link SwitchStep.Encoded} for the three phase names recorded during a switch
  * @category models
  */
 export const SwitchStep = LiteralKit(["Ending", "Asked", "Answered"]).pipe(
@@ -34,6 +36,7 @@ export declare namespace SwitchStep {
   /**
    * The saved phase of a switch, from ending work in the old organization to receiving an answer.
    *
+   * @see {@link SwitchStep} for the schema that recognizes a switch phase
    * @category models
    */
   export type Encoded = "Ending" | "Asked" | "Answered"
@@ -44,8 +47,9 @@ export declare namespace SwitchStep {
  *
  * **Details**
  *
- * A switch of organization under way: the press that owns it, where it goes, and how far it is.
+ * A switch of organization under way: the press that owns it, where it goes, and its current {@link SwitchStep}.
  *
+ * @see {@link OrganizationSwitch.Encoded} for the attempt ID, destination and phase kept by the tab
  * @category models
  */
 export class OrganizationSwitch extends S.Opaque<OrganizationSwitch, { readonly brand: unique symbol }>()(
@@ -60,8 +64,9 @@ export class OrganizationSwitch extends S.Opaque<OrganizationSwitch, { readonly 
 
 export declare namespace OrganizationSwitch {
   /**
-   * The switch attempt, destination organization, and phase recorded for this tab.
+   * The switch attempt, destination organization, and {@link SwitchStep.Encoded} recorded for this tab.
    *
+   * @see {@link OrganizationSwitch} for the schema that decodes an in-progress organization switch
    * @category models
    */
   export interface Encoded {

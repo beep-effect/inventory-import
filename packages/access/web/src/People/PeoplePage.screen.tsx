@@ -1,8 +1,13 @@
 /**
- * Who is in the organization and with what role. An admin adds people, changes roles and removes members here. The
- * one thing a reader must not break: a role change and a removal show at once and are put back, with the server's
- * reason, when the server refuses (an organization keeps an admin); adding a person is not optimistic, since only the
- * server knows whose email it is.
+ * Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
+ * The one thing a reader must not break: a role change and a removal show at once and are put back, with the
+ * server's reason, when the server refuses (an organization keeps an admin); adding a person is not optimistic,
+ * since only the server knows whose email it is.
+ *
+ * **Details**
+ *
+ * {@link setRole} and {@link remove} handle the two optimistic writes. {@link AddPersonDialog} collects the new
+ * member's details.
  *
  * @packageDocumentation
  */
@@ -46,7 +51,9 @@ interface PeoplePageProps {
   readonly onViewChange?: (view: PeopleView) => void
 }
 
-/** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
+/** Who is in the organization and with what role. An admin adds people through {@link AddPersonDialog} and
+ * changes roles or removes members in {@link PeopleList}. Admins can use {@link PeopleViews} to switch to
+ * {@link GroupsTeams} or {@link GroupsRoles}. For everyone else, {@link PeopleView} stays on people.
  *
  * @category constructors
  */

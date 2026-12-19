@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * account (single sign-on), a password reset, verifying an address, a handoff code, or the second factor a correct
  * password led to. Only one is open at a time.
  *
+ * @see {@link SignInView.Encoded} for the page's sign-in modes and recovery screens
  * @category models
  */
 export const SignInView = LiteralKit([
@@ -35,6 +36,7 @@ export declare namespace SignInView {
   /**
    * The way of signing in shown on the page.
    *
+   * @see {@link SignInView} for the schema that decodes the current sign-in view
    * @category models
    */
   export type Encoded =

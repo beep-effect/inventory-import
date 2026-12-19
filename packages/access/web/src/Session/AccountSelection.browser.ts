@@ -14,6 +14,11 @@ import { holdLock } from "@inventory/client/Locks.browser"
 /**
  * Keep a later menu selection from racing a pending proof response. Older browsers retain the host account checks.
  *
+ * **Details**
+ *
+ * When {@link browserLocks} finds the Web Locks API, {@link holdLock} keeps the selection exclusive until the
+ * write finishes.
+ *
  * @category combinators
  */
 export const withAccountSelection = <A, E, R>(write: Effect.Effect<A, E, R>) =>

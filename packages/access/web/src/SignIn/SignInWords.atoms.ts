@@ -11,7 +11,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { signInBook } from "./SignInWords.catalog.ts"
 
 /**
- * Word a sign-in label for the current reader.
+ * Word a sign-in label from {@link signInBook} with {@link readerWording} for the current reader.
  *
  * @category constants
  */

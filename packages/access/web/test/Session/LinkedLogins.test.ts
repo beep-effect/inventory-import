@@ -1,5 +1,5 @@
 /**
- * The linked sign-ins list renders only the active account's provider names.
+ * {@link LinkedLogins} renders only the active account's provider names.
  *
  * @packageDocumentation
  */

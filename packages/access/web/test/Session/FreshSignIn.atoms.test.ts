@@ -1,5 +1,6 @@
 /**
- * Fresh sign-in preserves the waiting action and checks whose session the proof created.
+ * {@link withFreshSignIn} preserves the waiting action while the {@link freshSignIn} prompt collects proof.
+ * The tests check whose session that proof created.
  *
  * @packageDocumentation
  */

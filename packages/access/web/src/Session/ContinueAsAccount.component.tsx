@@ -15,8 +15,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inve
 import { continueAsAccount, remainingAccounts } from "./BrowserAccounts.atoms.ts"
 
 /**
- * One button per account still signed in here. Nothing opens until someone chooses an account; nothing is drawn
- * when no account remains or the list cannot be read (the sign-in form below still works).
+ * One button per account in {@link remainingAccounts}, each calling {@link continueAsAccount} for that
+ * account. Nothing opens until someone chooses an account; nothing is drawn when no account remains or the
+ * list cannot be read (the sign-in form below still works).
  *
  * @category constructors
  */

@@ -1,7 +1,7 @@
 /**
- * What closing the Add person dialog lets go of. The dialog does not hold its form (its fields draw it, so a reopened
- * dialog starts blank), and each form has its own submit atom, so the form drawn names itself here and closing resets
- * that form's submit only.
+ * What closing the Add person dialog lets go of. The dialog does not hold its form (its fields draw it, so a
+ * reopened dialog starts blank), and each form has its own submit atom, so the form drawn names itself through
+ * {@link drawnFormOf} and {@link letGoOfAdd} resets that form's submit only.
  *
  * @packageDocumentation
  */
@@ -18,7 +18,7 @@ import type { OpenedForm } from "@inventory/form/Form.rules"
 import { addPersonFormFor } from "./AddPerson.form.ts"
 
 /**
- * The add-person form with validation messages in the current reader’s language.
+ * The add-person form built by {@link addPersonFormFor} with validation messages from {@link readerWording}.
  *
  * @category constants
  */
@@ -28,9 +28,9 @@ export const readerAddPersonForm = Atom.map(readerWording, addPersonFormFor)
 const drawnAddPerson = Atom.make<O.Option<OpenedForm["formId"]>>(O.none()).pipe(Atom.keepAlive)
 
 /**
- * Mounted by the dialog's form as it is drawn, by the id TanStack gave it: names it as the one drawn. A form drawn
- * later takes its place, and closing the dialog names none; a form the dialog closed on its own (an add that went
- * through) stays named until then, and resetting its submit lets go of nothing.
+ * Mounted by the dialog's form as it is drawn, by the form id from {@link OpenedForm}: names it as the one drawn.
+ * A form drawn later takes its place, and {@link letGoOfAdd} clears the selection; a form the dialog closed on its
+ * own (an add that went through) stays named until then, and resetting its submit lets go of nothing.
  *
  * @category constructors
  */
@@ -41,8 +41,9 @@ export const drawnFormOf = perKey((formId: OpenedForm["formId"]) =>
 )
 
 /**
- * Closing the dialog lets go of an add on its way, at once: the drawn form's own submit is reset, so its answer
- * neither toasts nor closes anything after the person closed it.
+ * Closing the dialog lets go of an add on its way, at once: the form identified by {@link drawnFormOf} has its own
+ * submit reset on {@link readerAddPersonForm}, so its answer neither toasts nor closes anything after the person
+ * closed it.
  *
  * @category programs
  */
