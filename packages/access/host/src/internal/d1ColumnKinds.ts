@@ -24,6 +24,11 @@ interface Link {
  *
  * D1 refreshes no `updatedAt` itself, so `stamped` is a required instant that Better Auth writes on each update.
  *
+ * **Gotchas**
+ *
+ * The Relations v2 Drizzle adapter hands a list or an object to the column as it is, on every provider. A `json`
+ * column therefore encodes it to JSON text itself (Drizzle's `mode: "json"`); D1 refuses an array bound as a value.
+ *
  * @category constants
  */
 export const d1ColumnKinds = {
@@ -35,8 +40,8 @@ export const d1ColumnKinds = {
   int: (name: string) => integer(name),
   count: (name: string) => integer(name).notNull().default(0),
   flag: (name: string) => integer(name),
-  json: (name: string) => text(name),
-  requiredJson: (name: string) => text(name).notNull(),
+  json: (name: string) => text(name, { mode: "json" }),
+  requiredJson: (name: string) => text(name, { mode: "json" }).notNull(),
   instant: (name: string) => date(name),
   requiredInstant: (name: string) => date(name).notNull(),
   stamped: (name: string) => date(name).notNull(),
