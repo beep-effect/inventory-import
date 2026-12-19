@@ -70,6 +70,7 @@ export declare namespace Outcome {
  * changes nothing, so a second import of the same file adds nothing; the reply says which happened. `createdOn` is
  * left out by every create but the seed's of an item stored before the model, which gives the date it was stored on.
  *
+ * @see {@link Command.Encoded} for what an import's confirm or the seed sends, with the aisle and the date optional
  * @category models
  */
 export class Command extends Domain.Command(
@@ -100,6 +101,7 @@ export declare namespace Command {
   /**
    * The CreateItem payload, with the original date and aisle when seeded.
    *
+   * @see {@link Command} for how the schema reads this input
    * @category models
    */
   export interface Encoded {

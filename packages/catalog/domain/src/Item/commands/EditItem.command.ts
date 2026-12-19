@@ -33,6 +33,7 @@ import { ItemValues } from "../values/ItemValues.value.ts"
  * It carries the item as it is now (`fields`, `aisle` and `version`), so the sender can show it and the person can
  * make the change again on what is there, instead of writing over a change they did not see.
  *
+ * @see {@link ItemChanged.Encoded} for the refusal as the sender receives it, with the item as it is now
  * @category errors
  */
 export class ItemChanged extends Domain.Rejection(
@@ -58,6 +59,7 @@ export declare namespace ItemChanged {
   /**
    * The current record returned with a version conflict.
    *
+   * @see {@link ItemChanged} for how the schema reads this input
    * @category models
    */
   export interface Encoded {
@@ -76,6 +78,7 @@ export declare namespace ItemChanged {
  * `values` carries only the editable part of the record. The aisle label is kept beside it, empty for none.
  * `expect` names the version the person saw and `version` names the edit.
  *
+ * @see {@link Command.Encoded} for what the Items page sends: the editable values as JSON and the aisle label
  * @category models
  */
 export class Command extends Domain.Command(
@@ -110,6 +113,7 @@ export declare namespace Command {
   /**
    * An edit as the server sends it.
    *
+   * @see {@link Command} for how the schema reads this input
    * @category models
    */
   export interface Encoded {

@@ -27,6 +27,7 @@ import { createdOnField } from "../values/CreatedOn.value.ts"
  * `importId`, `confirm`, `row` and `part` are the item's origin, which the table keeps so a result can tell "created
  * by this import" from "was there". `createdBy` is a member's id, never a name.
  *
+ * @see {@link Event.Encoded} for the event as stored, where an older one carries no aisle or date
  * @category models
  */
 export class Event extends Domain.Event(
@@ -44,6 +45,7 @@ export declare namespace Event {
   /**
    * The ItemCreated payload, with the original date and aisle when seeded.
    *
+   * @see {@link Event} for how the schema reads this input
    * @category models
    */
   export interface Encoded {
