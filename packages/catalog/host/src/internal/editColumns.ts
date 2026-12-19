@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
+import { $I } from "./identity.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
 const { revision: _revision, sku: _sku, stocking: _stocking, lotTracked: _lotTracked, ...fields } = ItemEdit.fields
@@ -17,7 +18,13 @@ const { revision: _revision, sku: _sku, stocking: _stocking, lotTracked: _lotTra
  *
  * @category constants
  */
-export const editColumns = { ...fields, ...stockingColumns, lotTracked: S.BooleanFromBit }
+export const editColumns = {
+  ...fields,
+  ...stockingColumns,
+  lotTracked: S.BooleanFromBit.pipe(
+    $I.annotate("LotTracked", { description: "Whether an item is tracked by lot, as a stored bit." })
+  )
+}
 
 /**
  * Split stocking into its stored columns for a hand edit.

@@ -24,7 +24,7 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ImportLine, ImportLines } from "@inventory/kernel/ImportLine"
 
 import { LineKept, takeBackLineKept } from "../Import/values/LineKept.value.ts"
-import { LegacyMemory } from "../internal/legacyMemory.ts"
+import { LegacyMemory } from "../Item/LegacyMemory.port.ts"
 import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
 import type { ModelLineStoreShape } from "./ModelLineStore.port.ts"
 import { ModelLineStore } from "./ModelLineStore.port.ts"

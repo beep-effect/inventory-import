@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { and, eq, exists, notExists, sql } from "drizzle-orm"
@@ -384,10 +385,11 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                         ...who,
                         line,
                         sku: values.sku,
-                        columns: columnsOfEdit({
-                          ...ItemValues.make(values),
-                          aisleLabel: O.liftPredicate(aisle, Str.isNonEmpty)
-                        })
+                        columns: columnsOfEdit(
+                          Struct.assign(ItemValues.make(values), {
+                            aisleLabel: O.liftPredicate(aisle, Str.isNonEmpty)
+                          })
+                        )
                       })
                     )
                   ),

@@ -74,14 +74,14 @@ import { facetsOf, pageOf } from "./Item/ItemPage.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { ItemStore } from "./Item/ItemStore.port.ts"
 import { itemKeyOf } from "./Item/ItemText.schema.ts"
+import type { LegacyMemoryShape } from "./Item/LegacyMemory.port.ts"
+import { LegacyMemory } from "./Item/LegacyMemory.port.ts"
 import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
 import { EditOutcome } from "./Item/values/EditOutcome.value.ts"
 import type { SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
 import { $I } from "./internal/identity.ts"
-import type { LegacyMemoryShape } from "./internal/legacyMemory.ts"
-import { LegacyMemory } from "./internal/legacyMemory.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
@@ -544,12 +544,12 @@ const legacyMemory = Layer.effect(
               const record = ItemFields.FromJson.decodeOption(edit.fields)
               if (O.isNone(record)) return current
               return Struct.assign(current, {
-                item: StoredItem.make({
-                  ...current.item,
-                  ...record.value,
-                  aisleLabel: O.liftPredicate(edit.aisle, Str.isNonEmpty),
-                  revision: current.item.revision + 1
-                }),
+                item: StoredItem.make(
+                  Struct.assign(Struct.assign(current.item, record.value), {
+                    aisleLabel: O.liftPredicate(edit.aisle, Str.isNonEmpty),
+                    revision: current.item.revision + 1
+                  })
+                ),
                 updated: O.some(MemUpdate.make({ by: edit.by, at: edit.at }))
               })
             })
@@ -557,15 +557,18 @@ const legacyMemory = Layer.effect(
         })
       )
     const originalLines: LegacyMemoryShape["originalLines"] = (organizationId) =>
-      Effect.map(Ref.get(ref), (state) =>
-        HashSet.fromIterable(
-          A.flatMap(state.confirms, (confirm) =>
-            confirm.organizationId === organizationId
-              ? A.map(
-                  A.filter(O.toArray(confirm.takeBack), (taken) => taken.withLine),
-                  (taken) => taken.id
-                )
-              : []
+      Ref.get(ref).pipe(
+        Effect.map((state) =>
+          HashSet.fromIterable(
+            A.flatMap(state.confirms, (confirm) =>
+              confirm.organizationId === organizationId
+                ? confirm.takeBack.pipe(
+                    O.toArray,
+                    A.filter((taken) => taken.withLine),
+                    A.map((taken) => taken.id)
+                  )
+                : []
+            )
           )
         )
       )

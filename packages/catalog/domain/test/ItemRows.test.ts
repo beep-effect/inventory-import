@@ -62,6 +62,7 @@ import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
@@ -264,7 +265,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
           createdAt: edit.envelope.at,
           action: "ItemEdited",
           detail: "",
-          fact: O.some({ _tag: "ItemEdited", sku: prairie.sku, name: "Steel Bolt, zinc plated" })
+          fact: O.some(ActivityFact.cases.ItemEdited.make({ sku: prairie.sku, name: "Steel Bolt, zinc plated" }))
         }
       ])
       expect(HashMap.get(state.rows, bolt)).toEqual(

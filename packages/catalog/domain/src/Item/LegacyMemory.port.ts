@@ -9,8 +9,8 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as HashSet from "effect/HashSet"
 
-import type { ItemRowWrite } from "../Item/values/ItemRowWrite.value.ts"
-import { $I } from "./identity.ts"
+import { $I } from "../internal/identity.ts"
+import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 
 /**
  * Mirror accepted edits and identify the take-back presses whose original lines survive.

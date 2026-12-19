@@ -917,7 +917,8 @@ layer(itemRowsMemory.pipe(Layer.provideMerge(App)))("an item's edit, sent to the
         .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, overtaken" })) })
         .pipe(as(dana))
       expect(answered.name).toBe("Oak Crate, overtaken")
-      expect(HashMap.size((yield* Ref.get(memory.ref)).editLines)).toBe(1)
+      const { editLines } = yield* Ref.get(memory.ref)
+      expect(HashMap.size(editLines)).toBe(1)
       expect(yield* said("Edited an item")).toEqual([])
       const overtaken = yield* d1Row
       expect([overtaken.name, overtaken.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
