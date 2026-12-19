@@ -308,3 +308,24 @@ in the message. Both comments link the set of encoded refusal tags.
 All three original ranges and hashes matched. Only those three comments
 changed in the source. Bun produced identical runtime output and all seven
 package documentation checks passed. Independent review is pending.
+
+## Reread at `d29db60b25`
+
+All four required checks passed. The two readers covered 1,012 items
+in 23 minutes and 41 seconds with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`320fe7bd3c175a182148a7185cc877cc83c8c09bfb38f2bd2fd81c6262f93550`.
+The verified local archive has SHA-256
+`d8b05056613ac1d527351bc5a9f9aacfd5584ed5bd801703dc78e86f44c3ee89`.
+
+All three previous findings cleared. Both readers requested links for
+the encoded code refusal. They split on four other encoded forms and
+the countdown after a refused send. No item reached escalation and
+no required direction was missing. The follow-up links five decoded
+types and the refusal tags. It explains that a refused send requests
+a countdown only when the wait is positive.
+
+All six original ranges and hashes matched. Only those six comments
+changed in the source. Bun produced identical runtime output and all seven
+package documentation checks passed. Independent review is pending.

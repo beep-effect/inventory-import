@@ -148,7 +148,7 @@ export declare namespace State {
    */
   export namespace Checking {
     /**
-     * The encoded checking case.
+     * The encoded form of {@link State.Checking} retains the address and the remaining wait.
      *
      * @category models
      */
@@ -172,7 +172,7 @@ export declare namespace State {
    */
   export namespace Done {
     /**
-     * The encoded done case.
+     * The encoded form of {@link State.Done} keeps the address but drops the wait.
      *
      * @category models
      */
@@ -235,7 +235,7 @@ export declare namespace Message {
    */
   export namespace Send {
     /**
-     * The encoded send message.
+     * The encoded form of {@link Message.Send} carries the address to send the code to.
      *
      * @category models
      */
@@ -257,7 +257,7 @@ export declare namespace Message {
    */
   export namespace Sent {
     /**
-     * The encoded sent message.
+     * The encoded form of {@link Message.Sent} contains only the `Sent` tag.
      *
      * @category models
      */
@@ -268,6 +268,7 @@ export declare namespace Message {
   /**
    * The server refused the send. {@link update} keeps the address and returns from {@link State.Sending}
    * to {@link State.Entering} for a resend or {@link State.Asking} for the first send.
+   * If the server specifies a positive wait, the step also requests {@link Intent.CountDown}.
    *
    * @category models
    */
@@ -327,7 +328,7 @@ export declare namespace Message {
    */
   export namespace Refused {
     /**
-     * The encoded refused code.
+     * The encoded form of {@link Message.Refused} identifies the refusal with a {@link CodeStepProblem.Encoded} tag.
      *
      * @category models
      */
