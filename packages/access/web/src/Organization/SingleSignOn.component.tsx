@@ -1,5 +1,6 @@
 /**
- * Admin-only OpenID Connect registration and domain verification.
+ * Admins register OpenID Connect connections with {@link SingleSignOn} and verify each saved connection's domain
+ * with {@link DomainProof}.
  *
  * @packageDocumentation
  */

@@ -50,7 +50,8 @@ export const peopleKit = Kit.withCells(floorKit, {
 export const peopleKeep = TableKeep.cases.Address.make({ prefix: "" })
 
 /**
- * {@link PeopleRow} as the table reads it: the member's id its key, the name its title.
+ * {@link Metadata.fromSchema} reads {@link PeopleRow} using the value types from {@link peopleKit}.
+ * The member ID is the row key and the name is its title.
  *
  * @category constants
  */

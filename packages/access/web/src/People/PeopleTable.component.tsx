@@ -72,7 +72,7 @@ export function PeopleTableNameCell({ name, you }: PeopleTableNameCellProps) {
 }
 
 /**
- * What the table gives {@link PeopleTableName}: the name, and the row's member.
+ * The table passes the name and member ID to {@link PeopleTableName} through {@link CellReadingProps}.
  *
  * @category models
  */
@@ -180,7 +180,7 @@ export function PeopleTableRoleCell({ say, detail, person, saving, admin, onRole
 }
 
 /**
- * What the table gives {@link PeopleTableRole}: the role, and the row's member.
+ * The table passes the role and member ID to {@link PeopleTableRole} through {@link CellReadingProps}.
  *
  * @category models
  */

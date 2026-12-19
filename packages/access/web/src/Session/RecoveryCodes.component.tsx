@@ -1,5 +1,6 @@
 /**
- * Save the original recovery codes or confirm and save a replacement set.
+ * Save the original recovery codes with {@link RecoveryCodesSheet} or confirm and save a replacement
+ * set with {@link RecoveryCodes}.
  *
  * @packageDocumentation
  */

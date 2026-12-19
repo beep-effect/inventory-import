@@ -292,7 +292,7 @@ export declare namespace Message {
    */
   export namespace Submit {
     /**
-     * The encoded submit message: no second box is null.
+     * The encoded {@link Message.Submit}. A missing second box is encoded as `null`.
      *
      * @category models
      */
@@ -303,7 +303,8 @@ export declare namespace Message {
     }
   }
   /**
-   * The server refused the code.
+   * The server refused the code. {@link update} returns from {@link State.Checking} to
+   * {@link State.Entering} and keeps the address.
    *
    * @category models
    */
@@ -326,7 +327,7 @@ export declare namespace Message {
     }
   }
   /**
-   * The code was right.
+   * The code was right. {@link update} moves from {@link State.Checking} to {@link State.Done}.
    *
    * @category models
    */
@@ -422,7 +423,7 @@ export const Intent = S.TaggedUnion({
 export type Intent = typeof Intent.Type
 export declare namespace Intent {
   /**
-   * Send a code.
+   * Send a code. The result is {@link Message.Sent} or {@link Message.SendRefused}.
    *
    * @category models
    */
@@ -444,7 +445,7 @@ export declare namespace Intent {
     }
   }
   /**
-   * Check a code.
+   * Check a code. The result is {@link Message.Accepted} or {@link Message.Refused}.
    *
    * @category models
    */
@@ -456,7 +457,7 @@ export declare namespace Intent {
    */
   export namespace CheckCode {
     /**
-     * The encoded check: no second box is null.
+     * The encoded check uses `null` for a missing second box, just like {@link Message.Submit}.
      *
      * @category models
      */

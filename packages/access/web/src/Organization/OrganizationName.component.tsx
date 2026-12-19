@@ -1,5 +1,5 @@
 /**
- * Rename the active organization in place.
+ * {@link OrganizationName} renames the active organization in place.
  *
  * @packageDocumentation
  */

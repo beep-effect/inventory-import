@@ -67,7 +67,7 @@ export const socialProviderBook = {
 /**
  * A social sign-in failure the card can explain
  *
- * @see {@link SocialSignInProblem.Encoded} for the reasons a provider can refuse a sign-in
+ * @see {@link SocialSignInProblem.Encoded} for the failure cases as written on the wire
  * @category models
  */
 export const SocialSignInProblem = LiteralKit([
@@ -85,7 +85,7 @@ export declare namespace SocialSignInProblem {
   /**
    * The card's message case.
    *
-   * @see {@link SocialSignInProblem} for the schema that checks the reasons a provider can refuse a sign-in
+   * @see {@link SocialSignInProblem} for the schema that checks the social sign-in failure cases the card can explain
    * @category models
    */
   export type Encoded = "Cancelled" | "Expired" | "Unverified" | "RegistrationClosed" | "Banned" | "Unavailable"

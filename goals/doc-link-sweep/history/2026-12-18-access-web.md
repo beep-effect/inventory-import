@@ -127,3 +127,37 @@ The `SessionFailure` comment names it in code and retains the links to
 then reported zero findings. The original block hashes and offsets matched,
 text outside those blocks stayed unchanged, and Bun produced identical
 runtime output. The new revision still needs independent review.
+
+## Reread at `1c6664d29f`
+
+All four required checks passed. Reader 2 returned an unknown ID in
+`PeopleTable.atoms.ts` and then in `PeopleTable.component.tsx`. Both
+ballots had the expected length. The runner rejected each before saving.
+The first two runs took 30 and 18 minutes. For the remaining calls a local
+launcher restricted the output schema to each batch's IDs and length.
+The original validator still required one verdict per item and checked
+exemptions. The last run took 64 minutes and made 181 calls.
+
+The 232 new readings and 228 reused readings covered 1,012 items twice.
+All 367 source and target hashes and every block hash matched. The local
+archive of receipts, logs and schema changes has SHA-256
+`8b0ded037191f33d99f9a2eda6fa0aade9dbd5b43f192aa6e9ef05a84bd14d89`.
+
+Of the previous 67 findings, 64 cleared. Three persisted and 44 were new.
+Both readers requested edits on 16 items and one requested edits on 30.
+They recommended keeping `State.Asking.Encoded` unchanged under different
+labels. No item reached escalation and no required directions were missing.
+
+The recurring findings concerned the two calling forms of the recovery
+code update, the operator's reset action, and the session failure type.
+The last request repeated the external link rejected in the previous
+round. The revised block links to `askSession` and explains how it
+preserves HTTP client errors while reading the response body.
+
+The follow-up changed 46 blocks in 32 files. The hash of the unchanged
+`State.Asking.Encoded` block matched the review. The return-address
+description covers unsafe current paths as well as missing or unsafe
+return destinations. All seven package documentation checks passed.
+The original hashes and offsets matched, every byte outside the assigned
+blocks in those files stayed unchanged, and Bun produced identical runtime
+output. The new revision still needs independent review.

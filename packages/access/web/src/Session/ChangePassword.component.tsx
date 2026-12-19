@@ -1,5 +1,5 @@
 /**
- * Change the signed-in account's password on the Security section of settings.
+ * Change the signed-in account's password on the Security section of settings with {@link ChangePassword}.
  *
  * @packageDocumentation
  */

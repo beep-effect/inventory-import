@@ -30,8 +30,8 @@ import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 export type CreateOrganizationProps = { readonly onCreated: () => void; readonly onSignOut: () => void }
 
 /** Signed in, but in no organization yet (an account whose organization was not created): create one through
- * {@link createOrganization} and show failures with {@link refusalOf}. Offer a reload when {@link reloadOffered}
- * detects that part of the page code failed to load.
+ * {@link createOrganization} and show failures with {@link refusalOf}. Offer the {@link reloadAction} button
+ * instead of submitting when {@link reloadOffered} detects that part of the page code failed to load.
  *
  * @category constructors
  */

@@ -68,8 +68,9 @@ export const isSafeReturn = (to: string): boolean =>
   !isSignedOutPath(new URL(to, returnOrigin).pathname)
 
 /**
- * Where the person goes once signed in: where they were, when that is no signed-out view; else the address carried
- * under {@link returnKey} if {@link isSafeReturn} accepts it; else the first page.
+ * On a path matching {@link signedOutPrefixes}, return to the address under {@link returnKey} after sign-in.
+ * On other pages, keep the current path and query. Fall back to `/` if the return address is missing or
+ * {@link isSafeReturn} rejects the return address or current path.
  *
  * @category getters
  */

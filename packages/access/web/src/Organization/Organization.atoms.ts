@@ -45,7 +45,8 @@ export const settingsOf = perKey((organizationId: string) => {
 
 const answers = DomainProofState.Message.cases
 
-/** Run the DNS request chosen by {@link DomainProofState.update}.
+/** Hold each provider's {@link DomainProofState.State} and accept a {@link DomainProofState.Message}.
+ * Run the DNS requests chosen by {@link DomainProofState.update} through {@link organizationClient}.
  * @category constants
  */
 export const proofOf = perKey((providerId: string) => {

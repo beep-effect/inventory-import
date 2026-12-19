@@ -1,5 +1,6 @@
 /**
- * Browser operations for a member's passkeys.
+ * {@link passkeySettingsOf} lists, adds and removes a member's passkeys in Security settings.
+ * {@link signInWithPasskey} signs in with one. Both use {@link memberPasskeys}.
  *
  * @packageDocumentation
  */

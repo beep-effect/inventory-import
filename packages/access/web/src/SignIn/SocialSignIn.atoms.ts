@@ -1,5 +1,7 @@
 /**
- * Google and Microsoft sign-in, and the Google One Tap prompt, for the signed-out page.
+ * On the signed-out page, {@link signInWithSocial} starts Google or Microsoft sign-in and
+ * {@link googleOneTapPrompt} shows Google One Tap when configured. When the callback returns,
+ * {@link socialReturn} reads any provider error from the page address.
  *
  * @packageDocumentation
  */

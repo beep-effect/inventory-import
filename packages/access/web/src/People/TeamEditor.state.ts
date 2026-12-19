@@ -52,12 +52,13 @@ export type Intent = Data.TaggedEnum<{
  */
 export const Intent = Data.taggedEnum<Intent>()
 
-/** A team starts with its dialog closed.
+/** The team dialog starts in the `Closed` case of {@link State}.
  * @category constants
  */
 export const initial: State = State.Closed()
 
 /** Only an explicit `Delete` {@link Message} in the `Confirming` case of {@link State} produces a delete {@link Intent}.
+ * {@link settingsUpdate} supports both `(state, message)` and `(message)(state)`. Each returns the next state and any intents.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) => {

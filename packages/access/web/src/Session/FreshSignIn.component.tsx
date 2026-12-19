@@ -1,5 +1,6 @@
 /**
- * The fresh sign-in prompt keeps the page in place while the account's proofs are checked.
+ * The fresh sign-in prompt ({@link FreshSignInDialog}) keeps the page in place while the account's
+ * proofs are checked.
  *
  * @packageDocumentation
  */

@@ -43,8 +43,10 @@ const problemOf = (error: unknown): ChangePasswordProblem => {
   return problems.TryAgain.make({})
 }
 
-/** The password change's state ({@link ChangePasswordState.State}) and strength hint ({@link PasswordStrength}),
- * scoped to the signed-in account.
+/**
+ * {@link perKey} keeps two atoms per account email. Read `state` as {@link ChangePasswordState.State}
+ * and write a {@link ChangePasswordState.Message} to it. The `strength` atom holds the
+ * {@link PasswordStrength} hint.
  * @category constants
  */
 export const changePasswordOf = perKey((account: Email) => {

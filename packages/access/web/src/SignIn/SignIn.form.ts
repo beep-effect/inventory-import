@@ -77,7 +77,7 @@ export const shortestPassword = 12
 export const passwordShort = `Use at least ${shortestPassword} characters.`
 
 /**
- * What the organization box says when it is empty.
+ * The message {@link OrganizationNameField} reports when the organization box is empty.
  *
  * @category constants
  */
@@ -99,7 +99,8 @@ const BrowserEmail = S.String.check(emailPresent, emailAllowed).pipe(S.decodeTo(
 
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
-/** A name of spaces only gets the same sentence as an empty box. */
+/** A name containing only spaces gets the same message as an empty box,
+ * {@link nameMissing} for a person or {@link organizationMissing} for an organization. */
 const personNamed = S.isNonEmpty({ message: nameMissing })
 const organizationNamed = S.isNonEmpty({ message: organizationMissing })
 const named = (present: typeof personNamed) =>
@@ -112,7 +113,8 @@ const named = (present: typeof personNamed) =>
  *
  * **Details**
  *
- * Sign-up and the first-organization page both say "Give the organization a name." if the field is blank.
+ * Sign-up and the first-organization page both say "Give the organization a name." ({@link organizationMissing})
+ * if the field is blank.
  *
  * @see {@link OrganizationNameField.Encoded} for the organization name before trimming
  * @category models
@@ -150,7 +152,7 @@ const EmailField = BlankText.pipe(
 export const identifierMissing = signInBook.en.IdentifierMissing
 
 /**
- * The prompt for a password sign-in identifier that is neither an email nor a valid username.
+ * The prompt for a password sign-in identifier that is neither an email nor a valid {@link TypedUsername}.
  *
  * @category constants
  */
@@ -244,7 +246,8 @@ export declare namespace SignInForm {
  *
  * **Details**
  *
- * What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run.
+ * The form reads each box separately. It shares the three account fields with {@link AccountSignUpForm}
+ * and uses {@link OrganizationNameField} for the organization the new account will run.
  *
  * @see {@link SignUpForm.Encoded} for the typed field values.
  * @category models
@@ -442,8 +445,8 @@ const fieldLabels = [
 
 /**
  * Builds forms for {@link SignInForm}, {@link SignUpForm} and {@link AccountSignUpForm} with the page's
- * Better Auth client or a test double. Only success runs
- * `signedIn`. Each field shows errors on submission and then as the person types. {@link SignUpFieldRefused}
+ * {@link BetterAuthClient} or a test double. Only success runs `signedIn`.
+ * Each field shows errors on submission and then as the person types. {@link SignUpFieldRefused}
  * marks a duplicate email or breached password on its field. {@link SignInRefused} applies to the form.
  *
  * @category constructors

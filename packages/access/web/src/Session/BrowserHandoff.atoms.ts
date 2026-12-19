@@ -44,7 +44,8 @@ export const copyHandoff = Atom.fn((code: Redacted.Redacted<string>) =>
 export const startHandoff = Atom.fn(() => sessionBrowser.startHandoff).pipe(Atom.setIdleTTL(0))
 
 /**
- * Redeem the code submitted by the receiving browser and refresh its Inventory identity through
+ * Use {@link sessionBrowser} to redeem the token from the {@link HandoffCode} that {@link readHandoff}
+ * reads from the form. Then refresh the receiving browser's Inventory identity through
  * {@link accountChangeCompleted}.
  *
  * @category constants

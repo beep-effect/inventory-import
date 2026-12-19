@@ -52,7 +52,8 @@ export type Intent = Data.TaggedEnum<{
  */
 export const Intent = Data.taggedEnum<Intent>()
 
-/** The form is closed until the admin chooses Define role.
+/** The form starts in the `Closed` case of {@link State}. When the admin chooses Define role, {@link update}
+ * handles `Open` and starts editing a new role.
  * @category constants
  */
 export const initial: State = State.Closed()

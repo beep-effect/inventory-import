@@ -1,5 +1,5 @@
 /**
- * Browser-only advice about the shape of a new password.
+ * {@link passwordStrength} scores the shape of a new password in the browser only.
  *
  * @packageDocumentation
  */

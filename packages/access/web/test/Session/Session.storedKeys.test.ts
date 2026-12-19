@@ -92,7 +92,7 @@ const auth = vi.hoisted(() => ({
   wrongPassword: false
 }))
 const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Refused") })
-/** Better Auth's answer to a wrong email or password, with its own text, which the app never shows. */
+/** Better Auth's answer ({@link BetterAuthRefused}) to a wrong email or password, with its own text, which the app never shows. */
 const wrongPassword = BetterAuthRefused.make({
   status: O.some(401),
   code: O.some("INVALID_EMAIL_OR_PASSWORD"),

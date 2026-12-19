@@ -16,7 +16,8 @@ import { afterMessages } from "../support/afterMessages.ts"
 
 const { Message, State } = CodeStepState
 const address = Redacted.make("dana@example.com")
-/** The state after these messages, one after another. */
+/** The state {@link afterMessages} reaches by applying each message in order with
+ * {@link CodeStepState.update} and dropping the intents from each step. */
 const after = afterMessages<CodeStepState.State, CodeStepState.Message>(CodeStepState.update)
 const send = Message.cases.Send.make({ address })
 const sent = Message.cases.Sent.make({})

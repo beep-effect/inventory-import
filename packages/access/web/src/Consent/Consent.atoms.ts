@@ -1,5 +1,5 @@
 /**
- * Read the public application before answering its signed OAuth query.
+ * {@link consentReview} reads the application's public name before {@link consentGrant} answers the signed OAuth query.
  * @packageDocumentation
  */
 

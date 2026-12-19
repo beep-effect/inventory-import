@@ -104,8 +104,9 @@ export declare namespace SessionUnreadable {
 }
 
 /**
- * A session read can fail with an HTTP client error (`HttpClientError.HttpClientError`), an unreadable
- * response ({@link SessionUnreadable}) or a decoder that failed to load ({@link ChunkNotLoaded}).
+ * {@link askSession} preserves HTTP client errors when reading the response body. An unreadable response
+ * produces {@link SessionUnreadable}. If the browser cannot load the decoder, the read fails with
+ * {@link ChunkNotLoaded}.
  * @category models
  */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded

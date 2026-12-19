@@ -1,5 +1,5 @@
 /**
- * Replacement codes live only in the open account settings.
+ * {@link RecoveryCodesScope} keeps replacement codes only while account settings are open.
  *
  * @packageDocumentation
  */
