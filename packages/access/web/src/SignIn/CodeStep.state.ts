@@ -69,7 +69,7 @@ export declare namespace State {
    */
   export namespace Asking {
     /**
-     * The encoded asking case: a missing address or problem is null.
+     * In the encoded form of {@link State.Asking}, a missing address or problem is null.
      *
      * @category models
      */

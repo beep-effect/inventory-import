@@ -268,3 +268,22 @@ send returns to `Asking`.
 Both original ranges and hashes matched. Only the `State.Entering` block
 changed in the source. Bun produced identical runtime output and all
 seven package documentation checks passed. Independent review is pending.
+
+## Reread at `9d33b357a1`
+
+All four required checks passed. The two readers covered 1,012 items
+in 24 minutes and 42 seconds with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`faaf30eb7d943a2d5e325c68da10dbd532f301280c740317a7a33ec7a30c96a3`.
+The verified local archive has SHA-256
+`2dcceac80f5affaba2d27ce5dc213b189474dcad7363325c2843ac2eed50f2cd`.
+
+Both previous findings cleared. The readers split on one new item,
+`State.Asking.Encoded`. No item reached escalation and no required
+direction was missing. The follow-up links the decoded `State.Asking`
+type so readers can see how the two nullable fields become options.
+
+The original range and hash matched. Only that sentence changed in
+the source. Bun produced identical runtime output and all seven package
+documentation checks passed. Independent review is pending.
