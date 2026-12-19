@@ -563,7 +563,7 @@ export const { signInForm, signUpForm } = makeSignInForms({
 })
 
 /**
- * Calls {@link makeSignInForms} with the reader's messages.
+ * Calls {@link makeSignInForms} with the reader's messages ({@link WordsShape}).
  * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constructors
  */

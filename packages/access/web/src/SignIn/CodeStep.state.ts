@@ -1,9 +1,9 @@
 /**
- * Where one emailed-code step stands ({@link State}): asking for the address, sending the code, waiting for it to
- * be typed, checking it, and done. One machine serves signing in by code, resetting a password, checking an
- * address and both halves of changing one. The one thing a reader must not break: the typed address is never lost,
- * whatever goes wrong; going back, a refused code and a refused send all keep it when {@link update} handles them,
- * so the person never types it twice.
+ * Each emailed-code step has a {@link State}. It asks for an address ({@link State.Asking}), sends the code
+ * ({@link State.Sending}), waits for input ({@link State.Entering}), checks the code ({@link State.Checking})
+ * and finishes on success ({@link State.Done}). Sign-in, password resets, address verification and both halves
+ * of an address change share this flow. {@link update} keeps the typed address when the person goes back or
+ * the server refuses a send or a code, so the person can retry without typing the address again.
  *
  * **Details**
  *
@@ -56,7 +56,8 @@ export const State = S.TaggedUnion({
 export type State = typeof State.Type
 export declare namespace State {
   /**
-   * The address is being typed.
+   * The step starts here with {@link initial}. {@link update} keeps the address when {@link Message.Back}
+   * or a first-send {@link Message.SendRefused} returns the person to the address box.
    *
    * @category models
    */
@@ -105,7 +106,8 @@ export declare namespace State {
     }
   }
   /**
-   * The person types the code.
+   * The person types the code. {@link update} returns here after {@link Message.Refused} or a failed resend
+   * and first enters this state on {@link Message.Sent}. {@link Message.Submit} moves to {@link State.Checking}.
    *
    * @category models
    */
@@ -130,7 +132,8 @@ export declare namespace State {
     }
   }
   /**
-   * The typed code is being checked.
+   * On {@link Message.Submit}, {@link update} requests {@link Intent.CheckCode}. The step waits here for
+   * {@link Message.Accepted} or {@link Message.Refused}.
    *
    * @category models
    */
@@ -153,7 +156,8 @@ export declare namespace State {
     }
   }
   /**
-   * The code was right and its action done.
+   * {@link update} finishes the step on {@link Message.Accepted}. {@link Message.Back} returns to
+   * {@link State.Asking} with the address intact.
    *
    * @category models
    */
@@ -373,7 +377,8 @@ export declare namespace Message {
     }
   }
   /**
-   * Return to the address box in {@link State.Asking}.
+   * {@link update} returns from {@link State.Entering} or {@link State.Done} to {@link State.Asking}
+   * and keeps the address in the box.
    *
    * @category models
    */

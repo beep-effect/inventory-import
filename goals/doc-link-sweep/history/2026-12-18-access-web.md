@@ -182,3 +182,26 @@ words reader explanation under Details cleared both layout findings.
 All seven checks passed. The original block hashes and offsets matched,
 text outside the assigned blocks stayed unchanged, and Bun produced
 identical runtime output. The new revision still needs independent review.
+
+## Reread at `2121f4c69a`
+
+Fallow asked for a verdict on `makeBetterAuthClient` and `makeSignInForms`
+after the form comments moved. The SDK adapter returns authentication
+outcomes to the form controller, which validates input and chooses UI
+callbacks. The verdict records why the two implementations stay separate.
+All four required checks passed on the verdict commit.
+
+Both readers covered all 1,012 items in 46 minutes with 98 new readings
+and 362 reused readings. All 367 source and target hashes and every block
+hash and verdict pair matched. The local archive has SHA-256
+`b244fa8127dec9bb7c46538b893c3373ab5c605f23b34b1a7d45c459bf85e450`.
+
+All 29 previous findings cleared. Of the 11 new findings, both readers
+requested edits on five and one requested edits on five. They again
+recommended keeping `State.Asking.Encoded` unchanged under different
+labels. No item reached escalation and no companion direction was missing.
+
+The follow-up changed ten blocks in five files. The original block
+hashes and offsets matched, text outside the assigned blocks stayed
+unchanged, and Bun produced identical runtime output. All seven package
+documentation checks passed. The new revision still needs independent review.

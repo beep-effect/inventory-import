@@ -211,7 +211,8 @@ export const askSession = (
 /**
  * Starts the first screen for a ready session and uses {@link forgetEarly} to drop it otherwise.
  * {@link takeEnded} supplies the page where the session ended. If there is none, {@link leavingSignIn}
- * reads the return destination from the signed-out view.
+ * reads the return destination from the signed-out view. If either supplies a destination, {@link navigate}
+ * replaces the current history entry.
  * Only `Session.atoms.ts` calls this outside the runtime.
  * @category programs
  */

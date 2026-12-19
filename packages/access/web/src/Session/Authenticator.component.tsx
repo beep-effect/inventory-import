@@ -1,5 +1,5 @@
 /**
- * Authenticator enrollment and recovery codes in signed-in settings.
+ * {@link AuthenticatorSettings} lets signed-in members enroll an authenticator and manage recovery codes.
  *
  * @packageDocumentation
  */

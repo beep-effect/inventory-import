@@ -77,7 +77,7 @@ export const reloadStalePage = Atom.fnSync((_: void, get) => {
   })
 })
 /**
- * Tracks this tab's own organization switch so a change from another tab can be distinguished from it.
+ * Tracks this tab's {@link OrganizationSwitch} to distinguish it from a change in another tab.
  * The picker stays locked via {@link switching} until a session read after the Answered phase of
  * {@link SwitchStep} confirms the destination. A read already in flight cannot release the lock.
  */
