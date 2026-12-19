@@ -329,3 +329,25 @@ a countdown only when the wait is positive.
 All six original ranges and hashes matched. Only those six comments
 changed in the source. Bun produced identical runtime output and all seven
 package documentation checks passed. Independent review is pending.
+
+## Reread at `bc74c1f045`
+
+After the quota reset, a live probe confirmed Fable 5.2 was available
+again. All four required checks passed. The readers covered 1,012 items
+in 23 minutes and 34 seconds with 22 new readings and 438 reused.
+All 367 source and target hashes and every block hash and verdict pair
+matched. The report has SHA-256
+`49a0bf3bf1dec32cdc0253b91e00f4b40f7d05c949838f9efadf104b185f2dff`.
+The verified local archive has SHA-256
+`3e86846ced5c24e75876a327ddfbf2c723c31790318c6e81e63402bd28d55cf0`.
+
+All six previous findings cleared. Both readers requested links on five
+other encoded forms. They split on `Intent.CheckCode.Encoded`, where the
+follow-up retains the comparison to `Message.Submit.Encoded` and links
+the decoded intent. No item reached escalation and no required direction
+was missing. All 16 encoded interfaces in `CodeStep.state.ts` now have
+inline links.
+
+All six original ranges and hashes matched. Only those six comments
+changed in the source. Bun produced identical runtime output and all seven
+package documentation checks passed. Independent review is pending.

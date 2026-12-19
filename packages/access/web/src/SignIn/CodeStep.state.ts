@@ -351,7 +351,7 @@ export declare namespace Message {
    */
   export namespace Accepted {
     /**
-     * The encoded accepted message.
+     * The encoded form of {@link Message.Accepted} contains only the `Accepted` tag.
      *
      * @category models
      */
@@ -374,7 +374,7 @@ export declare namespace Message {
    */
   export namespace Tick {
     /**
-     * The encoded tick.
+     * The encoded form of {@link Message.Tick} contains only the `Tick` tag.
      *
      * @category models
      */
@@ -396,7 +396,7 @@ export declare namespace Message {
    */
   export namespace Back {
     /**
-     * The encoded back message.
+     * The encoded form of {@link Message.Back} contains only the `Back` tag.
      *
      * @category models
      */
@@ -450,7 +450,7 @@ export declare namespace Intent {
    */
   export namespace SendCode {
     /**
-     * The encoded send.
+     * The encoded form of {@link Intent.SendCode} carries the address to send the code to.
      *
      * @category models
      */
@@ -472,7 +472,7 @@ export declare namespace Intent {
    */
   export namespace CheckCode {
     /**
-     * The encoded check uses `null` for a missing second box, just like {@link Message.Submit.Encoded}.
+     * The encoded {@link Intent.CheckCode} uses `null` for a missing second box, just like {@link Message.Submit.Encoded}.
      *
      * @category models
      */
@@ -496,7 +496,7 @@ export declare namespace Intent {
    */
   export namespace CountDown {
     /**
-     * The encoded count-down.
+     * The encoded form of {@link Intent.CountDown} contains only the `CountDown` tag.
      *
      * @category models
      */
