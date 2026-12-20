@@ -20,7 +20,6 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
-import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -28,6 +27,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -66,6 +66,7 @@ import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
@@ -1500,15 +1501,8 @@ const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit })
  *
  * **Details**
  *
- * The version `ItemRows` last wrote for the item is read first, then the item as the Items page reads it (`ItemsPage`,
- * its SKU exactly), so the item is never older than the version the edit is sent on. An edit that says what the item
- * already says answers it as it is: the same edit sent again after it was taken records nothing. An edit made on
- * another revision is refused with the item as it is. Otherwise `EditItem` is
- * sent on that version, under a command id made from the item and that version, so the same edit sent again is
- * answered with the first receipt; the answer waits until `ItemRows` has written it (`atLeast`), so the page read next
- * shows it and a second edit is made on the revision this one gave. A refusal of the model (another edit took the
- * version first, a take-back removed the item, or another edit on the same revision took its command id) is said as
- * the endpoint says it, with the item read again.
+ * Read the version and the revision together. The endpoint guards the revision the person saw, then the
+ * command guards the version from that row. The receipt covers the read after the change.
  *
  * **Gotchas**
  *
@@ -1521,7 +1515,6 @@ export const ItemCommandsOverCatalog = Layer.effect(
   ItemCommands,
   Effect.gen(function* () {
     const models = yield* Models
-    const itemRows = yield* ItemRowStore
 
     const edit: ItemCommandsShape["edit"] = Effect.fn("ItemCommands.edit")(function* ({
       id,
@@ -1547,17 +1540,13 @@ export const ItemCommandsOverCatalog = Layer.effect(
           Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
           Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
         )
-      // The version first, then the item at least as late: a change that lands between the two reads gives the item a
-      // revision past the one the person saw, so the edit is refused here, and one that lands after both is refused by
-      // the model on the version. Never an item older than the version it is sent on.
-      const versions = yield* itemRows.versions([key], organizationId)
       const held = yield* readItem([])
       if (O.isNone(held)) return yield* missing
       const now = held.value
       if (sameAsEdit(now, edit)) return EditTaken.make({ before: now, item: now })
       if (now.revision !== edit.revision) return yield* changedTo(now)
-      const version = HashMap.get(versions, key)
-      if (O.isNone(version)) return yield* missing
+      if (!ItemPageRow.is(now)) return yield* changedTo(now)
+      const version = now.version
       const after = editedOf({ item: now, edit })
       const values = yield* ItemValues.FromJson.encodeEffect(ItemValues.make(edit)).pipe(
         Effect.catchTag("SchemaError", () =>
@@ -1569,9 +1558,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
           Effect.die(Invariant.make({ message: "An edit's aisle label did not decode as the command's aisle" }))
         )
       )
-      // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
-      // so the same edit sent again names the same command.
-      const commandId = `edit/${id}/${edit.revision}`
+      const commandId = SecureRandom.uuidV4Unsafe()
       yield* namesFlow(commandId)
       // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
       const refused = Effect.flatMap(
@@ -1582,13 +1569,9 @@ export const ItemCommandsOverCatalog = Layer.effect(
         })
       )
       const receipt = yield* server
-        .EditItem(
-          { organizationId, sku, expect: version.value, values, aisle, version: commandId },
-          { commandId, headers }
-        )
+        .EditItem({ organizationId, sku, expect: version, values, aisle }, { commandId, headers })
         .pipe(
-          // Another edit took the version first, the item was removed, or another edit on the same revision took its
-          // command id: said once, with the item as it is now. Anything else is a fault of the Worker.
+          // Reread on a refusal so the endpoint can show what is stored now.
           Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
         )
       // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
@@ -1597,7 +1580,12 @@ export const ItemCommandsOverCatalog = Layer.effect(
         Effect.catch(() =>
           Effect.as(
             Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
-            StoredItem.make(Struct.assign(after, { revision: now.revision + 1 }))
+            ItemPageRow.make(
+              Struct.assign(after, {
+                revision: now.revision + (receipt.reply.wrote ? 1 : 0),
+                version: receipt.reply.version
+              })
+            )
           )
         )
       )

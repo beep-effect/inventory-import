@@ -5,7 +5,7 @@
  * nothing changes organization or creator. It also says that some state lets each command
  * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
  *
- * The solver treats canMergeItemValues, mergeItemValues and sameItemValues as pure. Its bounded strings need
+ * The solver treats canMergeItemValues, editVersion, mergeItemValues and sameItemValues as pure. Its bounded strings need
  * not decode as records, so a concrete edit of a readable record settles EditItem's acceptance when it is unknown.
  * EditItem.property.test.ts checks the stored import-only fields and the requested values.
  *
@@ -29,7 +29,12 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import {
+  canMergeItemValues,
+  editVersion,
+  mergeItemValues,
+  sameItemValues
+} from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
@@ -50,8 +55,7 @@ const witnessCommand = EditItem.Command.make({
   ...witnessKey,
   expect: "v1",
   values: valuesOf({ ...witnessValues, name: "Zinc bolt" }),
-  aisle: "A-12",
-  version: "e1"
+  aisle: "A-12"
 })
 const witnessActor = Actor.make({
   organizationId: witnessKey.organizationId,
@@ -70,13 +74,13 @@ layer(NodeServices.layer)("Item", (it) => {
       FileSystem.FileSystem | Path.Path
     > {
       const report = yield* Prove.report(Item, {
-        opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
+        opaque: [canMergeItemValues, editVersion, mergeItemValues, sameItemValues],
         source: new URL("../src/Item/Item.aggregate.ts", import.meta.url)
       })
       const said = whatBroke(Prove.render(report))
       // The solver's strings need not read as records, so it may leave EditItem's acceptance unknown. A real edit of a
       // readable record settles it: one event recorded, and only that command's acceptance is excused.
-      const recorded = yield* EditItem.decide(witnessState, witnessCommand).pipe(
+      const recorded = yield* EditItem.decide(witnessState, witnessCommand, { commandId: "witness" }).pipe(
         Effect.provideService(CurrentActor, witnessActor)
       )
       expect(recorded.length).toBe(1)
@@ -134,13 +138,12 @@ it("the edit rules catch a missing version check, a replaced SKU and an event on
     ...key,
     expect: "v1",
     values: valuesOf(values),
-    aisle: "A-12",
-    version: "e1"
+    aisle: "A-12"
   })
   const event = ItemEdited.Event.make({
     fields,
     aisle: command.aisle,
-    version: command.version,
+    version: editVersion({ commandId: "proof", expect: command.expect }),
     by: "dana",
     audit: O.some(EditAudit.make({ operator: "" }))
   })

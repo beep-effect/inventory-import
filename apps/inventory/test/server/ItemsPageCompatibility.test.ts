@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage, ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -48,12 +48,37 @@ const checkPage = ({ body, label }: { readonly body: unknown; readonly label: st
   return O.getOrThrowWith(BrowserPage.decode(body), () => Invariant.make({ message: label }))
 }
 
+it.effect(
+  "the model sends the version with the values and the deployed browser still reads the row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { rpc } = generate("versioned ItemsPage")
+    const previous = replies.populated
+    const data = A.map(previous.data, (row) => ({ ...row, version: "confirm/2/0" }))
+    const answer = { ...previous, data }
+    const page = yield* S.decodeUnknownEffect(rpc.successSchema)(answer)
+    assertTrue(ModelItemPage.is(page))
+    const encoded = yield* S.encodeEffect(rpc.successSchema)(page)
+    expect(encoded).toEqual(answer)
+    const older = checkPage({ body: encoded, label: "old browser reads versioned rows" })
+    const original = yield* ItemPage.decodeUnknownEffect(previous)
+    expect(older).toEqual(original)
+    const missing = yield* ModelItemPage.decodeUnknownEffect(previous).pipe(Effect.flip)
+    assertTrue(S.isSchemaError(missing))
+  })
+)
+
 for (const preview of previews) {
   const forward = `CatalogMemberApi ItemsPage old caller -> candidate server ${preview.revision}`
   const reverse = `CatalogMemberApi ItemsPage newer caller -> older server ${preview.revision}`
   it(forward, () => {
     const { inventory, rpc } = generate(forward + " inventory")
-    expect(inventory, forward + " inventory").toMatchObject(wire)
+    expect(inventory, forward + " inventory").toMatchObject({
+      ...wire,
+      output: {
+        ...wire.output,
+        schema: { anyOf: [S.toJsonSchemaDocument(ModelItemPage).schema, wire.output.schema] }
+      }
+    })
     for (const [name, request] of R.toEntries(requests)) {
       const decoded = O.getOrThrowWith(S.decodeOption(rpc.payloadSchema)(request), () =>
         Invariant.make({ message: forward + " " + name })

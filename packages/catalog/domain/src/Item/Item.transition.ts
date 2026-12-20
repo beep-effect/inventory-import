@@ -86,15 +86,18 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
 
 /**
  * An edit changes only a stored item and leaves it stored, and gives it a new version only on the version it names,
- * and then the version it brings: an edit never writes over a change the person did not see.
+ * and then the version its event records: an edit never writes over a change the person did not see.
  *
  * @category predicates
  */
-export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
+export const AnEditIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command, events }) =>
   !ItemCommand.guards.EditItem(command)
   || (ItemState.guards.Stored(before)
     ? ItemState.State.isAnyOf(["Stored"])(after)
-      && (after.version === before.version || (before.version === command.expect && after.version === command.version))
+      && (A.isReadonlyArrayEmpty(events)
+        ? after.version === before.version
+        : before.version === command.expect
+          && A.every(events, (event) => ItemEvent.guards.ItemEdited(event) && after.version === event.version))
     : after.status === before.status)
 
 // The merged record is opaque to the solver. Ask only for the state tag after an edit.

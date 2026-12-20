@@ -6,7 +6,7 @@
  * `EditItem` and `RemoveItem` are the two commands of an item here: the endpoint that edits an item sends the edit,
  * and a take-back of an import staged before the model, written to D1, sends a removal for each item the seed copied of
  * it that D1 no longer holds. Every kind is listed, since a kind left out is served whole
- * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: these ten are on this Api only
+ * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: only `EditItem` is shared with the member API during the cutover
  * (`MarkItemsWritten`, sent by the confirm's writing, joined them for catalog-23; `MarkItemsTakenBack`, sent by the
  * take-back's walk, for catalog-22; `EditItem` for catalog-31; `RemoveItem` for the seeded items' take-back;
  * `BeginUpload` and `DiscardUpload`, sent by the upload's endpoints before they write or delete its pieces, for

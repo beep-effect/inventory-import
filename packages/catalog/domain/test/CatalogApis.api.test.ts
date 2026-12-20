@@ -1,14 +1,6 @@
 /**
- * The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
- * member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
- * on exactly one of the two, but three of the item's, which neither serves: a saga of the model sends them, with no
- * Api between. Two more, `EditItem` and `RemoveItem`, are the server's: the endpoint that edits an item sends the
- * edit, and a take-back of an import staged before the model sends the removals. A command of the server's is not a
- * call a member's client has; and every command of either, sent by nobody, by a viewer and by a member of another
- * organization, is refused with nothing committed, as `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
- *
- * The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
- * by name, and so does a command of the model that neither serves or both do.
+ * Exercise both catalog APIs through Session on the memory host. Only EditItem is shared while the HTTP
+ * endpoint still uses the server client. Each refusal must leave the commit count unchanged.
  *
  * @packageDocumentation
  */
@@ -31,7 +23,7 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -46,18 +38,20 @@ import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/command
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { Command as ExpireUpload } from "@inventory/catalog-domain/Upload/commands/ExpireUpload.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
-import { valuesOf } from "./support.ts"
+import { recordOf, valuesOf } from "./support.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
@@ -188,19 +182,17 @@ const serverCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<un
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 }))
 }
 
+const prairieKey = { organizationId: ana.organizationId, sku: "BLT-0042" }
+const prairieEdit = {
+  ...prairieKey,
+  expect: "v1",
+  values: valuesOf({ name: "Bolt, zinc", unitCost: "3", quantityOnHand: 4 }),
+  aisle: "A-12"
+}
+
 /** The commands of an item the server sends, on an item of Prairie's: a person's edit, and a take-back's removal. */
 const serverItemCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<unknown>> = {
-  EditItem: (client) =>
-    answer(
-      client.EditItem({
-        organizationId: "org_prairie",
-        sku: "BLT-0042",
-        expect: "v1",
-        values: valuesOf({ name: "Bolt, zinc", unitCost: "3", quantityOnHand: 4 }),
-        aisle: "A-12",
-        version: "e1"
-      })
-    ),
+  EditItem: (client) => answer(client.EditItem(prairieEdit)),
   RemoveItem: (client) =>
     answer(
       client.RemoveItem({
@@ -252,7 +244,7 @@ const hosted = Effect.gen(function* () {
       server: Context.get(server, CatalogServerApi.Client)
     }
   })
-  return { clientsAs, control: memory.control }
+  return { clientsAs, control: memory.control, model }
 })
 
 /**
@@ -334,17 +326,52 @@ const stageForWrite = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
-  it("each command of the model but three of the item's is on exactly one of the two, and only a member's serves a read", () => {
-    expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
+  it.effect(
+    "only a Prairie editor can change the stored bolt through the member API",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { clientsAs, control, model } = yield* hosted
+      const items = Context.get(model, Item)
+      const create = CreateItem.Command.make({
+        ...prairieKey,
+        fields: recordOf({ sku: prairieKey.sku, name: "Bolt", unitCost: "3", quantityOnHand: 4 }),
+        version: prairieEdit.expect,
+        importId,
+        confirm: "confirm-1",
+        row: 2,
+        part: 0
+      })
+      yield* items.send(create).pipe(
+        Effect.provideService(CurrentActor, ana),
+        Effect.catch(() => Effect.die(Invariant.make({ message: "Prairie could not store its test bolt" })))
+      )
+      const before = control.commits.length
+      for (const [session, refusal] of [
+        [noSession, { refused: "NotSignedIn" }],
+        [sessionAs(priya), { refused: "NotPermitted", required: "editor" }],
+        [sessionAs(elena), { refused: "ItemNotFound" }]
+      ] as const) {
+        const { member } = yield* clientsAs(session)
+        const result = yield* answer(member.EditItem(prairieEdit))
+        expect(result).toEqual(refusal)
+        expect(control.commits.length).toBe(before)
+      }
+      const { member } = yield* clientsAs(sessionAs(ana))
+      const accepted = yield* answer(member.EditItem(prairieEdit))
+      expect(accepted).toBe("accepted")
+      expect(control.commits.length).toBe(before + 1)
+    }, Effect.scoped)
+  )
+
+  it("only the edit is shared, and only the member API serves reads", () => {
+    expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort([...R.keys(memberCases), "EditItem"], Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(
       A.sort([...R.keys(serverCases), ...R.keys(serverUploadCases), ...R.keys(serverItemCases)], Order.String)
     )
-    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
-    // Of the item's commands only the edit and the removal are served, by the server's Api, and none by a member's:
-    // taken from the aggregate itself, so a sixth joins this list by being its.
-    const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
+    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual(["EditItem"])
+    // The server still carries both item commands during the cutover.
+    const served = A.dedupe(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands]))
     expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(R.keys(serverItemCases))
-    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual([])
+    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual(["EditItem"])
     expect(served).not.toContain(AuthorizePlanExpiry.tag)
     // The end of a suggestion pass is the pass's own to send, from inside the model: neither Api serves it.
     expect(served).not.toContain(EndSuggestionPass.tag)
@@ -403,9 +430,10 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(member.RemoveImport).toBeUndefined()
       // @ts-expect-error and a staging
       expect(member.StageImport).toBeUndefined()
-      // @ts-expect-error and an item's edit, which the endpoint sends after D1 holds it
-      expect(member.EditItem).toBeUndefined()
-      expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual([])
+      expect(member.EditItem).toBeDefined()
+      // @ts-expect-error only the server can remove an item
+      expect(member.RemoveItem).toBeUndefined()
+      expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual(["EditItem"])
       // Through the server's Api the staging is taken, and the session names who acts.
       yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server

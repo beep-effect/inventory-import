@@ -230,16 +230,16 @@ describe("the Apis at each hosted model's two addresses", () => {
     ])
   })
 
-  it("a model's member Api lists none of the commands its server Api serves", () => {
+  it("only EditItem is shared while the catalog edit endpoint remains live", () => {
     const tags = (api: Serving) => A.map(api.commands, (command) => command.tag)
     const shared = A.map(HostedModel.literals, (model) => [
       model,
       A.intersection(tags(declared[model].member), tags(declared[model].server))
     ])
-    expect(shared).toEqual(A.map(HostedModel.literals, (model) => [model, []]))
+    expect(shared).toEqual(A.map(HostedModel.literals, (model) => [model, model === "catalog" ? ["EditItem"] : []]))
     // Said by name for usage: the server's one command is not a member's.
     expect(tags(declared.usage.server)).toEqual(["TakeCall"])
-    // And for the catalog: what the server sends after reading what is stored, none of it a member's.
+    // And for the catalog: what the server sends after reading what is stored, including the shared edit.
     expect(tags(declared.catalog.server)).toEqual([
       "BeginUpload",
       "DiscardUpload",

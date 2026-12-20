@@ -36,7 +36,7 @@ import { vi } from "vitest"
 
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage, ItemPageRow, ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -179,7 +179,14 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
   const server = MutableRef.make(item)
   const model = yield* itemsModelWith({
     ...itemsModelStart,
-    page: () => Effect.sync(() => ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 }))
+    page: () =>
+      Effect.sync(() => {
+        const current = MutableRef.get(server)
+        const row = ItemPageRow.make(
+          Struct.assign(current, { version: current.revision === 3 ? "initial" : "edit/saved" })
+        )
+        return ModelItemPage.make({ data: [row], total: 1, pageCount: 1 })
+      })
   })
   const registry = yield* registryOnTestClock({
     ...registryStart,
@@ -323,7 +330,8 @@ describe("Save, Edit again, then Save", () => {
       yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
       expect(registry.get(saveOutOf(itemId))).toBe(false)
-      expect(shown()).toEqual(server.pipe(MutableRef.get, O.some))
+      const saved = MutableRef.get(server)
+      expect(shown()).toEqual(O.some(Struct.assign(saved, { version: "edit/saved" })))
       expect(ItemEditorState.State.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
       // Each Save went as the browser keeps it when the page is left: one pressed just before leaving still lands.
       expect(keptAlive).toEqual([true, true])

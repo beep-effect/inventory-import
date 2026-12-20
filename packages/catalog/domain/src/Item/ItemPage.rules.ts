@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage, ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
@@ -29,7 +29,7 @@ import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuer
 import type { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -221,7 +221,7 @@ export const pageOf: {
   })
   const sorted = A.sort(narrowed, Order.make(compareBy(query.sorting)))
   const from = (query.page - 1) * query.perPage
-  return ItemPage.make({
+  return ItemPage.fromRows({
     data: A.take(A.drop(sorted, from), query.perPage),
     pageCount: Math.ceil(sorted.length / query.perPage),
     total: sorted.length
@@ -344,10 +344,11 @@ export const storedItemOf = Effect.fn("ItemPage.storedItemOf")(function* (read: 
   readonly createdAt: DateTime.Utc
   readonly createdBy: string
   readonly revision: number
-}): Effect.fn.Return<StoredItem, S.SchemaError> {
+}): Effect.fn.Return<ItemPageRow, S.SchemaError> {
   const fields = yield* ItemFields.FromJson.decodeEffect(read.row.fields)
-  return StoredItem.make(
+  return ItemPageRow.make(
     Struct.assign(fields, {
+      version: read.row.version,
       id: itemIdOf(read.row.item),
       aisleLabel: O.liftPredicate(read.row.aisle, Str.isNonEmpty),
       createdAt: read.createdAt,

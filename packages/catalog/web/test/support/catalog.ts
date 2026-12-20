@@ -82,7 +82,7 @@ import { unsafeAssert } from "@beep/unsafe-assert"
 import { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ImportView, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemFacets, ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
@@ -209,13 +209,6 @@ export const itemsModelWith = Effect.fnUntraced(function* (
 /** What the Items page asks first: the first page, nothing searched, sorted or filtered. */
 const firstItems = ItemQuery.make({ page: 1, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" })
 
-/**
- * The version of an item at a revision: the create's is `r1`, and an edit made on revision n names `rn` as the version
- * it was made on and makes `r(n+1)`. `ItemRows` counts one revision a write, so the page's revision and the model's
- * version say the same thing.
- */
-const versionAt = (revision: number): string => `r${revision}`
-
 /** An item the catalog's real model keeps in memory, and the item endpoints of a server that sends to it. */
 interface ModelItem {
   /** The model's own member client, signed in as the item's editor: every read and command is the model's. */
@@ -238,9 +231,8 @@ interface ModelItem {
  *
  * **Details**
  *
- * The endpoint keeps no rule of its own: whether an edit made on a revision is taken is `Item`'s `decide`, on the
- * version that revision names. The item's id and revision are the ones `ItemsPage` gives (1 as created, one more a
- * write), not `item`'s own.
+ * The endpoint checks the revision and sends the opaque version read with it. The model gives the item its id
+ * and counts its revisions from one.
  */
 export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
   item: StoredItem
@@ -264,7 +256,7 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
       organizationId,
       sku,
       fields,
-      version: versionAt(1),
+      version: "confirm-1/2/0",
       importId,
       confirm: "confirm-1",
       row: 2,
@@ -286,6 +278,9 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
       Effect.flatMap((found) => Effect.fromOption(found).pipe(Effect.mapError(() => missing)))
     )
     if (held.id !== params.id) return yield* missing
+    if (!ItemPageRow.is(held) || held.revision !== payload.revision) {
+      return yield* ItemChanged.make({ reason: "Changed by someone else", item: held })
+    }
     const values = yield* ItemValues.FromJson.encodeEffect(ItemValues.make(payload)).pipe(Effect.orDie)
     const aisle = yield* commandAisle(payload.aisleLabel).pipe(Effect.orDie)
     // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
@@ -295,10 +290,9 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
         {
           organizationId,
           sku,
-          expect: versionAt(payload.revision),
+          expect: held.version,
           values,
-          aisle,
-          version: versionAt(payload.revision + 1)
+          aisle
         },
         { commandId: `send/${sent}` }
       )
