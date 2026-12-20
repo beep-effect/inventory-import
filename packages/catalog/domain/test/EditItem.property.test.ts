@@ -38,6 +38,9 @@ const editor = Actor.make({
   agent: O.none()
 })
 const target = { organizationId: editor.organizationId, sku: "BLT-0042", expect: "v1", version: "e1", aisle: "A-12" }
+const imported = ["sku", "tags", "dimensions", "vendors"] as const
+// Compared as values: a cost read back from its digits is the same cost in another scale (10 is 1e1 when drawn).
+const sameImported = S.toEquivalence(S.Struct(Struct.pick(ItemFields.fields, imported)))
 
 it.effect.prop(
   "an edit preserves the imported SKU, tags, dimensions and vendors as well as the creator and organization",
@@ -67,8 +70,7 @@ it.effect.prop(
     expect(after.createdBy).toBe(before.createdBy)
     expect(after.aisle).toBe(target.aisle)
     const stored = yield* ItemFields.FromJson.decodeEffect(after.fields)
-    const imported = ["sku", "tags", "dimensions", "vendors"] as const
-    expect(Struct.pick(stored, imported)).toEqual(Struct.pick(item, imported))
+    expect(sameImported(Struct.pick(stored, imported), Struct.pick(item, imported))).toBe(true)
     expect(ItemValues.equivalence(stored, edit)).toBe(true)
     const retry = yield* EditItem.decide(after, command).pipe(Effect.provideService(CurrentActor, editor))
     expect(retry).toEqual([])
