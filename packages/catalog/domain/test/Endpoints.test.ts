@@ -10,8 +10,10 @@ import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -48,6 +50,7 @@ import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/Prop
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -77,13 +80,19 @@ import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/Pas
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -780,7 +789,7 @@ layer(App)("stock-only edits", (it) => {
   )
 })
 
-layer(App)("an item's edit, sent to the catalog's model", (it) => {
+layer(itemRowsMemory.pipe(Layer.provideMerge(App)))("an item's edit, sent to the catalog's model", (it) => {
   it.effect(
     "the model decides an edit and answers the item, D1's row follows what it took, and nothing it refused",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -794,6 +803,9 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
       | Effect.Services<typeof itemsEndpoints>
       | ImportStore
+      | CatalogMemoryRef
+      | ItemRowStore
+      | ItemRowsMemory
     > {
       const imports = yield* importsEndpoints
       const ready = yield* stage(tableOf({ fileName: "told.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
@@ -812,6 +824,33 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
       // and who sent it.
       const held = yield* Ref.make(crate)
       const sent = yield* Ref.make<ReadonlyArray<readonly [string, string, number, string]>>([])
+      const rows = yield* ItemRowStore
+      const memory = yield* ItemRowsMemory
+      const item = `${dana.organizationId}/${crate.sku}`
+      const place = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
+      const at = DateTime.makeUnsafe(0)
+      const fieldsOf = (value: StoredItem) =>
+        ItemFields.FromJson.encodeEffect(StoredItem.fieldsOf(value)).pipe(Effect.orDie)
+      yield* rows.write(
+        [
+          ItemRowWrite.cases.Created.make({
+            place: place(1),
+            at,
+            row: ItemRow.make({
+              item,
+              organizationId: dana.organizationId,
+              createdBy: marcus.id,
+              importId: ready.id,
+              confirm: "first",
+              row: 2,
+              part: 0,
+              fields: yield* fieldsOf(crate),
+              version: "v1"
+            })
+          })
+        ],
+        dana.organizationId
+      )
       const model = ItemCommands.of({
         edit: Effect.fn("ItemCommands.edit")(function* ({
           id,
@@ -824,6 +863,17 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
             return yield* ItemChanged.make({ reason: `Someone changed ${current.sku}.`, item: current })
           }
           const next = StoredItem.make(Struct.assign(current, { name: edit.name, revision: current.revision + 1 }))
+          const projected = ItemRowWrite.cases.Edited.make({
+            place: place(2),
+            item,
+            at,
+            by: actor.id,
+            fields: yield* fieldsOf(next),
+            version: "e1",
+            aisle: "",
+            audit: O.some(EditAudit.make({ operator: "" }))
+          })
+          yield* rows.write([projected, projected], actor.organizationId).pipe(Effect.orDie)
           yield* Ref.set(held, next)
           return EditTaken.make({ before: current, item: next })
         })
@@ -853,8 +903,7 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
       expect(late).toMatchObject({ item: { name: "Oak Crate, told", revision: crate.revision + 1 } })
       const kept = yield* d1Row
       expect([kept.name, kept.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
-      // An edit the model took on the item before the one D1 now holds, whose follow reaches D1 after the later
-      // edit's: D1 keeps the later edit and does not write this one over it.
+      // A delayed answer is only a response. It cannot overwrite the projection's latest edit.
       const stale = ItemCommands.of({
         edit: Effect.fn("ItemCommands.edit")(function* ({ edit }): Effect.fn.Return<EditTaken> {
           return EditTaken.make({
@@ -868,6 +917,10 @@ layer(App)("an item's edit, sent to the catalog's model", (it) => {
         .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, overtaken" })) })
         .pipe(as(dana))
       expect(answered.name).toBe("Oak Crate, overtaken")
+      const { editLines } = yield* Ref.get(memory.ref)
+      expect(HashMap.size(editLines)).toBe(1)
+      const editsSaid = yield* said("Edited an item")
+      expect(editsSaid).toEqual([])
       const overtaken = yield* d1Row
       expect([overtaken.name, overtaken.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
     })

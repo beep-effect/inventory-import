@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -28,11 +29,13 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { WritePlace } from "@inventory/kernel/EventPlace"
+import { ActivityId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
@@ -47,7 +50,8 @@ const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
 const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
 const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.40"}'
 // The record after a person's edit, which also says where the item is kept.
-const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.10"}'
+const asEdited =
+  '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.10","description":null,"category":"Components","uom":"EA","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"tags":[],"firstReceivedOn":null,"dimensions":null,"vendors":[]}'
 
 /** What one organization holds of the case's items: rows by item, copies in the order written, marks sorted. */
 type Held = {
@@ -120,7 +124,17 @@ const itemOf = (of: { readonly organizationId: string; readonly sku: string }) =
     readonly fields: string
     readonly aisle: string
     readonly version: string
-  }) => ItemRowWrite.cases.Edited.make({ place: at(e.seq), item, fields: e.fields, aisle: e.aisle, version: e.version })
+  }) =>
+    ItemRowWrite.cases.Edited.make({
+      place: at(e.seq),
+      item,
+      by: "mem_dana",
+      at: DateTime.makeUnsafe("2026-12-19T13:00:00Z"),
+      audit: O.some(EditAudit.make({ operator: "Casey" })),
+      fields: e.fields,
+      aisle: e.aisle,
+      version: e.version
+    })
   const secondOverFirst = { importId: secondImport, was: asFirst, wasVersion: "v1", fields: asSecond, version: "v2" }
   return { item, created, replaced, restored, removed, edited, secondOverFirst }
 }
@@ -413,6 +427,130 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
 })
 
 layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
+  it.effect(
+    "an edit, its Activity line, search index, legacy attribution and marker commit together",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      Layer.Success<typeof rowDatabase>
+    > {
+      const store = yield* ItemRowStore
+      const sql = yield* SqlClient.SqlClient
+      const bolt = itemOf({ organizationId: prairie, sku: "BLT-0042" })
+      const edit = bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" })
+      yield* sql`INSERT INTO importDraft (id,organizationId,actorId,actorName,fileName,headJson,rowCount,status,createdAt)
+      VALUES (${firstImport},${prairie},'mem_dana','Dana Whitfield','bolt.csv','{}',1,'Imported','2026-12-15T00:00:00.000Z')`
+      yield* sql`INSERT INTO importBatch (id,organizationId,importId,confirmedById,confirmedByName,confirmedAt)
+      VALUES ('confirm-1',${prairie},${firstImport},'mem_dana','Dana Whitfield','2026-12-15T00:00:00.000Z')`
+      yield* sql`INSERT INTO item (id,organizationId,sku,skuKey,name,category,uom,unitCost,importId,batchId,sourceRow,createdById,createdBy,createdAt)
+      VALUES ('original',${prairie},'BLT-0042','BLT-0042','Steel Bolt','Components','EA','3',${firstImport},'confirm-1',2,'mem_dana','Dana Whitfield','2026-12-15T00:00:00.000Z')`
+      const lines = sql`SELECT * FROM activity WHERE action = 'ItemEdited' AND organizationId = ${prairie} AND createdAt = '2026-12-19T13:00:00.000Z' ORDER BY rowid`
+      const mirror = sql`SELECT name, aisleLabel, revision, updatedById, updatedBy, updatedAt FROM item WHERE organizationId = ${prairie} AND id = 'original'`
+      yield* store.write([bolt.created(1)], prairie)
+      // No matching member means a NULL actorName. The audit constraint must roll back even the search trigger.
+      const invalid = ItemRowWrite.cases.Edited.make(Struct.assign(edit, { by: "mem_elena" }))
+      const read5 = yield* Effect.flip(store.write([invalid], prairie)).pipe(Effect.orDie)
+      expect(read5).toMatchObject({ during: "Write" })
+      const read1 =
+        yield* sql`SELECT revision, version FROM itemRow WHERE organizationId = ${prairie} AND item = ${bolt.item}`
+      expect(read1).toEqual([{ revision: 1, version: "v1" }])
+      const read2 =
+        yield* sql`SELECT name FROM itemRowSearch WHERE rowid IN (SELECT rowid FROM itemRow WHERE item = ${bolt.item})`
+      expect(read2).toEqual([{ name: "Steel Bolt" }])
+      const read3 =
+        yield* sql`SELECT seq FROM projectionMarker WHERE projection = 'ItemRows' AND stream = ${edit.place.stream}`
+      expect(read3).toEqual([{ seq: 1 }])
+      const read6 = yield* lines
+      expect(read6).toEqual([])
+      yield* store.write([edit, edit], prairie)
+      yield* store.write([edit], prairie)
+      const at = "2026-12-19T13:00:00.000Z"
+      const name = "Steel Bolt, zinc plated"
+      const original = yield* lines
+      expect(original).toEqual([
+        {
+          id: expect.any(String),
+          organizationId: prairie,
+          actorId: "mem_dana",
+          actorName: "Dana Whitfield",
+          action: "ItemEdited",
+          detail: "",
+          agent: null,
+          createdAt: at,
+          reference: null,
+          operator: "Casey",
+          pressId: null,
+          fact: '{"_tag":"ItemEdited","sku":"BLT-0042","name":"Steel Bolt, zinc plated"}'
+        }
+      ])
+      expect(A.every(original, (line) => S.is(ActivityId)(line["id"]))).toBe(true)
+      const read7 = yield* mirror
+      expect(read7).toEqual([
+        { name, aisleLabel: "A-12", revision: 2, updatedById: "mem_dana", updatedBy: "Dana Whitfield", updatedAt: at }
+      ])
+      const missing = itemOf({ organizationId: prairie, sku: "PIN-0001" })
+      yield* store.write([missing.edited({ seq: 1, fields: asEdited, aisle: "", version: "missing" })], prairie)
+      const historical = ItemRowWrite.cases.Edited.make(
+        Struct.assign(edit, {
+          place: WritePlace.make({ stream: edit.place.stream, seq: 3 }),
+          version: "old",
+          fields: Str.replace(asEdited, name, "Cast bolt"),
+          audit: O.none(),
+          aisle: ""
+        })
+      )
+      yield* store.write([historical, edit], prairie)
+      const read8 = yield* lines
+      expect(read8).toEqual(original)
+      // An edit recorded before the projection owned its line was mirrored by the legacy edit: the row alone moves.
+      const read9 = yield* mirror
+      expect(read9).toMatchObject([{ name, revision: 2, aisleLabel: "A-12" }])
+      const again = ItemRowWrite.cases.Edited.make(
+        Struct.assign(edit, {
+          place: WritePlace.make({ stream: edit.place.stream, seq: 4 }),
+          version: "e2",
+          audit: O.some(EditAudit.make({ operator: "" }))
+        })
+      )
+      yield* store.write([again, historical, edit], prairie)
+      const both = yield* lines
+      expect(A.map(both, (line) => line["fact"])).toEqual(
+        A.replicate('{"_tag":"ItemEdited","sku":"BLT-0042","name":"Steel Bolt, zinc plated"}', 2)
+      )
+      expect(A.dedupe(A.map(both, (line) => line["id"]))).toHaveLength(2)
+      expect(A.map(both, (line) => line["operator"])).toEqual(["Casey", null])
+      const read10 = yield* mirror
+      expect(read10).toMatchObject([{ name, revision: 3 }])
+      // A rebuild clears the markers and replays: the lines it kept say both owned edits are mirrored already.
+      yield* sql`DELETE FROM projectionMarker WHERE projection = 'ItemRows' AND organizationId = ${prairie}`
+      yield* store.write([again, historical, edit], prairie)
+      const read11 = yield* lines
+      expect(read11).toEqual(both)
+      const read12 = yield* mirror
+      expect(read12).toMatchObject([{ name, revision: 3 }])
+      const theirs = itemOf({ organizationId: northline, sku: "BLT-0042" })
+      const otherEdit = ItemRowWrite.cases.Edited.make(
+        Struct.assign(
+          theirs.edited({
+            seq: 2,
+            fields: asEdited,
+            aisle: "N",
+            version: "north"
+          }),
+          { by: "mem_elena" }
+        )
+      )
+      yield* store.write([theirs.created(1), otherEdit, otherEdit], northline)
+      const read4 =
+        yield* sql`SELECT actorName FROM activity WHERE organizationId = ${northline} AND action = 'ItemEdited'`
+      expect(read4).toEqual([{ actorName: "Elena Sokolova" }])
+      const read13 = yield* lines
+      expect(read13).toEqual(both)
+      const read14 = yield* mirror
+      expect(read14).toMatchObject([{ name, revision: 3 }])
+    })
+  )
+
   for (const testCase of cases) {
     it.effect(
       testCase.name,

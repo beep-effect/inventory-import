@@ -5079,6 +5079,21 @@
       ]
     },
     {
+      "key": "item-edit-itemedited-audit",
+      "target": "item",
+      "kind": "Field",
+      "file": "src/Item/commands/EditItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.EditItem\")", "ItemEdited.Event.make({"],
+      "old": "audit: O.some(EditAudit.make({ operator: actor.operator }))",
+      "new": "audit: O.none()",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: an edit on the version the person saw changes the record, the aisle label and the version, and says who"
+      ]
+    },
+    {
       "key": "item-remove-nothing",
       "target": "item",
       "kind": "Nothing",

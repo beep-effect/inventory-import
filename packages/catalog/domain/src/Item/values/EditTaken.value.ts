@@ -1,7 +1,6 @@
 /**
- * What the catalog's model answers for an item's edit it took: the item it was made on and the item it gives. D1's
- * `item` row follows the edit only while it still holds the item the edit was made on, so an edit that reaches D1 late
- * never writes over a later one.
+ * What the catalog's model answers for an item's edit it took: the item it was made on and the item it gives.
+ * The projection mirrors the edit independently of the answer reaching the endpoint.
  *
  * @packageDocumentation
  */

@@ -10,10 +10,21 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { nameUuidOf } from "@beep/text/NameUuid"
+
+import { ActivityId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 import { isOfOrganization, itemOfWrite } from "./values/ItemRowWrite.value.ts"
+
+/**
+ * The same Activity id for every delivery of one edit, even after a projection rebuild.
+ *
+ * @category converting
+ */
+export const editLineId = ({ item, place }: ItemRowWrite.Edited): O.Option<ActivityId> =>
+  O.map(nameUuidOf(`ItemRows:${item}:${place.stream}:${place.seq}`), (id) => ActivityId.make(id))
 
 /**
  * Goes on when every write of a batch is the organization's, and dies naming the first that is not.

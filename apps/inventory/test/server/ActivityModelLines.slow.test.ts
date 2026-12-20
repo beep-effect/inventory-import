@@ -1,8 +1,7 @@
 /**
  * Activity reads the catalog model's confirm lines beside today's trail, on the real handlers, the catalog's model and
  * a fresh D1: a confirm the model took is said once, by the model's line, and today's confirm writes none; an import
- * the model has no record of keeps today's line; a take-back keeps today's line until `EditItem`, with the model's
- * hidden; a press whose D1 write was refused shows its failure line and no model line; and a page of both keeps the
+ * the model has no record of keeps today's line; a recorded take-back shows its model line unless D1 already wrote one; a press whose D1 write was refused shows its failure line and no model line; and a page of both keeps the
  * newest 500 in order. The one thing not to break: every confirm and take-back is said once, and only once D1 holds it.
  *
  * @packageDocumentation
@@ -171,7 +170,7 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
 
 layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => {
   it.effect(
-    "shows two lines: the model's confirm line and today's take-back line, the model's take-back line kept hidden",
+    "shows one model line per press and keeps the original counts if a historical take-back already has a line",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
@@ -196,8 +195,6 @@ layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => 
         .pipe(marcus)
       expect(back.status).toBe("TakenBack")
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
-      // The model keeps its take-back line too, once the walk is recorded: wait for it, so the trail below is read
-      // with both tables holding a line for the take-back.
       const modelTakeBacks = SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ n: S.Int }),
@@ -211,7 +208,16 @@ layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => 
       const trail = yield* client.activity.recent().pipe(marcus)
       expect([A.filter(trail, importedFrom("both.csv")).length, A.filter(trail, tookBack).length]).toEqual([1, 1])
       const own = yield* ownLines({ actions: ["TookBack", "TookBackAnImport"], fileName: "both.csv" })
-      expect(own).toBe(1)
+      expect(own).toBe(0)
+      const oldId = SecureRandom.uuidV4Unsafe()
+      yield* sql`INSERT INTO activity (organizationId,id,actorId,actorName,action,detail,createdAt,fact)
+        SELECT organizationId,${oldId},takenBackById,takenBackByName,'TookBack','',takenBackAt,
+          json_object('_tag','TookBack','fileName','both.csv','removed',24,'restored',0,'kept',1)
+        FROM importBatch WHERE organizationId = 'org_prairie' AND importId = ${staged.id}`
+      const past = yield* client.activity.recent().pipe(marcus)
+      expect(A.filter(past, tookBack)).toMatchObject([
+        { id: oldId, detail: "both.csv: removed 24 items, kept 1 that had changed since" }
+      ])
     })
   )
 })
@@ -805,6 +811,9 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
 
       yield* takeBackReopenAndRemove({ client, id: staged.id, confirmed })
       const afterRemove = yield* waitRemovedTrail({ client, fileName: "removed_after_confirm.csv" })
+      expect(
+        A.filter(afterRemove, (line) => tookBack(line) && Str.includes("removed_after_confirm.csv")(line.detail))
+      ).toHaveLength(1)
       const keptLines = A.filter(afterRemove, importedFrom("removed_after_confirm.csv"))
       expect([keptLines.length, A.some(keptLines, (line) => Str.includes("the refused press")(line.detail))]).toEqual([
         1,

@@ -207,6 +207,7 @@ export declare namespace MemItem {
  */
 export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
+    withLine: S.Boolean.pipe(S.annotateKey({ description: "Whether the original write stored its Activity line" })),
     id: S.String,
     byName: S.String,
     at: S.DateTimeUtc,
@@ -223,6 +224,7 @@ export declare namespace MemTakeBack {
    * @category models
    */
   export interface Encoded {
+    readonly withLine: boolean
     readonly id: string
     readonly byName: string
     readonly at: DateTime.Utc
