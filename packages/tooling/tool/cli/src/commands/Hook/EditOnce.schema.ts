@@ -109,7 +109,8 @@ export const EditEnding = LiteralKit([
   "md",
   "mdx",
   "yaml",
-  "yml"
+  "yml",
+  "py"
 ]).pipe(
   $I.annotate("EditEnding", {
     description: "The ending of a file the edit hook checks, without its dot"
@@ -140,6 +141,7 @@ export declare namespace EditEnding {
     | "mdx"
     | "yaml"
     | "yml"
+    | "py"
 }
 
 /**
@@ -381,6 +383,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
       "Template",
       "Unreadable",
       "ForeignCheckout",
+      "PythonUnavailable",
       "AmbiguousHeader"
     ]).pipe(
       S.annotateKey({ description: "Why no verdict was reached, absent for earlier records and completed checks" }),
@@ -470,6 +473,7 @@ export declare namespace EditRecord {
       | "Template"
       | "Unreadable"
       | "ForeignCheckout"
+      | "PythonUnavailable"
       | "AmbiguousHeader"
     readonly outcome: EditOutcome.Encoded
     readonly fixEnd: FixStageEnd.Encoded

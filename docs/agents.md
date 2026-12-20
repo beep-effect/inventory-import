@@ -119,6 +119,11 @@ for unresolved opening merge markers outside fenced examples and parses recogniz
 frontmatter. It leaves these files untouched. A pass covers just those checks. Documents over 256 KiB,
 templates and ambiguous headers can have no verdict. Compare source and document timings separately.
 
+For `.py` edits the hook asks an isolated Python 3 interpreter to compile up to 256 KiB of source in
+memory. It never runs the edited program, imports its dependencies, formats it or writes bytecode.
+Missing Python produces `PythonUnavailable`, and a check exceeding three seconds produces `TimedOut`.
+A syntax pass leaves the [commands-only rule](standards/commands-only.md) in force for committed files.
+
 For a skipped call, read `skipReason`. It distinguishes an invalid payload, unsupported suffix, missing
 file or checkout, foreign checkout, unreadable input, size limit, template, ambiguous header, concurrent
 change or timeout. Older skips with no reason remain unknown. A skipped call is evidence of delivery

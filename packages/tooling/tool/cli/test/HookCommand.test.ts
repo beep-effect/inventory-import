@@ -957,6 +957,36 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
   )
 
   it.effect(
+    "checks Python syntax without executing the edited program or formatting it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const source = "raise   RuntimeError('must never execute')\n"
+      const folder = yield* planted({ "valid.py": source, "broken.py": "def broken(:\n" })
+      const record = yield* recordFile()
+      const valid = path.join(folder, "valid.py")
+      const passed = yield* hooked({ hook: "edit", stdin: edit(valid) }).pipe(recordedAt(record))
+      silent(passed)
+      const text = yield* fs.readFileString(valid)
+      expect(text).toBe(source)
+      const refused = yield* hooked({ hook: "edit", stdin: edit(path.join(folder, "broken.py")) }).pipe(
+        recordedAt(record)
+      )
+      assertFailure(refused.ended, HookRefused.make({}))
+      expect(A.join(refused.err, "\n")).toContain("broken.py:1:")
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
+        ["Passed", "NotRun", O.some("py"), []],
+        ["Refused", "NotRun", O.some("py"), [["python-edit", 0, 1]]]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "checks Markdown without formatting the file or running source fixes",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
