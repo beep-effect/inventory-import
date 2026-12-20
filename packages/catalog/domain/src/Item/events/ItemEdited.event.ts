@@ -38,7 +38,9 @@ export class Event extends Domain.Event(
     audit: EditAudit.pipe(absentAsNone({ description: "Attribution when the projection writes the Activity line" }))
   },
   $I.named("ItemEdited", { description: "A person changed the stored item by hand" })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * Gives a stored item the event's record, aisle label and version, keeping whose it is and who created it; any other
