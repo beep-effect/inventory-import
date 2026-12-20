@@ -26,6 +26,7 @@ import * as Fiber from "effect/Fiber"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Schedule from "effect/Schedule"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -36,10 +37,21 @@ import type * as Reactivity from "effect/reactivity/Reactivity"
 import { sameMemberKey } from "@inventory/kernel/Member"
 
 import { apiRuntime, invalidate } from "./Api.runtime.ts"
+import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import { memberKey } from "./Member.atoms.ts"
 import type { OptimisticChange, Pending, Pressed, Shown } from "./Optimistic.rules.ts"
 import { SavedPress } from "./SavedPress.schema.ts"
 import { toastCause } from "./Toast.browser.ts"
+
+/**
+ * Keep a receipt-bound read waiting through projection timeouts. Applied inside the query, the
+ * previous success stays visible under every pending press and a timeout never reaches the screen.
+ * Only this read repeats, with its original commits. A newer refresh interrupts the older read.
+ *
+ * @category combinators
+ */
+export const untilCaughtUp = <A, E, R>(read: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  read.pipe(Effect.retry({ while: ConsistencyTimeout.is, schedule: Schedule.spaced("400 millis") }))
 
 /**
  * Wraps a read so optimistic writes can show their changes on it.

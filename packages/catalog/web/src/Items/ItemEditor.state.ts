@@ -10,8 +10,9 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Problems, noProblems } from "@inventory/form/values/Problems.value"
+import { OrganizationId, RequestId } from "@inventory/kernel/Ids"
 
 import { $I } from "../internal/identity.ts"
 import { EditedItem, ItemBoxes } from "./ItemEdit.form.ts"
@@ -25,7 +26,7 @@ import { ItemSave } from "./values/ItemSave.value.ts"
 export const State = S.TaggedUnion({
   Closed: {},
   Open: {
-    base: S.Opaque<StoredItem>()(StoredItem.annotateKey({ description: "The item and revision this form edits" })),
+    base: S.Opaque<ItemPageRow>()(ItemPageRow.annotateKey({ description: "The item and revision this form edits" })),
     opened: S.toEncoded(ItemBoxes).annotateKey({ description: "The stored values shown before the person typed" }),
     initial: S.toEncoded(ItemBoxes).annotateKey({ description: "All fields as entered" }),
     problems: S.Opaque<Problems>()(Problems.annotateKey({ description: "The refusal that the editor opens with" })),
@@ -76,7 +77,7 @@ export declare namespace State {
      */
     export interface Encoded {
       readonly _tag: "Open"
-      readonly base: StoredItem.Encoded
+      readonly base: ItemPageRow.Encoded
       readonly opened: ItemBoxes.Encoded
       readonly initial: ItemBoxes.Encoded
       readonly problems: Problems.Encoded
@@ -98,7 +99,7 @@ export declare namespace State {
  */
 export const Message = S.TaggedUnion({
   Opened: {
-    base: S.Opaque<StoredItem>()(StoredItem.annotateKey({ description: "The stored item selected for editing" })),
+    base: S.Opaque<ItemPageRow>()(ItemPageRow.annotateKey({ description: "The stored item selected for editing" })),
     opened: S.toEncoded(ItemBoxes).annotateKey({ description: "The boxes displayed when the editor opened" })
   },
   Reopened: {
@@ -108,6 +109,8 @@ export const Message = S.TaggedUnion({
     initial: S.toEncoded(ItemBoxes).annotateKey({ description: "The inputs retained when the row leaves the page" })
   },
   Saved: {
+    commandId: RequestId.annotateKey({ description: "The id made by this press of Save" }),
+    organizationId: OrganizationId.annotateKey({ description: "The organization the editor belongs to" }),
     edited: S.Opaque<EditedItem>()(EditedItem.annotateKey({ description: "The values decoded by the submitted form" })),
     typed: S.toEncoded(ItemBoxes).annotateKey({ description: "The exact inputs submitted by the person" })
   },
@@ -121,10 +124,16 @@ export declare namespace Message {
    * @category models
    */
   export type Encoded =
-    | { readonly _tag: "Opened"; readonly base: StoredItem.Encoded; readonly opened: ItemBoxes.Encoded }
+    | { readonly _tag: "Opened"; readonly base: ItemPageRow.Encoded; readonly opened: ItemBoxes.Encoded }
     | { readonly _tag: "Reopened"; readonly editor: State.Open.Encoded }
     | { readonly _tag: "DraftKept"; readonly initial: ItemBoxes.Encoded }
-    | { readonly _tag: "Saved"; readonly edited: EditedItem.Encoded; readonly typed: ItemBoxes.Encoded }
+    | {
+        readonly _tag: "Saved"
+        readonly commandId: RequestId.Encoded
+        readonly organizationId: OrganizationId.Encoded
+        readonly edited: EditedItem.Encoded
+        readonly typed: ItemBoxes.Encoded
+      }
     | { readonly _tag: "Closed" }
 }
 
@@ -198,7 +207,7 @@ export const update: {
     }),
     Reopened: ({ editor }) => ({ state: editor, intents: [] }),
     DraftKept: ({ initial }) => ({ state: State.guards.Open(state) ? { ...state, initial } : state, intents: [] }),
-    Saved: ({ edited, typed }) =>
+    Saved: ({ commandId, organizationId, edited, typed }) =>
       State.guards.Open(state)
         ? {
             state: initial,
@@ -206,6 +215,9 @@ export const update: {
               Intent.cases.Send.make({
                 save: ItemSave.make({
                   base: state.base,
+                  commandId,
+                  organizationId,
+                  expect: state.base.version,
                   opened: state.opened,
                   edit: ItemEdit.make(Struct.assign(edited, { revision: state.base.revision, sku: state.base.sku })),
                   typed

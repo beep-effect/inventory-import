@@ -10,10 +10,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertExitSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
-import * as DateTime from "effect/DateTime"
+import type * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -26,20 +26,25 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
+import * as Domain from "@alchemy.run/domain"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemPage, ItemPageRow, ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import {
   editItemOf,
   itemEditorOf,
@@ -52,13 +57,12 @@ import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { noProblems } from "@inventory/form/values/Problems.value"
-import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { itemEditForm } from "../../src/Items/ItemEdit.form.ts"
+import { EditedItem, ItemSaving, itemEditForm } from "../../src/Items/ItemEdit.form.ts"
 import {
   itemOnTheModel,
   itemsModelStart,
@@ -66,6 +70,7 @@ import {
   registryOnTestClock,
   registryStart
 } from "../support/catalog.ts"
+import { receipt, save } from "../support/itemSave.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the
 // page is taken to is kept, and so is every toast, so the test can press the button a failed save offers.
@@ -117,104 +122,94 @@ vi.mock("@inventory/ui/components/toast", () => toastModule)
 // The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
 vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
-// Hex bolt M6 as the API sends it, read through its own schema: a refusal that carries the item (`ItemChanged`) is
-// built with its constructor, which checks the item it is given.
-const item = StoredItem.make({
-  id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-  sku: "HXB-0616",
-  name: "Hex bolt M6",
-  description: O.none(),
-  category: "Components",
-  uom: "BX",
-  unitCost: BigDecimal.make(19n, 2),
-  quantityOnHand: 500,
-  reorderPoint: O.none(),
-  stocking: active,
-  lotTracked: false,
-  tags: [],
-  firstReceivedOn: O.none(),
-  dimensions: O.none(),
-  vendors: [],
-  createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
-  createdBy: "Dana Whitfield",
-  revision: 3
-})
+const { base: item, edit, opened, typed, commandId, organizationId } = save
 const itemId = item.id
-const typed = itemEditForm.blank({
-  name: "Hex bolt M6 × 16",
-  unitCost: "0.21",
-  category: item.category,
-  uom: item.uom,
-  quantityOnHand: `${item.quantityOnHand}`,
-  isActive: true,
-  lotTracked: item.lotTracked,
-  description: "",
-  reorderPoint: "",
-  firstReceivedOn: "",
-  discontinuedOn: ""
-})
-const edit = ItemEdit.make(Struct.assign(item, { name: "Hex bolt M6 × 16", revision: 3 }))
-const opened = { ...typed, name: item.name, unitCost: "0.19" }
-const save = ItemSave.make({ base: item, edit, opened, typed })
+const refused = NotPermitted.make({ required: "editor" })
 
-/** What the server refuses a save with: a role taken away, or someone else's save in between. */
-type Refusal = Forbidden | ItemChanged | HttpApiError.BadRequestProblem
+type Edit = typeof itemsModelStart.edit
+type Answer = Effect.Success<ReturnType<Edit>>
+type Refusal = Effect.Error<ReturnType<Edit>> | HttpApiError.BadRequestProblem
+type Request = { readonly commandId: string | undefined; readonly input: Parameters<Edit>[0] }
 
-/** A server whose edit answers when the test says, with what the test says. */
+const member: {
+  (organizationId: string): (id: string) => O.Option<Member>
+  (id: string, organizationId: string): O.Option<Member>
+} = dual(2, (id: string, organizationId: string): O.Option<Member> =>
+  O.some(
+    Member.make({
+      id: MemberId.make(id),
+      name: DisplayName.make("Dana Whitfield"),
+      role: "admin",
+      organizationId: OrganizationId.make(organizationId),
+      organizationName: DisplayName.make(organizationId)
+    })
+  )
+)
+const signedIn = Atom.make(member("mem_dana", "org_prairie"))
+
+/** The command can answer independently of the projection, including a field problem from the transport. */
 const world = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
     readonly registry: AtomRegistry.AtomRegistry
-    readonly out: () => Deferred.Deferred<StoredItem, Refusal>
-    readonly requests: ReadonlyArray<ItemEdit>
+    readonly out: () => Deferred.Deferred<Answer, Refusal>
+    readonly requests: ReadonlyArray<Request>
     readonly keptAlive: ReadonlyArray<boolean>
-    readonly server: MutableRef.MutableRef<StoredItem>
+    readonly server: MutableRef.MutableRef<ItemPageRow>
+    readonly behind: MutableRef.MutableRef<boolean>
+    readonly waits: ReadonlyArray<unknown>
   },
   never,
   Scope.Scope
 > {
-  const answers: Array<Deferred.Deferred<StoredItem, Refusal>> = []
-  const requests: Array<ItemEdit> = []
-  // Whether each save went as the browser keeps it when the page is left (`keepalive`).
+  const answers: Array<Deferred.Deferred<Answer, Refusal>> = []
+  const requests: Array<Request> = []
   const keptAlive: Array<boolean> = []
   const server = MutableRef.make(item)
+  const behind = MutableRef.make(false)
+  const waits: Array<unknown> = []
   const model = yield* itemsModelWith({
     ...itemsModelStart,
-    page: () =>
-      Effect.sync(() => {
-        const current = MutableRef.get(server)
-        const row = ItemPageRow.make(
-          Struct.assign(current, { version: current.revision === 3 ? "initial" : "edit/saved" })
-        )
-        return ModelItemPage.make({ data: [row], total: 1, pageCount: 1 })
-      })
-  })
-  const registry = yield* registryOnTestClock({
-    ...registryStart,
-    endpoints: {
-      items: {
-        edit: ({ payload }) =>
-          FetchHttpClient.RequestInit.pipe(
-            Effect.serviceOption,
-            Effect.flatMap((init) => {
-              requests.push(payload)
-              keptAlive.push(O.exists(init, (given) => given.keepalive === true))
-              const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
-              answers.push(answer)
-              return Deferred.await(answer)
+    page: (_input, options) =>
+      Effect.suspend(() => {
+        waits.push(options?.atLeast)
+        if (MutableRef.get(behind)) {
+          return Effect.fail(
+            Domain.ConsistencyTimeout.make({
+              stream: receipt.stream,
+              version: receipt.version,
+              view: "ItemRows",
+              key: itemId
             })
           )
-      }
-    },
-    model: O.some(model),
+        }
+        return Effect.succeed(ModelItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 }))
+      })
+  })
+  // The field problem exercises the form's request validation path outside the model's declared refusals.
+  const EditItem = (...[input, options]: Parameters<Edit>) =>
+    FetchHttpClient.RequestInit.pipe(
+      Effect.serviceOption,
+      Effect.flatMap((init) => {
+        requests.push({ input, commandId: options?.commandId })
+        keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+        const answer = Deferred.makeUnsafe<Answer, Refusal>()
+        answers.push(answer)
+        return Deferred.await(answer)
+      })
+    )
+  const registry = yield* registryOnTestClock({
+    ...registryStart,
+    endpoints: {},
+    signedIn: O.some(signedIn),
+    model: O.some(Object.assign(model, { EditItem })),
     idleTTL: O.some(20)
   })
-  /** The save that is out. */
   const out = () => {
-    const expectedSome1 = A.last(answers)
-    assertTrue(O.isSome(expectedSome1), "expected A.last(answers)")
-    return expectedSome1.value
+    const answer = answers[answers.length - 1]
+    assertDefined(answer)
+    return answer
   }
-  return { registry, out, requests, keptAlive, server }
+  return { registry, out, requests, keptAlive, server, behind, waits }
 })
 
 /** Opens the same form and connects the same submit and editor atoms as the dialog. */
@@ -248,9 +243,14 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     expect(S.resolveAnnotations(ItemSave)?.identifier).toBe("@inventory/catalog-web/ItemSave")
     const encoded = yield* ItemSave.encodeEffect(save)
+    const base = yield* S.encodeEffect(ItemPageRow)(item)
+    const payload = yield* ItemEdit.encodeEffect(edit)
     expect(encoded).toEqual({
-      base: yield* StoredItem.encodeEffect(item),
-      edit: yield* ItemEdit.encodeEffect(edit),
+      base,
+      commandId,
+      organizationId,
+      expect: item.version,
+      edit: payload,
       opened,
       typed
     })
@@ -260,7 +260,7 @@ it.effect(
 describe("Save, Edit again, then Save", () => {
   it.effect(
     "rolls back the pending row, reopens on the typed values and a refused box, then keeps the corrected edit",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { registry, out, keptAlive, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditorOf(itemId))
@@ -299,10 +299,12 @@ describe("Save, Edit again, then Save", () => {
       expect(registry.get(saveOutOf(itemId))).toBe(false)
       expect(shown()).toMatchObject({ value: { name: item.name, revision: 3 } })
 
-      const said = A.last(page.toasts)
-      assertTrue(O.isSome(said) && O.isSome(said.value.again))
+      const again = yield* A.last(page.toasts).pipe(
+        O.flatMap((said) => said.again),
+        Effect.fromOption
+      )
       page.drawn = true
-      said.value.again.value()
+      again()
       page.drawn = false
       const { form: reopened, name } = openForm(registry)
       name.handleBlur()
@@ -319,15 +321,16 @@ describe("Save, Edit again, then Save", () => {
       expect(registry.get(saveOutOf(itemId))).toBe(true)
       MutableRef.set(
         server,
-        StoredItem.make(
+        ItemPageRow.make(
           Struct.assign(item, {
             name: typed.name,
             unitCost: BigDecimal.make(22n, 2),
+            version: receipt.reply.version,
             revision: 4
           })
         )
       )
-      yield* Deferred.succeed(out(), MutableRef.get(server))
+      yield* Deferred.succeed(out(), receipt)
       yield* answered
       expect(registry.get(saveOutOf(itemId))).toBe(false)
       const saved = MutableRef.get(server)
@@ -335,6 +338,167 @@ describe("Save, Edit again, then Save", () => {
       expect(ItemEditorState.State.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
       // Each Save went as the browser keeps it when the page is left: one pressed just before leaving still lands.
       expect(keptAlive).toEqual([true, true])
+    })
+  )
+})
+
+describe("delivery of one Save", () => {
+  it.effect(
+    "resends the identical command after losing its receipt and edits the stored item only once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const held = yield* itemOnTheModel(item)
+      const first = yield* held.stored
+      const lost = RpcClientError.RpcClientError.make({
+        reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({
+              request: HttpClientRequest.post("http://localhost/catalog"),
+              cause: new TypeError("Failed to fetch")
+            })
+          })
+        )
+      })
+      const attempts: Array<Request> = []
+      const answers: Array<Answer> = []
+      const dropped = yield* Deferred.make<void>()
+      const model: typeof held.member = {
+        ...held.member,
+        EditItem: (input, options) =>
+          held.member.EditItem(input, options).pipe(
+            Effect.flatMap((answer) => {
+              attempts.push({ input, commandId: options?.commandId })
+              answers.push(answer)
+              return answers.length === 1
+                ? Deferred.succeed(dropped, undefined).pipe(Effect.andThen(Effect.fail(lost)))
+                : Effect.succeed(answer)
+            })
+          ),
+        ItemsPage: (input, options) => held.stored.pipe(Effect.andThen(held.member.ItemsPage(input, options)))
+      }
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {},
+        model: O.some(model),
+        signedIn: O.some(signedIn)
+      })
+      const send = editItemOf(first.id)
+      registry.mount(send)
+      registry.set(send, ItemSave.make(Struct.assign(save, { base: first, expect: first.version })))
+      yield* Deferred.await(dropped)
+      yield* settle
+      yield* TestClock.adjust("480 millis")
+      const result = yield* Effect.exit(AtomRegistry.getResult(registry, send, { suspendOnWaiting: true }))
+      const firstAnswer = answers[0]
+      assertDefined(firstAnswer)
+      assertExitSuccess(result, firstAnswer.reply)
+      expect(attempts).toHaveLength(2)
+      expect(attempts[0]).toEqual(attempts[1])
+      expect(attempts[0]).toMatchObject({ commandId, input: { expect: first.version, organizationId } })
+      expect(answers[0]).toEqual(answers[1])
+      expect(answers[1]?.reply.wrote).toBe(true)
+      const saved = yield* held.stored
+      expect(saved).toMatchObject({ name: typed.name, revision: 2, version: answers[0]?.reply.version })
+    })
+  )
+
+  it.effect(
+    "keeps showing the edit through two page timeouts, then settles without another command or warning",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world()
+      const { registry } = t
+      const before = page.toasts.length
+      registry.mount(itemsPage)
+      registry.mount(editItemOf(itemId))
+      yield* settle
+      MutableRef.set(t.behind, true)
+      registry.set(editItemOf(itemId), save)
+      yield* settle
+      const names: Array<string> = []
+      const stop = registry.subscribe(
+        itemsPage,
+        (result) => {
+          const row = result.pipe(
+            AsyncResult.value,
+            O.flatMap((value) => A.head(value.data))
+          )
+          O.map(row, (shown) => names.push(shown.name))
+        },
+        { immediate: true }
+      )
+      yield* Deferred.succeed(t.out(), receipt)
+      yield* settle
+      yield* TestClock.adjust("400 millis")
+      yield* settle
+      expect(A.takeRight(t.waits, 2)).toEqual([receipt.commits, receipt.commits])
+      expect(registry.get(itemsPage).waiting).toBe(true)
+      expect(AsyncResult.isSuccess(registry.get(itemsPage))).toBe(true)
+      expect(registry.get(saveOutOf(itemId))).toBe(false)
+      expect(registry.get(itemsPage.pending)).toHaveLength(1)
+      MutableRef.set(
+        t.server,
+        ItemPageRow.make(
+          Struct.assign(item, {
+            name: typed.name,
+            unitCost: edit.unitCost,
+            version: receipt.reply.version,
+            revision: 4
+          })
+        )
+      )
+      MutableRef.set(t.behind, false)
+      yield* TestClock.adjust("400 millis")
+      yield* settle
+      stop()
+      expect(A.dedupe(names)).toEqual([typed.name])
+      expect(A.last(t.waits)).toEqual(O.some(receipt.commits))
+      expect(registry.get(itemsPage.pending)).toEqual([])
+      expect(registry.get(itemsPage).waiting).toBe(false)
+      expect(t.requests).toHaveLength(1)
+      expect(page.toasts).toHaveLength(before)
+    })
+  )
+
+  it.effect(
+    "a no-op keeps the opened version for the next Save",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world()
+      t.registry.mount(editItemOf(itemId))
+      t.registry.set(
+        editItemOf(itemId),
+        ItemSave.make(Struct.assign(save, { edit: ItemEdit.make(item), typed: opened }))
+      )
+      yield* settle
+      yield* Deferred.succeed(t.out(), { ...receipt, commits: [], reply: { version: item.version, wrote: false } })
+      yield* settle
+      t.registry.set(openEditorOf(itemId), item)
+      const { form } = openForm(t.registry)
+      form.setFieldValue("name", typed.name)
+      t.registry.set(itemEditForm.pressOf(form), form)
+      yield* settle
+      expect(t.requests[1]?.input.expect).toBe(item.version)
+      expect(t.requests[1]?.commandId).not.toBe(commandId)
+    })
+  )
+
+  it.effect(
+    "a reused command id stops delivery and offers the untouched draft",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const t = yield* world()
+      t.registry.mount(editItemOf(itemId))
+      t.registry.set(editItemOf(itemId), save)
+      yield* settle
+      yield* Deferred.fail(t.out(), Domain.CommandIdReused.make({ commandId }))
+      yield* TestClock.adjust("5 seconds")
+      yield* settle
+      expect(t.requests).toHaveLength(1)
+      const said = page.toasts[page.toasts.length - 1]
+      assertDefined(said)
+      expect(said.title).toBe("The save could not be sent")
+      const again = yield* Effect.fromOption(said.again)
+      again()
+      const editor = t.registry.get(itemEditorOf(itemId))
+      assertTrue(ItemEditorState.State.guards.Open(editor))
+      expect(editor.initial).toEqual(typed)
     })
   )
 })
@@ -347,13 +511,20 @@ describe("a save of an item and the page being left", () => {
       t.registry.mount(editItemOf(itemId))
       t.registry.set(editItemOf(itemId), save)
       yield* settle
-      yield* Deferred.succeed(t.out(), Struct.assign(item, { revision: 4 }))
+      yield* Deferred.succeed(t.out(), receipt)
       yield* settle
       // 20,000 characters of "é" are 40,000 bytes on the wire, over the 32 KiB a kept request is given here.
       const long = ItemEdit.make(Struct.assign(edit, { revision: 4, description: O.some(Str.repeat(20_000)("é")) }))
       t.registry.set(
         editItemOf(itemId),
-        ItemSave.make(Struct.assign(save, { base: Struct.assign(item, { revision: 4 }), edit: long }))
+        ItemSave.make(
+          Struct.assign(save, {
+            base: Struct.assign(item, { revision: 4, version: receipt.reply.version }),
+            expect: receipt.reply.version,
+            commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+            edit: long
+          })
+        )
       )
       yield* settle
       expect(t.keptAlive).toEqual([true, false])
@@ -379,7 +550,7 @@ describe("a save of an item whose row has left the screen", () => {
       // knows of no press; that a save of the item is out is still known, so Edit waits.
       expect(t.registry.get(editItemOf(itemId)).waiting).toBe(false)
       expect(t.registry.get(saveOutOf(itemId))).toBe(true)
-      yield* Deferred.succeed(t.out(), Struct.assign(item, { revision: 4 }))
+      yield* Deferred.succeed(t.out(), receipt)
       yield* settle
       expect(t.registry.get(saveOutOf(itemId))).toBe(false)
     })
@@ -387,7 +558,7 @@ describe("a save of an item whose row has left the screen", () => {
 
   it.effect(
     "opens again on what the person typed, and takes them to the item when its row is not drawn",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       yield* libraryClockFaked
       const t = yield* world()
       const row = t.registry.mount(editItemOf(itemId))
@@ -396,27 +567,17 @@ describe("a save of an item whose row has left the screen", () => {
       row()
       yield* afterIdle
       // The save is refused after the row has gone: the toast still says so, and offers "Edit again".
-      yield* Deferred.fail(
-        t.out(),
-        Forbidden.make({
-          detail: AccessReason.cases.MemberRole.make({
-            role: "viewer",
-            organization: "Example Works",
-            required: "editor"
-          }),
-          required: "editor"
-        })
-      )
+      yield* Deferred.fail(t.out(), refused)
       yield* settle
       const said = page.toasts[page.toasts.length - 1]
       assertDefined(said)
-      assertTrue(O.isSome(said.description), "the failed item save has its description")
-      expect(said.description.value).toContain("Hex bolt M6 was not saved.")
+      const description = yield* Effect.fromOption(said.description)
+      expect(description).toContain("Hex bolt M6 was not saved.")
       expect(t.registry.get(saveOutOf(itemId))).toBe(false)
 
       page.went.length = 0
-      assertTrue(O.isSome(said.again), "the refusal toast offers Edit again")
-      said.again.value()
+      const again = yield* Effect.fromOption(said.again)
+      again()
       // No row of the item is on screen: the person is taken to it, the Items table searched for its SKU.
       expect(page.went).toEqual(["/items?search=HXB-0616"])
       // And the editor is open on what they typed, for as long as it takes the row to be drawn.
@@ -430,7 +591,7 @@ describe("a save of an item whose row has left the screen", () => {
 
   it.effect(
     "retries on the new revision with both typed boxes and the other person's value for the untouched box",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError, Scope.Scope> {
       const { registry, out, requests, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditorOf(itemId))
@@ -449,21 +610,22 @@ describe("a save of an item whose row has left the screen", () => {
       first.setFieldValue("unitCost", " 0.21 ")
       registry.set(itemEditForm.pressOf(first), first)
       yield* pending
-      expect(requests).toMatchObject([{ revision: 3, quantityOnHand: 500 }])
-      const theirs = StoredItem.make(Struct.assign(item, { quantityOnHand: 501, revision: 4 }))
+      expect(requests).toMatchObject([{ input: { expect: "initial" } }])
+      const original = requests[0]
+      assertDefined(original)
+      expect(ItemValues.FromJson.decodeOption(original.input.values)).toMatchObject({ value: { quantityOnHand: 500 } })
+      const theirs = ItemPageRow.make(Struct.assign(item, { quantityOnHand: 501, version: "another" }))
       MutableRef.set(server, theirs)
-      yield* Deferred.fail(
-        out(),
-        ItemChanged.make({ reason: "Someone changed this item since you opened it.", item: theirs })
-      )
+      const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(theirs))
+      yield* Deferred.fail(out(), ItemChanged.make({ fields, aisle: "", version: theirs.version }))
       yield* answered
       const said = page.toasts[page.toasts.length - 1]
       assertDefined(said)
       expect(said.title).toBe("Changed by someone else")
       page.drawn = true
       page.went.length = 0
-      assertTrue(O.isSome(said.again), "the refusal toast offers Edit again")
-      said.again.value()
+      const again = yield* Effect.fromOption(said.again)
+      again()
       page.drawn = false
       expect(page.went).toEqual([])
       const editor = registry.get(itemEditorOf(itemId))
@@ -481,14 +643,25 @@ describe("a save of an item whose row has left the screen", () => {
       expect(reopened.state.values).toEqual({ ...typed, unitCost: " 0.21 ", quantityOnHand: "501" })
       registry.set(itemEditForm.pressOf(reopened), reopened)
       yield* pending
-      expect(A.last(requests)).toMatchObject({
-        value: { revision: 4, name: typed.name, unitCost: BigDecimal.make(21n, 2), quantityOnHand: 501 }
+      const retry = requests[1]
+      assertDefined(retry)
+      expect(retry.commandId).not.toBe(original.commandId)
+      expect(retry.input.expect).toBe(theirs.version)
+      expect(ItemValues.FromJson.decodeOption(retry.input.values)).toMatchObject({
+        value: { name: typed.name, unitCost: BigDecimal.make(21n, 2), quantityOnHand: 501 }
       })
       MutableRef.set(
         server,
-        StoredItem.make(Struct.assign(theirs, { name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 }))
+        ItemPageRow.make(
+          Struct.assign(theirs, {
+            name: typed.name,
+            unitCost: BigDecimal.make(21n, 2),
+            revision: 5,
+            version: receipt.reply.version
+          })
+        )
       )
-      yield* Deferred.succeed(out(), MutableRef.get(server))
+      yield* Deferred.succeed(out(), receipt)
       yield* answered
       expect(ItemEditorState.State.guards.Closed(registry.get(itemEditorOf(itemId)))).toBe(true)
     })
@@ -498,7 +671,7 @@ describe("a save of an item whose row has left the screen", () => {
 describe("an item edited again after its save has answered, before the table is read again", () => {
   it.effect(
     "is saved on the revision the first save made, not refused as someone else's change",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       // The item is the catalog's real model's, in memory: `Item` takes an edit only on the version of the revision it
       // was made on, and refuses any other as changed since. The server answers a moment after the request (an answer
       // is never in the same tick as the press). The table's first read answers at once; every read after it (the one
@@ -507,8 +680,17 @@ describe("an item edited again after its save has answered, before the table is 
       const reads = MutableRef.make(0)
       const late = Deferred.makeUnsafe<void>()
       const { member } = held
+      const expected: Array<string> = []
+      const versions: Array<string> = []
       const model: typeof member = {
         ...member,
+        EditItem: (input, options) => {
+          expected.push(input.expect)
+          return member.EditItem(input, options).pipe(
+            Effect.tap((answer) => Effect.sync(() => versions.push(answer.reply.version))),
+            answersAfter("1 millis")
+          )
+        },
         ItemsPage: (input, options) =>
           Effect.suspend(() =>
             MutableRef.incrementAndGet(reads) === 1
@@ -519,26 +701,23 @@ describe("an item edited again after its save has answered, before the table is 
       }
       const registry = yield* registryOnTestClock({
         ...registryStart,
-        endpoints: { items: { edit: (request) => answersAfter("1 millis")(held.edit(request)) } },
+        endpoints: {},
+        signedIn: O.some(signedIn),
         model: O.some(model)
       })
-      const rowShown = () => {
-        const expectedSome2 = registry.get(itemsPage).pipe(
+      const rowShown = () =>
+        registry.get(itemsPage).pipe(
           AsyncResult.value,
-          O.flatMap((shown) => A.head(shown.data))
+          O.flatMap((shown) => A.head(shown.data)),
+          O.filter(ItemPageRow.is),
+          Effect.fromOption
         )
-        assertTrue(
-          O.isSome(expectedSome2),
-          "expected registry.get(itemsPage).pipe(AsyncResult.value, O.flatMap((shown) => A.head(shown.data)))"
-        )
-        return expectedSome2.value
-      }
       // Each answer goes through the model's client in process: waited for by what it changes, not by turns.
       const pageRead = Effect.exit(AtomRegistry.getResult(registry, itemsPage, { suspendOnWaiting: true }))
       registry.mount(itemsPage)
       yield* pageRead
       // The model names the item by its own id, and counts its revisions from 1 as created.
-      const first = rowShown()
+      const first = yield* rowShown()
       expect(first).toMatchObject({ sku: item.sku, name: item.name, revision: 1 })
       const id = first.id
       registry.mount(editItemOf(id))
@@ -549,15 +728,9 @@ describe("an item edited again after its save has answered, before the table is 
           Stream.runHead
         )
 
-      registry.set(
-        editItemOf(id),
-        ItemSave.make({
-          base: first,
-          edit: ItemEdit.make(Struct.assign(first, { name: "Hex bolt M6 × 16", revision: first.revision })),
-          opened,
-          typed
-        })
-      )
+      registry.mount(saveEditorOf(id))
+      registry.set(openEditorOf(id), first)
+      registry.set(saveEditorOf(id), ItemSaving.make({ edited: EditedItem.make(edit), typed }))
       yield* saveOut(true)
       expect(registry.get(saveOutOf(id))).toBe(true)
       yield* TestClock.adjust("1 millis")
@@ -566,27 +739,19 @@ describe("an item edited again after its save has answered, before the table is 
       // The save has answered and is no longer out, so Edit is offered; the table has not been read again, and its
       // row shows the saved values on the revision before the save.
       expect(registry.get(saveOutOf(id))).toBe(false)
-      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 16", revision: 1 })
+      const pendingRow = yield* rowShown()
+      expect(pendingRow).toMatchObject({ name: "Hex bolt M6 × 16", revision: 1 })
 
       // The person opens the editor from that row, as the pencil does, and saves again on the editor's base.
-      registry.set(
-        itemEditorOf(id),
-        ItemEditorState.Message.cases.Reopened.make({
-          editor: ItemEditorState.State.cases.Open.make({
-            base: rowShown(),
-            opened,
-            initial: typed,
-            problems: noProblems,
-            notice: O.none()
-          })
-        })
-      )
+      registry.set(openEditorOf(id), pendingRow)
       const base = yield* ItemEditorState.State.match(registry.get(itemEditorOf(id)), {
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
-      const again = ItemEdit.make(Struct.assign(base, { name: "Hex bolt M6 × 20", revision: base.revision }))
-      registry.set(editItemOf(id), ItemSave.make({ base: StoredItem.make(base), edit: again, opened, typed }))
+      expect(base.version).toBe(versions[0])
+      const next = { ...typed, name: "Hex bolt M6 × 20" }
+      const edited = EditedItem.make(Struct.assign(base, { name: next.name }))
+      registry.set(saveEditorOf(id), ItemSaving.make({ edited, typed: next }))
       yield* saveOut(true)
       yield* TestClock.adjust("1 millis")
       yield* saveOut(false)
@@ -595,12 +760,14 @@ describe("an item edited again after its save has answered, before the table is 
       // Nobody else touched the item: the model kept the second save, on the revision the first one made.
       const refused = A.filter(A.drop(page.toasts, toastsBefore), (said) => said.title === "Changed by someone else")
       expect(refused).toEqual([])
+      expect(expected).toEqual([first.version, versions[0]])
       const kept = yield* held.stored
       expect(kept).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
 
       yield* Deferred.succeed(late, undefined)
       yield* pageRead
-      expect(rowShown()).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
+      const settledRow = yield* rowShown()
+      expect(settledRow).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
     })
   )
 })
@@ -609,32 +776,15 @@ describe("an open editor and the server's answers to the item saves", () => {
   it.effect(
     "are one member's: in another organization nothing typed or answered is there, and nothing of it can be sent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const member: {
-        (organizationId: string): (id: string) => O.Option<Member>
-        (id: string, organizationId: string): O.Option<Member>
-      } = dual(2, (id: string, organizationId: string): O.Option<Member> =>
-        O.some(
-          Member.make({
-            id: MemberId.make(id),
-            name: DisplayName.make("Dana Whitfield"),
-            role: "admin",
-            organizationId: OrganizationId.make(organizationId),
-            organizationName: DisplayName.make(organizationId)
-          })
-        )
-      )
       const who = Atom.make(member("mem_dana", "org_prairie"))
       const model = yield* itemsModelWith({
         ...itemsModelStart,
+        edit: () => Effect.succeed(receipt),
         page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
       })
       const registry = yield* registryOnTestClock({
         ...registryStart,
-        endpoints: {
-          items: {
-            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
-          }
-        },
+        endpoints: {},
         model: O.some(model),
         signedIn: O.some(who)
       })
@@ -681,56 +831,29 @@ describe("an open editor and the server's answers to the item saves", () => {
 
   it.effect(
     "'Edit again' of a save that was not kept opens no editor in another organization, and says why",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const member: {
-        (organizationId: string): (id: string) => O.Option<Member>
-        (id: string, organizationId: string): O.Option<Member>
-      } = dual(2, (id: string, organizationId: string): O.Option<Member> =>
-        O.some(
-          Member.make({
-            id: MemberId.make(id),
-            name: DisplayName.make("Dana Whitfield"),
-            role: "admin",
-            organizationId: OrganizationId.make(organizationId),
-            organizationName: DisplayName.make(organizationId)
-          })
-        )
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const who = Atom.make(member("mem_dana", "org_prairie"))
       const model = yield* itemsModelWith({
         ...itemsModelStart,
+        edit: () => Effect.fail(refused),
         page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
       })
       const registry = yield* registryOnTestClock({
         ...registryStart,
-        endpoints: {
-          items: {
-            edit: () =>
-              Effect.fail(
-                Forbidden.make({
-                  detail: AccessReason.cases.MemberRole.make({
-                    role: "viewer",
-                    organization: "Example Works",
-                    required: "editor"
-                  }),
-                  required: "editor"
-                })
-              )
-          }
-        },
+        endpoints: {},
         model: O.some(model),
         signedIn: O.some(who)
       })
       registry.mount(editItemOf(itemId))
       registry.set(editItemOf(itemId), save)
       yield* settle
-      const said = A.last(page.toasts)
-      assertTrue(O.isSome(said), "the failed save recorded a toast")
-      const again = said.value.again
-      assertTrue(O.isSome(again), "the failed save offers Edit again")
+      const again = yield* A.last(page.toasts).pipe(
+        O.flatMap((said) => said.again),
+        Effect.fromOption
+      )
       registry.set(who, member("mem_dana_northline", "org_northline"))
       page.went.length = 0
-      again.value()
+      again()
       expect([
         ItemEditorState.State.guards.Open(registry.get(itemEditorOf(itemId))),
         page.went,
@@ -745,32 +868,15 @@ describe("the answer of an item's last save", () => {
     "is let go the moment the person is in another organization, though no editor reads it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* libraryClockFaked
-      const member: {
-        (organizationId: string): (id: string) => O.Option<Member>
-        (id: string, organizationId: string): O.Option<Member>
-      } = dual(2, (id: string, organizationId: string): O.Option<Member> =>
-        O.some(
-          Member.make({
-            id: MemberId.make(id),
-            name: DisplayName.make("Dana Whitfield"),
-            role: "admin",
-            organizationId: OrganizationId.make(organizationId),
-            organizationName: DisplayName.make(organizationId)
-          })
-        )
-      )
       const who = Atom.make(member("mem_dana", "org_prairie"))
       const model = yield* itemsModelWith({
         ...itemsModelStart,
+        edit: () => Effect.succeed(receipt),
         page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 }))
       })
       const registry = yield* registryOnTestClock({
         ...registryStart,
-        endpoints: {
-          items: {
-            edit: () => Effect.succeed(Struct.assign(item, { revision: 4 }))
-          }
-        },
+        endpoints: {},
         model: O.some(model),
         signedIn: O.some(who),
         idleTTL: O.some(20)

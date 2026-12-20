@@ -12,6 +12,7 @@ import { perKey } from "@beep/browser/PerKey"
 
 import { answerOf } from "@inventory/client/Api.atoms"
 import { member } from "@inventory/client/Member.atoms"
+import { untilCaughtUp } from "@inventory/client/Optimistic.atoms"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 
 import { keptVisibility } from "../Assistant/Conversation.browser.ts"
@@ -25,10 +26,10 @@ import { categoryLabel, fitting, itemsCatalog, options, withFilterValues } from 
  *
  * @category constants
  */
-export const itemFacets = catalogModel.queried((client, _get, atLeast) => client.ItemFacets({}, { atLeast }), {
-  keep: "Unwatched",
-  reactivityKeys: catalogKeys.itemFacets
-})
+export const itemFacets = catalogModel.queried(
+  (client, _get, atLeast) => client.ItemFacets({}, { atLeast }).pipe(untilCaughtUp),
+  { keep: "Unwatched", reactivityKeys: catalogKeys.itemFacets }
+)
 /**
  * The filters' values alone: the same object while the server answers the same, however often it is asked. The
  * columns are built from this and not from the read, which changes twice every time it is asked again.

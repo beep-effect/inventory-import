@@ -5,43 +5,20 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as BigDecimal from "effect/BigDecimal"
-import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import * as ItemEditorState from "@inventory/catalog-web/Items/ItemEditor.state"
 import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
 import { noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 
 import { EditedItem, encodeBoxesOf } from "../../src/Items/ItemEdit.form.ts"
+import { save as fixture } from "../support/itemSave.ts"
 
-const item = StoredItem.make({
-  id: ItemId.make("5b0f8a3e-2c41-4c7e-9a55-0f3c1d2e4b6a"),
-  sku: "HXB-0616",
-  name: "Hex bolt M6",
-  description: O.none(),
-  category: "Components",
-  uom: "BX",
-  unitCost: BigDecimal.make(19n, 2),
-  quantityOnHand: 500,
-  reorderPoint: O.none(),
-  stocking: active,
-  lotTracked: false,
-  tags: [],
-  firstReceivedOn: O.none(),
-  dimensions: O.none(),
-  vendors: [],
-  createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
-  createdBy: "Dana Whitfield",
-  revision: 3
-})
-
+const { base: item, commandId, organizationId } = fixture
 const opened = Result.getOrThrow(encodeBoxesOf(item))
 const kept = { ...opened, name: "Partly typed name" }
 const typed = { ...opened, name: "Final name", quantityOnHand: "007" }
@@ -54,13 +31,13 @@ const clean = ItemEditorState.State.cases.Open.make({
   notice: O.none()
 })
 const retried = ItemEditorState.State.cases.Open.make({
-  base: StoredItem.make(Struct.assign(item, { revision: item.revision + 1 })),
+  base: ItemPageRow.make(Struct.assign(item, { version: "theirs", revision: item.revision + 1 })),
   opened,
   initial: kept,
   problems: saidOfForm("Review the changed item."),
   notice: O.some("Another person saved changes.")
 })
-const save = ItemEditorState.Message.cases.Saved.make({ edited, typed })
+const save = ItemEditorState.Message.cases.Saved.make({ commandId, organizationId, edited, typed })
 
 describe("item editor transitions", () => {
   it("Opened replaces a previous draft and clears its refusal and notice", () => {
@@ -81,6 +58,9 @@ describe("item editor transitions", () => {
   it("Saved closes the editor and sends the current revision and the SKU with the original and submitted boxes", () => {
     const expected = ItemSave.make({
       base: retried.base,
+      commandId,
+      organizationId,
+      expect: "theirs",
       edit: ItemEdit.make(Struct.assign(edited, { revision: retried.base.revision, sku: retried.base.sku })),
       opened,
       typed
