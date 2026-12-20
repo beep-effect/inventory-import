@@ -375,6 +375,7 @@ const askedAnswer = Effect.fn("EditOnce.askedAnswer")(function* (input: {
 // carries its refusal on standard error, with delivery classified as unknown.
 const knownLaws: ReadonlyArray<string> = [
   "document-edit",
+  "python-edit",
   ...editStageLaws,
   ...A.map(safeFixSpecs, (spec) => lawName(spec.check))
 ]
@@ -487,12 +488,12 @@ const skipped = (reason: NonNullable<EditRecord.Encoded["skipReason"]>): EditCal
   skipReason: O.some(reason)
 })
 
-const documentEnding = /\.(?:mdx?|ya?ml)$/
-const checkedEndings = new RegExp(`${formatted.source}|${documentEnding.source}`)
+const readOnlyEnding = /\.(?:mdx?|ya?ml|py)$/
+const checkedEndings = new RegExp(`${formatted.source}|${readOnlyEnding.source}`)
 
-const checkDocument = Effect.fn("EditOnce.checkDocument")(function* (
+const checkReadOnly = Effect.fn("EditOnce.checkReadOnly")(function* (
   file: string
-): Effect.fn.Return<EditCall, never, FileSystem.FileSystem> {
+): Effect.fn.Return<EditCall, never, FileSystem.FileSystem | Repo> {
   const { documentationEdit } = yield* Effect.promise(() => import("./DocumentationEdit.task.ts"))
   const result = yield* documentationEdit(file)
   const ending = endingOf(file)
@@ -500,7 +501,9 @@ const checkDocument = Effect.fn("EditOnce.checkDocument")(function* (
   const answer = O.map(result.success, (message): LawHookAnswer => ({
     refusal: O.some(message),
     hint: "",
-    refused: [LawRefused.make({ law: "document-edit", lines: 1, useful: true })]
+    refused: [
+      LawRefused.make({ law: Str.endsWith(".py")(file) ? "python-edit" : "document-edit", lines: 1, useful: true })
+    ]
   }))
   return { ...emptyCall, ending, answer, outcome: judgedAs(answer) }
 })
@@ -544,13 +547,13 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (
   if (Result.isFailure(selected)) return skipped(selected.failure)
   const edited = selected.success
   const local = edited.root === input.here
-  const document = documentEnding.test(edited.file)
+  const readOnly = readOnlyEnding.test(edited.file)
   if (!(yield* judgesHere({ local, shared: input.recipient.shared, root: edited.root }))) {
-    if (document) return skipped("ForeignCheckout")
+    if (readOnly) return skipped("ForeignCheckout")
     const { answer, child } = yield* elsewhere({ edited, payload: input.payload, here: input.here })
     return { ...emptyCall, child, answer, ending: endingOf(edited.file), outcome: judgedAs(answer) }
   }
-  if (document) return yield* checkDocument(edited.file)
+  if (readOnly) return yield* checkReadOnly(edited.file)
   return yield* checkSource({ ...input, edited })
 })
 
@@ -639,7 +642,7 @@ const relayedRecord =
     )
 
 const digestForCall = (at: Measurement) =>
-  O.isSome(at.call.done) || O.exists(at.call.ending, (suffix) => documentEnding.test(`.${suffix}`))
+  O.isSome(at.call.done) || O.exists(at.call.ending, (suffix) => readOnlyEnding.test(`.${suffix}`))
     ? at.hookDigest
     : O.none()
 
