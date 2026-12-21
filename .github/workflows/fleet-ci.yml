@@ -776,6 +776,10 @@ jobs:
           restore-keys: |
             ci-relevance-cache-
       - name: Warm the relevance cache and check the weekly line
+        # Below the job's 30 minutes: a step cut short fails and `continue-on-error` lets the job go on, so the cache
+        # save below keeps what this night downloaded. A job timeout cancels the save too, and the next night then
+        # restores the same cache, redoes the same work and runs out of time again.
+        timeout-minutes: 22
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
