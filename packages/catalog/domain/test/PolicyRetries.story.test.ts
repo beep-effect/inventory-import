@@ -45,6 +45,7 @@ import { TakeBackItems } from "../src/Item/TakeBackItems.saga.ts"
 import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { runOf } from "./policyRun.ts"
 
 /** The import and the two policies it triggers, each over a stubbed saga. */
 class PolicyRetries extends Domain.Model("PolicyRetries", {
@@ -78,15 +79,6 @@ interface Starts {
   readonly tries: Ref.Ref<number>
   readonly started: Ref.Ref<ReadonlyArray<unknown>>
 }
-
-/** A run the stub hands back: it is never looked at, since a policy does not wait for a saga's result. */
-const runOf = (executionId: string): Saga.Run<never, never> => ({
-  executionId,
-  status: Effect.never,
-  result: Effect.never,
-  signal: () => Effect.void,
-  interrupt: Effect.void
-})
 
 /** A saga's client whose start dies on its first two tries (the workflow engine not reached) and starts on the third. */
 const flaky = ({ tries, started }: Starts): Saga.Client<unknown, unknown, never, never> => {
