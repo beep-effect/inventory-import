@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a886483e406abadd61abc01edd5653c50f4322e3d8a901631842574213924e5",
+  "review_key": "similar-code:review:v1:04c879cd82205cc5d9401098cf26cde0455cf639c688edb0d1f64bdc33e4fb66",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hostedReader already calls readerFor to build the question and decode the answer. Only the hosted adapter supplies the request toolkit. Moving that provision to readerFor would couple the domain reader to the hosted transport."
+}

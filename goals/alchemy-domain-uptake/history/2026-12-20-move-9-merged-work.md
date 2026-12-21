@@ -18,6 +18,8 @@ and [one call per request](../../../explorations/alchemy-domain/decisions/2026-1
 decisions. For usage-11, follow the [decision to keep the model check removed](../../../explorations/alchemy-domain/decisions/2026-12-17-the-model-check-stays-removed.md).
 Move 10 depends on this row.
 
+The [table assistant reads](2026-12-20-assistant-reads.md) cover ops-06 and the read-only case of web-42.
+
 ## December 21 checks on main
 
 At `deea905a68`, 171 tests passed in these groups.

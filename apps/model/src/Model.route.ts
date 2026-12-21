@@ -26,6 +26,7 @@ import type { ApiServer } from "@alchemy.run/domain/Api"
 
 import { demoFoundingPath } from "@inventory/access-domain/AccessServer.api"
 import { usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
+import { assistantPath } from "@inventory/catalog-host/ViewReader"
 
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { HostedModel, ModelAddress } from "./HostedModel.schema.ts"
@@ -44,6 +45,7 @@ export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
  * @category models
  */
 export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
+  readonly assistant: HostedApis["demoFounding"]
   /** Stateless catalog reads over the private binding. */
   readonly catalogMcp: Effect.Effect<
     HttpServerResponse.HttpServerResponse,
@@ -83,6 +85,7 @@ export const accessAdminPath = "/access/admin"
 
 /** Private routes have exact paths. A member request can never select the administrative or founding operation. */
 const privateApi = ({ hosted, at }: { readonly hosted: HostedApis; readonly at: (path: string) => boolean }) => {
+  if (at(assistantPath)) return O.some(hosted.assistant)
   if (at(usernameServerPath)) return O.some(hosted.usernameServer.fetch)
   if (at(demoFoundingPath)) return O.some(hosted.demoFounding)
   if (at(accessAdminPath)) return O.some(hosted.accessAdmin.fetch)

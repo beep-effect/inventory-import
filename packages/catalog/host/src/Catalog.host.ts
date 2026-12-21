@@ -15,7 +15,6 @@ import { ItemStoreD1 } from "./ItemStore.adapter.ts"
 import { ModelAllowanceViaUsage } from "./ModelAllowance.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { TeamChannelSettingD1, TeamChannelWriterD1 } from "./TeamChannelSetting.adapter.ts"
-import { ViewReaderOpenRouter } from "./ViewReader.adapter.ts"
 
 /**
  * Every port of the catalog, implemented.
@@ -30,6 +29,5 @@ export const CatalogLive = Layer.mergeAll(
   SuggestionStoreD1,
   AssistantLogD1,
   AnswererOpenRouter,
-  ViewReaderOpenRouter,
   ModelAllowanceViaUsage
 )

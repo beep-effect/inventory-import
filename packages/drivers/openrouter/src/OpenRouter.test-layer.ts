@@ -26,7 +26,7 @@ import type { ModelUnavailable } from "./OpenRouter.errors.ts"
 import type { AnswerSchema, ModelAnswer, ModelId, OffReason } from "./OpenRouter.schema.ts"
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
-import { OpenRouter } from "./OpenRouter.service.ts"
+import { ModelTools, OpenRouter } from "./OpenRouter.service.ts"
 import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import { ask } from "./internal/plan.ts"
@@ -48,6 +48,7 @@ class ScriptRanOut extends S.TaggedError<ScriptRanOut, { readonly brand: unique 
  */
 export type ScriptedReply =
   | { readonly text: string; readonly modelId: O.Option<string> }
+  | { readonly parts: ReplyParts }
   | { readonly hang: true }
   | AiError.AiError
 
@@ -225,6 +226,7 @@ export class OpenRouterTest {
             // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
             const reply = O.orElse(A.get(replies, index), () => A.last(replies))
             if (O.isNone(reply)) return yield* Effect.die(ScriptRanOut.make({ message: "The script has no replies" }))
+            if ("parts" in reply.value) return reply.value.parts
             if ("hang" in reply.value) return yield* Effect.never
             if ("text" in reply.value) {
               return [
@@ -248,7 +250,9 @@ export class OpenRouterTest {
               self: Parameters<OpenRouterShape["generateObject"]>[0],
               schema: Sc
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+              const tools = yield* ModelTools
               return yield* ask({
+                toolkit: tools,
                 models,
                 model: options.model,
                 fallbackModels,

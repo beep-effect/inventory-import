@@ -22,6 +22,15 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 /**
+ * The complete read surface shared by the table assistant and the MCP server.
+ *
+ * @category constants
+ */
+export const itemReads = ["ItemFacets", "ItemsPage"] as const satisfies ReadonlyArray<
+  DomainAi.Exposable<typeof CatalogMemberApi>
+>
+
+/**
  * Register the two catalog queries for a single request. The host provides the catalog model and its member
  * session. No command is available through this transport.
  *
@@ -32,7 +41,7 @@ export const CatalogMcp = McpServer.layerHttpRequestScoped({
   version: "1.0.0",
   path: "/mcp",
   protocols: [McpProtocol.v2026_07_28],
-  registrations: DomainAi.toMcp(CatalogMemberApi, { expose: ["ItemsPage", "ItemFacets"] })
+  registrations: DomainAi.toMcp(CatalogMemberApi, { expose: itemReads })
 })
 
 const memberHeader = "x-inventory-mcp-member"
