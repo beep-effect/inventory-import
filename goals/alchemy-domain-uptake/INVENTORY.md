@@ -2402,6 +2402,12 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Size**: S
 - **Fails without it**: A story per policy with a stubbed step that fails twice and then answers: the command is recorded once, and for a policy that asks an external system the story's `Story.fail` shows one call per redelivery, not four.
 - **For the person**: A hiccup after a press mends itself in under a second instead of waiting for the next redelivery; a model call is never taken from the day's 40 several times for one ask.
+- **Checked on December 21** — [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts)
+  covers the starts of the item writer, the take-back and the suggestion pass. With retries disabled on
+  `SuggestOnAsk`, the new story failed on the first attempt. With the policy restored, one press recorded one
+  event and the third attempt started one pass under the import ID and sequence 2. All ten tests in that file
+  and `SuggestionDeadline.story.test.ts` passed. This leaves the deadline scheduling failures and external
+  delivery retries unverified.
 
 ### host-24: The catalog's handler registry and its six ports give way to the model's Layer (the items', the suggestions' and the assistant's part)
 
