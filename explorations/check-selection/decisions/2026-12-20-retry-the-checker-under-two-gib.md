@@ -3,8 +3,8 @@ type: Decision
 title: "Retry the optimized checker under 2 GiB"
 date: 2026-12-20
 state: answered
-chose: benjamin
-asked: dialog
+chose: orchestrator
+asked: delegated
 options:
   - "Retry under 2 GiB"
   - "Retry under 4 GiB"
@@ -23,7 +23,7 @@ may the corrected checker be measured again?
 
 ## Answer
 
-Benjamin chose to retry under 2 GiB on DankStation after correcting library resolution and project reuse.
+The coordinating agent chose to retry under 2 GiB on DankStation after correcting library resolution and project reuse.
 
 ## Rationale
 

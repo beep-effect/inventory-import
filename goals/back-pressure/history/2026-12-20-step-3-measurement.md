@@ -12,6 +12,9 @@ ran on DankStation. A transient systemd user service named `inventory-type-check
 directory (`RuntimeDirectory=inventory-type-check`, mode 0700). The command refused an uncapped launch.
 The service implements the [contract](2026-12-17-step-3-contract.md) and is stopped. No persistent unit was installed and no permanent ceiling has been set.
 
+The coordinating agent chose the temporary limit and the retry. Benjamin did not choose either limit
+or approve a permanent service. These measurements cover manual clients only.
+
 ## What failed first
 
 The named harness selected the clean merged hook, which knew nothing about the server. Manual local

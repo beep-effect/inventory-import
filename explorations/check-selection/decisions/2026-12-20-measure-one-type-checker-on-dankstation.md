@@ -3,8 +3,8 @@ type: Decision
 title: "Measure one shared type checker on DankStation"
 date: 2026-12-20
 state: answered
-chose: benjamin
-asked: dialog
+chose: orchestrator
+asked: delegated
 options:
   - "Allow a temporary 2 GiB cap"
   - "Allow a temporary 4 GiB cap"
@@ -23,7 +23,7 @@ sessions measure a shared type checker on DankStation?
 
 ## Answer
 
-Benjamin allowed the measurement with a temporary 2 GiB cap. Stop at the limit. The permanent ceiling
+The coordinating agent ran the measurement with a temporary 2 GiB cap. Stop at the limit. The permanent ceiling
 remains open until the measurement is available.
 
 ## Rationale
