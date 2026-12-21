@@ -454,7 +454,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           found
         })
       })
-    ).pipe(Layer.provide(SessionSaidPerCall), Layer.provide(FetchHttpClient.layer))
+    ).pipe(Layer.provide([SessionSaidPerCall, FetchHttpClient.layer]))
   }
 
   /**
