@@ -9,16 +9,11 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as HttpRouter from "effect/http/HttpRouter"
-
-import { Session as CatalogMemberSession } from "@inventory/catalog-domain/Actor/Session.middleware"
-
-import { CatalogMcp, catalogMcpSession } from "./CatalogMcp.layer.ts"
-export { catalogMcpRequest } from "./CatalogMcp.layer.ts"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
+import * as HttpRouter from "effect/http/HttpRouter"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -32,6 +27,7 @@ import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitatio
 import type { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
+import { Session as CatalogMemberSession } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -58,6 +54,7 @@ import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api
 import { AccessHosted } from "./Access.host.ts"
 import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
+import { CatalogMcp, catalogMcpSession } from "./CatalogMcp.layer.ts"
 import { serveDemoFounding } from "./DemoFounding.host.ts"
 import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
@@ -65,6 +62,13 @@ import { routeByModel } from "./Model.route.ts"
 import { AccessAdminSession, AccessSession, CatalogSession, KnowledgeSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * Build a request for the private catalog tools using the membership verified by the site's OAuth grant check.
+ *
+ * @category constructors
+ */
+export { catalogMcpRequest } from "./CatalogMcp.layer.ts"
 
 /**
  * Apply the hosted model's WebSocket membership check when the site serves a member API in memory.
