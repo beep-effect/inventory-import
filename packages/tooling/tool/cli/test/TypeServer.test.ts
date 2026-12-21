@@ -6,6 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -44,21 +45,23 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))((it) => {
       const fs = yield* FileSystem.FileSystem
       const digest = yield* Digest.Digest
       const sha256 = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(text))
-      const checker = makeChecker()
+      const checker = yield* makeChecker()
       const root = yield* fixture('"wrong"')
       const other = yield* fixture("1")
       const question = TypeCheckQuestion.make({ root, file: "index.ts", sha256 })
-      expect(yield* checker.ask(question)).toMatchObject({
-        _tag: "Errors",
+      const refused = yield* checker.ask(question)
+      assertTrue(TypeCheckAnswer.guards.Errors(refused))
+      expect(refused).toMatchObject({
         diagnostics: [{ line: 2, column: 14, code: 2322 }]
       })
       yield* fs.writeFileString(`${root}/value.ts`, "export const value = 42")
-      expect(yield* checker.ask(question)).toEqual(TypeCheckAnswer.cases.Clean.make({}))
+      const corrected = yield* checker.ask(question)
+      expect(corrected).toEqual(TypeCheckAnswer.cases.Clean.make({}))
       yield* fs.writeFileString(`${root}/index.ts`, "export const changed = true")
-      expect(yield* checker.ask(question)).toEqual(TypeCheckAnswer.cases.ContentChanged.make({}))
-      expect(yield* checker.ask(TypeCheckQuestion.make({ ...question, root: other }))).toEqual(
-        TypeCheckAnswer.cases.Clean.make({})
-      )
+      const stale = yield* checker.ask(question)
+      expect(stale).toEqual(TypeCheckAnswer.cases.ContentChanged.make({}))
+      const elsewhere = yield* checker.ask(TypeCheckQuestion.make({ root: other, file: question.file, sha256 }))
+      expect(elsewhere).toEqual(TypeCheckAnswer.cases.Clean.make({}))
     })
   )
 })

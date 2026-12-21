@@ -130,7 +130,7 @@ export declare namespace TypeCheckAnswer {
 }
 
 /**
- * A checked version and the identity of the server process that checked it.
+ * One server's reply to an edit
  *
  * @see {@link TypeReply.Encoded} for the wire representation.
  *

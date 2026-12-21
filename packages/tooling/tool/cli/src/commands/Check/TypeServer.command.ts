@@ -4,27 +4,30 @@
  * @packageDocumentation
  */
 
-import * as Crypto from "node:crypto"
-import * as Fs from "node:fs"
 import * as Net from "node:net"
-import * as Path from "node:path"
 import * as Process from "node:process"
 import * as Util from "node:util"
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ts } from "ts-morph"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { FileDiagnostic, TypeCheckAnswer, TypeCheckQuestion, TypeReply } from "./TypeCheck.schema.ts"
+import type { TypeCheckShape } from "./TypeCheck.service.ts"
 import { TypeCheck } from "./TypeCheck.service.ts"
 import { typeSocket } from "./TypeSocket.task.ts"
 
@@ -43,15 +46,15 @@ const readConfig = (config: string) => {
   )
 }
 
-const configFor = (input: { readonly root: string; readonly file: string }) => {
-  let dir = Path.dirname(input.file)
+const configFor = (input: { readonly path: Path.Path; readonly root: string; readonly file: string }) => {
+  let dir = input.path.dirname(input.file)
   while (dir === input.root || Str.startsWith(`${input.root}/`)(dir)) {
     for (const name of ["tsconfig.test.json", "tsconfig.json"]) {
-      const config = Path.join(dir, name)
+      const config = input.path.join(dir, name)
       const parsed = readConfig(config)
       if (P.isNotUndefined(parsed) && A.contains(parsed.fileNames, input.file)) return { config, parsed }
     }
-    dir = Path.dirname(dir)
+    dir = input.path.dirname(dir)
   }
   return undefined
 }
@@ -59,7 +62,7 @@ const configFor = (input: { readonly root: string; readonly file: string }) => {
 const physicalSource = (input: { readonly root: string; readonly file: string }): boolean =>
   /\.tsx?$/.test(input.file) &&
   Str.startsWith(`${input.root}/`)(input.file) &&
-  Fs.realpathSync(input.file) === input.file
+  ts.sys.realpath?.(input.file) === input.file
 
 const diagnostic = (entry: ts.Diagnostic): O.Option<FileDiagnostic> => {
   if (entry.category !== ts.DiagnosticCategory.Error || P.isUndefined(entry.file) || P.isUndefined(entry.start))
@@ -91,20 +94,24 @@ const answerFor = ({
     : TypeCheckAnswer.cases.Clean.make({})
 }
 
-const projectReader = (input: { readonly root: string; readonly parsed: ts.ParsedCommandLine }) => {
+const projectReader = (input: {
+  readonly path: Path.Path
+  readonly root: string
+  readonly parsed: ts.ParsedCommandLine
+}) => {
   const { root, parsed } = input
-  const lib = Path.join(root, "node_modules/@typescript", `typescript-${Process.platform}-${Process.arch}`, "lib")
-  if (!ts.sys.fileExists(Path.join(lib, "lib.esnext.d.ts"))) return undefined
+  const lib = input.path.join(root, "node_modules/@typescript", `typescript-${Process.platform}-${Process.arch}`, "lib")
+  if (!ts.sys.fileExists(input.path.join(lib, "lib.esnext.d.ts"))) return undefined
   return ts.createLanguageService({
     ...ts.sys,
     getCurrentDirectory: () => root,
     useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
     getCompilationSettings: () => parsed.options,
     getScriptFileNames: () => parsed.fileNames,
-    getDefaultLibFileName: (options) => Path.join(lib, ts.getDefaultLibFileName(options)),
+    getDefaultLibFileName: (options) => input.path.join(lib, ts.getDefaultLibFileName(options)),
     getScriptVersion: (path) => {
-      const stat = Fs.statSync(path, { throwIfNoEntry: false, bigint: true })
-      return P.isUndefined(stat) ? "missing" : `${stat.ino}/${stat.ctimeNs}/${stat.size}`
+      const modified = ts.sys.getModifiedTime?.(path)
+      return P.isUndefined(modified) ? "missing" : `${modified.getTime()}/${ts.sys.getFileSize?.(path)}`
     },
     getScriptSnapshot: (path) => {
       const text = ts.sys.readFile(path)
@@ -118,12 +125,19 @@ const projectReader = (input: { readonly root: string; readonly parsed: ts.Parse
  *
  * @category constructors
  */
-export const makeChecker = () => {
+export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effect.fn.Return<
+  TypeCheckShape,
+  never,
+  Path.Path | FileSystem.FileSystem | Digest.Digest
+> {
+  const path = yield* Path.Path
+  const fs = yield* FileSystem.FileSystem
+  const digest = yield* Digest.Digest
   let previous:
     | { readonly config: string; readonly parsed: ts.ParsedCommandLine; readonly service: ts.LanguageService }
     | undefined
   const programFor = (input: { readonly root: string; readonly file: string }) => {
-    const project = configFor(input)
+    const project = configFor({ ...input, path })
     if (P.isUndefined(project)) return undefined
     const { config, parsed } = project
     if (
@@ -133,92 +147,98 @@ export const makeChecker = () => {
     ) {
       previous?.service.dispose()
       previous = undefined
-      const service = projectReader({ root: input.root, parsed })
+      const service = projectReader({ path, root: input.root, parsed })
       if (P.isUndefined(service)) return undefined
       previous = { config, parsed, service }
     }
     return previous.service.getProgram()
   }
-  const check = (question: TypeCheckQuestion): TypeCheckAnswer => {
-    const { root } = question
-    const file = Path.resolve(root, question.file)
-    if (!physicalSource({ root, file })) return unknownFile
-    const bytes = Fs.readFileSync(file)
-    if (Crypto.createHash("sha256").update(bytes).digest("hex") !== question.sha256) return changed
-    const program = programFor({ root, file })
-    if (P.isUndefined(program)) return unknownFile
-    const source = program.getSourceFile(file)
-    if (P.isUndefined(source) || source.text !== bytes.toString("utf8")) return changed
-    const answer = answerFor({ program, source })
-    return Fs.readFileSync(file).equals(bytes) ? answer : changed
-  }
-  return TypeCheck.of({
-    ask: (question) =>
-      Effect.try({
-        try: () => check(question),
-        catch: () => unknownFile
-      }).pipe(Effect.orElseSucceed(() => unknownFile))
-  })
-}
+  const ask = Effect.fn("TypeCheck.ask")(
+    function* (question: TypeCheckQuestion): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError> {
+      const { root } = question
+      const file = path.resolve(root, question.file)
+      if (!physicalSource({ root, file })) return unknownFile
+      const bytes = yield* fs.readFile(file)
+      const hash = yield* digest.digestHex(Digest.sha256, bytes)
+      if (hash !== question.sha256) return changed
+      const program = programFor({ root, file })
+      if (P.isUndefined(program)) return unknownFile
+      const source = program.getSourceFile(file)
+      if (P.isUndefined(source) || source.text !== new TextDecoder("utf-8", { fatal: true }).decode(bytes))
+        return changed
+      const answer = answerFor({ program, source })
+      const current = yield* fs.readFile(file)
+      const latest = yield* digest.digestHex(Digest.sha256, current)
+      return latest === hash ? answer : changed
+    },
+    Effect.catchCause(() => Effect.succeed(unknownFile))
+  )
+  return TypeCheck.of({ ask })
+})
 
 const failure = () =>
   RepoError.make({ path: "check type-server", message: "Use the capped inventory-type-check user service." })
 
-const serve = Effect.callback<never, RepoError>((resume) => {
-  const checker = makeChecker()
-  const server = Crypto.randomUUID()
-  const listener = Net.createServer((client) => {
-    let body = ""
-    client.setEncoding("utf8")
-    client.on("error", () => client.destroy())
-    client.setTimeout(5000, () => client.destroy())
-    client.on("data", (chunk: string) => {
-      body += chunk
-      if (body.length > 16384) {
-        client.destroy()
-        return
-      }
-      if (!Str.includes("\n")(body)) return
-      client.removeAllListeners("data")
-      const question = TypeCheckQuestion.FromJson.decodeUnknownOption(body)
-      if (O.isNone(question)) {
-        client.destroy()
-        return
-      }
-      const reply = checker
-        .ask(question.value)
-        .pipe(Effect.flatMap((answer) => TypeReply.FromJson.encodeEffect(TypeReply.make({ server, answer }))))
-      Effect.runCallback(reply, {
-        onExit: (exit) => {
-          if (Exit.isSuccess(exit)) client.end(exit.value)
-          else client.destroy()
+const serve = (checker: TypeCheckShape) =>
+  Effect.callback<never, RepoError>((resume) => {
+    const server = SecureRandom.uuidV4Unsafe()
+    const listener = Net.createServer((client) => {
+      let body = ""
+      client.setEncoding("utf8")
+      client.on("error", () => client.destroy())
+      client.setTimeout(5000, () => client.destroy())
+      client.on("data", (chunk: string) => {
+        body += chunk
+        if (body.length > 16384) {
+          client.destroy()
+          return
         }
+        if (!Str.includes("\n")(body)) return
+        client.removeAllListeners("data")
+        const question = TypeCheckQuestion.FromJson.decodeUnknownOption(body)
+        if (O.isNone(question)) {
+          client.destroy()
+          return
+        }
+        const reply = checker
+          .ask(question.value)
+          .pipe(Effect.flatMap((answer) => TypeReply.FromJson.encodeEffect(TypeReply.make({ server, answer }))))
+        Effect.runCallback(reply, {
+          onExit: (exit) => {
+            if (Exit.isSuccess(exit)) client.end(exit.value)
+            else client.destroy()
+          }
+        })
       })
     })
+    listener.on("error", () => resume(Effect.fail(failure())))
+    listener.listen(typeSocket)
+    return Effect.sync(() => {
+      listener.close()
+    })
   })
-  listener.on("error", () => resume(Effect.fail(failure())))
-  listener.listen(typeSocket)
-  return Effect.sync(() => {
-    listener.close()
-  })
-})
 
-const capped = () => {
-  const group = Str.replace(/^0::/, "")(Str.trim(Fs.readFileSync("/proc/self/cgroup", "utf8")))
-  return (
-    Str.endsWith("/inventory-type-check.service")(group) &&
-    Str.trim(Fs.readFileSync(`/sys/fs/cgroup${group}/memory.max`, "utf8")) === "2147483648"
-  )
-}
+const runServer = Effect.fn("TypeCheck.runServer")(function* (): Effect.fn.Return<
+  never,
+  RepoError,
+  FileSystem.FileSystem | Path.Path | Digest.Digest
+> {
+  const fs = yield* FileSystem.FileSystem
+  const membership = yield* fs.readFileString("/proc/self/cgroup").pipe(Effect.mapError(failure))
+  const group = Str.replace(/^0::/, "")(Str.trim(membership))
+  if (!Str.endsWith("/inventory-type-check.service")(group)) return yield* failure()
+  const limit = yield* fs.readFileString(`/sys/fs/cgroup${group}/memory.max`).pipe(Effect.mapError(failure))
+  if (Str.trim(limit) !== "2147483648") return yield* failure()
+  const checker = yield* makeChecker()
+  return yield* serve(checker)
+})
 
 /**
  * Run the shared compiler inside its memory-limited user service.
  *
  * @category programs
  */
-export const typeServerCommand = Command.make("type-server", {}, () =>
-  Effect.try({ try: capped, catch: failure }).pipe(Effect.flatMap((ok) => (ok ? serve : Effect.fail(failure()))))
-).pipe(
+export const typeServerCommand = Command.make("type-server", {}, () => runServer()).pipe(
   Command.withDescription("Answer single-file edit questions inside the capped inventory-type-check user service"),
   example({ does: "Listens on the private user socket until the service stops" })
 )
