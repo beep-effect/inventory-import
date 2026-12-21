@@ -645,10 +645,7 @@ const matchedLineOf = (input: {
     ({ id, by, before, after }) => {
       const byName = match.byName.pipe(
         O.orElse(() => R.get(input.names, by)),
-        O.match({
-          onNone: () => formerMember,
-          onSome: (name) => name
-        })
+        O.getOrElse(() => formerMember)
       )
       const line = matchedLine({
         fileName: fileSays(input.compared).fileName,

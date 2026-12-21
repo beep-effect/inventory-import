@@ -814,10 +814,7 @@ const pathFindings: {
         A.every(literals.value, (literal) =>
           R.get(vocabulary.schemes, pointed.value).pipe(
             O.flatMap((scheme) => R.get(scheme.concepts, notationOf(literal, field.ast))),
-            O.match({
-              onNone: () => false,
-              onSome: (concept) => O.isSome(concept.alsoInstanceOf) && concept.alsoInstanceOf.value === range.key
-            })
+            O.exists((concept) => O.isSome(concept.alsoInstanceOf) && concept.alsoInstanceOf.value === range.key)
           )
         )
     })
@@ -1227,7 +1224,7 @@ const collectionFindings: {
     SchemaAST.isArrays(ast) &&
     A.isReadonlyArrayEmpty(ast.elements) &&
     ast.rest.length === 1 &&
-    O.match(A.head(ast.rest), { onNone: () => false, onSome: (rest) => rest === element.value.ast })
+    O.exists(A.head(ast.rest), (rest) => rest === element.value.ast)
   return holds ? [] : [finding(key, "P12", O.none(), `the collection is not an array of ${spelling} itself`)]
 })
 

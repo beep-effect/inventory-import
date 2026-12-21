@@ -645,7 +645,7 @@ const readStartupInfo = Effect.fnUntraced(function* (
   const tracePrefix = parseUrl(raw.options.baseURL).pipe(
     O.flatMap(({ pathname }) => RoutePath.decodeOption(pathname)),
     O.filter(Str.isNonEmpty),
-    O.match({ onNone: () => basePath, onSome: identity })
+    O.getOrElse(() => basePath)
   )
   const routes = A.filterMap(R.values(raw.api), Filter.fromPredicateOption(routeOfEndpoint))
   return {

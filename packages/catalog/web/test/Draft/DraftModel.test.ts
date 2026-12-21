@@ -9,7 +9,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -664,8 +664,19 @@ const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
       return MutableHashMap.size(saved)
     },
     key: (index: number) =>
-      pipe(saved, MutableHashMap.keys, A.fromIterable, A.get(index), O.match({ onNone: () => null, onSome: identity })),
-    getItem: (key: string) => pipe(saved, MutableHashMap.get(key), O.match({ onNone: () => null, onSome: identity })),
+      pipe(
+        saved,
+        MutableHashMap.keys,
+        A.fromIterable,
+        A.get(index),
+        O.getOrElse(() => null)
+      ),
+    getItem: (key: string) =>
+      pipe(
+        saved,
+        MutableHashMap.get(key),
+        O.getOrElse(() => null)
+      ),
     setItem: (key: string, value: string) => {
       writes.push(value)
       MutableHashMap.set(saved, key, value)

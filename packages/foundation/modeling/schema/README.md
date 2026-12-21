@@ -42,6 +42,8 @@ here under the same name and the same export subpaths, and is replaced by the pu
   listed under `local` in `vendor.json`. `bun run --cwd . beep vendor sync` keeps it, its export and its `local` entry.
 - `src/FileType.schema.ts`, exported as `@beep/schema/FileType`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run --cwd . beep vendor sync` keeps it, its export and its `local` entry.
+- `src/PosInt.schema.ts`, exported as `@beep/schema/PosInt`, is not copied: it is inventory-import's own file,
+  listed under `local` in `vendor.json`. `bun run --cwd . beep vendor sync` keeps it, its export and its `local` entry.
 - `src/Wire.schema.ts`, exported as `@beep/schema/Wire`, is not copied: it is inventory-import's own file,
   listed under `local` in `vendor.json`. `bun run --cwd . beep vendor sync` keeps it, its export and its `local` entry.
 - `src/internal/identity.ts`, is not copied: it is inventory-import's own file,

@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -682,7 +682,7 @@ const leftOverLinesFor =
         onNone: () => "",
         onSome: (theirs) => ` ${say(c.DecisionSavedInstead.make({ decision: decisionSentenceFor(words)(theirs) }))}`
       })
-      const beside = O.match(R.get(named.beside, id), { onNone: A.empty, onSome: identity })
+      const beside = O.getOrElse(R.get(named.beside, id), A.empty)
       return [
         { id, row, decided: `${mineSentence(change, words)}${instead}` },
         ...A.map(beside, (other, at) => ({

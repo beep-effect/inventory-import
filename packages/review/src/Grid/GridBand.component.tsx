@@ -138,9 +138,7 @@ export function GridBandKind(props: GridBandKindProps) {
           <span className="text-sm font-semibold">{kind.label}</span>
           <span className="text-muted-foreground tabular-nums">{rowIds.length}</span>
         </span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {O.match(kind.help, { onNone: () => null, onSome: (help) => help })}
-        </span>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">{O.getOrElse(kind.help, () => null)}</span>
         {props.readOnly || A.isReadonlyArrayEmpty(safe) ? null : (
           <Button variant="secondary" size="xs" onClick={() => props.actions.acceptRows(safe)}>
             {say(RegionControl.cases.SafeFixes.make({ count: safe.length }))}
@@ -199,10 +197,7 @@ export function GridBandGroup(props: GridBandGroupProps) {
   const choices = choicesOf(group)
   const column = props.labels.pipe(
     HashMap.get(group.column),
-    O.match({
-      onNone: () => group.column,
-      onSome: (label) => label
-    })
+    O.getOrElse(() => group.column)
   )
   const c = RegionControl.cases
   const other = say(c.OtherField.make({ field: inSentence(column) }))

@@ -41,7 +41,10 @@ const seen = MutableHashMap.empty<string, number>()
 const TwoThenRefused = Layer.sync(AddressLimit, () => {
   const take: AddressLimitShape["take"] = Effect.fn("test.take")((key: string) =>
     Effect.sync(() => {
-      const before = seen.pipe(MutableHashMap.get(key), O.match({ onNone: () => 0, onSome: (count) => count }))
+      const before = seen.pipe(
+        MutableHashMap.get(key),
+        O.getOrElse(() => 0)
+      )
       MutableHashMap.set(seen, key, before + 1)
       return before < 2
     })

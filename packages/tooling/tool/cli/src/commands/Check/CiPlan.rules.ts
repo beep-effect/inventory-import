@@ -266,10 +266,7 @@ export const partitionExtrasFor = (input: {
     onNone: () => extras,
     onSome: (selected) =>
       A.filter(extras, (extra) =>
-        O.match(extraRequiredTask[extra], {
-          onNone: () => false,
-          onSome: (requiredTask) => A.contains(selected, requiredTask)
-        })
+        O.exists(extraRequiredTask[extra], (requiredTask) => A.contains(selected, requiredTask))
       )
   })
 }

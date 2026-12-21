@@ -51,7 +51,7 @@ function CutBody(props: CutTextProps) {
   const [{ cut, open }, setHeld] = useAtom(scope.held)
   const setOpen = (next: boolean | ((before: boolean) => boolean)) =>
     setHeld((before) => ({ ...before, open: P.isFunction(next) ? next(before.open) : next }))
-  const shown = O.match(O.fromNullishOr(props.children), { onNone: () => props.text, onSome: identity })
+  const shown = O.getOrElse(O.fromNullishOr(props.children), () => props.text)
   // ui-sdk names a trigger from its text only when its role is one a button or a link has. A span's words
   // do not count, so every cell logged "the trigger has no accessible name". Text that fits is not a trigger.
   // Cut text is a button: the name is the words on screen, including a screen-reader prefix in the children.
