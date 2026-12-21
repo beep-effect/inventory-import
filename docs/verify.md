@@ -472,6 +472,9 @@ proofs, journeys, and deploys: for example, a change to `.oxlintrc.json` runs pa
 root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or
 preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
 change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
+The same answers decide two steps outside the partitions. On a pull request the plan job runs the saved-caller tests
+only when `beep check profile slow` says the change reaches them, and `beep check verification` leaves out a root
+setting that reaches no type check, test, build or proof. The merge queue runs both in full.
 
 `bun run beep ci relevance-weekly` warms `~/.cache/beep/ci-census` and `~/.cache/beep/ci-relevance` incrementally within
 `--budget 800` during each `03:17 UTC` nightly run of `.github/workflows/ci.yml` (`relevance` job, `actions/cache`). On

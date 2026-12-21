@@ -4,11 +4,12 @@
  *
  * **Details**
  *
- * A step refuses when its `run` calls `beep check`, `beep laws`, `beep commits check`, `beep app journey`,
- * `beep app build`, `beep infra plan-check`, `beep ci fallow-tests`, `beep ci similar-code`, `beep ci security`,
- * `turbo run`, `grid:keys`, `two-reviewers` or `test:reference`, or when the step uses `fallow-rs/fallow`. An unnamed
- * step is named by its job when that name is written out. Install, cache and echo steps match none of these. The
- * edit-stage names are read from `EditStage.data.ts` and from each `law:` string in `EditHook.task.ts`.
+ * A step refuses when its `run` calls `beep check` (`beep check profile` only answers), `beep laws`,
+ * `beep commits check`, `beep app journey`, `beep app build`, `beep infra plan-check`, `beep ci fallow-tests`,
+ * `beep ci similar-code`, `beep ci security`, `turbo run`, `grid:keys`, `two-reviewers` or `test:reference`, or when
+ * the step uses `fallow-rs/fallow`. An unnamed step is named by its job when that name is written out. Install, cache
+ * and echo steps match none of these. The edit-stage names are read from `EditStage.data.ts` and from each `law:`
+ * string in `EditHook.task.ts`.
  *
  * @packageDocumentation
  */
@@ -32,9 +33,9 @@ import { lateCheckNames } from "../Check/LateChecks.data.ts"
 import { ByFileLaw } from "../Check/LawsByFile.schema.ts"
 import { editStageLaws } from "../Hook/EditStage.data.ts"
 
-/** A step's command refuses. `similar-code` also matches `similar-code-scan`. */
+/** A step's command refuses. `similar-code` also matches `similar-code-scan`. `beep check profile` only answers. */
 const refusingRun =
-  /\b(?:beep check|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
+  /\b(?:beep check(?! profile\b)|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
 
 /** The Fallow audit refuses through the Action, and that step has no name. */
 const refusingUses = /uses:\s*fallow-rs\/fallow\b/

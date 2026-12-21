@@ -101,11 +101,21 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: apps/inventory/test/server
         run: git ls-files --error-unmatch ItemsPageCompatibility.test.ts McpCompatibility.test.ts ImportsTwin.test.ts Imports.slow.test.ts TrialMcp.slow.test.ts supported/page.ts supported/mcp.ts supported/items-page.json
+      # A lint setting or a document cannot change what the app replies. The slow tests' profile reads every file of the
+      # app, its tests and what it depends on, and answers true for a change it cannot read. The queue asks nothing and
+      # always runs both suites.
+      - name: Whether the change reaches the app
+        id: callers
+        if: github.event_name == 'pull_request'
+        run: |
+          bun run --silent beep check profile slow HEAD^1 > "$RUNNER_TEMP/callers.txt"
+          cat "$RUNNER_TEMP/callers.txt"
+          tail -n 1 "$RUNNER_TEMP/callers.txt" >> "$GITHUB_OUTPUT"
       - name: Compare deployed read callers and rollback replies
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' || steps.callers.outputs.run == 'true'
         run: bun run --cwd apps/inventory test ItemsPageCompatibility McpCompatibility ApiSurface ImportsTwin.test.ts test/server/supported/
       - name: Exercise the registered reads with isolated tenants
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' || steps.callers.outputs.run == 'true'
         run: bun run --cwd apps/inventory test:slow Imports.slow.test.ts TrialMcp.slow.test.ts test/server/supported/
       # The main this run merged the head with (`HEAD^1`, as below), named in the next step's name: the merge gate
       # (`bun run beep pr merge`) reads it there from the run's jobs, and checks the head merged with the current main

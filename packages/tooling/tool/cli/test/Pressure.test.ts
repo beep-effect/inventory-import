@@ -456,6 +456,8 @@ describe("a window's refusals", () => {
         "      - name: Install Chromium for browser steps",
         "        if: ${{ contains(matrix.partitions, 'two-reviewers') }}",
         "        uses: ./.github/actions/setup-fleet-tools",
+        "      - name: Whether the change reaches the app",
+        "        run: bun run --silent beep check profile slow HEAD^1",
         "      - name: The one check",
         "        run: bun run beep check packages"
       ],

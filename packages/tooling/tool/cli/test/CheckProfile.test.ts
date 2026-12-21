@@ -838,6 +838,15 @@ layer(here)("on this repository", (it) => {
       expect(unmappedRootFiles(blobs)).toEqual([])
       expect((yield* decide("rest", [".mcp.json"])).run).toBe(true)
       expect((yield* decide("slow", [".mcp.json"])).run).toBe(false)
+      // CI asks this job whether to run the saved-caller tests, the fast comparisons included.
+      expect((yield* decide("slow", [".oxlintrc.json"])).run).toBe(false)
+      for (const file of [
+        "apps/inventory/test/server/ItemsPageCompatibility.test.ts",
+        "apps/inventory/test/server/supported/items-page.json",
+        "packages/catalog/contract/package.json"
+      ]) {
+        expect((yield* decide("slow", [file])).sentence, file).toContain("@inventory/app")
+      }
       expect((yield* decide("web", [".mcp.json"])).run).toBe(false)
       expect((yield* decide("preview", ["alchemy.run.ts"])).run).toBe(true)
       expect((yield* decide("preview", [".oxlintrc.json"])).run).toBe(false)
