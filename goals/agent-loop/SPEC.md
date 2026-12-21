@@ -60,7 +60,7 @@ From the brief's No-gos and Rabbit holes that touch the loop:
 
 ## Acceptance
 
-- [ ] Step 1: Benjamin's answers on where the loop runs, how often, how many pull requests it may have open, what
+- [x] Step 1: Benjamin's answers on where the loop runs, how often, how many pull requests it may have open, what
       it must show before opening one and what it may read are decision files in
       [the packet's decisions](../../explorations/agent-metrics/decisions/) with `state: answered`, printed by
       `bun run beep decisions list`.
