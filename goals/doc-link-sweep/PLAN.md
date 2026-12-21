@@ -17,4 +17,6 @@ The [specification](SPEC.md) gives the proof for each step in order.
 
 ## Next review
 
-Refresh the access inventory on `6ecfd2505a` to cover the five files identified in the [pilot report](history/2026-12-16-access-pilot.md#closed-inventory-on-2026-12-17).
+The [access reread](history/2026-12-17-access-integration.md#verification-after-the-six-edits) covered
+all 800 items at that merge. Reconcile the [agent briefings and kit description merges](history/2026-12-21-merged-links.md)
+with both readers’ verdicts before counting either package in the final inventory.
