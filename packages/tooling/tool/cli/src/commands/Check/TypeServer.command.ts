@@ -31,26 +31,35 @@ import { typeSocket } from "./TypeSocket.task.ts"
 const unknownFile = TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
 const changed = TypeCheckAnswer.cases.ContentChanged.make({})
 
+const readConfig = (config: string) => {
+  if (!ts.sys.fileExists(config)) return undefined
+  return ts.getParsedCommandLineOfConfigFile(
+    config,
+    {},
+    {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic: () => undefined
+    }
+  )
+}
+
 const configFor = (input: { readonly root: string; readonly file: string }) => {
   let dir = Path.dirname(input.file)
   while (dir === input.root || Str.startsWith(`${input.root}/`)(dir)) {
     for (const name of ["tsconfig.test.json", "tsconfig.json"]) {
       const config = Path.join(dir, name)
-      if (!ts.sys.fileExists(config)) continue
-      const parsed = ts.getParsedCommandLineOfConfigFile(
-        config,
-        {},
-        {
-          ...ts.sys,
-          onUnRecoverableConfigFileDiagnostic: () => undefined
-        }
-      )
+      const parsed = readConfig(config)
       if (P.isNotUndefined(parsed) && A.contains(parsed.fileNames, input.file)) return { config, parsed }
     }
     dir = Path.dirname(dir)
   }
   return undefined
 }
+
+const physicalSource = (input: { readonly root: string; readonly file: string }): boolean =>
+  /\.tsx?$/.test(input.file) &&
+  Str.startsWith(`${input.root}/`)(input.file) &&
+  Fs.realpathSync(input.file) === input.file
 
 const diagnostic = (entry: ts.Diagnostic): O.Option<FileDiagnostic> => {
   if (entry.category !== ts.DiagnosticCategory.Error || P.isUndefined(entry.file) || P.isUndefined(entry.start))
@@ -97,14 +106,9 @@ export const makeChecker = () => {
   let previous:
     | { readonly config: string; readonly parsed: ts.ParsedCommandLine; readonly service: ts.LanguageService }
     | undefined
-  const check = (question: TypeCheckQuestion): TypeCheckAnswer => {
-    const { root } = question
-    const file = Path.resolve(root, question.file)
-    if (!Str.startsWith(`${root}/`)(file) || Fs.realpathSync(file) !== file || !/\.tsx?$/.test(file)) return unknownFile
-    const bytes = Fs.readFileSync(file)
-    if (Crypto.createHash("sha256").update(bytes).digest("hex") !== question.sha256) return changed
-    const project = configFor({ root, file })
-    if (P.isUndefined(project)) return unknownFile
+  const programFor = (input: { readonly root: string; readonly file: string }) => {
+    const project = configFor(input)
+    if (P.isUndefined(project)) return undefined
     const { config, parsed } = project
     if (
       previous?.config !== config ||
@@ -113,11 +117,19 @@ export const makeChecker = () => {
     ) {
       previous?.service.dispose()
       previous = undefined
-      const service = projectReader({ root, parsed })
-      if (P.isUndefined(service)) return unknownFile
+      const service = projectReader({ root: input.root, parsed })
+      if (P.isUndefined(service)) return undefined
       previous = { config, parsed, service }
     }
-    const program = previous.service.getProgram()
+    return previous.service.getProgram()
+  }
+  const check = (question: TypeCheckQuestion): TypeCheckAnswer => {
+    const { root } = question
+    const file = Path.resolve(root, question.file)
+    if (!physicalSource({ root, file })) return unknownFile
+    const bytes = Fs.readFileSync(file)
+    if (Crypto.createHash("sha256").update(bytes).digest("hex") !== question.sha256) return changed
+    const program = programFor({ root, file })
     if (P.isUndefined(program)) return unknownFile
     const source = program.getSourceFile(file)
     if (P.isUndefined(source) || source.text !== bytes.toString("utf8")) return changed

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da215d0b3a68891f9c7cc6e455f6002964c63780cfbfec3ea32aac976bc18306",
+  "review_key": "similar-code:review:v1:0d71c9f4e70772da1d3652b71e2645d01fa115e14eab8cfe000f5a83e71784db",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "recordOf builds a local record from fix counts and delivered findings. It already calls relayedRecord for a child reply. That branch preserves the child's findings and server identity, reconciles both memory peaks and requires matching digests. Both share callerFields. Rebuilding the child as a local call would lose the child's measurements."
+}
