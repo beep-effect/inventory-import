@@ -3,7 +3,8 @@
  *
  * **Details**
  *
- * The reader joins each ustar prefix to its file name and accepts regular files with type zero or NUL.
+ * The reader joins each ustar prefix to its file name and accepts regular files with type zero or NUL. The repin's
+ * reader also takes symbolic links, to leave them out and name them.
  * It reports the name of any unsupported member, including directories, links, and pax or GNU headers.
  * The writer omits the gzip name and timestamp. Its caller supplies the compressed stream.
  *
@@ -134,12 +135,53 @@ const blocksOf = (size: number): number => Math.ceil(size / blockSize) * blockSi
  *
  * @category converting
  */
-export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMember>, string> => {
+export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMember>, string> =>
+  membersRead({ tar, links: false })
+
+/**
+ * The regular files of an uncompressed tar archive, in order, and the names of the symbolic links it left out; or the
+ * sentence that says why it is not one this reader takes.
+ *
+ * **When to use**
+ *
+ * Reading an upstream build the repin vendors. `npm pack` leaves symbolic links out of a package, so the vendored file
+ * does the same and names each one. Every other member that is not a regular file is still refused by name.
+ *
+ * **Example** (Leaving a link out of an archive)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { tarFilesLeavingLinks } from "./AlchemyTar.rules.ts"
+ *
+ * Result.getOrThrow(tarFilesLeavingLinks(new Uint8Array(1024))).links.length // => 0
+ * ```
+ *
+ * @category converting
+ */
+export const tarFilesLeavingLinks = (
+  tar: Uint8Array
+): Result.Result<{ readonly members: ReadonlyArray<TarMember>; readonly links: ReadonlyArray<string> }, string> =>
+  Result.map(membersRead({ tar, links: true }), (read) => ({
+    members: A.filter(read, (member) => !isSymbolicLink(member.type)),
+    links: A.map(
+      A.filter(read, (member) => isSymbolicLink(member.type)),
+      (member) => member.name
+    )
+  }))
+
+/** The members of an archive, its symbolic links among them when `links` takes them. */
+const membersRead = ({
+  tar,
+  links
+}: {
+  readonly tar: Uint8Array
+  readonly links: boolean
+}): Result.Result<ReadonlyArray<TarMember>, string> => {
   const members = Iterable.unfold(0, (offset): O.Option<readonly [Result.Result<TarMember, string>, number]> => {
     if (offset + blockSize > tar.length) return O.none()
     const header = tar.subarray(offset, offset + blockSize)
     if (zeroBlock(header)) return O.none()
-    const read = headerRead({ header, offset })
+    const read = headerRead({ header, offset, links })
     if (Result.isFailure(read)) return O.some([Result.fail(read.failure), tar.length])
     const { numbers, full, type } = read.success
     const start = offset + blockSize
@@ -153,7 +195,7 @@ export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMemb
       linkname: textAt(header, names.linkname),
       uname: textAt(header, names.uname),
       gname: textAt(header, names.gname),
-      content: O.some(new Uint8Array(tar.subarray(start, start + numbers.size)))
+      content: isSymbolicLink(type) ? O.none() : O.some(new Uint8Array(tar.subarray(start, start + numbers.size)))
     })
     return O.some([Result.succeed(member), start + blocksOf(numbers.size)])
   })
@@ -164,13 +206,22 @@ export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMemb
 const regularMember = ({ type, name }: { readonly type: number; readonly name: string }): boolean =>
   isRegularFile(type) && !Str.endsWith("/")(name)
 
+/** The type byte of a symbolic link: `2`. */
+const isSymbolicLink = S.is(S.Literal(0x32))
+
+/** A member the reader takes: a regular file, or a symbolic link when the reader takes links. */
+const acceptedMember = (member: { readonly type: number; readonly name: string; readonly links: boolean }): boolean =>
+  regularMember(member) || (member.links && isSymbolicLink(member.type))
+
 /** The numbers of one header (its checksum checked), its full name and its type; or why it is not a member taken. */
 const headerRead = ({
   header,
-  offset
+  offset,
+  links
 }: {
   readonly header: Uint8Array
   readonly offset: number
+  readonly links: boolean
 }): Result.Result<
   {
     readonly numbers: {
@@ -208,7 +259,7 @@ const headerRead = ({
   const textual = A.every([names.name, names.linkname, names.uname, names.gname, names.prefix], asciiAt(header))
   const full = Str.isEmpty(prefix) ? name : `${prefix}/${name}`
   if (!textual) return Result.fail(`${full}: a name in its header is not ASCII`)
-  if (!regularMember({ type, name }))
+  if (!acceptedMember({ type, name, links }))
     return Result.fail(`${full}: a member of type ${`'${String.fromCharCode(type)}'`}, not a regular file`)
   return Result.succeed({ numbers: read, full, type })
 }

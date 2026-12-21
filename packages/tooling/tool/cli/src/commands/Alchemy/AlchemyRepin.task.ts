@@ -74,7 +74,7 @@ import {
   workspaceWritten
 } from "./AlchemyPin.rules.ts"
 import { AlchemyRegistry } from "./AlchemyRegistry.service.ts"
-import { gzipFramed, tarArchive, tarMembers } from "./AlchemyTar.rules.ts"
+import { gzipFramed, tarArchive, tarFilesLeavingLinks } from "./AlchemyTar.rules.ts"
 import { Deflate } from "./Deflate.service.ts"
 import type { RefusingProxy } from "./RefusingProxy.service.ts"
 
@@ -128,10 +128,15 @@ const fetchOne = Effect.fn("AlchemyRepin.fetchOne")(function* ({
   if (!O.contains(addressSha256(address), sha256))
     return yield* stop(`${address}: the bytes are not the ones its address names`)
   const tar = yield* deflate.gunzip({ bytes: data, what: address })
-  const members = yield* Result.match(tarMembers(tar), {
+  const { members, links } = yield* Result.match(tarFilesLeavingLinks(tar), {
     onFailure: (why) => Effect.fail(stop(`${name}: ${why}`)),
     onSuccess: Effect.succeed
   })
+  yield* Effect.forEach(
+    links,
+    (link) => Console.error(`  ${name}: left out the symbolic link ${link}, as npm pack does`),
+    { concurrency: 1, discard: true }
+  )
   const member = manifestMember(members)
   if (O.isNone(member) || O.isNone(member.value.content))
     return yield* stop(`${name}: its archive holds no package/package.json`)

@@ -783,7 +783,9 @@ jobs:
           REHEARSE_RELEVANCE: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_relevance && 'true' || '' }}
           RELEVANCE_SINCE: ${{ github.event_name == 'workflow_dispatch' && inputs.relevance_since || '' }}
           RELEVANCE_UNTIL: ${{ github.event_name == 'workflow_dispatch' && inputs.relevance_until || '' }}
-        run: bun run beep ci relevance-weekly --budget 800
+        # A job timeout cancels the cache save even with continue-on-error. Stop the
+        # advisory command first so the next night can resume from completed reads.
+        run: timeout --kill-after=30s 24m bun run beep ci relevance-weekly --budget 800
       - name: Save the relevance cache
         if: ${{ !cancelled() }}
         continue-on-error: true

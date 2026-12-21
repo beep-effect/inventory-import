@@ -41,7 +41,8 @@ code does what it did before.
 - **Answered decisions bind**, as written in the exploration's `DECISIONS.md`. Two parts, 9d and 11b, and decision
   2's allowance for a helper a rule calls, were placed by the agent and are his to overturn.
 - **The lock does not change.** `packages/catalog/model/test/Catalog.lock.json` is byte for byte the same after
-  every step except for the [eight rules in #66](PLAN.md#replaying-the-model-move-on-december-21).
+  every step except for the [four Import rule sources at #62 and #61](PLAN.md#replaying-the-november-checks)
+  and the [eight rule sources at #65](PLAN.md#replaying-the-model-move-on-december-21) that match #66.
   A run that needs `UPDATE_VERIFY_LOCK=1` is a failed step, and is put back.
 - **No event or command moves before `block-files` holds decision 2's three checks**: the stem is the tag, a kind's
   export names, no named import of `Event` or `Command`.
@@ -65,6 +66,7 @@ code does what it did before.
       and a module with more than five files of one kind outside a folder of that kind, each with a test.
 - [x] Every event, command, state, transition and union of `packages/catalog/model` is in a file of its kind, and
       the [replay of #65](PLAN.md#replaying-the-model-move-on-december-21) accounts for the eight changed rules in #66.
+      The [earlier rewrites at #62 and #61](PLAN.md#replaying-the-november-checks) match the four Import sources in #66.
       On current main, `bun run --cwd packages/catalog/domain verify` passes and
       `git diff --exit-code HEAD -- packages/catalog/domain/test/Catalog.lock.json` finds no change.
 - [ ] The model's mutants that name a moved line are written again and each is still caught
@@ -74,8 +76,18 @@ code does what it did before.
       [Host files and registry lookups](PLAN.md#host-files-and-registry-lookups).
 - [x] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after step 9.
 - [ ] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
+      For the November replays only, apply the [inherited numeric literal correction](PLAN.md#replaying-the-november-checks).
+      All three checks must also pass on current main.
 
 ## Decisions
+
+- 2026-12-21: Benjamin accepted only the four changed `Import` sources in each of #62 and #61
+  in addition to the earlier #65 exception. Keep the failed byte comparisons and require current
+  Verify to leave the lock unchanged. All other failures stay open.
+
+- 2026-12-21: Benjamin allowed only the inherited `no-loss-of-precision` failure in the November
+  replays. Keep the original failure, replay with the exact December 5 correction and leave any
+  other failure open. This does not change the lock or mutation requirements.
 
 - 2026-11-27: he chose "Graduate to an uptake goal" with every decision of the exploration answered.
 - 2026-11-27: "module-kinds first": steps 8 and 9 move `packages/catalog/model` before `alchemy-domain-uptake`
