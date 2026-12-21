@@ -2874,7 +2874,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The law's own test: a fixture file named `Thing.view.ts` that declares a policy is refused with the line to write, and the tree as renamed passes; `bun run check` runs it.
 - **For the person**: Nothing on screen changes. What must not be lost: the proofs still read `CurrentActor` (the path counts the proof tests print stay as they were), and no payload schema changes shape when its file is renamed.
 
-### tests-07: The proofs, the search and the mutants are run again when a view, a policy, a saga, a projection, a query, a stream, an Api or a middleware of the model changes _(not verified)_
+### tests-07: The proofs, the search and the mutants are run again when a view, a policy, a saga, a projection, a query, a stream, an Api or a middleware of the model changes
+
+- **[Verified December 21](history/2026-12-21-model-inputs.md)**. Turbo included the required file kinds in all four domains after the Access input fix. Changing one Access file at a time invalidated the expected task hashes.
 
 - **Block**: Project layout, Verify, Lock file, View, Policy, Saga
 - **Where**: `packages/catalog/model/turbo.json:22-39`, `packages/catalog/model/turbo.json:47-65`, `packages/catalog/model/turbo.json:72-93`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/layout.md:14-37`
