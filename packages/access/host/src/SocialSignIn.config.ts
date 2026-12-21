@@ -1,8 +1,8 @@
 /**
- * Google and Microsoft sign-in use {@link socialAuthOptions}. {@link googleOneTap} enables Google One Tap.
+ * Google, Microsoft and Discord sign-in use {@link socialAuthOptions}. {@link googleOneTap} enables Google One Tap.
  * {@link configuredProviders} includes a provider only when its client ID and secret are both set.
- * A provider never creates an account: it opens an existing verified account when the provider also says the address
- * is verified. Membership is unchanged.
+ * Google and Microsoft open existing verified accounts. Discord requires a verified address and
+ * an explicit link for an existing account. The sign-up policy applies to new Discord users.
  *
  * @packageDocumentation
  */
@@ -34,6 +34,7 @@ export interface ProviderClient {
  */
 export interface SocialProviders {
   readonly google: O.Option<ProviderClient>
+  readonly discord: O.Option<ProviderClient>
   readonly microsoft: O.Option<ProviderClient>
 }
 
@@ -46,10 +47,13 @@ export interface SocialProviders {
 export const configuredProviders = (input: {
   readonly googleClientId: O.Option<string>
   readonly googleClientSecret: O.Option<Redacted.Redacted<string>>
+  readonly discordClientId: O.Option<string>
+  readonly discordClientSecret: O.Option<Redacted.Redacted<string>>
   readonly microsoftClientId: O.Option<string>
   readonly microsoftClientSecret: O.Option<Redacted.Redacted<string>>
 }): SocialProviders => ({
   google: O.all({ clientId: input.googleClientId, clientSecret: input.googleClientSecret }),
+  discord: O.all({ clientId: input.discordClientId, clientSecret: input.discordClientSecret }),
   microsoft: O.all({ clientId: input.microsoftClientId, clientSecret: input.microsoftClientSecret })
 })
 
@@ -57,6 +61,11 @@ const googleProvider = (client: ProviderClient) => ({
   clientId: client.clientId,
   clientSecret: Redacted.value(client.clientSecret),
   disableSignUp: true
+})
+
+const discordProvider = (client: ProviderClient) => ({
+  clientId: client.clientId,
+  clientSecret: Redacted.value(client.clientSecret)
 })
 
 const microsoftProvider = (client: ProviderClient) => ({
@@ -68,10 +77,9 @@ const microsoftProvider = (client: ProviderClient) => ({
 
 /**
  * Better Auth's social providers and its verified-email linking rule, or nothing when
- * {@link configuredProviders} leaves both providers off.
- * Linking stays on Better Auth's own rule: the provider must say the address is verified, and the Inventory account's
- * address must already be verified (Better Auth's default, which its next minor makes unconditional). Providers are
- * not marked trusted, which would skip that check.
+ * {@link configuredProviders} leaves all providers off.
+ * Google and Microsoft use Better Auth's verified-address rule. The user validation hook in
+ * `AuthOptions.config.ts` also requires an explicit link for Discord.
  *
  * @category constructors
  */
@@ -80,10 +88,12 @@ export const socialAuthOptions = (
 ): Pick<BetterAuthOptions, "socialProviders" | "account"> | Record<string, never> => {
   const google = O.flatMap(configured, (providers) => providers.google)
   const microsoft = O.flatMap(configured, (providers) => providers.microsoft)
-  if (O.isNone(google) && O.isNone(microsoft)) return {}
+  const discord = O.flatMap(configured, (providers) => providers.discord)
+  if (O.isNone(google) && O.isNone(microsoft) && O.isNone(discord)) return {}
   return {
     socialProviders: R.getSomes({
       google: O.map(google, googleProvider),
+      discord: O.map(discord, discordProvider),
       microsoft: O.map(microsoft, microsoftProvider)
     }),
     account: { accountLinking: { enabled: true } }

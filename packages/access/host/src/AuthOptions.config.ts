@@ -30,7 +30,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import type { GenericEndpointContext } from "@better-auth/core"
 import { i18n } from "@better-auth/i18n"
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
-import { APIError, createAuthMiddleware } from "better-auth/api"
+import { APIError, createAuthMiddleware, getOAuthState } from "better-auth/api"
 import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
 import type { Statements } from "better-auth/plugins/access"
@@ -554,6 +554,11 @@ const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" 
  */
 export const authRules = (input: AuthRulesInput) => {
   const settings = input
+  const admits = (email: unknown) =>
+    O.match(settings.mayCreateAccount, {
+      onNone: () => true,
+      onSome: (mayCreate) => O.exists(SignUpEmail.decodeUnknownOption(email), mayCreate)
+    })
   const canCreateOrganization = settings.canCreateOrganization !== false
   const closedCreationPaths = canCreateOrganization ? [] : ["/organization/create"]
   const address = settings.baseURL
@@ -586,6 +591,25 @@ export const authRules = (input: AuthRulesInput) => {
     // OAuth state may already be gone, along with its per-attempt error URL.
     onAPIError: { throw: true, errorURL: "/sign-in" },
     user: {
+      // Better Auth's disableImplicitLinking affects every provider. Google and Microsoft keep
+      // their verified-address rule. Only a signed-in link flow can add Discord to an existing user.
+      validateUserInfo: flow(
+        ({ user, source }: Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]) => {
+          if (source.oauth?.providerId !== "discord") return Effect.void
+          if (user.emailVerified !== true) return Effect.succeed({ error: "discord_email_unverified" })
+          if (source.action === "create-user" && !admits(user.email))
+            return Effect.succeed({ error: "signup_disabled" })
+          if (source.action !== "link-account") return Effect.void
+          return Effect.promise(() => getOAuthState()).pipe(
+            Effect.map((state) =>
+              O.exists(O.fromNullishOr(state?.link), (link) => link.userId === user.id)
+                ? undefined
+                : { error: "discord_link_required" }
+            )
+          )
+        },
+        hook
+      ),
       additionalFields: {
         language: {
           type: [...Shipped.literals],
@@ -693,15 +717,8 @@ export const authRules = (input: AuthRulesInput) => {
         create: {
           // Sign-up is closed to everyone the owner has not named (decision "infra I8"). Refused here, where every
           // way of making an account passes, so no route can make one the setting does not allow.
-          before: (user) => {
-            const email: unknown = user.email
-            // No rule: anyone, as the schema script needs. An email that is no text is refused.
-            const allowed = O.match(settings.mayCreateAccount, {
-              onNone: () => true,
-              onSome: (mayCreate) => O.exists(SignUpEmail.decodeUnknownOption(email), mayCreate)
-            })
-            return hook(allowed ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage })))
-          }
+          before: (user) =>
+            hook(admits(user.email) ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage })))
         }
       },
       session: {

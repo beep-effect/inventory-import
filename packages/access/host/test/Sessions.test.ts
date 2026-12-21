@@ -113,3 +113,27 @@ for (const stage of [
     )
   })
 }
+
+const discordId = { DISCORD_CLIENT_ID: "fixture-client" }
+const discordSecret = { DISCORD_CLIENT_SECRET: "fixture-secret" }
+for (const stage of [
+  { label: "both settings", settings: { ...discordId, ...discordSecret }, offered: true },
+  { label: "only the ID", settings: discordId, offered: false },
+  { label: "only the secret", settings: discordSecret, offered: false },
+  { label: "a blank ID", settings: { ...discordSecret, DISCORD_CLIENT_ID: "  " }, offered: false },
+  { label: "a blank secret", settings: { ...discordId, DISCORD_CLIENT_SECRET: "  " }, offered: false },
+  { label: "neither setting", settings: {}, offered: false }
+]) {
+  layer(app({ production: true }, stage.settings))(`Discord with ${stage.label}`, (it) => {
+    it.effect(
+      "offers sign-in only with a complete pair and keeps both settings private",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
+        const state = yield* answer
+        expect(state.status).toBe("SignedOut")
+        expect(state.features.discord).toBe(stage.offered)
+        expect(state.features).not.toHaveProperty("discordClientId")
+        expect(state.features).not.toHaveProperty("discordClientSecret")
+      })
+    )
+  })
+}
