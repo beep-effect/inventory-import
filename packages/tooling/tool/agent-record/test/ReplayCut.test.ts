@@ -286,6 +286,8 @@ layer(services)("the replay cut", (it) => {
         )
       )
       expect(short).toContain("At most 7 distinct sessions over 13 days")
+      expect(short).toContain("Read 7 sessions. Linked merges: 7 with one session, 0 with multiple sessions.")
+      expect(short).toContain("Skipped rework for 7 linked merges. Outcomes unjudged: 7.")
       const summary = yield* replayCandidates(input).pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, scriptedSpawner(answer))
       )

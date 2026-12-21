@@ -454,6 +454,13 @@ export const weeklyReplayCandidates = Effect.fn("agents.weeklyReplayCandidates")
   const count = R.size(A.groupBy(possible, ({ row }) => sessionKey(row)))
   const days = loopSpanDays(A.map(possible, ({ row }) => row.startedAt))
   if (covered && (count < loopBar.cases || days < loopBar.spanDays))
-    return `At most ${count} distinct sessions over ${days} days before rework. Need ${loopBar.cases} over ${loopBar.spanDays} days. Skipped rework for ${merges.length} linked merges. This run opens none.`
+    return A.join(
+      [
+        `Read ${evidence.sessions.length} sessions. Linked merges: ${possible.length} with one session, ${merges.length - possible.length} with multiple sessions.`,
+        `At most ${count} distinct sessions over ${days} days before rework. Need ${loopBar.cases} over ${loopBar.spanDays} days.`,
+        `Skipped rework for ${merges.length} linked merges. Outcomes unjudged: ${merges.length}. This run opens none.`
+      ],
+      " "
+    )
   return yield* cutLinked({ ...input, evidence, merges, deadline })
 })

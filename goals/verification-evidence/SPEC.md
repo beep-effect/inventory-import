@@ -62,16 +62,16 @@ package tests. The [workflow goal](../workflow-table/SPEC.md) had met its stated
 
 ## Acceptance
 
-- [ ] **Domain checks.** A planned `bun run beep check verification` inventories enrolled domains and
+- [x] **Domain checks.** A planned `bun run beep check verification` inventories enrolled domains and
       refuses a missing obligation, a missing test and an undetected planted error. Demonstrate all three
       failures and a clean run for the two pilots. A fresh fixture generated with `bun run beep create-package`
       can adopt the standard without editing the checker. Publish the instructions and CI selection test.
-- [ ] **Service agreement.** `bun run --cwd packages/foundation/modeling/workflow test` runs the same
+- [x] **Service agreement.** `bun run --cwd packages/foundation/modeling/workflow test` runs the same
       submission sequence on memory and engine. Demonstrate failures for an unreachable state, a replayed
       refusal, a damaged history and a repeated action. Run the shared comparison on a second service
       with two real implementations. Record the commands, expected differences and the first divergent
       operation for a planted mismatch in each pair.
-- [ ] **Evidence.** A planned `bun run beep goals evidence <slug>` resolves each enrolled criterion to
+- [x] **Evidence.** A planned `bun run beep goals evidence <slug>` resolves each enrolled criterion to
       its result and commit. CLI fixture tests show that `bun run beep goals done <slug>` refuses missing,
       failed, unrelated or stale evidence even with every box checked. A relevant code or test edit
       invalidates a prior pass. An unrelated edit retains it only with proven unchanged inputs. Rerunning
