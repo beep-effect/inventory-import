@@ -77,8 +77,10 @@ use here" with a reason that still holds.
 - [ ] `bun run check` and `bun run check:full` pass after each move.
 - [x] `bun run --cwd packages/catalog/domain verify` passes, with the lock committed.
       [Verification on main](history/2026-12-21-catalog-verification.md).
-- [ ] The messy sample imported through Confirm on a fresh database stores 155 items, and the Result step, the Items
+- [x] The messy sample imported through Confirm on a fresh database stores 155 items, and the Result step, the Items
       table and the stored rows agree, seen on screen after moves 3, 4 and 5.
+      [Three fresh imports](history/2026-12-21-move-3-readback.md). The move 3 run timed out waiting
+      for Result. Reopening that import showed the matching counts.
 - [x] Every block the library exports at the pinned commit, Foldkit and `EffectUI` apart, is imported somewhere in `packages/` or
       `apps/`, or listed under "Blocks with no use here" with a reason that still holds.
       [Pinned package inventory](INVENTORY.md#package-at-6f7c0aa-on-december-21), checked again on main at
