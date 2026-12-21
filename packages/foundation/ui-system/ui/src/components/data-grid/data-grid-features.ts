@@ -2307,7 +2307,10 @@ const getPasteTarget: {
     let minColumn = Infinity
     let maxColumn = -Infinity
     for (const { rowId, columnId } of selectedCells) {
-      const rowIndex = rowIndexById.pipe(MutableHashMap.get(rowId), O.match({ onNone: () => -1, onSome: identity }))
+      const rowIndex = rowIndexById.pipe(
+        MutableHashMap.get(rowId),
+        O.getOrElse(() => -1)
+      )
       const columnIndex = O.getOrElse(
         A.findFirstIndex(dataColumnIds, (id) => id === columnId),
         () => -1
@@ -2488,13 +2491,9 @@ const dataGridSearchFeature: TableFeature = {
     assignPrototypeAPIs("dataGridSearchFeature", prototype, table, {
       cell_getIsSearchMatch: {
         fn: (cell: DataGridCellInstance) =>
-          cell.table.getSearchMatchesByRowId().pipe(
-            MutableHashMap.get(cell.row.id),
-            O.match({
-              onNone: () => false,
-              onSome: HashSet.has(cell.column.id)
-            })
-          )
+          cell.table
+            .getSearchMatchesByRowId()
+            .pipe(MutableHashMap.get(cell.row.id), O.exists(HashSet.has(cell.column.id)))
       },
       cell_getIsActiveSearchMatch: {
         fn: (cell: DataGridCellInstance) => {
@@ -2616,24 +2615,21 @@ const getSearchMatches: {
 
     const columnSet = cache.columnSets.pipe(
       MutableHashMap.get(setKey),
-      O.match({
-        onNone: () => {
-          const columnIds = useBitmask
-            ? A.filter(dataColumnIds, (_, index) => (mask & (1 << index)) !== 0)
-            : pipe(
-                maskKey,
-                Str.slice(0, -1),
-                Str.split(","),
-                A.flatMap((index) => {
-                  const columnId = dataColumnIds[Number(index)]
-                  return columnId === undefined ? [] : [columnId]
-                })
-              )
-          const made: SearchColumnSet = { columnIds, set: HashSet.fromIterable(columnIds) }
-          MutableHashMap.set(cache.columnSets, setKey, made)
-          return made
-        },
-        onSome: identity
+      O.getOrElse(() => {
+        const columnIds = useBitmask
+          ? A.filter(dataColumnIds, (_, index) => (mask & (1 << index)) !== 0)
+          : pipe(
+              maskKey,
+              Str.slice(0, -1),
+              Str.split(","),
+              A.flatMap((index) => {
+                const columnId = dataColumnIds[Number(index)]
+                return columnId === undefined ? [] : [columnId]
+              })
+            )
+        const made: SearchColumnSet = { columnIds, set: HashSet.fromIterable(columnIds) }
+        MutableHashMap.set(cache.columnSets, setKey, made)
+        return made
       })
     )
     MutableHashMap.set(matchesByRowId, row.id, columnSet.set)
@@ -2766,14 +2762,9 @@ const dataGridPresenceFeature: TableFeature = {
     assignPrototypeAPIs("dataGridPresenceFeature", prototype, table, {
       cell_getPresence: {
         fn: (cell: DataGridCellInstance) =>
-          cell.table.getCellPresenceByRowId().pipe(
-            MutableHashMap.get(cell.row.id),
-            O.flatMap(HashMap.get(cell.column.id)),
-            O.match({
-              onNone: () => null,
-              onSome: identity
-            })
-          )
+          cell.table
+            .getCellPresenceByRowId()
+            .pipe(MutableHashMap.get(cell.row.id), O.flatMap(HashMap.get(cell.column.id)), O.getOrNull)
       }
     })
   }

@@ -161,9 +161,9 @@ export function nextProblem(input: {
   readonly back: boolean
 }): O.Option<string> {
   const list = input.list
-  const start = O.match(
+  const start = O.getOrElse(
     A.findFirstIndex(list, (view) => O.contains(input.afterId, view.row.id)),
-    { onNone: () => -1, onSome: (index) => index }
+    () => -1
   )
   return Iterable.findFirst(Iterable.take(Iterable.range(1), list.length), (step) => {
     const index = input.back === true ? start - step : start + step

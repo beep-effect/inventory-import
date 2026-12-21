@@ -65,13 +65,11 @@ const StoredTheme = S.Union([Theme, EarlierTheme])
  */
 export const theme: Atom.Writable<Theme> = Atom.writable(
   () =>
-    sharedStorage
-      .read(storageKey)
-      .pipe(
-        O.match({ onNone: () => null, onSome: identity }),
-        StoredTheme.decodeUnknownResult,
-        Result.getOrThrowWith(identity)
-      ),
+    sharedStorage.read(storageKey).pipe(
+      O.getOrElse(() => null),
+      StoredTheme.decodeUnknownResult,
+      Result.getOrThrowWith(identity)
+    ),
   (ctx, next: Theme) => {
     // Storage can be refused in private windows. The choice then lasts until reload.
     sharedStorage.write(storageKey, next)

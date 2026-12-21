@@ -198,17 +198,14 @@ export const knownCommandsOf = (options: {
 export const isKnownCommand = (options: { readonly command: string; readonly known: KnownCommands }): boolean => {
   const words = A.filter(Str.split(" ")(Str.trim(options.command)), Str.isNonEmpty)
   if (!O.contains(A.get(words, 0), "bun") || !O.contains(A.get(words, 1), "run")) return false
-  return O.match(A.get(words, 2), {
-    onNone: () => false,
-    onSome: (script) => {
-      if (!HashSet.has(options.known.scripts, script)) return false
-      if (script !== "beep") return true
-      const path = A.takeWhile(
-        A.filter(A.drop(words, 3), (word) => word !== "--"),
-        (word) => pathWord.test(word)
-      )
-      return A.isReadonlyArrayEmpty(path) || HashSet.has(options.known.beep, A.join(path, " "))
-    }
+  return O.exists(A.get(words, 2), (script) => {
+    if (!HashSet.has(options.known.scripts, script)) return false
+    if (script !== "beep") return true
+    const path = A.takeWhile(
+      A.filter(A.drop(words, 3), (word) => word !== "--"),
+      (word) => pathWord.test(word)
+    )
+    return A.isReadonlyArrayEmpty(path) || HashSet.has(options.known.beep, A.join(path, " "))
   })
 }
 

@@ -217,10 +217,7 @@ export const measureNeeds = (input: {
       ) +
       headerChrome +
       (index === 0 ? 30 : 0)
-    const least = O.match(column.width, {
-      onNone: () => (ColumnSize.is.Fill(column.size) ? fillLeast : 0),
-      onSome: (width) => width
-    })
+    const least = O.getOrElse(column.width, () => (ColumnSize.is.Fill(column.size) ? fillLeast : 0))
     if (ColumnSize.is.Fill(column.size)) return least
     const samples = longest(
       Iterable.map(views, (view) =>

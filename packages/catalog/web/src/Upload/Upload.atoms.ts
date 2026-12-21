@@ -654,7 +654,7 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
           // The server may have given the upload its id while the cancel was on its way.
           const uploadId = registry.get(uploadRunning).pipe(
             O.map((now) => now.uploadId),
-            O.match({ onNone: () => current.uploadId, onSome: (id) => id })
+            O.getOrElse(() => current.uploadId)
           )
           registry.set(uploadRunning, O.none())
           current.stop()

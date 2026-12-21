@@ -175,11 +175,7 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
  * @category converting
  */
 export const staticLateJobs = (workflow: string): ReadonlyArray<string> =>
-  A.dedupe(
-    A.flatMap(refusingChecks(workflow), (one) =>
-      O.match(writtenName(one.job), { onNone: () => [], onSome: (job) => [job] })
-    )
-  )
+  A.dedupe(A.flatMap(refusingChecks(workflow), (one) => O.toArray(writtenName(one.job))))
 
 /**
  * The `law:` names a hook source runs, in the order it names them, each once.
