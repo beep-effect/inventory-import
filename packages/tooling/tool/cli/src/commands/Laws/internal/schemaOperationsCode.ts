@@ -248,10 +248,22 @@ const hasOperationSite = (node: ts.Node): boolean => {
  * factories, form reads without a key and preset constructors. Inspect nested calls even when the
  * enclosing call only takes a callback or data.
  *
- * @category predicates
+ * A script shares its globals with other roots in a TypeScript program. Keep scripts, ambient
+ * modules and explicit global augmentations in their own program when reviewing a patch.
+ *
+ * @category programs
  */
-export const mayReadSchemaOperations = (input: { readonly file: string; readonly source: string }): boolean =>
-  hasOperationSite(ts.createSourceFile(input.file, input.source, ts.ScriptTarget.Latest, true))
+export const schemaAdviceSite = (input: { readonly file: string; readonly source: string }) => {
+  const source = ts.createSourceFile(input.file, input.source, ts.ScriptTarget.Latest, true)
+  const separate =
+    source.isDeclarationFile ||
+    !ts.isExternalModule(source) ||
+    A.some(source.statements, ts.isModuleDeclaration) ||
+    A.isReadonlyArrayNonEmpty(source.referencedFiles) ||
+    A.isReadonlyArrayNonEmpty(source.typeReferenceDirectives) ||
+    A.isReadonlyArrayNonEmpty(source.libReferenceDirectives)
+  return { needed: hasOperationSite(source), separate }
+}
 
 const declaredName = (owner: ts.Declaration | undefined): ts.Identifier | undefined =>
   P.isNotUndefined(owner) &&
@@ -917,7 +929,20 @@ const reader = ({
  *
  * @category programs
  */
-export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOperationIssue> => {
+export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOperationIssue> =>
+  A.flatMap(prepareSchemaOperations(input), (candidate) => candidate.read())
+
+/**
+ * Resolve the shared declarations once. Keep the visits separate so a hook can time each edited file.
+ *
+ * @category programs
+ */
+export const prepareSchemaOperations = (
+  input: ScanInput
+): ReadonlyArray<{
+  readonly file: string
+  readonly read: () => ReadonlyArray<SchemaOperationIssue>
+}> => {
   const { root, files, excluded } = input
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,
@@ -969,14 +994,17 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
     return readsSchemaOperations(relative) && !isVendoredUi(relative) && !HashSet.has(excluded, relative)
   }
   const assignments = reader({ checker, owned })
-  return A.flatMap(candidates, (file) => {
-    const source = program.getSourceFile(`${root}/${file}`)
-    return P.isNotUndefined(source)
-      ? A.map(assignments(source, file), ({ node, message }) => ({
-          file,
-          line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-          message
-        }))
-      : []
-  })
+  return A.map(candidates, (file) => ({
+    file,
+    read: () => {
+      const source = program.getSourceFile(`${root}/${file}`)
+      return P.isNotUndefined(source)
+        ? A.map(assignments(source, file), ({ node, message }) => ({
+            file,
+            line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+            message
+          }))
+        : []
+    }
+  }))
 }

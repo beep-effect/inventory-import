@@ -34,6 +34,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -515,6 +516,8 @@ const checkReadOnly = Effect.fn("EditOnce.checkReadOnly")(function* (
 })
 
 interface EditInput {
+  readonly collect: (file: string) => void
+  readonly batch: boolean
   readonly main: EditLedger
   readonly payload: string
   readonly here: string
@@ -579,7 +582,7 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (
     return { ...emptyCall, child, answer, ending: endingOf(edited.file), outcome: judgedAs(answer) }
   }
   if (readOnly) return yield* checkReadOnly(edited.file)
-  return yield* checkSource({ ...input, edited })
+  return yield* checkSource({ ...input, edited: local && input.batch ? { ...edited, collect: input.collect } : edited })
 })
 
 /**
@@ -815,10 +818,91 @@ const sourceOf = Effect.fn("EditOnce.sourceOf")(function* (input: {
   return { hookRevision, observationHash, sessionHash: O.some(hash) }
 })
 
-interface TimedCall {
-  readonly answer: O.Option<LawHookAnswer>
-  readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void, never, Stdio.Stdio>
+interface FileAdvice {
+  readonly hints: ReadonlyArray<string>
+  readonly ms: number
 }
+
+interface Ownership {
+  readonly byFile: R.ReadonlyRecord<string, FileAdvice>
+  readonly ms: number
+  readonly peak: O.Option<PeakBytes>
+}
+
+interface DeliveryCost {
+  readonly delivered: O.Option<DateTime.Utc>
+  readonly ownership: Ownership
+}
+
+interface TimedCall {
+  readonly candidate: O.Option<string>
+  readonly elapsed: number
+  readonly answer: O.Option<LawHookAnswer>
+  readonly record: (cost: DeliveryCost) => Effect.Effect<void, never, Stdio.Stdio>
+}
+
+// Charge every candidate the whole program setup plus its own visit. The final process
+// peak and the delivery timestamp still include the entire patch.
+const ownershipOf = Effect.fn("EditOnce.ownershipOf")(function* (
+  calls: ReadonlyArray<TimedCall>
+): Effect.fn.Return<Ownership, never, Platform> {
+  const files = A.dedupe(
+    A.filterMap(
+      calls,
+      Filter.fromPredicateOption((call: TimedCall) => call.candidate)
+    )
+  )
+  if (A.isReadonlyArrayEmpty(files)) return { byFile: {}, ms: 0, peak: O.none() }
+  const started = yield* Clock.currentTimeMillis
+  const found = yield* fromHere((root) =>
+    Effect.flatMap(
+      Effect.promise(() => import("../Laws/SchemaOperations.check.ts")),
+      ({ ownershipByFile }) => ownershipByFile({ root, files })
+    ).pipe(Effect.timeoutOption(EDIT_HOOK_DEADLINE))
+  )
+  const ms = yield* msSince(started)
+  const candidates = O.getOrElse(found, A.empty)
+  const visits = yield* Effect.forEach(
+    candidates,
+    Effect.fnUntraced(function* (candidate): Effect.fn.Return<readonly [string, FileAdvice]> {
+      const before = yield* Clock.currentTimeMillis
+      const hints = yield* Effect.sync(candidate.read).pipe(Effect.catchCause(() => Effect.succeed(A.empty<string>())))
+      const elapsed = yield* msSince(before)
+      return [candidate.file, { hints, ms: elapsed }] as const
+    }),
+    { concurrency: 1 }
+  )
+  const peak = yield* memoryOf((memory) => memory.peakKib)
+  return { byFile: R.fromEntries(visits), ms, peak }
+})
+
+/**
+ * Each file keeps its own deadline, including the full shared setup. Late advice cannot
+ * change a refusal that the file's laws already returned.
+ *
+ * @category predicates
+ */
+export const adviceInTime = (cost: {
+  readonly elapsed: number
+  readonly setup: number
+  readonly visit: number
+}): boolean => Duration.isLessThan(Duration.millis(cost.elapsed + cost.setup + cost.visit), EDIT_HOOK_DEADLINE)
+
+const withOwnership =
+  (ownership: Ownership) =>
+  (call: TimedCall): O.Option<LawHookAnswer> => {
+    const advice = O.flatMap(call.candidate, (file) => R.get(ownership.byFile, file))
+    if (O.isNone(advice) || A.isReadonlyArrayEmpty(advice.value.hints)) return call.answer
+    if (!adviceInTime({ elapsed: call.elapsed, setup: ownership.ms, visit: advice.value.ms })) return call.answer
+    const hint = A.join(advice.value.hints, "\n")
+    return call.answer.pipe(
+      O.match({
+        onNone: (): LawHookAnswer => ({ refusal: O.none(), refused: [], hint }),
+        onSome: (answer) => ({ ...answer, hint: Str.isEmpty(answer.hint) ? hint : A.join([answer.hint, hint], "\n") })
+      }),
+      O.some
+    )
+  }
 
 // hereRepo starts in the hook source directory. Read once per batch and let a missing file leave the digest unknown.
 const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.Return<string, RepoError, Repo> {
@@ -847,6 +931,7 @@ const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.
 
 /** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
+  readonly batch: boolean
   readonly main: EditLedger
   readonly recipient: Recipient
   readonly source: Effect.Effect<HookSource, never, Repo>
@@ -861,7 +946,11 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   const started = yield* Clock.currentTimeMillis
   const source = yield* input.source
   const hookDigest = yield* input.digest
-  const call = yield* editHookCall({ ...input, started }).pipe(
+  const candidates: Array<string> = []
+  const collect = (file: string): void => {
+    candidates.push(file)
+  }
+  const call = yield* editHookCall({ ...input, started, collect }).pipe(
     Effect.catchCause((cause) =>
       Effect.logDebug("The edit hook failed; a hook never stops an edit", cause).pipe(
         Effect.as<EditCall>({ ...emptyCall, outcome: "Erred" })
@@ -872,9 +961,16 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   const { harness, relay } = input.recipient
   const records = yield* relay ? Effect.succeedNone : Effect.asSome(recordsHere)
   const peak = yield* memoryOf((memory) => memory.peakKib)
-  const record = Effect.fnUntraced(function* (
-    delivered: O.Option<DateTime.Utc>
-  ): Effect.fn.Return<void, never, Stdio.Stdio> {
+  const candidate = O.filter(
+    A.head(candidates),
+    () => EditOutcome.is.Passed(call.outcome) || EditOutcome.is.Refused(call.outcome)
+  )
+  const record = Effect.fnUntraced(function* ({
+    delivered,
+    ownership
+  }: DeliveryCost): Effect.fn.Return<void, never, Stdio.Stdio> {
+    const visit = O.flatMap(candidate, (file) => R.get(ownership.byFile, file))
+    const visitMs = O.match(visit, { onNone: () => 0, onSome: (advice) => advice.ms })
     const line = yield* Effect.try({
       try: () =>
         recordOf({
@@ -883,10 +979,10 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
           source,
           shared: input.recipient.shared,
           hookDigest,
-          total,
+          total: O.isSome(candidate) ? total + ownership.ms + visitMs : total,
           harness,
           startRss: input.startRss,
-          peak,
+          peak: O.isSome(candidate) ? higherPeak(peak, ownership.peak) : peak,
           written: input.written,
           delivered
         }),
@@ -897,7 +993,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
     const encoded = yield* EditRecord.FromJson.encodeEffect(line.value).pipe(Effect.option)
     yield* sayOnStandardOutput({ line: O.map(encoded, (value) => relayPrefix + value), what: "The edit record" })
   })
-  return O.some({ answer: call.answer, record })
+  return O.some({ answer: call.answer, record, candidate, elapsed: total })
 })
 
 interface Delivery {
@@ -963,22 +1059,39 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
     )
   )
   const main = editLedger()
+  const payloads = payloadsOf(input.payload)
   const measured = yield* Effect.forEach(
-    payloadsOf(input.payload),
+    payloads,
     (one) =>
       fromHere((here) =>
-        recordedCall({ payload: one, here, fixes: hereFixes, written, startRss, recipient, source, digest, main })
+        recordedCall({
+          batch: payloads.length > 1,
+          payload: one,
+          here,
+          fixes: hereFixes,
+          written,
+          startRss,
+          recipient,
+          source,
+          digest,
+          main
+        })
       ),
     { concurrency: 1 }
   )
   const calls = A.getSomes(measured)
-  const answers = A.map(calls, (call) => call.answer)
+  const ownership = yield* ownershipOf(calls)
+  const answers = A.map(calls, withOwnership(ownership))
   const { refused, complete } = yield* deliver({ answers, recipient })
   const delivered = yield* DateTime.now
-  yield* Effect.forEach(calls, (call, index) => call.record(index < complete ? O.some(delivered) : O.none()), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* Effect.forEach(
+    calls,
+    (call, index) => call.record({ delivered: index < complete ? O.some(delivered) : O.none(), ownership }),
+    {
+      concurrency: 1,
+      discard: true
+    }
+  )
   if (refused) return yield* HookRefused.make({})
 })
 

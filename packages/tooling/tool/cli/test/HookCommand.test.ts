@@ -14,6 +14,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -880,6 +881,41 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const diagnostics = A.getSomes(A.map(lines, (entry) => entry.diagnostic))
       const first = Str.includes("and may hold ")(said) ? "defaults" : "shapes"
       expect(A.map(diagnostics, (entry) => entry.first)).toEqual([O.some(first)])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "returns each local file's ownership advice once in patch order beside a refusal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
+      Services | Scope.Scope
+    > {
+      vi.stubEnv("BEEP_EDIT_HARNESS", "cursor")
+      const path = yield* Path.Path
+      const source = `${header}export function read(form: HTMLFormElement) { return new FormData(form).get("name") }\n`
+      const folder = yield* plantedIn(".data")({
+        "second.ts": source,
+        "bad.ts": `${header}${spacedFallbacks}`,
+        "first.ts": source,
+        "clean.ts": `${header}export const count = 1\n`
+      })
+      const files = A.map(
+        ["second.ts", "bad.ts", "first.ts", "clean.ts"],
+        (name) => `*** Update File: ${path.join(folder, name)}`
+      )
+      const record = yield* recordFile()
+      const stdin = json({ tool_input: { patch: A.join(files, "\n") } })
+      const ran = yield* hooked({ hook: "edit", stdin }).pipe(recordedAt(record))
+      assertSuccess(ran.ended, undefined)
+      const context = CursorEditReply.FromJson.decodeOption(ran.out)
+      const reply = yield* Effect.fromOption(context)
+      expect(reply.additional_context).toMatch(
+        /second\.ts:\d+  Decode the submission[\s\S]*dual:check[\s\S]*first\.ts:\d+  Decode the submission/
+      )
+      expect(Str.split("Decode the submission")(reply.additional_context)).toHaveLength(3)
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Refused", "Passed", "Passed"])
     }, Effect.scoped)
   )
 
