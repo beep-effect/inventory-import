@@ -2,9 +2,9 @@
 type: Exploration
 title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
-status: active
-stage: shape
-next: Review the brief and confirm its fit before seeding offline-import-draft.
+status: graduated
+stage: graduated
+next: The local CSV goal is seeded for later. Implementation has not started.
 ---
 
 # Local-first inventory import
@@ -60,9 +60,9 @@ The target is to let an operator prepare a spreadsheet through Review without a 
 | [Bind uploads and resolve uncertain delivery](decisions/2026-12-21-delivery-order.md) | A lost reply cannot silently duplicate or abandon an operator’s action. |
 | [Start with a local CSV and a cold restart](decisions/2026-12-21-first-slice.md) | Four small pull requests bound the proof before adding the feed and sharing. |
 
-## Next question
+## Outcome
 
-Does the [brief](BRIEF.md) match Benjamin’s intent? The eight choices above were [delegated](CAPTURE.md). The [graduation rule](../README.md#graduation) asks for his confirmation of the finished brief. The first goal has not been launched.
+Benjamin [confirmed the brief and the eight delegated choices](decisions/2026-12-21-brief-confirmed.md). The [first goal](../../goals/offline-import-draft/SPEC.md) and [its plan](../../goals/offline-import-draft/PLAN.md) are ready for a later launch. No open question blocks the first proof. The [map](BRIEF.md#map) gives the later gates and deferred work.
 
 List linked goals with `bun run beep docs links explorations/local-first-import`, or search with `rg -l "^from: explorations/local-first-import$" goals/*/SPEC.md`.
 
@@ -85,3 +85,4 @@ List linked goals with `bun run beep docs links explorations/local-first-import`
 - 2026-12-21 — Verified rollback and restart in isolated databases, transfer between two browser tabs and a live Electric refetch. Benjamin reiterated that the application is local-only.
 - 2026-12-21 — Recorded eight delegated choices, five reports and the brief for a CSV rehearsal, followed by comparisons, sharing and workbook recovery.
 - 2026-12-21 — Checked the manual Match and partial coverage examples against the real reader. Review tightened sign-out across organizations, duplicate begin, uncertain Undo and verification of a local copy. Browser upgrade trials passed in both engines.
+- 2026-12-21 — Benjamin confirmed the brief and all eight delegated choices. The packet graduated to the unstarted `offline-import-draft` goal. No implementation or deployment was launched.
