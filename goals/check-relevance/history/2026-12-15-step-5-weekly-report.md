@@ -47,3 +47,5 @@ gh workflow run ci.yml --ref main \
 - **Top offending tasks named (`678` total, top `15` printed in issue):** `@inventory/docs#build` (`55.7` min), `@beep/repo-cli#doc-workspace-inputs` (`46.2` min), `@inventory/app#test:slow` (`40.5` min)
 
 See [PLAN.md](../PLAN.md) and [SPEC.md](../SPEC.md).
+
+The [December 21 cache save](2026-12-21-cache-save.md) shows what the nightly workflow retained after a timeout.
