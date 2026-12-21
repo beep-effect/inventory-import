@@ -97,6 +97,7 @@ const FailingModels = Layer.effect(
       TakeBackImport: (...args: Parameters<typeof client.TakeBackImport>) =>
         fires("TakeBack") ? Effect.fail(unreached) : client.TakeBackImport(...args)
     }))
+    const assistant: ModelsShape["assistant"] = real.assistant
     const usageServer: ModelsShape["usageServer"] = Effect.map(real.usageServer, (client) => ({
       ...client,
       TakeCall: (...args: Parameters<typeof client.TakeCall>) =>
@@ -110,6 +111,7 @@ const FailingModels = Layer.effect(
     const knowledgeMember: ModelsShape["knowledgeMember"] = real.knowledgeMember
     const found: ModelsShape["found"] = real.found
     return Models.of({
+      assistant,
       usageServer,
       catalogServer,
       catalogMember,

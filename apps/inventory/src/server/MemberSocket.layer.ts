@@ -23,6 +23,7 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
     Models,
     Effect.gen(function* () {
       const models = yield* Models
+      const assistant: ModelsShape["assistant"] = models.assistant
       const usageServer: ModelsShape["usageServer"] = models.usageServer
       const catalogServer: ModelsShape["catalogServer"] = models.catalogServer
       const catalogMember: ModelsShape["catalogMember"] = models.catalogMember
@@ -36,6 +37,7 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
       const knowledgeMember: ModelsShape["knowledgeMember"] = models.knowledgeMember
       const found: ModelsShape["found"] = models.found
       return Models.of({
+        assistant,
         usageServer,
         catalogServer,
         catalogMember,

@@ -24,6 +24,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
+import type * as Tool from "effect/ai/Tool"
+import type * as Toolkit from "effect/ai/Toolkit"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 
@@ -126,7 +128,11 @@ export interface OpenRouterShape {
      * // => "Hello"
      * ```
      */
-    <Sc extends AnswerSchema>(self: ModelPrompt, schema: Sc): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
+    <Sc extends AnswerSchema>(
+      self: ModelPrompt,
+      schema: Sc,
+      toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
+    ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
   }
 }
 
@@ -232,10 +238,11 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               Span.outcome()
             )
           const generateObject: OpenRouterShape["generateObject"] = dual(
-            2,
+            (args) => args.length >= 2,
             Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
               self: ModelPrompt,
-              schema: Sc
+              schema: Sc,
+              toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
               return yield* ask({
                 models,
@@ -243,6 +250,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
                 fallbackModels: access.fallbackModels,
                 policy,
                 prompt: self,
+                toolkit,
                 schema,
                 withConfig: withMaxTokens,
                 providerText

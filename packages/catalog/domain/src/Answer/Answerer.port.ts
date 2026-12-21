@@ -15,6 +15,8 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+import type * as Tool from "effect/ai/Tool"
+import type * as Toolkit from "effect/ai/Toolkit"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -162,7 +164,11 @@ export interface AnswererShape {
      * after.value.column + 1 // => 3
      * ```
      */
-    <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
+    <Sc extends AnswerSchema>(
+      self: ModelQuestion,
+      schema: Sc,
+      toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
+    ): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
   }
 }
 

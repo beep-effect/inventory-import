@@ -64,6 +64,8 @@ const recordStoredFounding = (commandId: string): Effect.Effect<void, FoundOrgan
 
 const loseNextFoundingAnswer = MutableRef.make(false)
 const RecordingModels = Layer.sync(Models, () => {
+  const assistant: ModelsShape["assistant"] = () => () =>
+    Effect.die(Invariant.make({ message: "Unexpected assistant call" }))
   const usageServer: ModelsShape["usageServer"] = Effect.die(
     Invariant.make({ message: "The route never reaches the server Api." })
   )
@@ -105,6 +107,7 @@ const RecordingModels = Layer.sync(Models, () => {
     }
   })
   return Models.of({
+    assistant,
     usageServer,
     catalogServer,
     catalogMember,

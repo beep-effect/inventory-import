@@ -18,6 +18,7 @@ import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
 import { identity } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -25,6 +26,8 @@ import * as Str from "effect/String"
 import * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Prompt from "effect/ai/Prompt"
+import type * as Tool from "effect/ai/Tool"
+import type * as Toolkit from "effect/ai/Toolkit"
 
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
@@ -123,6 +126,7 @@ export const attemptCodecs = { timedOut: AttemptTimedOut }
  */
 export const ask = Effect.fnUntraced(
   function* <Sc extends AnswerSchema>(options: {
+    readonly toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>> | undefined
     readonly models: Context.Context<LanguageModel.LanguageModel>
     readonly model: ModelId
     readonly fallbackModels: ReadonlyArray<ModelId>
@@ -152,7 +156,43 @@ export const ask = Effect.fnUntraced(
     })
     const attempt = options
       .withConfig(
-        LanguageModel.generateObject({ prompt: message, schema: options.schema, objectName: prompt.name }),
+        Effect.gen(function* () {
+          const output = { schema: options.schema, objectName: prompt.name }
+          let conversation = message
+          const rounds: Array<LanguageModel.GenerateTextResponse<Record<never, never>>> = []
+          // Two rounds for discovery and follow-up. The last step can only return the structured object.
+          const supplied = O.fromUndefinedOr(options.toolkit)
+          if (O.isSome(supplied)) {
+            for (let round = 0; round < 2; round++) {
+              // DomainAi erases the tool names. All handlers are already bound and return failures as data.
+              const toolkit: Toolkit.WithHandler<Record<never, never>> = {
+                tools: supplied.value.tools,
+                handle: supplied.value.handle
+              }
+              const step = yield* LanguageModel.generateObject({
+                ...output,
+                prompt: conversation,
+                toolkit,
+                allowEmpty: true
+              })
+              if (A.isReadonlyArrayEmpty(step.toolCalls)) {
+                if (O.isSome(step.value))
+                  return { value: step.value.value, content: step.content, rounds: A.append(rounds, step) }
+                return yield* AiError.make({
+                  module: "OpenRouter",
+                  method: "generateObject",
+                  reason: AiError.InvalidOutputError.make({
+                    description: "Expected a structured answer or a tool call"
+                  })
+                })
+              }
+              rounds.push(step)
+              conversation = Prompt.concat(conversation, Prompt.fromResponseParts(step.content))
+            }
+          }
+          const final = yield* LanguageModel.generateObject({ ...output, prompt: conversation })
+          return { value: final.value, content: final.content, rounds: A.append(rounds, final) }
+        }),
         prompt.maxOutputTokens
       )
       .pipe(
@@ -207,13 +247,26 @@ export const ask = Effect.fnUntraced(
       O.flatMap((part) => ModelName.decodeUnknownOption(part.modelId)),
       O.match({ onNone: () => options.model, onSome: identity })
     )
-    const costMicroUsd = A.findFirst(response.content, (part) => part.type === "finish").pipe(
-      O.flatMap((part) => ProviderCostUsd.decodeUnknownOption(part.metadata.openrouter?.usage?.cost))
+    // A missing price on any round leaves the total unknown.
+    const costMicroUsd = O.map(
+      O.all(
+        A.map(response.rounds, (round) =>
+          A.findFirst(round.content, (part) => part.type === "finish").pipe(
+            O.flatMap((part) => ProviderCostUsd.decodeUnknownOption(part.metadata.openrouter?.usage?.cost))
+          )
+        )
+      ),
+      Num.sumAll
     )
-    const { inputTokens, outputTokens } = yield* ReportedTokenTotals.decodeEffect({
-      inputTokens: response.usage.inputTokens.total,
-      outputTokens: response.usage.outputTokens.total
-    }).pipe(
+    const totals = yield* Effect.forEach(
+      response.rounds,
+      (round) =>
+        ReportedTokenTotals.decodeEffect({
+          inputTokens: round.usage.inputTokens.total,
+          outputTokens: round.usage.outputTokens.total
+        }),
+      { concurrency: 1 }
+    ).pipe(
       // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
       // fit the caller's schema does.
       // decision: 2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once
@@ -226,7 +279,11 @@ export const ask = Effect.fnUntraced(
       answered: ModelAnswered.make({
         model,
         fallback: isFallbackOf(model, { model: options.model, fallbackModels: options.fallbackModels }),
-        usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
+        usage: ModelUsage.make({
+          inputTokens: A.reduce(totals, 0, (sum, round) => sum + round.inputTokens),
+          outputTokens: A.reduce(totals, 0, (sum, round) => sum + round.outputTokens),
+          costMicroUsd
+        })
       })
     }
   },

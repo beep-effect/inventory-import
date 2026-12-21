@@ -17,6 +17,8 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
+import type * as Tool from "effect/ai/Tool"
+import type * as Toolkit from "effect/ai/Toolkit"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -48,6 +50,7 @@ class ScriptRanOut extends S.TaggedError<ScriptRanOut, { readonly brand: unique 
  */
 export type ScriptedReply =
   | { readonly text: string; readonly modelId: O.Option<string> }
+  | { readonly parts: ReplyParts }
   | { readonly hang: true }
   | AiError.AiError
 
@@ -225,6 +228,7 @@ export class OpenRouterTest {
             // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
             const reply = O.orElse(A.get(replies, index), () => A.last(replies))
             if (O.isNone(reply)) return yield* Effect.die(ScriptRanOut.make({ message: "The script has no replies" }))
+            if ("parts" in reply.value) return reply.value.parts
             if ("hang" in reply.value) return yield* Effect.never
             if ("text" in reply.value) {
               return [
@@ -243,10 +247,11 @@ export class OpenRouterTest {
           })
           const models = Context.make(LanguageModel.LanguageModel, languageModel)
           const generateObject: OpenRouterShape["generateObject"] = dual(
-            2,
+            (args) => args.length >= 2,
             Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
               self: Parameters<OpenRouterShape["generateObject"]>[0],
-              schema: Sc
+              schema: Sc,
+              toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
               return yield* ask({
                 models,
@@ -254,6 +259,7 @@ export class OpenRouterTest {
                 fallbackModels,
                 policy,
                 prompt: self,
+                toolkit,
                 schema,
                 withConfig: dual(
                   2,

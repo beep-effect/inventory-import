@@ -61,6 +61,10 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { readerFor } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
+import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
+import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -127,6 +131,7 @@ import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
+import { remoteReader } from "@inventory/catalog-host/ViewReader"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -264,6 +269,8 @@ export declare namespace ModelsUnreachable {
  * @category services
  */
 export interface ModelsShape {
+  /** The view call on the host of the catalog, using the site's provider when hosted in memory. */
+  readonly assistant: (answerer: Answerer["Service"]) => ViewReaderShape["read"]
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
   readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
   /** The catalog's server command client and member query client, scoped to a request. */
@@ -426,7 +433,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           if (O.isSome(addressedMember)) forwarded.headers.set(addressedMemberHeader, addressedMember.value)
           return yield* answered(forwarded)
         })
+        const assistant: ModelsShape["assistant"] = () => remoteReader({ http, origin: bound, headers: carriedNow })
         return Models.of({
+          assistant,
           usageServer,
           catalogServer,
           catalogMember,
@@ -536,7 +545,10 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             step: "Models.member"
           })
         })
+        const assistant: ModelsShape["assistant"] = (answerer) =>
+          readerFor({ answerer, toolkit: hosted.assistant }).read
         return Models.of({
+          assistant,
           usageServer,
           catalogServer,
           catalogMember,
@@ -1569,5 +1581,21 @@ export const MemberCommandsOverAccess = Layer.effect(
         )
     }, Effect.scoped)
     return MemberCommands.of({ founded, add, changeRole, remove, people })
+  })
+)
+
+/**
+ * The site checks availability before taking the allowance. Reads run where the member API is hosted.
+ *
+ * @category layers
+ */
+export const HostedViewReader = Layer.effect(
+  ViewReader,
+  Effect.gen(function* () {
+    const models = yield* Models
+    const answerer = yield* Answerer
+    const status: ViewReaderShape["status"] = answerer.status
+    const read: ViewReaderShape["read"] = models.assistant(answerer)
+    return ViewReader.of({ status, read })
   })
 )

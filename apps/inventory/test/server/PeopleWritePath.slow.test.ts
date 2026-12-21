@@ -41,6 +41,7 @@ const AccessRecordFixture = Layer.effect(
   Models,
   Effect.gen(function* () {
     const real = yield* Models
+    const assistant: ModelsShape["assistant"] = real.assistant
     const usageServer: ModelsShape["usageServer"] = real.usageServer
     const catalogServer: ModelsShape["catalogServer"] = real.catalogServer
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
@@ -65,6 +66,7 @@ const AccessRecordFixture = Layer.effect(
       Struct.assign(client, { OrganizationRecord: Struct.assign(client.OrganizationRecord, { get }) })
     )
     return Models.of({
+      assistant,
       usageServer,
       catalogServer,
       catalogMember,

@@ -93,7 +93,6 @@ import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/Sugge
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
-import { ViewReaderOpenRouter } from "@inventory/catalog-host/ViewReader"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -112,6 +111,7 @@ import type { FoundingAccountsShape } from "../../../src/server/FoundingAccounts
 import { FoundingAccounts } from "../../../src/server/FoundingAccounts.service.ts"
 import { KnowledgeOverModel } from "../../../src/server/Knowledge.layer.ts"
 import {
+  HostedViewReader,
   ImportCommandsOverCatalog,
   MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
@@ -374,7 +374,7 @@ const InMemoryStorage = Layer.mergeAll(
   KnowledgeOverModel,
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,
-  ViewReaderOpenRouter,
+  HostedViewReader.pipe(Layer.provide(AnswererOpenRouter)),
   ModelAllowanceViaUsage
 )
 

@@ -13,8 +13,10 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import * as Domain from "@alchemy.run/domain"
+import * as DomainAi from "@alchemy.run/domain/Ai"
 
 import type { AccessModelPorts } from "@inventory/access-domain/Access.model"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
@@ -26,6 +28,10 @@ import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitatio
 import type { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { viewReader } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -44,6 +50,8 @@ import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/Decider
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { AnswererFromSettings } from "@inventory/catalog-host/Suggester"
+import { serveAssistant } from "@inventory/catalog-host/ViewReader"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
@@ -74,6 +82,38 @@ export { serveMemberRequest } from "./Session.layer.ts"
  */
 export { accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
 
+/**
+ * The complete read surface shared by the table assistant and future item tool transports.
+ *
+ * @category constants
+ */
+export const itemReads = ["ItemFacets", "ItemsPage"] as const satisfies ReadonlyArray<
+  DomainAi.Exposable<typeof CatalogMemberApi>
+>
+
+/**
+ * Only the two item queries, using the headers of each request.
+ *
+ * @category constants
+ */
+export const assistantTools = DomainAi.toToolkit(CatalogMemberApi, { expose: itemReads })
+
+// Reuse the member middleware, including expiry and impersonation, before lowering the authenticated actor.
+// No header can select the agent or raise its role.
+const assistantSession = (session: Session["Service"]) =>
+  Session.of((effect, call) =>
+    session(
+      Effect.updateService(effect, CurrentActor, (actor) =>
+        Actor.make({
+          ...actor,
+          role: viewReader.maxRole,
+          agent: O.some(viewReader)
+        })
+      ),
+      call
+    )
+  )
+
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
 
@@ -95,6 +135,11 @@ const knowledgeModel = Layer.merge(KnowledgeSession, KnowledgeHosted)
  * @category services
  */
 export interface HostedModelsShape {
+  /** Read-only tools hosted on this catalog with their own viewer-capped session. */
+  readonly assistant: Effect.Success<typeof assistantTools.toolkit>
+  /** The model Worker's provider, used only after the site has counted the request. */
+  readonly answerer: Answerer["Service"]
+  readonly sessions: SessionLookup["Service"]
   /** The private username registry for this deployment. */
   readonly usernames: Context.Context<Layer.Success<typeof usernameModel> | Domain.ReceiptKey>
   /** The usage model, its session and its internals. */
@@ -184,11 +229,20 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
         Effect.provideContext(Context.merge(shared, allowance))
       )
       const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
+      const toolContext = yield* Layer.build(assistantTools.layer).pipe(
+        Effect.provideContext(Context.add(catalog, Session, assistantSession(Context.get(catalog, Session))))
+      )
+      const assistant: HostedModelsShape["assistant"] = yield* Effect.provideContext(
+        assistantTools.toolkit,
+        toolContext
+      )
+      const model = yield* Layer.build(AnswererFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie))
+      const answerer: HostedModelsShape["answerer"] = Context.get(model, Answerer)
       const usernamesBuilt = yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared))
       const usernames: HostedModelsShape["usernames"] = Context.merge(usernamesBuilt, receipts)
       const accessBuilt = yield* Layer.build(accessModel).pipe(Effect.provideContext(shared))
       const access: HostedModelsShape["access"] = Context.merge(accessBuilt, receipts)
-      const sessions = Context.get(shared, SessionLookup)
+      const sessions: HostedModelsShape["sessions"] = Context.get(shared, SessionLookup)
       const found: DemoFoundingShape["found"] = O.match(O.fromUndefinedOr(host.demoClaims), {
         onNone: () => () => Effect.fail(DemoEntryRefused.make({})),
         onSome: (claims) => {
@@ -199,7 +253,17 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const demoFounding: HostedModelsShape["demoFounding"] = { found }
       const knowledgeBuilt = yield* Layer.build(knowledgeModel).pipe(Effect.provideContext(shared))
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
-      return HostedModels.of({ usage, catalog, usernames, access, demoFounding, knowledge })
+      return HostedModels.of({
+        assistant,
+        answerer,
+        sessions,
+        usage,
+        catalog,
+        usernames,
+        access,
+        demoFounding,
+        knowledge
+      })
     })
   )
 
@@ -213,6 +277,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
+    assistant: serveAssistant({ toolkit: models.assistant, answerer: models.answerer, sessions: models.sessions }),
     usernameServer: yield* Effect.provideContext(UsernameServerApi, models.usernames),
     usage: yield* Effect.provideContext(usageServed, models.usage),
     catalog: {
