@@ -44,3 +44,13 @@ For ops-09 and tests-38, the outside-client check passed a fixture after the ana
 import. Adding the driver to the list caught the missing import. A type-only import still passed, so the rule now
 requires a runtime import in a caller. The ten Clients and Clients.property tests pass with the change, including
 the missing import, type-only import and re-export cases. `bun run beep laws clients` found all six clients.
+
+On December 21 at `dc8fb7e47e`, the ten Clients and Clients.property tests and the eleven Telemetry tests
+passed. The clients law found all six clients. With a real Portless proxy, both telemetry up and down failed
+before Docker changed anything. The proxy answered the health probe with a JSON 404 for an unregistered
+route. The command expected the HTML message.
+
+For ops-08 the route probe now requests HTML. The regression assertion failed before the change and all eleven
+Telemetry tests passed after it. On the same base with the fix, `bun run beep app telemetry status` reported
+the checkout's stack absent, then up after `bun run beep app telemetry up`, then absent after
+`bun run beep app telemetry down`. The other checkout's container stayed healthy.
