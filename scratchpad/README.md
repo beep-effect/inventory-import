@@ -12,3 +12,21 @@ bun run beep scratch test my-idea
 
 How to use it, what is enforced inside it and how an experiment ends: [docs/scratchpad.md](../docs/scratchpad.md).
 What the ended ones taught: [LOG.md](LOG.md).
+
+## Ontology provider builds
+
+The ontology experiment imports DataZone glossary resources and Spanner DDL and DML operations
+absent from the npm release of the providers at 2.0.0-beta.88. The original pull request downloads
+expired. The scratchpad therefore installs the AWS and GCP archives from its own `vendor/` directory.
+The application uses its separate [Alchemy pin](../vendor/alchemy/README.md).
+
+Both archives retain the installed Apache-2.0 license, README, source and compiled library from
+[Alchemy commit f57a919](https://github.com/alchemy-run/alchemy/tree/f57a9198a1821fbcd70e72e7d57cd55e1f58e253/packages).
+The recovered source directories matched that commit byte for byte. In each package manifest,
+temporary sibling URLs became npm versions 2.0.0-beta.88 for Alchemy and 1.0.0-rc.23 for Distilled.
+The lockfile records the resolved packages. The archives use sorted paths, numeric owner and group
+zero, the Unix epoch for modification times and gzip without a timestamp.
+
+When both published providers support the imports, replace both file dependencies with exact npm
+versions, refresh the scratchpad lockfile and run `bun run beep scratch check` and
+`bun run beep scratch test` from the repository root before removing the archives.
