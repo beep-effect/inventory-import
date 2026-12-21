@@ -22,7 +22,9 @@ thirty days end on **2027-01-18**, when step 2 reads `GetReviewMeasures`.
 - **Checkout:** `~/YeeBois/opportunities/inventory-import/.claude/worktrees/knowledge-month`, a worktree on
   `origin/main` (detached) kept for the month. Its store is `.alchemy/state` and `.alchemy/local`: the local D1
   database and the model Worker's Durable Objects. Do not remove this worktree, or its `.alchemy/` folder, before
-  step 2 has read the measures. To take a later `main`, run `git checkout --detach origin/main` in it; the store stays.
+  step 2 has read the measures. Before updating, run `git fetch origin main` and `git status --short` in that checkout.
+  Preserve any local changes to the running site. Once the checkout is clean and the fixes are on `origin/main`,
+  run `git checkout --detach origin/main` there. Keep both store directories in place.
 - **Service:** the systemd user unit `knowledge-month.service` (`~/.config/systemd/user/`), enabled, with
   `Restart=on-failure` and lingering on, so it starts at boot
   ([decision](../../../explorations/federated-knowledge/decisions/2026-12-19-the-month-site-runs-always-on.md)).
@@ -79,6 +81,10 @@ All on the local site, with both fixes in the month's checkout:
 
 ## Not done yet
 
+- Only Benjamin registers his passkey and signs rulings. Keep the admin browser session under his control.
+  Agents use scoped grants. An admin session can enroll a different authenticator, so an account match alone
+  cannot identify the signer. Verify the credential used for the first ruling against Benjamin’s enrollment
+  before counting it or closing step 1.
 - Benjamin's passkey and his ruling on `ka3-blocked-1`. Two requests to register it reached nothing on the site
   (no request from his browser in its log), so step 1 stays open until the passkey row and the ruling are read back.
 
