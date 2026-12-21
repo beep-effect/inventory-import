@@ -1,5 +1,5 @@
 /**
- * The status treatment survives a trip through the description codec with the caller's wording.
+ * The label supplied to {@link statusPillWithLabel} survives a round trip through {@link ComponentDescription}.
  *
  * @packageDocumentation
  */

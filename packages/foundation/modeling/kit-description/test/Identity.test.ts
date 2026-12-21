@@ -1,6 +1,6 @@
 /**
- * `@beep/kit-description` resolves and its identity composes: the package's first test, from before it held
- * code of its own.
+ * The package identity {@link $I} composes names under its own path. This was the first test in
+ * `@beep/kit-description`, before the package held code of its own.
  *
  * @packageDocumentation
  */

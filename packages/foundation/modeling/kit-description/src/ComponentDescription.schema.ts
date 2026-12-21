@@ -48,6 +48,7 @@ const Accessibility = S.TaggedUnion({
  * The first state is the default. Content carries its own name, Native keeps the host primitive's
  * semantics and Decorative hides a redundant part. Named refers to a phrase in the current word set.
  *
+ * @see {@link ComponentDescription.Encoded} for the fields a renderer receives from the kit
  * @category models
  */
 export class ComponentDescription extends S.Opaque<ComponentDescription, { readonly brand: unique symbol }>()(
@@ -99,6 +100,7 @@ export declare namespace ComponentDescription {
   /**
    * The description exchanged between a kit and a renderer.
    *
+   * @see {@link ComponentDescription} for the schema that checks named slots against localized words
    * @category models
    */
   export interface Encoded {

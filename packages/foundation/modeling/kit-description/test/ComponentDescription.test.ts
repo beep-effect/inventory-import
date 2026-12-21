@@ -1,5 +1,5 @@
 /**
- * A renderer can trust state selection and word references after decoding a kit entry.
+ * A renderer can trust state selection and word references after decoding a {@link ComponentDescription}.
  *
  * @packageDocumentation
  */
