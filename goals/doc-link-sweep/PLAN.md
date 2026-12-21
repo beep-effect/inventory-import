@@ -17,6 +17,6 @@ The [specification](SPEC.md) gives the proof for each step in order.
 
 ## Next review
 
-Verify the four [agent briefings host corrections](history/2026-12-20-agent-briefings-host.md).
+Verify the [agent briefings command header](history/2026-12-20-agent-briefings-host.md).
 The [access web merge](history/2026-12-19-access-web-integration.md#inventory-at-the-merge)
 records the outstanding Access reconciliation.

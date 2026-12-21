@@ -19,3 +19,15 @@ The server now links the SQL reader contract and briefing result. The
 adapter links snapshot construction and the SQL service that receives
 queries after the generation check. The identity declaration links its
 composer and factory, and the smoke test links the composer it exercises.
+
+## Reread at `373828f431`
+
+The review took 8 minutes 7 seconds with ten fresh readings and two reused.
+Both readers cleared the four edits. After the server and adapter changed,
+both requested links from the command header to those two entry points.
+The follow-up adds them and preserves the warning about standard output.
+
+At `235680fd21` the inventory contained 56,879 items in 7,243 modules
+across 120 owners. The 133 exclusions, four Bombadil diagnostics and
+[Access batches needing another review](2026-12-19-access-web-integration.md#inventory-at-the-merge)
+were unchanged.
