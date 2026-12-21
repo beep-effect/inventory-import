@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
-import { RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
+import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import {
@@ -46,17 +46,20 @@ import {
 } from "../src/commands/Orchestrator/Tell.schema.ts"
 import { orchestratorTell } from "../src/commands/Orchestrator/Tell.task.ts"
 import { TellGitHub } from "../src/commands/Orchestrator/TellGitHub.service.ts"
-import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
-import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { TellQueue } from "../src/commands/Orchestrator/TellQueue.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
-import type { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
+import { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
+import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
+import { MergeTarget } from "../src/commands/Pr/PrMerge.schema.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import buildLog from "./fixtures/TellBuildLog.fixture.json" with { type: "json" }
 import fallowLog from "./fixtures/TellFallowLog.fixture.json" with { type: "json" }
 
 const now = DateTime.makeUnsafe("2026-12-10T12:00:00Z")
+
+const currentHead = "62821d867c5720dae16e48f3ee50a5cf16ae6c79"
 
 const ciFile = ".github/workflows/ci.yml"
 
@@ -69,6 +72,7 @@ const failedJob = (ask: {
 }): FailedJob =>
   FailedJob.make({
     pull: ask.pull,
+    head: currentHead,
     workflow: "CI",
     file: ask.file,
     runId: 9000 + ask.jobId,
@@ -348,7 +352,13 @@ describe("orchestrator tell's rules", () => {
 })
 
 /** The holder on `machine`, with a thread. */
-const recordOn = (machine: string): RoleRecord =>
+const recordOn = ({
+  machine,
+  owners
+}: {
+  readonly machine: string
+  readonly owners: ReadonlyArray<string>
+}): RoleRecord =>
   RoleRecord.make({
     version: 1,
     generation: 2,
@@ -370,14 +380,37 @@ const recordOn = (machine: string): RoleRecord =>
     released: false,
     sweepMinutes: 30,
     predecessor: O.none(),
-    register: []
+    register: A.map(owners, (id) =>
+      RegisterUnit.make({
+        id,
+        kind: "thread",
+        address: `thread-${id}`,
+        machine,
+        owns: "#12",
+        state: "running",
+        waitsOn: O.none(),
+        lastContact: now,
+        orphanPlan: "restart"
+      })
+    )
   })
 
 /** A pass at noon on `dankstation` over one red job of a pull request whose body has no provenance footer. */
-const passOn = Effect.fnUntraced(function* (
-  holder: string
-): Effect.fn.Return<
-  readonly [OrchestratorTell, ReadonlyArray<ThreadPost>, ReadonlyArray<ToldEntry>, number],
+const passOn = Effect.fnUntraced(function* ({
+  holder,
+  owner
+}: {
+  readonly holder: string
+  readonly owner?: {
+    readonly open: boolean
+    readonly head: string
+    readonly waiting: boolean
+    readonly kept?: ReadonlyArray<ToldEntry>
+    readonly age?: number
+    readonly owners?: ReadonlyArray<string>
+  }
+}): Effect.fn.Return<
+  readonly [OrchestratorTell, ReadonlyArray<ThreadPost>, ReadonlyArray<ToldEntry>, number, ReadonlyArray<string>],
   never,
   Scope.Scope
 > {
@@ -385,11 +418,16 @@ const passOn = Effect.fnUntraced(function* (
   const posts = yield* Ref.make(A.empty<ThreadPost>())
   const written = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
   const logs = yield* Ref.make(0)
-  const send: ThreadSendShape["send"] = (post) => Ref.update(posts, A.append(post))
-  const steer: ThreadSendShape["steer"] = send
+  const cancelled = yield* Ref.make(A.empty<string>())
+  const queued = ({ pull, queuedRunId }: { readonly pull: number; readonly queuedRunId: string }) => ({
+    queuedRunId,
+    text: `Red on #${pull}, told by \`bun run beep orchestrator tell\` with the lines`
+  })
   const tip = RoleTip.make({
     commit: O.some("62821d867c5720dae16e48f3ee50a5cf16ae6c79"),
-    record: O.some(recordOn(holder))
+    record: O.some(
+      recordOn({ machine: holder, owners: O.isSome(O.fromUndefinedOr(owner)) ? (owner?.owners ?? ["owner"]) : [] })
+    )
   })
   const built = yield* Layer.build(
     Layer.mergeAll(
@@ -398,7 +436,7 @@ const passOn = Effect.fnUntraced(function* (
           TellPull.make({
             number: 12,
             body: "No footer here",
-            failed: [failedJob({ pull: 12, jobId: 7, minutesAgo: 1, file: ciFile })]
+            failed: [failedJob({ pull: 12, jobId: 7, minutesAgo: owner?.age ?? 1, file: ciFile })]
           })
         ]),
         jobLog: () => Ref.update(logs, Num.increment).pipe(Effect.as(log)),
@@ -410,24 +448,120 @@ const passOn = Effect.fnUntraced(function* (
         const write: RoleStoreShape["write"] = () => Effect.void
         return RoleStore.of({ read, write })
       }),
-      Layer.sync(ThreadSend, () => ThreadSend.of({ send, steer })),
+      Layer.mock(MergeGitHub)({
+        target: (number) =>
+          Effect.succeed(
+            MergeTarget.make({
+              number,
+              id: "node",
+              head: owner?.head ?? currentHead,
+              open: owner?.open ?? true,
+              body: "",
+              draft: false,
+              base: "main"
+            })
+          )
+      }),
+      Layer.mock(TellQueue)({
+        connect: Effect.succeed({
+          list: () =>
+            Effect.succeed([
+              queued({ pull: 12, queuedRunId: "one" }),
+              queued({ pull: 123, queuedRunId: "another" }),
+              { queuedRunId: "user", text: "Red on #12, please check" },
+              queued({ pull: 12, queuedRunId: "two" })
+            ]),
+          cancel: ({ queuedRunId }) => Ref.update(cancelled, A.append(queuedRunId)),
+          waiting: (thread) => Effect.succeed(Str.Equivalence(thread, "thread-owner") && (owner?.waiting ?? false)),
+          send: ({ threadId, message }) =>
+            Ref.update(posts, A.append(ThreadPost.make({ threadId, message }))).pipe(Effect.as(true))
+        })
+      }),
       Layer.mock(ThreadStart)({ machine: Effect.succeed("dankstation") }),
       Layer.sync(ToldRecord, () => {
-        const read: ToldRecordShape["read"] = Effect.succeed(A.empty())
+        const read: ToldRecordShape["read"] = Effect.succeed(owner?.kept ?? A.empty())
         const write: ToldRecordShape["write"] = (entries) => Ref.set(written, entries)
         return ToldRecord.of({ read, write })
       })
     )
   )
   const pass = yield* orchestratorTell({ dryRun: false }).pipe(Effect.provideContext(built), Effect.orDie)
-  return [pass, yield* Ref.get(posts), yield* Ref.get(written), yield* Ref.get(logs)] as const
+  return [
+    pass,
+    yield* Ref.get(posts),
+    yield* Ref.get(written),
+    yield* Ref.get(logs),
+    yield* Ref.get(cancelled)
+  ] as const
 })
 
 describe("orchestrator tell", () => {
   it.effect(
+    "cancels only older automated tells for this PR before sending its current failure once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [, posts, written, , cancelled] = yield* passOn({
+        holder: "dankstation",
+        owner: {
+          open: true,
+          head: currentHead,
+          waiting: false
+        }
+      })
+      expect(cancelled).toStrictEqual(["one", "two"])
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-owner"])
+      expect(A.map(written, (entry) => entry.outcome)).toStrictEqual(["Sent"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "skips a pushed head and a closed or merged pull request at delivery",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      for (const target of [
+        { open: false, head: currentHead },
+        { open: true, head: "12821d867c5720dae16e48f3ee50a5cf16ae6c79" }
+      ]) {
+        const [, posts, written] = yield* passOn({ holder: "dankstation", owner: { ...target, waiting: false } })
+        expect(posts).toStrictEqual([])
+        expect(written).toStrictEqual([])
+      }
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps a tell behind a question past the hour, rechecks the head and sends only if still current",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [, posts, kept] = yield* passOn({
+        holder: "dankstation",
+        owner: { open: true, head: currentHead, waiting: true }
+      })
+      expect(posts).toStrictEqual([])
+      expect(A.map(kept, (entry) => entry.outcome)).toStrictEqual(["Queued"])
+      const later = { open: true, head: currentHead, waiting: false, kept, age: 75 }
+      const [, stale] = yield* passOn({ holder: "dankstation", owner: { ...later, open: false } })
+      expect(stale).toStrictEqual([])
+      const [, sent, written] = yield* passOn({ holder: "dankstation", owner: later })
+      expect(sent).toHaveLength(1)
+      expect(A.map(written, (entry) => entry.outcome)).toStrictEqual(["Sent"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves an owner already told alone while the other has a question",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const target = { open: true, head: currentHead, owners: ["owner", "other"], waiting: true }
+      const [, first, kept] = yield* passOn({ holder: "dankstation", owner: target })
+      expect(A.map(first, (post) => post.threadId)).toStrictEqual(["thread-other"])
+      const [, second, queued] = yield* passOn({ holder: "dankstation", owner: { ...target, kept } })
+      expect(second).toStrictEqual([])
+      const [, last] = yield* passOn({ holder: "dankstation", owner: { ...target, waiting: false, kept: queued } })
+      expect(A.map(last, (post) => post.threadId)).toStrictEqual(["thread-owner"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "reads nothing on a machine the holder does not run on",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-      const [pass, posts, , logs] = yield* passOn("beep-worker")
+      const [pass, posts, , logs] = yield* passOn({ holder: "beep-worker" })
       expect(OrchestratorTell.guards.Elsewhere(pass)).toBe(true)
       expect(A.isReadonlyArrayEmpty(posts)).toBe(true)
       expect(logs).toBe(0)
@@ -437,7 +571,7 @@ describe("orchestrator tell", () => {
   it.effect(
     "records a red job whose pull request names no owner as unreachable, and sends nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-      const [pass, posts, written, logs] = yield* passOn("dankstation")
+      const [pass, posts, written, logs] = yield* passOn({ holder: "dankstation" })
       expect(OrchestratorTell.guards.Ran(pass)).toBe(true)
       expect(A.isReadonlyArrayEmpty(posts)).toBe(true)
       expect(logs).toBe(1)

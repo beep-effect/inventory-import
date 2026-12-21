@@ -93,7 +93,7 @@ what the repository claims, what would disprove it and what is weak today.
   what you typed and what you read ("row 12: typed 8 in Quantity, it reads 8 pcs, Ready"). A test or an API call
   alone is not enough: it can pass on a field the screen does not use. Where nobody looked, say "not seen on screen".
   Never change stored rows by hand to reach a case: show it from a real import on a fresh database, or write "seen on
-  a row edited by hand". Look in the headless browser (`mcp__playwright__*`). Screenshots go to `.scratch/shots/`
+  a row edited by hand". Use [the browser for QA](docs/kit.md#the-browser-for-qa). Screenshots go to `.scratch/shots/`
   (git-ignored); what they showed is written down as text. For the import's flow (its screens, its counts, its
   confirm), run the `verify-import` skill first: it drives the sample file from the first screen to the Result step
   and checks the counts agree; then look by hand at whatever it does not cover.
@@ -158,14 +158,13 @@ what the repository claims, what would disprove it and what is weak today.
   commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is
   pushed again, not given a second one, and `bun run beep pr open` is run again after the push. A body is replaced
-  with `bun run beep pr body <n> --body-file <md>`, never `gh pr edit --body`. A branch built on another unmerged
-  branch says so in its body. Say the pull request's address in the hand-back. Opening one starts CI and, by the
+  with `bun run beep pr body <n> --body-file <md>`, never `gh pr edit --body`. Fold dependent work into the parent
+  pull request or wait for it to land. Say the pull request's address in the hand-back. Opening one starts CI and, by the
   deploy workflow, the pull request's preview (`docs/releasing.md`): that is the workflow's deploy, not the agent's.
   A sub-agent given a lane of a split commits and hands back; the agent that owns the branch pushes and opens the
   pull request.
-- **Worktrees go under `.claude/worktrees/<lane>`**, where the Claude app puts them; the global rule that puts
-  workstation apps' worktrees under `~/YeeBois/workstation-apps/worktrees/` does not cover this repository. Once your
-  worktree's commit is in main and the worktree is clean, remove it without asking (`git worktree remove`, then
+- **Worktrees** follow [AGENTS.md](AGENTS.md). Once your worktree's commit is in main and the worktree is clean,
+  remove it without asking (`git worktree remove`, then
   `git worktree prune`) and delete its local branch. List any worktree with changes or an unmerged branch for
   Benjamin. Never remove it.
 - **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push or push a tag. Merge your own

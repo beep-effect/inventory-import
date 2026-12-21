@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -50,6 +51,7 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or G
 export class FailedJob extends S.Opaque<FailedJob, { readonly brand: unique symbol }>()(
   S.Struct({
     pull: pullKey,
+    head: S.NonEmptyString.annotateKey({ description: "The commit checked by the failed run" }),
     workflow: S.String.pipe(S.annotateKey({ description: "The workflow the job is a job of" })),
     file: S.String.pipe(S.annotateKey({ description: "The workflow's file; empty when GitHub does not name it" })),
     runId: S.Int.pipe(S.annotateKey({ description: "The workflow run the job is in" })),
@@ -67,6 +69,7 @@ export declare namespace FailedJob {
    */
   export interface Encoded {
     readonly pull: number
+    readonly head: string
     readonly workflow: string
     readonly file: string
     readonly runId: number
@@ -208,13 +211,14 @@ export declare namespace ToldJob {
  *
  * **Details**
  *
- * `Sent` when the T3 CLI took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
+ * `Queued` while the tell waits for a later pass to recheck it. `Sent` when T3 took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
  * the next pass; `Unreachable` when `orchestrator route` found no T3 thread for the pull request, with what it found
  * in words.
  *
  * @category models
  */
 export const TellDelivery = S.TaggedUnion({
+  Queued: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
   Sent: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
   Drafted: {
     pull: pullKey,
@@ -239,6 +243,12 @@ export declare namespace TellDelivery {
    * @category models
    */
   export type Encoded =
+    | {
+        readonly _tag: "Queued"
+        readonly pull: number
+        readonly threadId: string
+        readonly jobs: ReadonlyArray<number>
+      }
     | { readonly _tag: "Sent"; readonly pull: number; readonly threadId: string; readonly jobs: ReadonlyArray<number> }
     | {
         readonly _tag: "Drafted"
@@ -267,7 +277,7 @@ export declare namespace TellDelivery {
  *
  * @category models
  */
-export const ToldOutcome = LiteralKit(["Sent", "Unreachable"]).pipe(
+export const ToldOutcome = LiteralKit(["Sent", "Unreachable", "Queued"]).pipe(
   $I.annotate("ToldOutcome", { description: "How a told job's message ended, as its kept line says it" })
 )
 
@@ -299,6 +309,11 @@ export class ToldEntry extends S.Opaque<ToldEntry, { readonly brand: unique symb
     job: jobKey,
     endedAt: endedKey,
     toldAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the message about it was sent" })),
+    sentTo: S.Array(SessionKey).pipe(
+      S.annotateKey({ description: "Owners already notified while another waits on a question" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     outcome: ToldOutcome.pipe(S.annotateKey({ description: "Whether it reached a thread or had none to reach" }))
   }).pipe($I.annotate("ToldEntry", { description: "One line of the tell's record: a job told" }))
 ) {
@@ -319,6 +334,7 @@ export declare namespace ToldEntry {
     readonly job: string
     readonly endedAt: string
     readonly toldAt: string
+    readonly sentTo?: ReadonlyArray<string>
     readonly outcome: ToldOutcome.Encoded
   }
 }

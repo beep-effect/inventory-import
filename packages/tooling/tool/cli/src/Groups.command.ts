@@ -97,6 +97,7 @@ const orchestratorModules = {
   roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
   sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
   tellGitHub: Effect.promise(() => import("./commands/Orchestrator/TellGitHub.service.ts")),
+  tellQueue: Effect.promise(() => import("./commands/Orchestrator/TellQueue.service.ts")),
   toldRecord: Effect.promise(() => import("./commands/Orchestrator/ToldRecord.service.ts")),
   threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
   threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts"))
@@ -111,6 +112,7 @@ const orchestratorLayers = (loaded: {
     loaded.sweepGitHub.SweepGitHubLive,
     loaded.tellGitHub.TellGitHubLive,
     loaded.toldRecord.ToldRecord.layer,
+    loaded.tellQueue.TellQueue.layer,
     loaded.threadSend.ThreadSend.layer,
     loaded.threadStart.ThreadStart.layer
   ] as const
