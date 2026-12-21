@@ -94,8 +94,10 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
 - [ ] Over the "after" week the record shows the edit stage's calls of one hook version under 5 seconds and under
       1 GiB at the peak, both at the 95th percentile, and the type-check server under its ceiling.
 - [ ] The "after" week meets the number of the objective, written in PLAN beside the "before" week.
-- [ ] The jobs and tasks `ci.yml` ran in the "before" week all still run: read from `bun run beep ci plan` on a
-      change that reaches everything.
+- [x] All jobs and tasks from the before week still run on a change that reaches everything,
+      except [Preview while local-only](../../explorations/check-selection/decisions/2026-12-21-count-preview-separately-while-local-only.md).
+      The [full plan and workflow comparison](history/2026-12-21-refusal-steps.md#the-plan-after-the-relevance-timeout-change)
+      accounts for all 26 partitions.
 - [x] `docs/laws.md`, `docs/agents.md` and `docs/standards/engineering.md` say what runs at the edit, under which
       ceiling, and how a session is told of a red job.
 
@@ -110,3 +112,4 @@ Answered by Benjamin by dialog on 2026-12-10, in
    in every harness, with one type-check server a machine.
 3. [The goal logs its decisions in check-selection](../../explorations/check-selection/decisions/2026-12-10-back-pressure-logs-its-decisions-in-check-selection.md).
 4. [Split tracks: back-pressure steps 0–2 proceed on 2026-12-17](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15).
+5. [Count Preview separately while the app is local-only](../../explorations/check-selection/decisions/2026-12-21-count-preview-separately-while-local-only.md) (2026-12-21).
