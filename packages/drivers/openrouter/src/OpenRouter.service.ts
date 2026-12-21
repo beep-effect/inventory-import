@@ -39,6 +39,16 @@ import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import { answeredAttributes, ask } from "./internal/plan.ts"
 
+/**
+ * The bound read tools for the current model request. A caller supplies none by default.
+ *
+ * @category services
+ */
+export const ModelTools = Context.Reference<O.Option<Toolkit.WithHandler<Record<string, Tool.Any>>>>(
+  $I.id("ModelTools"),
+  { defaultValue: O.none }
+)
+
 type TokenCapped<A, E, R> = Effect.Effect<A, E, R> | Effect.Effect<A, E, Exclude<R, OpenRouterLanguageModel.Config>>
 
 /** The cap on an answer's length, per call, as OpenRouter's request field. */
@@ -128,11 +138,7 @@ export interface OpenRouterShape {
      * // => "Hello"
      * ```
      */
-    <Sc extends AnswerSchema>(
-      self: ModelPrompt,
-      schema: Sc,
-      toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
-    ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
+    <Sc extends AnswerSchema>(self: ModelPrompt, schema: Sc): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
   }
 }
 
@@ -238,19 +244,19 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               Span.outcome()
             )
           const generateObject: OpenRouterShape["generateObject"] = dual(
-            (args) => args.length >= 2,
+            2,
             Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
               self: ModelPrompt,
-              schema: Sc,
-              toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
+              schema: Sc
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+              const tools = yield* ModelTools
               return yield* ask({
+                toolkit: O.getOrUndefined(tools),
                 models,
                 model: access.model,
                 fallbackModels: access.fallbackModels,
                 policy,
                 prompt: self,
-                toolkit,
                 schema,
                 withConfig: withMaxTokens,
                 providerText

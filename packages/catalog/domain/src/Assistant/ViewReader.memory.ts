@@ -34,7 +34,7 @@ export const ViewReaderViaAnswerer: Layer.Layer<ViewReader, never, Answerer> = L
   ViewReader,
   Effect.gen(function* () {
     const answerer = yield* Answerer
-    const reader = readerFor({ answerer })
+    const reader = readerFor(answerer)
     const status: ViewReaderShape["status"] = reader.status
     const read: ViewReaderShape["read"] = reader.read
     return ViewReader.of({ status, read })
@@ -42,17 +42,11 @@ export const ViewReaderViaAnswerer: Layer.Layer<ViewReader, never, Answerer> = L
 )
 
 /**
- * Bind the hosted item reads to a view request. Scripted readers may omit them.
+ * Build a view reader from the supplied model service.
  *
  * @category constructors
  */
-export const readerFor = ({
-  answerer,
-  toolkit
-}: {
-  readonly answerer: Answerer["Service"]
-  readonly toolkit?: Parameters<Answerer["Service"]["ask"]>[2]
-}): ViewReaderShape => {
+export const readerFor = (answerer: Answerer["Service"]): ViewReaderShape => {
   const status: ViewReaderShape["status"] = answerer.status
   const read: ViewReaderShape["read"] = (request) =>
     viewQuestion(request).pipe(
@@ -60,7 +54,7 @@ export const readerFor = ({
         O.match({
           onNone: () =>
             Effect.die(Invariant.make({ message: "ViewReader.read: the request is too long for the model" })),
-          onSome: (question) => answerer.ask(question, ViewCommand, toolkit)
+          onSome: (question) => answerer.ask(question, ViewCommand)
         })
       ),
       Effect.map(({ value, answeredBy }) => ViewReading.make({ command: value, answeredBy }))

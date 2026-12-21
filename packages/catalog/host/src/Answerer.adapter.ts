@@ -10,8 +10,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import type * as Tool from "effect/ai/Tool"
-import type * as Toolkit from "effect/ai/Toolkit"
 
 import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
@@ -72,7 +70,6 @@ export type AskOptions<Sc extends AnswerSchema> = ModelPrompt.Encoded & { readon
 // Its span says which of our fixed prompts was asked and who answered. Never the prompt's text or the answer.
 const requestAnswer = Effect.fn("Model.ask")(
   function* <Sc extends AnswerSchema>(request: {
-    readonly toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>> | undefined
     readonly router: OpenRouter["Service"]
     readonly name: string
     readonly prompt: Effect.Effect<ModelPrompt>
@@ -80,7 +77,7 @@ const requestAnswer = Effect.fn("Model.ask")(
   }): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
     const { router, prompt, schema } = request
     const question = yield* prompt
-    const answer = yield* router.generateObject(question, schema, request.toolkit).pipe(AiUnavailable.mapError)
+    const answer = yield* router.generateObject(question, schema).pipe(AiUnavailable.mapError)
     return aiAnswer<Sc["Type"]>(schema).make({ value: answer.value, answeredBy: answeredByModel(answer.answered) })
   },
   <A, E, R>(effect: Effect.Effect<AiAnswer<A>, E, R>, request: { readonly name: string }) =>
@@ -177,15 +174,13 @@ export const AnswererOpenRouter = Layer.effect(
       Off: ({ why }) => OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "Off" as const })
     })
     const ask: AnswererShape["ask"] = dual(
-      (args) => args.length >= 2,
+      2,
       Effect.fnUntraced(function* <Sc extends AnswerSchema>(
         self: ModelQuestion,
-        schema: Sc,
-        toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
+        schema: Sc
       ): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
         return yield* requestAnswer({
           router: openRouter,
-          toolkit,
           name: self.name,
           prompt: ModelPrompt.makeEffect(self).pipe(
             ownValue(`Answerer.ask: the question "${self.name}" did not read as the model's prompt`)

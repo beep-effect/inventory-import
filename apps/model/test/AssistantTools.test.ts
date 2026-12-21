@@ -30,6 +30,7 @@ import { facetsOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { remoteReader } from "@inventory/catalog-host/ViewReader"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 
@@ -143,7 +144,7 @@ layer(
         .generateText({ prompt: "Which categories?", toolkit })
         .pipe(Effect.map((answer) => answer.toolResults))
       const refused = yield* lookup
-      expect(refused).toMatchObject([{ isFailure: true, encodedResult: { _tag: "NotSignedIn" } }])
+      expect(refused).toMatchObject([{ isFailure: true, result: expect.any(NotSignedIn) }])
       for (const person of [ana, hal]) {
         const request = HttpServerRequest.fromWeb(new Request("https://test.invalid", as(person)))
         const result = yield* lookup.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, request))

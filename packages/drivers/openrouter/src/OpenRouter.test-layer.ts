@@ -17,8 +17,6 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
-import type * as Tool from "effect/ai/Tool"
-import type * as Toolkit from "effect/ai/Toolkit"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -28,7 +26,7 @@ import type { ModelUnavailable } from "./OpenRouter.errors.ts"
 import type { AnswerSchema, ModelAnswer, ModelId, OffReason } from "./OpenRouter.schema.ts"
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
-import { OpenRouter } from "./OpenRouter.service.ts"
+import { ModelTools, OpenRouter } from "./OpenRouter.service.ts"
 import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import { ask } from "./internal/plan.ts"
@@ -247,19 +245,19 @@ export class OpenRouterTest {
           })
           const models = Context.make(LanguageModel.LanguageModel, languageModel)
           const generateObject: OpenRouterShape["generateObject"] = dual(
-            (args) => args.length >= 2,
+            2,
             Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
               self: Parameters<OpenRouterShape["generateObject"]>[0],
-              schema: Sc,
-              toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>>
+              schema: Sc
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+              const tools = yield* ModelTools
               return yield* ask({
+                toolkit: O.getOrUndefined(tools),
                 models,
                 model: options.model,
                 fallbackModels,
                 policy,
                 prompt: self,
-                toolkit,
                 schema,
                 withConfig: dual(
                   2,

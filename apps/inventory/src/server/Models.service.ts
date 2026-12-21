@@ -62,7 +62,6 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import { readerFor } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -131,7 +130,7 @@ import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
-import { remoteReader } from "@inventory/catalog-host/ViewReader"
+import { hostedReader, remoteReader } from "@inventory/catalog-host/ViewReader"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -545,8 +544,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             step: "Models.member"
           })
         })
-        const assistant: ModelsShape["assistant"] = (answerer) =>
-          readerFor({ answerer, toolkit: hosted.assistant }).read
+        const assistant: ModelsShape["assistant"] = (answerer) => hostedReader({ answerer, toolkit: hosted.assistant })
         return Models.of({
           assistant,
           usageServer,

@@ -144,6 +144,7 @@ export const ask = Effect.fnUntraced(
     readonly providerText: O.Option<(detail: string) => string>
   }): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
     const { policy, prompt } = options
+    const supplied = O.fromUndefinedOr(options.toolkit)
     const message = O.match(prompt.system, {
       onNone: () => Prompt.make(prompt.prompt),
       onSome: (system) => Prompt.setSystem(Prompt.make(prompt.prompt), system)
@@ -161,7 +162,6 @@ export const ask = Effect.fnUntraced(
           let conversation = message
           const rounds: Array<LanguageModel.GenerateTextResponse<Record<never, never>>> = []
           // Two rounds for discovery and follow-up. The last step can only return the structured object.
-          const supplied = O.fromUndefinedOr(options.toolkit)
           if (O.isSome(supplied)) {
             for (let round = 0; round < 2; round++) {
               // DomainAi erases the tool names. All handlers are already bound and return failures as data.
