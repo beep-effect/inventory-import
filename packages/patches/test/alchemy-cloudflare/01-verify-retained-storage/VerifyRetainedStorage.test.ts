@@ -229,6 +229,23 @@ const topologyDeployments = `GET ${scriptPath}/${workerName}/deployments`
 const syntheticVersionId = "7abc00de-0000-0000-0000-0000fa000001"
 const compactVersionId = "7ABC00DE0000000000000000FA000001"
 const topologyVersionRead = `GET ${scriptPath}/${workerName}/versions/${syntheticVersionId}`
+const liveVersionId = "7abc00de-0000-0000-0000-0000fa000002"
+const liveVersionRead = `GET ${scriptPath}/${workerName}/versions/${liveVersionId}`
+const liveDeployment = (versions: ReadonlyArray<{ readonly version_id: string; readonly percentage: number }>) =>
+  success({
+    deployments: [
+      { id: "deployment-1", source: "api", strategy: "percentage", created_on: "2026-12-21T00:00:00Z", versions }
+    ]
+  })
+const liveVersion = (scriptRuntime: object) =>
+  success({ id: liveVersionId, resources: { bindings: [], script_runtime: scriptRuntime } })
+/** The live deployment an unpinned read takes the Worker's exports from: one version with all the traffic. */
+const liveReplies = {
+  [topologyDeployments]: () => liveDeployment([{ version_id: liveVersionId, percentage: 100 }]),
+  [liveVersionRead]: () => liveVersion({})
+}
+/** An unpinned read that succeeds ends with the live deployment and its version. */
+const liveReads = [topologyDeployments, liveVersionRead]
 
 const readTopology = <A>({
   preceding,
@@ -239,7 +256,8 @@ const readTopology = <A>({
   readonly route: string
   readonly values: TopologyRead<A>
 }): A => {
-  if (A.contains(preceding, topologyDeployments)) return values.terminal
+  const fromPut = A.dropWhile(preceding, (request) => request !== topologyPut)
+  if (A.contains(fromPut, topologyDeployments)) return values.terminal
   if (A.contains(preceding, topologyPut)) {
     const reads = A.filter(preceding, (request) => request === route)
     return reads.length < 2 + values.laggingReads ? values.firstAfterPut : values.afterPut
@@ -805,7 +823,7 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
         }),
       [topologyVersionRead]: () => fixture.versionReply(fixture),
       [`GET ${scriptPath}/${workerName}/subdomain`]: () => success({ enabled: false, previews_enabled: false }),
-      [topologyDeployments]: () => success({ deployments: [] })
+      ...liveReplies
     }
   }).pipe(
     HttpClient.tapRequest(
@@ -986,14 +1004,19 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
             replies: {
               [workerRead]: () => settings(binding),
               [workerList]: () => success([{ id: workerName, tag }]),
-              [namespaceList]: () => scopes(listed)
+              [namespaceList]: () => scopes(listed),
+              ...liveReplies
             }
           })
         ),
         Effect.result
       )
       const requests = yield* Ref.get(seen)
-      expect(requests).toEqual(tag === workerId ? [workerRead, workerList, namespaceList] : [workerRead, workerList])
+      expect(requests).toEqual(
+        tag === workerId
+          ? [workerRead, workerList, namespaceList, ...(valid ? liveReads : [])]
+          : [workerRead, workerList]
+      )
       if (valid) assertSuccess(result, undefined)
       else
         assertFailure(
@@ -1099,7 +1122,7 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
                       )
                     : success({ id: workerName, tag: workerId }),
                 [subdomain]: () => success({ enabled: false, previews_enabled: false }),
-                [deployments]: () => success({ deployments: [] })
+                ...liveReplies
               }
             })
           ),
@@ -1111,22 +1134,24 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           Result.mapError(result, (error) => error.message),
           "The retained resource's physical identity has changed."
         )
-        expect(requests).toEqual([workerRead, workerList, namespaceList, workerRead, workerList])
+        expect(requests).toEqual([workerRead, workerList, namespaceList, ...liveReads, workerRead, workerList])
       } else if (additive) {
         assertFailure(
           Result.mapError(result, (error) => error.message),
           unlistedClass("Extra")
         )
-        expect(requests).toEqual([workerRead, workerList, namespaceList])
+        expect(requests).toEqual([workerRead, workerList, namespaceList, ...liveReads])
       } else if (ambiguous) {
         assertFailure(Result.mapError(result, DeployRetry.isTransient), true)
         expect(requests).toEqual([
           workerRead,
           workerList,
           namespaceList,
+          ...liveReads,
           workerRead,
           workerList,
           namespaceList,
+          ...liveReads,
           workerPut
         ])
       } else {
@@ -1141,20 +1166,77 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           workerRead,
           workerList,
           namespaceList,
+          ...liveReads,
           workerRead,
           workerList,
           namespaceList,
+          ...liveReads,
           workerPut,
           workerRead,
           workerList,
           namespaceList,
+          ...liveReads,
           subdomain,
           deployments,
           workerRead,
           workerList,
-          namespaceList
+          namespaceList,
+          ...liveReads
         ])
       }
+    })
+  )
+
+  it.effect.each([
+    {
+      description: "storage the live version reports with another backend",
+      deployment: [{ version_id: liveVersionId, percentage: 100 }],
+      runtime: { exports: { Island: { type: "durable-object", storage: "legacy-kv" } } },
+      refusal: "The retained storage namespace identities could not be verified."
+    },
+    {
+      description: "a deployment split between two versions",
+      deployment: [
+        { version_id: liveVersionId, percentage: 50 },
+        { version_id: syntheticVersionId, percentage: 50 }
+      ],
+      runtime: {},
+      refusal: "The stored physical identity could not be verified in the selected account."
+    }
+  ])(
+    "refuses $description when no version is pinned, since the settings no longer carry the exports",
+    Effect.fnUntraced(function* ({
+      deployment,
+      runtime,
+      refusal
+    }: {
+      readonly deployment: ReadonlyArray<{ readonly version_id: string; readonly percentage: number }>
+      readonly runtime: object
+      readonly refusal: string
+    }): Effect.fn.Return<void, never, TestServices> {
+      const seen = yield* Ref.make<ReadonlyArray<string>>([])
+      const provider = yield* workerProvider
+      assertDefined(provider.verifyPhysicalRetention)
+      const result = yield* provider.verifyPhysicalRetention(worker).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          client({
+            seen,
+            replies: {
+              [workerRead]: () => settings(namespaceId),
+              [workerList]: () => success([{ id: workerName, tag: workerId }]),
+              [namespaceList]: () => scopes(namespaceId),
+              [topologyDeployments]: () => liveDeployment(deployment),
+              [liveVersionRead]: () => liveVersion(runtime)
+            }
+          })
+        ),
+        Effect.result
+      )
+      assertFailure(
+        Result.mapError(result, (error) => error.message),
+        refusal
+      )
     })
   )
 
@@ -1181,7 +1263,8 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
             replies: {
               [workerRead]: () => success({ bindings: interruptedTopology.settings.initial }),
               [workerList]: () => success([{ id: workerName, tag: workerId }]),
-              [namespaceList]: () => success(interruptedTopology.registry.initial)
+              [namespaceList]: () => success(interruptedTopology.registry.initial),
+              ...liveReplies
             }
           })
         ),
