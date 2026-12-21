@@ -2354,7 +2354,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: The Items table and its search always agree with the record after a change of shape. Must not lose: no row missing or doubled after a rebuild, and no audit line written twice.
 - **Checked**: The files exist but two lines were wrong: 0007_decision_last_saved.sql has 14 lines, its UPDATE is at 10-11 (not 17); in 0008 the rebuild is at 143-145 (142 is its comment); in 0001 line 444-445 is the comment and the fill is 469. `version` on a projection's Layer and on a view exist as cited (Projection.ts:97-103, View.ts:260-273). The real defect is in 'becomes': under decision 18 every batch ends with a marker keyed by the event and every other statement is conditional on its absence, and writes are ON CONFLICT DO NOTHING, so a replay under a higher `version` writes nothing as designed; the library says so itself (Projection.ts:100-101, 'Clear or migrate your store first if a replayed write would not overwrite the old one'). The corrected item makes the marker's key carry the version, or the migration clear the table and its markers, and names what the person sees while the table refills (the new Worker is live while the run goes on) as his. It is not in the brief as written: the Backfill row names only ImportHistory, decision 35 rules states and events (and says a preview and local objects are wiped until the first production deploy). No existing code is replaced (the cited columns leave with the model), so the kind is a capability, and the first projection is at move 3.
 
-### host-21: The site's request that sends a command names the command's id, so one search finds the request and everything that followed in the model's Worker _(not verified)_
+### host-21: The site's request that sends a command names the command's id, so one search finds the request and everything that followed in the model's Worker
+
+- **[Verified December 21](history/2026-12-21-stage-and-confirm.md#host-21)**. The finish and confirm requests share their flow IDs with the projection and saga respectively.
 
 - **Block**: Telemetry, Api clients
 - **Where**: `apps/inventory/src/server/RequestTelemetry.service.ts:32-47`, `apps/inventory/src/server/Telemetry.layer.ts:162-165`, `node_modules/@alchemy.run/domain/src/Telemetry.ts:70-86`, `node_modules/@alchemy.run/domain/src/Telemetry.ts:90-103`
@@ -2368,7 +2370,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: A test with an in-memory exporter on the site's handler and the memory host: after a confirm, the request's span and the confirm's saga span carry the same `domain.correlation_id`.
 - **For the person**: When a confirm misbehaves, Benjamin finds the person's request and every write it led to with one id. Nothing on screen changes.
 
-### host-22: The staged table and a piece of an upload are answered from the rows staging itself writes, never from a row a projection writes later _(not verified)_
+### host-22: The upload finishes once DraftRows has written the staged table
+
+- **[Verified December 21](history/2026-12-21-stage-and-confirm.md#host-22)**. The November 30 decision supersedes the original proposal and test below. Finish waits for DraftRows. The piece guard still checks the upload itself.
 
 - **Block**: Projection, Host in memory, Reads and consistency
 - **Where**: `packages/catalog/model/src/Import/Imports.handler.ts:479-488`, `packages/catalog/model/src/Import/Imports.handler.ts:810-814`, `packages/catalog/host/src/ImportStore.adapter.ts:495-502`, `packages/catalog/host/src/ImportStore.adapter.ts:326-327`, `node_modules/@alchemy.run/domain/src/InMemory.ts:76-105`

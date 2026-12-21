@@ -307,6 +307,6 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
   pressing member, organization-switch refusal, and watch recovery after session re-confirmation.
   The local stack test covers Catalog's WebSocket expiry after sign-out.
 
-The original review left 40 items to verify. The [December 21 checks](history/2026-12-21-import-receipts.md) cover tests-24 and tests-25. The original list follows.
+The original review left 40 items to verify. The [December 21 checks](history/2026-12-21-import-receipts.md) cover tests-24 and tests-25. The [staging and confirmation tests](history/2026-12-21-stage-and-confirm.md) verify host-21 and host-22. The original list follows.
 
 tests-05, tests-06, tests-07, host-09, host-10, host-11, host-12, host-13, tests-14, usage-05, web-08, catalog-29, catalog-30, host-21, host-22, host-23, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, host-26, tests-31, tests-32, access-22, access-23, access-24, tests-35, tests-36, access-27, catalog-47, host-32, web-41, host-33, ops-08, ops-09, tests-38, host-34. Each is read against the code before its brief is written.
