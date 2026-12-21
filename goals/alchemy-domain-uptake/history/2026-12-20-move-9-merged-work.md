@@ -56,3 +56,18 @@ For ops-08 the route probe now requests HTML. The regression assertion failed be
 Telemetry tests passed after it. On the same base with the fix, `bun run beep app telemetry status` reported
 the checkout's stack absent, then up after `bun run beep app telemetry up`, then absent after
 `bun run beep app telemetry down`. The other checkout's container stayed healthy.
+
+## Founding command and document on fd11af8f56
+
+On December 21 the [Admin tests](../../../apps/inventory/cli/test/Admin.test.ts) checked
+the help output and the full list of registered commands. Adding a second command
+made the list assertion fail. After restoration all four tests passed. With an empty
+test environment the command returned the missing-token message before sending an HTTP
+request. The recording client also checked the two request bodies and the retry key.
+
+The [Security tests](../../../apps/inventory/test/server/Security.test.ts) read the
+generated document at `/api/model/openapi.json`. It exposes only
+`POST /api/model/access/admin` and describes the session cookie and bearer.
+The [route tests](../../../apps/inventory/test/server/ModelRoute.test.ts) saw a 404
+for a non-operator and a 403 for a cross-site request, with no founding in either
+case. All 36 tests across these three files passed. No live organization was created.
