@@ -1274,6 +1274,9 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### usage-06: The check that the key works (`POST /system/ai-check`) takes its call without the gateway, once the gateway goes
 
+- **Done**. The endpoint is gone. Only a stored event may name the old purpose.
+  See the [decision and verification record](history/2026-12-21-check-removal.md).
+
 - **Block**: Command, Api clients
 - **Where**: `apps/inventory/src/server/App.handlers.ts:6`, `apps/inventory/src/server/App.handlers.ts:22-23`, `apps/inventory/src/server/App.handlers.ts:30-36`, `apps/inventory/src/api/v1/Api.contract.ts:8`, `apps/inventory/src/api/v1/Api.contract.ts:76`, `apps/inventory/src/api/v1/Api.contract.ts:98-106`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:97-106`, `packages/access/model/src/Allowance/Allowance.rules.ts:23`, `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts:40`, `apps/inventory/src/server/AddressLimit.service.ts:65`, `apps/inventory/test/server/Assistant.slow.test.ts:211-216`, `apps/inventory/test/server/Auth.slow.test.ts:198`
 - **Today**: `POST /system/ai-check` (`system.checkAi`) asks for the editor role, resolves `ModelAllowanceGateway`, takes one call with `allowance.take("check")` when a model is on, asks the model for a greeting and answers `AiCheck`; it fails `AiUnavailable` (503), `Forbidden` or `ModelCallsUsedUp` (429, with the sentence "The day's 40 AI calls are used. They come back over the next day."). No screen calls it: only tests do.
@@ -1348,6 +1351,9 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 - **Checked**: Where and today hold: Suggest.rules.ts:27 says the guard, never the model, sets the confidence (medium at most); :201 (also :243, :273) sets it; Suggestions.handler.ts:127 passes the model's answer through `guard`; `SuggestAnswer` (Suggest.rules.ts:33) asks no rating. `Domain.ExternalSystem(name, { op: { args, success, error } })` exists with that shape (node_modules/@alchemy.run/domain/src/ExternalSystem.ts:212-214). Brief rows "External system" (`Decider`, move 8) and "Confidence scores" (decisions 45 to 47, move 8) are real and 45, 46, 47 are open. Changed: the check says "the probability is on the stored suggestion", which needs a field the finding does not name (research/concepts/confidence-scores.md:242-244: an optional score on the suggestion's schema, columns on the store); a scoring call needs its own word in `ModelCallPurpose` and the take before it, which is decision 47; the op's shape and "a number beside each suggestion" are decision 45's first option, not settled; `@effect/ai-typesafe` is not installed and its key is not an agent's to resolve; `*.external.ts` in the catalog's model is today a hand-written port (`Answerer.external.ts`), so the file is the library's kind and said so. Size raised: contract, model, host adapter, store and the screen.
 
 ### usage-11: `POST /system/ai-check`: the brief names no place for it, and no screen calls it
+
+- **Closed**. The removal stands. There is no replacement operator command.
+  See the [decision and verification record](history/2026-12-21-check-removal.md).
 
 - **Block**: Api, Query, CLI, ExternalSystem
 - **Where**: `apps/inventory/src/server/App.handlers.ts:30-50`, `apps/inventory/src/api/v1/Api.contract.ts:76-87`, `apps/inventory/src/api/v1/Api.contract.ts:98-108`, `apps/inventory/src/server/AddressLimit.service.ts:65`, `apps/inventory/test/server/Auth.slow.test.ts:197-201`, `apps/inventory/test/server/Assistant.slow.test.ts:213`, `apps/inventory/test/server/AddressLimit.test.ts:84`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:28`, `explorations/alchemy-domain/research/concepts/http-api.md:169`

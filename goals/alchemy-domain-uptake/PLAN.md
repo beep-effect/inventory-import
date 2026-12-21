@@ -45,6 +45,13 @@ Three more need nothing at all, being tooling of the scratchpad: **tests-40**, *
 
 ## Done
 
+- **usage-06** `done`. The [endpoint removal](../../decisions/2026-12-15-the-ai-check-endpoint-is-removed.md)
+  and [stored-call decision](../../explorations/alchemy-domain/decisions/2026-12-16-the-check-purpose-stays-for-stored-calls-only.md)
+  leave `Check` readable only on old events. The [December 21 checks](history/2026-12-21-check-removal.md)
+  cover the API, sendable purposes and allowance count.
+- **usage-11** `closed`. Benjamin [kept the model check removed](../../explorations/alchemy-domain/decisions/2026-12-17-the-model-check-stays-removed.md).
+  The operator still has `GET /api/v1/system/status`.
+
 - **tests-01** `done`: `packages/catalog/model/test/StoryCoverage.test.ts`; fails naming `HistoryEnds` with its story taken out, and a command and a rejection added with no story (its own cases). The comment table in `Review.story.test.ts` is gone.
 - **tests-02** `done`: `packages/catalog/model/test/Annotations.test.ts`, which walks `CatalogApi.serves`; a trial Api over a trial view shows it names a silent view and a silent Api. The two cases moved from `ReviewModel.property.test.ts`.
 - **catalog-01** `done`: `Catalog.ARowsChangeIsOneItsImportGave`, a model invariant (searched, not proved); `verify` passes with the lock updated once by `UPDATE_VERIFY_LOCK=1`. No mutant was written for it (it is not a check of a `decide`).
