@@ -3022,6 +3022,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### tests-17: The Review step's test server goes: the draft's and the catalog screens' tests drive the real model in memory
 
+- **Done**. The [December 21 queue run](history/2026-12-21-import-receipts.md) passed all 36 tests,
+  including the [randomized orderings](history/2026-12-10-web-19-queue-property.md) on the catalog in memory.
+
 - **Block**: Host in memory, Story, Api clients, Decision, Stream, Query, Middleware
 - **Where**: `packages/catalog/web/test/support/draftWorld.ts:1-5`, `packages/catalog/web/test/support/draftWorld.ts:58-96`, `packages/catalog/web/test/support/draftWorld.ts:1524`, `packages/catalog/web/test/Draft.state.test.ts:1`, `packages/catalog/web/test/DraftServer.test.ts:19-26`, `packages/catalog/web/test/DraftLines.test.ts:1`, `packages/catalog/web/test/DraftPicks.test.ts:1`, `packages/catalog/web/test/KeptRows.test.ts:1`, `packages/catalog/web/test/TabRows.test.ts:1`, `packages/catalog/web/test/SessionAsked.test.ts:1`, `packages/catalog/web/test/ConfirmDraft.test.ts:1`, `packages/catalog/web/test/support/catalog.ts:26`, `packages/catalog/web/test/support/catalog.ts:41-43`, `packages/tooling/tool/cli/ledgers/unsafe-asserts.json:5`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:359`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:1947`, `packages/catalog/model/src/Catalog.model.ts:161`
 - **Today**: `support/draftWorld.ts` (1,858 lines) is a hand-written server and network for the draft machine, with its own `Command` union and `holds` check: it writes a waiting row only over what it names, drops parts made before a rematch and refuses a closed import; only `Draft.state.test.ts` (73 cases) plays it, in random orderings. `DraftLines`, `DraftPicks`, `KeptRows`, `TabRows`, `SessionAsked` and `ConfirmDraft` drive `step` or the wired atoms with the server's answers written by hand, and `DraftServer.test.ts` runs the real handler over the in-memory twins. `support/catalog.ts`'s `catalogClientWith(endpoints)` stands in for the HTTP client endpoint by endpoint for eighteen test files and claims its type with `unsafeAssert`, so a screen test passes on whatever the stand-in answers. Only the fold's property test runs the model itself (`Story.make(Catalog)`).
@@ -3154,6 +3157,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: The standing end-to-end proof stays fast: the messy sample stores 155 items and the result screen, the Items table and the stored rows agree.
 
 ### tests-26: The page's session test holds a model's command and a pushed read to what it holds an HTTP write to: never sent as somebody else, asked once, said in words _(not verified)_
+
+- **Done**. The [December 21 session run](history/2026-12-21-review-queue-session.md) checked the saved
+  command ID after an organization switch and the local Worker's watch after sign-out.
 
 - **Checks added**: `test/web/Shell/session.test.ts` drives a real `DecideRow` from the page's member client against
   the memory host. It checks that the decision waits for the pressing member, asks the session once on refusal,

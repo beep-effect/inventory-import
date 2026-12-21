@@ -45,6 +45,24 @@ Three more need nothing at all, being tooling of the scratchpad: **tests-40**, *
 
 ## Done
 
+- **host-21** `done`. [Correlation](history/2026-12-21-stage-and-confirm.md#host-21) traced the same
+  command ID from the confirm request to the item saga across two traces.
+- **host-22** `done`. [StagedTableHeld](history/2026-12-21-stage-and-confirm.md#host-22) held the projection,
+  then checked the uploader could read the table and another organization could not.
+- **tests-17** `done`. The [Review queue tests](history/2026-12-21-import-receipts.md) exercised one tab,
+  two tabs for one person and two people against the catalog in memory.
+- **tests-24** `done`. [LongReasons and OutcomeRows](history/2026-12-21-import-receipts.md) checked the
+  32,767-character cells on D1 and the stored decoder's treatment of long quotes.
+- **tests-25** `done`. [ImportsTwin](history/2026-12-21-import-receipts.md) compared the event and Result
+  with stored items on both imports and after taking the first back.
+- **tests-26** `done`. The [session and local stack checks](history/2026-12-21-review-queue-session.md)
+  preserved the original member's command across an organization switch and stopped the watch after sign-out.
+- **host-33** `done`. The [comment on pull request 2163 and declaration checks](history/2026-12-21-preview-readback.md)
+  showed the address and caught the removal of either resource. The comment predates the suspension of Preview.
+- **ops-05** `done`. The [operator checks](history/2026-12-20-move-9-merged-work.md) covered
+  [the single documented POST](../../apps/inventory/test/server/Security.test.ts) and
+  [the unauthenticated 404](../../apps/inventory/test/server/ModelRoute.test.ts).
+
 - **usage-06** `done`. The [endpoint removal](../../decisions/2026-12-15-the-ai-check-endpoint-is-removed.md)
   and [stored-call decision](../../explorations/alchemy-domain/decisions/2026-12-16-the-check-purpose-stays-for-stored-calls-only.md)
   leave `Check` readable only on old events. The [December 21 checks](history/2026-12-21-check-removal.md)
@@ -303,10 +321,7 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
 
 ## Not verified
 
-- **tests-26**, the saved decision queue waits for the review screen to use the new queue. The Catalog page session tests cover the
-  pressing member, organization-switch refusal, and watch recovery after session re-confirmation.
-  The local stack test covers Catalog's WebSocket expiry after sign-out.
-
-The original review left 40 items to verify. The [Preview comment on #2163 and the stack tests](history/2026-12-21-preview-readback.md) verify host-33. The [December 21 checks](history/2026-12-21-import-receipts.md) cover tests-24 and tests-25. The [staging and confirmation tests](history/2026-12-21-stage-and-confirm.md) verify host-21 and host-22. The original list follows.
+The original review left 40 items to verify. The list below preserves that starting point.
+The December 21 entries under [Done](#done) identify the checks that have since passed.
 
 tests-05, tests-06, tests-07, host-09, host-10, host-11, host-12, host-13, tests-14, usage-05, web-08, catalog-29, catalog-30, host-21, host-22, host-23, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, host-26, tests-31, tests-32, access-22, access-23, access-24, tests-35, tests-36, access-27, catalog-47, host-32, web-41, host-33, ops-08, ops-09, tests-38, host-34. Each is read against the code before its brief is written.
