@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
@@ -97,8 +98,11 @@ type Hosted = {
   readonly commits: () => number
 }
 
-/** A manual memory host, optionally holding just the draft writes from the group's own stream. */
-const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
+/** A manual memory host. A test may pause group projection or the item writer's read of the accepted plan. */
+const hosted = Effect.fnUntraced(function* (
+  holdGroup: boolean,
+  beforeWriting: Effect.Effect<void> = Effect.void
+): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
   const memory = InMemory.make({ manual: true })
   const store = yield* Layer.build(draftRowsMemory)
   const plans = yield* importResultsMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory), Layer.build)
@@ -162,13 +166,26 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       )
     })
   )
+  // The server prepares and replays against the original store below. Only the model waits to read it.
+  const storedPlans = Context.get(plans, ConfirmPlanStore)
+  const modelPlans = Context.add(
+    plans,
+    ConfirmPlanStore,
+    ConfirmPlanStore.of({
+      stage: storedPlans.stage,
+      get: (key) => Effect.andThen(beforeWriting, storedPlans.get(key)),
+      expired: storedPlans.expired,
+      keepAccepted: storedPlans.keepAccepted,
+      removeExpired: storedPlans.removeExpired
+    })
+  )
   const model = yield* Layer.build(
     Catalog.layer(handlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(suggestionPassTwins),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
-      Layer.provide(Layer.succeedContext(plans)),
+      Layer.provide(Layer.succeedContext(modelPlans)),
       Layer.provide(draftStoreLayer)
     )
   )
@@ -211,7 +228,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   yield* memory.control.drain
   return {
     drafts,
-    plans: Context.get(plans, ConfirmPlanStore),
+    plans: storedPlans,
     itemRows: Context.get(rows, ItemRowStore),
     items: Context.get(itemContext, CatalogApi.Client),
     itemSent,
@@ -260,6 +277,7 @@ const prepare: {
 
 type PrepareFailure = S.SchemaError | Effect.Error<Prepared>
 type ConfirmEffect = ReturnType<Hosted["server"]["ConfirmImport"]>
+type SnapshotFailure = Effect.Error<ReturnType<Hosted["member"]["ImportStatus"]["snapshot"]>>
 type HistoryFailure = Effect.Error<ReturnType<Hosted["member"]["ImportStatus"]["list"]>>
 type GroupFailure = Effect.Error<ReturnType<Hosted["member"]["DecideGroup"]>>
 type ReviewFailure = Effect.Error<ReturnType<Hosted["member"]["ImportReview"]>>
@@ -272,10 +290,12 @@ describe("preparing a confirm press on the memory host", () => {
     "the server accepts the prepared command with the review's four counts and replays its receipt",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      PrepareFailure | Effect.Error<ConfirmEffect> | HistoryFailure | NoPlan,
+      PrepareFailure | Effect.Error<ConfirmEffect> | HistoryFailure | SnapshotFailure | NoPlan,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const started = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const host = yield* hosted(false, Effect.andThen(Deferred.succeed(started, undefined), Deferred.await(release)))
       const current = reviewForConfirm({ storedItems: confirmStock, out: false })
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
       const command = yield* prepare({ ...press(host), shown }, host)
@@ -310,7 +330,15 @@ describe("preparing a confirm press on the memory host", () => {
       const repeated = yield* host.server.ConfirmImport(replay, { commandId })
       expect(repeated).toEqual(receipt)
       expect(host.commits()).toBe(before + 1)
-      yield* host.drain
+      const writing = yield* Effect.forkScoped(host.drain)
+      yield* Deferred.await(started)
+      const during = yield* host.member.ImportStatus.snapshot(importId, { atLeast: receipt }).pipe(
+        Effect.ensuring(Deferred.succeed(release, undefined))
+      )
+      expect(during.state).toMatchObject({ status: "Imported", confirmedAt: 2, writtenAt: 0 })
+      yield* Fiber.join(writing)
+      const after = yield* host.member.ImportStatus.snapshot(importId, { atLeast: receipt })
+      expect(after.state).toMatchObject({ status: "Imported", confirmedAt: 2, writtenAt: 2 })
       const history = yield* host.member.ImportStatus.list(importId)
       expect(
         A.map(

@@ -1799,6 +1799,10 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### web-27: The screen follows a confirm or a take-back it started, from the import's status, instead of waiting on one request
 
+[ConfirmPress](../../packages/catalog/domain/test/ConfirmPress.api.test.ts) pauses the item writer at its
+first plan read. The member asks for the status with the server's receipt before and after the release.
+The same command ID returns the same receipt. Reloading the screen during the write is still to check.
+
 - **Block**: View, Saga, Query, Api clients
 - **Where**: `packages/catalog/web/src/ReviewDraft.atoms.ts:363`, `packages/catalog/web/src/ReviewDraft.atoms.ts:377`, `packages/catalog/web/src/ReviewDraft.atoms.ts:389`, `packages/catalog/web/src/Imports.atoms.ts:240`, `packages/catalog/web/src/Imports.atoms.ts:272`, `packages/catalog/web/src/ResultStep.screen.tsx:190`, `packages/catalog/web/src/ResultStep.screen.tsx:192`
 - **Today**: The confirm is one request the draft machine sends (`call(api.imports.commit)` in the `Confirm` effect, ReviewDraft.atoms.ts:377): its answer is the whole `ImportView` with the result, put in place by `putConfirmed`. The take-back is `catalogApi.ask` (`takeBackImport`, Imports.atoms.ts:240), pressed from the Result step, and its button waits on that one answer. When a confirm's answer is lost the machine sends nothing more and asks for the import again, whose picture says what was written; both are one D1 batch, so there is nothing in between to show.
@@ -1813,6 +1817,10 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Checked**: Opened every file. The take-back is `catalogApi.ask` but at packages/catalog/web/src/Imports.atoms.ts:240-252, not in the two files named; the confirm is not `catalogApi.ask`: it is the draft machine's `Confirm` effect calling `call(api.imports.commit)` at ReviewDraft.atoms.ts:377, and a lost answer is already recovered today by asking for the import again (ReviewDraft.atoms.ts:389-392), so 'loses the answer' was overstated. Library: Api.ts has no saga (0 mentions), View.watch exists (View.ts:358), `atLeast` on view reads (Api.ts:140-258), `commandId` per call (Api.ts:1118). 'A count going up' cannot come from the import's own events folded into ImportStatus: the brief gives the import one event when the items are written (`ItemsWritten`, BRIEF 1050-1054, 'names proposed', 'not run'), and the count is 'from what is stored' (decision 5's answer, decision 17's 'the Result step counts up'), i.e. the query of web#27. 'A take-back in progress' is a new sentence, and what makes a take-back wait is 'not written' (BRIEF 1389-1396, 1429-1431): moved to blockedBy. Decisions 5, 17, 19, 31 are answered as cited; the row 'Saga' says move 4 while 'Order of moves' puts Item, its saga and ItemRows in move 3: move 3 kept.
 
 ### web-28: The Result step's numbers are read with the confirm's receipt
+
+[ImportResultCounts](../../packages/catalog/domain/test/ImportResultCounts.test.ts) compares the read
+with and without the receipt while each batch waits. The earlier states are NotConfirmed and Writing.
+The [fresh import](history/2026-12-21-move-3-readback.md) records the settled Result and D1 counts.
 
 - **Block**: Query, Projection, Api clients
 - **Where**: `packages/catalog/web/src/ResultStep.screen.tsx:149`, `packages/catalog/web/src/ResultStep.screen.tsx:152`, `packages/catalog/web/src/ResultStep.screen.tsx:205`, `packages/catalog/web/src/ResultStep.screen.tsx:230`, `packages/catalog/web/src/Imports.atoms.ts:31`, `packages/catalog/web/src/Imports.atoms.ts:272`, `packages/catalog/web/src/ReviewDraft.atoms.ts:377`
