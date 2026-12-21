@@ -19,7 +19,7 @@ request of its own.
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done [notes](history/2026-11-29-status-notes.md) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done [notes](history/2026-11-29-status-notes.md) |
 | 6 | The five longest files split | several days, one file a pull request | done [notes](history/2026-11-29-status-notes.md) |
-| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing [notes](history/2026-12-20-step-7-model.md) |
+| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing [notes](history/2026-12-20-step-7-live.md) |
 
 **Current blocker:** none of this goal's own. Step 6 is done: its last files were split in pull requests 115 (eight
 files) and 112. Step 7 is the goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119
