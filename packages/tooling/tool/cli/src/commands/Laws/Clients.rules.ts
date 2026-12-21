@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -28,8 +29,33 @@ const resolvedFrom = ({ from, specifier }: { readonly from: string; readonly spe
  *
  * @category formatting
  */
-export const clientFindings = (sources: R.ReadonlyRecord<string, string>): ReadonlyArray<Line> => {
-  const problems = A.flatMap(outsideClients, (client) => {
+export const clientFindings: {
+  /**
+   * Data-first. Check source files and dependencies together.
+   *
+   * **Example** (Checking a checkout with no source files)
+   *
+   * ```ts
+   * import { clientFindings } from "./Clients.rules.ts"
+   *
+   * clientFindings({}, [])
+   * ```
+   */
+  (sources: R.ReadonlyRecord<string, string>, dependencies: ReadonlyArray<string>): ReadonlyArray<Line>
+  /**
+   * Data-last. Choose the installed dependencies before supplying the source files.
+   *
+   * **Example** (Checking a checkout that added Grafana)
+   *
+   * ```ts
+   * import { clientFindings } from "./Clients.rules.ts"
+   *
+   * clientFindings(["@distilled.cloud/grafana"])({})
+   * ```
+   */
+  (dependencies: ReadonlyArray<string>): (sources: R.ReadonlyRecord<string, string>) => ReadonlyArray<Line>
+} = dual(2, (sources: R.ReadonlyRecord<string, string>, dependencies: ReadonlyArray<string>): ReadonlyArray<Line> => {
+  const active = A.flatMap(outsideClients, (client) => {
     const importsClient = (file: string) =>
       O.exists(R.get(sources, file), (source) =>
         A.some(
@@ -62,7 +88,14 @@ export const clientFindings = (sources: R.ReadonlyRecord<string, string>): Reado
           : [refusal(`${client.test} imports neither ${client.package} nor a file that does`)])
     ]
   })
+  const deferred = A.filter(["@distilled.cloud/grafana", "@distilled.cloud/onepassword"], (name) =>
+    A.contains(dependencies, name)
+  )
+  const problems = A.appendAll(
+    active,
+    A.map(deferred, (name) => err(`clients:check FAIL  ${name}: register a caller and a test in Clients.schema.ts`))
+  )
   return A.isArrayEmpty(problems)
     ? [out(`clients:check OK  ${A.length(outsideClients)} outside clients, each imported and tested`)]
     : problems
-}
+})

@@ -193,6 +193,10 @@
     },
     "clients:check": {
       "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/packages/drivers/cloudflare-analytics/src/CloudflareAnalytics.service.ts",
+        "$TURBO_ROOT$/packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/commands/Auth/AuthTrialEmailCode.command.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/commands/Auth/AuthTrialInbox.command.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/commands/Telemetry/Telemetry.command.ts",
