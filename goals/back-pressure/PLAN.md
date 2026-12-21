@@ -64,3 +64,6 @@ the documentation laws 7% and the build and test jobs 29%. The edit stage's call
 95th percentile, 163 of 4,642 recorded peaks at 1 GiB or more, the highest 4.01 GiB.
 
 **After.** Written by step 6.
+
+The [December 21 plan comparison](history/2026-12-21-plan-comparison.md) matched all 26 partitions.
+Preview remains selected but cannot start while the local-only decision holds.

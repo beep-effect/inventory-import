@@ -76,9 +76,9 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
 
 ## Acceptance
 
-- [ ] `bun run beep check pressure` prints, for a window, each refusal's check, stage and harness with the time
+- [x] `bun run beep check pressure` prints, for a window, each refusal's check, stage and harness with the time
       from the write to the refusal, and the median and 90th percentile of the late checks. [PLAN](PLAN.md) holds
-      the "before" week.
+      the "before" week. [Both report windows](history/2026-12-21-plan-comparison.md#checking-the-refusal-report).
 - [ ] The late checks are a committed list, each with the stage that first refuses it and its share of the "before"
       week's refusals. `bun run check` refuses a check of `ci.yml` that is on neither that list nor the edit stage.
 - [x] One refused edit in each of Claude Code, Codex, Cursor, Junie and Grok, each read from the record's line,
