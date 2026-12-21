@@ -131,17 +131,41 @@ const answers = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<bo
     Effect.orElseSucceed(() => false)
   )
 
+const grafanaAnswers = (port: number) => answers(HttpClientRequest.get(`http://127.0.0.1:${port}/api/health`))
+
+const collectorAnswers = (port: number) =>
+  answers(
+    HttpClientRequest.post(`http://127.0.0.1:${port}/v1/traces`).pipe(
+      HttpClientRequest.bodyText('{"resourceSpans":[]}', "application/json")
+    )
+  )
+
 /** Grafana and the collector both answer: the image starts them inside one container, and both take a little while. */
 const ready = Effect.fn("telemetry.ready")(function* (
   at: TelemetryPorts
 ): Effect.fn.Return<boolean, never, HttpClient.HttpClient> {
-  const grafana = yield* answers(HttpClientRequest.get(`http://127.0.0.1:${at.grafana}/api/health`))
+  const grafana = yield* grafanaAnswers(at.grafana)
   if (!grafana) return false
-  return yield* answers(
-    HttpClientRequest.post(`http://127.0.0.1:${at.otlp}/v1/traces`).pipe(
-      HttpClientRequest.bodyText('{"resourceSpans":[]}', "application/json")
-    )
-  )
+  return yield* collectorAnswers(at.otlp)
+})
+
+/** Check the current checkout without taking the lifecycle lock or changing the collector binding. */
+const stackStatus = Effect.fn("telemetry.status")(function* (): Effect.fn.Return<
+  string,
+  LifecycleError,
+  LifecycleServices | HttpClient.HttpClient
+> {
+  const { docker, port } = yield* projectTools
+  const running = yield* docker(["ps", "--status", "running", "--services", "lgtm"])
+  if (Str.trim(running) !== "lgtm") return "Telemetry is not up. This checkout's container is stopped or absent."
+  const grafana = yield* port("3000")
+  const dashboard = yield* grafanaAnswers(grafana).pipe(Effect.timeoutOption("5 seconds"))
+  if (!O.contains(dashboard, true)) return "Telemetry is not up. Grafana failed its health check."
+  const otlp = yield* port("4318")
+  const collector = yield* collectorAnswers(otlp).pipe(Effect.timeoutOption("5 seconds"))
+  return O.contains(collector, true)
+    ? "Telemetry is up."
+    : "Telemetry is not up. The collector failed its health check."
 })
 
 /**
@@ -204,7 +228,7 @@ const locked = Effect.fn("telemetry.locked")(function* (
 })
 
 /**
- * `telemetry up` and `telemetry down`.
+ * Start, inspect or stop this checkout’s telemetry stack.
  *
  * @category commands
  */
@@ -215,6 +239,15 @@ export const telemetryCommand = Command.make("telemetry").pipe(
     Command.make("up", {}, () => locked("up")).pipe(
       Command.withDescription("Start the telemetry stack and wait until it answers"),
       example({ does: "Starts the telemetry stack in Docker and waits until it answers" })
+    ),
+    Command.make("status", {}, () =>
+      stackStatus().pipe(
+        Effect.catchTag("CommandFailed", (failure) => Effect.succeed(`Telemetry is not up. ${failure.message}`)),
+        Effect.flatMap(Console.log)
+      )
+    ).pipe(
+      Command.withDescription("Check this checkout’s Docker container, Grafana and collector without starting them"),
+      example({ does: "Reports whether the telemetry stack is up" })
     ),
     Command.make("down", {}, () => locked("down")).pipe(
       Command.withDescription("Stop the telemetry stack and remove it"),
