@@ -8,8 +8,10 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { BetterAuthPlugin, DBAdapter } from "better-auth"
 import { APIError, createAuthEndpoint, createAuthMiddleware, sessionMiddleware } from "better-auth/api"
@@ -83,12 +85,21 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
   const native = username({ displayUsername: false })
   const current = Effect.fn("Username.current")(function* (
     subject: string
-  ): Effect.fn.Return<{ readonly username: TypedUsername | null }, APIError, Scope.Scope> {
-    const userId = yield* UserId.decodeEffect(subject).pipe(Effect.mapError(failed))
-    const registry = yield* client
-    const username = yield* registry.CurrentUsername({ userId }).pipe(Effect.mapError(failed))
+  ): Effect.fn.Return<{ readonly username: TypedUsername | null }, S.SchemaError | RpcClientError.RpcClientError> {
+    const userId = yield* UserId.decodeEffect(subject)
+    // Concurrent first requests can lose the Worker binding transport. Reopen the scoped client
+    // for this read only, keeping the authenticated subject fixed across attempts.
+    const username = yield* client.pipe(
+      Effect.flatMap((registry) => registry.CurrentUsername({ userId })),
+      Effect.scoped,
+      Effect.retry({
+        schedule: Schedule.exponential("250 millis"),
+        times: 2,
+        while: ({ reason }) => reason._tag === "HttpError" && reason.kind === "TransportError"
+      })
+    )
     return { username }
-  })
+  }, Effect.mapError(failed))
   const save = Effect.fn("Username.save")(function* (input: {
     readonly subject: string
     readonly username: TypedUsername
@@ -109,7 +120,7 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
       signInUsername: native.endpoints.signInUsername,
       currentUsername: createAuthEndpoint("/username/current", { method: "GET", use: [sessionMiddleware] }, (ctx) => {
         ctx.setHeader("Cache-Control", "private, no-store")
-        return current(ctx.context.session.user.id).pipe(Effect.scoped, hook)
+        return current(ctx.context.session.user.id).pipe(hook)
       }),
       saveUsername: createAuthEndpoint(
         "/username/claim",
