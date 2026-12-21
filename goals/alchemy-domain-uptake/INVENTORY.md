@@ -2536,7 +2536,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: A fast test of `planFor` (beside `packages/infra/test/StagePlan.test.ts`) that a stage kind the answer does not name has `discord` not given, and that a named kind reads exactly the two variables; the plan guard's text for a stage shows the two bindings only on a named stage.
 - **For the person**: Discord works on the stages he chose and is silently absent everywhere else, and the secret never appears in the repository, a log or the stack's output.
 
-### host-33: A preview's address is posted on its pull request by the GitHub provider's `Comment`, and a test reads that the stacks declare `Repository` and `Comment` _(not verified)_
+### host-33: A preview posts its address to its pull request
+
+- **[Verified December 21](history/2026-12-21-preview-readback.md)**. The comment on #2163 contains the preview address and the access rule. Removing either resource declaration made the corresponding stack tests fail. Preview is now disabled while the app is local-only. The original proposal follows.
 
 - **Block**: GitHub provider, The Cloudflare tutorial
 - **Where**: `packages/infra/src/GitHub.stack.ts:266`, `packages/infra/src/GitHub.stack.ts:113`, `packages/infra/src/Inventory.stack.ts:194`, `packages/infra/src/Inventory.stack.ts:222`, `packages/infra/src/StagePlan.rules.ts:64`, `.github/workflows/deploy.yml:30`, `.github/workflows/deploy.yml:58`, `.github/workflows/deploy.yml:80`, `packages/infra/test/InfraStage.test.ts:103`, `node_modules/@alchemy.run/github/src/Comment.ts:10`
