@@ -151,7 +151,7 @@
     "@commitlint/parse": "21.3.0",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
-    "@oxlint/plugins": "1.95.0",
+    "@oxlint/plugins": "1.98.0",
     "commonmark": "0.31.2",
     "effect": "catalog:",
     "messageformat": "4.1.0",
