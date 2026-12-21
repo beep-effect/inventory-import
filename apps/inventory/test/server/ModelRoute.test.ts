@@ -81,6 +81,9 @@ const RecordingModels = Layer.sync(Models, () => {
   const catalogServer: ModelsShape["catalogServer"] = Effect.die(
     Invariant.make({ message: "The route never reaches the catalog server Api." })
   )
+  const catalogMcp: ModelsShape["catalogMcp"] = Effect.fn("RecordingModels.catalogMcp")(() =>
+    Effect.die(Invariant.make({ message: "No MCP call on a member path." }))
+  )
   const catalogMember: ModelsShape["catalogMember"] = Effect.die(
     Invariant.make({ message: "The route never builds a catalog client." })
   )
@@ -111,6 +114,7 @@ const RecordingModels = Layer.sync(Models, () => {
     usageServer,
     catalogServer,
     catalogMember,
+    catalogMcp,
     member,
     accessServer,
     accessMember,

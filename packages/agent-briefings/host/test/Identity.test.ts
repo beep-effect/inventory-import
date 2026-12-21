@@ -1,6 +1,5 @@
 /**
- * `@inventory/agent-briefings-host` resolves and its identity composes: the package's first test, from before it held
- * code of its own.
+ * Check that {@link $I} prefixes identifiers with `@inventory/agent-briefings-host`.
  *
  * @packageDocumentation
  */

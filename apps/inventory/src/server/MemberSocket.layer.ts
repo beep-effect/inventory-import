@@ -26,6 +26,7 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
       const assistant: ModelsShape["assistant"] = models.assistant
       const usageServer: ModelsShape["usageServer"] = models.usageServer
       const catalogServer: ModelsShape["catalogServer"] = models.catalogServer
+      const catalogMcp: ModelsShape["catalogMcp"] = models.catalogMcp
       const catalogMember: ModelsShape["catalogMember"] = models.catalogMember
       const member: ModelsShape["member"] = (call) =>
         O.isNone(call.addressedMember)
@@ -41,6 +42,7 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
         usageServer,
         catalogServer,
         catalogMember,
+        catalogMcp,
         member,
         accessServer,
         accessMember,

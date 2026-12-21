@@ -46,6 +46,12 @@ export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
  */
 export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
   readonly assistant: HostedApis["demoFounding"]
+  /** Stateless catalog reads over the private binding. */
+  readonly catalogMcp: Effect.Effect<
+    HttpServerResponse.HttpServerResponse,
+    HttpServerError.HttpServerError,
+    HttpServerRequest.HttpServerRequest | Scope.Scope
+  >
   readonly usernameServer: ApiServer
   readonly accessAdmin: ApiServer
   readonly demoFounding: Effect.Effect<
@@ -103,6 +109,7 @@ export const routeByModel = Effect.fnUntraced(function* (
   const url = HttpServerRequest.toURL(request)
   // The HTTP RPC client joins the endpoint to an empty POST path, adding one trailing slash.
   const at = (path: string) => O.exists(url, ({ pathname }) => pathname === path || pathname === path + "/")
+  if (at("/mcp")) return yield* hosted.catalogMcp
   const dedicated = privateApi({ hosted, at })
   if (O.isSome(dedicated)) return yield* dedicated.value
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))

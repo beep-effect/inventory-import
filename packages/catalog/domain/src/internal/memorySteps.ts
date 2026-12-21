@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
@@ -746,8 +745,7 @@ export const takeBackStep: {
     )
     return { items, replaced }
   }
-  const passes = Num.clamp(write.confirms.length, { minimum: 1, maximum: 10 })
-  const put = A.reduce(A.range(1, passes), { items: state.items, replaced: state.replaced }, pass)
+  const put = A.reduce(marked, { items: state.items, replaced: state.replaced }, pass)
 
   const ofConfirm = (confirm: ConfirmId) => (entry: MemItem) =>
     entry.organizationId === org && entry.confirm === confirm

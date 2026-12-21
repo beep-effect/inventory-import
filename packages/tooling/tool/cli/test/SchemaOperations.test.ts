@@ -28,7 +28,7 @@ import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { schemaOperationsCommand } from "../src/commands/Laws/Laws.command.ts"
-import { mayReadSchemaOperations, scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
+import { scanSchemaOperations, schemaAdviceSite } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { HookIO } from "./support/hookIO.ts"
 import { json } from "./support/tree.ts"
@@ -60,13 +60,25 @@ const scan = (source: string) =>
     ]
   })
 
+it("keeps global declarations out of a shared patch program", () => {
+  const file = "packages/example/src/Read.ts"
+  const read = 'new FormData(form).get("key")'
+  const separate = (source: string) => schemaAdviceSite({ file, source })
+  expect(separate(read)).toEqual({ needed: true, separate: true })
+  expect(separate(`export {}\ndeclare global { const form: HTMLFormElement }\n${read}`)).toEqual({
+    needed: true,
+    separate: true
+  })
+  expect(separate(`export const value = ${read}`)).toEqual({ needed: true, separate: false })
+})
+
 it("avoids loading imports for edits without an operation site", () => {
   const file = "packages/example/src/Leaf.ts"
   const source = 'import type { Big } from "./Big"; export type Leaf = Pick<Big, "key">'
-  expect(mayReadSchemaOperations({ file, source })).toBe(false)
+  expect(schemaAdviceSite({ file, source }).needed).toBe(false)
   const ordinary = 'import { app } from "./Big"; const title = app.title; app.start()'
-  expect(mayReadSchemaOperations({ file, source: ordinary })).toBe(false)
-  expect(mayReadSchemaOperations({ file, source: 'import "./init"; export const label = "is()"' })).toBe(false)
+  expect(schemaAdviceSite({ file, source: ordinary }).needed).toBe(false)
+  expect(schemaAdviceSite({ file, source: 'import "./init"; export const label = "is()"' }).needed).toBe(false)
 })
 
 it.each([
@@ -75,7 +87,7 @@ it.each([
   'import { emit } from "./Big"; emit("ready")',
   'import { save } from "./Big"; save([1, 2])'
 ])("avoids a type program for ordinary data and callbacks in %s", (source) => {
-  expect(mayReadSchemaOperations({ file: "packages/example/src/Leaf.ts", source })).toBe(false)
+  expect(schemaAdviceSite({ file: "packages/example/src/Leaf.ts", source }).needed).toBe(false)
 })
 
 it.each([
@@ -93,7 +105,7 @@ it.each([
   "const initial = Wire.make({ value: 0 })",
   'const view = <span>{new FormData(form).get("name")}</span>'
 ])("keeps semantic advice for %s", (source) => {
-  expect(mayReadSchemaOperations({ file: "packages/example/src/View.tsx", source })).toBe(true)
+  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source }).needed).toBe(true)
 })
 
 it("reports only reads of native form snapshots, including immutable aliases and dynamic keys", () => {

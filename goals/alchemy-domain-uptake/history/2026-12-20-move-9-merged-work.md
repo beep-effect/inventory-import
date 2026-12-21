@@ -19,3 +19,30 @@ decisions. For usage-11, follow the [decision to keep the model check removed](.
 Move 10 depends on this row.
 
 The [table assistant reads](2026-12-20-assistant-reads.md) cover ops-06 and the read-only case of web-42.
+
+## December 21 checks on main
+
+At `deea905a68`, 171 tests passed in these groups.
+
+| Items | Tests | Count |
+| --- | --- | --- |
+| ops-04, ops-05, ops-08 | Inventory's Admin, Telemetry, Security and ModelRoute | 41 |
+| ops-04, ops-05 | Access host's SessionLookup | 26 |
+| tests-38, host-33 | The repository CLI's Clients, Clients.property and DeployWorkflow | 21 |
+| host-33 | Infra's GitHubResources, StackDeclarations and Stage.property | 75 |
+| ops-09 | The Cloudflare analytics driver's three test files | 8 |
+
+The [command](../../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-command-posts-to-the-existing-founding-route.md)
+and [document](../../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-document-describes-the-site-founding-route.md)
+use the site's founding route. The [analytics decision](../../../explorations/alchemy-domain/decisions/2026-12-17-worker-analytics-are-the-operators-alone.md)
+keeps account totals on the operator's command line. The driver tests replay responses. A live analytics read and
+the preview comment on a deployed pull request still need separate evidence. The telemetry suite covers startup
+and teardown. Its results alone do not establish every status case in ops-08.
+
+For usage-11, searching TypeScript and TSX under `apps` and `packages` found neither `checkAi` nor `ai-check`.
+This matches the decision to keep the endpoint removed.
+
+For ops-09 and tests-38, the outside-client check passed a fixture after the analytics driver lost its GraphQL
+import. Adding the driver to the list caught the missing import. A type-only import still passed, so the rule now
+requires a runtime import in a caller. The ten Clients and Clients.property tests pass with the change, including
+the missing import, type-only import and re-export cases. `bun run beep laws clients` found all six clients.

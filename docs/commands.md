@@ -858,6 +858,7 @@ The optional telemetry stack, in Docker
 | Command | What it does |
 | --- | --- |
 | `bun run beep app telemetry up` | Start the telemetry stack and wait until it answers |
+| `bun run beep app telemetry status` | Check this checkout’s Docker container, Grafana and collector without starting them |
 | `bun run beep app telemetry down` | Stop the telemetry stack and remove it |
 
 ### `bun run beep app build`

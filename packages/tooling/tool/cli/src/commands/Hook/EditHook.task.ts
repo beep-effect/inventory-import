@@ -196,6 +196,8 @@ const hookCommands = "packages/tooling/tool/cli/src/commands/Hook/Hook.command.t
  * @category models
  */
 export interface Edited {
+  /** Local multi-file edits resolve ownership together after the last write. */
+  readonly collect?: (file: string) => void
   readonly file: string
   readonly root: string
 }
@@ -352,7 +354,7 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
   // Only an advisory pass needs the TypeScript checker and the template sources it imports.
   const ownership = Effect.flatMap(
     Effect.promise(() => import("../Laws/SchemaOperations.check.ts")),
-    ({ schemaOperationHints }) => schemaOperationHints({ root: edited.root, file, source })
+    ({ schemaOperationHints }) => schemaOperationHints({ ...edited, file, source })
   )
   const inCheckout: Effect.Effect<ReadonlyArray<string>, RepoError, Repo | Platform> = repo.root === edited.root
     ? ownership

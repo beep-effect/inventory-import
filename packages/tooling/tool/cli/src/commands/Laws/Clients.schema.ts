@@ -14,7 +14,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { RepoFile } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-const ClientName = LiteralKit(["Resend", "Discord", "GitHub", "Docker", "OnePassword"]).pipe(
+const ClientName = LiteralKit(["Resend", "Discord", "GitHub", "Docker", "OnePassword", "CloudflareAnalytics"]).pipe(
   $I.annotate("ClientName", { description: "An outside client the application uses" })
 )
 type ClientName = typeof ClientName.Type
@@ -91,6 +91,13 @@ export const outsideClients: ReadonlyArray<OutsideClient> = [
     package: "@alchemy.run/docker",
     importedBy: ["apps/inventory/cli/src/commands/Telemetry/Telemetry.command.ts"],
     test: "apps/inventory/cli/test/Telemetry.test.ts",
+    declaredAs: O.none()
+  }),
+  OutsideClient.make({
+    name: "CloudflareAnalytics",
+    package: "effect/graphql",
+    importedBy: ["packages/drivers/cloudflare-analytics/src/CloudflareAnalytics.service.ts"],
+    test: "packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts",
     declaredAs: O.none()
   }),
   OutsideClient.make({

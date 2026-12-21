@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 /**
  * The local Witness MCP process. Standard output carries only MCP messages.
+ * The command opens the repository snapshot with {@link openWitness} and passes the reader to {@link serveWitness}.
  *
  * @packageDocumentation
  */

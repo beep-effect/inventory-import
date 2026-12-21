@@ -21,6 +21,7 @@ import * as Cookies from "effect/http/Cookies"
 
 import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
+import { JsonValue } from "@beep/schema/Wire"
 
 import { deviceGrantType } from "@inventory/access-host/DeviceGrant"
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
@@ -135,6 +136,37 @@ const pkceTokenFor = Effect.fn("TrialMcpTest.pkceTokenFor")(function* (input: {
   expect(traded.status).toBe(200)
   const token = yield* readJson({ schema: TokenAnswer, response: traded })
   return token.access_token
+})
+
+const readFacets = Effect.fn("TrialMcpTest.readFacets")(function* (input: {
+  readonly site: TrialApp
+  readonly bearer?: string
+}): Effect.fn.Return<Response> {
+  const name = "CatalogMemberApi_ItemFacets_ask"
+  const version = "2026-07-28"
+  const body = yield* JsonValue.FromJson.encodeEffect({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: {
+      name,
+      arguments: { input: {} },
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": { name: "trial", version: "1.0.0" }
+      }
+    }
+  }).pipe(Effect.orDie)
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": version,
+    "Mcp-Method": "tools/call",
+    "Mcp-Name": name
+  })
+  O.map(O.fromUndefinedOr(input.bearer), (token) => headers.set("Authorization", `Bearer ${token}`))
+  return yield* input.site.serve(new Request(`${testOrigin}/mcp`, { method: "POST", headers, body }))
 })
 
 const listItemsCall = ({
@@ -266,6 +298,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           challenge,
           state: "dana-prairie"
         })
+        const unsigned = yield* readFacets({ site })
+        expect(unsigned.status).toBe(401)
+        const facets = yield* readFacets({ site, bearer: danaToken })
+        expect(facets.status).toBe(200)
+        const reply = yield* readJson({ schema: S.Unknown, response: facets })
+        expect(reply).toMatchObject({ result: { isError: false, structuredContent: { value: { total: 0 } } } })
         const danaList = yield* listItemsCall({ site, bearer: danaToken, id: "dana-1" })
         yield* checkReply({ response: danaList, id: "dana-1", fixture: "empty" })
         for (const request of discovery) {
@@ -342,6 +380,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           jsonBody: { id: firstConsent.id }
         })
         expect(deletedConsent.status).toBe(200)
+        const revokedRead = yield* readFacets({ site, bearer: danaToken })
+        expect(revokedRead.status).toBe(403)
         const revoked = yield* listItemsCall({ site, bearer: danaToken, id: "dana-revoked" })
         yield* checkReply({ response: revoked, id: "dana-revoked", fixture: "revoked" })
         const memberPrairie = yield* loginWithOrg({
@@ -385,6 +425,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           cookie: Cookies.toCookieHeader(danaPrairie)
         })
         expect(removed.status).toBe(204)
+        const removedRead = yield* readFacets({ site, bearer: prairieToken })
+        expect(removedRead.status).toBe(403)
         const removedMcp = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-2" })
         yield* checkReply({ response: removedMcp, id: "m-p-2", fixture: "removed" })
         const northlineKept = yield* listItemsCall({ site, bearer: northlineToken, id: "m-n-2" })

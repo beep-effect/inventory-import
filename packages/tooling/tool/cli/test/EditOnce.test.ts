@@ -27,7 +27,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import type { EditDone } from "../src/commands/Hook/EditOnce.schema.ts"
 import { editNotice } from "../src/commands/Hook/EditOnce.schema.ts"
 import type { EditFixes } from "../src/commands/Hook/EditOnce.task.ts"
-import { EDIT_HOOK_DEADLINE, withinDeadline, writtenOnce } from "../src/commands/Hook/EditOnce.task.ts"
+import { EDIT_HOOK_DEADLINE, adviceInTime, withinDeadline, writtenOnce } from "../src/commands/Hook/EditOnce.task.ts"
 import type { EditWrite } from "../src/commands/Hook/Hook.schema.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import { exportsLaw, lets, stopping } from "./support/toyLaws.ts"
@@ -317,4 +317,11 @@ describe("hook edit's fixing, before it formats", () => {
       expect([done.written, done.fixEnd, text]).toEqual(["Kept", "Unreadable", "var = ;\n"])
     })
   )
+})
+
+it("keeps a slow file from spending another file's time for advice", () => {
+  const setup = 3000
+  expect(adviceInTime({ elapsed: 11500, setup, visit: 500 })).toBe(false)
+  expect(adviceInTime({ elapsed: 11499, setup, visit: 500 })).toBe(true)
+  expect(adviceInTime({ elapsed: 100, setup, visit: 12000 })).toBe(false)
 })

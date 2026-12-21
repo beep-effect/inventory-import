@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
@@ -69,6 +69,66 @@ const inLockedChild = Effect.fnUntraced(function* (): Effect.fn.Return<ConfigPro
 })
 
 describe("private telemetry", () => {
+  const requests = ["GET http://127.0.0.1:40100/api/health", "POST http://127.0.0.1:40101/v1/traces"]
+  for (const { scenario, message, count } of [
+    { scenario: "healthy", message: "Telemetry is up.", count: 2 },
+    { scenario: "stopped", message: "container is stopped or absent", count: 0 },
+    { scenario: "grafana", message: "Grafana failed", count: 1 },
+    { scenario: "collector", message: "collector failed", count: 2 },
+    { scenario: "daemon", message: "daemon unavailable", count: 0 }
+  ] as const) {
+    it.effect(
+      `checks status without changing the stack when the scenario is ${scenario}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const probes = MutableRef.make(A.empty<string>())
+        const http = HttpClient.make((request) => {
+          MutableRef.update(probes, A.append(`${request.method} ${request.url}`))
+          const failed = scenario === (request.method === "GET" ? "grafana" : "collector")
+          return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: failed ? 503 : 200 })))
+        })
+        const result = yield* ranIn({
+          tree: {},
+          env: { HOME: "/tmp" },
+          run: Effect.gen(function* () {
+            const app = yield* App
+            const proxy = yield* localProxy
+            const base = [
+              "compose",
+              "-p",
+              proxy.name("inventory-telemetry"),
+              "-f",
+              app.file("telemetry", "compose.yaml")
+            ]
+            const docker: (typeof Docker.Service)["run"] = (args) => {
+              if (A.last(args).pipe(O.contains("3000"))) {
+                expect(args).toEqual([...base, "port", "lgtm", "3000"])
+                return Effect.succeed(output("127.0.0.1:40100"))
+              }
+              if (A.last(args).pipe(O.contains("4318"))) {
+                expect(args).toEqual([...base, "port", "lgtm", "4318"])
+                return Effect.succeed(output("127.0.0.1:40101"))
+              }
+              expect(args).toEqual([...base, "ps", "--status", "running", "--services", "lgtm"])
+              if (scenario === "daemon")
+                return Effect.succeed({
+                  exitCode: ChildProcessSpawner.ExitCode(1),
+                  stdout: "",
+                  stderr: "daemon unavailable"
+                })
+              return Effect.succeed(output(scenario === "stopped" ? "" : "lgtm\n"))
+            }
+            yield* telemetry(["telemetry", "status"]).pipe(withDocker(docker))
+          }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        })
+        assertSuccess(result.result, undefined)
+        const text = A.join(result.out, " ")
+        expect(text).toContain(message)
+        if (scenario !== "healthy") expect(text).toContain("Telemetry is not up.")
+        expect(MutableRef.get(probes)).toEqual(A.take(requests, count))
+      })
+    )
+  }
+
   it.effect(
     "refuses Docker endpoints other than positive decimal loopback TCP ports",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {

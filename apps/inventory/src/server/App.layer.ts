@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual, memoize } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -34,7 +35,7 @@ import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
-import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
+import { McpItemSource, mcpRouteWith } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -60,7 +61,7 @@ import { FoundingAccounts } from "./FoundingAccounts.service.ts"
 import { KnowledgeOverModel } from "./Knowledge.layer.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
-import type { Models } from "./Models.service.ts"
+import { Models } from "./Models.service.ts"
 import {
   HostedViewReader,
   ImportCommandsOverCatalog,
@@ -169,7 +170,10 @@ export const makeRoutes = <E, R>(options: {
       Effect.sync(() => operatorDocument(OperatorApi))
     ),
     SignInRoute,
-    McpRoute,
+    Models.pipe(
+      Effect.map((models) => mcpRouteWith(O.some(models.catalogMcp))),
+      Layer.unwrap
+    ),
     KnowledgeRoutes,
     KnowledgeMcp,
     AgentConfigurationRoute,
