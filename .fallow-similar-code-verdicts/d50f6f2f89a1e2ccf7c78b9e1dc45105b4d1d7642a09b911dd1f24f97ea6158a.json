@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d50f6f2f89a1e2ccf7c78b9e1dc45105b4d1d7642a09b911dd1f24f97ea6158a",
+  "review_key": "similar-code:review:v1:4db271bde5ebbc39912ffb8a6068c7e38928d92def6e7a7091a4d9e5139406f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames checks the merged fields and aisle when both states are stored. The other edit rule enforces the state transition and matches the resulting version to every emitted event. A right version can accompany wrong values."
+}

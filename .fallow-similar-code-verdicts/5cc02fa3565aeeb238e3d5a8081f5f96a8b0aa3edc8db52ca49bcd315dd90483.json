@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5cc02fa3565aeeb238e3d5a8081f5f96a8b0aa3edc8db52ca49bcd315dd90483",
+  "review_key": "similar-code:review:v1:272fc6afd8cf976a88c07c8b0c64e849dd724106169c2f0c35529f8465e1529a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdsEdit takes two stored states and checks the merge and aisle, including conflicts and retries. The transition rule handles absent and removed states too and checks event versions. Its inputs and proof obligation differ from the value helper."
+}
