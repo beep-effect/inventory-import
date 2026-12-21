@@ -205,3 +205,15 @@ same check back to green across 4,570 files in 119 packages. The root check runs
 `.store.ts` or `.gateway.ts`.
 
 These checks leave the November lock rewrite and the missing checks at individual steps on record.
+
+## Host files and registry lookups
+
+On main at `e8443c627e`, `packages/access/host/src` held `Access.host.ts` and `Auth.config.ts`.
+It held none of `Host.ts`, `Config.ts` or `Adapters.ts`. The catalog host had
+`packages/catalog/host/src/Catalog.host.ts`. The CLI's `registeredKind` returned the `host` row for
+both hosts and the `config` row for the auth file.
+
+All 67 keys in `kinds` were endings. For each key, a Bun assertion compared the row with the result
+of `registeredKind` for both `packages/first/src/One.<key>.ts` and `packages/second/src/Two.<key>.ts`.
+All 134 lookups returned the corresponding row. The CLI tests in `Kinds.test.ts`, `BlockFiles.test.ts`
+and `ModuleFolders.test.ts` passed on the same commit, 70 in the first project and 31 in the second.
