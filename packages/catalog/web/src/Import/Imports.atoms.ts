@@ -58,7 +58,7 @@ import type { CatalogClient, Client } from "../Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { forgetDraft } from "../Draft/Draft.runtime.ts"
 import { followItemsLeaving } from "../Items/ItemsArrival.atoms.ts"
-import { importTableOf, importViewOf, openWorkbookOf } from "./ImportView.atoms.ts"
+import { importTableOf, importViewOf, openWorkbookOf, takeBacksOutOf } from "./ImportView.atoms.ts"
 import { afterImportChange } from "./Imports.data.ts"
 import { putView } from "./Imports.runtime.ts"
 import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
@@ -371,15 +371,27 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
     // The press's own id, made once and sent again with any retry, and the import's last change as the Result step
     // read it. It reaches the server even when the person leaves the page right after pressing.
     const payload = TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
-    const done = yield* outlivesThePage(
-      catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
-    )
     const registry = yield* AtomRegistry.AtomRegistry
-    registry.set(importViewOf(view.id), done)
-    invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
-    // The items leave one by one after the take-back is recorded: the Items page is asked again once they are gone.
-    followItemsLeaving({ registry, view: done })
-    return done
+    const out = takeBacksOutOf(view.id)
+    return yield* Effect.acquireUseRelease(
+      Effect.sync(() => registry.update(out, (count) => count + 1)),
+      () =>
+        outlivesThePage(catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))).pipe(
+          Effect.tap((done) =>
+            Effect.sync(() => {
+              registry.set(importViewOf(view.id), done)
+              invalidate([
+                ...afterImportChange,
+                ...catalogKeys.items,
+                ...catalogKeys.itemFacets,
+                ...catalogKeys.changes
+              ])
+              followItemsLeaving({ registry, view: done })
+            })
+          )
+        ),
+      () => Effect.sync(() => registry.update(out, (count) => count - 1))
+    )
   }),
   { concurrent: true }
 )
