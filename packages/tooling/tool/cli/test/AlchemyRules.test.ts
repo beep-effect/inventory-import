@@ -39,7 +39,13 @@ import {
   size,
   workspaceWritten
 } from "../src/commands/Alchemy/AlchemyPin.rules.ts"
-import { crc32, gzipFramed, tarArchive, tarMembers } from "../src/commands/Alchemy/AlchemyTar.rules.ts"
+import {
+  crc32,
+  gzipFramed,
+  tarArchive,
+  tarFilesLeavingLinks,
+  tarMembers
+} from "../src/commands/Alchemy/AlchemyTar.rules.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 
 const encoder = new TextEncoder()
@@ -105,6 +111,28 @@ layer(Layer.merge(Digest.layerWebCrypto, Deflate.layer))("vendor alchemy, the ar
   it("reads back an archive of regular files, and refuses a member of another type by name", () => {
     expect(Result.getOrThrow(tarMembers(tarArchive([short])))).toEqual([short])
     expect(tarMembers(tarArchive([long]))).toEqual(
+      Result.fail("././@PaxHeader: a member of type 'x', not a regular file")
+    )
+  })
+
+  it("leaves a symbolic link out of an upstream build and names it, where the strict reader refuses it", () => {
+    const link = TarMember.make({
+      ...short,
+      name: "package/src/fixtures/linked",
+      mode: 0o777,
+      size: 0,
+      type: 0x32,
+      linkname: "real",
+      content: O.none()
+    })
+    expect(tarMembers(tarArchive([short, link]))).toEqual(
+      Result.fail("package/src/fixtures/linked: a member of type '2', not a regular file")
+    )
+    expect(Result.getOrThrow(tarFilesLeavingLinks(tarArchive([link, short])))).toEqual({
+      members: [short],
+      links: ["package/src/fixtures/linked"]
+    })
+    expect(tarFilesLeavingLinks(tarArchive([long]))).toEqual(
       Result.fail("././@PaxHeader: a member of type 'x', not a regular file")
     )
   })
