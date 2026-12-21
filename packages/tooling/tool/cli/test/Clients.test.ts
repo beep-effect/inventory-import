@@ -17,7 +17,18 @@ const testFile = "apps/inventory/cli/test/Telemetry.test.ts"
 
 describe("laws clients", () => {
   it("accepts one caller per client and test imports from package submodules", () => {
-    expect(clientFindings(complete)).toEqual([out("clients:check OK  5 outside clients, each imported and tested")])
+    expect(clientFindings(complete)).toEqual([out("clients:check OK  6 outside clients, each imported and tested")])
+  })
+
+  it.each([
+    'import * as Effect from "effect/Effect"',
+    'import type * as GraphQLProtocol from "effect/graphql/GraphQLProtocol"',
+    'export * from "effect/graphql/GraphQLClient"'
+  ])("refuses an analytics driver with no runtime GraphQL import (%s)", (source) => {
+    const driver = "packages/drivers/cloudflare-analytics/src/CloudflareAnalytics.service.ts"
+    expect(clientFindings({ ...complete, [driver]: source })).toEqual([
+      err(`clients:check FAIL  CloudflareAnalytics: no importer of effect/graphql in ${driver}`)
+    ])
   })
 
   it("names the client when its only caller disappears", () => {
@@ -35,7 +46,7 @@ describe("laws clients", () => {
   it("accepts a test that imports a caller by its relative path", () => {
     const source = 'import { telemetryCommand } from "../src/commands/Telemetry/Telemetry.command.ts"'
     expect(clientFindings({ ...complete, [testFile]: source })).toEqual([
-      out("clients:check OK  5 outside clients, each imported and tested")
+      out("clients:check OK  6 outside clients, each imported and tested")
     ])
   })
 
