@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3995f608aeb53705ff808570765efbd2d1c1665c7c3da884a114c4c7dfe9d05",
+  "review_key": "similar-code:review:v1:58cd928a092fc6aab6cda2084c816bb2a7f022947a19dd4fb79b8fac30df4fb5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GridBandGroup draws the band above a fix group's rows in the grid, sized to the actions column, with undo and typing another value. GroupCard draws the same kind of group as a queue card with touch-sized buttons and a tick list of its rows."
+}

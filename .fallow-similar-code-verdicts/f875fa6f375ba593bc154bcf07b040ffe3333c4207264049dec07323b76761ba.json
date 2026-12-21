@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f875fa6f375ba593bc154bcf07b040ffe3333c4207264049dec07323b76761ba",
+  "review_key": "similar-code:review:v1:334b59d13f8bc7d8e4cdcb5e5a5312378632c6ab2d83d73f4e988d642e9e8071",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowCard draws a whole queue card with its reason, facts and answers. usePrimaryAnswer returns only a grid row's main answer, in small buttons with tooltips and popovers, and none when the grid is read-only or a band already answers."
+}

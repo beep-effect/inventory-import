@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a98aa7e46e73ef9f7570ba56d1fb597e173042544c54ee08c309b57345acaaf3",
+  "review_key": "similar-code:review:v1:3eb9d1bcc327ed787e23d22363106e541557031617f4bc9fcc5f411004b6ddd1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "RowCard draws one row's queue card. actionsFit measures the width the grid's actions column needs across every row showing. They share only reading a row's open problem and its answer."
+}

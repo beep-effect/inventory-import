@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf374ef95e35139eb11df308a5839ba13ad1974b13a8548350f5b5d021ff1b09",
+  "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getHasKeys in data-grid-row.tsx, data-grid-features.ts and data-grid-select-column.tsx is the same three-line for...in test for any enumerable key, module-private in each file. The files are vendored and carry local changes, but this helper is kept in each one as it was imported."
+}
