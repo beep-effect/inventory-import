@@ -15,12 +15,15 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
+import { emit } from "../../Report.schema.ts"
 import { isDocLedgerTask, lawPackage, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { turboFiles } from "../../Turbo.task.ts"
 import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
+import { ExamplesFinding, ExamplesRun } from "../Docs/Examples.schema.ts"
+import { docsExamples, examplesSentence } from "../Docs/Examples.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
-import type { CheckRunFailed } from "./CheckSummary.schema.ts"
+import { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import type { PartitionId } from "./CiPartition.schema.ts"
@@ -167,5 +170,14 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
+  // A cache hit restores current examples but leaves files from deleted fences. The root laws can read
+  // those files before any package writer starts, so reconcile the generated tree before starting turbo.
+  const flags = A.takeWhile(input.args, (arg) => arg !== "--")
+  if (!A.some(flags, (arg) => /^--(?:dry|dry-run|graph)(?:=|$)/.test(arg))) {
+    const findings = yield* docsExamples(ExamplesRun.make({ write: true, only: O.none() }))
+    yield* emit(examplesSentence)(A.filter(findings, (finding) => !ExamplesFinding.guards.Wrote(finding))).pipe(
+      Effect.mapError(() => CheckRunFailed.make({ code: 1 }))
+    )
+  }
   yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })
