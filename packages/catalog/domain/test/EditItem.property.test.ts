@@ -21,7 +21,12 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import {
+  canMergeItemValues,
+  editVersion,
+  mergeItemValues,
+  sameItemValues
+} from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import { CreateVersion } from "@inventory/catalog-domain/Item/values/CreateVersion.value"
@@ -38,11 +43,19 @@ const editor = Actor.make({
   role: "editor",
   agent: O.none()
 })
-const press = { commandId: Str.repeat(20)("confirm/2/0") }
+const press = { version: 1, commandId: Str.repeat(20)("confirm/2/0") }
 const target = { organizationId: editor.organizationId, sku: "BLT-0042", expect: "v1", aisle: "A-12" }
 const imported = ["sku", "tags", "dimensions", "vendors"] as const
 // Compared as values: a cost read back from its digits is the same cost in another scale (10 is 1e1 when drawn).
 const sameImported = S.toEquivalence(S.Struct(Struct.pick(ItemFields.fields, imported)))
+
+it("distinguishes positions when long press ids share a prefix and bounds the largest position", () => {
+  const last = editVersion({ commandId: press.commandId + "a", version: 9007199254740991 })
+  const previous = editVersion({ commandId: press.commandId + "b", version: 9007199254740990 })
+  expect(last).not.toBe(previous)
+  expect(last.length).toBeLessThanOrEqual(64)
+  expect(S.decodeUnknownOption(CreateVersion)(last)).toEqual(O.none())
+})
 
 it.effect.prop(
   "an edit preserves the imported SKU, tags, dimensions and vendors as well as the creator and organization",
@@ -62,11 +75,11 @@ it.effect.prop(
     const values = yield* ItemValues.FromJson.encodeEffect(edit)
     // Even if every record value matches, moving the item from no aisle always records one event.
     const command = EditItem.Command.make({ ...target, sku: item.sku, values })
-    const request = { commandId: press.commandId + commandId }
+    const request = { version: 1, commandId: commandId + press.commandId }
     const events = yield* EditItem.decide(before, command, request).pipe(Effect.provideService(CurrentActor, editor))
     expect(events).toHaveLength(1)
     const event = yield* Effect.fromOption(A.head(events)).pipe(Effect.orDie)
-    expect(event.version).toMatch(/^edit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+    expect(event.version).toBe(`edit/${Str.slice(0, 36)(request.commandId)}@1`)
     expect(event.version).not.toBe(command.expect)
     expect(event.version.length).toBeLessThanOrEqual(64)
     expect(S.decodeUnknownOption(CreateVersion)(event.version)).toEqual(O.none())

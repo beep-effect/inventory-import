@@ -5099,7 +5099,7 @@
       "kind": "Field",
       "file": "src/Item/commands/EditItem.command.ts",
       "anchors": ["Effect.fn(\"Item.EditItem\")", "ItemEdited.Event.make({"],
-      "old": "version: editVersion({ commandId: context.commandId, expect: cmd.expect })",
+      "old": "version: editVersion(context)",
       "new": "version: cmd.expect",
       "proof": "test/Item.prove.test.ts",
       "expect": "Story",

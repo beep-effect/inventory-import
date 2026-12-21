@@ -170,9 +170,9 @@ const edit = EditItem.Command.make({
   aisle: "A-12"
 })
 const firstPress = { commandId: "press/1/0" }
-const firstEdit = editVersion({ ...firstPress, expect: edit.expect })
+const firstEdit = editVersion({ ...firstPress, version: 1 })
 const nextPress = { commandId: "press/2/0" }
-const nextEdit = editVersion({ ...nextPress, expect: firstEdit })
+const nextEdit = editVersion({ ...nextPress, version: 2 })
 /** What that edit records when `by` sends it. */
 const edited = (by: Actor) =>
   ItemEdited.Event.make({

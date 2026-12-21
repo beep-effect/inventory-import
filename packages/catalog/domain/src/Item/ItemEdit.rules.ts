@@ -12,8 +12,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { nameUuidOf } from "@beep/text/NameUuid"
-
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 
 import { Fields, heldAisle } from "./ItemText.schema.ts"
@@ -72,19 +70,15 @@ export const canMergeItemValues = (input: Edit): boolean => O.isSome(merged(inpu
 export const mergeItemValues = (input: Edit): string => merged(input).pipe(O.toArray, A.join(""))
 
 /**
- * The version an accepted edit gives the item, made by the model from the press's command id and the version it
- * replaces: `edit/` and a name-based UUID, so one press on one version always gives the same version, and no import's
- * `confirm/row/part` version can be one.
+ * The Save id and the position before its event, scoped to this item's stream.
  *
  * **Details**
  *
- * The name holds the replaced version's length before it, so no two pairs of version and command id share a name.
- * MD5 is pure TypeScript in `effect`, so the name always hashes; the fallback names the press itself.
+ * The browser sends a 36-character UUID. Bound any other id to the same space. The stream position
+ * distinguishes even two presses with the same prefix. The final segment contains an @, so no id,
+ * including one with slashes, can turn this token into an import's confirm/row/part.
  *
  * @category constructors
  */
-export const editVersion = ({ commandId, expect }: { readonly commandId: string; readonly expect: string }): string =>
-  O.match(nameUuidOf(`EditItem:${expect.length}:${expect}:${commandId}`), {
-    onNone: () => Str.slice(0, 64)(`edit/${commandId}`),
-    onSome: (id) => `edit/${id}`
-  })
+export const editVersion = ({ commandId, version }: { readonly commandId: string; readonly version: number }): string =>
+  `edit/${Str.slice(0, 36)(commandId)}@${version}`

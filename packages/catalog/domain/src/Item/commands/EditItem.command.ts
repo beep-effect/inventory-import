@@ -167,7 +167,7 @@ export const decide: {
    * const fields = '{"sku":"BLT-0042","tags":[],"dimensions":null,"vendors":[],"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields, version: "v1" })
    * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12" })
-   * const after = decide(command, { commandId: "press" })(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
+   * const after = decide(command, { commandId: "press", version: 1 })(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.version.startsWith("edit/") // => true
    * after[0]?.aisle // => "A-12"
@@ -175,7 +175,7 @@ export const decide: {
    */
   (
     cmd: Command,
-    context: { readonly commandId: string }
+    context: { readonly commandId: string; readonly version: number }
   ): (
     s: ItemState.State
   ) => Effect.Effect<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor>
@@ -196,7 +196,7 @@ export const decide: {
    * const fields = '{"sku":"BLT-0042","tags":[],"dimensions":null,"vendors":[],"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields, version: "e1", aisle: "A-12" })
    * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12" })
-   * const after = decide(before, command, { commandId: "retry" }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
+   * const after = decide(before, command, { commandId: "retry", version: 2 }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.length // => 0
    * ```
@@ -204,14 +204,14 @@ export const decide: {
   (
     s: ItemState.State,
     cmd: Command,
-    context: { readonly commandId: string }
+    context: { readonly commandId: string; readonly version: number }
   ): Effect.Effect<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor>
 } = dual(
   3,
   Effect.fn("Item.EditItem")(function* (
     s: ItemState.State,
     cmd: Command,
-    context: { readonly commandId: string }
+    context: { readonly commandId: string; readonly version: number }
   ): Effect.fn.Return<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor> {
     const { actor, item } = yield* openStoredItem({ state: s, organizationId: cmd.organizationId })
     // The item already says what the edit says: the same edit sent again, which writes nothing.
@@ -226,7 +226,7 @@ export const decide: {
       ItemEdited.Event.make({
         fields,
         aisle: cmd.aisle,
-        version: editVersion({ commandId: context.commandId, expect: cmd.expect }),
+        version: editVersion(context),
         by: actor.memberId,
         audit: O.some(EditAudit.make({ operator: actor.operator }))
       })

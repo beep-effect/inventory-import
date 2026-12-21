@@ -275,7 +275,7 @@ const creation = {
   fields: recordOf({ ...original, sku: key.sku })
 }
 const press = { commandId: "witness-edit" }
-const change = { aisle: "A-12", version: editVersion({ ...press, expect: creation.version }) }
+const change = { aisle: "A-12", version: editVersion({ ...press, version: 1 }) }
 const edit = EditItem.Command.make({ ...key, aisle: change.aisle, expect: creation.version, values: valuesOf(edited) })
 const merged = recordOf({ ...edited, sku: key.sku })
 const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
@@ -310,7 +310,7 @@ const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
     ItemEdited.Event.make({
       aisle: change.aisle,
       by,
-      version: editVersion({ commandId: "witness-next", expect: change.version }),
+      version: editVersion({ commandId: "witness-next", version: 2 }),
       fields: creation.fields,
       audit: O.some(EditAudit.make({ operator: actor.operator }))
     })
