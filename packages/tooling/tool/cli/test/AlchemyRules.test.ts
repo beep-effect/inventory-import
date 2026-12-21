@@ -117,12 +117,18 @@ layer(Layer.merge(Digest.layerWebCrypto, Deflate.layer))("vendor alchemy, the ar
 
   it("leaves a symbolic link out of an upstream build and names it, where the strict reader refuses it", () => {
     const link = TarMember.make({
-      ...short,
       name: "package/src/fixtures/linked",
       mode: 0o777,
+      uid: 0,
+      gid: 0,
       size: 0,
+      mtime: 499162500,
       type: 0x32,
       linkname: "real",
+      uname: "",
+      gname: "",
+      devmajor: 0,
+      devminor: 0,
       content: O.none()
     })
     expect(tarMembers(tarArchive([short, link]))).toEqual(
