@@ -84,7 +84,7 @@ it.effect(
             ? web
             : catalogMcpRequest({ web, member: { id: caller.memberId, organizationId: caller.organizationId } })
         const response = yield* Effect.promise(() => handler(request))
-        return yield* Effect.promise((): Promise<unknown> => response.json())
+        return yield* Effect.promise<unknown>(() => response.json())
       })
     const prairie = ask(ana)
     const harbor = ask(hal)

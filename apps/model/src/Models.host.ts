@@ -46,6 +46,7 @@ import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/Decider
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
@@ -205,7 +206,11 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
         CatalogMcp.pipe(
           Layer.provide(Layer.succeedContext(Context.add(catalog, CatalogMemberSession, catalogMcpSession(sessions))))
         )
-      ).pipe(Effect.orDie)
+      ).pipe(
+        Effect.catchTag("IllegalArgumentError", (cause) =>
+          Effect.die(Invariant.make({ message: `The static catalog MCP registration is invalid. ${cause.message}` }))
+        )
+      )
       const found: DemoFoundingShape["found"] = O.match(O.fromUndefinedOr(host.demoClaims), {
         onNone: () => () => Effect.fail(DemoEntryRefused.make({})),
         onSome: (claims) => {
