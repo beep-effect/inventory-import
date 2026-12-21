@@ -209,6 +209,10 @@ const regularMember = ({ type, name }: { readonly type: number; readonly name: s
 /** The type byte of a symbolic link: `2`. */
 const isSymbolicLink = S.is(S.Literal(0x32))
 
+/** A member the reader takes: a regular file, or a symbolic link when the reader takes links. */
+const acceptedMember = (member: { readonly type: number; readonly name: string; readonly links: boolean }): boolean =>
+  regularMember(member) || (member.links && isSymbolicLink(member.type))
+
 /** The numbers of one header (its checksum checked), its full name and its type; or why it is not a member taken. */
 const headerRead = ({
   header,
@@ -255,7 +259,7 @@ const headerRead = ({
   const textual = A.every([names.name, names.linkname, names.uname, names.gname, names.prefix], asciiAt(header))
   const full = Str.isEmpty(prefix) ? name : `${prefix}/${name}`
   if (!textual) return Result.fail(`${full}: a name in its header is not ASCII`)
-  if (!regularMember({ type, name }) && !(links && isSymbolicLink(type)))
+  if (!acceptedMember({ type, name, links }))
     return Result.fail(`${full}: a member of type ${`'${String.fromCharCode(type)}'`}, not a regular file`)
   return Result.succeed({ numbers: read, full, type })
 }
