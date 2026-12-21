@@ -219,6 +219,7 @@ describe("private telemetry", () => {
             tool: ToolRun
           ): Effect.fn.Return<string, PlatformError.PlatformError> {
             if (!Str.endsWith("/api/health")(A.last(tool.args).pipe(O.getOrElse(() => "")))) return "1"
+            expect(tool.args).toContain("--header=Accept: text/html")
             expect(tool.args).toContain("\n%{http_code} %header{x-portless}")
             yield* withdrawn
             const count = MutableRef.updateAndGet(routeProbes, Num.increment)

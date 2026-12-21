@@ -77,6 +77,7 @@ const projectTools = Effect.gen(function* () {
       "--ipv4",
       "--max-time",
       "3",
+      "--header=Accept: text/html",
       "--write-out",
       "\n%{http_code} %header{x-portless}",
       `${grafana}/api/health`
