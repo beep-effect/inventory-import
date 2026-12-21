@@ -1258,7 +1258,10 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 - **For the person**: They see how many of the day's 40 AI calls are left before they spend one, and it changes as a colleague uses them. Must not lose: no organization sees another's count; after midnight UTC it reads the full 40 again without anyone taking a call first; when the calls are used up the feature says so and its rules answer.
 - **Checked**: 'Today' holds: the port has one method (AllowanceStore.store.ts:69-73), `SystemStatus` carries no count (Api.ts:61-73), the only words are `usedUpWords` (ModelAllowance.port.ts:89, not 88). One thing was missed: no screen reads `GET /system/status` at all (no caller in `apps/inventory/src/web`, `packages/client` or any web package), so the 'status line' of BRIEF.md:2090 is not an element that exists; where the count is shown and the words it reads are his. The View's shape is real in the installed source (`from`, `key`, `state`, `initial`, `evolve`, `computed`, `version`, `middleware`, `rejects`: `node_modules/@alchemy.run/domain/src/View.ts:214-274`; `toLayer` at View.ts:626-632; `validate(request, state)` with `request.key` at `Read.ts:48-52, 91-102`), and a View is the right block (per key, small, live). Four errors in the sketch. (1) `computed` gets the state only (View.ts:277-279), and the view changes only when a call is taken, so `left` computed from the state reads yesterday's count, 0 left, after midnight until the first call of the new day: the reader must compare `day` with today's. (2) `initial` cannot hold an `organizationId`, since it is one value for every key; the organization is the key, which `validate` gets as `request.key`, so it leaves the state. (3) `limit: 40` in the state is a second copy of the rule's number. (4) Sending the take `{ consistency: "strong" }` is not needed for a screen that follows `watch`, and adds a failure before every model call: `ConsistencyTimeout` after 10 s with the call already taken (Api.ts:281-286); removed, and `DefaultConsistency` leaves the blocks. The view also needs `CallTaken` to carry the day number (or the handler reads the commit time, `context.at`, View.ts:176). Brief checked: View row `AllowanceToday` at move 2 (BRIEF.md:724), View security row (BRIEF.md:725) cites decision 22, whose member record is not there until move 6; decision 37 is not about this item and is dropped, 31 and 22 added. The open point on who may read (research `view-security.md:177` says admin; the status line implies any member) was already in blockedBy and stays.
 
-### usage-05: What is left of the day's 40 calls is worked out once, on the view, and called by the server's sentence and the screen alike _(not verified)_
+### usage-05: The admin page and the refusal use the same daily limit
+
+- **[Verified December 21](history/2026-12-21-usage-count.md)**. The page applies `usedOn` and `leftOn` to the view and the reader's UTC day. The original proposal below put the calculation on the view itself.
+
 
 - **Block**: View
 - **Where**: `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:19`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:89`, `packages/access/model/src/Allowance/Allowance.handler.ts:39`, `node_modules/@alchemy.run/domain/src/View.ts:258`, `node_modules/@alchemy.run/domain/src/View.ts:561`
@@ -2354,7 +2357,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: The Items table and its search always agree with the record after a change of shape. Must not lose: no row missing or doubled after a rebuild, and no audit line written twice.
 - **Checked**: The files exist but two lines were wrong: 0007_decision_last_saved.sql has 14 lines, its UPDATE is at 10-11 (not 17); in 0008 the rebuild is at 143-145 (142 is its comment); in 0001 line 444-445 is the comment and the fill is 469. `version` on a projection's Layer and on a view exist as cited (Projection.ts:97-103, View.ts:260-273). The real defect is in 'becomes': under decision 18 every batch ends with a marker keyed by the event and every other statement is conditional on its absence, and writes are ON CONFLICT DO NOTHING, so a replay under a higher `version` writes nothing as designed; the library says so itself (Projection.ts:100-101, 'Clear or migrate your store first if a replayed write would not overwrite the old one'). The corrected item makes the marker's key carry the version, or the migration clear the table and its markers, and names what the person sees while the table refills (the new Worker is live while the run goes on) as his. It is not in the brief as written: the Backfill row names only ImportHistory, decision 35 rules states and events (and says a preview and local objects are wiped until the first production deploy). No existing code is replaced (the cited columns leave with the model), so the kind is a capability, and the first projection is at move 3.
 
-### host-21: The site's request that sends a command names the command's id, so one search finds the request and everything that followed in the model's Worker _(not verified)_
+### host-21: The site's request that sends a command names the command's id, so one search finds the request and everything that followed in the model's Worker
+
+- **[Verified December 21](history/2026-12-21-stage-and-confirm.md#host-21)**. The finish and confirm requests share their flow IDs with the projection and saga respectively.
 
 - **Block**: Telemetry, Api clients
 - **Where**: `apps/inventory/src/server/RequestTelemetry.service.ts:32-47`, `apps/inventory/src/server/Telemetry.layer.ts:162-165`, `node_modules/@alchemy.run/domain/src/Telemetry.ts:70-86`, `node_modules/@alchemy.run/domain/src/Telemetry.ts:90-103`
@@ -2368,7 +2373,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: A test with an in-memory exporter on the site's handler and the memory host: after a confirm, the request's span and the confirm's saga span carry the same `domain.correlation_id`.
 - **For the person**: When a confirm misbehaves, Benjamin finds the person's request and every write it led to with one id. Nothing on screen changes.
 
-### host-22: The staged table and a piece of an upload are answered from the rows staging itself writes, never from a row a projection writes later _(not verified)_
+### host-22: The upload finishes once DraftRows has written the staged table
+
+- **[Verified December 21](history/2026-12-21-stage-and-confirm.md#host-22)**. The November 30 decision supersedes the original proposal and test below. Finish waits for DraftRows. The piece guard still checks the upload itself.
 
 - **Block**: Projection, Host in memory, Reads and consistency
 - **Where**: `packages/catalog/model/src/Import/Imports.handler.ts:479-488`, `packages/catalog/model/src/Import/Imports.handler.ts:810-814`, `packages/catalog/host/src/ImportStore.adapter.ts:495-502`, `packages/catalog/host/src/ImportStore.adapter.ts:326-327`, `node_modules/@alchemy.run/domain/src/InMemory.ts:76-105`
@@ -2532,7 +2539,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: A fast test of `planFor` (beside `packages/infra/test/StagePlan.test.ts`) that a stage kind the answer does not name has `discord` not given, and that a named kind reads exactly the two variables; the plan guard's text for a stage shows the two bindings only on a named stage.
 - **For the person**: Discord works on the stages he chose and is silently absent everywhere else, and the secret never appears in the repository, a log or the stack's output.
 
-### host-33: A preview's address is posted on its pull request by the GitHub provider's `Comment`, and a test reads that the stacks declare `Repository` and `Comment` _(not verified)_
+### host-33: A preview posts its address to its pull request
+
+- **[Verified December 21](history/2026-12-21-preview-readback.md)**. The comment on #2163 contains the preview address and the access rule. Removing either resource declaration made the corresponding stack tests fail. Preview is now disabled while the app is local-only. The original proposal follows.
 
 - **Block**: GitHub provider, The Cloudflare tutorial
 - **Where**: `packages/infra/src/GitHub.stack.ts:266`, `packages/infra/src/GitHub.stack.ts:113`, `packages/infra/src/Inventory.stack.ts:194`, `packages/infra/src/Inventory.stack.ts:222`, `packages/infra/src/StagePlan.rules.ts:64`, `.github/workflows/deploy.yml:30`, `.github/workflows/deploy.yml:58`, `.github/workflows/deploy.yml:80`, `packages/infra/test/InfraStage.test.ts:103`, `node_modules/@alchemy.run/github/src/Comment.ts:10`
@@ -3146,12 +3155,14 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### tests-26: The page's session test holds a model's command and a pushed read to what it holds an HTTP write to: never sent as somebody else, asked once, said in words _(not verified)_
 
-- **Checks added**: `test/web/session.test.ts` drives a real `DecideRow` from the page's member client against
+- **Checks added**: `test/web/Shell/session.test.ts` drives a real `DecideRow` from the page's member client against
   the memory host. It checks that the decision waits for the pressing member, asks the session once on refusal,
   and says it was unsent after an organization switch. A refused Catalog watch asks once and leaves after
   sign-out, or reopens once after the session confirms the same member. The Catalog watch in
   `test/stack/Stack.slow.test.ts` checks expiry over the local site's WebSocket route and Durable Objects.
-  The saved-queue case waits for the review screen to use the new queue.
+  The organization-switch case also presses through the live Review queue. It reads the original
+  member's saved entry and checks that recovery preserves the command and its ID. See the
+  [December 21 session test](history/2026-12-21-review-queue-session.md).
 - **Block**: Api clients, Middleware, RequestContext, View, Rejection
 - **Where**: `apps/inventory/test/web/session.test.ts:303`, `apps/inventory/test/web/session.test.ts:541`, `apps/inventory/test/web/session.test.ts:562`, `apps/inventory/test/web/session.test.ts:676`, `apps/inventory/test/web/session.test.ts:709`, `apps/inventory/src/web/lib/OfThisPage.rules.ts:1`, `node_modules/@alchemy.run/domain/src/Api.ts:441`, `node_modules/@alchemy.run/domain/src/Api.ts:978`
 - **Today**: The test drives the app's root atoms in Node against a stand-in `HttpClient` wrapped by `ofThisPage`: a write pressed while who is signed in is asked again waits and is never sent as another member, a 401 asks the session once, a write for an organization the person left is said as not sent, and a read refused during a switch is read again. Every case is an HTTP request with the page-member header.

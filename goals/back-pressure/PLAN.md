@@ -24,6 +24,10 @@ refusals by check, and is what every later step is compared with.
 
 ## Blocker
 
+The [comparison on December 21](history/2026-12-21-refusal-steps.md) matched all 28 job counts.
+The late list needs the steps behind those counts. The planner still selects Preview while
+the workflow keeps it off during local-only operation.
+
 Steps 0 and 1 are done. Step 2 still needs the [edit time and memory limits](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)
 met across a week. For step 3, [two live sessions](history/2026-12-21-step-3-live-sessions.md) received type
 errors from one temporary server. Benjamin chose a permanent ceiling of 2 GiB on DankStation.

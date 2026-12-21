@@ -122,7 +122,8 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   yield* step(() => confirm.click())
   yield* input.mark("Import confirmation submitted")
 
-  yield* step(() => page.getByRole("heading", { name: resultTitle, exact: true }).waitFor({ timeout: stepLimit }))
+  // Confirmation waits for both the write and the Result screen's readback of the stored rows.
+  yield* step(() => page.getByRole("heading", { name: resultTitle, exact: true }).waitFor({ timeout: 2 * stepLimit }))
   const resultLine = yield* step(() =>
     page.getByRole("heading", { name: resultTitle }).locator("xpath=..").innerText()
   ).pipe(Effect.map(spaced))

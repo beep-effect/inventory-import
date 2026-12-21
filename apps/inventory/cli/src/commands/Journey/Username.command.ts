@@ -125,6 +125,10 @@ const play = Effect.gen(function* () {
   const { origin, browser } = yield* servedInChromium
   const page = yield* step("Could not open Chromium.")(() => browser.newPage())
   yield* step("Could not open the disposable Inventory site.")(() => page.goto(origin))
+  // On a cold site the first page still has to load the app and sign in the fixture.
+  yield* step("The disposable site did not finish signing in Dana.")(() =>
+    page.getByRole("button", { name: dana }).waitFor({ timeout: 120_000 })
+  )
   yield* changeUsername({ page, username: "Dana.One", member: dana, result: saved })
   // Start with no remembered method without disturbing the current account or the browser's other cookies.
   yield* step("Could not start the journey without a remembered sign-in method.")(() =>

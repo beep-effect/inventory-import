@@ -191,6 +191,12 @@ items" and Result read "Imported 155", "Not imported 45", "Already there 0", "Al
 - The saga's "a defect ends it `Died`" has no story; the check for "an act has reached this row" is written two
   ways; `under` could fold into the `act` field record. None touches a package file this goal moves.
 
+## Catalog mutation results
+
+The [December 21 run](history/2026-12-21-catalog-mutants.md) caught all 338 catalog
+mutants. All 229 keys from the model move were present. The historical list above
+records what was run in November.
+
 ## Registry checks on December 21, 2026
 
 On main at `301baff581`, the CLI's `Kinds.schema.ts` defines the schema and the `kinds` table.
@@ -206,6 +212,92 @@ same check back to green across 4,570 files in 119 packages. The root check runs
 
 These checks leave the November lock rewrite and the missing checks at individual steps on record.
 
+## Replaying the November checks
+
+On 2026-12-21 the replay of `bun run check` at `fb2e57d740` failed in
+`@inventory/catalog-model#lint`. Oxlint 1.94.0 reported `no-loss-of-precision` at
+`packages/catalog/model/test/SheetLayout.test.ts:42:23`. The run stopped after 59 of 84 tasks
+succeeded. Both `check` and `check:full` include lint.
+
+The parent `b7e65063bb` and all seven snapshots below contain the same test file
+(`cf22733e62c56411d2a3249cb114a8bb86c6644b`). Running the pinned linter on each copy
+reproduced the same error. The documentation check passed at each of the seven snapshots.
+
+| Snapshot | Revision | Standard tasks (cached) | Full tasks (cached) |
+| --- | --- | ---: | ---: |
+| First slice | `fb2e57d740` | 119/119 (61) | 130/130 (108) |
+| New kinds | `be155a454f` | 119/119 (56) | 130/130 (115) |
+| Host names | `94d347bfc8` | 119/119 (46) | 130/130 (111) |
+| Import module | `8033168a0e` | 119/119 (79) | 129/130, then 130/130 (117) |
+| Renames | `dd147b1efa` | 119/119 (109) | 130/130 (118) |
+| Remaining model | `d9d42b6737` | 118/119, then 119/119 (106) | Interrupted, then 130/130 (114) |
+| Laws and boundaries | `992143b5ff` | 119/119 (0) | 130/130 (108) |
+
+Commit `a47d6d1deb` changed the input from `123456789012345678` to `123456789012345680`
+and kept the expected text `123456789012346000`. Applying that hunk alone at the old path
+made the first slice's catalog lint pass. With only that correction, `bun run check` at
+`fb2e57d740` passed all 119 tasks, including seven catalog proofs. The catalog fast suite
+reported 288 passes and two expected failures. The full check passed all 130 tasks. Catalog
+Verify passed, and the sample caught all nine catalog mutants without a timeout. After each
+run the diff matched the correction byte for byte. The corrected test also passed lint on main
+at `c9e6f3085c`. These are retrospective checks. The full per-step criterion remains open.
+
+At `8033168a0e`, the first full run failed on the undone fix in `Rematch.slow.test.ts`.
+The local D1 connection closed during a statement (`UND_ERR_SOCKET`). Verify rewrote four
+`Import` rule sources in the catalog lock. Each matched the corresponding source in #66.
+The four `Row` sources stayed at their original values. The resulting lock blob was
+`cc4f0b676318dc70620660322a224e83db4cc253`. It differs from both the original lock and #66.
+
+After saving that diff and restoring the original lock, the full retry ran the slow tests again.
+The rematch case passed. Verify replayed its cached result, so the clean diff on the retry
+cannot establish that Verify left the lock alone. The original exception covered only #65.
+
+The full run at `dd147b1efa` (#61) reused the Verify result from `8033168a0e` (#62).
+The two revisions have the same catalog model tree (`f9dbd3c95617259703d7093b31c1e83fff2517d1`).
+In a separate clean checkout of #61 with its frozen dependencies, I ran
+`bun run --cwd packages/catalog/model verify` directly with `UPDATE_VERIFY_LOCK` unset.
+Its one test passed in 188 seconds. The lock differed from the committed bytes in the same four
+`Import` sources. Comparing the two rewritten files with `cmp` found them identical.
+
+On December 21 Benjamin accepted these two four-source rewrites only. Neither snapshot
+passed the original byte comparison. The four `Row` sources stayed unchanged in both.
+
+On main at `822ab45bf0`, after #2219 changed the catalog search inputs, I ran
+`bun run --cwd packages/catalog/domain verify` directly with `UPDATE_VERIFY_LOCK` unset.
+The test passed in 378 seconds. Before and after the run,
+`git diff --exit-code HEAD -- packages/catalog/domain/test/Catalog.lock.json` returned zero.
+The lock blob was `386949cacc9f84556275c09ca19d18c3f5a7276d`.
+
+After the dependency update at `1ad6e48c18`, I installed the frozen lockfile with Bun 1.4.4
+and scripts disabled. I ran the same Verify command directly with `UPDATE_VERIFY_LOCK` unset.
+Its one test passed in 345 seconds. The lock had the same blob as above before and after
+the run. The diff was empty and the checkout stayed clean.
+
+At `d9d42b6737` (#65), the first standard run lost the local D1 socket on the second
+draw of the batch property in `packages/drivers/d1/test/D1.test.ts`. The input was one write.
+I replayed `[0,"-7016935554455275",1,0,[],"PropertyError"]` in a temporary copy of that test
+at the same revision. The replay command exited 1 with `PropertyPassed`, meaning that the
+expected failure did not recur. After removing the copy, all 12 tests in the three D1 files
+passed. This separate run cannot stand in for the complete check.
+
+The standard run passed 118 of 119 tasks. The first full run stopped after 118 successes
+in a partial count of 120 tasks. Its Verify run left the same eight changed sources as #66.
+I saved the diff and restored the committed lock before retrying. The only remaining change
+at the start of the retry was the December 5 correction.
+
+The full retry passed all 130 tasks. Turbo replayed the cached Verify result, so the clean
+lock on that retry gives no new evidence about the original rewrite. The standard retry
+passed all 119 tasks. After each run the diff matched the literal correction byte for byte.
+
+At `992143b5ff` (#68) the standard check ran all 119 tasks without a cache hit.
+The full check ran Verify uncached and the catalog sample caught all nine mutations
+without a timeout. The diff after each check matched the literal correction exactly.
+Removing it left the checkout clean.
+
+All seven snapshots now have successful standard and full runs with the stated
+correction. These runs preserve the original lint failure and the three lock exceptions.
+The separate checks on current main still need to pass.
+
 ## Host files and registry lookups
 
 On main at `e8443c627e`, `packages/access/host/src` held `Access.host.ts` and `Auth.config.ts`.
@@ -217,3 +309,46 @@ All 67 keys in `kinds` were endings. For each key, a Bun assertion compared the 
 of `registeredKind` for both `packages/first/src/One.<key>.ts` and `packages/second/src/Two.<key>.ts`.
 All 134 lookups returned the corresponding row. The CLI tests in `Kinds.test.ts`, `BlockFiles.test.ts`
 and `ModuleFolders.test.ts` passed on the same commit, 70 in the first project and 31 in the second.
+
+## Replaying the model move on December 21
+
+The committed lock and the file Verify leaves on disk tell different parts of the story.
+The Git blob for `packages/catalog/model/test/Catalog.lock.json` was
+`e84667286fd4150163bd4243c8cbe3e05152c508` before #59 and at the merge commits for
+#59, #60, #61 and #65.
+
+I checked out #65 (`d9d42b6737`) in a separate worktree and installed its frozen lockfile
+with Bun 1.4.4 and install scripts disabled. With `UPDATE_VERIFY_LOCK` unset,
+`bun run --cwd packages/catalog/model verify` passed its one test in 254 seconds.
+The working tree then showed eight changed lines in the lock. Four belonged to Import
+and four to Row. The resulting blob, `104b439bb44afa99be1ab2c7a1b0857b3a77fcf0`,
+matched the file committed in #66 (`e367301238`) byte for byte. The rewrite reproduces
+before the dependency upgrade. The original unchanged-lock requirement failed.
+
+At #65 all 13 event and 11 command declarations lived in their respective
+`.event.ts` and `.command.ts` files. The three aggregates read their states from
+`.state.ts`. Each aggregate and each of the four decisions imported its transitions
+from a `.transition.ts` file. The four `.union.ts` files held ImportCommand,
+ImportEvent, RowEvent and GroupEvent. The port also declared its own result type
+`EditOutcome` in `ItemStore.port.ts`. That type has since left the catalog domain.
+
+Benjamin accepted the eight changed rules alone on December 21. On main at
+`c9e6f3085c`, `bun run --cwd packages/catalog/domain verify` passed its one test in
+506 seconds with `UPDATE_VERIFY_LOCK` unset. The lock's Git blob was
+`386949cacc9f84556275c09ca19d18c3f5a7276d` before and after the run.
+`git diff --exit-code HEAD -- packages/catalog/domain/test/Catalog.lock.json` exited zero.
+
+## The 229 mutants from the move
+
+I matched the keys in `packages/catalog/model/mutants/mutants.json` at #65 against
+`packages/catalog/domain/mutants/mutants.json` at `301baff581`. All 229 keys remained.
+The latter file and the 14 source files these cases change were identical at `c9e6f3085c`.
+
+I ran `bun run beep mutants packages/catalog/domain --all --jobs 1` at `301baff581`.
+Each of the 229 keys had one result. Rules caught 139 changes, proofs caught 44
+and stories caught 46. Of those results, 223 matched the expected verdict and six
+improved on it. Three cases that originally expected a rule now ask only for a story.
+Rules still caught all three, `stage-viewer`, `stage-staged` and `stage-f-by`.
+
+These counts cover the original keys. The [full catalog run](history/2026-12-21-catalog-mutants.md) caught all 338 cases.
+The full repository check runs a sample through `mutants:sample`.

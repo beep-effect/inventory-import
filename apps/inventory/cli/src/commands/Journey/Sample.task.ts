@@ -98,7 +98,8 @@ export const itemsLine = Effect.fn("journey.sample.itemsLine")(function* (input:
   readonly expected?: number
 }): Effect.fn.Return<string, StepThrew> {
   const { page, expected } = input
-  yield* step(() => page.getByRole("link", { name: "Items", exact: true }).first().click())
+  // The first inventory observation on a disposable site includes loading the app and signing in.
+  yield* step(() => page.getByRole("link", { name: "Items", exact: true }).first().click({ timeout: 120_000 }))
   const line = page.getByText(/^(\d[\d,]* items?\b|No items yet)/).first()
   const read = Effect.fnUntraced(function* (): Effect.fn.Return<string, StepThrew> {
     yield* step(() => line.waitFor({ timeout: stepLimit }))
