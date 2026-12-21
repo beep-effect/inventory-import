@@ -1,5 +1,5 @@
 /**
- * Adapt the five SDK reads to one bounded, non-tracing transport.
+ * The {@link transport} bounds retries and disables tracing for Drive and Docs reads.
  *
  * @packageDocumentation
  */
@@ -19,10 +19,12 @@ import * as Drive from "@distilled.cloud/gcp/drive_v3"
 import { ReadFailed } from "../Workspace.errors.ts"
 
 /** Retry the page from its last acknowledged position.
+ * @see {@link malformed} for invalid data that does not warrant a retry
  * @category constants
  */
 export const uncertain = ReadFailed.make({ scopeMismatch: false, retryable: true })
 /** A required response field was invalid.
+ * @see {@link uncertain} for a failure that permits replay
  * @category constants
  */
 export const malformed = ReadFailed.make({ scopeMismatch: false, retryable: false })

@@ -12,6 +12,8 @@ options:
 recommended: "Try eligible accounts by headroom within each tier, then the next model. Neon falls to Astra for efficiency work. Wait for reset only after all eligible routes are spent"
 answer: "Try eligible accounts by headroom within each tier, then the next model. Neon falls to Astra for efficiency work. Wait for reset only after all eligible routes are spent"
 decides: goals/agent-routing
+superseded_by:
+  - "explorations/account-pool/decisions/2026-12-21-the-last-claude-tier-is-opus-5-6#the model id of the last Claude tier"
 ---
 
 # Choose eligible accounts within each model tier
