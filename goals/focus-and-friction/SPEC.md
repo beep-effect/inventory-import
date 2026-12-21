@@ -66,12 +66,11 @@ Steps 2 and 3 rest on no exploration; it rests on the product rule in `CLAUDE.md
 
 ## Acceptance
 
-- [ ] Moved on 2026-11-27 to [person-session](../person-session/SPEC.md), on Benjamin's answer. [PLAN.md](PLAN.md), "The person's session", holds at least one session with someone who did not build the
-      import, on a file of their own. It records what they did, where they stopped, and the counts the screen showed,
-      and holds no file content and no name. Each problem it found is a fix merged or a question answered in the root
-      `DECISIONS.md`.
-- [x] Benjamin's ruling on what waits (step 2) is in the exploration's `DECISIONS.md`; it ends when step 3 is
-      recorded.
+- [x] Step 3 moved to [person-session](../person-session/SPEC.md) with its [session guide](../person-session/SESSION.md),
+      as agreed in the [November 27 decision](../../explorations/ideal-architecture/DECISIONS.md).
+      That goal owns the session record and follow-up on each problem the participant finds.
+- [x] Step 2's hold on new ontology slices, laws and vendored libraries remains in force until
+      [person-session records the session](../person-session/PLAN.md).
 - [x] `wc -l CLAUDE.md` is at most the length Benjamin chose in step 4, `bun run docs:check` passes, and every rule
       that left the file is found word for word under `docs/` (a check in the step's pull request lists them).
 - [x] Breaking one law in a scratch commit (`??` in a model file), then running `bun run check`, ends with a summary
