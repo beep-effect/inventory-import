@@ -308,7 +308,8 @@ layer(NodeServices.layer)("Catalog", (it) => {
       // The directed stories cover missing reachability and the JSON predicates on real edits. A broken rule,
       // lock change, missing proof, unread step or any other solver failure still fails here.
       const undone = yield* keepUnwitnessed({ reasons: report.undone, undecided: report.explored.undecided })
-      expect(undone, said).toEqual([])
+      const questions = A.map(report.explored.undecided, ({ reason, times }) => `${times} times: ${reason}`)
+      expect(undone, A.join([said, ...questions], "\n")).toEqual([])
       expect(Verify.verified({ ...report, undone }), said).toBe(true)
       // Set only by UPDATE_VERIFY_LOCK=1: a run that relocked a rule is not a run that checked it.
       expect(report.relocked, said).toEqual([])

@@ -162,7 +162,7 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     laws: [...placed, "service-shape"]
   }),
   handler: KindGuide.make({
-    copy: O.some("packages/catalog/domain/src/Item/Items.handler.ts"),
+    copy: O.some("packages/catalog/domain/src/Import/Imports.handler.ts"),
     laws: [...placed]
   }),
   handlers: KindGuide.make({

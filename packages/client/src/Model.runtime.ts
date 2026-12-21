@@ -373,7 +373,7 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
   readonly sendCommand: <A, E>(press: {
     readonly commandId: Sent["commandId"]
     readonly reactivityKeys: Reactivity.KeysInput
-    readonly send: (client: Client, sent: Sent) => Effect.Effect<A, E>
+    readonly send: (delivery: { readonly client: Client; readonly sent: Sent }) => Effect.Effect<A, E>
   }) => Effect.Effect<A, E | NotSentElsewhere, Id | AtomRegistry.AtomRegistry>
   /**
    * A model's query (or a view's or stream's read that takes `atLeast`), as the HTTP kit's `query` holds it, asked
@@ -606,14 +606,14 @@ export const makeModelAtoms: {
     readonly registry: AtomRegistry.AtomRegistry
     readonly sent: Sent
     readonly keys: O.Option<Reactivity.KeysInput>
-    readonly send: (client: Client, sent: Sent) => Effect.Effect<A, E>
+    readonly send: (delivery: { readonly client: Client; readonly sent: Sent }) => Effect.Effect<A, E>
     readonly optimistic: boolean
   }): Effect.Effect<A, E | NotSentElsewhere, Id> => {
     const { registry, sent, keys, optimistic } = press
     const pressedAs = registry.get(memberKey)
     const here = () => sameMemberKey(registry.get(memberKey), pressedAs)
     const request = api.send((client): Effect.Effect<A, E | NotSentElsewhere> =>
-      here() ? sentAsPageMember(press.send(client, sent)) : Effect.fail(notSentElsewhere())
+      here() ? sentAsPageMember(press.send({ client, sent })) : Effect.fail(notSentElsewhere())
     )
     const answered = optimistic
       ? request.pipe(Effect.retry({ while: isTransient, schedule: Schedule.spaced("2 seconds") }))
@@ -667,7 +667,7 @@ export const makeModelAtoms: {
                   registry,
                   sent,
                   keys: options.reactivityKeys,
-                  send: (client, held) => self(client, input, held),
+                  send: ({ client, sent: held }) => self(client, input, held),
                   optimistic: false
                 }).pipe(
                   Effect.onExit((exit) =>

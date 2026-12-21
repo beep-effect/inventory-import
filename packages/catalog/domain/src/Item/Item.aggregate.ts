@@ -8,7 +8,7 @@
  * `Kept`, so the take-back can name it. A person's edit by hand changes it only on the version the person saw, and
  * gives it a version no import made, so the import that created or replaced it keeps it at its take-back. The item
  * keeps no history: the event of a replace carries what it put aside. The model's sagas send an import's four
- * commands. Members can send an edit. The server also sends it while the HTTP endpoint remains live.
+ * commands. Members send edits through the catalog member API.
  *
  * **Details**
  *

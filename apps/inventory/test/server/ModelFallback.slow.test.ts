@@ -73,9 +73,9 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports"> | Models | ImportStore
+      TestApiNeeds<"imports"> | Models | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "items_clean.csv"))
       // Sent as the browser sends it, then finished in D1 alone: no `ImportStaged` in the model.

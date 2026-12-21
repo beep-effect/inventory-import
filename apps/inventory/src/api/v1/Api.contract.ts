@@ -18,7 +18,7 @@ import { RequestValidation } from "@beep/locale/RequestValidation"
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
-import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import { AssistantApi, ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -193,7 +193,6 @@ export class Api extends HttpApi.make("inventory")
   .add(IdentityApi)
   .add(ActivityApi)
   .add(ImportsApi)
-  .add(ItemsApi)
   .add(PeopleApi)
   .add(AssistantApi)
   .middleware(RequestValidation)

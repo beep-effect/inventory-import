@@ -35,7 +35,7 @@ import { ModelsSeeding, as, seedNow, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
-import { pageIdOf, storedItems } from "./support/stored.ts"
+import { editAsMarcus, storedItems } from "./support/stored.ts"
 import { stagedBeforeTheModel } from "./support/upload.ts"
 
 // Every item of Prairie's on one page of the Items page, by SKU, as Marcus reads it.
@@ -70,9 +70,9 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       void,
       unknown,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports"> | Models | ImportStore | SqlClient.SqlClient | Scope.Scope
+      TestApiNeeds<"imports"> | Models | ImportStore | SqlClient.SqlClient | Scope.Scope
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "items_clean.csv"))
       const id = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
@@ -108,12 +108,7 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       const read1 = yield* itemsPage("Quicksilver")
       expect(read1).toEqual([])
       const rename = ({ item, name }: { readonly item: typeof edited; readonly name: string }) =>
-        client.items
-          .edit({
-            params: { id: pageIdOf({ organizationId: "org_prairie", sku: item.sku }) },
-            payload: ItemEdit.make(Struct.assign(item, { name }))
-          })
-          .pipe(marcus)
+        editAsMarcus(ItemEdit.make(Struct.assign(item, { name })))
       const first = yield* rename({ item: edited, name: "Zirconium" })
       const read2 = yield* itemsPage("Zirconium")
       expect(read2).toEqual([edited.sku])

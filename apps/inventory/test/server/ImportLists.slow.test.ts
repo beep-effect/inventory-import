@@ -39,7 +39,7 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
-import { itemsAs } from "./support/stored.ts"
+import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** What the test may fail with: the client's calls, the staging of the file and the SQL it reads. */
@@ -49,7 +49,6 @@ type Failure =
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
-  | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
   | ImportView
   | Cause.NoSuchElementError
   | StorageUnavailable
@@ -135,9 +134,9 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
       void,
       Failure,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       // Each organization confirms an import of its own.
       const { staged, created } = yield* confirmedAs({ client, memberId: "mem_marcus" })
@@ -168,12 +167,7 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
       const changed = yield* Effect.fromOption(A.head(before.changes))
       const storedOfMarcus = yield* itemsAs("mem_marcus")
       const item = yield* Effect.fromOption(A.findFirst(storedOfMarcus, (one) => one.sku === changed.sku))
-      yield* client.items
-        .edit({
-          params: { id: item.id },
-          payload: ItemEdit.make(Struct.assign(item, { name: `${item.name}, edited` }))
-        })
-        .pipe(marcus)
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(item, { name: `${item.name}, edited` })))
       const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       expect(view.takeBack.changedCount).toBe(1)
       const back = yield* client.imports.takeBack({ params: { id: staged.id }, payload: takeBackOf(view) }).pipe(marcus)

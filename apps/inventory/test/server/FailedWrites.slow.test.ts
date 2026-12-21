@@ -283,9 +283,9 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
+      TestApiNeeds<"activity" | "imports"> | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
@@ -340,9 +340,9 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | CrossSiteRequest
       | HttpClientError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports">
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
       const before = yield* client.activity.recent().pipe(marcus)
@@ -396,9 +396,9 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | ImportStore
+      TestApiNeeds<"activity" | "imports"> | Models | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "taken.csv")) }).pipe(marcus)
       const params = { id: staged.id }

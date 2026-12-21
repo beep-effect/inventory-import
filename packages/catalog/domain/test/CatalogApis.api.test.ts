@@ -1,6 +1,5 @@
 /**
- * Exercise both catalog APIs through Session on the memory host. Only EditItem is shared while the HTTP
- * endpoint still uses the server client. Each refusal must leave the commit count unchanged.
+ * Exercise both catalog APIs through Session on the memory host. Each refusal must leave the commit count unchanged.
  *
  * @packageDocumentation
  */
@@ -190,9 +189,8 @@ const prairieEdit = {
   aisle: "A-12"
 }
 
-/** The commands of an item the server sends, on an item of Prairie's: a person's edit, and a take-back's removal. */
+/** The commands of an item the server sends, on an item of Prairie's: a take-back's removal. */
 const serverItemCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<unknown>> = {
-  EditItem: (client) => answer(client.EditItem(prairieEdit)),
   RemoveItem: (client) =>
     answer(
       client.RemoveItem({
@@ -362,15 +360,14 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     }, Effect.scoped)
   )
 
-  it("only the edit is shared, and only the member API serves reads", () => {
+  it("the commands are disjoint, and only the member API serves reads", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort([...R.keys(memberCases), "EditItem"], Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(
       A.sort([...R.keys(serverCases), ...R.keys(serverUploadCases), ...R.keys(serverItemCases)], Order.String)
     )
-    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual(["EditItem"])
-    // The server still carries both item commands during the cutover.
+    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
     const served = A.dedupe(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands]))
-    expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(R.keys(serverItemCases))
+    expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual(["EditItem", "RemoveItem"])
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(Item.definition.commands))).toEqual(["EditItem"])
     expect(served).not.toContain(AuthorizePlanExpiry.tag)
     // The end of a suggestion pass is the pass's own to send, from inside the model: neither Api serves it.
@@ -431,9 +428,12 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       // @ts-expect-error and a staging
       expect(member.StageImport).toBeUndefined()
       expect(member.EditItem).toBeDefined()
+      // @ts-expect-error only members send edits
+      expect(server.EditItem).toBeUndefined()
+      expect(server.RemoveItem).toBeDefined()
       // @ts-expect-error only the server can remove an item
       expect(member.RemoveItem).toBeUndefined()
-      expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual(["EditItem"])
+      expect(A.filter(R.keys(serverItemCases), (name) => name in member)).toEqual([])
       // Through the server's Api the staging is taken, and the session names who acts.
       yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
       yield* server
@@ -676,7 +676,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       const { member, server, items, staged, after } = yield* answersOf(sessionAs(elena))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
       expect(server).toEqual(R.map(serverCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
-      // An item of Prairie's is answered as one that is not there: an edit names no organization but the sender's.
+      // An item of Prairie's is answered as one that is not there: a foreign admin cannot remove it.
       expect(items).toEqual(R.map(serverItemCases, () => ({ refused: "ItemNotFound" })))
       expect(after).toBe(staged)
     })

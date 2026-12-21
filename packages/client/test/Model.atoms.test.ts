@@ -474,7 +474,7 @@ describe("a model's command", () => {
         counting.sendCommand({
           commandId,
           reactivityKeys: ["rows", "facets"],
-          send: (api, sent) => api.Bump(input, sent)
+          send: ({ client: api, sent }) => api.Bump(input, sent)
         })
       )
       const read = (key: string) =>

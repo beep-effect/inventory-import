@@ -21,7 +21,7 @@ import { commandText } from "../../CommandText.rules.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
-import type * as ItemState from "../Item.state.ts"
+import * as ItemState from "../Item.state.ts"
 import { canMergeItemValues, editVersion, mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
 import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
@@ -57,6 +57,8 @@ export class ItemChanged extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
+  /** Recognize the version conflict returned by the member command. */
+  static readonly is = S.is(this)
 }
 
 export declare namespace ItemChanged {
@@ -242,6 +244,6 @@ export const reply: {
   (events: ReadonlyArray<ItemEvent>): (state: ItemState.State) => { readonly version: string; readonly wrote: boolean }
   (state: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly version: string; readonly wrote: boolean }
 } = dual(2, (state: ItemState.State, events: ReadonlyArray<ItemEvent>) => ({
-  version: state.status === "Stored" ? state.version : "absent",
+  version: ItemState.guards.Stored(state) ? state.version : "absent",
   wrote: A.isReadonlyArrayNonEmpty(events)
 }))

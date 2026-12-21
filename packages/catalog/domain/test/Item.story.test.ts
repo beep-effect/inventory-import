@@ -18,6 +18,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { Story } from "@alchemy.run/domain/Story"
 
@@ -565,7 +566,7 @@ it.effect(
 it.effect("an edit returns a fresh non-import version and a no-op keeps it", () => {
   expect(firstEdit).toMatch(/^edit\//)
   expect(firstEdit).not.toBe(edit.expect)
-  expect(CreateVersion.decodeOption(firstEdit)).toEqual(O.none())
+  expect(S.decodeUnknownOption(CreateVersion)(firstEdit)).toEqual(O.none())
   return story(
     Story.provide(CurrentActor, ana),
     Story.when(create),

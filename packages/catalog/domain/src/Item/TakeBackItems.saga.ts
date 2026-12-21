@@ -8,7 +8,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -357,39 +356,17 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         keptReplaced: A.filter(kept, ({ why }) => why === "ReplacedChangedSince").length,
         keptRows: kept
       })
-      // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's are
-      // the model's. An edit made on the Items page is written to D1 first and sent to the model after (`EditItem`),
-      // and an item stored before the model held items is edited in D1 only, so the two can differ: D1's take-back
-      // stands and the difference is logged, once, in this last step.
-      const disagreed = Effect.fn("TakeBackItems.disagreed")(function* (): Effect.fn.Return<void> {
-        const state = yield* imports.get(Import.ref(importId))
-        if (
-          ImportState.guards.TakenBack(state) &&
-          state.tookBackAt === change &&
-          state.walkedAt !== change &&
-          (state.kept !== done.kept || state.removed !== done.removed)
-        ) {
-          const counts = Formatter.formatJson({
-            d1: { removed: state.removed, kept: state.kept },
-            model: { removed: done.removed, kept: done.kept }
-          })
-          yield* Effect.logWarning(`The catalog's model and D1 disagree: D1's write goes ahead ${counts}`).pipe(
-            Effect.annotateLogs({ "import.id": importId, "import.revision": change })
-          )
-        }
-      })
       yield* Activity.make({
         name: "TakeBackItems.finished",
-        execute: disagreed().pipe(
-          Effect.andThen(
-            imports.send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
-              commandId: `items-taken-back/${importId}/${change}`
-            })
-          ),
-          Effect.provideService(CurrentActor, actor),
-          stepDefect({ step: "TakeBackItems.finished", why: "the import refused being marked taken back" }),
-          Effect.asVoid
-        )
+        execute: imports
+          .send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
+            commandId: `items-taken-back/${importId}/${change}`
+          })
+          .pipe(
+            Effect.provideService(CurrentActor, actor),
+            stepDefect({ step: "TakeBackItems.finished", why: "the import refused being marked taken back" }),
+            Effect.asVoid
+          )
       })
       return done
     })

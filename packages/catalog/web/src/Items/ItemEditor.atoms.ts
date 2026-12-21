@@ -216,7 +216,7 @@ const sendEdit = (id: StoredItem["id"]) =>
       .sendCommand({
         commandId: save.commandId,
         reactivityKeys: [...catalogKeys.items, ...catalogKeys.itemFacets],
-        send: (client, sent) => {
+        send: ({ client, sent }) => {
           const edit = client.EditItem(input, sent)
           return fitsPastThePage(values) ? outlivesThePage(edit) : edit
         }
@@ -276,7 +276,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
             return true
           },
           onSome: (now) => {
-            registry.update(savedItems, HashMap.remove(id))
+            registry.update(savedItems, (held) => HashMap.remove(held, id))
             invalidate(catalogKeys.items)
             const latest = encodeBoxesOf(now)
             const retry = Result.isSuccess(latest)
@@ -315,7 +315,7 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
  */
 export const saveEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fnSync<ItemSaving>()((save, ctx) => {
-    const actor = ctx.get(member)
+    const actor = ctx(member)
     if (O.isNone(actor)) return
     const press = Struct.assign(save, { commandId: newRequestId(), organizationId: actor.value.organizationId })
     ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.Saved.make(press))

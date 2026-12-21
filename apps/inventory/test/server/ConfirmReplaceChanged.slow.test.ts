@@ -35,7 +35,7 @@ import * as Members from "./support/members.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { itemsAs } from "./support/stored.ts"
+import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a Confirm whose replacement target was edited after the preview", (it) => {
@@ -46,16 +46,15 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<typeof upload>>
       | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
       | Effect.Error<ReturnType<typeof savedBy>>
       | ImportView
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
+      TestApiNeeds<"imports"> | Models
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const first = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       yield* client.imports
@@ -82,12 +81,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       const storedBefore = yield* itemsAs("mem_marcus")
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
       // Another tab edits that item on the Items page.
-      yield* client.items
-        .edit({
-          params: { id: insert.id },
-          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" }))
-        })
-        .pipe(marcus)
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" })))
       // Confirm, pressed on the preview read before the edit.
       const refused = yield* client.imports
         .commit({

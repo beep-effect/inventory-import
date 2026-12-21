@@ -1,5 +1,5 @@
 /**
- * The columns both edit writers change. Import-only values and the item's identity stay put.
+ * The columns the edit projection mirrors into the import table. Import-only values and the item's identity stay put.
  *
  * @packageDocumentation
  */

@@ -24,12 +24,10 @@ import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, stores } from "./support/database.ts"
+import { editor, edits, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
 
 layer(stores)("D1 take-back", (it) => {
@@ -180,10 +178,9 @@ layer(stores)("D1 take-back", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      ImportStore | ItemStore | SecureRandom.SecureRandom
+      ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
-      const items = yield* ItemStore
       const draft = yield* startDraft
       const skuOf = (n: number): string => `CAP-${Str.padStart(4, "0")(String(n))}`
       const indexes = A.range(1, 22)
@@ -218,18 +215,17 @@ layer(stores)("D1 take-back", (it) => {
         })
       })
       const organizationId = editor.organizationId
+      const items = yield* edits
       const stored = yield* imports.items(organizationId)
       const early = DateTime.makeUnsafe("2026-11-30T12:00:00.000Z")
       const late = DateTime.makeUnsafe("2026-11-30T12:00:01.000Z")
       const edit = Effect.fnUntraced(function* (n: number): Effect.fn.Return<void, StorageUnavailable> {
         const found = A.findFirst(stored, (item) => item.sku === skuOf(n))
         assertTrue(O.isSome(found), "the imported edit target must exist")
-        const result = yield* items.edit(
-          found.value.id,
-          editor,
-          ItemEdit.make(Struct.assign(found.value, { name: "Edited shelf" }))
-        )
-        assertTrue(EditOutcome.guards.Edited(result), "the edit must change the imported item")
+        const result = yield* items
+          .save(ItemEdit.make(Struct.assign(found.value, { name: "Edited shelf" })))
+          .pipe(Effect.orDie)
+        expect(result.revision).toBe(found.value.revision + 1)
       })
       yield* early.pipe(DateTime.toEpochMillis, TestClock.setTime)
       yield* Effect.forEach(A.range(1, 19), edit, { concurrency: 1, discard: true })

@@ -120,7 +120,10 @@ describe("the Items table's columns", () => {
       const before = taken()
       const selected = (columns: typeof before) => {
         const column = (id: string) => A.findFirst(columns, (candidate) => candidate.id === id).pipe(Effect.fromOption)
-        return Effect.all({ category: column("category"), unitCost: column("unitCost"), edit: column("edit") })
+        return Effect.all(
+          { category: column("category"), unitCost: column("unitCost"), edit: column("edit") },
+          { concurrency: 1 }
+        )
       }
       const initial = yield* selected(before)
       expect(registry.get(quickFilterOptions)).toEqual({

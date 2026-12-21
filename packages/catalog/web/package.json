@@ -37,6 +37,7 @@
     "test": "vitest run --project fast"
   },
   "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/browser": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/identity": "workspace:*",
@@ -59,7 +60,6 @@
     "lucide-react": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@tanstack/react-form": "1.33.6",

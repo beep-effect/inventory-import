@@ -118,9 +118,9 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)

@@ -62,7 +62,7 @@ it.effect(
     const older = checkPage({ body: encoded, label: "old browser reads versioned rows" })
     const original = yield* ItemPage.decodeUnknownEffect(previous)
     expect(older).toEqual(original)
-    const missing = yield* ModelItemPage.decodeUnknownEffect(previous).pipe(Effect.flip)
+    const missing = yield* ModelItemPage.decodeUnknownEffect(previous).pipe(Effect.flip, Effect.orDie)
     assertTrue(S.isSchemaError(missing))
   })
 )

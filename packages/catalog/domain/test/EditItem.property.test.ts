@@ -69,7 +69,7 @@ it.effect.prop(
     expect(event.version).toMatch(/^edit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
     expect(event.version).not.toBe(command.expect)
     expect(event.version.length).toBeLessThanOrEqual(64)
-    expect(CreateVersion.decodeOption(event.version)).toEqual(O.none())
+    expect(S.decodeUnknownOption(CreateVersion)(event.version)).toEqual(O.none())
     expect(event.by).toBe(editor.memberId)
     expect(event.audit).toEqual(O.some(EditAudit.make({ operator: "Casey Operator" })))
     const after = ItemEdited.evolve(before, event)

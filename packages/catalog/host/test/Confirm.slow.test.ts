@@ -38,13 +38,11 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, stores } from "./support/database.ts"
+import { editor, edits, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
 
 const existing = ItemFields.make({
@@ -415,10 +413,9 @@ layer(stores)("D1 confirm", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      ImportStore | ItemStore | SecureRandom.SecureRandom
+      ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
-      const items = yield* ItemStore
       const org = editor.organizationId
       const original = ItemFields.make(Struct.assign(existing, { sku: "KPT-0001" }))
       const originalId = ItemId.make("40000000-0000-4000-8000-000000000005")
@@ -477,18 +474,24 @@ layer(stores)("D1 confirm", (it) => {
           PlannedRow.cases.Ready.make(changed(removed, 4))
         ]
       })
+      const items = yield* edits
       const stored = yield* imports.items(org)
       yield* Effect.forEach(
         [originalId, keptId],
         Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void, StorageUnavailable> {
           const found = A.findFirst(stored, (row) => row.id === id)
           assertTrue(O.isSome(found), "the edit target must exist")
-          const edited = yield* items.edit(
-            id,
-            editor,
-            ItemEdit.make(Struct.assign(found.value, { name: "Edited bracket" }))
-          )
-          expect(EditOutcome.guards.Edited(edited)).toBe(true)
+          // A seed starts at revision one even when the legacy import has already replaced the item.
+          const projected = yield* items.current(found.value.sku).pipe(Effect.orDie)
+          expect(projected.revision).toBe(1)
+          const edited = yield* items
+            .save(ItemEdit.make(Struct.assign(found.value, { name: "Edited bracket" })))
+            .pipe(Effect.orDie)
+          expect(edited.revision).toBe(projected.revision + 1)
+          const after = yield* imports.items(org)
+          const mirrored = yield* A.findFirst(after, (row) => row.id === id).pipe(Effect.fromOption, Effect.orDie)
+          expect(mirrored.revision).toBe(found.value.revision + 1)
+          expect(mirrored.name).toBe(edited.name)
         }),
         { concurrency: 1, discard: true }
       )

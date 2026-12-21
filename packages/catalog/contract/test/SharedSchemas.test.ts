@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { EditRejection, ImportsApi, ItemNotFound, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import { ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import {
   CommitRejection,
   ImportKept,
@@ -149,7 +149,6 @@ describe("each command's refusals, closed once", () => {
     expect(statuses(ImportsApi.endpoints.takeBack)).toEqual([403, 404, 409, 409])
     expect(statuses(ImportsApi.endpoints.reopen)).toEqual([403, 404, 409])
     expect(statuses(ImportsApi.endpoints.remove)).toEqual([403, 404, 409, 409])
-    expect(statuses(ItemsApi.endpoints.edit)).toEqual([403, 404, 409])
   })
 
   it("tell their members apart by the union's own match and guards", () => {
@@ -163,8 +162,6 @@ describe("each command's refusals, closed once", () => {
       })
     ).toBe("kept")
     assertFalse(CommitRejection.guards.DraftBusy(kept))
-    const gone = ItemNotFound.make({ reason: "Gone." })
-    assertTrue(EditRejection.isAnyOf(["ItemNotFound"])(gone))
     const notFound = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) })
     assertFalse(RemoveRejection.is(notFound))
   })

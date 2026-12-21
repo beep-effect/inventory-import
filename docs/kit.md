@@ -338,7 +338,7 @@ screen that reads and writes; the People page's role change is a second one.
 // At module level: the read shown through an item's edit, and the edit itself.
 const recordsShown = shown(recordsPage)
 const saveRecord = optimisticWrite({
-  send: (edit: RecordEdit) => catalogApi.send((api) => api.items.edit({ params: { id: edit.id }, payload: edit })),
+  send: (edit: RecordEdit) => sendRecordEdit(edit), // See ItemEditor.atoms.ts for the member command.
   // The row shows the new values at once; a refusal takes them back and offers "Edit again".
   changes: [optimisticChange(recordsShown, (page, edit: RecordEdit) => withEdit(page, edit))],
   failed: () => "Not saved."

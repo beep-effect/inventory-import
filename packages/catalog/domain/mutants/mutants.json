@@ -5104,9 +5104,7 @@
       "proof": "test/Item.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": [
-        "Item: an edit returns a fresh non-import version and a no-op keeps it"
-      ]
+      "trialStories": ["Item: an edit returns a fresh non-import version and a no-op keeps it"]
     },
     {
       "key": "item-remove-nothing",
