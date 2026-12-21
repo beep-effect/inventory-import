@@ -53,7 +53,7 @@ const neutralize = (line: string): string => {
  * nothing. That is what lets a renderer that neutralizes as it builds and a facade that neutralizes the finished text
  * both apply it without a second marker.
  *
- * This does not escape a command you mean to write: that is `WorkflowCommand`, whose message and property
+ * This does not escape a command you mean to write: that is {@link WorkflowCommand}, whose message and property
  * escaping is a different protocol. There is no detector here either, on purpose: a function that decided what is a
  * command, shipped beside the code that neutralizes it, would be the implementation's own opinion, and a test using it
  * would pin the output as its own oracle.
@@ -86,6 +86,7 @@ export class CommandNeutralizer {
    * lines[1] === "\u200b::error::x" // => true
    * ```
    *
+   * @see {@link CommandNeutralizer.text} for the same lines joined with a line feed
    * @category combinators
    */
   static lines(text: string): ReadonlyArray<string> {
@@ -109,6 +110,7 @@ export class CommandNeutralizer {
    * CommandNeutralizer.text(safe) === safe // => true
    * ```
    *
+   * @see {@link CommandNeutralizer.lines} for the individual lines before joining
    * @category combinators
    */
   static text(text: string): string {

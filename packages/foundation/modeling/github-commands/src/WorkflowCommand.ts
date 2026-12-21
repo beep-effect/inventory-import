@@ -38,6 +38,7 @@ import { $I } from "./internal/identity.ts"
  * AnnotationProperties.make({ title: "Build" }).title // => "Build"
  * ```
  *
+ * @see {@link AnnotationProperties.Encoded} for the plain object accepted by the annotation helpers
  * @category models
  */
 export class AnnotationProperties extends S.Opaque<AnnotationProperties, { readonly brand: unique symbol }>()(
@@ -84,6 +85,7 @@ export declare namespace AnnotationProperties {
    * WorkflowCommand.error("failed", properties) // => "::error file=src/main.ts,line=12::failed"
    * ```
    *
+   * @see {@link AnnotationProperties} for the schema that validates the title and source location
    * @category models
    */
   export interface Encoded {
@@ -121,7 +123,7 @@ const escapeMessage = flow(Str.replaceAll("%", "%25"), Str.replaceAll("\r", "%0D
  */
 const escapeProperty = flow(escapeMessage, Str.replaceAll(":", "%3A"), Str.replaceAll(",", "%2C"))
 
-/** Map readable annotation fields onto GitHub's abbreviated wire names. */
+/** Map the readable fields of {@link AnnotationProperties.Encoded} onto GitHub's abbreviated wire names. */
 const annotation = (properties: AnnotationProperties.Encoded | undefined): CommandProperties => ({
   title: properties?.title,
   file: properties?.file,
@@ -131,13 +133,13 @@ const annotation = (properties: AnnotationProperties.Encoded | undefined): Comma
   endColumn: properties?.endColumn
 })
 
-/** The data-first and data-last signatures shared by `notice`, `warning` and `error`. */
+/** The data-first and data-last signatures for {@link AnnotationProperties.Encoded} shared by `notice`, `warning` and `error`. */
 interface AnnotationCommand {
   (message: string, properties?: AnnotationProperties.Encoded): string
   (properties?: AnnotationProperties.Encoded): (message: string) => string
 }
 
-/** Build an annotation command (`notice`, `warning`, `error`) that maps its properties onto wire names. */
+/** Build an annotation command (`notice`, `warning`, `error`) with {@link WorkflowCommand.render}. */
 const annotationCommand = (name: "notice" | "warning" | "error"): AnnotationCommand =>
   dual(
     (args) => P.isString(args[0]),
@@ -167,6 +169,7 @@ const annotationCommand = (name: "notice" | "warning" | "error"): AnnotationComm
  * WorkflowCommand.error("build failed", { file: "src/main.ts", startLine: 12 }) // => "::error file=src/main.ts,line=12::build failed"
  * ```
  *
+ * @see {@link WorkflowCommand.render} for the shared renderer for command messages and properties
  * @category formatting
  */
 export class WorkflowCommand {
@@ -190,7 +193,7 @@ export class WorkflowCommand {
    * Use a name the runner registers (`error`, `warning`, `notice`, `debug`, `group`, `endgroup`, `add-mask` and the
    * rest of its list). The runner tries its V2 parser first and, if the name is not registered, rejects the line, and
    * its legacy parser then reads the line for `##[` ANYWHERE in it: a `##[` in the data of a command with an
-   * unregistered name is therefore a command. `CommandNeutralizer` is the tool for text that is only data.
+   * unregistered name is therefore a command. {@link CommandNeutralizer} is the tool for text that is only data.
    *
    * @category formatting
    */
@@ -268,6 +271,7 @@ export class WorkflowCommand {
    * WorkflowCommand.notice("ready", { title: "Build" }) // => "::notice title=Build::ready"
    * ```
    *
+   * @see {@link AnnotationProperties.Encoded} for the optional title and source location
    * @category formatting
    */
   static readonly notice: {
@@ -286,6 +290,7 @@ export class WorkflowCommand {
    * WorkflowCommand.warning("deprecated", { startColumn: 3 }) // => "::warning col=3::deprecated"
    * ```
    *
+   * @see {@link AnnotationProperties.Encoded} for the optional title and source location
    * @category formatting
    */
   static readonly warning: {
@@ -304,6 +309,7 @@ export class WorkflowCommand {
    * WorkflowCommand.error("failed", { startLine: 12 }) // => "::error line=12::failed"
    * ```
    *
+   * @see {@link AnnotationProperties.Encoded} for the optional title and source location
    * @category formatting
    */
   static readonly error: {
@@ -322,6 +328,7 @@ export class WorkflowCommand {
    * WorkflowCommand.group("Build") // => "::group::Build"
    * ```
    *
+   * @see {@link WorkflowCommand.endGroup} for the command that closes this section
    * @category formatting
    */
   static group(name: string): string {
@@ -339,6 +346,7 @@ export class WorkflowCommand {
    * WorkflowCommand.endGroup() // => "::endgroup::"
    * ```
    *
+   * @see {@link WorkflowCommand.group} for the command that opens a section
    * @category formatting
    */
   static endGroup(): string {

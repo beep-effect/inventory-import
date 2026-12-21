@@ -1,6 +1,7 @@
 /**
  * The run count of this package's property tests.
  *
+ * @see {@link fcRuns} for the options shared by the property tests
  * @packageDocumentation
  */
 
