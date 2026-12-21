@@ -4,20 +4,24 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: active
 stage: shape
-next: Finish the evidence and shape the brief under Benjamin’s delegation.
+next: Review the brief and confirm its fit before seeding offline-import-draft.
 ---
 
 # Local-first inventory import
 
-A warehouse operator loses the connection while working on a spreadsheet. Which work can they finish, what survives closing the browser, and when can colleagues trust the result?
+The target is to let an operator prepare a spreadsheet through Review without a connection. The [brief](BRIEF.md) proposes a first local proof and three later gates. The app still needs an online check and the operator’s explicit Confirm before inventory changes. This packet records research and decisions. No application changes or deployments are part of it.
 
 [Benjamin’s request](CAPTURE.md) starts with inventory import. The [earlier Alchemy work](../alchemy-domain/research/concepts/local-first.md) covers saving a review action before the server answers. This packet examines the rest of the journey, from opening a file without a connection to reconciling a draft with changes made elsewhere.
 
 ## Research
 
 - [What survives a lost connection today](research/01-import-today.md) follows one item through the browser and server.
+- [One transaction path](research/02-one-writer.md) records the dependency versions, two failing controls, and browser recovery in Chromium and WebKit.
+- [The comparison feed](research/03-inventory-feed.md) explains the D1 rollback test, live Electric trial, backfill and recovery.
+- [Offline access and reconnect](research/04-offline-and-reconnect.md) covers cold startup, membership changes, durable storage and delivery.
+- [Migration and proof](research/05-migration-and-proof.md) names the checks, package boundaries, remaining failure tests and opportunities beyond import.
 
-## Decisions
+## Benjamin’s twelve decisions
 
 [Start a new file offline and confirm online](../../decisions/2026-12-21-offline-import-scope.md). The operator can match columns, review and save edits while offline. Reconnection triggers a fresh check. Importing requires an explicit Confirm on the current totals.
 
@@ -43,9 +47,22 @@ A warehouse operator loses the connection while working on a spreadsheet. Which 
 
 [Use a browser-safe PGlite driver and a catalog-local package](../ideal-architecture/decisions/2026-12-21-local-import-database-boundary.md).
 
+## Eight choices made under delegation
+
+| Choice | What it protects |
+| --- | --- |
+| [Keep five provisional outcomes](../../decisions/2026-12-21-offline-provisional-review.md) | Missing coverage cannot establish that a SKU is new. |
+| [Acknowledge durable saves only](../../decisions/2026-12-21-offline-save-failures.md) | Show a failed edit without losing the last saved value. |
+| [Prepare a static shell and scoped grant](decisions/2026-12-21-offline-entry.md) | A closed browser can reopen without caching an authenticated response. |
+| [Elect one worker and migrate before use](decisions/2026-12-21-worker-ownership.md) | No second connection or sender when the owner disappears. |
+| [Capture actual changes in source order](decisions/2026-12-21-change-order.md) | A restore to an earlier revision still arrives. |
+| [Check scope and coverage before claiming freshness](decisions/2026-12-21-shape-recovery.md) | An old snapshot or a lagging relay cannot certify the current price. |
+| [Bind uploads and resolve uncertain delivery](decisions/2026-12-21-delivery-order.md) | A lost reply cannot silently duplicate or abandon an operator’s action. |
+| [Start with a local CSV and a cold restart](decisions/2026-12-21-first-slice.md) | Four small pull requests bound the proof before adding the feed and sharing. |
+
 ## Next question
 
-Benjamin [delegated the remaining choices](CAPTURE.md). The first goal needs a clear boundary and a test of recovery with a real offline file.
+Does the [brief](BRIEF.md) match Benjamin’s intent? The eight choices above were [delegated](CAPTURE.md). The [graduation rule](../README.md#graduation) asks for his confirmation of the finished brief. The first goal has not been launched.
 
 List linked goals with `bun run beep docs links explorations/local-first-import`, or search with `rg -l "^from: explorations/local-first-import$" goals/*/SPEC.md`.
 
@@ -65,3 +82,6 @@ List linked goals with `bun run beep docs links explorations/local-first-import`
 - 2026-12-21 — Benjamin chose read-only retention on downgrade and an explicit resume after restoration.
 - 2026-12-21 — Benjamin chose separate driver and catalog-local packages with narrow Drizzle permissions.
 - 2026-12-21 — After twelve answers Benjamin delegated the remaining choices. The packet moved to shape.
+- 2026-12-21 — Verified rollback and restart in isolated databases, transfer between two browser tabs and a live Electric refetch. Benjamin reiterated that the application is local-only.
+- 2026-12-21 — Recorded eight delegated choices, five reports and the brief for a CSV rehearsal, followed by comparisons, sharing and workbook recovery.
+- 2026-12-21 — Checked the manual Match and partial coverage examples against the real reader. Review tightened sign-out across organizations, duplicate begin, uncertain Undo and verification of a local copy. Browser upgrade trials passed in both engines.

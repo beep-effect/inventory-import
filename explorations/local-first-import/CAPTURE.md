@@ -17,3 +17,7 @@ Benjamin on 2026-12-21, with the private home directory shortened to `~`
 After twelve decisions by dialog, Benjamin on 2026-12-21
 
 > I defer to your recommendations for all further decisions
+
+Benjamin on 2026-12-21, on where to run the work
+
+> no deployments we are not deploying the app currently
