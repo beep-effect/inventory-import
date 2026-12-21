@@ -32,7 +32,7 @@ export interface ItemStoreShape {
      * **Example** (Count results for a search in an empty catalog)
      *
      * ```ts
-     * import type * as Effect from "effect/Effect"
+     * import * as Effect from "effect/Effect"
      * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
      * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -59,7 +59,7 @@ export interface ItemStoreShape {
      * **Example** (Count results for a search in an empty catalog)
      *
      * ```ts
-     * import type * as Effect from "effect/Effect"
+     * import * as Effect from "effect/Effect"
      * import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
      * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"

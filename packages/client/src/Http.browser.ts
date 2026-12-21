@@ -15,6 +15,7 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -58,20 +59,18 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = HttpClient.Ht
     HttpClient.transformResponse(
       Effect.flatMap((response) =>
         // Keep field paths on a validation refusal even through the RPC transport's HTTP error wrapper.
-        response.status === 400 && Str.startsWith("application/problem+json")(response.headers["content-type"] ?? "")
+        response.status === 400 &&
+        O.exists(Headers.get(response.headers, "content-type"), Str.startsWith("application/problem+json"))
           ? HttpClientResponse.schemaBodyJson(HttpApiError.BadRequestProblem)(response).pipe(
-              Effect.option,
-              Effect.flatMap((problem) =>
-                Effect.fail(
-                  new HttpClientError.HttpClientError({
-                    reason: new HttpClientError.StatusCodeError({
-                      request: response.request,
-                      response,
-                      cause: O.getOrUndefined(problem)
+              Effect.matchEffect({
+                onFailure: () => HttpClientResponse.filterStatusOk(response),
+                onSuccess: (cause) =>
+                  Effect.fail(
+                    new HttpClientError.HttpClientError({
+                      reason: new HttpClientError.StatusCodeError({ request: response.request, response, cause })
                     })
-                  })
-                )
-              )
+                  )
+              })
             )
           : HttpClientResponse.filterStatusOk(response).pipe(
               Effect.tapError(() =>

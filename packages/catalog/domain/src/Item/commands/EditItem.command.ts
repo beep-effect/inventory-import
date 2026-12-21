@@ -169,7 +169,7 @@ export const decide: {
    * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12" })
    * const after = decide(command, { commandId: "press", version: 1 })(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
-   * after[0]?.version.startsWith("edit/") // => true
+   * after[0]?.version // => "edit/press@1"
    * after[0]?.aisle // => "A-12"
    * ```
    */
@@ -241,7 +241,33 @@ export const decide: {
  * @category combinators
  */
 export const reply: {
+  /**
+   * Data-last. Read the reply from the state after the decision.
+   *
+   * **Example** (Answer an unchanged edit)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   * import { reply } from "@inventory/catalog-domain/Item/commands/EditItem.command"
+   *
+   * const state = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: "BOLT-01|Bolt", version: "v1" })
+   * reply([])(state).version // => "v1"
+   * ```
+   */
   (events: ReadonlyArray<ItemEvent>): (state: ItemState.State) => { readonly version: string; readonly wrote: boolean }
+  /**
+   * Data-first. Read the reply from the state after the decision.
+   *
+   * **Example** (Answer an unchanged edit)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   * import { reply } from "@inventory/catalog-domain/Item/commands/EditItem.command"
+   *
+   * const state = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: "BOLT-01|Bolt", version: "v1" })
+   * reply(state, []).wrote // => false
+   * ```
+   */
   (state: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly version: string; readonly wrote: boolean }
 } = dual(2, (state: ItemState.State, events: ReadonlyArray<ItemEvent>) => ({
   version: ItemState.guards.Stored(state) ? state.version : "absent",

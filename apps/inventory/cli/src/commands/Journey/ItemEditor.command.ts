@@ -9,6 +9,8 @@ import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import * as O from "effect/Option"
+import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -46,7 +48,7 @@ const play = Effect.fnUntraced(function* ({
 }: {
   readonly page: Page
   readonly origin: URL
-}): Effect.fn.Return<void, StepThrew> {
+}): Effect.fn.Return<void, StepThrew, Scope.Scope> {
   yield* step(() => page.goto(new URL(`/items?search=${sku}`, origin).href))
 
   const edit = page.getByRole("button", { name: `Edit ${name}`, exact: true })
@@ -57,15 +59,21 @@ const play = Effect.fnUntraced(function* ({
   const original = yield* step(() => cost.inputValue())
   const goodCost = original === "12.34" ? "12.33" : "12.34"
   const pending = yield* Deferred.make<Route>()
+  const forwarded = yield* Queue.unbounded<Route>()
+  yield* Queue.take(forwarded).pipe(
+    Effect.flatMap((route) => step(() => route.fallback())),
+    Effect.forever,
+    Effect.forkScoped
+  )
   yield* step(() =>
     page.route("**/api/model/catalog/member/**", (route) => {
       // Queries share this URL. Hold only the first EditItem command.
       if (
-        Str.includes('"tag":"EditItem"')(route.request().postData() ?? "") &&
+        O.exists(O.fromNullOr(route.request().postData()), Str.includes('"tag":"EditItem"')) &&
         Deferred.doneUnsafe(pending, Effect.succeed(route))
       )
         return
-      return route.fallback()
+      Queue.offerUnsafe(forwarded, route)
     })
   )
   yield* step(() => cost.fill(refusedCost))

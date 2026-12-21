@@ -17,6 +17,11 @@ import { Version } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 
+/**
+ * The id of the change that made an item's record what it is; never a counter
+ *
+ * @category models
+ */
 export { Version }
 
 /**

@@ -87,7 +87,11 @@ export declare namespace Version {
 }
 
 /**
- * The record and the edit token read from the same projection row.
+ * A stored item and the version the editor saw
+ *
+ * **Details**
+ *
+ * The record and the version come from the same projection row.
  *
  * @category models
  */
@@ -150,7 +154,7 @@ export declare namespace ItemPage {
 }
 
 /**
- * A page produced by the current model, with a token on every row.
+ * The Items page as read from the model projection
  *
  * @category models
  */

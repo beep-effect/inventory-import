@@ -75,7 +75,7 @@ export const mergeItemValues = (input: Edit): string => merged(input).pipe(O.toA
  * **Details**
  *
  * The browser sends a 36-character UUID. Bound any other id to the same space. The stream position
- * distinguishes even two presses with the same prefix. The final segment contains an @, so no id,
+ * distinguishes even two presses with the same prefix. The final segment contains an at sign, so no id,
  * including one with slashes, can turn this token into an import's confirm/row/part.
  *
  * @category constructors
