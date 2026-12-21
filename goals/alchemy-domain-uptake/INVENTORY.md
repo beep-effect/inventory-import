@@ -483,6 +483,13 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-30: The rule for a save that waited (`Waited.rules.ts`) leaves with the save of a delta: what it judged is the four rejections the decisions already give _(not verified)_
 
+The [Review stories](../../packages/catalog/domain/test/Review.story.test.ts) map the old WaitedRows cases
+to individual commands. Two presses in separate tabs can leave one row held and another recorded. A clear
+must name the decision it replaces. [Story coverage](../../packages/catalog/domain/test/StoryCoverage.test.ts)
+removes each of the four refusal names in turn and checks which one goes missing.
+[Deciding](../../packages/catalog/domain/test/Deciding.prove.test.ts) checks the transition rules for
+every input, including whether the sender saw the decision being replaced. The original proposal follows.
+
 - **Block**: Decision, Rejection, Story, Prove
 - **Where**: `packages/catalog/model/src/Import/Waited.rules.ts:31`, `packages/catalog/model/src/Import/Waited.rules.ts:39`, `packages/catalog/model/src/Import/Waited.rules.ts:337`, `packages/catalog/model/src/Import/Imports.handler.ts:356`, `packages/catalog/model/src/Import/Imports.handler.ts:861`, `packages/catalog/model/src/Review/Deciding.decision.ts:47`, `packages/catalog/model/src/Review/Deciding.decision.ts:56`, `packages/catalog/model/src/Review/Deciding.decision.ts:62`, `packages/catalog/model/src/Review/Deciding.decision.ts:72`, `packages/catalog/model/test/WaitedRows.test.ts:114`, `packages/catalog/model/test/WaitedRows.property.test.ts:158`, `apps/inventory/test/server/WaitedRows.slow.test.ts:118`, `packages/catalog/web/test/support/draftWorld.ts:409`
 - **Today**: `decidedSince` (385 lines) judges each row a save names in `over` against what is stored, who decided and last saved it, and what each match recorded it took, and the handler writes the other rows; a row not named in `over` is not checked at all. Three test files (about 2,000 lines, twins and D1) and the draft world's copy of the rule hold it.
