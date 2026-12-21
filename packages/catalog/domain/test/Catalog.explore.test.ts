@@ -32,6 +32,7 @@ import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 
+import { skippedCatalogPolicies } from "./catalogSearch.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
 /** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`. A directed story covers take-back and reopen. */
@@ -39,9 +40,6 @@ const DEPTH = 3
 
 /** How many walks a night. */
 const WALKS = 5000
-
-/** The policies the search cannot follow, as `Catalog.verify.test.ts` allows them. */
-const SKIPPED = ["SuggestOnAsk", "SuggestionDeadline", "TellTheChannel", "WriteOnConfirm"]
 
 /** The day since 1970, which picks the night's walks; `EXPLORE_SEED` picks a night's again. */
 const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<number, Config.ConfigError> {
@@ -92,9 +90,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
           Order.String
         ),
         said
-      ).toEqual(SKIPPED)
+      ).toEqual(skippedCatalogPolicies)
       const undone = yield* keepUnwitnessed({
-        reasons: Explore.undone(report, { skipped: SKIPPED }),
+        reasons: Explore.undone(report, { skipped: skippedCatalogPolicies }),
         undecided: report.undecided
       })
       expect(undone, said).toEqual([])

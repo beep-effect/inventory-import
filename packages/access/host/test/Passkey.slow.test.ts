@@ -16,6 +16,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 
 import { base64 } from "@better-auth/utils/base64"
 import { verifyAuthenticationResponse } from "@simplewebauthn/server"
@@ -682,5 +684,43 @@ it.effect(
       body: { username: "reviewer", password: reviewer.password }
     })
     expect(username.status).toBe(200)
+  })
+)
+
+it.effect(
+  "reopens the username client after a transport failure and bounds retries on a persistent outage",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const store = yield* makeStore()
+    const opened = MutableRef.make(0)
+    const unavailable = RpcClientError.RpcClientError.make({
+      reason: HttpClientError.HttpClientErrorSchema.make({ kind: "TransportError" })
+    })
+    const usernames: UsernameClient = Effect.sync(() => {
+      const attempt = MutableRef.incrementAndGet(opened)
+      return {
+        UsernameOwner: () => Effect.never,
+        CurrentUsername: () => (attempt === 2 ? Effect.succeed(null) : Effect.fail(unavailable)),
+        ClaimUsername: () => Effect.never,
+        ReplaceUsername: () => Effect.never
+      }
+    })
+    const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres, demo: O.none(), usernames })
+    const signedIn = yield* callAuth({
+      app,
+      originHeader: origin.origin,
+      path: "/api/auth/sign-in/email",
+      body: reviewer
+    })
+    const read = Effect.promise(() =>
+      app(
+        new Request(new URL("/api/auth/username/current", origin), {
+          headers: { origin: origin.origin, cookie: signedIn.cookieHeader }
+        })
+      )
+    )
+    expect((yield* read).status).toBe(200)
+    expect(MutableRef.get(opened)).toBe(2)
+    expect((yield* read).status).toBe(503)
+    expect(MutableRef.get(opened)).toBe(5)
   })
 )

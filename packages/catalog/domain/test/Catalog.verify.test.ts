@@ -68,6 +68,7 @@ import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { ItemCommand } from "../src/Item/commands/ItemCommand.union.ts"
+import { skippedCatalogPolicies } from "./catalogSearch.ts"
 import { CatalogHandlersSearched } from "./session.ts"
 import { valuesOf } from "./support.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
@@ -288,7 +289,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
         // TellTheChannel reads the import through its aggregate client as well: TellTheChannel.story.test.ts runs a
         // confirm and a take-back to the notice each posts.
-        allow: { skipped: ["SuggestOnAsk", "SuggestionDeadline", "TellTheChannel", "WriteOnConfirm"] }
+        allow: { skipped: skippedCatalogPolicies }
       })
       const said = Verify.render(report)
       expect(
@@ -297,7 +298,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
           Order.String
         ),
         said
-      ).toEqual(["SuggestOnAsk", "SuggestionDeadline", "TellTheChannel", "WriteOnConfirm"])
+      ).toEqual(skippedCatalogPolicies)
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // The directed stories cover missing reachability and the JSON predicates on real edits. A broken rule,

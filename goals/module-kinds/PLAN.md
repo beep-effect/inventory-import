@@ -191,6 +191,12 @@ items" and Result read "Imported 155", "Not imported 45", "Already there 0", "Al
 - The saga's "a defect ends it `Died`" has no story; the check for "an act has reached this row" is written two
   ways; `under` could fold into the `act` field record. None touches a package file this goal moves.
 
+## Catalog mutation results
+
+The [December 21 run](history/2026-12-21-catalog-mutants.md) caught all 338 catalog
+mutants. All 229 keys from the model move were present. The historical list above
+records what was run in November.
+
 ## Registry checks on December 21, 2026
 
 On main at `301baff581`, the CLI's `Kinds.schema.ts` defines the schema and the `kinds` table.
@@ -217,3 +223,46 @@ All 67 keys in `kinds` were endings. For each key, a Bun assertion compared the 
 of `registeredKind` for both `packages/first/src/One.<key>.ts` and `packages/second/src/Two.<key>.ts`.
 All 134 lookups returned the corresponding row. The CLI tests in `Kinds.test.ts`, `BlockFiles.test.ts`
 and `ModuleFolders.test.ts` passed on the same commit, 70 in the first project and 31 in the second.
+
+## Replaying the model move on December 21
+
+The committed lock and the file Verify leaves on disk tell different parts of the story.
+The Git blob for `packages/catalog/model/test/Catalog.lock.json` was
+`e84667286fd4150163bd4243c8cbe3e05152c508` before #59 and at the merge commits for
+#59, #60, #61 and #65.
+
+I checked out #65 (`d9d42b6737`) in a separate worktree and installed its frozen lockfile
+with Bun 1.4.4 and install scripts disabled. With `UPDATE_VERIFY_LOCK` unset,
+`bun run --cwd packages/catalog/model verify` passed its one test in 254 seconds.
+The working tree then showed eight changed lines in the lock. Four belonged to Import
+and four to Row. The resulting blob, `104b439bb44afa99be1ab2c7a1b0857b3a77fcf0`,
+matched the file committed in #66 (`e367301238`) byte for byte. The rewrite reproduces
+before the dependency upgrade. The original unchanged-lock requirement failed.
+
+At #65 all 13 event and 11 command declarations lived in their respective
+`.event.ts` and `.command.ts` files. The three aggregates read their states from
+`.state.ts`. Each aggregate and each of the four decisions imported its transitions
+from a `.transition.ts` file. The four `.union.ts` files held ImportCommand,
+ImportEvent, RowEvent and GroupEvent. The port also declared its own result type
+`EditOutcome` in `ItemStore.port.ts`. That type has since left the catalog domain.
+
+Benjamin accepted the eight changed rules alone on December 21. On main at
+`c9e6f3085c`, `bun run --cwd packages/catalog/domain verify` passed its one test in
+506 seconds with `UPDATE_VERIFY_LOCK` unset. The lock's Git blob was
+`386949cacc9f84556275c09ca19d18c3f5a7276d` before and after the run.
+`git diff --exit-code HEAD -- packages/catalog/domain/test/Catalog.lock.json` exited zero.
+
+## The 229 mutants from the move
+
+I matched the keys in `packages/catalog/model/mutants/mutants.json` at #65 against
+`packages/catalog/domain/mutants/mutants.json` at `301baff581`. All 229 keys remained.
+The latter file and the 14 source files these cases change were identical at `c9e6f3085c`.
+
+I ran `bun run beep mutants packages/catalog/domain --all --jobs 1` at `301baff581`.
+Each of the 229 keys had one result. Rules caught 139 changes, proofs caught 44
+and stories caught 46. Of those results, 223 matched the expected verdict and six
+improved on it. Three cases that originally expected a rule now ask only for a story.
+Rules still caught all three, `stage-viewer`, `stage-staged` and `stage-f-by`.
+
+These counts cover the original keys. The catalog suite now holds 338 cases.
+The full repository check runs a sample through `mutants:sample`.
