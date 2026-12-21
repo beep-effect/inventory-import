@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00a4b006533f023213dc73869364b3102ec7e4a750aec905ebe3e5c3bb3dcd2f",
+  "review_key": "similar-code:review:v1:bbaf36346b7ddce2b245b2d83680d05b0a88035f0c2ce39d49f414878dfdc17b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnItemKeepsWhoCreatedIt asks that the creator of a stored item never changes while it stays stored. ASecondCreateChangesNothing asks that a create of a stored item leaves its organization, creator, record and version as they were. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

@@ -439,7 +439,8 @@ describe("Catalog operator attribution", () => {
         ["TookBackAnImport", O.none()]
       ])
       expect(A.map(legacyBatches.readLines.lines, (line) => [line.action, line.operator])).toEqual([
-        ["Imported", O.none()]
+        ["Imported", O.none()],
+        ["TookBack", O.none()]
       ])
 
       const markedActor = yield* UnknownValue.FromJson.decodeEffect(
@@ -492,8 +493,10 @@ describe("Catalog operator attribution", () => {
         ["ImportedItems", O.some(casey)],
         ["TookBackAnImport", O.some(casey)]
       ])
-      // ModelLineStoreMemory.recent hides TookBackAnImport while takeBackLineKept is WithTheWrite and maps stored facts to their fact._tag ("Imported"); state.lines proves both lines carry O.some(casey).
-      expect(A.map(readLines.lines, (line) => [line.action, line.operator])).toEqual([["Imported", O.some(casey)]])
+      expect(A.map(readLines.lines, (line) => [line.action, line.operator])).toEqual([
+        ["Imported", O.some(casey)],
+        ["TookBack", O.some(casey)]
+      ])
     })
   )
 })

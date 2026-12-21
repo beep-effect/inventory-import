@@ -194,7 +194,7 @@ export declare namespace Intent {
 }
 
 /**
- * No fresh sign-in is asked until the server asks for one.
+ * No fresh sign-in is asked until {@link update} receives the server's `Needed` message.
  * @category constants
  */
 export const initial: State = State.cases.Closed.make({})
@@ -224,7 +224,7 @@ const restore = (input: {
 })
 
 /**
- * The next state of the fresh sign-in and the work it asks for.
+ * The next {@link State} of the fresh sign-in and the {@link Intent} values requested in response to a {@link Message}.
  * @category combinators
  */
 export const update: {

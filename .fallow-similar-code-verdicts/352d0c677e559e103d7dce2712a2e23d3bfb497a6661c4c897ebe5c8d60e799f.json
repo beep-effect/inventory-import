@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:352d0c677e559e103d7dce2712a2e23d3bfb497a6661c4c897ebe5c8d60e799f",
+  "review_key": "similar-code:review:v1:e8321a67111e51d45187c472ba031d8bbf5c02ca0663228a97001a97505ea863",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LeadTimeCap.test.ts's line builds one CSV line for a lead-time test. support.ts's recordFields builds a complete stored item record as JSON for the domain tests. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

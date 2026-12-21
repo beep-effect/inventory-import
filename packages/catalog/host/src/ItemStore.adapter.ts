@@ -41,12 +41,12 @@ import type { Member } from "@inventory/kernel/Member"
 
 import { item } from "./Item.table.ts"
 import { actingOperatorName, activityColumns } from "./internal/auditLine.ts"
+import { columnsOfEdit, editColumns } from "./internal/editColumns.ts"
 import { $I } from "./internal/identity.ts"
 import type { ItemSource } from "./internal/itemPageReads.ts"
 import { itemPageReads } from "./internal/itemPageReads.ts"
 import { StoredItemFromRow } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
-import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 // Today's items: each column the table may filter or sort by is the stored column of that name, and the search index
@@ -75,23 +75,12 @@ const itemSource: ItemSource = {
   row: StoredItemFromRow
 }
 
-const {
-  revision: editRevision,
-  sku: editSku,
-  stocking: _stocking,
-  lotTracked: _lotTracked,
-  ...editFields
-} = ItemEdit.fields
 class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol }>()(
   S.Struct({
-    revision: editRevision,
+    revision: ItemEdit.fields.revision,
     // The item the edit names, never written: an edit does not change an item's SKU.
-    sku: editSku,
-    columns: S.Struct({
-      ...editFields,
-      ...stockingColumns,
-      lotTracked: S.BooleanFromBit
-    })
+    sku: ItemEdit.fields.sku,
+    columns: S.Struct(editColumns)
   }).pipe($I.annotate("EditColumns", { description: "Editable item columns and the revision their write must match" }))
 ) {}
 
@@ -105,7 +94,7 @@ const itemEditProjection = EditColumns.pipe(
         EditColumns.make({
           revision,
           sku,
-          columns: { ...columns, ...stockingToColumns(stocking) }
+          columns: columnsOfEdit({ ...columns, stocking })
         })
     })
   )

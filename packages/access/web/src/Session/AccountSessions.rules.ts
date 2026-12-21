@@ -1,5 +1,6 @@
 /**
- * Finds a short browser and platform label in a session's reported user agent.
+ * Finds a short browser and platform label in a session's reported user agent with {@link sessionDevice}.
+ * {@link listLabels} reads the labels shared by sessions and connected apps.
  * @packageDocumentation
  */
 
@@ -27,7 +28,11 @@ const platforms = [
   { pattern: /Linux/, label: "Linux" }
 ]
 
-/** The browser and platform a user agent identifies, when recognized. @category programs */
+/**
+ * The browser and platform a user agent identifies, when recognized.
+ * {@link AccountSessionsCopy} provides the BrowserAndPlatform and UnknownDevice messages.
+ * @category programs
+ */
 export const sessionDevice = (agent: string) => ({
   browser: O.map(
     A.findFirst(browsers, ({ pattern }) => pattern.test(agent)),
@@ -40,7 +45,8 @@ export const sessionDevice = (agent: string) => ({
 })
 
 /**
- * Read the actions and outcomes shared by sessions and app permissions from the panel's own catalogue.
+ * Read the actions and outcomes shared by sessions ({@link AccountSessionsCopy}) and app permissions
+ * ({@link ConnectedAppsCopy}) from the panel's own catalogue.
  *
  * @category constructors
  */

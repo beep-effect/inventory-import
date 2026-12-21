@@ -24,7 +24,7 @@ const DemoLinkLabel = LiteralKit([
 ]).pipe($I.annotate("DemoLinkLabel", { description: "The words for requesting a demo sign-in link" }))
 
 /**
- * Instructions and outcomes for requesting another invitation link.
+ * The {@link Book} of instructions and outcomes for requesting another invitation link.
  *
  * @category constants
  */

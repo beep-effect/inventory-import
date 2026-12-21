@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2eb414228b80e80c0586cc20d4fb7ab7f9e2bb5515100b3010fc6719f8f86281",
+  "review_key": "similar-code:review:v1:dd7305ed08880817999ed63cf60cd1dd9b2713679ddb6718e6fd021c088409a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ARestoreIsOnlyOfAnUnchangedItemAndExact asks that a take-back's restore applies only on the version written after the replace, putting back exactly the record and version it names. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25c02b4326b6bb748b8d9b70c35657f88f1187cb5c17f0dfc318f6aadbcee84b",
+  "review_key": "similar-code:review:v1:fcf1bcca21eeaeeeefc910de0c44ec953946790965435546a6b5e7485d749494",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames narrows to an edit of a stored item and delegates the record and aisle comparison to holdsEdit. OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

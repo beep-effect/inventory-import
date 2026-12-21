@@ -13,6 +13,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * What the sign-out confirmation says
  *
+ * @see {@link SignOutCopy.Encoded} for the confirmation message tags and their count arguments
  * @category models
  */
 export const SignOutCopy = S.TaggedUnion({
@@ -29,6 +30,7 @@ export declare namespace SignOutCopy {
   /**
    * The confirmation messages and their count parameters on the wire.
    *
+   * @see {@link SignOutCopy} for the schema that decodes these confirmation cases
    * @category models
    */
   export type Encoded =
@@ -40,7 +42,8 @@ export declare namespace SignOutCopy {
 }
 
 /**
- * The sign-out confirmation messages.
+ * The sign-out confirmation messages for {@link SignOutCopy}. This {@link Book} pairs the English
+ * messages with their Spanish translations.
  * @category constants
  */
 export const signOutBook = {

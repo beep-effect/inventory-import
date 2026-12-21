@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8135578b0b53e765f4a0caa66ea19fb3808fb7c99fbf4134f9199cdf1e551522",
+  "review_key": "similar-code:review:v1:bdce8d3326cab56d51c03e5e6eca1595dce5be28dc8672000768b8ed8481db58",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two test fixtures for one item's ItemRowWrite cases with different shapes: HeldItems.slow.test's itemOf takes the import and row of each create and replace as dual arguments and has no edit, while ItemRowStore.slow.test's takes structs for each write, varies the record and version of replaces and restores, and adds the edit with its member, time and audit. Sharing one would force either file's cases into the other's argument shape."
+}

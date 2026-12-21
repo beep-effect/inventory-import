@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:080f28de3d92267134882e27f201c4ca284e36b8a7a8759ca6752faaa15d0f96",
+  "review_key": "similar-code:review:v1:89d1391e8d544f12bad56613988e53455269d2e872a76dac196dad532e68648f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

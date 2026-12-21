@@ -56,11 +56,13 @@ import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
@@ -68,6 +70,7 @@ import { ItemRows, ItemRowsLive, writeOf } from "../src/Item/ItemRows.projection
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
+import { recordOf } from "./support.ts"
 
 const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -101,8 +104,14 @@ const replaced = ItemReplaced.Event.make({
 const restored = ItemRestored.Event.make({ importId: second, fields: asFirst, version: "v1" })
 const removed = ItemRemoved.Event.make({ importId: first })
 // A person's edit of the bolt: a new record, kept in aisle A-12.
-const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.1"}'
-const edited = ItemEdited.Event.make({ fields: asEdited, aisle: "A-12", version: "e1", by: "ana" })
+const asEdited = recordOf({ sku: prairie.sku, name: "Steel Bolt, zinc plated", unitCost: "3.1", quantityOnHand: 4 })
+const edited = ItemEdited.Event.make({
+  fields: asEdited,
+  aisle: "A-12",
+  version: "e1",
+  by: "ana",
+  audit: O.some(EditAudit.make({ operator: "Casey" }))
+})
 
 /** The bolt's row as the first import's create wrote it. */
 const rowAsFirst = ItemRow.make({
@@ -247,7 +256,18 @@ describe("ItemRows, each event handed twice to its handler", () => {
     "one ItemEdited handed twice writes the record, the aisle label and the version once, and keeps no copy",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const edit = input(edited, 2)
-      const state = yield* handed([input(created, 1), edit], [edit])
+      const state = yield* handed([input(created, 1), edit, edit], [edit])
+      expect(O.map(HashMap.get(state.standing, bolt), (row) => row.revision)).toEqual(O.some(2))
+      expect(A.fromIterable(HashMap.values(state.editLines))).toMatchObject([
+        {
+          actorId: "ana",
+          operator: O.some("Casey"),
+          createdAt: edit.envelope.at,
+          action: "ItemEdited",
+          detail: "",
+          fact: O.some(ActivityFact.cases.ItemEdited.make({ sku: prairie.sku, name: "Steel Bolt, zinc plated" }))
+        }
+      ])
       expect(HashMap.get(state.rows, bolt)).toEqual(
         O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asEdited, aisle: "A-12", version: "e1" })))
       )
@@ -256,6 +276,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
       // Handed again after a later import replaced the item: the edit is already written, and the label stays.
       const later = ItemReplaced.Event.make(Struct.assign(replaced, { was: asEdited, wasVersion: "e1" }))
       const late = yield* handed([input(created, 1), edit], [input(later, 3)], [edit])
+      expect(late.editLines).toEqual(state.editLines)
       expect(HashMap.get(late.rows, bolt)).toEqual(
         O.some(ItemRow.make(Struct.assign(rowAsFirst, { fields: asSecond, aisle: "A-12", version: "v2" })))
       )
@@ -434,6 +455,7 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
           confirm: "confirm-1",
           row: 7,
           part: 0,
+          aisle: "",
           createdOn: CreatedOn.cases.AtCommit.make({})
         })
       )

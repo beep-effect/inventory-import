@@ -1,8 +1,8 @@
 /**
- * The sign-in page's sentences: what to say under the page that creates an organization, and where a test account
- * belongs. The one thing a reader must not break: a failure is said in the app's words (`sayCause`), an interrupt says
- * nothing (the person let go of it), and a refusal of Better Auth's is the app's sentence for its code
- * (`authSentence`), never Better Auth's own text.
+ * The sign-in page's sentences: what to say under the page that creates an organization, and where a test
+ * account belongs. The one thing a reader must not break: a failure is said in the app's words
+ * ({@link sayCause}), an interrupt says nothing (the person let go of it), and a refusal of Better Auth's is the
+ * app's sentence for its code (`authSentence`), never Better Auth's own text.
  *
  * @packageDocumentation
  */
@@ -25,9 +25,15 @@ const failed = <A, E>(result: AsyncResult.AsyncResult<A, E>): O.Option<Cause.Cau
   AsyncResult.isFailure(result) && !result.waiting ? O.some(result.cause) : O.none()
 
 /**
- * What to say under the form after an attempt failed, while nothing is on its way: the name box's sentence for a name
- * refused before it was sent, else the app's words for the failure (a refusal in its sentence, a defect as one on our
- * side with its reference, a client that did not load as a newer version), and nothing for an attempt let go.
+ * What to say under the form after an attempt failed, while nothing is on its way: the name box's sentence for a
+ * name refused before it was sent, else the app's words for the failure (a refusal in its sentence, a defect as
+ * one on our side with its reference, a client that did not load as a newer version), and nothing for an attempt
+ * let go.
+ *
+ * **Details**
+ *
+ * {@link OrganizationNameRefused} carries the name box's sentence. {@link sayCause} supplies the wording for
+ * other failures. For {@link ChunkNotLoaded}, the sentence includes the title because the line has no title of its own.
  *
  * @category converting
  */
@@ -56,7 +62,8 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
     )
   )
 
-/** Whether the failure is a piece of the page's code that did not load: Reload, not trying again, is the way on.
+/** Whether the failure is a piece of the page's code that did not load ({@link ChunkNotLoaded}): Reload, not
+ * trying again, is the way on.
  *
  * @category predicates
  */
@@ -66,7 +73,8 @@ export const reloadOffered = <A, E>(result: AsyncResult.AsyncResult<A, E>): bool
     O.exists((cause) => cause.pipe(Cause.findErrorOption, O.exists(ChunkNotLoaded.is)))
   )
 
-/** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)").
+/** Where the {@link TestAccount} belongs, with each role named by {@link roleWords}: one line per organization
+ * ("Admin, Example Works (test)").
  *
  * @category formatting
  */

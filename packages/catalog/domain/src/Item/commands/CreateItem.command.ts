@@ -21,8 +21,19 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ItemNotFound, openItem } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
 import { replyOf } from "../ItemReply.rules.ts"
-import { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
+import type { Aisle } from "../ItemText.schema.ts"
+import {
+  ConfirmKey,
+  Fields,
+  OrganizationKey,
+  SkuKey,
+  SourcePart,
+  SourceRow,
+  Version,
+  heldAisle
+} from "../ItemText.schema.ts"
 import * as ItemCreated from "../events/ItemCreated.event.ts"
+import type { CreatedOn } from "../values/CreatedOn.value.ts"
 import { createdOnField } from "../values/CreatedOn.value.ts"
 
 /**
@@ -59,6 +70,7 @@ export declare namespace Outcome {
  * changes nothing, so a second import of the same file adds nothing; the reply says which happened. `createdOn` is
  * left out by every create but the seed's of an item stored before the model, which gives the date it was stored on.
  *
+ * @see {@link Command.Encoded} for what an import's confirm or the seed sends, with the aisle and the date optional
  * @category models
  */
 export class Command extends Domain.Command(
@@ -74,6 +86,7 @@ export class Command extends Domain.Command(
       confirm: ConfirmKey.pipe(S.annotateKey({ description: "That confirm, as its sender names it" })),
       row: SourceRow.pipe(S.annotateKey({ description: "The number of the file's row it comes from" })),
       part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
+      ...heldAisle(),
       ...createdOnField()
     },
     events: [ItemCreated.Event],
@@ -84,6 +97,27 @@ export class Command extends Domain.Command(
     description: "Create the item of a confirmed import's row, unless its SKU is stored already"
   })
 ) {}
+export declare namespace Command {
+  /**
+   * The CreateItem payload, with the original date and aisle when seeded.
+   *
+   * @see {@link Command} for how the schema reads this input
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "CreateItem"
+    readonly organizationId: OrganizationKey.Encoded
+    readonly sku: SkuKey.Encoded
+    readonly fields: Fields.Encoded
+    readonly version: Version.Encoded
+    readonly importId: string
+    readonly confirm: ConfirmKey.Encoded
+    readonly row: SourceRow.Encoded
+    readonly part: SourcePart.Encoded
+    readonly aisle?: Aisle.Encoded
+    readonly createdOn?: CreatedOn.Encoded
+  }
+}
 
 /**
  * Creates an item that is not stored, recording one `ItemCreated` in the sender's organization; on a stored item it
@@ -157,7 +191,7 @@ export const decide: {
   ): Effect.fn.Return<ReadonlyArray<ItemCreated.Event>, NotPermitted | ItemNotFound, CurrentActor> {
     const actor = yield* openItem({ state: s, organizationId: cmd.organizationId })
     // A second import of the same file adds nothing.
-    if (ItemState.guards.Stored(s)) return []
+    if (ItemState.State.isAnyOf(["Stored"])(s)) return []
     return [
       ItemCreated.Event.make({
         organizationId: actor.organizationId,
@@ -168,6 +202,7 @@ export const decide: {
         part: cmd.part,
         fields: cmd.fields,
         version: cmd.version,
+        aisle: cmd.aisle,
         createdOn: cmd.createdOn
       })
     ]

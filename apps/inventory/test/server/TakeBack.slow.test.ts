@@ -64,7 +64,8 @@ import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy, savedIn } from "./support/saved.ts"
-import { itemsAs, pastImportsOf, storedItems } from "./support/stored.ts"
+import { itemsAs, pageIdOf, pastImportsOf, storedItems } from "./support/stored.ts"
+import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
@@ -157,7 +158,11 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       // Still listed, so its result stays one click away, with nothing of it left in the system.
       const after = yield* pastImportsOf("org_prairie")
       expect(A.map(after, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (line) => line.action === "TookBackAnImport")
+      })
+      expect(A.filter(trail, (entry) => entry.action === "TookBackAnImport")).toHaveLength(1)
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
@@ -361,7 +366,11 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
         1,
         25
       ])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (line) => line.action === "TookBackAnImport")
+      })
+      expect(A.filter(trail, (entry) => entry.action === "TookBackAnImport")).toHaveLength(1)
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
@@ -448,7 +457,11 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       assertTrue(O.isSome(afterOption), "expected after to be present")
       const after = afterOption.value
       expect([after.name, digits(after.unitCost), after.revision]).toEqual(["Oak Foam Insert, edited", "14.1", 3])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (line) => line.action === "TookBackAnImport")
+      })
+      expect(A.filter(trail, (entry) => entry.action === "TookBackAnImport")).toHaveLength(1)
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
@@ -755,9 +768,9 @@ layer(TypedApp)(
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items"> | Models | ImportStore
+        TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
         const marcus = as("mem_marcus")
         const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
         const params = { id: staged.id }
@@ -778,13 +791,22 @@ layer(TypedApp)(
         const firstOption = A.head(stored)
         assertTrue(O.isSome(firstOption), "expected the import to have written an item")
         const first = firstOption.value
-        // An edit on the Items page is the model's EditItem, and D1's row follows it before the endpoint answers.
-        yield* client.items
-          .edit({
-            params: { id: first.id },
-            payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
-          })
-          .pipe(marcus)
+        const request = {
+          params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
+          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+        }
+        const edited = yield* client.items.edit(request).pipe(marcus)
+        const retry = yield* client.items.edit(request).pipe(marcus)
+        expect(retry).toEqual(edited)
+        const edits = yield* client.activity.recent().pipe(marcus)
+        expect(A.filter(edits, (line) => line.action === "EditedAnItem")).toMatchObject([
+          {
+            actorId: "mem_marcus",
+            actorName: "Marcus Oyelaran",
+            operator: O.none(),
+            detail: `${first.sku} ${edited.name}`
+          }
+        ])
         const mark = yield* logMark
         const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
         const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
@@ -797,7 +819,18 @@ layer(TypedApp)(
         assertTrue(O.isSome(walked), "expected the model to hold the import")
         expect(walked.value).toMatchObject({ status: "TakenBack", removed: 154, kept: 1 })
         expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(1)
-        expect(Str.split("the model's edit stands")(logged)).toHaveLength(1)
+        expect(A.filter(back.history, ImportEvent.guards.TakenBack)).toMatchObject([
+          { removed: 154, restored: 0, kept: 1 }
+        ])
+        const trail = yield* trailHolding({
+          read: client.activity.recent().pipe(marcus),
+          holds: (lines) => A.some(lines, (line) => line.action === "TookBackAnImport")
+        })
+        expect(A.filter(trail, (line) => line.action === "TookBackAnImport")).toMatchObject([
+          {
+            detail: "items_messy.csv: removed 154 items, kept 1 that had changed since"
+          }
+        ])
       })
     )
   }

@@ -30,6 +30,7 @@ import * as Explore from "@alchemy.run/domain/Explore"
 
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
@@ -64,6 +65,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       const report = yield* Explore.report(Catalog, {
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         apis: [CatalogApi],
+        opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
         depth: DEPTH,
         walks: { count: WALKS, seed }
       })
@@ -77,7 +79,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       )
       expect(broken, said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
-      // Nothing of the search left undone: every command reached, nothing unread, the solver never gave up.
+      // Require every command and a readable search. The edit stories cover the opaque JSON predicates.
       // As in Verify, four policies that read the import through its aggregate client are left out. The memory-host
       // and stack tests run the confirm's writer; SuggestionPass.api.test.ts and the model's
       // SuggestionPass.story.test.ts run a press through the pass to its outcome, SuggestionDeadline.story.test.ts
@@ -91,7 +93,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
         ),
         said
       ).toEqual(SKIPPED)
-      const undone = keepUnwitnessed(Explore.undone(report, { skipped: SKIPPED }))
+      const undone = yield* keepUnwitnessed({
+        reasons: Explore.undone(report, { skipped: SKIPPED }),
+        undecided: report.undecided
+      })
       expect(undone, said).toEqual([])
     }),
     5_400_000

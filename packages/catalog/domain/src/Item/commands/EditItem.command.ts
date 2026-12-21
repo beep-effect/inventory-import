@@ -9,27 +9,33 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
 import type * as LogLevel from "effect/LogLevel"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { commandText } from "../../CommandText.rules.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
 import type * as ItemState from "../Item.state.ts"
+import { canMergeItemValues, mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
 import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
+import { EditAudit } from "../values/EditAudit.value.ts"
+import { ItemValues } from "../values/ItemValues.value.ts"
 
 /**
- * Someone changed the item after the version this edit was made on
+ * The stored item changed or cannot accept this edit under the current write rules
  *
  * **Details**
  *
  * It carries the item as it is now (`fields`, `aisle` and `version`), so the sender can show it and the person can
  * make the change again on what is there, instead of writing over a change they did not see.
  *
+ * @see {@link ItemChanged.Encoded} for the refusal as the sender receives it, with the item as it is now
  * @category errors
  */
 export class ItemChanged extends Domain.Rejection(
@@ -40,7 +46,7 @@ export class ItemChanged extends Domain.Rejection(
     version: Version.pipe(S.annotateKey({ description: "The version the item has now" }))
   },
   $I.named("ItemChanged", {
-    description: "Someone changed the item after the version this edit was made on",
+    description: "The stored item changed or cannot accept this edit under the current write rules",
     httpApiStatus: 409
   })
 ) {
@@ -51,21 +57,30 @@ export class ItemChanged extends Domain.Rejection(
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
 }
 
+export declare namespace ItemChanged {
+  /**
+   * The current record returned with a version conflict.
+   *
+   * @see {@link ItemChanged} for how the schema reads this input
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ItemChanged"
+    readonly fields: Fields.Encoded
+    readonly aisle: Aisle.Encoded
+    readonly version: Version.Encoded
+  }
+}
+
 /**
  * Change a stored item by hand, only on the version the person saw
  *
  * **Details**
  *
- * `expect` is the version the person was looking at: an edit of anything else is refused. `fields` is the item's
- * whole record after the edit and `aisle` where it is kept, empty for nowhere said. `version` is the id of this edit,
- * new for it.
+ * `values` carries only the editable part of the record. The aisle label is kept beside it, empty for none.
+ * `expect` names the version the person saw and `version` names the edit.
  *
- * **Gotchas**
- *
- * No rule reads inside `fields`, so nothing here holds that an edit leaves what only an import writes (the SKU, the
- * tags, the dimensions, the vendors): the server builds the text from the stored item and the edit's values, and no
- * Api a browser reaches lists this command.
- *
+ * @see {@link Command.Encoded} for what the Items page sends: the editable values as JSON and the aisle label
  * @category models
  */
 export class Command extends Domain.Command(
@@ -76,8 +91,14 @@ export class Command extends Domain.Command(
       organizationId: OrganizationKey.pipe(S.annotateKey({ description: "The organization the item is in" })),
       sku: SkuKey.pipe(S.annotateKey({ description: "The key of the item's SKU" })),
       expect: Version.pipe(S.annotateKey({ description: "The version the edit was made on" })),
-      fields: Fields.pipe(S.annotateKey({ description: "The record to store, as one text" })),
-      aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept; empty for nowhere said" })),
+      values: Fields.pipe(
+        commandText(ItemValues.FromJson),
+        S.annotateKey({ description: "The ten editable values as JSON" })
+      ),
+      aisle: S.Trim.pipe(
+        S.decodeTo(Aisle),
+        S.annotateKey({ description: "Where on the floor it is kept; empty for nowhere said" })
+      ),
       version: Version.pipe(S.annotateKey({ description: "The id of this edit" }))
     },
     events: [ItemEdited.Event],
@@ -86,7 +107,27 @@ export class Command extends Domain.Command(
   $I.named("EditItem", {
     description: "Change a stored item by hand, only on the version the person saw"
   })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
+
+export declare namespace Command {
+  /**
+   * An edit as the server sends it.
+   *
+   * @see {@link Command} for how the schema reads this input
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "EditItem"
+    readonly organizationId: OrganizationKey.Encoded
+    readonly sku: SkuKey.Encoded
+    readonly expect: Version.Encoded
+    readonly values: string
+    readonly aisle: Aisle.Encoded
+    readonly version: Version.Encoded
+  }
+}
 
 /**
  * Changes a stored item that is on the version named, recording one `ItemEdited`; an edit that says what the item
@@ -97,7 +138,7 @@ export class Command extends Domain.Command(
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer;
  * `ItemNotFound` for a key that names another organization than the sender's, an item that is not stored (never
  * created, or removed by a take-back), or one another organization holds; `ItemChanged`, carrying the item as it is,
- * when the item is on another version than `expect`. The same record and aisle label as the item holds is asked
+ * when its version differs from `expect` or the merged record cannot be written. The record and aisle are compared
  * before the version, so the same edit sent again, after it was taken, writes nothing and is not refused.
  *
  * @category combinators
@@ -116,8 +157,10 @@ export const decide: {
    * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
-   * const command = Command.make({ organizationId: "org-1", sku: "BOLT", expect: "v1", fields: '{"sku":"BOLT","name":"Steel bolt"}', aisle: "A-12", version: "e1" })
+   * const values = '{"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
+   * const fields = '{"sku":"BLT-0042","tags":[],"dimensions":null,"vendors":[],"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields, version: "v1" })
+   * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12", version: "e1" })
    * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.version // => "e1"
@@ -142,8 +185,10 @@ export const decide: {
    * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
    *
    * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "e1", aisle: "A-12" })
-   * const command = Command.make({ organizationId: "org-1", sku: "BOLT", expect: "v1", fields: '{"sku":"BOLT"}', aisle: "A-12", version: "e1" })
+   * const values = '{"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
+   * const fields = '{"sku":"BLT-0042","tags":[],"dimensions":null,"vendors":[],"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields, version: "e1", aisle: "A-12" })
+   * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12", version: "e1" })
    * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.length // => 0
@@ -161,16 +206,20 @@ export const decide: {
   ): Effect.fn.Return<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor> {
     const { actor, item } = yield* openStoredItem({ state: s, organizationId: cmd.organizationId })
     // The item already says what the edit says: the same edit sent again, which writes nothing.
-    if (item.fields === cmd.fields && item.aisle === cmd.aisle) return []
-    if (item.version !== cmd.expect) {
-      return yield* ItemChanged.make({ fields: item.fields, aisle: item.aisle, version: item.version })
-    }
+    const input = { fields: item.fields, values: cmd.values }
+    if (item.aisle === cmd.aisle && sameItemValues(input)) return []
+    const conflict = () => ItemChanged.make({ fields: item.fields, aisle: item.aisle, version: item.version })
+    if (item.version !== cmd.expect) return yield* conflict()
+    // A legacy record may be readable but no longer writable. Return it intact for reconciliation.
+    if (!canMergeItemValues(input)) return yield* conflict()
+    const fields = mergeItemValues(input)
     return [
       ItemEdited.Event.make({
-        fields: cmd.fields,
+        fields,
         aisle: cmd.aisle,
         version: cmd.version,
-        by: actor.memberId
+        by: actor.memberId,
+        audit: O.some(EditAudit.make({ operator: actor.operator }))
       })
     ]
   })

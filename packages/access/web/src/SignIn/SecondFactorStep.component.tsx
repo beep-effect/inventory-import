@@ -1,6 +1,6 @@
 /**
- * The second step of a sign-in whose password was right, inside the sign-in card: the authenticator's code in the kit's
- * one-time-code input with the offer to trust this browser, or one of the recovery codes.
+ * The second step of a sign-in whose password was right, inside the sign-in card: the authenticator's code in
+ * the kit's {@link OTPInput} with the offer to trust this browser, or one of the recovery codes.
  *
  * @packageDocumentation
  */
@@ -38,7 +38,7 @@ const readProof = readScalarForm(
 const codeSlots = A.range(0, 5)
 
 /**
- * Asks for the second factor in the card. "Back to sign in" is the card's.
+ * Asks for the second factor and sends the proof to {@link signInCard}. "Back to sign in" is the card's.
  *
  * **Details**
  *

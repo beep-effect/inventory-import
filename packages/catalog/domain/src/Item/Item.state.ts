@@ -1,7 +1,7 @@
 /**
  * What one item of one organization holds. Read as a namespace named `ItemState`: `ItemState.State`,
  * `ItemState.Stored`, `ItemState.guards.Stored`. The record is one text and the version is the id of the change that
- * made it; the aisle label, which only an edit writes, is beside the record. The item keeps no history: what a
+ * made it; the aisle label is set on creation and changed by edits. The item keeps no history: what a
  * replace put over is carried by the event of the replace, and brought back by a restore.
  *
  * @packageDocumentation
@@ -39,7 +39,7 @@ export declare namespace Absent {
  * **Details**
  *
  * `createdBy` is a member's id, never a name: the record is kept for ever. `aisle` is beside the record, not in it:
- * only an edit writes it, so a replace and a restore leave it as it is.
+ * after creation only an edit changes it, so a replace and a restore leave it as it is.
  *
  * @category models
  */
@@ -171,7 +171,7 @@ export const withRecord: {
    */
   (s: State, record: Record): State
 } = dual(2, (s: State, record: Record): State =>
-  guards.Stored(s)
+  State.isAnyOf(["Stored"])(s)
     ? Stored.make({
         status: "Stored",
         organizationId: s.organizationId,
@@ -229,7 +229,7 @@ export const withEdit: {
    */
   (s: State, edit: Edit): State
 } = dual(2, (s: State, edit: Edit): State =>
-  guards.Stored(s)
+  State.isAnyOf(["Stored"])(s)
     ? Stored.make({
         status: "Stored",
         organizationId: s.organizationId,

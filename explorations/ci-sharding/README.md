@@ -18,7 +18,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Twenty-two, all answered: twenty by Benjamin, each as recommended, and two by the orchestrating session on his
+Twenty-three, all answered: twenty-one by Benjamin, each as recommended, and two by the orchestrating session on his
 delegation, each as recommended and since confirmed by him.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
@@ -43,6 +43,7 @@ delegation, each as recommended and since confirmed by him.
 - [The documentation laws build their models in one pass](decisions/2026-12-10-the-documentation-laws-build-their-models-in-one-pass.md)
 - [Fallow similar code review is the second indivisible exception](decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md)
 - [The pre-push box accepts the hosted receipt test and recorded Hook entries](decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md)
+- [Post-step-4 cuts on ubuntu-latest wait until the December 24 census](decisions/2026-12-18-hold-post-step-4-cuts-until-the-december-24-census.md) (2026-12-18)
 
 ## Goal
 

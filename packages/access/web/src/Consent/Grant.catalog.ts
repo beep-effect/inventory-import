@@ -40,7 +40,7 @@ const GrantLabel = LiteralKit([
   "AccountsFailed"
 ]).pipe($I.annotate("GrantLabel", { description: "Labels for the account, organization and approval controls" }))
 
-/** Approval labels in the reader's language.
+/** A {@link Book} of approval labels in the reader's language.
  * @category constants
  */
 export const grantBook = {

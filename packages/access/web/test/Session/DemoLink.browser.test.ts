@@ -1,5 +1,6 @@
 /**
- * Tests link capture and the private, deliberately invoked auth requests without a live auth handler.
+ * Tests {@link captureDemoFragment} and the private, deliberately invoked auth requests {@link redeemDemoLink}
+ * and {@link requestDemoLink} without a live auth handler.
  *
  * @packageDocumentation
  */

@@ -11,8 +11,9 @@ import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.v
 import { DemoTicket, demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 
 /**
- * Removes the fragment from the current history entry, even when the link was cut short. The outer option
- * distinguishes an ordinary visit from a demo link with missing or invalid proof.
+ * Removes the demo fragment identified by {@link demoPaths} from the current history entry, even when the link was
+ * cut short. The outer option distinguishes an ordinary visit from a demo link with missing or invalid proof.
+ * {@link DemoTicket} validates the proof before a {@link DemoEntry} is returned.
  *
  * @category programs
  */

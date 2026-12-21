@@ -7,8 +7,8 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import type { Aisle, ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
-import type { CreatedOn } from "../values/CreatedOn.value.ts"
+import type { Aisle, ConfirmKey, Fields, Version } from "../ItemText.schema.ts"
+import type { EditAudit } from "../values/EditAudit.value.ts"
 import * as ItemCreated from "./ItemCreated.event.ts"
 import * as ItemEdited from "./ItemEdited.event.ts"
 import * as ItemRemoved from "./ItemRemoved.event.ts"
@@ -22,6 +22,7 @@ import * as ItemRestored from "./ItemRestored.event.ts"
  *
  * The cases are told by `_tag`: each is recorded by one of the item's own commands.
  *
+ * @see {@link ItemEvent.Encoded} for the event shapes on the wire
  * @category models
  */
 export const ItemEvent = S.Union([
@@ -36,21 +37,11 @@ export declare namespace ItemEvent {
   /**
    * The `ItemEvent` shape as it is encoded.
    *
+   * @see {@link ItemEvent} for the decoded events
    * @category models
    */
   export type Encoded =
-    | {
-        readonly _tag: "ItemCreated"
-        readonly organizationId: string
-        readonly createdBy: string
-        readonly importId: string
-        readonly confirm: ConfirmKey.Encoded
-        readonly row: SourceRow.Encoded
-        readonly part: SourcePart.Encoded
-        readonly fields: Fields.Encoded
-        readonly version: Version.Encoded
-        readonly createdOn?: CreatedOn.Encoded
-      }
+    | ItemCreated.Event.Encoded
     | {
         readonly _tag: "ItemReplaced"
         readonly importId: string
@@ -77,5 +68,6 @@ export declare namespace ItemEvent {
         readonly aisle: Aisle.Encoded
         readonly version: Version.Encoded
         readonly by: string
+        readonly audit?: EditAudit.Encoded
       }
 }

@@ -18,8 +18,10 @@ import { StaleNoSession } from "./StaleNoSession.value.ts"
  *
  * **Details**
  *
- * Why a page is no longer its member's. `had` is who the page was for.
+ * The {@link NotSignedInCause} selects {@link StaleNoSession} or {@link StaleAnotherMember}.
+ * `had` identifies the page's previous member.
  *
+ * @see {@link StalePage.Encoded} for the two possible causes of a stale page
  * @category models
  */
 export const StalePage = NotSignedInCause.mapMembers(() => Tuple.make(StaleNoSession, StaleAnotherMember)).pipe(
@@ -31,8 +33,9 @@ export type StalePage = typeof StalePage.Type
 
 export declare namespace StalePage {
   /**
-   * The reason the page is stale, distinguishing an absent session from a different signed-in member.
+   * Either {@link StaleNoSession.Encoded} or {@link StaleAnotherMember.Encoded}, according to the cause.
    *
+   * @see {@link StalePage} for the schema that distinguishes a lost session from a changed member
    * @category models
    */
   export type Encoded = StaleNoSession.Encoded | StaleAnotherMember.Encoded

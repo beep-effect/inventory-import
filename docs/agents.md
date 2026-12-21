@@ -112,6 +112,31 @@ independent ID fields and the harness fallback. Only the hash goes into the exis
 separately. It covers the current log and its previous rotation. A quiet session can remain
 listed after it exits, and a session with no recorded edits cannot appear.
 
+### Which edits received a check?
+
+The edit hook checks YAML streams for syntax errors and duplicate keys. For Markdown and MDX it checks
+for unresolved opening merge markers outside fenced examples and parses recognizable, closed YAML
+frontmatter. It leaves these files untouched. A pass covers just those checks. Documents over 256 KiB,
+templates and ambiguous headers can have no verdict. Compare source and document timings separately.
+
+For `.py` edits the hook asks an isolated Python 3 interpreter to compile up to 256 KiB of source in
+memory. It never runs the edited program, imports its dependencies, formats it or writes bytecode.
+Missing Python produces `PythonUnavailable`, and a check exceeding three seconds produces `TimedOut`.
+A syntax pass leaves the [commands-only rule](standards/commands-only.md) in force for committed files.
+
+For a skipped call, read `skipReason`. It distinguishes an invalid payload, unsupported suffix, missing
+file or checkout, foreign checkout, unreadable input, size limit, template, ambiguous header, concurrent
+change or timeout. Older skips with no reason remain unknown. A skipped call is evidence of delivery
+but gives no verdict on the file.
+
+To find missing calls, count completed file changes independently of the hook, once per distinct file
+in each operation. Exclude deletions. Compare by harness and session, including sessions with zero
+receipts. A shell observer can send a fresh random 32-character lowercase hexadecimal `shellBatch`
+per command. Only its SHA-256 digest (`observationHash`) is recorded. Compare counts by digest and
+suffix, consuming each receipt once. Native edits without a batch token can only be matched approximately
+by session, time and suffix. Report ambiguous matches and missing history separately. Neither a quiet
+session nor an unmatched edit proves that a hook was disabled.
+
 ### Share hook programs across worktrees
 
 `bun install` sets up shared hooks automatically. Its prepare step runs

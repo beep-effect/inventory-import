@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b9d7f05e99dcba4c5d725e310f86a8787435f56162334f40dcae7f6f93e37d47",
+  "review_key": "similar-code:review:v1:d6efd50348e882c384dea8f62e47cfcb6665fced5061ca548e3b7a55ff086a0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames narrows to an edit of a stored item and delegates the record and aisle comparison to holdsEdit. AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

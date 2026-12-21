@@ -64,7 +64,8 @@ function LinkedLoginsList({ account }: LinkedLoginsListProps) {
   )
 }
 
-/** Show the read-only list on stages where the parent settings screen enables it.
+/** Show the read-only list from {@link linkedLoginsOf} for the current {@link sessionView} on stages where the
+ * parent settings screen enables it.
  * @category constructors
  */
 export function LinkedLogins() {

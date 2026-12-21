@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:54e51e19dbfe816c6aabb1fc4b34fe959c21e9136aaa1f707221333261a0effc",
+  "review_key": "similar-code:review:v1:188f698a8db5a58a0075e410fe5dc509ff4216020368d448dc051c143cc857fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditIsOnlyOfAStoredItemOnTheVersionItNames asks that an edit keeps the item stored and moves its version only from the version it expects. ARemovalIsOnlyOfAnUnchangedItem asks that an item becomes removed only by a remove on the version written by its create. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

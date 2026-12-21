@@ -1,5 +1,5 @@
 /**
- * Settings stay with the organization and each DNS check stays with its provider.
+ * {@link settingsOf} groups settings by organization and {@link proofOf} tracks DNS checks by provider.
  *
  * @packageDocumentation
  */
@@ -15,7 +15,8 @@ import { perKey } from "@beep/browser/PerKey"
 import { refreshSession } from "../Session/Session.atoms.ts"
 import * as DomainProofState from "./DomainProof.state.ts"
 
-/** Refresh the shell's membership after rename and the connections after registration.
+/** Rename the organization and list or register connections through {@link organizationClient}.
+ * Refresh the shell's membership through {@link refreshSession} after rename and the connections after registration.
  * @category constants
  */
 export const settingsOf = perKey((organizationId: string) => {
@@ -44,7 +45,8 @@ export const settingsOf = perKey((organizationId: string) => {
 
 const answers = DomainProofState.Message.cases
 
-/** Run the DNS request chosen by the connection's machine.
+/** Hold each provider's {@link DomainProofState.State} and accept a {@link DomainProofState.Message}.
+ * Run the DNS requests chosen by {@link DomainProofState.update} through {@link organizationClient}.
  * @category constants
  */
 export const proofOf = perKey((providerId: string) => {

@@ -72,7 +72,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -93,11 +92,11 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { commandAisle } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
-import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog.runtime"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
-import { withEdit } from "@inventory/catalog-web/Items/ItemEditor.rules"
 import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
@@ -287,11 +286,8 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
       Effect.flatMap((found) => Effect.fromOption(found).pipe(Effect.mapError(() => missing)))
     )
     if (held.id !== params.id) return yield* missing
-    const edited = withEdit(held, payload)
-    const text = yield* fieldsText(edited)
-    const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-      R.getSomes({ aisle: edited.aisleLabel })
-    ).pipe(Effect.orDie)
+    const values = yield* ItemValues.FromJson.encodeEffect(ItemValues.make(payload)).pipe(Effect.orDie)
+    const aisle = yield* commandAisle(payload.aisleLabel).pipe(Effect.orDie)
     // Each send is its own command: a refused edit made on a revision is never answered as another one's receipt.
     const sent = yield* sends.pipe(Ref.getAndUpdate(Num.increment))
     yield* world.server
@@ -300,7 +296,7 @@ export const itemOnTheModel = Effect.fn("test.itemOnTheModel")(function* (
           organizationId,
           sku,
           expect: versionAt(payload.revision),
-          fields: text,
+          values,
           aisle,
           version: versionAt(payload.revision + 1)
         },

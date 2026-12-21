@@ -49,7 +49,8 @@ const CodeStepText = LiteralKit([
 ]).pipe($I.annotate("CodeStepText", { description: "The static text of the emailed-code steps" }))
 
 /**
- * Labels and actions for every emailed-code purpose.
+ * Labels and actions for every emailed-code purpose. Each translation follows {@link Book}.
+ * See {@link codeStepStatusBook} for delivery and resend messages that include an address or a wait in seconds.
  *
  * @category constants
  */
@@ -323,7 +324,12 @@ const Address = S.String.annotateKey({ description: "The typed code recipient, r
 /**
  * An emailed-code status carrying the address or seconds
  *
- * @see {@link CodeStepStatus.Encoded} for the progress labels shown while sending or checking a code
+ * **Details**
+ *
+ * In {@link CodeStepStatus.Encoded}, delivery cases carry the address and ResendIn carries the seconds left.
+ * {@link codeStepStatusBook} renders both as complete sentences.
+ *
+ * @see {@link CodeStepStatus.Encoded} for the wire shape carrying the delivery address or the seconds until resend
  * @category models
  */
 export const CodeStepStatus = S.TaggedUnion({
@@ -339,9 +345,9 @@ export type CodeStepStatus = typeof CodeStepStatus.Type
 
 export declare namespace CodeStepStatus {
   /**
-   * The wire shape of the status and its parameter.
+   * The wire shape checked by {@link CodeStepStatus} carries the delivery address or the seconds until resend.
    *
-   * @see {@link CodeStepStatus} for the schema that checks the progress labels shown while sending or checking a code
+   * @see {@link CodeStepStatus} for the schema that checks each delivery or resend status
    * @category models
    */
   export type Encoded =
@@ -354,7 +360,8 @@ export declare namespace CodeStepStatus {
 }
 
 /**
- * Complete sentences for delivery and resend, with the status's parameter in each reader's word order.
+ * Complete delivery and resend sentences with the address or seconds from {@link CodeStepStatus} in each
+ * reader's word order.
  *
  * @category constants
  */

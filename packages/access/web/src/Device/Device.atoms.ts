@@ -1,5 +1,6 @@
 /**
- * A link can fill the code. Continue claims it for the displayed account, so the member can switch first.
+ * A link fills the input through {@link linkedCode}. The member can switch accounts before Continue calls
+ * {@link submitDevice} to start {@link deviceReview} for the displayed account.
  * @packageDocumentation
  */
 
@@ -15,12 +16,16 @@ import { location } from "@inventory/ui/Route.atoms"
 import { grantLabels, grantLocked, makeGrant } from "../Consent/Grant.atoms.ts"
 import * as GrantState from "../Consent/Grant.state.ts"
 
-/** The device page's translated tab title.
+/**
+ * The device page's tab title, translated through {@link grantLabels}.
+ *
  * @category constants
  */
 export const deviceTitle = Atom.map(grantLabels, (say) => say("DeviceTitle"))
 
-/** Keep a link's code private until it is shown in the input.
+/**
+ * Keep the user code from the {@link location} query private until the page displays it in the input.
+ *
  * @category constants
  */
 export const linkedCode = Atom.map(location, ({ params }) =>
@@ -29,7 +34,7 @@ export const linkedCode = Atom.map(location, ({ params }) =>
 
 const submitted = Atom.make(O.none<Redacted.Redacted<string>>())
 
-/** Every submission runs a new lookup, even when retrying the same code.
+/** Each code sent through {@link submitDevice} triggers a fresh {@link reviewDevice} lookup, even on retry.
  * @category constants
  */
 export const deviceReview = Atom.make((get) =>
@@ -39,7 +44,9 @@ export const deviceReview = Atom.make((get) =>
   })
 )
 
-/** The decision always uses the reviewed code.
+/**
+ * {@link makeGrant} binds the decision to {@link deviceReview} so {@link answerDevice} receives the reviewed code.
+ *
  * @category constants
  */
 export const deviceGrant = makeGrant({
@@ -47,7 +54,8 @@ export const deviceGrant = makeGrant({
   send: ({ request, accept }) => answerDevice({ code: request.code, accept })
 })
 
-/** Clear a previous refusal or start a new lookup.
+/** Clear a previous refusal in {@link deviceGrant} or start a new lookup through {@link deviceReview}.
+ * Submissions are ignored while {@link grantLocked} is true, a lookup is pending or a decision is saving.
  * @category constants
  */
 export const submitDevice = Atom.fnSync((code: O.Option<Redacted.Redacted<string>>, get) => {

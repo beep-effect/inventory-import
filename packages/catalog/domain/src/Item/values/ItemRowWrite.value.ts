@@ -7,6 +7,7 @@
 
 import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -16,6 +17,7 @@ import { WritePlace } from "@inventory/kernel/EventPlace"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Aisle, Fields, Version } from "../ItemText.schema.ts"
+import { EditAudit } from "./EditAudit.value.ts"
 import { ItemInstance, organizationOfItem } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
@@ -33,13 +35,15 @@ import { ReplacedCopy } from "./ReplacedCopy.value.ts"
  *   `wasVersion`).
  * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`.
  * - `Removed`: the row is deleted.
- * - `Edited`: the record, the aisle label and the version a person's edit made, on the row.
+ * - `Edited`: the record, the aisle label and the version a person's edit made, who edited it, the commit time
+ *   and any attribution for the projection to write to Activity.
  *
  * **Gotchas**
  *
  * `place`, `row` and `copy` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct,
  * and the case would then hold a `WritePlace`, an `ItemRow` or a `ReplacedCopy` only in shape. Each describes itself.
  *
+ * @see {@link ItemRowWrite.Encoded} for the encoded writes
  * @category models
  */
 export const ItemRowWrite = S.TaggedUnion({
@@ -72,7 +76,10 @@ export const ItemRowWrite = S.TaggedUnion({
     item: ItemInstance.pipe(S.annotateKey({ description: "The item edited" })),
     fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
     aisle: Aisle.pipe(S.annotateKey({ description: "Where on the floor it is kept now; empty for nowhere said" })),
-    version: Version.pipe(S.annotateKey({ description: "The version the edit made" }))
+    version: Version.pipe(S.annotateKey({ description: "The version the edit made" })),
+    by: S.String.pipe(S.annotateKey({ description: "The member who made the edit" })),
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the edit was committed" })),
+    audit: S.Option(EditAudit).pipe(S.annotateKey({ description: "The attribution for a projection-owned line" }))
   }
 }).pipe(
   $I.annotate("ItemRowWrite", { description: "What one event of an item writes where its rows are stored" }),
@@ -204,11 +211,15 @@ export declare namespace ItemRowWrite {
       readonly fields: Fields.Encoded
       readonly aisle: Aisle.Encoded
       readonly version: Version.Encoded
+      readonly by: string
+      readonly at: DateTime.Utc
+      readonly audit: O.Option<EditAudit.Encoded>
     }
   }
   /**
    * The `ItemRowWrite` shape as it is encoded.
    *
+   * @see {@link ItemRowWrite} for the decoded writes
    * @category models
    */
   export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded | Edited.Encoded

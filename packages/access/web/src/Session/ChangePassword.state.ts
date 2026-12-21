@@ -1,5 +1,6 @@
 /**
  * One password change at a time, including the wait for a fresh sign-in.
+ * {@link update} ignores a second submission while {@link State} is Changing.
  *
  * @packageDocumentation
  */
@@ -98,12 +99,12 @@ export declare namespace Intent {
   }
 }
 
-/** The form before any submission.
+/** The form starts in the `Ready` case of {@link State} before {@link update} handles the first submission.
  * @category constants
  */
 export const initial: State = State.cases.Ready.make({})
 
-/** Step the form and send at most one password change.
+/** Apply a form {@link Message} and emit at most one password change {@link Intent}.
  * @category combinators
  */
 export const update = settingsUpdate<State, Message, Intent>(({ state, message }) =>

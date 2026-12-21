@@ -13,7 +13,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A refusal of a send or a check, before it is worded
  *
- * @see {@link CodeStepProblem.Encoded} for the refusal tags returned when checking an emailed code
+ * @see {@link CodeStepProblem.Encoded} for the plain refusal tag carried in a message or held in state
  * @category models
  */
 export const CodeStepProblem = LiteralKit([
@@ -51,7 +51,7 @@ export declare namespace CodeStepProblem {
   /**
    * The refusal case carried by a message or held in state.
    *
-   * @see {@link CodeStepProblem} for the schema that checks the refusal tags returned when checking an emailed code
+   * @see {@link CodeStepProblem} for the schema that validates a refusal of a send or a check
    * @category models
    */
   export type Encoded =
@@ -84,7 +84,7 @@ export declare namespace CodeStepProblem {
 }
 
 /**
- * Each code refusal and the next action available in its flow.
+ * A {@link Book} of translations for each {@link CodeStepProblem} and the next action available in its flow.
  *
  * @category constants
  */

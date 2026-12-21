@@ -21,6 +21,9 @@ type ProfileSettingsProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
  * Show the current email and offer username, email verification and email change in place.
+ * {@link UsernameSettings} handles the username. With an email from {@link sessionView},
+ * {@link ProfileVerifyAddress} appears when {@link SignInFeatures} enables `emailCode` or
+ * `profileVerification`. {@link ChangeEmailSettings} requires both an email and `emailCode`.
  *
  * @category constructors
  */

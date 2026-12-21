@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7743872569c5fbac3b0e441f1012d5fa63250ac068e12ff20c96bae607b7d9e",
+  "review_key": "similar-code:review:v1:a72748b4de569e395823f557c080849f2fd143dce53e4c5e67c949ff7427607d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel asks that any command but an edit leaves the aisle label of a stored item unchanged. AnItemKeepsWhoCreatedIt asks that the creator of a stored item never changes while it stays stored. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

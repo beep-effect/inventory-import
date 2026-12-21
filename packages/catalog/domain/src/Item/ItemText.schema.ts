@@ -2,8 +2,8 @@
  * The values every block of the item shares: the key a SKU is compared by, the id of the instance it names in one
  * organization, the item's whole record as one text, and the version, which is the id of the change that made the
  * record and never a counter. Each is a bounded text or a whole number, because the prover reads a bound and tries
- * only values a real command can carry. No rule reads inside the record: an item is the same as it was when its text
- * and its version are. The one thing not to break: a version is compared for equality only, so nothing here may give
+ * only values a real command can carry. An edit reads the stored record through ItemFields and replaces only the values
+ * a person can edit. The one thing not to break: a version is compared for equality only, so nothing here may give
  * it an order.
  *
  * @packageDocumentation
@@ -118,8 +118,8 @@ export declare namespace Version {
  *
  * **Gotchas**
  *
- * The field rules (a SKU's form, a cost's digits, a quantity of 0 or more) are not here: with the record held as text
- * the prover does not read them. They stay the contract's schema and the table's checks.
+ * This bound alone is not an edit schema. EditItem reads the editable values through ItemValues and the stored
+ * record through ItemFields. The prover treats the merge as pure; its property test checks the fields.
  *
  * @category models
  */
@@ -144,14 +144,13 @@ export declare namespace Fields {
  * **Details**
  *
  * The aisle label as the item's blocks hold it: the text an edit gives, at most 64 characters, and the empty text
- * while no edit gave one. Only an edit writes it: an import's create starts it empty, and a replace and a restore
+ * while no edit gave one. The seed keeps an existing label. An import starts it empty, and a replace and a restore
  * leave it as it is. It is kept beside the record and never inside it, so an import's row, which holds no aisle
  * label, never clears one.
  *
  * **Gotchas**
  *
- * That a label is trimmed is not checked here: the prover does not read a pattern. The edit's own schema
- * (`ItemEdit`) trims it before the server sends it.
+ * The edit command trims the label before applying this bound.
  *
  * @category models
  */
@@ -178,7 +177,7 @@ export declare namespace Aisle {
  */
 export const heldAisle = () => ({
   aisle: Aisle.pipe(
-    S.annotateKey({ description: "Where on the floor it is kept, as an edit gave it; empty when none did" }),
+    S.annotateKey({ description: "Where on the floor it is kept, as seeded or edited; empty for none" }),
     S.withConstructorDefault(Effect.succeed("")),
     S.withDecodingDefaultTypeKey(Effect.succeed(""))
   )

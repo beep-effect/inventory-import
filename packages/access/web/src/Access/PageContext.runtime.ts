@@ -9,7 +9,8 @@ import * as Effect from "effect/Effect"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-/** Keeps the calling fiber's registry, scope and scheduler while supplying page logging and tracing.
+/** Keeps the calling fiber's registry, scope and scheduler while supplying page logging and tracing from
+ * {@link pageRuntime}.
  *
  * @category combinators
  */

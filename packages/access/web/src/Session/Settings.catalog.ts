@@ -56,7 +56,7 @@ const SettingsLabel = LiteralKit([
 ]).pipe($I.annotate("SettingsLabel", { description: "Labels for account navigation and browser actions" }))
 
 /**
- * Settings labels in the reader's language.
+ * A {@link Book} of Settings labels in the reader's language.
  *
  * @category constants
  */

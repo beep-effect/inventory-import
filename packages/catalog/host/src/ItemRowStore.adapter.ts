@@ -18,10 +18,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, exists, notExists, sql } from "drizzle-orm"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
@@ -30,18 +33,28 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
+import { editLineId, onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { WritePlace } from "@inventory/kernel/EventPlace"
+import { ActivityId, MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { DisplayName } from "@inventory/kernel/Text"
 
+import { item as legacy } from "./Item.table.ts"
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
+import { activityColumns } from "./internal/auditLine.ts"
+import { columnsOfEdit, editColumns } from "./internal/editColumns.ts"
 import { $I } from "./internal/identity.ts"
+import { memberNameOf } from "./internal/memberName.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -155,6 +168,76 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
           .update(itemRow)
           .set({ fields, aisle, version, revision: sql`${itemRow.revision} + 1` })
           .where(and(item(at), fresh({ db, at })))
+    })
+    const author = { at: WriteAt, by: MemberId, committed: D1Instant }
+    // Read from the row just updated. A missing row produces no line, whereas a missing member fails the batch.
+    const editedLine = yield* Drizzle.statement({
+      Request: S.Struct({ ...author, id: ActivityId, operator: S.OptionFromNullOr(DisplayName) }),
+      Result: NoRows,
+      build: ({ request: { at, by, committed, id, operator }, db }) =>
+        db
+          .insert(activity)
+          .select(
+            db
+              .select(
+                activityColumns(
+                  {
+                    activity: id,
+                    org: at.organizationId,
+                    actor: by,
+                    name: memberNameOf({ db, organizationId: at.organizationId, by }),
+                    operator,
+                    at: committed
+                  },
+                  {
+                    action: sql`'ItemEdited'`.as("action"),
+                    detail: sql`''`.as("detail"),
+                    fact: sql`json_object('_tag', 'ItemEdited', 'sku', json_extract(${itemRow.fields}, '$.sku'), 'name', json_extract(${itemRow.fields}, '$.name'))`.as(
+                      "fact"
+                    )
+                  }
+                )
+              )
+              .from(itemRow)
+              .where(and(item(at), fresh({ db, at })))
+          )
+          .onConflictDoNothing({ target: [activity.organizationId, activity.id] })
+    })
+    // Confirm assigns a separate UUID to item. Its unique organization and SKU key identify the model instance. The
+    // edit's Activity line outlives a rebuild of the projection, so while it is absent the edit has not been mirrored.
+    const mirror = yield* Drizzle.statement({
+      Request: S.Struct({ ...author, line: ActivityId, sku: ItemFields.fields.sku, columns: S.Struct(editColumns) }),
+      Result: NoRows,
+      build: ({ request: { at, by, committed, line, sku, columns }, db }) =>
+        db
+          .update(legacy)
+          .set({
+            ...columns,
+            revision: sql`${legacy.revision} + 1`,
+            updatedById: by,
+            updatedBy: memberNameOf({ db, organizationId: at.organizationId, by }),
+            updatedAt: committed
+          })
+          .where(
+            and(
+              eq(legacy.organizationId, at.organizationId),
+              eq(legacy.skuKey, sku),
+              eq(sql`${legacy.organizationId} || '/' || ${legacy.skuKey}`, at.item),
+              exists(
+                db
+                  .select({ one: sql`1` })
+                  .from(itemRow)
+                  .where(item(at))
+              ),
+              notExists(
+                db
+                  .select({ one: sql`1` })
+                  .from(activity)
+                  .where(and(eq(activity.organizationId, at.organizationId), eq(activity.id, line)))
+              ),
+              fresh({ db, at })
+            )
+          )
     })
     // A create starts the row at revision 1, created when the create was committed.
     const create = yield* Drizzle.statement({
@@ -275,7 +358,50 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             record({ at, fields, version })
           ],
           Removed: () => [remove(at)],
-          Edited: ({ fields, aisle, version }) => [edit({ at, fields, aisle, version })]
+          Edited: (w) => {
+            const { fields, aisle, version } = w
+            const who = { at, by: MemberId.make(w.by), committed: w.at }
+            // An edit recorded before the projection owned its line was mirrored and audited by the legacy edit: it
+            // writes the row alone. An owned edit is mirrored before its line is written, and only while that line
+            // is absent, so a replay after a rebuild that cleared the markers moves no revision twice.
+            return [
+              edit({ at, fields, aisle, version }),
+              ...A.flatMap(O.toArray(w.audit), ({ operator }) => {
+                const id: Effect.Effect<ActivityId> = O.match(editLineId(w), {
+                  onNone: () =>
+                    Effect.die(Invariant.make({ message: "ItemRowStore.write: an edit's place gave no Activity id" })),
+                  onSome: Effect.succeed
+                })
+                const record = ItemFields.FromJson.decodeEffect(fields).pipe(
+                  Effect.catchTag("SchemaError", () =>
+                    Effect.die(Invariant.make({ message: "ItemRowStore.write: an edit's record did not decode" }))
+                  )
+                )
+                return [
+                  id.pipe(
+                    Effect.zip(record),
+                    Effect.flatMap(([line, values]) =>
+                      mirror({
+                        ...who,
+                        line,
+                        sku: values.sku,
+                        columns: columnsOfEdit(
+                          Struct.assign(ItemValues.make(values), {
+                            aisleLabel: O.liftPredicate(aisle, Str.isNonEmpty)
+                          })
+                        )
+                      })
+                    )
+                  ),
+                  id.pipe(
+                    Effect.flatMap((line) =>
+                      editedLine({ ...who, id: line, operator: DisplayName.decodeOption(operator) })
+                    )
+                  )
+                ]
+              })
+            ]
+          }
         })
         return [...made, mark(at)]
       }

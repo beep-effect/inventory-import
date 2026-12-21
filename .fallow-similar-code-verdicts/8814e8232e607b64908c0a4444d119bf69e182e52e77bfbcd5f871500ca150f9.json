@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8814e8232e607b64908c0a4444d119bf69e182e52e77bfbcd5f871500ca150f9",
+  "review_key": "similar-code:review:v1:03d8ac0d527c8eb990032c26f7b636d5026fc2fc0b95aa8afdfa044cc51025e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemRowStore builds fixtures with a fixed first import and caller-supplied replacement history. The projection derives the write and its history from the source item, event and envelope."
+}

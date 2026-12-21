@@ -869,6 +869,8 @@ jobs:
   # test and build" fails on that plan. A newer push cancels this run, as it cancels every job of a pull request's run,
   # a deploy in flight among them: the stage's lease, which a killed deploy stops refreshing, expires after a minute,
   # and the newer run deploys the newer head.
+  # Off while the app is local-only, with no Cloudflare account to deploy to: the condition starts `false &&`, and
+  # deploying again removes it (explorations/check-selection/decisions/2026-12-19-preview-and-deploys-are-off-while-the-app-is-local-only.md).
   preview:
     name: Preview
     permissions:
@@ -876,6 +878,7 @@ jobs:
       pull-requests: write
     needs: plan
     if: >-
+      false &&
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')

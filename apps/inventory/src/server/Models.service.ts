@@ -67,10 +67,9 @@ import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -123,6 +122,7 @@ import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
 import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
+import { commandAisle } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
@@ -134,7 +134,7 @@ import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.
 import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
@@ -1559,17 +1559,14 @@ export const ItemCommandsOverCatalog = Layer.effect(
       const version = HashMap.get(versions, key)
       if (O.isNone(version)) return yield* missing
       const after = editedOf({ item: now, edit })
-      const fields = yield* ItemFields.WriteFromJson.encodeEffect(fieldsOf(after)).pipe(
+      const values = yield* ItemValues.FromJson.encodeEffect(ItemValues.make(edit)).pipe(
         Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "An edited item's record, read from the model, did not encode" }))
+          Effect.die(Invariant.make({ message: "An item's editable values did not encode" }))
         )
       )
-      // The aisle as the item's row holds it: its schema reads a label never given as empty.
-      const { aisle } = yield* S.decodeEffect(S.Struct({ aisle: ItemRow.fields.aisle }))(
-        R.getSomes({ aisle: after.aisleLabel })
-      ).pipe(
+      const aisle = yield* commandAisle(edit.aisleLabel).pipe(
         Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "An edit's aisle label did not read as a row's" }))
+          Effect.die(Invariant.make({ message: "An edit's aisle label did not decode as the command's aisle" }))
         )
       )
       // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
@@ -1586,7 +1583,7 @@ export const ItemCommandsOverCatalog = Layer.effect(
       )
       const receipt = yield* server
         .EditItem(
-          { organizationId, sku, expect: version.value, fields, aisle, version: commandId },
+          { organizationId, sku, expect: version.value, values, aisle, version: commandId },
           { commandId, headers }
         )
         .pipe(

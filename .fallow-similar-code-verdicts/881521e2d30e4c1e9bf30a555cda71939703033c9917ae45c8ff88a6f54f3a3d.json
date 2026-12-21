@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:881521e2d30e4c1e9bf30a555cda71939703033c9917ae45c8ff88a6f54f3a3d",
+  "review_key": "similar-code:review:v1:72642023189de10aa667fb62ec42f7da25c9756f0d14bcb5e209676157ded4d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readLiteralCase runs the literal-case law via lawReadOf, inspecting comment marks, effect/Schema, effect/Data and LiteralKit imports, and returning LiteralCaseRead ({ found, emptyMarks, unread }). listedReader is a generic parse-once helper for ledger-backed laws that parses { file, source } once and returns a closure mapping arbitrary AST-offset callbacks to sorted line numbers in a ListedRead union."
+}

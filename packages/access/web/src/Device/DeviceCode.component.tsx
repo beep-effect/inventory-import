@@ -1,5 +1,6 @@
 /**
- * Confirm the account before claiming a device code. A failed lookup leaves the form available.
+ * Confirm the account before claiming a device code. If the lookup started by {@link submitDevice} fails,
+ * {@link DeviceCode} keeps the form available for retry.
  * @packageDocumentation
  */
 
@@ -45,7 +46,7 @@ interface DeviceCodeProps {
   readonly busy: boolean
   readonly failed: boolean
 }
-/** Keep the entered code available after a refused lookup.
+/** Keep the entered code available for retry when the lookup started by {@link submitDevice} is refused.
  * @category constructors
  */
 export function DeviceCode({ busy, failed }: DeviceCodeProps) {

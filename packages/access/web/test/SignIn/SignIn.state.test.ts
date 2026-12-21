@@ -1,6 +1,6 @@
 /**
- * The sign-in card's second factor: a correct password moves the card to it, a refusal is said in the card, and the
- * session is read again only once the proof was accepted.
+ * The sign-in card's second factor in {@link SignInState.update}: a correct password moves the card to it, a
+ * refusal is said in the card, and the session is read again only once the proof was accepted.
  *
  * @packageDocumentation
  */

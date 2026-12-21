@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dcc16b3973e193e0763901a3d29a846f37aded8b48b6acc0db9789665c80e414",
+  "review_key": "similar-code:review:v1:ceeb6a9cbc2cd4297dc0716a00654a26c26b02dd4ad6f27407e63321916b79cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditHoldsWhatItSaysOnlyOnTheVersionItNames narrows to an edit of a stored item and delegates the record and aisle comparison to holdsEdit. AnEditThatChangesNothingRecordsNothing asks that an edit whose values and aisle already match records no event. Each is a separate rule with its own command or state guard and its own fields, proved under its own name; merging them would blur which rule failed."
+}

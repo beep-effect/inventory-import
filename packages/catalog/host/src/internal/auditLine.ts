@@ -137,7 +137,7 @@ interface ActivityWho {
   readonly activity: string
   readonly org: string
   readonly actor: string
-  readonly name: string
+  readonly name: string | SQL
   readonly operator: string | null
   readonly at: string
 }

@@ -393,6 +393,15 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         2,
         ["fragile"]
       ])
+      // D1's legacy row has an id of its own; its SKU is the one the model's item has.
+      const mirrored = yield* storedItems("org_prairie")
+      const mirroredCrate = yield* Effect.fromOption(A.findFirst(mirrored, (row) => row.sku === crate.sku))
+      expect([mirroredCrate.name, digits(mirroredCrate.unitCost), mirroredCrate.revision, mirroredCrate.tags]).toEqual([
+        edited.name,
+        "4.6",
+        2,
+        ["fragile"]
+      ])
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
       const taken = yield* client.imports

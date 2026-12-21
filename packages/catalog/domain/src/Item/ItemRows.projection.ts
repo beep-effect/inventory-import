@@ -4,10 +4,9 @@
  * the aisle label a person's edit made. Keyed by the
  * organization the item's instance names, so a first import's new items reach one key, not one new key each, and the
  * handler is given up to 100 of an organization's events at once: several items, each item's events in their order.
- * Delivery is at least once, so every write carries its event's place and the store writes each place once. It writes
- * no audit line: an import's confirm and take-back keep their one line each, and an edit's line is written with the
- * `item` table's row by the endpoint that sends the edit, until the Items page reads these rows. A projection never sends a command, so running it again over the history (a new `version`) acts on nothing
- * but the store.
+ * Delivery is at least once, so every write carries its event's place and the store writes each place once. An edit carries
+ * its member, commit time and audit attribution so the store can write its line and mirror the item in that batch.
+ * Older events omit audit and keep their original Activity lines.
  *
  * @packageDocumentation
  */
@@ -125,6 +124,7 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
           item,
           organizationId: e.organizationId,
           createdBy: e.createdBy,
+          aisle: e.aisle,
           importId: e.importId,
           confirm: e.confirm,
           row: e.row,
@@ -154,7 +154,16 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
       ItemRowWrite.cases.Restored.make({ place, item, importId: e.importId, fields: e.fields, version: e.version }),
     ItemRemoved: () => ItemRowWrite.cases.Removed.make({ place, item }),
     ItemEdited: (e) =>
-      ItemRowWrite.cases.Edited.make({ place, item, fields: e.fields, aisle: e.aisle, version: e.version })
+      ItemRowWrite.cases.Edited.make({
+        place,
+        item,
+        fields: e.fields,
+        aisle: e.aisle,
+        version: e.version,
+        by: e.by,
+        at: input.envelope.at,
+        audit: e.audit
+      })
   })
 }
 

@@ -85,7 +85,7 @@ export declare namespace EditOutcome {
 }
 
 /**
- * The ending of a file the edit hook formats, without its dot
+ * The ending of a file the edit hook checks, without its dot
  *
  * **Details**
  *
@@ -105,10 +105,15 @@ export const EditEnding = LiteralKit([
   "cjs",
   "json",
   "jsonc",
-  "css"
+  "css",
+  "md",
+  "mdx",
+  "yaml",
+  "yml",
+  "py"
 ]).pipe(
   $I.annotate("EditEnding", {
-    description: "The ending of a file the edit hook formats, without its dot"
+    description: "The ending of a file the edit hook checks, without its dot"
   })
 )
 
@@ -120,7 +125,23 @@ export declare namespace EditEnding {
    *
    * @category models
    */
-  export type Encoded = "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" | "json" | "jsonc" | "css"
+  export type Encoded =
+    | "ts"
+    | "tsx"
+    | "mts"
+    | "cts"
+    | "js"
+    | "jsx"
+    | "mjs"
+    | "cjs"
+    | "json"
+    | "jsonc"
+    | "css"
+    | "md"
+    | "mdx"
+    | "yaml"
+    | "yml"
+    | "py"
 }
 
 /**
@@ -322,6 +343,11 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the call began" })),
     // literal-case: typed on the command line (`beep hook edit`), so a later hook can share the file
     hook: S.Literal("edit").pipe(S.annotateKey({ description: "The hook that wrote the line" })),
+    observationHash: Sha256Hex.pipe(
+      S.annotateKey({ description: "Digest of a random batch token from the shell observer, absent for native edits" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     sessionHash: Sha256Hex.pipe(
       S.annotateKey({ description: "Clone and harness scoped hash of the session, absent for unidentified callers" }),
       S.OptionFromOptionalKey,
@@ -345,6 +371,24 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     ending: EditEnding.pipe(
       S.annotateKey({ description: "The edited file's ending; none when no file was read" }),
       S.OptionFromOptionalKey
+    ),
+    skipReason: LiteralKit([
+      "InvalidPayload",
+      "UnsupportedEnding",
+      "MissingFile",
+      "NoCheckout",
+      "ChangedUnder",
+      "TimedOut",
+      "TooLarge",
+      "Template",
+      "Unreadable",
+      "ForeignCheckout",
+      "PythonUnavailable",
+      "AmbiguousHeader"
+    ]).pipe(
+      S.annotateKey({ description: "Why no verdict was reached, absent for earlier records and completed checks" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     outcome: EditOutcome.pipe(S.annotateKey({ description: "How the call ended" })),
     ...fixStage,
@@ -412,11 +456,25 @@ export declare namespace EditRecord {
     readonly v: 1
     readonly at: string
     readonly hook: "edit"
+    readonly observationHash?: Sha256Hex.Encoded
     readonly sessionHash?: Sha256Hex.Encoded
     readonly hookRevision?: string
     readonly hookRoute?: "Shared" | "Local" | "Relayed"
     readonly hookDigest?: Sha256Hex.Encoded
     readonly ending?: EditEnding.Encoded
+    readonly skipReason?:
+      | "InvalidPayload"
+      | "UnsupportedEnding"
+      | "MissingFile"
+      | "NoCheckout"
+      | "ChangedUnder"
+      | "TimedOut"
+      | "TooLarge"
+      | "Template"
+      | "Unreadable"
+      | "ForeignCheckout"
+      | "PythonUnavailable"
+      | "AmbiguousHeader"
     readonly outcome: EditOutcome.Encoded
     readonly fixEnd: FixStageEnd.Encoded
     readonly passes: number

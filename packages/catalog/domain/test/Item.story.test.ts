@@ -42,13 +42,14 @@ import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 
 import { ItemFacets } from "../src/Item/ItemFacets.query.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { ItemsBySku } from "../src/Item/ItemsBySku.query.ts"
 import { ItemsPage } from "../src/Item/ItemsPage.query.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
-import { recordOf } from "./support.ts"
+import { recordOf, valuesOf } from "./support.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
@@ -93,10 +94,12 @@ const bolt = Item.ref(itemKeyOf(prairie))
 const northline = { organizationId: "org_northline", sku: "BLT-0042" }
 const theirBolt = Item.ref(itemKeyOf(northline))
 
-// The record as each import's file has it. No rule reads inside the text.
-const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
-const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
-const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.4"}'
+// Whole records as the imports store them. An edit supplies only the mutable values.
+const firstValues = { name: "Steel Bolt", unitCost: "3", quantityOnHand: 4 }
+const thirdValues = { ...firstValues, name: "Steel Bolt M8 zinc", unitCost: "3.4" }
+const asFirst = recordOf({ ...firstValues, sku: prairie.sku })
+const asSecond = recordOf({ ...firstValues, sku: prairie.sku, name: "Steel Bolt M8", unitCost: "3.25" })
+const asThird = recordOf({ ...thirdValues, sku: prairie.sku })
 
 /** The first import's create of the bolt, from row 7 of its file, as version `v1`. */
 const create = CreateItem.Command.make({
@@ -152,17 +155,25 @@ const restore = RestoreItem.Command.make({
 const remove = RemoveItem.Command.make({ ...prairie, after: "v1", importId: first })
 
 // The record after a person's edit of the first import's bolt: a new name and cost.
-const asEdited = '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.1"}'
+const editedValues = { ...firstValues, name: "Steel Bolt, zinc plated", unitCost: "3.1" }
+const asEdited = recordOf({ ...editedValues, sku: prairie.sku })
 /** A person's edit of the bolt they saw at `v1`: a new record, kept in aisle A-12, as version `e1`. */
 const edit = EditItem.Command.make({
   ...prairie,
   expect: "v1",
-  fields: asEdited,
+  values: valuesOf(editedValues),
   aisle: "A-12",
   version: "e1"
 })
 /** What that edit records when `by` sends it. */
-const edited = (by: Actor) => ItemEdited.Event.make({ fields: asEdited, aisle: "A-12", version: "e1", by: by.memberId })
+const edited = (by: Actor) =>
+  ItemEdited.Event.make({
+    fields: asEdited,
+    aisle: "A-12",
+    version: "e1",
+    by: by.memberId,
+    audit: O.some(EditAudit.make({ operator: by.operator }))
+  })
 /** The bolt after that edit. */
 const storedAsEdited = {
   status: "Stored",
@@ -558,6 +569,27 @@ it.effect("the same edit sent again, after it was taken, records nothing and is 
   )
 )
 
+it.effect("a different send on an old version with the same cost and aisle writes nothing", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.when(edit),
+    Story.then(bolt, edited(ana)),
+    Story.when(
+      EditItem.Command.make({
+        ...prairie,
+        expect: "v1",
+        version: "e2",
+        aisle: "A-12",
+        values: valuesOf({ ...editedValues, unitCost: "3.10" })
+      })
+    ),
+    Story.then(bolt),
+    Story.state(bolt, storedAsEdited)
+  )
+)
+
 it.effect(
   "an edit made on a version someone has changed since is refused ItemChanged, carrying the item as it is",
   () =>
@@ -573,7 +605,7 @@ it.effect(
         EditItem.Command.make({
           ...prairie,
           expect: "v1",
-          fields: asThird,
+          values: valuesOf(thirdValues),
           aisle: "",
           version: "e2"
         })
@@ -586,12 +618,21 @@ it.effect(
         EditItem.Command.make({
           ...prairie,
           expect: "e1",
-          fields: asThird,
+          values: valuesOf(thirdValues),
           aisle: "",
           version: "e2"
         })
       ),
-      Story.then(bolt, ItemEdited.Event.make({ fields: asThird, aisle: "", version: "e2", by: "dana" })),
+      Story.then(
+        bolt,
+        ItemEdited.Event.make({
+          fields: asThird,
+          aisle: "",
+          version: "e2",
+          by: "dana",
+          audit: O.some(EditAudit.make({ operator: dana.operator }))
+        })
+      ),
       Story.state(bolt, { status: "Stored", createdBy: "ana", fields: asThird, aisle: "", version: "e2" })
     )
 )
