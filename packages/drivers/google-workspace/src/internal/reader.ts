@@ -79,6 +79,8 @@ const tabText = (tabs: Docs.TabList): ReadonlyArray<{ readonly id: string | unde
   })
 
 /** Build a page reader bound to this scope and HTTP client.
+ * @see {@link transport} for the bounded SDK calls
+ * @see {@link Page} for the observations and next position
  * @category constructors
  */
 export const reader = ({ scope, client }: { readonly scope: Scope; readonly client: HttpClient.HttpClient }) => {

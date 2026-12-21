@@ -1,5 +1,5 @@
 /**
- * One connection's read boundary and immutable page receipts
+ * A {@link Scope} limits one connection to a folder. Each {@link Page} records what the reader observed.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Identity of one delegated connection and its approved folder
  *
+ * @see {@link Scope.Encoded} for the connection, delegated user and folder IDs
  * @category models
  */
 export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
 
 export declare namespace Scope {
   /** Identity of one delegated connection and its approved folder on the encoded side.
+   * @see {@link Scope} for the check on the Drive folder ID
    * @category models
    */
   export interface Encoded {
@@ -41,6 +43,7 @@ export declare namespace Scope {
 /**
  * Text from a single document tab
  *
+ * @see {@link Tab.Encoded} for the tab ID and text
  * @category models
  */
 export class Tab extends S.Opaque<Tab, { readonly brand: unique symbol }>()(
@@ -52,6 +55,7 @@ export class Tab extends S.Opaque<Tab, { readonly brand: unique symbol }>()(
 
 export declare namespace Tab {
   /** Text from a single document tab on the encoded side.
+   * @see {@link Tab} for the schema that requires a nonempty tab ID
    * @category models
    */
   export interface Encoded {
@@ -63,6 +67,7 @@ export declare namespace Tab {
 /**
  * Observed permission evidence, never a grant by this driver
  *
+ * @see {@link Permission.Encoded} for the permission ID, role and grantee type
  * @category models
  */
 export class Permission extends S.Opaque<Permission, { readonly brand: unique symbol }>()(
@@ -75,6 +80,7 @@ export class Permission extends S.Opaque<Permission, { readonly brand: unique sy
 
 export declare namespace Permission {
   /** Observed permission evidence, never a grant by this driver on the encoded side.
+   * @see {@link Permission} for the fields required as evidence of access
    * @category models
    */
   export interface Encoded {
@@ -87,6 +93,7 @@ export declare namespace Permission {
 /**
  * A consistent Google Doc snapshot identified by file ID and Drive version
  *
+ * @see {@link Revision.Encoded} for the document link and tabs as received
  * @category models
  */
 export class Revision extends S.Opaque<Revision, { readonly brand: unique symbol }>()(
@@ -109,6 +116,7 @@ export class Revision extends S.Opaque<Revision, { readonly brand: unique symbol
 
 export declare namespace Revision {
   /** A consistent Google Doc snapshot identified by file ID and Drive version on the encoded side.
+   * @see {@link Revision} for the schema that decodes the link into a URL
    * @category models
    */
   export interface Encoded {
@@ -123,6 +131,7 @@ export declare namespace Revision {
 /**
  * Progress through a folder listing
  *
+ * @see {@link Scan.Encoded} for the folder cursor and remaining IDs
  * @category models
  */
 export class Scan extends S.Opaque<Scan, { readonly brand: unique symbol }>()(
@@ -136,6 +145,7 @@ export class Scan extends S.Opaque<Scan, { readonly brand: unique symbol }>()(
 
 export declare namespace Scan {
   /** Progress through a folder listing on the encoded side.
+   * @see {@link Scan} for the schema that checks a listing in progress
    * @category models
    */
   export interface Encoded {
@@ -147,6 +157,8 @@ export declare namespace Scan {
 /**
  * Position after acknowledging a whole page
  *
+ * @see {@link Progress.Encoded} for the checkpoint to retain between reads
+ * @see {@link Scan} for a folder listing still in progress
  * @category models
  */
 export class Progress extends S.Opaque<Progress, { readonly brand: unique symbol }>()(
@@ -162,6 +174,7 @@ export class Progress extends S.Opaque<Progress, { readonly brand: unique symbol
 
 export declare namespace Progress {
   /** Position after acknowledging a whole page on the encoded side.
+   * @see {@link Progress} for the schema that checks the checkpoint and its scope
    * @category models
    */
   export interface Encoded {
@@ -175,6 +188,8 @@ export declare namespace Progress {
 /**
  * Apply all observations before acknowledging the continuation
  *
+ * @see {@link Page.Encoded} for the observations and continuation returned together
+ * @see {@link Progress} for the next position to acknowledge
  * @category models
  */
 export class Page extends S.Opaque<Page, { readonly brand: unique symbol }>()(
@@ -193,6 +208,7 @@ export class Page extends S.Opaque<Page, { readonly brand: unique symbol }>()(
 
 export declare namespace Page {
   /** Apply all observations before acknowledging the continuation on the encoded side.
+   * @see {@link Page} for the page to apply before accepting the continuation
    * @category models
    */
   export interface Encoded {
