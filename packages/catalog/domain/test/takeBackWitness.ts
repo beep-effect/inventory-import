@@ -43,6 +43,7 @@ import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWrit
 import * as SuggestionPassEnded from "@inventory/catalog-domain/Import/events/SuggestionPassEnded.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { editVersion } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
@@ -273,14 +274,15 @@ const creation = {
   version: "v1",
   fields: recordOf({ ...original, sku: key.sku })
 }
-const change = { aisle: "A-12", version: "e1" }
-const edit = EditItem.Command.make({ ...key, ...change, expect: creation.version, values: valuesOf(edited) })
+const press = { commandId: "witness-edit" }
+const change = { aisle: "A-12", version: editVersion({ ...press, expect: creation.version }) }
+const edit = EditItem.Command.make({ ...key, aisle: change.aisle, expect: creation.version, values: valuesOf(edited) })
 const merged = recordOf({ ...edited, sku: key.sku })
 const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.provide(CurrentActor, actor),
   Story.when(CreateItem.Command.make({ ...key, ...creation })),
   Story.then(bolt, ItemCreated.Event.make({ ...creation, organizationId, createdBy: by })),
-  Story.when(edit),
+  Story.when(edit, press),
   Story.then(
     bolt,
     ItemEdited.Event.make({
@@ -299,16 +301,16 @@ const editWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       ...key,
       aisle: change.aisle,
       expect: change.version,
-      version: "e2",
       values: valuesOf(original)
-    })
+    }),
+    { commandId: "witness-next" }
   ),
   Story.then(
     bolt,
     ItemEdited.Event.make({
       aisle: change.aisle,
       by,
-      version: "e2",
+      version: editVersion({ commandId: "witness-next", expect: change.version }),
       fields: creation.fields,
       audit: O.some(EditAudit.make({ operator: actor.operator }))
     })

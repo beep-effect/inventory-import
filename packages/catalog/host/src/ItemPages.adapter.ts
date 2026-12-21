@@ -24,14 +24,15 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { member } from "@inventory/access-host/Member.table"
-import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPageRow, ModelItemPage, Version } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { itemRow } from "./ItemRow.table.ts"
@@ -55,14 +56,15 @@ const isActive = sql`(${recorded("stocking.kind")} = 'Active')`
 class ItemRowItem extends S.Opaque<ItemRowItem, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Struct.omit(itemReadFields, ["id"]),
+    version: Version.annotateKey({ description: "The version read with these values" }),
     item: ItemInstance.pipe(S.annotateKey({ description: "The item's instance, which its id is worked out from" }))
   }).pipe($I.annotate("ItemRowItem", { description: "A stored item as a row of itemRow answers it" }))
 ) {}
 
 const StoredItemFromItemRow = ItemRowItem.pipe(
-  S.decodeTo(S.toType(StoredItem), {
+  S.decodeTo(S.toType(ItemPageRow), {
     decode: SchemaGetter.transform(({ item, isActive, discontinuedOn, ...rest }) =>
-      StoredItem.make({ ...rest, id: itemIdOf(item), stocking: stockingOf({ isActive, discontinuedOn }) })
+      ItemPageRow.make({ ...rest, id: itemIdOf(item), stocking: stockingOf({ isActive, discontinuedOn }) })
     ),
     encode: SchemaGetter.forbidden(
       () => "An item row is written by the ItemRows projection, never back into a read row"
@@ -95,6 +97,7 @@ const itemRowSelection = {
   createdBy: sql`COALESCE((SELECT ${member.name} FROM ${member}
     WHERE ${member.organizationId} = ${itemRow.organizationId} AND ${member.id} = ${itemRow.createdBy}),
     ${itemRow.createdBy})`.as("createdBy"),
+  version: itemRow.version,
   revision: itemRow.revision
 }
 
@@ -169,8 +172,10 @@ export const ItemPagesD1: Layer.Layer<ItemPages, never, D1Client.D1Client | D1> 
     const page: ItemPagesShape["page"] = Effect.fn("ItemPages.page")(function* ({
       organizationId,
       query: asked
-    }): Effect.fn.Return<ItemPage, StorageUnavailable> {
-      return yield* reads.page({ query: asked, organizationId })
+    }): Effect.fn.Return<ModelItemPage, StorageUnavailable> {
+      const result = yield* reads.page({ query: asked, organizationId })
+      if (ModelItemPage.is(result)) return result
+      return yield* Effect.die(Invariant.make({ message: "ItemPages read an item without its version" }))
     })
     const facets: ItemPagesShape["facets"] = reads.facets
 

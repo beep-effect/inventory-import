@@ -8,7 +8,7 @@
  * `Kept`, so the take-back can name it. A person's edit by hand changes it only on the version the person saw, and
  * gives it a version no import made, so the import that created or replaced it keeps it at its take-back. The item
  * keeps no history: the event of a replace carries what it put aside. The model's sagas send an import's four
- * commands and the server sends the edit; no Api a browser reaches lists any of them.
+ * commands. Members can send an edit. The server also sends it while the HTTP endpoint remains live.
  *
  * **Details**
  *
@@ -109,7 +109,8 @@ export class Item extends Domain.Aggregate(
     reply: {
       CreateItem: CreateItem.reply,
       RestoreItem: RestoreItem.reply,
-      RemoveItem: RemoveItem.reply
+      RemoveItem: RemoveItem.reply,
+      EditItem: EditItem.reply
     }
   },
   $I.named("Item", {

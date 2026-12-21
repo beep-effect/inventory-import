@@ -1,10 +1,11 @@
 /**
- * One command of the item: the rejection only it returns, and what the item decides of it. Only the server sends it,
+ * One command of the item: the rejection only it returns, and what the item decides of it. A member sends it,
  * for a change a person made to one item by hand.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
@@ -21,9 +22,10 @@ import { NotPermitted } from "../../Import/Import.rejection.ts"
 import { $I } from "../../internal/identity.ts"
 import { ItemNotFound, openStoredItem } from "../Item.rejection.ts"
 import type * as ItemState from "../Item.state.ts"
-import { canMergeItemValues, mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
+import { canMergeItemValues, editVersion, mergeItemValues, sameItemValues } from "../ItemEdit.rules.ts"
 import { Aisle, Fields, OrganizationKey, SkuKey, Version } from "../ItemText.schema.ts"
 import * as ItemEdited from "../events/ItemEdited.event.ts"
+import type { ItemEvent } from "../events/ItemEvent.union.ts"
 import { EditAudit } from "../values/EditAudit.value.ts"
 import { ItemValues } from "../values/ItemValues.value.ts"
 
@@ -78,7 +80,7 @@ export declare namespace ItemChanged {
  * **Details**
  *
  * `values` carries only the editable part of the record. The aisle label is kept beside it, empty for none.
- * `expect` names the version the person saw and `version` names the edit.
+ * `expect` names the version the person saw and the reply names the resulting version.
  *
  * @see {@link Command.Encoded} for what the Items page sends: the editable values as JSON and the aisle label
  * @category models
@@ -98,10 +100,13 @@ export class Command extends Domain.Command(
       aisle: S.Trim.pipe(
         S.decodeTo(Aisle),
         S.annotateKey({ description: "Where on the floor it is kept; empty for nowhere said" })
-      ),
-      version: Version.pipe(S.annotateKey({ description: "The id of this edit" }))
+      )
     },
     events: [ItemEdited.Event],
+    reply: {
+      version: Version.annotateKey({ description: "The version after the decision, unchanged for a retry" }),
+      wrote: S.Boolean.annotateKey({ description: "Whether this decision recorded an edit" })
+    },
     rejects: [NotPermitted, ItemNotFound, ItemChanged]
   },
   $I.named("EditItem", {
@@ -113,7 +118,7 @@ export class Command extends Domain.Command(
 
 export declare namespace Command {
   /**
-   * An edit as the server sends it.
+   * An edit as a member sends it.
    *
    * @see {@link Command} for how the schema reads this input
    * @category models
@@ -125,7 +130,6 @@ export declare namespace Command {
     readonly expect: Version.Encoded
     readonly values: string
     readonly aisle: Aisle.Encoded
-    readonly version: Version.Encoded
   }
 }
 
@@ -160,15 +164,16 @@ export const decide: {
    * const values = '{"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
    * const fields = '{"sku":"BLT-0042","tags":[],"dimensions":null,"vendors":[],"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields, version: "v1" })
-   * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12", version: "e1" })
-   * const after = decide(command)(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
+   * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12" })
+   * const after = decide(command, { commandId: "press" })(before).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
-   * after[0]?.version // => "e1"
+   * after[0]?.version.startsWith("edit/") // => true
    * after[0]?.aisle // => "A-12"
    * ```
    */
   (
-    cmd: Command
+    cmd: Command,
+    context: { readonly commandId: string }
   ): (
     s: ItemState.State
   ) => Effect.Effect<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor>
@@ -188,21 +193,23 @@ export const decide: {
    * const values = '{"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
    * const fields = '{"sku":"BLT-0042","tags":[],"dimensions":null,"vendors":[],"name":"Steel bolt","description":null,"category":"Components","uom":"EA","unitCost":"1","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"firstReceivedOn":null}'
    * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields, version: "e1", aisle: "A-12" })
-   * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12", version: "e1" })
-   * const after = decide(before, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
+   * const command = Command.make({ organizationId: "org-1", sku: "BLT-0042", expect: "v1", values, aisle: "A-12" })
+   * const after = decide(before, command, { commandId: "retry" }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after.length // => 0
    * ```
    */
   (
     s: ItemState.State,
-    cmd: Command
+    cmd: Command,
+    context: { readonly commandId: string }
   ): Effect.Effect<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor>
 } = dual(
-  2,
+  3,
   Effect.fn("Item.EditItem")(function* (
     s: ItemState.State,
-    cmd: Command
+    cmd: Command,
+    context: { readonly commandId: string }
   ): Effect.fn.Return<ReadonlyArray<ItemEdited.Event>, NotPermitted | ItemNotFound | ItemChanged, CurrentActor> {
     const { actor, item } = yield* openStoredItem({ state: s, organizationId: cmd.organizationId })
     // The item already says what the edit says: the same edit sent again, which writes nothing.
@@ -217,10 +224,24 @@ export const decide: {
       ItemEdited.Event.make({
         fields,
         aisle: cmd.aisle,
-        version: cmd.version,
+        version: editVersion({ commandId: context.commandId, expect: cmd.expect }),
         by: actor.memberId,
         audit: O.some(EditAudit.make({ operator: actor.operator }))
       })
     ]
   })
 )
+
+/**
+ * Answer from the folded state, including when a stale but identical edit recorded nothing.
+ * Only a stored item accepts an edit. The other states are unreachable on a successful send.
+ *
+ * @category combinators
+ */
+export const reply: {
+  (events: ReadonlyArray<ItemEvent>): (state: ItemState.State) => { readonly version: string; readonly wrote: boolean }
+  (state: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly version: string; readonly wrote: boolean }
+} = dual(2, (state: ItemState.State, events: ReadonlyArray<ItemEvent>) => ({
+  version: state.status === "Stored" ? state.version : "absent",
+  wrote: A.isReadonlyArrayNonEmpty(events)
+}))

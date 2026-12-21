@@ -20,7 +20,7 @@ import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payloa
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { shown } from "@inventory/client/Optimistic.atoms"
+import { shown, untilCaughtUp } from "@inventory/client/Optimistic.atoms"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 
@@ -113,7 +113,7 @@ export const itemsPage = shown(
             })
           }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
         ),
-        Effect.flatMap((query) => client.ItemsPage(query, { atLeast })),
+        Effect.flatMap((query) => client.ItemsPage(query, { atLeast }).pipe(untilCaughtUp)),
         Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))
       )
     },

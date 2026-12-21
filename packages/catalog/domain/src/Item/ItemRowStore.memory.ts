@@ -32,14 +32,15 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
-import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { WritePlace } from "@inventory/kernel/EventPlace"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ImportLine } from "@inventory/kernel/ImportLine"
-import { ownValue } from "@inventory/kernel/Invariant"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
@@ -548,9 +549,11 @@ export const ItemPagesMemory: Layer.Layer<ItemPages, never, ItemRowsMemory> = La
     const page: ItemPagesShape["page"] = Effect.fn("ItemPages.page")(function* ({
       organizationId,
       query
-    }): Effect.fn.Return<ItemPage> {
+    }): Effect.fn.Return<ModelItemPage> {
       const items = yield* itemsOf(organizationId)
-      return pageOf(items, query)
+      const result = pageOf(items, query)
+      if (ModelItemPage.is(result)) return result
+      return yield* Effect.die(Invariant.make({ message: "The memory page lost an item version" }))
     })
     const facets: ItemPagesShape["facets"] = Effect.fn("ItemPages.facets")(
       function* (organizationId): Effect.fn.Return<ItemFacets> {

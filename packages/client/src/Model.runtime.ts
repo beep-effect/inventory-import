@@ -30,6 +30,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -50,7 +51,13 @@ import type { Keeping } from "./Keeping.schema.ts"
 import { keptOfMember, member as memberAtom, memberKey } from "./Member.atoms.ts"
 import { keyOfMember } from "./Member.rules.ts"
 import type { NotSentElsewhere } from "./Member.runtime.ts"
-import { onceSignedInKnown, readAsPageMember, refusedForWantOfAMember, sentAsPageMember } from "./Member.runtime.ts"
+import {
+  notSentElsewhere,
+  onceSignedInKnown,
+  readAsPageMember,
+  refusedForWantOfAMember,
+  sentAsPageMember
+} from "./Member.runtime.ts"
 import type { Watched } from "./Model.atoms.ts"
 import { watchOne } from "./Model.atoms.ts"
 import { liveReadMayPass } from "./Model.rules.ts"
@@ -59,6 +66,7 @@ import { Owed } from "./Owed.schema.ts"
 import type { Frame } from "./ReadFrame.schema.ts"
 import { ReadFrame, readFrameOf } from "./ReadFrame.schema.ts"
 import { Commit, Committed } from "./Receipt.schema.ts"
+import { isTransient } from "./SayError.rules.ts"
 
 /**
  * A frame of a view key's `events`, as far as the kit reads it: an entry, with the id of the command that made it and
@@ -361,6 +369,12 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * under them to wait for, and the HTTP reads under them are asked again.
    */
   readonly command: <Input>() => ModelCommand<Client, Input>
+  /** Deliver an already identified press, keeping its receipt for each named read. */
+  readonly sendCommand: <A, E>(press: {
+    readonly commandId: Sent["commandId"]
+    readonly reactivityKeys: Reactivity.KeysInput
+    readonly send: (client: Client, sent: Sent) => Effect.Effect<A, E>
+  }) => Effect.Effect<A, E | NotSentElsewhere, Id | AtomRegistry.AtomRegistry>
   /**
    * A model's query (or a view's or stream's read that takes `atLeast`), as the HTTP kit's `query` holds it, asked
    * with the receipts it owes: `self` passes `atLeast` on (`(api, get, atLeast) => api.ItemsPage(input, { atLeast })`).
@@ -586,6 +600,44 @@ export const makeModelAtoms: {
       )
     }
   )
+  // An optimistic writer owns its refresh. Record the receipt before handing back the answer so
+  // it can refresh the changed read once and invalidate its other keys independently.
+  const deliver = <A, E>(press: {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly sent: Sent
+    readonly keys: O.Option<Reactivity.KeysInput>
+    readonly send: (client: Client, sent: Sent) => Effect.Effect<A, E>
+    readonly optimistic: boolean
+  }): Effect.Effect<A, E | NotSentElsewhere, Id> => {
+    const { registry, sent, keys, optimistic } = press
+    const pressedAs = registry.get(memberKey)
+    const here = () => sameMemberKey(registry.get(memberKey), pressedAs)
+    const request = api.send((client): Effect.Effect<A, E | NotSentElsewhere> =>
+      here() ? sentAsPageMember(press.send(client, sent)) : Effect.fail(notSentElsewhere())
+    )
+    const answered = optimistic
+      ? request.pipe(Effect.retry({ while: isTransient, schedule: Schedule.spaced("2 seconds") }))
+      : request
+    return answered.pipe(
+      Effect.tap((answer) =>
+        Effect.map(DateTime.now, (at) => {
+          if (!here() || O.isNone(keys)) return
+          keepReceipt(registry, { keys: keys.value, answer, at })
+          if (!optimistic) invalidate(keys.value)
+        })
+      )
+    )
+  }
+  const sendCommand: ModelAtoms<Id, Client>["sendCommand"] = (press) =>
+    Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
+      deliver({
+        registry,
+        sent: Sent.make({ commandId: press.commandId }),
+        keys: O.some(press.reactivityKeys),
+        send: press.send,
+        optimistic: true
+      })
+    )
   const command = <Input>() =>
     dual<
       ModelCommand<Client, Input>,
@@ -606,39 +658,25 @@ export const makeModelAtoms: {
               ([registry, now]) => {
                 // The id is made here, once per press, outside what `send` sends again.
                 const sent = Sent.make({ commandId: newRequestId() })
-                // Who pressed: an answer that comes back after a switch of organization is theirs, not the new one's.
-                const pressedAs = registry.get(memberKey)
                 // Shown at once: the screen changes the moment the person acts.
                 O.map(options.shows, (shows) => {
                   registry.get(commandRegistry)
                   shows.put(registry, input, { sent, now })
                 })
-                // Refused for want of a member, sent again as the page's member or not at all (`sentAsPageMember`).
-                return api
-                  .send((c) => sentAsPageMember(self(c, input, sent)))
-                  .pipe(
-                    Effect.tap((answer) =>
-                      Effect.flatMap(DateTime.now, (at) =>
-                        Effect.sync(() =>
-                          // Answered for somebody who has left (another organization or account): its receipt is
-                          // not kept among the new member's, and the reads on screen, theirs now, are not asked again.
-                          options.reactivityKeys.pipe(
-                            O.filter(() => sameMemberKey(registry.get(memberKey), pressedAs)),
-                            O.map((keys) => {
-                              keepReceipt(registry, { keys, answer, at })
-                              invalidate(keys)
-                            })
-                          )
-                        )
-                      )
-                    ),
-                    Effect.onExit((exit) =>
-                      Effect.sync(() => {
-                        if (!registry.getNodes().has(commandRegistry)) return
-                        O.map(options.shows, (shows) => shows.answered(registry, input, sent, exit))
-                      })
-                    )
+                return deliver({
+                  registry,
+                  sent,
+                  keys: options.reactivityKeys,
+                  send: (client, held) => self(client, input, held),
+                  optimistic: false
+                }).pipe(
+                  Effect.onExit((exit) =>
+                    Effect.sync(() => {
+                      if (!registry.getNodes().has(commandRegistry)) return
+                      O.map(options.shows, (shows) => shows.answered(registry, input, sent, exit))
+                    })
                   )
+                )
               }
             ),
           { concurrent: true }
@@ -958,5 +996,5 @@ export const makeModelAtoms: {
   >(2, <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>, options: QueryOptions) =>
     api.query((c, get) => readAsPageMember(self(c, get)), options)
   )
-  return { ...api, query, command, queried, watched, predicted }
+  return { ...api, query, command, sendCommand, queried, watched, predicted }
 })

@@ -10,7 +10,9 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -27,13 +29,13 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
@@ -196,6 +198,7 @@ describe("The Items page's queries through the member Api", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | ConsistencyTimeout
+      | Cause.NoSuchElementError
       | NotSignedIn
       | NotPermitted
       | ItemNotFound
@@ -206,23 +209,30 @@ describe("The Items page's queries through the member Api", () => {
       Scope.Scope
     > {
       const model = yield* hosted()
-      const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
-      const built = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
-      const server = Context.get(built, CatalogServerApi.Client)
       const member = yield* clientAs({ model, session: sessionAs(ana) })
-      const receipt = yield* server.EditItem(
+      const before = yield* member.ItemsPage(firstPage, { atLeast: [] })
+      const original = yield* Effect.fromOption(A.findFirst(before.data, (item) => item.sku === "BLT-0042"))
+      assertTrue(ItemPageRow.is(original))
+      expect(original.version).toBe("confirm-q/2/0")
+      const receipt = yield* member.EditItem(
         {
           organizationId: "org_prairie",
           sku: "BLT-0042",
-          expect: "confirm-q/2/0",
+          expect: original.version,
           values: valuesOf({ name: "Steel Bolt, zinc plated", unitCost: "2.50", quantityOnHand: 4 }),
-          aisle: "A-12",
-          version: "e1"
+          aisle: "A-12"
         },
         { commandId: "e1" }
       )
       const page = yield* member.ItemsPage(firstPage, { atLeast: receipt })
       const bolt = A.findFirst(page.data, (item) => item.sku === "BLT-0042")
+      expect(receipt.reply.wrote).toBe(true)
+      expect(
+        bolt.pipe(
+          O.filter(ItemPageRow.is),
+          O.map((item) => item.version)
+        )
+      ).toEqual(O.some(receipt.reply.version))
       expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.revision])).toEqual(
         O.some(["Steel Bolt, zinc plated", O.some("A-12"), 2])
       )
@@ -268,18 +278,14 @@ describe("The Items page's queries through the member Api", () => {
       }, Effect.provideContext(model))
       yield* create()
       yield* memory.control.drain
-      const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
-      const built = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
-      const server = Context.get(built, CatalogServerApi.Client)
       const member = yield* clientAs({ model, session: sessionAs(ana) })
-      const receipt = yield* server.EditItem(
+      const receipt = yield* member.EditItem(
         {
           organizationId: "org_prairie",
           sku: "BLT-0042",
           expect: "confirm-m/2/0",
           values: valuesOf({ name: "Steel Bolt, zinc plated", unitCost: "9.75", quantityOnHand: 4 }),
-          aisle: "A-12",
-          version: "e1"
+          aisle: "A-12"
         },
         { commandId: "e1" }
       )
@@ -301,6 +307,13 @@ describe("The Items page's queries through the member Api", () => {
       const read = yield* Fiber.join(page)
       const counted = yield* Fiber.join(facets)
       const bolt = A.findFirst(read.data, (item) => item.sku === "BLT-0042")
+      expect(receipt.reply.wrote).toBe(true)
+      expect(
+        bolt.pipe(
+          O.filter(ItemPageRow.is),
+          O.map((item) => item.version)
+        )
+      ).toEqual(O.some(receipt.reply.version))
       expect(O.map(bolt, (item) => [item.name, item.aisleLabel, item.revision])).toEqual(
         O.some(["Steel Bolt, zinc plated", O.some("A-12"), 2])
       )

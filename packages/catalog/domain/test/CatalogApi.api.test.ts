@@ -204,7 +204,7 @@ const original = recordOf({ sku: bolt.sku, name: "Bolt", unitCost: "2", quantity
 /**
  * One call of each command of the item, sent in this order after the import's cases. From an editor of Prairie each
  * is taken: the create makes version `v1`, the replace names it and makes `v2`, the restore names `v2` and puts `v1`
- * back, the edit names `v1` and makes `e1`, and the removal names `v1`, which the item is no longer on, so it is
+ * back, the edit names `v1` and gets a fresh version, and the removal names `v1`, which the item is no longer on, so it is
  * accepted and keeps the item.
  */
 const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
@@ -241,8 +241,7 @@ const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unkn
         ...bolt,
         expect: "v1",
         values: valuesOf({ name: "Bolt, zinc", unitCost: "3", quantityOnHand: 4 }),
-        aisle: "A-12",
-        version: "e1"
+        aisle: "A-12"
       })
     ),
   RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))

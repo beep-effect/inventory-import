@@ -30,7 +30,12 @@ import * as Explore from "@alchemy.run/domain/Explore"
 
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import {
+  canMergeItemValues,
+  editVersion,
+  mergeItemValues,
+  sameItemValues
+} from "@inventory/catalog-domain/Item/ItemEdit.rules"
 
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
@@ -65,7 +70,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       const report = yield* Explore.report(Catalog, {
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         apis: [CatalogApi],
-        opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
+        opaque: [canMergeItemValues, editVersion, mergeItemValues, sameItemValues],
         depth: DEPTH,
         walks: { count: WALKS, seed }
       })

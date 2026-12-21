@@ -5094,6 +5094,21 @@
       ]
     },
     {
+      "key": "item-edit-keeps-predecessor",
+      "target": "item",
+      "kind": "Field",
+      "file": "src/Item/commands/EditItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.EditItem\")", "ItemEdited.Event.make({"],
+      "old": "version: editVersion({ commandId: context.commandId, expect: cmd.expect })",
+      "new": "version: cmd.expect",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: an edit returns a fresh non-import version and a no-op keeps it"
+      ]
+    },
+    {
       "key": "item-remove-nothing",
       "target": "item",
       "kind": "Nothing",
