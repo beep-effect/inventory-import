@@ -31,13 +31,14 @@ thirty days end on **2027-01-18**, when step 2 reads `GetReviewMeasures`.
   It runs `op run --env-file packages/infra/env/knowledge-month.env.local -- bun run dev`. The git-ignored env file
   holds `KNOWLEDGE_GITHUB_ORGANIZATION=org_prairie` and the `op://` reference of the read-only `KNOWLEDGE_GITHUB_TOKEN`
   that goal 2's staging run used. `journalctl --user -u knowledge-month` is its log. The stack holds about 1.6 GiB.
-- **Account:** rulings are signed on the seeded admin of `org_prairie`, Dana Whitfield, with Benjamin's own passkey
+- **Account:** Benjamin will sign rulings on the seeded admin of `org_prairie`, Dana Whitfield, with Benjamin's own passkey
   ([decision](../../../explorations/federated-knowledge/decisions/2026-12-19-the-month-signs-on-the-local-admin-account.md)).
 - **Agents' grant:** one OAuth client, "Knowledge month agents" (client id `awcgxAqUEwXxVwpaPlKAadPJhGNDQXfM`, public,
-  PKCE, `knowledge:propose knowledge:read`, the device grant), created by Dana. An agent runs the device flow
-  (sign-in as Dana, `organization/set-active` to `org_prairie`, `device/code` with the client id, the scopes and the
-  resource `<site>/mcp`, `device` and `device/approve` in Dana's session, then `oauth2/token`). The token lasts an
-  hour and has no refresh token. Then `KNOWLEDGE_SITE=<site> KNOWLEDGE_TOKEN=<token> bun run beep knowledge ...`.
+  PKCE, `knowledge:propose knowledge:read`, the device grant), created by Dana. The agent requests a device code for
+  those scopes and the resource `<site>/mcp`. Benjamin signs in as Dana in his own browser, selects
+  `org_prairie`, checks the client and scopes, and approves the request. The agent completes the exchange
+  at `oauth2/token` and uses the scoped grant. The token lasts one hour and has no refresh token.
+  Benjamin keeps the admin session under his control throughout.
 
 ## What the local site needed
 
@@ -87,6 +88,10 @@ All on the local site, with both fixes in the month's checkout:
   before counting it or closing step 1.
 - Benjamin's passkey and his ruling on `ka3-blocked-1`. Two requests to register it reached nothing on the site
   (no request from his browser in its log), so step 1 stays open until the passkey row and the ruling are read back.
+
+On December 21 at 06:43 CST, a read-only count in the running local site's D1 database found zero rows
+in `passkey`. Enrollment remains pending. Keep the merge on hold until both the enrollment and the
+first ruling have been read back and their credential IDs match.
 
 ## Not checked
 

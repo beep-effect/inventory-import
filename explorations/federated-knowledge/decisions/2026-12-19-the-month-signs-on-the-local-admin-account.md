@@ -25,14 +25,15 @@ account, which an agent would first have to make a way to create?
 
 ## Answer
 
-Dana's local admin account. Benjamin's own passkey is registered on it, and he signs each ruling with that key.
+Dana's local admin account. Benjamin will register his own passkey on that account and sign each ruling with it.
+Enrollment is pending.
 
 ## Consequences
 
 - The month starts at once; no code is written to create an account first.
 - Each ruling records Dana's member id and the id of Benjamin's passkey. The month's measures count those rulings as
   his.
-- Agents get their grants through the device flow approved in the same account.
+- Benjamin approves scoped device grants in his own browser. Agents never use his admin session.
 
 ## How to reverse
 
