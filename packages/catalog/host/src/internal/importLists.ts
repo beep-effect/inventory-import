@@ -275,7 +275,7 @@ export const listsOf = Effect.fnUntraced(function* (
   // What grows with the file is how many statements a batch has, never what one binds: 32 at most, at 50,000 rows as
   // at one. At 50,000 rows a list is put in 25 statements (decisions set) or 10 (cleared, keys, items found, each
   // 50,000 created rows); texts long enough to pass `pieceBytes` a piece make more of them. Every other
-  // statement here binds a fixed handful, its rows (if any) as one JSON value (a take-back's confirms, at most 10).
+  // statement here binds a fixed handful, its rows (if any) as one JSON value (all confirms of a take-back).
   const putListOf = Effect.fnUntraced(function* <Name extends ListName>(
     list: Name
   ): Effect.fn.Return<ListPut<Name>, never, Drizzle> {
