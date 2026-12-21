@@ -252,7 +252,7 @@ export class OpenRouterTest {
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
               const tools = yield* ModelTools
               return yield* ask({
-                toolkit: O.getOrUndefined(tools),
+                toolkit: tools,
                 models,
                 model: options.model,
                 fallbackModels,

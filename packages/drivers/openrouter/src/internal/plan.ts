@@ -126,7 +126,7 @@ export const attemptCodecs = { timedOut: AttemptTimedOut }
  */
 export const ask = Effect.fnUntraced(
   function* <Sc extends AnswerSchema>(options: {
-    readonly toolkit?: Toolkit.WithHandler<Record<string, Tool.Any>> | undefined
+    readonly toolkit: O.Option<Toolkit.WithHandler<Record<string, Tool.Any>>>
     readonly models: Context.Context<LanguageModel.LanguageModel>
     readonly model: ModelId
     readonly fallbackModels: ReadonlyArray<ModelId>
@@ -144,7 +144,7 @@ export const ask = Effect.fnUntraced(
     readonly providerText: O.Option<(detail: string) => string>
   }): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
     const { policy, prompt } = options
-    const supplied = O.fromUndefinedOr(options.toolkit)
+    const supplied = options.toolkit
     const message = O.match(prompt.system, {
       onNone: () => Prompt.make(prompt.prompt),
       onSome: (system) => Prompt.setSystem(Prompt.make(prompt.prompt), system)

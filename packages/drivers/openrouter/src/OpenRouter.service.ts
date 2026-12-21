@@ -251,7 +251,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
               const tools = yield* ModelTools
               return yield* ask({
-                toolkit: O.getOrUndefined(tools),
+                toolkit: tools,
                 models,
                 model: access.model,
                 fallbackModels: access.fallbackModels,
