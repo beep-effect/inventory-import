@@ -1,14 +1,14 @@
 /**
  * A press of Suggest fixes as a story, with the model reached through the real OpenRouter adapter (tests-32): the
- * catalog's `Suggester` is `SuggesterOpenRouter` on the driver's scripted model, which sends one canned reply through
+ * catalog's `Suggester` is `SuggesterOpenRouter` over a canned HTTP completion sent through
  * the driver's real call path, so the question is built, the reply is decoded through `SuggestAnswer` and the model is
  * named as an import's pass will see them. The story holds each call the pass makes and how it ended, in order: whether
  * a model can be asked, one call taken as the member who pressed, one question to the model, with every row and
  * heading it is sent; and the two facts on the import, the press and the pass's end. A second story puts the driver's
  * real client under the adapter, over a provider that answers HTTP 500: the question fails `AiUnavailable` as the
  * adapter says it, and the rules answer. A third has no key set: the rules answer at once, with no call taken and no
- * question to the model. What none holds: what is stored of a reply that suggests something (the
- * pass's tests on the memory host).
+ * question to the model. A column suggestion reaches the scoring check and the pass records one proposal.
+ * The memory host tests inspect the stored rows.
  *
  * @packageDocumentation
  */
@@ -54,6 +54,7 @@ import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/Sug
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
 import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
@@ -167,8 +168,8 @@ const handlersWith = (suggester: typeof CatalogTest.suggesterNoKey) =>
     )
   )
 
-/** The model behind the real OpenRouter adapter, on the driver's scripted model sending the canned reply. */
-const story = Story.make(Catalog, { layer: handlersWith(CatalogTest.suggesterAnswering(reply)) })
+/** The model behind the real OpenRouter adapter, with a local HTTP reply. */
+const story = Story.make(Catalog, { layer: handlersWith(CatalogTest.suggesterHttpAnswering(reply)) })
 /** The model behind the real OpenRouter adapter and the driver's real client, the provider answering HTTP 500. */
 const serverError = Story.make(Catalog, { layer: handlersWith(CatalogTest.suggesterServerError) })
 /** The real OpenRouter adapter with no key set. */
@@ -251,6 +252,30 @@ describe("a press of Suggest fixes, with the model behind the OpenRouter adapter
         Story.then(life, pressed, SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome: ended }))
       )
   )
+
+  it.effect("reports the SKU column suggested over HTTP when the scorer has no key", () => {
+    const column = Story.make(Catalog, {
+      layer: handlersWith(
+        CatalogTest.suggesterHttpAnswering('{"names":[],"categories":[],"columns":[{"field":"sku","heading":"SKU"}]}')
+      )
+    })
+    const value = SuggestAnswer.make({ names: [], categories: [], columns: [{ field: "sku", heading: "SKU" }] })
+    const outcome = outcomeText(
+      PassOutcome.cases.Done.make({
+        made: 1,
+        answeredBy: SuggestionAnswer.cases.Model.make(model),
+        lines: [SuggestionLine.cases.Columns.make({ count: 1 })]
+      })
+    )
+    return column(
+      ...pressedWithACall,
+      Story.call(Suggester.suggest, { fileName: "items.csv", asked }),
+      Story.returned(Suggester.suggest, { value, answeredBy: model }),
+      Story.call(DeciderStatus.status, undefined),
+      Story.returned(DeciderStatus.status, { availability: "NoKey" }),
+      Story.then(life, pressed, SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome }))
+    )
+  })
 
   it.effect("a provider that answers HTTP 500 fails the one question as down and retryable, and the rules answer", () =>
     serverError(
