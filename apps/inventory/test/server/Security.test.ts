@@ -394,6 +394,8 @@ layer(App)("the API over HTTP", (it) => {
       const path = "/api/model/access/admin"
       expect(R.keys(spec.paths)).toEqual([path])
       expect(A.flatMap(R.values(spec.paths), R.keys)).toEqual(["post"])
+      // A new rejection with the default status would still pass the partial response match below.
+      expect(document.json).not.toHaveProperty(["paths", path, "post", "responses", "422"])
       expect(spec.components.securitySchemes).toMatchObject({
         bearer: { type: "http", scheme: "Bearer", description: expect.stringContaining("/mcp") },
         sessionCookie: { type: "apiKey", in: "cookie", name: "inventory.session_token" }

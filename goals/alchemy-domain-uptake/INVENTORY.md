@@ -77,6 +77,11 @@ Each item: **Block** is the library's; **Where** the lines it changes; **Today**
 
 ### catalog-03: Every refusal of the review's model has its words on the screen, and a status for the operator's document
 
+[ModelRefusals](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts) checks the words for browser
+calls against the declared rejections. The [operator document](../../apps/inventory/test/server/Security.test.ts)
+covers the site's one founding command. Its two declared rejections have statuses 403 and 409.
+The test also rejects an unexpected 422, which a partial match on the other responses would allow.
+
 - **Block**: Rejection, Annotations, HTTP and OpenAPI
 - **Where**: `packages/catalog/contract/src/Import/Import.rejection.ts:12-143`, `packages/catalog/contract/src/internal/Described.ts:35`, `packages/catalog/model/src/Import/Import.aggregate.ts:118-186`, `packages/catalog/model/src/Review/Deciding.decision.ts:47-97`, `packages/catalog/model/src/Review/DecidingGroup.decision.ts:28`, `packages/catalog/model/src/Review/Undoing.decision.ts:40-62`, `packages/catalog/model/src/Import/Imports.handler.ts:482`, `packages/catalog/model/src/Import/Imports.handler.ts:650-679`, `packages/client/src/SayError.rules.ts:46-64`, `packages/client/src/SayError.rules.ts:149-154`, `packages/client/src/SayError.rules.ts:217-222`, `packages/client/package.json:29`, `packages/kernel/src/Actor.context.ts:33-41`, `packages/kernel/src/AccessError.errors.ts:33-43`, `packages/catalog/contract/src/Catalog.contract.ts:149-235`, `apps/inventory/src/api/v1/Api.contract.ts:12`
 - **Today**: The contract's nine import errors are `Schema.TaggedError`s that each carry `reason`, a sentence the server writes for the person, and an `httpApiStatus`; `sayError` shows that sentence (`reasonOf`). The model's 24 rejections (13 in `Import.aggregate.ts`, 6 in `Deciding`, 1 in `DecidingGroup`, 4 in `Undoing`) carry a `description` only: no `reason`, so `sayError` would answer "Something went wrong" / "Try again, and reload the page if it keeps happening.", and no status, so over `toHttpApi` each would answer 422 (`node_modules/@alchemy.run/domain/src/Http.ts:93`, `:406-409`).
@@ -2650,6 +2655,12 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Checked**: Opened every file. `toCli` is as written (Cli.ts:486, options 76-93, `CallRejected` 58, stderr 364-375, live reads left out 433-436; `Domain.protocolHttp` Api.ts:1488). Three things were wrong. (1) Today: an organization is NOT only a seed: the sign-up form founds one through Better Auth (packages/access/web/src/SignIn.screen.tsx:78-85; the brief's decision 21 says the same), and the repository CLI does act on a stage's data: `beep infra export` dumps a stage's rows (Infra.command.ts:131). (2) Where it lives: `packages/tooling/tool/cli/src/commands/Admin/` cannot import a context's model: `allowed` in Boundaries.check.ts:178-193 gives a `tooling` package the foundation only, so `bun run check` would refuse it; domain.md's table says "an operator script". (3) `expose: [..., "AddMember"]` decides who may do what: the brief gives `AdminApi` only `FoundOrganization` (BRIEF.md:2151, 2092), and infra I8's "I add accounts" is about Better Auth accounts, which no command of the model writes. Also missing from blockedBy: how the operator's machine reaches `AdminApi` at all (decision 31: a browser reaches only `MemberApi`, `ServerApi` only by the service binding). Move 9, the CLI row and 21a open are right.
 
 ### ops-05: The operator's document: `toHttpApi` over AdminApi beside the `/api/v1` document
+
+The [December 17 decision](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-document-describes-the-site-founding-route.md)
+keeps the site's existing founding route. [Security](../../apps/inventory/test/server/Security.test.ts)
+checks the single described POST, credentials and refusal statuses in the served document.
+[ModelRoute](../../apps/inventory/test/server/ModelRoute.test.ts) checks that a caller without operator
+credentials gets a 404 and starts no founding. The original proposal follows.
 
 - **Block**: HTTP and OpenAPI, Api, Annotations
 - **Where**: `apps/inventory/src/api/v1/Api.contract.ts:25`, `apps/inventory/src/api/v1/Api.contract.ts:28`, `apps/inventory/src/api/v1/Api.contract.ts:118`, `apps/inventory/src/api/v1/Document.rules.ts:13`, `apps/inventory/src/api/v1/Document.rules.ts:20`, `apps/inventory/src/api/v1/Document.rules.ts:205`, `apps/inventory/src/server/App.layer.ts:50-67`, `apps/inventory/src/server/App.layer.ts:81-92`, `apps/inventory/test/server/Docs.test.ts:37-85`, `apps/inventory/test/server/Document.property.test.ts:98-125`
