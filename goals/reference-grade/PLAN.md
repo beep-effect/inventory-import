@@ -502,7 +502,7 @@ unchecked criteria above. Their closing notes preserve the limits of the evidenc
 
 The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) passed.
 All 11 jobs passed on the [December 20 scheduled run](https://github.com/beep-effect/inventory-import/actions/runs/50638865495)
-at `235680fd21`, bringing the streak to three of seven. On December 17 Catalog exploration reported a fourth skipped
+at `235680fd21`, followed by the [December 21 scheduled pass](https://github.com/beep-effect/inventory-import/actions/runs/50864085697) for four of seven. On December 17 Catalog exploration reported a fourth skipped
 policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
 aligned the assertion with Verify. The search still skips all four policies.
 
@@ -516,6 +516,20 @@ from the scheduled pass that followed it. These changes addressed that morning's
 
 Once alchemy-domain-uptake is complete,
 reconcile Step 9 rows 6–11 and 13 against its evidence before starting the independent Step 15 review.
+
+## Step 15 review inputs
+
+After seven consecutive scheduled passes and the Alchemy reconciliation above, pin the
+reference commit and its passing push. Give independent reviewers in separate sessions the
+[same ten measures](SPEC.md#objective), the baseline and this plan. Exclude authors of this goal.
+Have each reviewer cite evidence on that commit and identify anything they could not reproduce.
+Include the twenty main pushes, merge checks, nightly jobs, rule and mutant coverage, the map,
+kit reuse and fresh-agent trials. Check the sample through take-back and a second import at
+1440 and 375 px. Record any changed inputs since the earlier trials and walk.
+
+Keep every score below ten open except dependency and platform risk. For that exception,
+record the release check, the vendor exit instructions and why the ceiling remains below ten.
+The closing note must name the commit, results, exceptions and checks left unverified.
 
 ## Choices made along the way
 
