@@ -1,11 +1,11 @@
 /**
  * What asking for a model call comes to: one call was taken, the day's calls are used up, or they could not be
- * counted (the usage model's Worker unreachable or failing). The `ModelAllowance` gateway answers with it.
+ * counted (the usage model's Worker unreachable or failing). The {@link ModelAllowanceGateway} answers with it.
  *
  * **Details**
  *
- * The one thing not to break: the model is asked only on `taken`, and `usedUp` and `uncounted` carry the sentence a
- * person reads. On either refusal, a caller with a rules-based path uses it.
+ * Ask the model only on {@link taken}. Both {@link usedUp} and {@link uncounted} carry a message for the caller.
+ * On either refusal, a caller with a rules-based path uses it.
  *
  * @packageDocumentation
  */
@@ -28,6 +28,8 @@ import { $I } from "../../internal/identity.ts"
  * The three answers to "may I make a model call": one was taken, the day's are used up, or they could not be
  * counted.
  *
+ * @see {@link AllowanceAnswerKind.Encoded} for the three tags on the wire
+ * @see {@link AllowanceAnswer} for the payload of each tag
  * @category models
  */
 export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).pipe(
@@ -41,6 +43,7 @@ export declare namespace AllowanceAnswerKind {
   /**
    * The three outcomes sent back when a caller asks to take a call.
    *
+   * @see {@link AllowanceAnswerKind} for the schema that accepts the three answer tags
    * @category models
    */
   export type Encoded = "Taken" | "UsedUp" | "Uncounted"
@@ -53,6 +56,8 @@ export declare namespace AllowanceAnswerKind {
  *
  * One call was taken.
  *
+ * @see {@link Taken.Encoded} for a success tag without a reason
+ * @see {@link taken} for the ready-made answer
  * @category models
  */
 export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
@@ -68,6 +73,7 @@ export declare namespace Taken {
   /**
    * A call was counted and the caller can continue.
    *
+   * @see {@link Taken} for the answer that lets the caller ask the model
    * @category models
    */
   export interface Encoded {
@@ -82,6 +88,8 @@ export declare namespace Taken {
  *
  * The day's calls are used.
  *
+ * @see {@link UsedUp.Encoded} for the exhaustion tag and its reason
+ * @see {@link usedUp} for how to supply the reason
  * @category models
  */
 export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
@@ -102,6 +110,7 @@ export declare namespace UsedUp {
   /**
    * No call remains today, with a sentence explaining when the allowance resets.
    *
+   * @see {@link UsedUp} for the schema that checks the daily limit refusal
    * @category models
    */
   export interface Encoded {
@@ -117,6 +126,8 @@ export declare namespace UsedUp {
  *
  * The day's calls could not be counted.
  *
+ * @see {@link Uncounted.Encoded} for the failed count and its reason
+ * @see {@link uncounted} for how to supply the reason
  * @category models
  */
 export class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
@@ -135,6 +146,7 @@ export declare namespace Uncounted {
   /**
    * The allowance could not be read or updated, with an explanation for the caller.
    *
+   * @see {@link Uncounted} for the schema that checks the counting failure
    * @category models
    */
   export interface Encoded {
@@ -148,10 +160,11 @@ export declare namespace Uncounted {
  *
  * **Details**
  *
- * What asking for a model call comes to. Branch with `AllowanceAnswer.match`.
+ * Use `AllowanceAnswer.match` to distinguish {@link Taken}, {@link UsedUp} and {@link Uncounted}.
  *
  * decision: 2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer
  *
+ * @see {@link AllowanceAnswer.Encoded} for the three possible payloads
  * @category models
  */
 export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
@@ -169,6 +182,7 @@ export declare namespace AllowanceAnswer {
   /**
    * The allowance service's answer as sent over its boundary.
    *
+   * @see {@link AllowanceAnswer} for the schema that decodes an answer by its tag
    * @category models
    */
   export type Encoded = Taken.Encoded | UsedUp.Encoded | Uncounted.Encoded
@@ -177,18 +191,21 @@ export declare namespace AllowanceAnswer {
 /**
  * One call was taken.
  *
+ * @see {@link Taken} for the answer that permits a request
  * @category constructors
  */
 export const taken: AllowanceAnswer = Taken.make({})
 /**
  * The day's calls are used; `reason` says so for the person.
  *
+ * @see {@link UsedUp} for the refusal when the organization has spent its allowance
  * @category constructors
  */
 export const usedUp = (reason: Sentence): AllowanceAnswer => UsedUp.make({ reason })
 /**
  * The day's calls could not be counted; `reason` says so for the person.
  *
+ * @see {@link Uncounted} for the refusal when counting fails
  * @category constructors
  */
 export const uncounted = (reason: Sentence): AllowanceAnswer => Uncounted.make({ reason })
