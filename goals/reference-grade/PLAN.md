@@ -24,7 +24,7 @@ own pull request.
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | done |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | done |
-| 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | doing [the table](#step-9-known-wrong-or-missing) |
+| 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | done [the table](#step-9-known-wrong-or-missing) |
 | 10 | The map: a command writes `docs/reference.md` from the module kinds, the laws' registry and the standards' rules; `docs:check` refuses a stale map and a rule with no check and no judge | Documentation, Fit to purpose | agent | done |
 | 11 | What another project can take: each law and standard sorted as in the kit, offered to beep-effect or this app's own | Fit to purpose | agent | done |
 | 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | done |
@@ -454,7 +454,7 @@ active stays open with its owner named.
 | # | The line | Where it stands on `main` | What is done with it | Status |
 | --- | --- | --- | --- | --- |
 | 1 | A weak name guess's panel is never seen on screen; a test covers the rule | The rule `Fix.weakGuess` has its test; nothing tests that a row offers the guess, and no gallery state shows the panel | Fix: a review gallery state with a low-rated guess, looked at, and a test on the row's answer | done [history](history/2026-12-03-step-9-line-1.md) |
-| 2 | Activity, People and past imports keep search, sort and filters only until a refresh; phone cards cannot be sorted | True: only Items passes `urlState`; the phone toolbar has no sort | Fix: `ListTable` takes the address and a phone sort, People first; past imports after ui-grammar step 12, Activity after its step 13 | done [Activity and past imports](history/2026-12-03-step-9-line-2-activity.md) |
+| 2 | Activity, People and past imports keep search, sort and filters only until a refresh; phone cards cannot be sorted | True: only Items passes `urlState`; the phone toolbar has no sort | Fix: `ListTable` takes the address and a phone sort, [People](history/2026-12-03-step-9-line-2.md) first; past imports after ui-grammar step 12, Activity after its step 13 | done [Activity and past imports](history/2026-12-03-step-9-line-2-activity.md) |
 | 3 | "Why flagged?" has no tick box for picking rows one at a time | True: it reads the rows the view narrows to | Accepted as is by Benjamin, no tick box | done [decision](decisions/2026-12-03-why-flagged-keeps-no-tick-box.md) |
 | 4 | On a phone the result's grey line is cut to one line | True: `PageHeaderLine` truncates | Fix: the line wraps on a narrow screen, looked at at 375 px | done [history](history/2026-12-03-step-9-line-4.md) |
 | 5 | A filter typed on Items, then a click to another page within ⅓ s, is written into that page's address | True by reading: the guard compares the filters, not the page | Fix: the guard compares the page too, with a test of leaving the page, looked at | done [history](history/2026-12-03-step-9-line-5.md) |
@@ -469,8 +469,20 @@ active stays open with its owner named.
 | 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Accepted as written by Benjamin: it fails closed | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Accepted as written by Benjamin: the code missed never runs | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 16 | No test fails without the browser-storage guard in the review's kept store and the sign-in writes | Partly fixed: one guarded module, `@beep/browser` Storage, with its tests; a refused read of the kept store is tested, a refused write is not | Fix: a kept-store test where the write is refused | done [history](history/2026-12-03-step-9-line-16.md) |
-| 17 | The kept form of a held row is a tagged union built by hand | Mostly moot: `OlderHold` is only read from older pages' saves, and no code builds it | Owned, by Benjamin's answer: alchemy-domain-uptake web-20 removes it | done [decision](decisions/2026-12-03-the-old-held-row-form-goes-with-web-20.md) |
+| 17 | The kept form of a held row is a tagged union built by hand | Mostly moot: `OlderHold` is only read from older pages' saves, and no code builds it | Removed in `1156c03d22` after web-20. The waiting row still loads without the old held row | done [decision](decisions/2026-12-03-the-old-held-row-form-goes-with-web-20.md) |
 | 18 | Nothing fails when the held-confirm line is removed | True by reading: tests check the atom and the sentence, not that the line is drawn | Fix after ui-grammar step 12: a screen test that renders the line | done [history](history/2026-12-03-step-9-line-18.md) |
+
+### December 21 review of the 18 findings
+
+At `96f2ceebec`, Benjamin had accepted rows 3, 14 and 15 as written. The other 15 have direct
+evidence of the fixes. In particular, the [twelve replacements](history/2026-12-20-step-9-restore-depth.md)
+and [six two-reviewer cases](history/2026-12-20-step-9-two-reviewers.md) cover rows 6–11 and 13.
+The second refusal in row 10 was injected. The two-reviewer checks controlled delivery in a local browser.
+
+For row 17, Benjamin chose removal after web-20. Commit `1156c03d22` removed the old held-row types
+and their reader. All eight [stored waiting tests](../../packages/catalog/web/test/Draft/StoredWaiting.test.ts)
+passed on December 21. Given an older save with waiting row 9 and held row 7, the reader restored only
+row 9. This settles the finding independently of the remaining Alchemy work.
 
 ## What waits on other goals
 
