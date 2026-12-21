@@ -352,3 +352,6 @@ Rules still caught all three, `stage-viewer`, `stage-staged` and `stage-f-by`.
 
 These counts cover the original keys. The [full catalog run](history/2026-12-21-catalog-mutants.md) caught all 338 cases.
 The full repository check runs a sample through `mutants:sample`.
+
+The [December 21 readback](history/2026-12-21-catalog-mutants.md#full-check-on-december-21)
+covers the standard, documentation and full checks alongside the seven replays above.
