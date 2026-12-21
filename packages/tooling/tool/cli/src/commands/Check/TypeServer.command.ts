@@ -35,29 +35,43 @@ import { typeSocket } from "./TypeSocket.task.ts"
 const unknownFile = TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
 const changed = TypeCheckAnswer.cases.ContentChanged.make({})
 
-const configFor = Effect.fnUntraced(function* (input: {
+interface ProjectFile {
   readonly api: API
   readonly path: Path.Path
   readonly root: string
   readonly file: string
-}): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
+}
+
+const referencePath = ({ path, target }: { readonly path: Path.Path; readonly target: string }): string =>
+  Str.endsWith(".json")(target) ? target : path.join(target, "tsconfig.json")
+
+const projectAt = Effect.fnUntraced(function* (
+  input: ProjectFile & { readonly config: string }
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
+  const { config } = input
+  if (!(yield* fs.exists(config))) return undefined
+  const parsed = yield* Effect.promise(() => input.api.parseConfigFile(config))
+  if (A.contains(parsed.fileNames, input.file)) return config
+  // A solution can delegate browser and worker files to separate projects.
+  for (const reference of parsed.projectReferences ?? []) {
+    const target = referencePath({ path: input.path, target: reference.path })
+    if (!Str.startsWith(`${input.root}/`)(target) || !(yield* fs.exists(target))) continue
+    const child = yield* Effect.promise(() => input.api.parseConfigFile(target))
+    if (A.contains(child.fileNames, input.file)) return target
+  }
+  return undefined
+})
+
+const configFor = Effect.fnUntraced(function* (
+  input: ProjectFile
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
   let dir = input.path.dirname(input.file)
   while (dir === input.root || Str.startsWith(`${input.root}/`)(dir)) {
     for (const name of ["tsconfig.test.json", "tsconfig.json"]) {
       const config = input.path.join(dir, name)
-      if (!(yield* fs.exists(config))) continue
-      const parsed = yield* Effect.promise(() => input.api.parseConfigFile(config))
-      if (A.contains(parsed.fileNames, input.file)) return config
-      // A solution config can delegate browser and worker files to separate projects.
-      for (const reference of parsed.projectReferences ?? []) {
-        const target = Str.endsWith(".json")(reference.path)
-          ? reference.path
-          : input.path.join(reference.path, "tsconfig.json")
-        if (!Str.startsWith(`${input.root}/`)(target) || !(yield* fs.exists(target))) continue
-        const child = yield* Effect.promise(() => input.api.parseConfigFile(target))
-        if (A.contains(child.fileNames, input.file)) return target
-      }
+      const project = yield* projectAt({ ...input, config })
+      if (P.isNotUndefined(project)) return project
     }
     const parent = input.path.dirname(dir)
     if (parent === dir) break
@@ -104,18 +118,13 @@ export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effe
   )
   const lock = yield* Semaphore.make(1)
   let previous: string | undefined
-  const check = Effect.fnUntraced(function* (
-    question: TypeCheckQuestion
-  ): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> {
-    const { root } = question
-    const file = path.resolve(root, question.file)
-    if (!/\.tsx?$/.test(file) || !Str.startsWith(`${root}/`)(file) || (yield* fs.realPath(file)) !== file)
-      return unknownFile
-    const bytes = yield* fs.readFile(file)
-    const hash = yield* digest.digestHex(Digest.sha256, bytes)
-    if (hash !== question.sha256) return changed
-    const config = yield* configFor({ api, path, root, file })
-    if (P.isUndefined(config)) return unknownFile
+  const inspectProject = Effect.fnUntraced(function* (input: {
+    readonly config: string
+    readonly file: string
+    readonly bytes: Uint8Array
+    readonly hash: string
+  }): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError, Scope.Scope> {
+    const { config, file, bytes, hash } = input
     // Other sessions can change any dependency between edits. Refresh the whole project before answering.
     const closeProjects = P.isNotUndefined(previous) && previous !== config ? [previous] : []
     const snapshot = yield* Effect.acquireRelease(
@@ -136,6 +145,20 @@ export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effe
     const current = yield* fs.readFile(file)
     const latest = yield* digest.digestHex(Digest.sha256, current)
     return latest === hash ? answerFor([...syntax, ...semantic]) : changed
+  })
+  const check = Effect.fnUntraced(function* (
+    question: TypeCheckQuestion
+  ): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> {
+    const { root } = question
+    const file = path.resolve(root, question.file)
+    if (!/\.tsx?$/.test(file) || !Str.startsWith(`${root}/`)(file) || (yield* fs.realPath(file)) !== file)
+      return unknownFile
+    const bytes = yield* fs.readFile(file)
+    const hash = yield* digest.digestHex(Digest.sha256, bytes)
+    if (hash !== question.sha256) return changed
+    const config = yield* configFor({ api, path, root, file })
+    if (P.isUndefined(config)) return unknownFile
+    return yield* inspectProject({ config, file, bytes, hash })
   })
   const ask = Effect.fn("TypeCheck.ask")(
     (question: TypeCheckQuestion) =>
