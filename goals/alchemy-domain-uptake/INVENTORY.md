@@ -3150,12 +3150,14 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### tests-26: The page's session test holds a model's command and a pushed read to what it holds an HTTP write to: never sent as somebody else, asked once, said in words _(not verified)_
 
-- **Checks added**: `test/web/session.test.ts` drives a real `DecideRow` from the page's member client against
+- **Checks added**: `test/web/Shell/session.test.ts` drives a real `DecideRow` from the page's member client against
   the memory host. It checks that the decision waits for the pressing member, asks the session once on refusal,
   and says it was unsent after an organization switch. A refused Catalog watch asks once and leaves after
   sign-out, or reopens once after the session confirms the same member. The Catalog watch in
   `test/stack/Stack.slow.test.ts` checks expiry over the local site's WebSocket route and Durable Objects.
-  The saved-queue case waits for the review screen to use the new queue.
+  The organization-switch case also presses through the live Review queue. It reads the original
+  member's saved entry and checks that recovery preserves the command and its ID. See the
+  [December 21 session test](history/2026-12-21-review-queue-session.md).
 - **Block**: Api clients, Middleware, RequestContext, View, Rejection
 - **Where**: `apps/inventory/test/web/session.test.ts:303`, `apps/inventory/test/web/session.test.ts:541`, `apps/inventory/test/web/session.test.ts:562`, `apps/inventory/test/web/session.test.ts:676`, `apps/inventory/test/web/session.test.ts:709`, `apps/inventory/src/web/lib/OfThisPage.rules.ts:1`, `node_modules/@alchemy.run/domain/src/Api.ts:441`, `node_modules/@alchemy.run/domain/src/Api.ts:978`
 - **Today**: The test drives the app's root atoms in Node against a stand-in `HttpClient` wrapped by `ofThisPage`: a write pressed while who is signed in is asked again waits and is never sent as another member, a 401 asks the session once, a write for an organization the person left is said as not sent, and a read refused during a switch is read again. Every case is an HTTP request with the page-member header.
