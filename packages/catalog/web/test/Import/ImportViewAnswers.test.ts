@@ -43,6 +43,63 @@ vi.hoisted(() => {
 })
 
 it.effect(
+  "a Result refresh waits for this import's take-back before it asks the server to recover a cut-off write",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const pressed = viewAt({
+      revision: 10,
+      status: "Imported",
+      press: O.some(PressPicture.make({ seen: 4, shown: "" }))
+    })
+    const after = viewAt({ revision: 11, status: "TakenBack" })
+    const answer = yield* Deferred.make<ImportView>()
+    const interrupted = yield* Deferred.make<ImportView>()
+    let reads = 0
+    const model = yield* itemsModelWith(itemsModelStart)
+    const registry = yield* registryOnTestClock({
+      ...registryStart,
+      endpoints: {
+        imports: {
+          get: () =>
+            Effect.sync(() => {
+              reads += 1
+              return reads === 1 ? pressed : after
+            }),
+          takeBack: () => Deferred.await(reads === 1 ? answer : interrupted)
+        }
+      },
+      model: O.some(model),
+      watchedOn: O.some(model)
+    })
+    const read = importViewOf(importId)
+    registry.mount(read)
+    registry.mount(takeBackImport)
+    yield* settle
+    expect(reads).toBe(1)
+    registry.set(takeBackImport, pressed)
+    yield* settle
+    // The live status can advance before the request writes D1. The timer and window focus both refresh this read.
+    registry.refresh(read)
+    yield* settle
+    expect(registry.get(takeBackImport).waiting).toBe(true)
+    expect(reads).toBe(1)
+    yield* Deferred.succeed(answer, after)
+    yield* settle
+    expect(reads).toBeGreaterThan(1)
+    expect(AsyncResult.value(registry.get(read))).toEqual(O.some(after))
+    // Even an interrupted request must release a waiting read so the server can recover it.
+    const before = reads
+    registry.set(takeBackImport, pressed)
+    yield* settle
+    registry.refresh(read)
+    yield* settle
+    expect(reads).toBe(before)
+    yield* Deferred.interrupt(interrupted)
+    yield* settle
+    expect(reads).toBeGreaterThan(before)
+  })
+)
+
+it.effect(
   "takes back the import as the Result step last read it and refreshes Items after the answer",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     // The press names the import's last change the Result step had received (`seen`, from the view's `press`).
