@@ -2220,7 +2220,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The test that builds each model's whole Layer in memory (existing tests item) with these `lazy` lists and passes, and one case that names a view keyed by a string schema and reads the `DefinitionError`'s reason `LazyViewNeedsOneSource`.
 - **For the person**: A deploy that adds a status view does not hold the release for up to 30 minutes. The first open of an old import reads its history then, and must show the same status as a filled view would.
 
-### host-12: Each model's Layer says it takes over no earlier object class: nothing was hosted before it _(not verified)_
+### host-12: Each model's Layer says it takes over no earlier object class: nothing was hosted before it
+
+- **[Verified December 21](history/2026-12-21-model-class-names.md)**. Five models declined legacy data. The in-memory staging plan gave no Durable Object binding a former name.
 
 - **Block**: Model, Host on Durable Objects
 - **Where**: `node_modules/@alchemy.run/domain/src/Model.ts:445`, `node_modules/@alchemy.run/domain/src/Cloudflare/index.ts:265`, `node_modules/@alchemy.run/domain/src/Cloudflare/index.ts:311`, `packages/infra/src/Inventory.stack.ts:184`
