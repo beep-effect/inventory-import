@@ -36,7 +36,7 @@ const toolkit = Toolkit.make(
 )
 
 /**
- * Serve SQL over the reader supplied by the local command.
+ * Serve SQL through the command's {@link WitnessSqlShape} reader and return a {@link Briefing} for each requested subject.
  *
  * @category programs
  */

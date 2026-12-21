@@ -38,7 +38,8 @@ const restart = () =>
   WitnessSqlRefused.make({ reason: "The Witness generation changed. Restart the MCP server to open it." })
 
 /**
- * Wait for a complete authorized snapshot before accepting any SQL.
+ * Wait for {@link materializeWitnessSnapshot} to build the authorized repository snapshot before accepting SQL.
+ * Check that the generation is still current before passing each query to {@link WitnessSql}.
  *
  * @category programs
  */
