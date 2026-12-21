@@ -29,7 +29,7 @@ import { $I } from "../../internal/identity.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
 /**
- * A layer of a context: contract, domain, host or web
+ * A layer of a context: contract, domain, host, local or web
  *
  * @category models
  */
@@ -66,7 +66,7 @@ export { UiSystemLayer }
  * @category models
  */
 // literal-case: typed on the command line (`create-package --layer`) and written to package.json beep.layer
-export const LayerName = LiteralKit(["contract", "domain", "host", "web", "review", "library"]).pipe(
+export const LayerName = LiteralKit(["contract", "domain", "host", "local", "web", "review", "library"]).pipe(
   $I.annotate("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
 export type LayerName = typeof LayerName.Type

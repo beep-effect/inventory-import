@@ -436,6 +436,24 @@
         "vitest": "catalog:",
       },
     },
+    "packages/catalog/local": {
+      "name": "@inventory/catalog-local",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/pglite": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@inventory/catalog-contract": "workspace:*",
+        "@inventory/catalog-domain": "workspace:*",
+        "drizzle-orm": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/catalog/web": {
       "name": "@inventory/catalog-web",
       "version": "0.0.0",
@@ -1006,6 +1024,24 @@
       },
       "devDependencies": {
         "@beep/memory-file-system": "workspace:*",
+        "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/pglite": {
+      "name": "@beep/pglite",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/browser": "workspace:*",
+        "@beep/identity": "workspace:*",
+        "@effect/sql-pglite": "catalog:",
+        "@electric-sql/pglite": "catalog:",
+        "drizzle-orm": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -2528,8 +2564,10 @@
     "@effect/platform-node": "4.2.1",
     "@effect/platform-node-shared": "4.2.1",
     "@effect/sql-d1": "4.2.1",
+    "@effect/sql-pglite": "4.2.1",
     "@effect/tsgo": "0.76.0",
     "@effect/vitest": "4.2.1",
+    "@electric-sql/pglite": "0.5.17",
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@noble/hashes": "2.5.1",
@@ -2811,6 +2849,8 @@
     "@beep/package-json": ["@beep/package-json@workspace:packages/foundation/modeling/package-json"],
 
     "@beep/pdf-tools": ["@beep/pdf-tools@workspace:packages/drivers/pdf-tools"],
+
+    "@beep/pglite": ["@beep/pglite@workspace:packages/drivers/pglite"],
 
     "@beep/phoenix": ["@beep/phoenix@workspace:packages/drivers/phoenix"],
 
@@ -3536,6 +3576,8 @@
 
     "@effect/sql-libsql": ["@effect/sql-libsql@4.2.0", "", { "dependencies": { "@libsql/client": "^0.18.0" }, "peerDependencies": { "effect": "^4.2.0" } }, "sha512-g8xiREF//X5+Kug6RPGyeOhLYdT+JKEDv6eKdFOt7IcZIOJEqNPdXSXlUZOluwVCOJCmDlGxnqSdm4kQ6VS4tA=="],
 
+    "@effect/sql-pglite": ["@effect/sql-pglite@4.2.1", "", { "dependencies": { "@electric-sql/pglite": "^0.5.17" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-fTu3vACVpUD+sprnbaH25GfuBrcc7Nyb1RiB+bKswGJOLOwstsVKO0eIuZ4nC72DprO39VS1A0T3aJPl0MDZuQ=="],
+
     "@effect/sql-sqlite-do": ["@effect/sql-sqlite-do@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-ZtD6B4ngY0szcvwuwKVAdvdegIyHJTUMz4YD/N3nVRL4pCPhBcgN8jArNcIZt/ke08RpSEdxUaXPWWP3xi5vOg=="],
 
     "@effect/tsgo": ["@effect/tsgo@0.76.0", "", { "optionalDependencies": { "@effect/tsgo-darwin-arm64": "0.76.0", "@effect/tsgo-darwin-x64": "0.76.0", "@effect/tsgo-linux-arm": "0.76.0", "@effect/tsgo-linux-arm64": "0.76.0", "@effect/tsgo-linux-x64": "0.76.0", "@effect/tsgo-win32-arm64": "0.76.0", "@effect/tsgo-win32-x64": "0.76.0" }, "bin": { "effect-tsgo": "dist/effect-tsgo.cjs" } }, "sha512-dzW2mlKg5vFAzOCrR4nFraBbXuzkz8Nhxj8PJsEcBcVNFdZKbUTILUNK6vl9XH7HnNxEDCJdrkw74ps1GoSuvQ=="],
@@ -3555,6 +3597,8 @@
     "@effect/tsgo-win32-x64": ["@effect/tsgo-win32-x64@0.76.0", "", { "os": "win32", "cpu": "x64" }, "sha512-bsBb9wFHpJx6DcbqrjVyh9CbDjyRluGvHrSkYT3U+gQvtogaymRtUsmhV+Nwd/V/eKAlL3hCs+eCW9EgMTlVgg=="],
 
     "@effect/vitest": ["@effect/vitest@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg=="],
+
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.5.17", "", {}, "sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g=="],
 
     "@embedded-postgres/darwin-arm64": ["@embedded-postgres/darwin-arm64@19.0.0-beta.20", "", { "os": "darwin", "cpu": "arm64", "hasInstallScript": true }, "sha512-nR2WBpdvlXYPSLTMD/SHB/5knINzyFo/Cz/277JuWnuG/bSN4isI+3jVnFl/bFuS7EXCU8zp/RnAI9k0XG0xJA=="],
 
@@ -3747,6 +3791,8 @@
     "@inventory/catalog-domain": ["@inventory/catalog-domain@workspace:packages/catalog/domain"],
 
     "@inventory/catalog-host": ["@inventory/catalog-host@workspace:packages/catalog/host"],
+
+    "@inventory/catalog-local": ["@inventory/catalog-local@workspace:packages/catalog/local"],
 
     "@inventory/catalog-web": ["@inventory/catalog-web@workspace:packages/catalog/web"],
 

@@ -132,12 +132,17 @@ accuracy in the rendered diff. A script can exist and still be the wrong command
 | Family | Command | Package | Folder |
 | --- | --- | --- | --- |
 | A context's layer | `create-package pricing --family context --layer contract\|domain\|host --description "Define pricing rules."` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
+| A context's optional browser store | `create-package catalog --family context --layer local --description "Keep private drafts in a browser worker."` | `@inventory/catalog-local` | `packages/catalog/local` |
 | A context's web layer | `create-package pricing --family context --layer web --module Prices --description "Edit prices in the browser."` | `@inventory/pricing-web` | `packages/pricing/web` |
 | A driver | `create-package stripe --family drivers --description "Charge cards through Stripe."` | `@beep/stripe` | `packages/drivers/stripe` |
 | A foundation library | `create-package money --family foundation --kind browser\|capability\|modeling\|primitive\|testing\|typing --description "Represent amounts with currency."` | `@beep/money` | `packages/foundation/<kind>/money` |
 | A tool | `create-package release-notes --family tooling --description "Prepare release notes."` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
 | A review package | `create-package charts --family ui-system --layer review --module Charts --description "Review data as charts."` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
 | A design-system library | `create-package gauges --family ui-system --layer library --description "Show measurements."` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
+
+The optional `local` layer and the `pglite` driver use the browser project with DOM types and no Node globals in
+source. Neither takes `--module`. Existing contexts need no local package. Only the two owners listed in
+[TB-4](tables.md#tb-4-drizzle-stays-out-of-contract-domain-kernel-and-web) receive browser database permissions.
 
 A name starts with a letter and is small letters and digits in words joined by single hyphens, at most 40 characters.
 The kernel, infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of

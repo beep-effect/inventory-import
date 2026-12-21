@@ -275,8 +275,8 @@ export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, 
  * @category getters
  */
 export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.match({
-  context: ({ layer }): PackageRuns => (layer === "web" ? "Screens" : "Node"),
-  drivers: (): PackageRuns => "Node",
+  context: ({ layer }): PackageRuns => (layer === "web" ? "Screens" : layer === "local" ? "Browser" : "Node"),
+  drivers: ({ name }): PackageRuns => (name === "pglite" ? "Browser" : "Node"),
   foundation: ({ kind }): PackageRuns => (kind === "browser" ? "Browser" : "Node"),
   tooling: (): PackageRuns => "Node",
   "ui-system": (): PackageRuns => "Screens"

@@ -42,7 +42,7 @@ import { RepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library
+ * What a package is to the registry: a layer of a context (contract, domain, host, local, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library
  *
  * **Details**
  *
@@ -56,6 +56,7 @@ export const Layer = LiteralKit([
   "contract",
   "domain",
   "host",
+  "local",
   "web",
   "kernel",
   "driver",
@@ -69,7 +70,7 @@ export const Layer = LiteralKit([
 ]).pipe(
   $I.annotate("Layer", {
     description:
-      "What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
+      "What a package is to the registry: a layer of a context (contract, domain, host, local, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
   }),
   withStatics((schema) => ({
     decodeUnknownOption: S.decodeUnknownOption(schema)
@@ -84,6 +85,7 @@ export const Layer = LiteralKit([
       contract: () => "a contract",
       domain: () => "a domain",
       host: () => "a host",
+      local: () => "a local package",
       web: () => "a web",
       kernel: () => "the kernel",
       driver: () => "a driver",
@@ -110,6 +112,7 @@ export declare namespace Layer {
     | "contract"
     | "domain"
     | "host"
+    | "local"
     | "web"
     | "kernel"
     | "driver"
@@ -132,7 +135,7 @@ export declare namespace Layer {
  * @category models
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, as Layer keeps it
-export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"]).pipe(
+export const Importer = LiteralKit(["contract", "domain", "host", "local", "web", "app"]).pipe(
   $I.annotate("Importer", { description: "A layer of a context, or the app that composes the contexts" })
 )
 
@@ -140,11 +143,11 @@ export type Importer = typeof Importer.Type
 
 export declare namespace Importer {
   /**
-   * `Importer` encodes as `"contract"`, `"domain"`, `"host"`, `"web"`, or `"app"`.
+   * `Importer` encodes as `"contract"`, `"domain"`, `"host"`, `"local"`, `"web"`, or `"app"`.
    *
    * @category models
    */
-  export type Encoded = "contract" | "domain" | "host" | "web" | "app"
+  export type Encoded = "contract" | "domain" | "host" | "local" | "web" | "app"
 }
 
 /**
@@ -342,7 +345,7 @@ export declare namespace Kind {
   }
 }
 
-const everyone: ReadonlyArray<Importer> = ["contract", "domain", "host", "web", "app"]
+const everyone: ReadonlyArray<Importer> = ["contract", "domain", "host", "local", "web", "app"]
 const serverSide: ReadonlyArray<Importer> = ["domain", "host", "app"]
 const screens: ReadonlyArray<Importer> = ["web", "app"]
 const words: ReadonlyArray<Layer> = ["contract", "domain"]
@@ -497,9 +500,9 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
-    heldBy: plainButTheReview,
+    heldBy: [...plainButTheReview, "local"],
     importedBy: everyone,
-    exportedBy: opensFromTheClient
+    exportedBy: ["local", ...opensFromTheClient]
   }),
   read: Kind.make({
     declares: "what an endpoint answers",
@@ -799,7 +802,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   // A web package's is an entry: the spreadsheet reader's worker (the UI layers' batch of kinds).
   main: Kind.make({
     declares: "a process's entry: it wires the Layers and runs. A host holds only src/bin.main.ts",
-    heldBy: ["web", "ontology", "tool", "app", "host", "driver"],
+    heldBy: ["local", "web", "ontology", "tool", "app", "host", "driver"],
     elsewhere: {
       web: "an entry: the spreadsheet reader's worker",
       driver: "the driver's own CLI, whose commands concern that driver alone",
@@ -849,9 +852,9 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
-    heldBy: ["web", "client", "review", "app", "library"],
+    heldBy: ["local", "web", "client", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
+    exportedBy: ["local", ...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some(UiHolds.Enum.Browser)
   }),
   check: Kind.make({

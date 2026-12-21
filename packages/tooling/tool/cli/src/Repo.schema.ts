@@ -181,7 +181,7 @@ export declare namespace FamilyName {
 }
 
 /**
- * A layer of a context: contract, domain, host or web
+ * A layer of a context: contract, domain, host, local or web
  *
  * **Details**
  *
@@ -190,17 +190,17 @@ export declare namespace FamilyName {
  * @category models
  */
 // literal-case: the beep.layer words people write in each package.json, the context folder names too
-export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
-  $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
+export const ContextLayer = LiteralKit(["contract", "domain", "host", "local", "web"]).pipe(
+  $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host, local or web" })
 )
 export type ContextLayer = typeof ContextLayer.Type
 export declare namespace ContextLayer {
   /**
-   * `ContextLayer` encodes as `"contract"`, `"domain"`, `"host"`, or `"web"`.
+   * `ContextLayer` encodes as `"contract"`, `"domain"`, `"host"`, `"local"`, or `"web"`.
    *
    * @category models
    */
-  export type Encoded = "contract" | "domain" | "host" | "web"
+  export type Encoded = "contract" | "domain" | "host" | "local" | "web"
 }
 
 /**
@@ -251,7 +251,9 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
       S.withConstructorDefault(Effect.succeedNone)
     ),
     layer: S.String.pipe(
-      S.annotateKey({ description: "contract, domain, host or web of a context; review or library of ui-system" }),
+      S.annotateKey({
+        description: "contract, domain, host, local or web of a context; review or library of ui-system"
+      }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
