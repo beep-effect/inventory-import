@@ -34,6 +34,7 @@ import { PartitionId } from "./CiPartition.schema.ts"
 import { LedgerLawsMode } from "./LawsByFile.schema.ts"
 import { LedgerLaw } from "./LedgerLaws.schema.ts"
 import { checkPressureCommand } from "./Pressure.command.ts"
+import { typeServerCommand } from "./TypeServer.command.ts"
 import { checkVerificationCommand } from "./Verification.command.ts"
 
 /**
@@ -507,6 +508,7 @@ export const checkCommand = Command.make("check").pipe(
     checkHistoryCommand,
     checkBaselineCommand,
     checkPressureCommand,
+    typeServerCommand,
     checkVerificationCommand
   ])
 )

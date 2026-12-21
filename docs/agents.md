@@ -93,6 +93,16 @@ whose dependencies are installed (`bun install`); in one without them it fails b
 
 No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
+### When a check refuses
+
+The [edit budget](standards/engineering.md#working) is 5 seconds and 1 GiB at the 95th percentile
+for one hook version. The six by-file laws share the idioms pass. For TypeScript the hook can also
+ask a shared checker about the saved bytes. The checker is off by default. A missing or stale answer
+leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
+
+The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
+the session that owns the pull request. Read those lines before requesting a log.
+
 ### Check which edit hook a session used
 
 Run `bun run beep hook sessions` in the clone. Each row shows the last observed file check,
