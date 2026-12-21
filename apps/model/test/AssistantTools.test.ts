@@ -10,8 +10,11 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Tool from "effect/ai/Tool"
 import type * as Toolkit from "effect/ai/Toolkit"
@@ -21,11 +24,13 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as Domain from "@alchemy.run/domain"
 
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { viewReader } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import type { ViewReading } from "@inventory/catalog-domain/Assistant/values/ViewReading.value"
 import { facetsOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
@@ -79,7 +84,7 @@ layer(
 )("the table assistant", (it) => {
   it.effect(
     "requires a member before the private binding asks the model and carries its structured answer back",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable | ViewReading, HostedModels | Scope.Scope> {
       const hosted = yield* HostedModels
       const provider = yield* Layer.build(
         Answerer.scripted({
@@ -122,9 +127,9 @@ layer(
   )
   it.effect(
     "exposes exactly two read-only queries and judges each call as its own member capped at viewer",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AiError.AiError, HostedModels> {
       const { assistant } = yield* HostedModels
-      expect(R.keys(assistant.tools).sort()).toEqual([
+      expect(A.sort(R.keys(assistant.tools), Order.String)).toEqual([
         "CatalogMemberApi_ItemFacets_ask",
         "CatalogMemberApi_ItemsPage_ask"
       ])

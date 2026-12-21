@@ -390,7 +390,19 @@ const neverFinishes = OpenRouterTest.scripted(
 layer(testAppWith(neverFinishes.layer))("the assistant's tool limit", (it) => {
   it.effect(
     "falls back to the rules when the provider keeps asking for another read",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | RequestRejected
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"assistant">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
       const read = yield* client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
       assertSuccess(Result.map(read, who), "Rules")

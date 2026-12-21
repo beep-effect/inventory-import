@@ -17,3 +17,5 @@ For ops-06, ops-07 and web-42, check the read tools, MCP route and one request i
 and [one call per request](../../../explorations/alchemy-domain/decisions/2026-12-17-an-assistant-request-takes-one-call-however-many-tool-steps.md)
 decisions. For usage-11, follow the [decision to keep the model check removed](../../../explorations/alchemy-domain/decisions/2026-12-17-the-model-check-stays-removed.md).
 Move 10 depends on this row.
+
+The [table assistant reads](2026-12-20-assistant-reads.md) cover ops-06 and the read-only case of web-42.
