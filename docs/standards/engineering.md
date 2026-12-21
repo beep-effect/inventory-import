@@ -11,6 +11,12 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 ## Working
 
+Measure the edit hook by version. Its 95th percentile must stay below 5 seconds elapsed and 1 GiB
+peak resident memory. The hook applies safe fixes and checks defaults, shapes and idioms, including
+the proved by-file laws. The optional type checker has a separate limit. Only a temporary 2 GiB
+experiment has run. CI keeps its checks and the orchestrator sends red job lines to the
+[owning session](../agents.md#when-a-check-refuses) on its minute timer.
+
 - **It runs from the README with one command and no key.** After workstation setup, `bun install && bun run dev`
   reaches the first screen with a local test account. Check: on a fresh clone with no `.dev.vars`, follow the one-time
   [workstation setup](../local-development.md) and run the command.

@@ -56,6 +56,8 @@ import { isolatedGit } from "../../internal/isolatedGit.ts"
 import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
 import type { ProcMemory } from "../Check/ProcessTable.schema.ts"
 import { procMemoryOf } from "../Check/ProcessTable.schema.ts"
+import { TypeCheckAnswer } from "../Check/TypeCheck.schema.ts"
+import { askTypes } from "../Check/TypeSocket.task.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
 import { FixEnd } from "../Fix/Fix.schema.ts"
 import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
@@ -73,6 +75,7 @@ import {
   idiomHints,
   lawHooksAnswerOn,
   relayHarness,
+  saidAsOne,
   sayAnswer,
   sayOnStandardOutput,
   selectEdit
@@ -376,6 +379,7 @@ const askedAnswer = Effect.fn("EditOnce.askedAnswer")(function* (input: {
 const knownLaws: ReadonlyArray<string> = [
   "document-edit",
   "python-edit",
+  "types",
   ...editStageLaws,
   ...A.map(safeFixSpecs, (spec) => lawName(spec.check))
 ]
@@ -443,6 +447,7 @@ const withNotice = (at: {
 
 /** One call of the hook: what it says, what it did to the file, the file's ending, and how it ended. */
 interface EditCall {
+  readonly typeServer: O.Option<string>
   readonly skipReason: EditRecord["skipReason"]
   readonly child: O.Option<EditRecord>
   readonly answer: O.Option<LawHookAnswer>
@@ -453,6 +458,7 @@ interface EditCall {
 
 /** A call that judged nothing and did nothing to a file. */
 const emptyCall: EditCall = {
+  typeServer: O.none(),
   skipReason: O.none(),
   child: O.none(),
   answer: O.none(),
@@ -528,15 +534,34 @@ const checkSource = Effect.fn("EditOnce.checkSource")(function* (
   const done = yield* local ? write : write.pipe(within(Repo.layer({ cwd: edited.root })))
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped("ChangedUnder"), done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
-  const said = yield* lawHooksAnswerOn({
-    ...judged,
-    main: input.main,
-    here: edited.root,
-    relay: input.recipient.relay
-  }).pipe(Effect.timeoutOption(left))
-  const answer = withNotice({ answer: O.flatten(said), done })
+  const [said, reply] = yield* Effect.all(
+    [
+      lawHooksAnswerOn({
+        ...judged,
+        main: input.main,
+        here: edited.root,
+        relay: input.recipient.relay
+      }).pipe(Effect.timeoutOption(left)),
+      askTypes(edited).pipe(Effect.timeoutOption(Duration.min(left, Duration.millis(3500))), Effect.map(O.flatten))
+    ],
+    { concurrency: 2 }
+  )
+  const verdict = O.filter(
+    reply,
+    ({ answer }) => TypeCheckAnswer.guards.Clean(answer) || TypeCheckAnswer.guards.Errors(answer)
+  )
+  const types = O.flatMap(verdict, ({ answer }) => {
+    if (!TypeCheckAnswer.guards.Errors(answer)) return O.none()
+    const words = A.map(answer.diagnostics, (d) => `${edited.file}:${d.line}:${d.column} TS${d.code}  ${d.message}`)
+    return O.some({
+      refusal: O.some(A.join(words, "\n")),
+      hint: "",
+      refused: [LawRefused.make({ law: "types", lines: words.length, useful: true })]
+    })
+  })
+  const answer = withNotice({ answer: O.isNone(said) ? O.none() : saidAsOne(A.getSomes([said.value, types])), done })
   const base = O.isNone(said) ? skipped("TimedOut") : { ...emptyCall, outcome: judgedAs(answer) }
-  return { ...base, answer, done: O.some(done), ending }
+  return { ...base, typeServer: O.map(verdict, ({ server }) => server), answer, done: O.some(done), ending }
 })
 
 /** Select a file once, then run only the checks for its kind. */
@@ -678,6 +703,7 @@ const recordOf = (at: Measurement): EditRecord => {
             )
           }),
     fileBytes: O.map(at.call.done, (done) => done.fileBytes),
+    typeServer: at.call.typeServer,
     startRss: at.startRss,
     peak: at.peak
   })
@@ -800,6 +826,8 @@ const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.
   const sources = yield* Effect.forEach(
     [
       "EditOnce.task.ts",
+      "../Check/TypeSocket.task.ts",
+      "../Check/TypeServer.command.ts",
       "EditHook.task.ts",
       "DocumentationEdit.task.ts",
       "EditStage.data.ts",

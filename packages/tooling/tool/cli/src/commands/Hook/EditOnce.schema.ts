@@ -426,6 +426,11 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    typeServer: S.String.check(S.isUUID()).pipe(
+      S.annotateKey({ description: "The shared checker that answered this edit, absent without a verdict" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     startRss: PeakBytes.pipe(
       S.annotateKey({ description: "Resident bytes on entry to the hook, shared by files in a batch" }),
       S.OptionFromOptionalKey,
@@ -485,6 +490,7 @@ export declare namespace EditRecord {
     readonly ms: EditTimes.Encoded
     readonly harness?: PressureHarness.Encoded
     readonly fileBytes?: number
+    readonly typeServer?: string
     readonly startRss?: number
     readonly peak?: number
   }

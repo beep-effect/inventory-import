@@ -436,8 +436,10 @@ const lawHookOrder = A.make<[LawHook, LawHook, LawHook]>("defaults", "shapes", "
 /**
  * The answers said as one: every refusal, as `refuse` prints each alone, in order, and the idioms hint, which only
  * `hook idioms` gives and only when it did not refuse itself; none when nothing is said.
+ *
+ * @category combinators
  */
-const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHookAnswer> => {
+export const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHookAnswer> => {
   const refusals = A.filterMap(
     answers,
     Filter.fromPredicateOption(({ refusal }: LawHookAnswer) => O.map(refusal, Str.replace(/\n+$/, "")))
