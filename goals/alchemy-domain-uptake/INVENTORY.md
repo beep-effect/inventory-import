@@ -2708,7 +2708,22 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: A test of the command on a stand-in `Docker` Layer that asserts `status` answers "up" only when the container `inventory-telemetry` is running and both addresses answer, and "not up" with Docker's own words when the service fails; and the repository test of clients (the next item) which fails while nothing imports the Docker client.
 - **For the person**: The operator gets the same three commands with a status that says what is wrong in words. Must not lose: `bun run dev` never starts the stack, the app runs the same without Docker, and "`docker` was not found" stays a sentence, not a stack trace.
 
-### ops-09: The day's requests and rows written, read from Cloudflare's analytics by a driver over `effect/graphql`, for an admin's panel and the command line _(not verified)_
+### ops-09: The operator reads daily Worker and D1 totals through the analytics CLI
+
+[Benjamin restricted account totals to the operator](../../explorations/alchemy-domain/decisions/2026-12-17-worker-analytics-are-the-operators-alone.md).
+That decision replaces the proposed panel, organization API and story below. On December 21
+at `fd11af8f56`, the only application caller was the [analytics command](../../apps/inventory/cli/src/commands/Analytics/Analytics.command.ts).
+`bun run beep app analytics day --help` listed the UTC day, Worker and database flags.
+
+The [driver tests](../../packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts)
+replay synthetic responses through Effect's GraphQL client. They refused fractional requests
+and writes, and returned `AnalyticsUnavailable` when either query lost its connection.
+Accepting fractional D1 writes at the query boundary and including private detail in the
+error message each broke its respective test. After restoring the driver, all ten tests,
+type checking and lint passed. These tests make no live account read.
+
+Original proposal before the operator-only decision:
+
 
 - **Block**: GraphQL (the brief's row; not a block of @alchemy.run/domain), ExternalSystem, Query, Api, CLI
 - **Where**: `apps/inventory/src/server/Observability.layer.ts:26-33`, `packages/infra/src/Inventory.stack.ts:160-167`, `packages/infra/src/Inventory.stack.ts:102-129`, `node_modules/effect/src/graphql/GraphQLClient.ts:1-14`, `node_modules/effect/package.json:53`, `node_modules/@alchemy.run/domain/src/ExternalSystem.ts:347`, `node_modules/@alchemy.run/domain/src/Query.ts:106-107`
