@@ -31,7 +31,7 @@ thirty days end on **2027-01-18**, when step 2 reads `GetReviewMeasures`.
   It runs `op run --env-file packages/infra/env/knowledge-month.env.local -- bun run dev`. The git-ignored env file
   holds `KNOWLEDGE_GITHUB_ORGANIZATION=org_prairie` and the `op://` reference of the read-only `KNOWLEDGE_GITHUB_TOKEN`
   that goal 2's staging run used. `journalctl --user -u knowledge-month` is its log. The stack holds about 1.6 GiB.
-- **Account:** Benjamin will sign rulings on the seeded admin of `org_prairie`, Dana Whitfield, with Benjamin's own passkey
+- **Account:** Benjamin signs rulings on the seeded admin of `org_prairie`, Dana Whitfield, with Benjamin's own passkey
   ([decision](../../../explorations/federated-knowledge/decisions/2026-12-19-the-month-signs-on-the-local-admin-account.md)).
 - **Agents' grant:** one OAuth client, "Knowledge month agents" (client id `awcgxAqUEwXxVwpaPlKAadPJhGNDQXfM`, public,
   PKCE, `knowledge:propose knowledge:read`, the device grant), created by Dana. The agent requests a device code for
@@ -80,18 +80,21 @@ All on the local site, with both fixes in the month's checkout:
 - After the service restarted, the proposal was still there. A token issued before the restart was refused
   `UnreadableGrant` (one JWKS key, not rotated; not explained); a fresh device grant worked.
 
-## Not done yet
+## First signed ruling
 
-- Only Benjamin registers his passkey and signs rulings. Keep the admin browser session under his control.
-  Agents use scoped grants. An admin session can enroll a different authenticator, so an account match alone
-  cannot identify the signer. Verify the credential used for the first ruling against Benjamin’s enrollment
-  before counting it or closing step 1.
-- Benjamin's passkey and his ruling on `ka3-blocked-1`. Two requests to register it reached nothing on the site
-  (no request from his browser in its log), so step 1 stays open until the passkey row and the ruling are read back.
+On December 21 at 06:43 CST the local D1 store still had no passkeys. Benjamin then registered his
+1Password passkey in his own browser and accepted `ka3-blocked-1`. The browser reported revision 1.
 
-On December 21 at 06:43 CST, a read-only count in the running local site's D1 database found zero rows
-in `passkey`. Enrollment remains pending. Keep the merge on hold until both the enrollment and the
-first ruling have been read back and their credential IDs match.
+Read-only checks of the local store on December 21 confirmed both steps.
+
+- D1 recorded the passkey for Dana Whitfield at 15:16:24 UTC. The proposal row for `org_prairie` read
+  `Accepted` at 15:17:17 UTC.
+- In the work item's Durable Object, the `ProposalAccepted` event named admin `mem_dana`. Its
+  `ruler.signed.keyId` and the published version's `signedWith` each matched the enrolled
+  `passkey.credentialID` exactly. Revision 1 records step 3 as `Blocked` until step 2.
+
+Only Benjamin registers his passkey and signs rulings. He keeps the admin session under his control.
+Agents use scoped grants. The month still ends on January 18.
 
 ## Not checked
 
