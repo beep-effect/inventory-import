@@ -37,7 +37,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "immer": "11.2.14",
+    "immer": "11.2.15",
     "vitest": "catalog:"
   },
   "beep": {

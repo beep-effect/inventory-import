@@ -30,6 +30,11 @@
       "isIgnored": true
     },
     {
+      "label": "oxlint's plugin types: a rule built with @oxlint/plugins is run in tests by the RuleTester of `oxlint/plugins-dev`, so the two are one version (a newer @oxlint/plugins's rule type fails RuleTester.run's under exactOptionalPropertyTypes). It moves only with oxlint, at oxlint's version",
+      "dependencies": ["@oxlint/plugins"],
+      "isIgnored": true
+    },
+    {
       "label": "Alchemy's test harness, the one package of the library taken from npm: the library's registry never builds it (its pkg.yml leaves packages/alchemy-test out), so it cannot be kept as files with the rest (goals/alchemy-uptake, step 4). Held at the npm release whose version the kept set carries. To move: after a re-pin, `bun info @alchemy.run/test versions`; write in apps/inventory/package.json the one whose version matches the kept `alchemy` (vendor/alchemy/sources.json), `bun install`, then `bun run check:full`, which runs the stack test",
       "dependencies": ["@alchemy.run/test"],
       "isIgnored": true
