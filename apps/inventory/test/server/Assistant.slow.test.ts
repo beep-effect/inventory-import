@@ -393,8 +393,7 @@ layer(testAppWith(neverFinishes.layer))("the assistant's tool limit", (it) => {
     Effect.fnUntraced(function* () {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
       const read = yield* client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
-      assertTrue(Result.isSuccess(read))
-      expect(who(read.success)).toBe("Rules")
+      assertSuccess(Result.map(read, who), "Rules")
       expect(neverFinishes.calls()).toBe(3)
     })
   )
