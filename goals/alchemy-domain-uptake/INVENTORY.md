@@ -3397,7 +3397,7 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 ### Package at 6f7c0aa on December 21
 
 The original surveys below describe individual folders at the time of each sweep. This comparison covers
-the whole repository at `301baff581`. The root manifest selects the vendored `6f7c0aa` archive and applies
+the whole repository at `7da71a1a8e`. The root manifest selects the vendored `6f7c0aa` archive and applies
 `packages/patches/alchemy-domain.patch`. The installed package identifies itself as `2.0.0-beta.88`.
 
 The 65 module names come from the package's six explicit host directories and the top-level TypeScript
@@ -3428,7 +3428,7 @@ Type references and tests count as import evidence only. Runtime behavior still 
 | Prove | `packages/catalog/domain/test/Row.prove.test.ts:21` | module |
 | Query | `packages/access/domain/src/People/People.query.ts:43` | value |
 | Read | `packages/client/test/Predicted.atoms.test.ts:36` | module |
-| ReceiptKey | `apps/model/src/Models.host.ts:110` | type |
+| ReceiptKey | `apps/model/src/Models.host.ts:147` | type |
 | Rejection | `packages/catalog/domain/src/Item/Item.rejection.ts:32` | value |
 | Relation | `packages/access/domain/src/Access.model.ts:73` | value |
 | RequestContext | `packages/usage/domain/src/Actor/Actor.context.ts:59` | value |
