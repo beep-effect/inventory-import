@@ -3394,6 +3394,97 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ## Blocks with no use here
 
+### Package at 6f7c0aa on December 21
+
+The original surveys below describe individual folders at the time of each sweep. This comparison covers
+the whole repository at `301baff581`. The root manifest selects the vendored `6f7c0aa` archive and applies
+`packages/patches/alchemy-domain.patch`. The installed package identifies itself as `2.0.0-beta.88`.
+
+The 65 module names come from the package's six explicit host directories and the top-level TypeScript
+sources exposed by its wildcard. The root exports are checked separately below. Global declarations and private entry points are excluded.
+For each match below, the TypeScript syntax tree contains a subpath import or a use of a name imported
+from the barrel. The search covered static imports in tracked TypeScript and JavaScript under `apps` and `packages`.
+Type references and tests count as import evidence only. Runtime behavior still needs the checks in each move.
+
+| Module | Example at this revision | Reference |
+| --- | --- | --- |
+| Aggregate | `packages/catalog/domain/src/Row/Row.aggregate.ts:44` | value |
+| Ai | `apps/model/src/CatalogMcp.layer.ts:13` | module |
+| Annotations | `packages/catalog/domain/test/Annotations.test.ts:33` | type |
+| Api | `packages/usage/domain/src/Usage.api.ts:24` | value |
+| Cloudflare | `apps/model/src/ModelRuntime.host.ts:18` | module |
+| Command | `packages/catalog/domain/src/Item/commands/EditItem.command.ts:90` | value |
+| Decision | `packages/access/domain/src/People/Founding.decision.ts:40` | value |
+| DefinitionError | `apps/model/test/Models.test.ts:35` | module |
+| DurableObjects | `apps/model/src/Retention.data.ts:12` | type |
+| Event | `packages/catalog/domain/src/Import/ImportHistory.stream.ts:62` | value |
+| Explore | `packages/catalog/domain/test/Catalog.explore.test.ts:29` | module |
+| ExternalSystem | `packages/catalog/domain/src/Import/TeamChannel.external.ts:52` | value |
+| InMemory | `apps/inventory/src/server/Models.service.ts:37` | module |
+| Model | `packages/usage/domain/src/Usage.model.ts:29` | value |
+| Platform | `apps/model/test/Models.test.ts:306` | value |
+| Policy | `packages/catalog/domain/src/Item/WriteOnConfirm.policy.ts:31` | value |
+| Projection | `packages/catalog/domain/src/Item/ItemRows.projection.ts:59` | value |
+| Prove | `packages/catalog/domain/test/Row.prove.test.ts:21` | module |
+| Query | `packages/access/domain/src/People/People.query.ts:43` | value |
+| Read | `packages/client/test/Predicted.atoms.test.ts:36` | module |
+| ReceiptKey | `apps/model/src/Models.host.ts:110` | type |
+| Rejection | `packages/catalog/domain/src/Item/Item.rejection.ts:32` | value |
+| Relation | `packages/access/domain/src/Access.model.ts:73` | value |
+| RequestContext | `packages/usage/domain/src/Actor/Actor.context.ts:59` | value |
+| Saga | `packages/catalog/domain/src/Item/CreateItems.saga.ts:73` | value |
+| Story | `packages/access/domain/test/people.ts:15` | module |
+| Stream | `packages/catalog/domain/src/Draft/ImportActs.stream.ts:41` | value |
+| Telemetry | `apps/model/test/Spans.slow.test.ts:82` | value |
+| Verify | `packages/usage/domain/test/Usage.verify.test.ts:30` | module |
+| View | `apps/inventory/src/server/Models.service.ts:39` | module |
+
+The other 35 modules have no separate application import. The reasons below also cover the nested
+provider files reachable through the wildcard. A library dependency explains who owns the work.
+It does not prove that a migration, backfill or workflow ran.
+
+| Modules | Reason |
+| --- | --- |
+| Foldkit, EffectUI | The [scope](SPEC.md#non-goals) keeps the screens on React and atoms. |
+| EffectCluster, Rivet, Workerd | [Usage stays on Durable Objects](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md). The Worker uses Cloudflare's layer. No separate workerd pool or Rivet control plane runs here ([decision 57](../../explorations/alchemy-domain/BRIEF.md)). |
+| Cli, Http | The [operator command](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-command-posts-to-the-existing-founding-route.md) and [document](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-document-describes-the-site-founding-route.md) use the site route. A generated model client would bypass founding preparation. |
+| Mention | The MCP layer registers catalog reads through Ai. There is no `AI.Process` consuming mentions. |
+| Rewrite, Compaction | Decisions 38 and 39 retain recorded events. Take-back records a new fact. The roll-up proposed in catalog-48 would remove history. |
+| Vault, VaultError, VaultLive, KeyStore, HostKeyStore, MemoryKeyStore, SqlKeyStore, KeyWrap, NoKeyWrap, RootKeyWrap | [Group rows stay unsealed](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md). No subject vault needs a key store, including Cloudflare's D1KeyStore, or a wrapper such as SecretKeyWrap. |
+| AWS, GCP | Neither provider hosts the models. Their key stores, KMS wrappers and receipt key implementations have no deployment here. The Worker supplies SecretReceiptKey in `apps/model/src/ModelServices.layer.ts`. |
+| Backfill, FanOut, CatchUp, TwoPhase | Cloudflare's host manages migrations and backfills, including its DomainClass, Migration, Router, Providers and Version modules. The Worker sets the backfill timeout in `ModelRuntime.host.ts`. The library coordinates fan-out, cursors and cross-instance commits. |
+| InMemoryWorkflows, Watch | InMemory supplies its workflow engine. The Api and Model own subscriptions. The site consumes the watch protocol. |
+| ReadRpcs, Middleware, Filter, Key, Thunk | Ai derives read RPCs from the member API. The catalog session uses Effect RPC middleware. Queries carry their own filter input. Views and commands infer key and declaration types. |
+| Implemented, Kernel | The library tracks implementation sites for Story, Explore and Verify. Model builds its own kernel. Tests use the public proof API. They have no interpreter implementation to compare with `Prove/Surface`. |
+
+#### Root exports and nested modules
+
+The root barrel exposes 63 distinct names. Of these, 37 share a name with a module above.
+These are the remaining 26, grouped by the feature they belong to.
+
+| Names | Evidence or reason |
+| --- | --- |
+| protocolHttp, protocolWebSocket, protocolInProcess | The browser selects HTTP and WebSocket in `apps/inventory/src/web/Runtime/Models.runtime.ts`. The model atom test in `packages/client/test/Model.atoms.test.ts` uses the in-process protocol. |
+| CommandIdReused, ConsistencyTimeout, WaitTimeout | The item editor handles reused command IDs. The catalog step retry checks consistency timeouts. The usage CloseDays test names the wait timeout type. |
+| SecretReceiptKey, setExpiry | The model Worker reads its receipt key from settings in `ModelServices.layer.ts` and sets the session expiry in `Session.layer.ts`. |
+| ReceiptKeyError, DefaultConsistency | Receipt key construction belongs to the supplied layer. No separate application handler interprets key errors. The application leaves the library's consistency default in place. |
+| AlreadyExecuted, AlreadyCancelled, NotScheduled, UnexpectedVersion, ImportOutOfOrder | These are Aggregate failures. The app uses its own domain rejections for decisions and has no recovery branch keyed to these library error classes. It does not import old event logs. |
+| OrderBy | The Items query owns sorting in its input. See the original OrderBy finding below. |
+| CompactionLossy, CompactionReceipt, InvariantBroken, RewriteReceipt | No compaction or rewrite runs, so no code consumes their receipts or handles their failures. |
+| Sealed, DestroyedKey, ShredOptions, SubjectShredded, VaultTest, sealedInTest | No sealed field needs a shred operation or test vault. |
+
+The wildcard also exposes 17 nested modules beyond the six directory entry points.
+AWS and GCP each provide KmsKeyWrap, KmsMacReceiptKey and KmsReceiptKey, plus DynamoKeyStore on AWS
+and FirestoreKeyStore on GCP. The Cloudflare modules are Backfill, D1KeyStore, DomainClass, Migration,
+Providers, Router, SecretKeyWrap and Version. The remaining module is Prove/Surface. Their owners and
+the reasons for leaving them to the library are in the table above.
+
+The archive and installed package have the same exports map. Of the 83 public TypeScript sources
+(including the root barrel), only `Api.ts` and `Query.ts` differed. Applying the repository patch to
+those two archived sources reproduced their installed contents byte for byte.
+
+### Original folder surveys
+
 Each block a sweep found no place for, with its reason and the sweep that said so.
 
 | Block | Why | Sweep |
