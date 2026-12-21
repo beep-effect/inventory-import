@@ -31,3 +31,16 @@ At `235680fd21` the inventory contained 56,879 items in 7,243 modules
 across 120 owners. The 133 exclusions, four Bombadil diagnostics and
 [Access batches needing another review](2026-12-19-access-web-integration.md#inventory-at-the-merge)
 were unchanged.
+
+## Verification at `ceca3e5d80`
+
+Both readers accepted the command header. The run took 4 minutes 56 seconds
+with two fresh readings and ten reused. All nine items in six modules had
+paired verdicts. No findings, escalations or missing directions remained.
+An independent check matched all nine UTF-16 block hashes, both votes for
+each item and 15 source and target file hashes against the checkout.
+
+The report has SHA-256
+`ddff9f1fe03c72182ca4625b4c8f5772898481685f80812f3fb4802924d8a835`.
+The local archive has SHA-256
+`2a40278f7790cca1fb0952dbf9e42c4ac832607b8718cf8140c987f10abf8df5`.
