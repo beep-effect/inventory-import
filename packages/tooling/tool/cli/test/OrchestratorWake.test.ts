@@ -625,19 +625,19 @@ describe("successor provider and effort", () => {
           ".",
           "-"
         ])
-        const pinnedModel = yield* launch({ provider: O.none(), model: O.some("claude-opus-5-5") })
+        const pinnedModel = yield* launch({ provider: O.none(), model: O.some("claude-opus-5-6") })
         expect(pinnedModel).toStrictEqual([
           ...prefix,
           "claude_gmail",
           "--model",
-          "claude-opus-5-5",
+          "claude-opus-5-6",
           "--option",
           "effort=high",
           ".",
           "-"
         ])
         const conflict = yield* Effect.flip(
-          launch({ provider: O.some("codex_gmail"), model: O.some("claude-opus-5-5") })
+          launch({ provider: O.some("codex_gmail"), model: O.some("claude-opus-5-6") })
         )
         expect(conflict.message).toBe("No compatible launch route.")
       })
