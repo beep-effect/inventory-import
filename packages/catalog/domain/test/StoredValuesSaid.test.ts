@@ -19,6 +19,7 @@ import { expect, it } from "vitest"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -37,6 +38,7 @@ const headings = ["SKU", "Name", "Category", "Unit", "Cost", "Vendors"]
 const reviewOf = (input: {
   readonly headings: ReadonlyArray<string>
   readonly lines: ReadonlyArray<R.ReadonlyRecord<string, string>>
+  readonly decisions: R.ReadonlyRecord<string, RowDecision>
   readonly storedItems: ReadonlyArray<StoredItem>
 }) =>
   review({
@@ -46,14 +48,14 @@ const reviewOf = (input: {
     choices: [],
     createdIds: [],
     suggestions: [],
-    decisions: {},
+    decisions: input.decisions,
     storedItems: A.map(input.storedItems, fieldsOf)
   })
 
 /** An item as Items holds it: the item a file line reads as, stored before this import. */
 const storedAs = (line: R.ReadonlyRecord<string, string>): StoredItem =>
   StoredItem.make(
-    A.getUnsafe(reviewOf({ headings, lines: [line], storedItems: [] }).rows, 0).item.pipe(
+    A.getUnsafe(reviewOf({ decisions: {}, headings, lines: [line], storedItems: [] }).rows, 0).item.pipe(
       O.getOrThrow,
       Struct.assign({
         id: ItemId.make("00000000-0000-4000-8000-000000000001"),
@@ -67,9 +69,24 @@ const storedAs = (line: R.ReadonlyRecord<string, string>): StoredItem =>
 const questionOf = (current: ReturnType<typeof reviewOf>) =>
   O.getOrThrow(A.findFirst(A.getUnsafe(current.rows, 0).problems, (problem) => problem.kind === "Changed")).reason
 
+it("holds both rows when two replacements target the same stored SKU", () => {
+  const file = { SKU: "AAA-0001", Name: "Crate", Category: "packaging", Unit: "EA", Cost: "3" }
+  const storedItems = [storedAs(file)]
+  const first = { ...file, Name: "Oak crate" }
+  const second = { ...file, Name: "Pine crate" }
+  const replace = RowDecision.fromFlags({ stored: "Replace" })
+  const decisions = { "row-2": replace, "row-3": replace }
+  const alone = reviewOf({ headings, lines: [first], storedItems, decisions })
+  expect(alone.counts).toMatchObject({ ready: 1, updates: 1 })
+  const together = reviewOf({ headings, lines: [first, second], storedItems, decisions })
+  expect(together.counts).toMatchObject({ ready: 0, decision: 2 })
+  expect(A.map(together.rows, (row) => A.map(row.problems, (problem) => problem.kind))).toEqual([["Clash"], ["Clash"]])
+})
+
 it("names one field that differs as Items holds it and as the file has it", () => {
   const file = { SKU: "SHH-9574", Name: "Oak Foam Insert XL", Category: "packaging", Unit: "EA", Cost: "12.33" }
   const current = reviewOf({
+    decisions: {},
     headings,
     lines: [file],
     storedItems: [storedAs({ ...file, Name: "Oak Foam Insert, edited" })]
@@ -91,6 +108,7 @@ it("names one field that differs as Items holds it and as the file has it", () =
 it("names every field that differs, however many, each with both values", () => {
   const file = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "EA", Cost: "2" }
   const current = reviewOf({
+    decisions: {},
     headings,
     lines: [file],
     storedItems: [storedAs({ SKU: "BBB-0001", Name: "Pine Crate", Category: "components", Unit: "BX", Cost: "3" })]
@@ -111,6 +129,7 @@ it("names every field that differs, however many, each with both values", () => 
 it("keeps each quantity's unit and each tracking flag when comparing a file to the stored item", () => {
   const line = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "BX", Cost: "2" }
   const current = reviewOf({
+    decisions: {},
     headings: [...headings, "Quantity on hand", "Lot tracked"],
     lines: [{ ...line, Unit: "EA", "Quantity on hand": "12", "Lot tracked": "true" }],
     storedItems: [storedAs(line)]
@@ -146,7 +165,7 @@ it("compares both vendor costs exactly even if they would become the same float"
   const line = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "EA", Cost: "2" }
   const file = { ...line, Vendors: '[{"vendor_name":"Acme","unit_cost":999999999999.0003}]' }
   const storedAsText = { ...line, Vendors: '[{"vendor_name":"Acme","unit_cost":"999999999999.0002"}]' }
-  const current = reviewOf({ headings, lines: [file], storedItems: [storedAs(storedAsText)] })
+  const current = reviewOf({ decisions: {}, headings, lines: [file], storedItems: [storedAs(storedAsText)] })
   expect(questionOf(current)).toEqual(
     RowReason.cases.StoredDiffers.make({
       sku: file.SKU,

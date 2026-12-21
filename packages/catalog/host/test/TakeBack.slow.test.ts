@@ -2,8 +2,10 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -19,6 +21,7 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { active, discontinued } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
@@ -29,6 +32,93 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, edits, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
+
+const original = ItemFields.make({
+  sku: "ABC-0010",
+  name: "Original shelf",
+  description: O.some("Original description"),
+  category: "Components",
+  uom: "EA",
+  unitCost: BigDecimal.fromStringUnsafe("2"),
+  quantityOnHand: 4,
+  reorderPoint: O.none(),
+  stocking: active,
+  lotTracked: false,
+  tags: [],
+  firstReceivedOn: O.none(),
+  dimensions: O.none(),
+  vendors: []
+})
+
+const restoreChain = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  StorageUnavailable | Cause.NoSuchElementError,
+  ImportStore | SecureRandom.SecureRandom
+> {
+  const store = yield* ImportStore
+  const random = yield* SecureRandom.SecureRandom
+  const initial = yield* startDraft
+  const draft = yield* startDraft
+  const id = yield* random.uuidV4()
+  const itemId = ItemId.make(id)
+  const row = { part: 0, sku: original.sku, changes: [] }
+  yield* confirm({
+    draft: initial,
+    itemIds: [itemId],
+    rows: [PlannedRow.cases.Ready.make({ ...row, rowNumber: 2, name: original.name, item: original })]
+  })
+  const before = yield* store.items(editor.organizationId)
+  const numbers = A.range(2, 13)
+  const confirms = yield* Effect.forEach(
+    numbers,
+    Effect.fnUntraced(function* (
+      rowNumber: number
+    ): Effect.fn.Return<
+      ConfirmId,
+      StorageUnavailable | Cause.NoSuchElementError,
+      ImportStore | SecureRandom.SecureRandom
+    > {
+      if (rowNumber > 2) {
+        const previous = yield* store.find(draft, editor.organizationId)
+        const present = yield* Effect.fromOption(previous)
+        yield* store.reopen(present, editor, { audit: true })
+      }
+      const name = `Replacement on row ${rowNumber}`
+      const item = ItemFields.make(Struct.assign(original, { name }))
+      return yield* confirm({
+        draft,
+        itemIds: [],
+        rows: [PlannedRow.cases.Update.make({ ...row, rowNumber, name, item })]
+      })
+    }),
+    { concurrency: 1 }
+  )
+  const write = TakeBackWrite.make({
+    line: "WithTheWrite",
+    draft,
+    fileName: head.fileName,
+    confirms,
+    takeBack: yield* random.uuidV4(),
+    audit: yield* audit("TookBackAnImport")
+  })
+  const result = yield* store.takeBack(write)
+  expect(TookBack.guards.TookBack(result)).toBe(true)
+  const after = yield* store.items(editor.organizationId)
+  expect(after).toEqual(before)
+  const history = yield* store.history(draft, editor.organizationId)
+  const reversed = A.filter(history, ImportEvent.guards.TakenBack)
+  expect(A.map(reversed, ({ restored, kept }) => [restored, kept])).toEqual([[numbers.length, 0]])
+  const outcomes = yield* store.outcomes(draft, editor.organizationId)
+  expect(A.map(A.filter(outcomes, RowOutcome.guards.TakenBack), ({ rowNumber }) => rowNumber)).toEqual(numbers)
+})
+
+layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("memory take-back", (it) => {
+  it.effect("restores twelve successive replacements of one SKU", restoreChain)
+})
+
+layer(stores)("D1 replacement chain", (it) => {
+  it.effect("restores twelve successive replacements of one SKU", restoreChain)
+})
 
 layer(stores)("D1 take-back", (it) => {
   it.effect(
@@ -41,22 +131,6 @@ layer(stores)("D1 take-back", (it) => {
       const store = yield* ImportStore
       const random = yield* SecureRandom.SecureRandom
       const sql = yield* SqlClient.SqlClient
-      const original = ItemFields.make({
-        sku: "ABC-0010",
-        name: "Original shelf",
-        description: O.some("Original description"),
-        category: "Components",
-        uom: "EA",
-        unitCost: BigDecimal.fromStringUnsafe("2"),
-        quantityOnHand: 4,
-        reorderPoint: O.none(),
-        stocking: active,
-        lotTracked: false,
-        tags: [],
-        firstReceivedOn: O.none(),
-        dimensions: O.none(),
-        vendors: []
-      })
       const initial = yield* startDraft
       const replacement = yield* startDraft
       const itemId = ItemId.make("00000000-0000-4000-8000-000000000010")
