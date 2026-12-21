@@ -19,7 +19,7 @@ const states = [
 ] as const satisfies ComponentDescription.Encoded["states"]
 
 /**
- * A treatment supported by the status pill.
+ * A treatment available on {@link statusPill}.
  *
  * @category models
  */
@@ -31,7 +31,8 @@ export type StatusTone = (typeof states)[number][0]
  * **Details**
  *
  * Neutral is the default. Outline uses the input border and leaves the surface visible.
- * All other states pair their fill with its matching foreground.
+ * All other states pair their fill with its matching foreground. Use {@link statusPillWithLabel}
+ * to include a localized phrase in the description.
  *
  * @category constants
  */
@@ -49,7 +50,7 @@ export const statusPill = ComponentDescription.make({
  * **Details**
  *
  * A label that cannot be represented as a single trimmed phrase stays with the host,
- * just as rich content does. The host can still draw the same treatment.
+ * just as rich content does. The host can still draw {@link statusPill} with its own content.
  *
  * @category constructors
  */
