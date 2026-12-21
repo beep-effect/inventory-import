@@ -43,6 +43,7 @@ const AccessRecordFixture = Layer.effect(
     const real = yield* Models
     const usageServer: ModelsShape["usageServer"] = real.usageServer
     const catalogServer: ModelsShape["catalogServer"] = real.catalogServer
+    const catalogMcp: ModelsShape["catalogMcp"] = real.catalogMcp
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
     const accessMember: ModelsShape["accessMember"] = real.accessMember
@@ -68,6 +69,7 @@ const AccessRecordFixture = Layer.effect(
       usageServer,
       catalogServer,
       catalogMember,
+      catalogMcp,
       member,
       accessMember,
       knowledgeServer,

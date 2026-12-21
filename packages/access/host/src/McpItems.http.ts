@@ -292,17 +292,34 @@ const dispatch = Effect.fn("mcp.dispatch")(function* (input: {
   return yield* listedAnswer({ bearer: input.bearer, claims: input.claims, id: input.call.id })
 })
 
+/**
+ * The site forwards a stateless request with the member confirmed for this grant.
+ *
+ * @category models
+ */
+export type CatalogRead = (call: {
+  readonly web: Request
+  readonly member: Member
+}) => Effect.Effect<HttpServerResponse.HttpServerResponse>
+
 const answerVerified = Effect.fn("mcp.verified")(function* ({
   web,
+  catalog,
   bearer,
   claims
 }: {
   readonly web: Request
+  readonly catalog: O.Option<CatalogRead>
   readonly bearer: NonNullable<BetterAuthShape["mcpBearer"]>
   readonly claims: R.ReadonlyRecord<string, unknown>
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, MemberDirectory | McpItemSource> {
   const decoded = yield* GrantClaims.decodeUnknownEffect(claims).pipe(Effect.option)
   if (O.isNone(decoded)) return json({ error: "invalid_token" }, 401)
+  if (web.headers.get("MCP-Protocol-Version") === "2026-07-28" && O.isSome(catalog)) {
+    const member = yield* memberOfGrant({ bearer, grant: decoded.value }).pipe(Effect.result)
+    if (Result.isFailure(member)) return json({ error: sentence[refusalReason(member.failure)] }, 403)
+    return yield* catalog.value({ web, member: member.success })
+  }
   const call = yield* readRpc(web)
   if (O.isNone(call)) {
     return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "The call could not be read." } }, 400)
@@ -332,7 +349,7 @@ const answerMetadata = (auth: BetterAuthShape) =>
     )
   })
 
-const answerMcp = (auth: BetterAuthShape) =>
+const answerMcp = ({ auth, catalog }: { readonly auth: BetterAuthShape; readonly catalog: O.Option<CatalogRead> }) =>
   Effect.fn("Mcp.call")(function* (
     request: HttpServerRequest.HttpServerRequest
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, MemberDirectory | McpItemSource> {
@@ -345,36 +362,44 @@ const answerMcp = (auth: BetterAuthShape) =>
       .verify(web, { issuer, audience: mcpResourceOf(issuer), scope: itemsReadScope })
       .pipe(Effect.orElseSucceed(() => McpBearerVerdict.Rejected({ response: new Response(null, { status: 401 }) })))
     if (McpBearerVerdict.$is("Rejected")(verdict)) return HttpServerResponse.fromWeb(verdict.response)
-    return yield* answerVerified({ web, bearer, claims: verdict.claims })
+    return yield* answerVerified({ web, catalog, bearer, claims: verdict.claims })
   })
 
 /**
  * `POST /mcp` and the OAuth/MCP `/.well-known/*` discovery documents.
- * The only tool, `list_items` ({@link listItemsTool}), calls {@link listGrantedItems} for the token's organization.
+ * Legacy callers keep {@link listItemsTool}. Stateless clients use the supplied catalog reads after the same grant check.
  *
  * @category layers
  */
-export const McpRoute = HttpRouter.use(
-  Effect.fn("Mcp.mount")(function* (
-    router: HttpRouter.HttpRouter
-  ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory | McpItemSource> {
-    const auth = yield* BetterAuth
-    const directory = yield* MemberDirectory
-    const items = yield* McpItemSource
-    const handle = answerMcp(auth)
-    const metadata = answerMetadata(auth)
-    yield* router.add("POST", "/mcp", (request) =>
-      handle(request).pipe(
-        Effect.provideService(MemberDirectory, directory),
-        Effect.provideService(McpItemSource, items)
+export const mcpRouteWith = (catalog: O.Option<CatalogRead>) =>
+  HttpRouter.use(
+    Effect.fn("Mcp.mount")(function* (
+      router: HttpRouter.HttpRouter
+    ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory | McpItemSource> {
+      const auth = yield* BetterAuth
+      const directory = yield* MemberDirectory
+      const items = yield* McpItemSource
+      const handle = answerMcp({ auth, catalog })
+      const metadata = answerMetadata(auth)
+      yield* router.add("POST", "/mcp", (request) =>
+        handle(request).pipe(
+          Effect.provideService(MemberDirectory, directory),
+          Effect.provideService(McpItemSource, items)
+        )
       )
-    )
-    yield* Effect.forEach(metadataPaths, (path) => router.add("GET", path, metadata), {
-      concurrency: 1,
-      discard: true
+      yield* Effect.forEach(metadataPaths, (path) => router.add("GET", path, metadata), {
+        concurrency: 1,
+        discard: true
+      })
     })
-  })
-)
+  )
+
+/**
+ * Legacy route for hosts that only serve the original item list.
+ *
+ * @category layers
+ */
+export const McpRoute = mcpRouteWith(O.none())
 
 /**
  * The name of the one tool {@link McpRoute} serves, for tests that call it.

@@ -102,6 +102,7 @@ const FailingModels = Layer.effect(
       TakeCall: (...args: Parameters<typeof client.TakeCall>) =>
         fires("Take") ? Effect.fail(unreached) : client.TakeCall(...args)
     }))
+    const catalogMcp: ModelsShape["catalogMcp"] = real.catalogMcp
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
     const accessServer: ModelsShape["accessServer"] = real.accessServer
@@ -113,6 +114,7 @@ const FailingModels = Layer.effect(
       usageServer,
       catalogServer,
       catalogMember,
+      catalogMcp,
       member,
       accessServer,
       accessMember,

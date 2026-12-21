@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
+import * as HttpRouter from "effect/http/HttpRouter"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -26,6 +27,7 @@ import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitatio
 import type { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
+import { Session as CatalogMemberSession } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -44,6 +46,7 @@ import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/Decider
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
@@ -52,6 +55,7 @@ import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api
 import { AccessHosted } from "./Access.host.ts"
 import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
+import { CatalogMcp, catalogMcpSession } from "./CatalogMcp.layer.ts"
 import { serveDemoFounding } from "./DemoFounding.host.ts"
 import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
@@ -59,6 +63,13 @@ import { routeByModel } from "./Model.route.ts"
 import { AccessAdminSession, AccessSession, CatalogSession, KnowledgeSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * Build a request for the private catalog tools using the membership verified by the site's OAuth grant check.
+ *
+ * @category constructors
+ */
+export { catalogMcpRequest } from "./CatalogMcp.layer.ts"
 
 /**
  * Apply the hosted model's WebSocket membership check when the site serves a member API in memory.
@@ -99,6 +110,8 @@ export interface HostedModelsShape {
   readonly usernames: Context.Context<Layer.Success<typeof usernameModel> | Domain.ReceiptKey>
   /** The usage model, its session and its internals. */
   readonly usage: Context.Context<Layer.Success<typeof usageModel> | Domain.ReceiptKey>
+  /** The private, grant-authenticated catalog reads. */
+  readonly catalogMcp: HostedApis["catalogMcp"]
   /** The catalog's model, its session and its internals. */
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
   /** The access model, its session and its internals. */
@@ -189,6 +202,15 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const accessBuilt = yield* Layer.build(accessModel).pipe(Effect.provideContext(shared))
       const access: HostedModelsShape["access"] = Context.merge(accessBuilt, receipts)
       const sessions = Context.get(shared, SessionLookup)
+      const catalogMcp: HostedModelsShape["catalogMcp"] = yield* HttpRouter.toHttpEffect(
+        CatalogMcp.pipe(
+          Layer.provide(Layer.succeedContext(Context.add(catalog, CatalogMemberSession, catalogMcpSession(sessions))))
+        )
+      ).pipe(
+        Effect.catchTag("IllegalArgumentError", (cause) =>
+          Effect.die(Invariant.make({ message: `The static catalog MCP registration is invalid. ${cause.message}` }))
+        )
+      )
       const found: DemoFoundingShape["found"] = O.match(O.fromUndefinedOr(host.demoClaims), {
         onNone: () => () => Effect.fail(DemoEntryRefused.make({})),
         onSome: (claims) => {
@@ -199,7 +221,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const demoFounding: HostedModelsShape["demoFounding"] = { found }
       const knowledgeBuilt = yield* Layer.build(knowledgeModel).pipe(Effect.provideContext(shared))
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
-      return HostedModels.of({ usage, catalog, usernames, access, demoFounding, knowledge })
+      return HostedModels.of({ usage, catalogMcp, catalog, usernames, access, demoFounding, knowledge })
     })
   )
 
@@ -213,6 +235,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
+    catalogMcp: models.catalogMcp,
     usernameServer: yield* Effect.provideContext(UsernameServerApi, models.usernames),
     usage: yield* Effect.provideContext(usageServed, models.usage),
     catalog: {
