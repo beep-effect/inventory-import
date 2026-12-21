@@ -24,7 +24,7 @@ import { AccessLive } from "@inventory/access-host/Host"
 import { integrationSwitches } from "@inventory/access-host/IntegrationStage"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { signIn } from "@inventory/access-host/SignIn"
+import { localPasskeySite, signIn } from "@inventory/access-host/SignIn"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
@@ -115,6 +115,9 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
   const codes = previewMail(env)
   const mailbox = demoMailbox(env)
   const demoEnabled = O.isSome(mailbox)
+  // A local HTTPS site offers passkeys as the review site does, so a person can sign an agent's proposal there.
+  const passkeysOffered =
+    demoEnabled || S.decodeUnknownOption(S.URLFromString)(env.BETTER_AUTH_URL).pipe(localPasskeySite, O.isSome)
   const regularAuth = HttpClient.HttpClient.pipe(
     Effect.map((http) =>
       signIn({
@@ -156,7 +159,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
             emailCode: O.isSome(codes),
             profile: O.map(profile, (mail) => mail.recipient),
             demoLinks: demoEnabled,
-            passkey: demoEnabled
+            passkey: passkeysOffered
           }),
         onSome: (site) =>
           site.pipe(
