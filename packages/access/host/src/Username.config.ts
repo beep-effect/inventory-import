@@ -11,6 +11,7 @@ import * as P from "effect/Predicate"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as HttpClientError from "effect/http/HttpClientError"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { BetterAuthPlugin, DBAdapter } from "better-auth"
@@ -95,7 +96,7 @@ export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration =
       Effect.retry({
         schedule: Schedule.exponential("250 millis"),
         times: 2,
-        while: ({ reason }) => reason._tag === "HttpError" && reason.kind === "TransportError"
+        while: ({ reason }) => S.is(HttpClientError.HttpClientErrorSchema)(reason) && reason.kind === "TransportError"
       })
     )
     return { username }

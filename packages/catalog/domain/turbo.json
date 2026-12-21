@@ -145,6 +145,7 @@
         "src/Words.rules.ts",
         "src/Actor/**",
         "test/**/*.verify.test.ts",
+        "test/catalogSearch.ts",
         "test/columnTexts.ts",
         "test/session.ts",
         "test/support.ts",
