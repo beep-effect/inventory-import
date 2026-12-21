@@ -3,19 +3,20 @@
  * by the catalog's model, and then what a take-back would do now asked through the member's Api of the models the app
  * hosts on the test database (`CatalogStoresD1`, which gives the query `TakeBackPreviewStoreD1`), against the
  * `takeBack` today's import view answers for the same import. The one thing not to break: the query answers what the
- * Result step reads today, number for number and item for item. Who may ask is held by `TakeBackPreview.test.ts` in the
- * catalog's domain package: the in-process member client of this harness does not take its member from the identity
- * header.
+ * Result step reads today, number for number and item for item. After a member edit the projection must keep
+ * that item, and the other organization must still read the import as missing.
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import type { SchemaError } from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -34,9 +35,10 @@ import type {
   UploadNotFound,
   ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -49,6 +51,7 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** `TakeBackPreview` as the member named reads it now, waiting for nothing. */
@@ -63,7 +66,7 @@ const previewOf = Effect.fn("test.previewOf")(function* (input: {
       { importId: input.importId },
       { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [] }
     )
-    .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
+    .pipe(as(input.memberId), Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
 layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it) => {
@@ -132,6 +135,18 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
         keptCount: today.takeBack.keptCount
       })
       expect(preview.changedCreatedCount + preview.changedReplacedCount).toBe(preview.changedCount)
+
+      const first = yield* Effect.head(itemsAs("mem_marcus"))
+      const name = "Edited after confirmation"
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(first, { name })))
+      const edited = yield* previewOf({ importId: staged.id, memberId: "mem_marcus" })
+      expect([edited.removable, edited.changedCount]).toEqual([154, 1])
+      expect(A.map(edited.changed, (item) => [item.sku, item.name])).toEqual([[first.sku, name]])
+      expect([edited.changedCreatedCount, edited.changedReplacedCount]).toEqual([1, 0])
+      expect(edited.changedCreatedCount + edited.changedReplacedCount).toBe(edited.changedCount)
+
+      const refused = yield* previewOf({ importId: staged.id, memberId: "mem_tom" }).pipe(Effect.flip, Effect.orDie)
+      expect(refused.reason).toEqual(NoImportThere)
     })
   )
 })
