@@ -103,24 +103,26 @@ describe("private telemetry", () => {
               "-f",
               app.file("telemetry", "compose.yaml")
             ]
-            const docker: (typeof Docker.Service)["run"] = Effect.fn("docker")((args) => {
+            const docker = Effect.fn("test.docker")(function* (
+              args: Array<string>
+            ): Effect.fn.Return<CommandOutput, PlatformError.PlatformError> {
               if (A.last(args).pipe(O.contains("3000"))) {
                 expect(args).toEqual([...base, "port", "lgtm", "3000"])
-                return Effect.succeed(output("127.0.0.1:40100"))
+                return output("127.0.0.1:40100")
               }
               if (A.last(args).pipe(O.contains("4318"))) {
                 expect(args).toEqual([...base, "port", "lgtm", "4318"])
-                return Effect.succeed(output("127.0.0.1:40101"))
+                return output("127.0.0.1:40101")
               }
               expect(args).toEqual([...base, "ps", "--status", "running", "--services", "lgtm"])
-              if (scenario === "missing Docker") return missingDocker()
+              if (scenario === "missing Docker") return yield* missingDocker()
               if (scenario === "daemon")
-                return Effect.succeed({
+                return {
                   exitCode: ChildProcessSpawner.ExitCode(1),
                   stdout: "",
                   stderr: "daemon unavailable"
-                })
-              return Effect.succeed(output(scenario === "stopped" ? "" : "lgtm\n"))
+                }
+              return output(scenario === "stopped" ? "" : "lgtm\n")
             })
             yield* telemetry(["telemetry", "status"]).pipe(withDocker(docker))
           }).pipe(Effect.provideService(HttpClient.HttpClient, http))
