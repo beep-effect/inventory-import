@@ -132,8 +132,10 @@ const fetchOne = Effect.fn("AlchemyRepin.fetchOne")(function* ({
     onFailure: (why) => Effect.fail(stop(`${name}: ${why}`)),
     onSuccess: Effect.succeed
   })
-  yield* Effect.forEach(links, (link) =>
-    Console.error(`  ${name}: left out the symbolic link ${link}, as npm pack does`)
+  yield* Effect.forEach(
+    links,
+    (link) => Console.error(`  ${name}: left out the symbolic link ${link}, as npm pack does`),
+    { concurrency: 1, discard: true }
   )
   const member = manifestMember(members)
   if (O.isNone(member) || O.isNone(member.value.content))
