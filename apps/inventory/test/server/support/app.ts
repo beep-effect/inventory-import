@@ -79,7 +79,8 @@ import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/Impo
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -558,6 +559,78 @@ export const testAppWithOn = <E, R, ME, MR>({
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly models: Layer.Layer<Models, ME, MR>
 }) => handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models })
+
+/** Keep the real store and let a test interpose on the two writes that follow a model command. */
+export const aroundWrites = (wrap: {
+  readonly commit: (next: ImportStoreShape["commit"]) => ImportStoreShape["commit"]
+  readonly takeBack: (next: ImportStoreShape["takeBack"]) => ImportStoreShape["takeBack"]
+}) =>
+  Layer.effect(
+    ImportStore,
+    Effect.gen(function* () {
+      const inner = yield* ImportStore
+      const commit: ImportStoreShape["commit"] = wrap.commit(inner.commit)
+      const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
+      const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
+      const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
+      const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
+      const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
+      const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
+      const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
+      const find: ImportStoreShape["find"] = inner.find
+      const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
+      const listPast: ImportStoreShape["listPast"] = inner.listPast
+      const remove: ImportStoreShape["remove"] = inner.remove
+      const decisions: ImportStoreShape["decisions"] = inner.decisions
+      const choices: ImportStoreShape["choices"] = inner.choices
+      const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
+      const reopen: ImportStoreShape["reopen"] = inner.reopen
+      const changes: ImportStoreShape["changes"] = inner.changes
+      const table: ImportStoreShape["table"] = inner.table
+      const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
+      const fixed: ImportStoreShape["fixed"] = inner.fixed
+      const takeBack: ImportStoreShape["takeBack"] = wrap.takeBack(inner.takeBack)
+      const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
+      const failed: ImportStoreShape["failed"] = inner.failed
+      const history: ImportStoreShape["history"] = inner.history
+      const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+      const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
+      const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
+      const items: ImportStoreShape["items"] = inner.items
+      const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
+      return ImportStore.of({
+        recordDownload,
+        startedUpload,
+        beginUpload,
+        findUpload,
+        putChunk,
+        uploadChunks,
+        finishUpload,
+        discardUpload,
+        find,
+        listOpen,
+        listPast,
+        remove,
+        decisions,
+        choices,
+        createdRows,
+        reopen,
+        changes,
+        table,
+        storedAmong,
+        fixed,
+        takeBack,
+        confirmFailed,
+        failed,
+        history,
+        takeBackState,
+        takeBackCounts,
+        outcomes,
+        items,
+        commit
+      })
+    })
+  )
 
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
