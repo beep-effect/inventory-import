@@ -9,6 +9,12 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as HttpRouter from "effect/http/HttpRouter"
+
+import { Session as CatalogMemberSession } from "@inventory/catalog-domain/Actor/Session.middleware"
+
+import { CatalogMcp, catalogMcpSession } from "./CatalogMcp.layer.ts"
+export { catalogMcpRequest } from "./CatalogMcp.layer.ts"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -99,6 +105,8 @@ export interface HostedModelsShape {
   readonly usernames: Context.Context<Layer.Success<typeof usernameModel> | Domain.ReceiptKey>
   /** The usage model, its session and its internals. */
   readonly usage: Context.Context<Layer.Success<typeof usageModel> | Domain.ReceiptKey>
+  /** The private, grant-authenticated catalog reads. */
+  readonly catalogMcp: HostedApis["catalogMcp"]
   /** The catalog's model, its session and its internals. */
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
   /** The access model, its session and its internals. */
@@ -189,6 +197,11 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const accessBuilt = yield* Layer.build(accessModel).pipe(Effect.provideContext(shared))
       const access: HostedModelsShape["access"] = Context.merge(accessBuilt, receipts)
       const sessions = Context.get(shared, SessionLookup)
+      const catalogMcp: HostedModelsShape["catalogMcp"] = yield* HttpRouter.toHttpEffect(
+        CatalogMcp.pipe(
+          Layer.provide(Layer.succeedContext(Context.add(catalog, CatalogMemberSession, catalogMcpSession(sessions))))
+        )
+      ).pipe(Effect.orDie)
       const found: DemoFoundingShape["found"] = O.match(O.fromUndefinedOr(host.demoClaims), {
         onNone: () => () => Effect.fail(DemoEntryRefused.make({})),
         onSome: (claims) => {
@@ -199,7 +212,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const demoFounding: HostedModelsShape["demoFounding"] = { found }
       const knowledgeBuilt = yield* Layer.build(knowledgeModel).pipe(Effect.provideContext(shared))
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
-      return HostedModels.of({ usage, catalog, usernames, access, demoFounding, knowledge })
+      return HostedModels.of({ usage, catalogMcp, catalog, usernames, access, demoFounding, knowledge })
     })
   )
 
@@ -213,6 +226,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
+    catalogMcp: models.catalogMcp,
     usernameServer: yield* Effect.provideContext(UsernameServerApi, models.usernames),
     usage: yield* Effect.provideContext(usageServed, models.usage),
     catalog: {

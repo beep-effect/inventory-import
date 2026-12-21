@@ -147,6 +147,7 @@ import {
   accessAdminPath,
   accessMemberPath,
   accessServerPath,
+  catalogMcpRequest,
   modelsOn,
   processReceiptKey,
   serveMemberRequest
@@ -269,6 +270,11 @@ export interface ModelsShape {
   /** The catalog's server command client and member query client, scoped to a request. */
   readonly catalogServer: Effect.Effect<ClientOf<typeof CatalogServerApi>, never, Scope.Scope>
   readonly catalogMember: Effect.Effect<ClientOf<typeof CatalogMemberApi>, never, Scope.Scope>
+  /** Stateless read tools for the member the site's OAuth grant check identified. */
+  readonly catalogMcp: (call: {
+    readonly web: Request
+    readonly member: Member
+  }) => Effect.Effect<HttpServerResponse.HttpServerResponse>
   /**
    * A page's call (a POST) or live read (a WebSocket upgrade) to the member Api of the model it names, as it came,
    * with the member id the route read from the upgrade address: answered by the Api itself, its refusals typed in
@@ -411,6 +417,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           )
         })
         const answered = answeredOver(binding)
+        const catalogMcp: ModelsShape["catalogMcp"] = (call) => answered(catalogMcpRequest(call))
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
@@ -430,6 +437,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           usageServer,
           catalogServer,
           catalogMember,
+          catalogMcp,
           member,
           accessServer,
           accessMember,
@@ -485,6 +493,12 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
       Effect.gen(function* () {
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         const hosted = yield* HostedModels
+        const catalogMcp: ModelsShape["catalogMcp"] = (call) =>
+          answeredInMemory({
+            serve: hosted.catalogMcp,
+            request: HttpServerRequest.fromWeb(catalogMcpRequest(call)),
+            step: "Models.catalogMcp"
+          })
         // Each hosted model's member Api, by the name its address carries, resolved in that model's own context.
         const members: R.ReadonlyRecord<HostedModel, ApiServer> = {
           usage: yield* Effect.provideContext(UsageMemberApi, hosted.usage),
@@ -540,6 +554,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           usageServer,
           catalogServer,
           catalogMember,
+          catalogMcp,
           member,
           accessServer,
           accessMember,
