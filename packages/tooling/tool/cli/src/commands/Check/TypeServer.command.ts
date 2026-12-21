@@ -75,6 +75,22 @@ const diagnostic = (entry: ts.Diagnostic): O.Option<FileDiagnostic> => {
   )
 }
 
+const answerFor = ({
+  program,
+  source
+}: {
+  readonly program: ts.Program
+  readonly source: ts.SourceFile
+}): TypeCheckAnswer => {
+  const errors = A.filterMap(
+    [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)],
+    Filter.fromPredicateOption(diagnostic)
+  )
+  return A.isReadonlyArrayNonEmpty(errors)
+    ? TypeCheckAnswer.cases.Errors.make({ diagnostics: errors })
+    : TypeCheckAnswer.cases.Clean.make({})
+}
+
 const projectReader = (input: { readonly root: string; readonly parsed: ts.ParsedCommandLine }) => {
   const { root, parsed } = input
   const lib = Path.join(root, "node_modules/@typescript", `typescript-${Process.platform}-${Process.arch}`, "lib")
@@ -133,14 +149,8 @@ export const makeChecker = () => {
     if (P.isUndefined(program)) return unknownFile
     const source = program.getSourceFile(file)
     if (P.isUndefined(source) || source.text !== bytes.toString("utf8")) return changed
-    const errors = A.filterMap(
-      [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)],
-      Filter.fromPredicateOption(diagnostic)
-    )
-    if (!Fs.readFileSync(file).equals(bytes)) return changed
-    return A.isReadonlyArrayNonEmpty(errors)
-      ? TypeCheckAnswer.cases.Errors.make({ diagnostics: errors })
-      : TypeCheckAnswer.cases.Clean.make({})
+    const answer = answerFor({ program, source })
+    return Fs.readFileSync(file).equals(bytes) ? answer : changed
   }
   return TypeCheck.of({
     ask: (question) =>
