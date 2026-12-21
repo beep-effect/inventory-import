@@ -3106,7 +3106,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The reader's test: with the reader made to keep an accept across a re-match of its field's column, the case from `Rematch.slow.test.ts:325` reads the accept still in force and fails.
 - **For the person**: "Server refuses, screen says so", "Refuse if it changes the row" and "Only when it changes" hold as answered. The legacy cases go only because no legacy import is carried in.
 
-### tests-24: A reason that quotes a 32,767-character cell stays a slow test on D1, sent through the model's confirm _(not verified)_
+### tests-24: A reason that quotes a 32,767-character cell stays a slow test on D1, sent through the model's confirm
+
+- **Verified** in [the December 21 run](history/2026-12-21-import-receipts.md) on fresh D1 and in the host's stored reason decoder.
 
 - **Block**: Projection, Query, Command
 - **Where**: `apps/inventory/test/server/LongReasons.slow.test.ts:63`, `apps/inventory/test/server/LongReasons.slow.test.ts:89`, `apps/inventory/test/server/LongReasons.slow.test.ts:109`, `packages/catalog/model/test/ReasonLength.property.test.ts:1`
@@ -3120,7 +3122,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The slow test itself: it fails when the batch truncates a reason, or when the Result query answers before the outcome rows of that confirm have landed.
 - **For the person**: Every left-out row still has its whole reason, naming the column and the value, however long the cell.
 
-### tests-25: The messy sample's numbers through the twins (`ImportsTwin.test.ts`) become the same numbers through the model on the memory host _(not verified)_
+### tests-25: The messy sample's numbers through the twins (`ImportsTwin.test.ts`) become the same numbers through the model on the memory host
+
+- **Verified** in [the December 21 run](history/2026-12-21-import-receipts.md) against the in-process Api and memory host.
 
 - **Block**: Host in memory, Story, Api clients, Query
 - **Where**: `apps/inventory/test/server/ImportsTwin.test.ts:33`, `apps/inventory/test/server/ImportsTwin.test.ts:36`, `packages/catalog/model/src/Catalog.memory.ts:287`
