@@ -55,6 +55,8 @@ import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/Act
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import type { ReviewActEntry } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -646,16 +648,37 @@ describe("a session found ended", () => {
   )
 })
 
-/** The members provided by `SaveServer`. */
-export interface SaveServerShape {
+/** The members provided by `RowServer`. */
+export interface RowServerShape {
+  /** The rows read from the server. */
+  readonly rows: Effect.Effect<string>
   /** The server's answer to a save. */
   readonly save: Effect.Effect<string>
 }
 
-/** What a write reaches in these tests. */
-class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
-  "@inventory/app/test/web/Shell/session.test/SaveServer"
+/** What the rows read and the save reach in these tests. */
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/app/test/web/Shell/session.test/RowServer"
 ) {}
+
+/** The HTTP read and write used by both session fixtures. */
+const rowServerLayer = ({
+  client,
+  HttpClientRequest
+}: {
+  readonly client: import("effect/http/HttpClient").HttpClient
+  readonly HttpClientRequest: typeof import("effect/http/HttpClientRequest")
+}): Layer.Layer<RowServer> =>
+  Layer.sync(RowServer, () => {
+    const rows: RowServerShape["rows"] = client.execute(HttpClientRequest.get("http://localhost/api/v1/items")).pipe(
+      Effect.flatMap((response) => response.text),
+      Effect.orDie
+    )
+    const save: RowServerShape["save"] = client
+      .execute(HttpClientRequest.post("http://localhost/api/v1/items"))
+      .pipe(Effect.as("saved"), Effect.orDie)
+    return RowServer.of({ rows, save })
+  })
 
 describe("a write pressed on the page", () => {
   it.effect(
@@ -685,13 +708,8 @@ describe("a write pressed on the page", () => {
           })
         )
       )
-      const layer = Layer.sync(SaveServer, () => {
-        const save: SaveServerShape["save"] = client
-          .execute(HttpClientRequest.post("http://localhost/api/v1/items"))
-          .pipe(Effect.as("saved"), Effect.orDie)
-        return SaveServer.of({ save })
-      })
-      const save = api.makeApiAtoms(SaveServer).write<void>()((one) => one.save, { reactivityKeys: O.none() })
+      const layer = rowServerLayer({ client, HttpClientRequest })
+      const save = api.makeApiAtoms(RowServer).write<void>()((one) => one.save, { reactivityKeys: O.none() })
       const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: layer })
       const sessionAtoms = yield* importSession
       withPerson({ registry, session: sessionAtoms })
@@ -828,19 +846,6 @@ describe("the workspace", () => {
   )
 })
 
-/** The members provided by `RowServer`. */
-export interface RowServerShape {
-  /** The rows read from the server. */
-  readonly rows: Effect.Effect<string>
-  /** The server's answer to a save. */
-  readonly save: Effect.Effect<string>
-}
-
-/** What the rows read and the save reach in these tests. */
-class RowServer extends Context.Service<RowServer, RowServerShape>()(
-  "@inventory/app/test/web/Shell/session.test/RowServer"
-) {}
-
 interface BrowserWithServer {
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
@@ -901,16 +906,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
       })
     )
   )
-  const layer = Layer.sync(RowServer, () => {
-    const rows: RowServerShape["rows"] = client.execute(HttpClientRequest.get("http://localhost/api/v1/items")).pipe(
-      Effect.flatMap((response) => response.text),
-      Effect.orDie
-    )
-    const save: RowServerShape["save"] = client
-      .execute(HttpClientRequest.post("http://localhost/api/v1/items"))
-      .pipe(Effect.as("saved"), Effect.orDie)
-    return RowServer.of({ rows, save })
-  })
+  const layer = rowServerLayer({ client, HttpClientRequest })
   const atoms = api.makeApiAtoms(RowServer)
   const rows = atoms.query((one) => one.rows, { keep: "Unwatched", reactivityKeys: O.none() })
   const save = atoms.write<void>()((one) => one.save, { reactivityKeys: O.none() })
@@ -1481,6 +1477,43 @@ const catalogEdit = Effect.gen(function* () {
   return { ...browser, edit, press, importId, acts: reader.ImportActs }
 })
 
+/** A Review press and its saved place in this member's tab, independent of the current organization. */
+const reviewPress = Effect.fnUntraced(function* (
+  t: Effect.Success<typeof catalogEdit>
+): Effect.fn.Return<
+  { readonly press: () => void; readonly saved: () => O.Option<ReadonlyArray<ReviewActEntry>> },
+  never
+> {
+  const { importReviewOf } = yield* Effect.promise(() => import("@inventory/catalog-web/Import/Imports.atoms"))
+  const { liveReviewPressOf } = yield* Effect.promise(() => import("@inventory/catalog-web/Review/LiveReview.atoms"))
+  const { pendingReviewActs, reviewQueueKey } = yield* Effect.promise(
+    () => import("@inventory/catalog-web/Draft/ReviewActStorage.rules")
+  )
+  const { thisTab } = yield* Effect.promise(() => import("@inventory/client/Tab.atoms"))
+  const { Act } = yield* Effect.promise(() => import("@inventory/review/Draft/values/Act.value"))
+  const { ReviewDecision } = yield* Effect.promise(() => import("@inventory/review/Draft/values/ReviewDecision.value"))
+  t.registry.mount(thisTab)
+  const read = importReviewOf(t.importId)
+  t.registry.mount(read)
+  yield* AtomRegistry.getResult(t.registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+  const tab = yield* Effect.fromOption(t.registry.get(thisTab)).pipe(Effect.orDie)
+  const key = reviewQueueKey({ organizationId: "org_prairie", memberId: "mem_dana", importId: t.importId, tab })
+  return {
+    press: () =>
+      t.registry.set(
+        liveReviewPressOf(t.importId),
+        Act.cases.Row.make({
+          type: "Row",
+          step: "queued-edit",
+          row: "row-2",
+          label: "Leave out row 2",
+          decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
+        })
+      ),
+    saved: () => O.flatMap(R.get(t.page.kept, key), pendingReviewActs)
+  }
+})
+
 describe("Catalog commands use the pressing member's session", () => {
   it.live(
     "holds a decision while the session is asked, then records it as the pressing member",
@@ -1523,6 +1556,8 @@ describe("Catalog commands use the pressing member's session", () => {
     "says a decision was not sent when the person switches organizations while it waits",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const t = yield* catalogEdit
+      const review = yield* reviewPress(t)
+      const { resumeActs } = yield* Effect.promise(() => import("@inventory/catalog-web/Draft/ReviewActQueue.rules"))
       const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError.rules"))
       const held = yield* Deferred.make<void>()
       MutableRef.set(auth.hold, O.some(held))
@@ -1533,7 +1568,10 @@ describe("Catalog commands use the pressing member's session", () => {
       t.registry.set(t.session.switchOrganization, "org_northline")
       yield* settle
       t.press()
+      review.press()
       yield* settle
+      const saved = yield* review.saved().pipe(O.flatMap(A.head), Effect.fromOption)
+      expect(saved.state).toBe("Sent")
       t.server.cookie = "mem_dana/org_northline"
       yield* Deferred.succeed(held, undefined)
       yield* settle
@@ -1545,6 +1583,8 @@ describe("Catalog commands use the pressing member's session", () => {
       t.server.cookie = "mem_dana/org_prairie"
       const history = yield* t.acts.list(t.importId)
       expect(history.entries).toEqual([])
+      const kept = yield* Effect.fromOption(review.saved())
+      expect(resumeActs(kept)).toEqual([ActWaiting.make({ act: saved.act })])
     }, Effect.scoped)
   )
 })
