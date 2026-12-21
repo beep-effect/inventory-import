@@ -34,7 +34,7 @@ Check them again at closeout.
 
 The [December 16 rates](history/2026-12-16-live-rates.md) cover 69 of 2,180 first-parent commits.
 The [December 17 follow-up](history/2026-12-17-rollout.md) found zero labelled proposals.
-Check the December 20, 2026 03:20 UTC run at 04:15 UTC. A qualifying proposal still needs
+Check the December 27, 2026 03:20 UTC run at 04:15 UTC. A qualifying proposal still needs
 Benjamin’s approval and follow-up through the later of its prediction date and 30 days after merge.
 The [weekly run](../agent-loop/history/2026-12-15-weekly-rework-budget.md) needs a qualifying pattern
 before it can propose a change. Never create a proposal just to close this goal.

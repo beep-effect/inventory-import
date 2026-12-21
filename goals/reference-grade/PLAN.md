@@ -481,7 +481,7 @@ active stays open with its owner named.
 | [package-quality-loop](../package-quality-loop/PLAN.md#the-end-acceptance-on-main) | The package reviews before the re-rating | Completion gate passed on December 16 |
 | [ci-speed](../ci-speed/PLAN.md#closing-note) | The median longest job fell to 380 seconds against a 420-second target | Closed with an exception. Three November 29 pushes failed the full check. |
 | [ci-cache](../ci-cache/PLAN.md#closing-note) | The documents-only run replayed 24 of 28 laws | Closed with two evidence gaps. The cross-team request and replay after a local check remain unverified. |
-| [person-session](../person-session/decisions/2026-12-09-the-operations-session-follows-the-sutton-walk.md) | An operations person tries their own spreadsheet | Parked until the signed-in Sutton walk is recorded |
+| [person-session](../person-session/PLAN.md#1-the-session) | An operations person tries their own spreadsheet | Sutton walk verified. The operations session still has no record. |
 
 ## Current blocker
 
@@ -489,7 +489,8 @@ At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache s
 unchecked criteria above. Their closing notes preserve the limits of the evidence.
 
 The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) passed.
-The streak is two of seven. On December 17 Catalog exploration reported a fourth skipped
+All 11 jobs passed on the [December 20 scheduled run](https://github.com/beep-effect/inventory-import/actions/runs/50638865495)
+at `235680fd21`, bringing the streak to three of seven. On December 17 Catalog exploration reported a fourth skipped
 policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
 aligned the assertion with Verify. The search still skips all four policies.
 
