@@ -3365,7 +3365,7 @@ Original proposal before the operator-only decision:
 - **Kind**: a capability the app does not have
 - **The brief**: Moves 8 and 9; the row "Distilled clients" of "Every single thing"
 - **Move**: 9
-- **Blocked by**: the brief is not signed. The list is complete only after: `@distilled.cloud/resend` and a Discord client are added to the kept files (a re-pin he asks for; decisions 48, 49, 52, 53 open, move 8); and a new decision by Benjamin on what an operator's script reads from Grafana and from 1Password's events (see blocksWithNoUseHere). GitHub and Docker can be listed today
+- **December 21**: [Benjamin deferred Grafana and 1Password Events](../../explorations/alchemy-domain/decisions/2026-12-21-defer-grafana-and-events.md). The six active clients include Cloudflare Analytics and the 1Password deployment provider. Neither fills a deferred slot. On the branch from `fd11af8f56`, adding `@distilled.cloud/grafana` to root development dependencies and, separately, `@distilled.cloud/onepassword` to the inventory app's dependencies made `bun run beep laws clients` exit 1 and name the package each time. After restoring both manifests the command found all six clients. All 13 Clients and Clients.property tests passed, including the missing Docker caller and test.
 - **Size**: S
 - **Fails without it**: The law itself: it asserts that every client in the list is imported by the file named for it and has a test, and a fixture run asserts that removing the one import of the Docker client makes it fail and name the client.
 - **For the person**: Nothing on screen. For Benjamin: a client installed and never used, or used with no test, is named at `bun run check` instead of found at a deploy.
