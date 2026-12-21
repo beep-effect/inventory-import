@@ -114,7 +114,7 @@ export declare namespace N3ParseTurtleRequest {
  * result.prefixes // => {}
  * ```
  *
- * @see {@link N3ParseTurtleResult.Encoded} for the dataset and optional prefixes returned by the parser
+ * @see {@link N3ParseTurtleResult.Encoded} for the wire format, where prefixes may be omitted
  * @category models
  */
 export class N3ParseTurtleResult extends S.Opaque<N3ParseTurtleResult, { readonly brand: unique symbol }>()(
