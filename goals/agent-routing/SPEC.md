@@ -29,7 +29,7 @@ The [plan](PLAN.md) separates launch selection from recovery of a thread already
 | 1 | 2 | `gpt-6.3-astra` | ChatGPT via Codex, `reasoningEffort: "medium"` |
 | 2 | 1 | `gemini-pro-orchestrator-neon` | `antigravity` |
 | 3 | 3 | `claude-fable-5-2` | Claude plans, `effort: "medium"` |
-| 4 | 4 | `claude-opus-5-5` | Claude plans, `effort: "high"` |
+| 4 | 4 | `claude-opus-5-6` | Claude plans, `effort: "high"` |
 
 Use the requested outcome, including mixed objectives. Check selection and relevance, CI speed, back-pressure,
 profiling, benchmarks, throughput, memory, bundle, query and cost optimization qualify. Respect explicit pins and
@@ -66,6 +66,7 @@ reset when every eligible route is spent. Report why no launch is possible when 
 - [Scope and fleet boundary](../../explorations/account-pool/decisions/2026-12-14-local-routing-and-fleet-handoff.md)
 - [Efficiency objectives](../../explorations/account-pool/decisions/2026-12-14-efficiency-leads-with-neon.md)
 - [Model and account order](../../explorations/account-pool/decisions/2026-12-14-launch-order.md)
+- [The last Claude tier is Opus 5.6](../../explorations/account-pool/decisions/2026-12-21-the-last-claude-tier-is-opus-5-6.md)
 - [Credits](../../explorations/account-pool/decisions/2026-12-14-credits-after-plans.md)
 - [Automation and domain work](../../explorations/account-pool/decisions/2026-12-14-route-automation.md)
 - [Local proof](../../explorations/account-pool/decisions/2026-12-14-routing-proof.md)

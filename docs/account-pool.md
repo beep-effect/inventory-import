@@ -43,7 +43,7 @@ A task combining both uses the efficiency order.
 | 1 | 2 | ChatGPT via Codex, `gpt-6.3-astra` | `reasoningEffort=medium` |
 | 2 | 1 | `antigravity`, `gemini-pro-orchestrator-neon` | none |
 | 3 | 3 | Claude plan, `claude-fable-5-2` | `effort=medium` |
-| 4 | 4 | Claude plan, `claude-opus-5-5` | `effort=high` |
+| 4 | 4 | Claude plan, `claude-opus-5-6` | `effort=high` |
 
 Honor provider and model pins together. Supply a binding model with `--binding`, including a Sol pin, and report conflicts
 before launching. Use the most remaining headroom in each tier and count aliases of a plan once. Skip

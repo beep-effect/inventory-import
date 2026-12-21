@@ -41,7 +41,7 @@ export const fable = { model: "claude-fable-5-2", option: "effort=medium", drive
  *
  * @category constants
  */
-export const opus = { model: "claude-opus-5-5", option: "effort=high", driver: "claudeAgent" }
+export const opus = { model: "claude-opus-5-6", option: "effort=high", driver: "claudeAgent" }
 
 /**
  * A verified model mapping on one local adapter. Aliases share a plan and its allowance.
