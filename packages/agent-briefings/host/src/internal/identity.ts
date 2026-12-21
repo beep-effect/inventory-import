@@ -7,7 +7,7 @@
 import * as Identity from "@beep/identity/Identity"
 
 /**
- * Identity composer for `@inventory/agent-briefings-host`.
+ * The {@link Identity.Composer} that {@link Identity.make} creates for `@inventory/agent-briefings-host`.
  *
  * @category constants
  */

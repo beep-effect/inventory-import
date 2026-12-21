@@ -17,4 +17,6 @@ The [specification](SPEC.md) gives the proof for each step in order.
 
 ## Next review
 
-Refresh the access inventory on `6ecfd2505a` to cover the five files identified in the [pilot report](history/2026-12-16-access-pilot.md#closed-inventory-on-2026-12-17).
+Verify the four [agent briefings host corrections](history/2026-12-20-agent-briefings-host.md).
+The [access web merge](history/2026-12-19-access-web-integration.md#inventory-at-the-merge)
+records the outstanding Access reconciliation.
