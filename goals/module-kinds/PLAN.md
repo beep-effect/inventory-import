@@ -191,6 +191,12 @@ items" and Result read "Imported 155", "Not imported 45", "Already there 0", "Al
 - The saga's "a defect ends it `Died`" has no story; the check for "an act has reached this row" is written two
   ways; `under` could fold into the `act` field record. None touches a package file this goal moves.
 
+## Catalog mutation results
+
+The [December 21 run](history/2026-12-21-catalog-mutants.md) caught all 338 catalog
+mutants. All 229 keys from the model move were present. The historical list above
+records what was run in November.
+
 ## Registry checks on December 21, 2026
 
 On main at `301baff581`, the CLI's `Kinds.schema.ts` defines the schema and the `kinds` table.
