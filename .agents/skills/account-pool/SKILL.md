@@ -24,7 +24,7 @@ starts on `gpt-6.3-astra` with `reasoningEffort=medium`, then `gemini-pro-orches
 `antigravity`. Add `--efficiency` to swap those two when an outcome includes efficiency, even in mixed work.
 CI speed, back-pressure, check selection or relevance, profiling, benchmarks, throughput, memory, bundle,
 query and cost optimization qualify. Then try `claude-fable-5-2` with `effort=medium` and
-`claude-opus-5-5` with `effort=high`.
+`claude-opus-5-6` with `effort=high`.
 
 Honor pins and binding rules. Report conflicts before launch. Prefer most remaining headroom within a tier,
 count aliases once, verify stale limits and skip exhausted or incompatible routes. After plans and Antigravity,
