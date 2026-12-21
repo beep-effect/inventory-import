@@ -14,10 +14,10 @@ name. Where a note needs a column, name the field it fills ("the column that fil
 
 ## Set up
 
-- **The local app, not a stage.** Run `bun run db:reset`, then `bun run dev`, at a commit on `main`, and write that
-  commit down. A hosted stage was ruled out on 2026-11-26 because it needs a deploy and would put their file in its
-  database. The app opens signed in as Dana Whitfield, an admin of Example Works (test). Leave it full size on the
-  Import page, at Upload.
+- **Use a fresh local worktree.** Record the commit on `main`. Follow the [setup steps](SESSION.md#before-they-sit-down)
+  to run `bun run dev` from its root and open the printed HTTPS address. Check the test account and empty Items
+  list before leaving the window full size on Import at Upload. Rehearse in a different checkout because the
+  local app keeps its data across restarts. Keep the participant's file off hosted stages.
 - **Their own file**, a .csv or .xlsx they really use, opened from their own folder. The samples in `public/samples/`
   are for you, to rehearse the run the day before. A session run on a sample does not meet the SPEC: if they bring no
   file, run it anyway, mark it "sample" in the record, and book a second one.

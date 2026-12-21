@@ -18,9 +18,12 @@ fill ("the column that fills Unit of measure"), never its heading.
 
 ## Before they sit down
 
-- `bun run db:reset`, then `bun run dev`, so the session starts with an empty database and the import's counts come
-  from their file alone. The app opens signed in as Dana Whitfield, an admin of Example Works (test).
-- Open http://localhost:5173 on the Import page, at the Upload step, and leave the window full size.
+- Use a fresh worktree at a recorded commit on `main`. Rehearse with samples in a separate checkout.
+  The local app keeps its data across restarts, so restarting after rehearsal would carry those items into the counts.
+- Follow [local development](../../docs/local-development.md) to run `bun run dev` from the worktree root.
+  Open the HTTPS address it prints. Before the person sits down, check that you are Dana Whitfield in
+  Example Works (test) and that Items is empty. If there are items, stop and check which worktree you opened.
+- Leave the window full size on the Import page at Upload.
 - Have the record below open somewhere they cannot see it.
 - Do not show them the sample files or the Items page first. The session is about their file.
 
