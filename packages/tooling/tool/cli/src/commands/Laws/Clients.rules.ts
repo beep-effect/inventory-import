@@ -1,5 +1,5 @@
 /**
- * A caller must import the client package or one of its submodules, and its test must import the package or a caller.
+ * A caller must have a runtime import of the client package or one of its submodules, and its test must import the package or a caller.
  *
  * @packageDocumentation
  */
@@ -34,8 +34,10 @@ export const clientFindings = (sources: R.ReadonlyRecord<string, string>): Reado
       O.exists(R.get(sources, file), (source) =>
         A.some(
           readWrittenImports({ file, source }),
-          ({ specifier, reexport }) =>
-            !reexport && (specifier === client.package || Str.startsWith(`${client.package}/`)(specifier))
+          ({ specifier, reexport, typeOnly }) =>
+            !reexport &&
+            (file === client.test || !typeOnly) &&
+            (specifier === client.package || Str.startsWith(`${client.package}/`)(specifier))
         )
       )
     const importsCaller = (file: string) =>
