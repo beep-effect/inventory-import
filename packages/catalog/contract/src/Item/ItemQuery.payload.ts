@@ -121,6 +121,7 @@ export declare namespace ItemPageRow {
 /**
  * One page of items, and how many pages and items the same filters give in all
  *
+ * @see {@link ItemPage.Encoded} for the item rows, page count and total the query supplies
  * @category models
  */
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
@@ -148,6 +149,7 @@ export declare namespace ItemPage {
   /**
    * `ItemPage` on the wire.
    *
+   * @see {@link ItemPage} for how the query result becomes a page of stored items
    * @category models
    */
   export interface Encoded {
@@ -367,6 +369,7 @@ const CountedFacets = S.declare(
  *
  *
  *
+ * @see {@link ItemFacets.Encoded} for the counts and ranges to send with the available filters
  * @category models
  */
 export const ItemFacets = ItemFacetsWire.pipe(
@@ -385,6 +388,7 @@ export declare namespace ItemFacets {
   /**
    * `ItemFacets` on the wire.
    *
+   * @see {@link ItemFacets} for how the filter controls read counts and ranges
    * @category models
    */
   export interface Encoded {
