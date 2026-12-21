@@ -85,7 +85,7 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
       which names its harness.
 - [x] Every law that check-selection's comparison lists as run by file runs at the edit. `bun run check` refuses a
       law on that list that the edit stage leaves out.
-- [ ] A type error written into one file is refused at the edit in two sessions on one machine, and the record
+- [x] A type error written into one file is refused at the edit in two sessions on one machine, and the record
       shows one server answered both.
 - [x] Each law that reads the whole tree, the Fallow audit and the similar-code review is listed with what it can
       say at the edit or the commit under the ceiling, or with the reason it stays in CI.
