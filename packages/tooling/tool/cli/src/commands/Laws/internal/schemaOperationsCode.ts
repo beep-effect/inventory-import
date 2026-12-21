@@ -248,6 +248,8 @@ const hasOperationSite = (node: ts.Node): boolean => {
  * factories, form reads without a key and preset constructors. Inspect nested calls even when the
  * enclosing call only takes a callback or data.
  *
+ * **Details**
+ *
  * A script shares its globals with other roots in a TypeScript program. Keep scripts, ambient
  * modules and explicit global augmentations in their own program when reviewing a patch.
  *
