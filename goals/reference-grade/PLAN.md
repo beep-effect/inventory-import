@@ -459,13 +459,13 @@ active stays open with its owner named.
 | 4 | On a phone the result's grey line is cut to one line | True: `PageHeaderLine` truncates | Fix: the line wraps on a narrow screen, looked at at 375 px | done [history](history/2026-12-03-step-9-line-4.md) |
 | 5 | A filter typed on Items, then a click to another page within ⅓ s, is written into that page's address | True by reading: the guard compares the filters, not the page | Fix: the guard compares the page too, with a test of leaving the page, looked at | done [history](history/2026-12-03-step-9-line-5.md) |
 | 6 | A take-back restores at most ten replaces of one item in turn; no test of two rows replacing one SKU | The cap of ten is in D1's take-back; the model's saga has none. Two rows of one SKU now both wait, so the second half no longer happens | Owned: [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) layer 5, the D1 path removed | todo |
-| 7 | A waiting row is held as decided by someone else when nobody decided it | True by reading; two neighbouring causes fixed (`c0de1987`, `91aada7b`) | Owned: alchemy-domain-uptake move 3 (the per-tab queue), then the case run again | doing |
-| 8 | A left-out row whose answer was lost is sent again over a colleague's put-back | True by reading in D1; the model refuses a press decided since | Owned: alchemy-domain-uptake move 3 | doing |
-| 9 | An accept unticked and ticked again behind a colleague's rematch is dropped without a word | True by reading | Owned: alchemy-domain-uptake move 3 | doing |
-| 10 | "Keep this tab's" beside a closed tab's decision keeps nothing | True: still offered on a refused side | Owned: alchemy-domain-uptake move 3 | doing |
-| 11 | A save on its way at a reload lands over a newer decision | True by reading | Owned: alchemy-domain-uptake move 3, the commands' ids and ordered queue | doing |
+| 7 | A waiting row is held as decided by someone else when nobody decided it | True by reading; two neighbouring causes fixed (`c0de1987`, `91aada7b`) | Owned: alchemy-domain-uptake move 3 (the per-tab queue), then the case run again | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 8 | A left-out row whose answer was lost is sent again over a colleague's put-back | True by reading in D1; the model refuses a press decided since | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 9 | An accept unticked and ticked again behind a colleague's rematch is dropped without a word | True by reading | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 10 | "Keep this tab's" beside a closed tab's decision keeps nothing | True: still offered on a refused side | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 11 | A save on its way at a reload lands over a newer decision | True by reading | Owned: alchemy-domain-uptake move 3, the commands' ids and ordered queue | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
 | 12 | With rows waiting, Import asks "Import 155 items?" and then says nothing was imported | True: the dialog opens before the waiting rows are known | Fix after ui-grammar step 12: with rows waiting, Import goes to them | done [browser proof](history/2026-12-15-waiting-row.md) |
-| 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7` | Owned: alchemy-domain-uptake move 3 | doing |
+| 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7` | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
 | 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Accepted as written by Benjamin: it fails closed | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Accepted as written by Benjamin: the code missed never runs | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 16 | No test fails without the browser-storage guard in the review's kept store and the sign-in writes | Partly fixed: one guarded module, `@beep/browser` Storage, with its tests; a refused read of the kept store is tested, a refused write is not | Fix: a kept-store test where the write is refused | done [history](history/2026-12-03-step-9-line-16.md) |
@@ -481,7 +481,7 @@ active stays open with its owner named.
 | [package-quality-loop](../package-quality-loop/PLAN.md#the-end-acceptance-on-main) | The package reviews before the re-rating | Completion gate passed on December 16 |
 | [ci-speed](../ci-speed/PLAN.md#closing-note) | The median longest job fell to 380 seconds against a 420-second target | Closed with an exception. Three November 29 pushes failed the full check. |
 | [ci-cache](../ci-cache/PLAN.md#closing-note) | The documents-only run replayed 24 of 28 laws | Closed with two evidence gaps. The cross-team request and replay after a local check remain unverified. |
-| [person-session](../person-session/decisions/2026-12-09-the-operations-session-follows-the-sutton-walk.md) | An operations person tries their own spreadsheet | Parked until the signed-in Sutton walk is recorded |
+| [person-session](../person-session/PLAN.md#1-the-session) | An operations person tries their own spreadsheet | Sutton walk verified. The operations session still has no record. |
 
 ## Current blocker
 
@@ -489,7 +489,8 @@ At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache s
 unchecked criteria above. Their closing notes preserve the limits of the evidence.
 
 The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) passed.
-The streak is two of seven. On December 17 Catalog exploration reported a fourth skipped
+All 11 jobs passed on the [December 20 scheduled run](https://github.com/beep-effect/inventory-import/actions/runs/50638865495)
+at `235680fd21`, bringing the streak to three of seven. On December 17 Catalog exploration reported a fourth skipped
 policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
 aligned the assertion with Verify. The search still skips all four policies.
 

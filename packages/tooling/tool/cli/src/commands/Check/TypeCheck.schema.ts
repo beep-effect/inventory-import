@@ -8,6 +8,7 @@ import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoFile } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -31,7 +32,15 @@ export class TypeCheckQuestion extends S.Opaque<TypeCheckQuestion, { readonly br
     file: RepoFile.pipe(S.annotateKey({ description: "The edited file relative to that directory" })),
     sha256: Sha256Hex.pipe(S.annotateKey({ description: "The SHA-256 of the edited bytes" }))
   }).pipe($I.annotate("TypeCheckQuestion", { description: "One version of a file in one checkout" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TypeCheckQuestion).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(TypeCheckQuestion)
+}
 
 export declare namespace TypeCheckQuestion {
   /**
@@ -118,4 +127,41 @@ export declare namespace TypeCheckAnswer {
     | { readonly _tag: "Errors"; readonly diagnostics: A.NonEmptyReadonlyArray<FileDiagnostic.Encoded> }
     | { readonly _tag: "Unanswered"; readonly reason: "NotRunning" | "Busy" | "UnknownFile" | "TimedOut" }
     | { readonly _tag: "ContentChanged" }
+}
+
+/**
+ * One server's reply to an edit
+ *
+ * @see {@link TypeReply.Encoded} for the wire representation.
+ *
+ * @category models
+ */
+export class TypeReply extends S.Opaque<TypeReply, { readonly brand: unique symbol }>()(
+  S.Struct({
+    server: S.String.check(S.isUUID()).pipe(
+      S.annotateKey({ description: "Random identifier for one server lifetime" })
+    ),
+    answer: TypeCheckAnswer.pipe(S.annotateKey({ description: "The verdict for this connection's question" }))
+  }).pipe($I.annotate("TypeReply", { description: "One server's reply to an edit" }))
+) {
+  static readonly FromJson = S.fromJsonString(TypeReply).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+export declare namespace TypeReply {
+  /**
+   * The wire representation of one reply.
+   *
+   * @see {@link TypeReply} for the validated reply.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly server: string
+    readonly answer: TypeCheckAnswer.Encoded
+  }
 }

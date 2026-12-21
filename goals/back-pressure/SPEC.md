@@ -81,22 +81,22 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
       the "before" week.
 - [ ] The late checks are a committed list, each with the stage that first refuses it and its share of the "before"
       week's refusals. `bun run check` refuses a check of `ci.yml` that is on neither that list nor the edit stage.
-- [ ] One refused edit in each of Claude Code, Codex, Cursor, Junie and Grok, each read from the record's line,
+- [x] One refused edit in each of Claude Code, Codex, Cursor, Junie and Grok, each read from the record's line,
       which names its harness.
-- [ ] Every law that check-selection's comparison lists as run by file runs at the edit. `bun run check` refuses a
+- [x] Every law that check-selection's comparison lists as run by file runs at the edit. `bun run check` refuses a
       law on that list that the edit stage leaves out.
-- [ ] A type error written into one file is refused at the edit in two sessions on one machine, and the record
+- [x] A type error written into one file is refused at the edit in two sessions on one machine, and the record
       shows one server answered both.
-- [ ] Each law that reads the whole tree, the Fallow audit and the similar-code review is listed with what it can
+- [x] Each law that reads the whole tree, the Fallow audit and the similar-code review is listed with what it can
       say at the edit or the commit under the ceiling, or with the reason it stays in CI.
-- [ ] On one pull request, the session that owns it reads the failed step's refusal within a minute of the job
+- [x] On one pull request, the session that owns it reads the failed step's refusal within a minute of the job
       ending, and the run of that session shows no call to GitHub in that minute.
 - [ ] Over the "after" week the record shows the edit stage's calls of one hook version under 5 seconds and under
       1 GiB at the peak, both at the 95th percentile, and the type-check server under its ceiling.
 - [ ] The "after" week meets the number of the objective, written in PLAN beside the "before" week.
 - [ ] The jobs and tasks `ci.yml` ran in the "before" week all still run: read from `bun run beep ci plan` on a
       change that reaches everything.
-- [ ] `docs/laws.md`, `docs/agents.md` and `docs/standards/engineering.md` say what runs at the edit, under which
+- [x] `docs/laws.md`, `docs/agents.md` and `docs/standards/engineering.md` say what runs at the edit, under which
       ceiling, and how a session is told of a red job.
 
 ## Decisions

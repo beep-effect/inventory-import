@@ -27,9 +27,11 @@ session, read them again first.
 **To do.** Benjamin runs it: one operations person with a spreadsheet they really use, on `bun run dev` on his
 machine, him beside them. The record goes below this line.
 
-**Blocker.** After the customer map's signed-in walk
-([decision](decisions/2026-12-09-the-operations-session-follows-the-sutton-walk.md)). The goal stays parked until
-that walk is recorded.
+**Prerequisite verified on December 20.** The [signed-in Sutton walk](https://github.com/beep-effect/sutton-map/blob/7e7fad22610d85e25e50575e7adef6a18d42e6e7/explorations/sutton-product-map/research/08-the-signed-in-walk.md)
+recorded 71 states and 83 transitions on December 9. That satisfies the
+[ordering decision](decisions/2026-12-14-person-session-stays-parked-behind-sutton-walk.md).
+The walk covered empty inventory lists. Step 1 still needs observations from a person importing
+their own spreadsheet. The hold on new machinery continues until that session is recorded.
 
 ## 2. What it found
 

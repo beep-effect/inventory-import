@@ -17,28 +17,22 @@ refusals by check, and is what every later step is compared with.
 | 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | done [the before week](history/2026-12-17-step-0-week.md) |
 | 1 | The edit stage in every harness: Codex, Cursor, Junie and Grok run `bun run beep hook edit` after an edit as Claude Code does, each through its own hook or the nearest thing it has | four harnesses no longer wait for CI to hear a law | nothing | done [Junie refused](history/2026-12-17-step-1-junie-done.md) |
 | 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | doing [the first reading](history/2026-12-17-step-2-first-reading.md) |
-| 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | todo |
+| 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | doing [two live sessions](history/2026-12-21-step-3-live-sessions.md) |
 | 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | doing [the inventory](history/2026-12-17-step-4-inventory.md) |
 | 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | done [told whole](history/2026-12-14-step-5-done.md) |
 | 6 | The "after" week against the line, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
 
 ## Blocker
 
-Step 0 is done. Step 1's last proof, one refused Junie edit, waited for Junie's JetBrains cycle, which reset
-2026-12-17. Step 2 is free to start: the ceiling of a call is
-[answered](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md), and each law it adds keeps the hook's 95th percentile under it. [check-selection](../check-selection/PLAN.md)'s
-step 3, which proves a law by file, is done. Step 3 waited for step 0's seven-day report
-([decision](../../explorations/check-selection/decisions/2026-12-14-back-pressure-step-3-waits-for-step-0-report.md)),
-which is written; its measurement and its server's ceiling are still Benjamin's.
+Steps 0 and 1 are done. Step 2 still needs the [edit time and memory limits](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)
+met across a week. For step 3, [two live sessions](history/2026-12-21-step-3-live-sessions.md) received type
+errors from one temporary server. The permanent memory ceiling remains open.
 Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
 steps 0–2 proceed on `2026-12-17` independently of the `~2026-12-22` hosted CI measurement window.
 
 ## Benjamin's
 
-- **Step 3's measurement.** A type-check server held open beside several sessions is local work that the standing
-  rule against local checks does not allow. The run is asked for by dialog with its expected load, on the machine
-  he names.
-- **Step 3's ceiling.** How much memory one server may hold on a machine, asked with the measurement.
+- **Step 3’s ceiling.** Benjamin sets the permanent memory limit using the [initial measurement](history/2026-12-20-step-3-measurement.md) and the [live session results](history/2026-12-21-step-3-live-sessions.md).
 - **The ceiling of a call**, answered 2026-12-17: 5 seconds and 1 GiB, each read at the 95th percentile of one hook
   version's calls
   ([decision](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)).
