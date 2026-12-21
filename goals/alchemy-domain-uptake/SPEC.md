@@ -82,7 +82,7 @@ use here" with a reason that still holds.
 - [x] Every block the library exports at the pinned commit, Foldkit and `EffectUI` apart, is imported somewhere in `packages/` or
       `apps/`, or listed under "Blocks with no use here" with a reason that still holds.
       [Pinned package inventory](INVENTORY.md#package-at-6f7c0aa-on-december-21), checked again on main at
-      `2e69096c9d`. All 30 import locations matched. The table accounts for the other 35 modules, the 26 additional
+      `7da71a1a8e`. All 30 import locations matched. The table accounts for the other 35 modules, the 26 additional
       root exports and the 17 nested modules.
 - [x] `bun run beep docs check` passes. See the [catalog verification record](history/2026-12-21-catalog-verification.md).
 
