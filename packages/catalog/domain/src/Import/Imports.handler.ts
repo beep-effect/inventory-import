@@ -808,6 +808,19 @@ export const importsEndpoints = Effect.gen(function* () {
     ReadonlyArray<{ readonly id: ImportId; readonly organizationId: Member["organizationId"] }>
   >([])
 
+  // After recovery D1 keeps items edited since the import. The model's walk may already have removed them.
+  const warnIfRecoveryKeptItems = Effect.fn("imports.warnIfRecoveryKeptItems")(function* (input: {
+    readonly id: ImportId
+    readonly organizationId: Member["organizationId"]
+  }): Effect.fn.Return<void, StorageUnavailable> {
+    const after = yield* imports.takeBackState(input.id, input.organizationId)
+    if (A.isReadonlyArrayNonEmpty(after.kept)) {
+      yield* Effect.logWarning(
+        "A take-back finished late kept items changed after the import; the catalog's model may hold no row for them"
+      ).pipe(Effect.annotateLogs({ "import.id": input.id, "import.take_back.kept": after.keptCount }))
+    }
+  })
+
   const finishedIfCutOff: {
     (draft: Draft): (actor: Member) => Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
     (actor: Member, draft: Draft): Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
@@ -854,14 +867,7 @@ export const importsEndpoints = Effect.gen(function* () {
           )
         )
       if (wrote) {
-        // An item changed after the import is kept by D1, while the model's walk may already have removed it: logged with
-        // the import and how many were kept, and named on the Result step with the items any take-back kept.
-        const after = yield* imports.takeBackState(draft.id, actor.organizationId)
-        if (A.isReadonlyArrayNonEmpty(after.kept)) {
-          yield* Effect.logWarning(
-            "A take-back finished late kept items changed after the import; the catalog's model may hold no row for them"
-          ).pipe(Effect.annotateLogs({ "import.id": draft.id, "import.take_back.kept": after.keptCount }))
-        }
+        yield* warnIfRecoveryKeptItems({ id: draft.id, organizationId: actor.organizationId })
       }
       return yield* find(actor, draft.id)
     })
