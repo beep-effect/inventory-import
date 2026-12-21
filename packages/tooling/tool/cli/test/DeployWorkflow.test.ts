@@ -888,6 +888,7 @@ layer(here)("the deploy workflow", (it) => {
       expect(ci.jobs.night.needs).not.toContain("relevance")
       const job = ci.jobs.relevance
       expect(job.name).toBe("Weekly CI relevance")
+      expect(job["timeout-minutes"]).toBe(30)
       expect(job.if).toBe(
         "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}"
       )
@@ -919,7 +920,7 @@ layer(here)("the deploy workflow", (it) => {
       ).toEqual(
         O.some({
           continueOnError: true,
-          run: "bun run beep ci relevance-weekly --budget 800",
+          run: "timeout --kill-after=30s 24m bun run beep ci relevance-weekly --budget 800",
           xdg: ""
         })
       )
