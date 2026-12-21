@@ -619,7 +619,7 @@ it.effect(
 it.effect(
   "records the handler's elapsed milliseconds in the request duration histogram",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const path = "/api/v1/items/42/timed"
+    const path = "/api/v1/activity/42/timed"
     const routes = Layer.merge(
       HttpRouter.add("GET", path, Effect.succeed(HttpServerResponse.empty()).pipe(Effect.delay("1200 millis"))),
       RequestMetrics
@@ -628,7 +628,7 @@ it.effect(
     const registry = Metric.MetricRegistry.defaultValue()
     const labels = {
       "http.request.method": "GET",
-      "http.route": "/api/v1/items",
+      "http.route": "/api/v1/activity",
       "http.response.status_class": "2xx"
     }
     const context = yield* Effect.context<never>()
@@ -647,7 +647,7 @@ it.effect(
 it.effect(
   "counts router misses and handler defects under stable request labels",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const path = "/api/v1/items/42/defect"
+    const path = "/api/v1/activity/42/defect"
     const routes = Layer.merge(
       HttpRouter.add("GET", path, Effect.die(Invariant.make({ message: "Synthetic telemetry failure" }))),
       RequestMetrics
@@ -662,7 +662,7 @@ it.effect(
     expect((yield* Effect.promise(() => serve(page(path, {})))).status).toBe(500)
     for (const labels of [
       { "http.route": "other", "http.response.status_class": "4xx" },
-      { "http.route": "/api/v1/items", "http.response.status_class": "5xx" }
+      { "http.route": "/api/v1/activity", "http.response.status_class": "5xx" }
     ]) {
       const dimensions = R.set(labels, "http.request.method", "GET")
       const count = yield* Meter.read(httpRequests, dimensions).pipe(
@@ -680,7 +680,7 @@ it("groups only registered API routes and matches their path boundary", () => {
   expect(routeOf("/api/v1/activity/batches/a?query=synthetic")).toBe("/api/v1/activity")
   expect(routeOf("/api/v1/openapi.json")).toBe("/api/v1/openapi.json")
   expect(routeOf("/api/model/catalog/member")).toBe("/api/model")
-  expect(routeOf("/api/v1/items-private")).toBe("other")
+  expect(routeOf("/api/v1/activity-private")).toBe("other")
   expect(routeOf("/synthetic/person")).toBe("other")
 })
 

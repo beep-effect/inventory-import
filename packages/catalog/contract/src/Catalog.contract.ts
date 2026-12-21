@@ -1,5 +1,5 @@
 /**
- * The catalog's HTTP contract: imports, items and the table assistant. The app adds these groups to its `Api`,
+ * The catalog's HTTP contract: imports and the table assistant. The app adds these groups to its `Api`,
  * which gives them the `/api/v1` prefix, the same-origin rule and the problem documents.
  *
  * @packageDocumentation
@@ -39,15 +39,12 @@ import {
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { DiscordChannelId } from "./Import/values/DiscordChannelId.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
-import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
-import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
 import { $I } from "./internal/identity.ts"
 import { ImportId } from "./values/ImportId.id.ts"
-import { ItemId } from "./values/ItemId.id.ts"
 import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
 import { RowId } from "./values/RowId.id.ts"
 
@@ -414,141 +411,6 @@ export declare namespace ItemQueryParams {
  * @category constants
  */
 export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
-
-/**
- * The item id in the address matches no item of the caller's organization: it was never there, or it was taken back
- *
- * **Details**
- *
- * The item id in the address matches no item of the caller's organization: never there, or taken back.
- *
- * @category errors
- */
-export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>($I.id("ItemNotFound"))(
-  "ItemNotFound",
-  { reason: ReasonForPerson },
-  {
-    description:
-      "The item id in the address matches no item of the caller's organization: it was never there, or it was taken back",
-    httpApiStatus: 404
-  }
-) {
-  /** A refusal: one Info line naming who was refused what, with no stack. */
-  override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Info"
-  }
-
-  static readonly is = S.is(this)
-}
-export declare namespace ItemNotFound {
-  /**
-   * `ItemNotFound` on the wire.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly _tag: "ItemNotFound"
-    readonly reason: string
-  }
-}
-
-/**
- * The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between
- *
- * **Details**
- *
- * The edit was made on an older revision of the item and says something else than what is stored now: someone
- * changed it in between. Nothing was written; `item` is the item as it is now, for the screen to show.
- *
- * @category errors
- */
-export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>($I.id("ItemChanged"))(
-  "ItemChanged",
-  { reason: ReasonForPerson, item: StoredItem },
-  {
-    description:
-      "The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between",
-    httpApiStatus: 409
-  }
-) {
-  /** A refusal: one Warn line naming who was refused what, with no stack. */
-  override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Warn"
-  }
-
-  static readonly is = S.is(this)
-}
-export declare namespace ItemChanged {
-  /**
-   * `ItemChanged` on the wire.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly _tag: "ItemChanged"
-    readonly reason: string
-    readonly item: StoredItem.Encoded
-  }
-}
-
-/**
- * Why an edit of an item is refused
- *
- * **Details**
- *
- * Why an edit of an item is refused: each refusal `edit` answers with, closed once.
- *
- * @category models
- */
-export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
-  $I.annotate("EditRejection", { description: "Why an edit of an item is refused" }),
-  S.toTaggedUnion("_tag")
-)
-export type EditRejection = typeof EditRejection.Type
-export declare namespace EditRejection {
-  /**
-   * `EditRejection` on the wire.
-   *
-   * @category models
-   */
-  export type Encoded = Forbidden.Encoded | ItemNotFound.Encoded | ItemChanged.Encoded
-}
-
-/**
- * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
- * which also means the import that created it can no longer take it back. The Items page's table, its filters' values
- * and every item by SKU are the catalog's model's questions (`ItemsPage`, `ItemFacets`, `ItemsBySku`), not endpoints
- * here: only the edit is.
- *
- * @category models
- */
-// literal-case: HttpApi accessor name
-export class ItemsApi extends HttpApiGroup.make("items")
-  .add(
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.put("edit", "/:id", {
-      params: {
-        id: ItemId.annotateKey({
-          description: "The item's id, as the catalog model's query `ItemsPage` gives it (`id`)"
-        })
-      },
-      payload: ItemEdit,
-      success: StoredItem,
-      error: EditRejection.members
-    })
-      .annotate(OpenApi.Summary, "Change one item")
-      .annotate(
-        OpenApi.Description,
-        "Sets every value of one item but its SKU, tags, dimensions and vendors, on the revision the person saw. Safe to send twice: the same edit again (a double click, a retry) writes nothing and answers the item. An edit made on an older revision that says something else is refused with 409 `ItemChanged`, which carries the item as it is now. A changed item can no longer be taken back with its import. Needs the editor role."
-      )
-  )
-  .middleware(Identity)
-  .prefix("/items")
-  .annotate(OpenApi.Title, "Items")
-  .annotate(
-    OpenApi.Description,
-    "The items an organization has. An item is created by confirming an import and removed by taking that import back; an editor can change one in between, and a changed item stays when its import is taken back."
-  ) {}
 
 // The table assistant: a request typed in words becomes a checked change to the person's own view of a table. Any
 // signed-in member may use it, because it changes nothing stored; it is still a POST under the identity middleware,

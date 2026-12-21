@@ -11,7 +11,7 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 
-import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { ItemFacets, ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -55,7 +55,7 @@ export interface ItemPagesShape {
   readonly page: (asked: {
     readonly organizationId: OrganizationId
     readonly query: ItemQuery
-  }) => Effect.Effect<ItemPage, StorageUnavailable>
+  }) => Effect.Effect<ModelItemPage, StorageUnavailable>
   /**
    * Each category, unit, active flag and lot-tracked flag in use with its count, the lowest and highest quantity on
    * hand and unit cost, and how many items there are in all.

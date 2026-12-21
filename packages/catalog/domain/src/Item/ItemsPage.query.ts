@@ -6,18 +6,19 @@
  *
  * **Details**
  *
- * It took the place of `GET /items/page`, with the same input and the same answer, so the screen moved to it without
- * changing what the person reads. Asked with an `EditItem` receipt as `atLeast`, it waits until
+ * It took the place of `GET /items/page`, adding the opaque version to every row. Older hosts can still
+ * answer without it. Asked with an `EditItem` receipt as `atLeast`, it waits until
  * `ItemRows` has written that edit.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage, ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -41,7 +42,8 @@ export class ItemsPage extends Domain.Query(
   "ItemsPage",
   {
     input: ItemQuery.fields,
-    success: ItemPage,
+    // The port only produces ModelItemPage. Deployed hosts still return the original ItemPage.
+    success: S.Union([ModelItemPage, ItemPage]),
     waitsFor: [ItemRows],
     middleware: [Session],
     rejects: [StorageUnavailable]
@@ -60,7 +62,11 @@ export class ItemsPage extends Domain.Query(
 export const ItemsPageLive = ItemsPage.toLayer(
   Effect.gen(function* () {
     const pages = yield* ItemPages
-    return Effect.fn("ItemsPage.read")(function* (input): Effect.fn.Return<ItemPage, StorageUnavailable, CurrentActor> {
+    return Effect.fn("ItemsPage.read")(function* (input): Effect.fn.Return<
+      ModelItemPage,
+      StorageUnavailable,
+      CurrentActor
+    > {
       const actor = yield* CurrentActor
       return yield* pages.page({
         organizationId: OrganizationId.make(actor.organizationId),

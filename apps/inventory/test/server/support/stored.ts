@@ -6,22 +6,24 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as TestClock from "effect/testing/TestClock"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
-import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
-import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+import { memberEdits } from "@inventory/catalog-domain/Item/ItemEdit.memory"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -76,12 +78,37 @@ export const pastImportsOf = Effect.fn("test.pastImportsOf")(function* (
   return listed.imports
 })
 
-/**
- * The id the Items page names an item of `organizationId` by: the one the catalog's model's `ItemsPage` gives it,
- * worked out from its SKU's key. An edit on a server that runs the model is sent with this id; the `item` table's own
- * id names nothing there.
- *
- * @category converting
- */
-export const pageIdOf = (item: { readonly organizationId: string; readonly sku: string }): ItemId =>
-  itemIdOf(itemInstanceOf({ organizationId: item.organizationId, sku: skuKey(item) }))
+/** Marcus reads and saves through the member API with the site's session headers. */
+export const editsAsMarcus = Effect.gen(function* () {
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  return memberEdits({ member, organizationId: "org_prairie", headers: R.singleton(actingAsHeader, "mem_marcus") })
+})
+
+/** Return the projected row once the edit's commits are visible. */
+export const editAsMarcus = (edit: ItemEdit) =>
+  editsAsMarcus.pipe(
+    Effect.flatMap((items) =>
+      Effect.raceFirst(
+        items.save(edit).pipe(Effect.orDie),
+        TestClock.adjust("25 millis").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+      )
+    ),
+    as("mem_marcus"),
+    Effect.scoped
+  )
+
+/** Reproduce a pre-model rename between the walk and recovery of the D1 take-back. */
+export const historicalRename = Effect.fn("test.historicalRename")(function* ({
+  item,
+  name
+}: {
+  readonly item: StoredItem
+  readonly name: string
+}): Effect.fn.Return<number, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  const rows = yield* sql`UPDATE item SET name = ${name}, revision = revision + 1,
+      updatedById = 'mem_marcus', updatedBy = 'Marcus Oyelaran', updatedAt = createdAt
+      WHERE organizationId = 'org_prairie' AND id = ${item.id} AND revision = ${item.revision} RETURNING id`
+  return A.length(rows)
+}, Effect.orDie)

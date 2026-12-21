@@ -35,7 +35,6 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
@@ -83,7 +82,7 @@ import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { itemsAs, storedItems } from "./support/stored.ts"
+import { editAsMarcus, itemsAs, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 import { BrowserPage, previews, requests } from "./supported/page.ts"
 
@@ -109,8 +108,6 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
-      | ItemNotFound
-      | ItemChanged
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -118,14 +115,14 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      | TestApiNeeds<"activity" | "imports" | "items">
+      | TestApiNeeds<"activity" | "imports">
       | Models
       | ImportStore
       | ItemStore
       | ChildProcessSpawner.ChildProcessSpawner
       | Path.Path
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
 
@@ -367,26 +364,9 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
 
       // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
-      const edited = yield* client.items
-        .edit({
-          params: { id: crate.id },
-          payload: ItemEdit.make({
-            revision: crate.revision,
-            sku: crate.sku,
-            name: "Fiberglass Crate, large",
-            description: crate.description,
-            category: crate.category,
-            uom: crate.uom,
-            unitCost: cost("4.6"),
-            quantityOnHand: crate.quantityOnHand,
-            reorderPoint: crate.reorderPoint,
-            stocking: crate.stocking,
-            lotTracked: crate.lotTracked,
-            firstReceivedOn: crate.firstReceivedOn,
-            aisleLabel: crate.aisleLabel
-          })
-        })
-        .pipe(marcus)
+      const edited = yield* editAsMarcus(
+        ItemEdit.make(Struct.assign(crate, { name: "Fiberglass Crate, large", unitCost: cost("4.6") }))
+      )
       expect([edited.name, digits(edited.unitCost), edited.revision, edited.tags]).toEqual([
         "Fiberglass Crate, large",
         "4.6",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:78fabecca0a3babfc1e37fdc67bb4a60b1755ac6f4a1a5a8e297227d37f0740e",
+  "review_key": "similar-code:review:v1:bdd3d8401c40f03517ca61fef3390d0ec7d71c31c4a39b25413a888e9d02b827",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnEditChangesTheAisleLabel rejects an aisle change by another command. The edit version rule only applies to EditItem and would accept such a change by a replace. The two checks cover different commands."
+}

@@ -230,7 +230,7 @@ describe("the Apis at each hosted model's two addresses", () => {
     ])
   })
 
-  it("a model's member Api lists none of the commands its server Api serves", () => {
+  it("member and server command sets are disjoint for every hosted model", () => {
     const tags = (api: Serving) => A.map(api.commands, (command) => command.tag)
     const shared = A.map(HostedModel.literals, (model) => [
       model,
@@ -239,7 +239,8 @@ describe("the Apis at each hosted model's two addresses", () => {
     expect(shared).toEqual(A.map(HostedModel.literals, (model) => [model, []]))
     // Said by name for usage: the server's one command is not a member's.
     expect(tags(declared.usage.server)).toEqual(["TakeCall"])
-    // And for the catalog: what the server sends after reading what is stored, none of it a member's.
+    expect(tags(declared.catalog.member)).toContain("EditItem")
+    // The server sends these commands after reading what is stored.
     expect(tags(declared.catalog.server)).toEqual([
       "BeginUpload",
       "DiscardUpload",
@@ -249,7 +250,6 @@ describe("the Apis at each hosted model's two addresses", () => {
       "TakeBackImport",
       "MarkItemsTakenBack",
       "RemoveImport",
-      "EditItem",
       "RemoveItem"
     ])
   })

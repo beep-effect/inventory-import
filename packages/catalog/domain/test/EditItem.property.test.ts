@@ -21,9 +21,15 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import {
+  canMergeItemValues,
+  editVersion,
+  mergeItemValues,
+  sameItemValues
+} from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
+import { CreateVersion } from "@inventory/catalog-domain/Item/values/CreateVersion.value"
 import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 
@@ -37,17 +43,27 @@ const editor = Actor.make({
   role: "editor",
   agent: O.none()
 })
-const target = { organizationId: editor.organizationId, sku: "BLT-0042", expect: "v1", version: "e1", aisle: "A-12" }
+const press = { version: 1, commandId: Str.repeat(20)("confirm/2/0") }
+const target = { organizationId: editor.organizationId, sku: "BLT-0042", expect: "v1", aisle: "A-12" }
 const imported = ["sku", "tags", "dimensions", "vendors"] as const
 // Compared as values: a cost read back from its digits is the same cost in another scale (10 is 1e1 when drawn).
 const sameImported = S.toEquivalence(S.Struct(Struct.pick(ItemFields.fields, imported)))
 
+it("distinguishes positions when long press ids share a prefix and bounds the largest position", () => {
+  const last = editVersion({ commandId: press.commandId + "a", version: 9007199254740991 })
+  const previous = editVersion({ commandId: press.commandId + "b", version: 9007199254740990 })
+  expect(last).not.toBe(previous)
+  expect(last.length).toBeLessThanOrEqual(64)
+  expect(S.decodeUnknownOption(CreateVersion)(last)).toEqual(O.none())
+})
+
 it.effect.prop(
   "an edit preserves the imported SKU, tags, dimensions and vendors as well as the creator and organization",
-  { item: ItemFields.toWrite, edit: ItemValues },
+  { item: ItemFields.toWrite, edit: ItemValues, commandId: S.String },
   Effect.fnUntraced(function* ({
     item,
-    edit
+    edit,
+    commandId
   }): Effect.fn.Return<void, S.SchemaError | NotPermitted | ItemNotFound | EditItem.ItemChanged> {
     const fields = yield* ItemFields.WriteFromJson.encodeEffect(item)
     const before = ItemState.Stored.make({
@@ -59,9 +75,14 @@ it.effect.prop(
     const values = yield* ItemValues.FromJson.encodeEffect(edit)
     // Even if every record value matches, moving the item from no aisle always records one event.
     const command = EditItem.Command.make({ ...target, sku: item.sku, values })
-    const events = yield* EditItem.decide(before, command).pipe(Effect.provideService(CurrentActor, editor))
+    const request = { version: 1, commandId: commandId + press.commandId }
+    const events = yield* EditItem.decide(before, command, request).pipe(Effect.provideService(CurrentActor, editor))
     expect(events).toHaveLength(1)
     const event = yield* Effect.fromOption(A.head(events)).pipe(Effect.orDie)
+    expect(event.version).toBe(`edit/${Str.slice(0, 36)(request.commandId)}@1`)
+    expect(event.version).not.toBe(command.expect)
+    expect(event.version.length).toBeLessThanOrEqual(64)
+    expect(S.decodeUnknownOption(CreateVersion)(event.version)).toEqual(O.none())
     expect(event.by).toBe(editor.memberId)
     expect(event.audit).toEqual(O.some(EditAudit.make({ operator: "Casey Operator" })))
     const after = ItemEdited.evolve(before, event)
@@ -72,8 +93,10 @@ it.effect.prop(
     const stored = yield* ItemFields.FromJson.decodeEffect(after.fields)
     expect(sameImported(Struct.pick(stored, imported), Struct.pick(item, imported))).toBe(true)
     expect(ItemValues.equivalence(stored, edit)).toBe(true)
-    const retry = yield* EditItem.decide(after, command).pipe(Effect.provideService(CurrentActor, editor))
+    const retry = yield* EditItem.decide(after, command, request).pipe(Effect.provideService(CurrentActor, editor))
     expect(retry).toEqual([])
+    expect(EditItem.reply(after, events)).toEqual({ wrote: true, version: event.version })
+    expect(EditItem.reply(after, retry)).toEqual({ wrote: false, version: event.version })
   })
 )
 
@@ -152,7 +175,7 @@ it.effect(
       fields: legacyFields
     })
     const command = validCommand
-    const events = yield* EditItem.decide(before, command).pipe(Effect.provideService(CurrentActor, editor))
+    const events = yield* EditItem.decide(before, command, press).pipe(Effect.provideService(CurrentActor, editor))
     const event = yield* Effect.fromOption(A.head(events)).pipe(Effect.orDie)
     const record = yield* ItemFields.FromJson.decodeEffect(event.fields)
     expect(record.tags).toEqual(["metal", "bolt"])
@@ -163,13 +186,13 @@ it.effect(
     })
     const invalid = ItemState.Stored.make(Struct.assign(before, { fields }))
     const stale = EditItem.Command.make(Struct.assign(command, { expect: "previous" }))
-    const conflict = yield* EditItem.decide(invalid, stale).pipe(
+    const conflict = yield* EditItem.decide(invalid, stale, press).pipe(
       Effect.provideService(CurrentActor, editor),
       Effect.result
     )
     const expected = EditItem.ItemChanged.make({ fields, aisle: invalid.aisle, version: target.expect })
     assertFailure(conflict, expected)
-    const result = yield* EditItem.decide(invalid, command).pipe(
+    const result = yield* EditItem.decide(invalid, command, press).pipe(
       Effect.provideService(CurrentActor, editor),
       Effect.result
     )

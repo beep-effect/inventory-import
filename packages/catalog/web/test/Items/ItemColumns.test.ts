@@ -11,35 +11,48 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
+import * as TestClock from "effect/testing/TestClock"
 
+import * as Domain from "@alchemy.run/domain"
 import { vi } from "vitest"
 
-import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFacets, ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemColumnsOf, itemFacets, quickFilterOptions } from "@inventory/catalog-web/Items/ItemColumns.atoms"
+import { editItemOf } from "@inventory/catalog-web/Items/ItemEditor.atoms"
 import { itemsTable } from "@inventory/catalog-web/Items/ItemsTable.data"
+import { ItemSave } from "@inventory/catalog-web/Items/values/ItemSave.value"
 import { settle } from "@inventory/client/TestWorld"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
 
 import { emptyFacets, itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { receipt, save } from "../support/itemSave.ts"
 
 // The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
 // page with no sidebar cookie, and toasts that say nothing.
 vi.hoisted(() => {
   Object.assign(globalThis, {
     document: { cookie: "" },
-    window: { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined }
+    window: {
+      innerWidth: 1440,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      location: { pathname: "/items", search: "" }
+    }
   })
 })
 const toastModule = vi.hoisted(() => ({
-  toast: Object.assign(() => "1", { dismiss: () => undefined, error: () => "1" }),
+  toast: Object.assign(() => "1", { dismiss: () => undefined, success: () => "1", error: () => "1" }),
   Toaster: () => null
 }))
 vi.mock("@inventory/ui/components/toast", () => toastModule)
@@ -71,9 +84,29 @@ const facets: {
 describe("the Items table's columns", () => {
   it.effect(
     "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       let answer = facets([["Components", 2]], [1.2, 9.6])
-      const model = yield* itemsModelWith({ ...itemsModelStart, facets: () => Effect.sync(() => answer) })
+      const waits: Array<unknown> = []
+      let behind = false
+      const model = yield* itemsModelWith({
+        ...itemsModelStart,
+        edit: () => Effect.succeed(receipt),
+        page: () => Effect.succeed(ModelItemPage.make({ data: [save.base], total: 1, pageCount: 1 })),
+        facets: (_input, options) =>
+          Effect.suspend(() => {
+            waits.push(options?.atLeast)
+            return behind
+              ? Effect.fail(
+                  Domain.ConsistencyTimeout.make({
+                    stream: receipt.stream,
+                    version: receipt.version,
+                    view: "ItemRows",
+                    key: save.base.id
+                  })
+                )
+              : Effect.succeed(answer)
+          })
+      })
       const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {}, model: O.some(model) })
       registry.mount(itemFacets)
       registry.mount(itemColumnsOf(true))
@@ -85,23 +118,23 @@ describe("the Items table's columns", () => {
         return A.map(columns, (column) => applyColumnConfig(column, itemsTable.columns))
       }
       const before = taken()
-      const column = (id: string) => (columns: typeof before) => {
-        const expectedSome1 = A.findFirst(columns, (candidate) => candidate.id === id)
-        assertTrue(O.isSome(expectedSome1), "expected A.findFirst(columns, (candidate) => candidate.id === id)")
-        return expectedSome1.value
+      const selected = (columns: typeof before) => {
+        const column = (id: string) => A.findFirst(columns, (candidate) => candidate.id === id).pipe(Effect.fromOption)
+        return Effect.all(
+          { category: column("category"), unitCost: column("unitCost"), edit: column("edit") },
+          { concurrency: 1 }
+        )
       }
+      const initial = yield* selected(before)
       expect(registry.get(quickFilterOptions)).toEqual({
         category: [{ label: "components", value: "components", count: 2 }],
         uom: [{ label: "EA", value: "EA", count: 2 }]
       })
-      expect([column("category")(before).enableColumnFilter, column("category")(before).meta?.variant]).toEqual([
-        true,
-        "select"
-      ])
-      expect(column("category")(before).meta).toMatchObject({
+      expect([initial.category.enableColumnFilter, initial.category.meta?.variant]).toEqual([true, "select"])
+      expect(initial.category.meta).toMatchObject({
         options: [{ label: "components", value: "components", count: 2 }]
       })
-      expect(column("unitCost")(before).meta).toMatchObject({ min: 1, max: 10 })
+      expect(initial.unitCost.meta).toMatchObject({ min: 1, max: 10 })
 
       // Asked again with the same answer: the very same columns.
       const held = registry.get(itemColumnsOf(true))
@@ -117,24 +150,36 @@ describe("the Items table's columns", () => {
         ],
         [1.2, 41.5]
       )
-      registry.refresh(itemFacets)
+      behind = true
+      const edit = ItemEdit.make(
+        Struct.assign(save.edit, { category: "Packaging" as const, unitCost: BigDecimal.make(415n, 1) })
+      )
+      registry.mount(editItemOf(save.base.id))
+      registry.set(editItemOf(save.base.id), ItemSave.make(Struct.assign(save, { edit })))
       yield* settle
+      expect(A.last(waits)).toEqual(O.some(receipt.commits))
+      expect(registry.get(itemColumnsOf(true))).toBe(held)
+      behind = false
+      yield* TestClock.adjust("400 millis")
+      yield* settle
+      expect(A.last(waits)).toEqual(O.some(receipt.commits))
       const after = taken()
+      const updated = yield* selected(after)
       expect(registry.get(quickFilterOptions).category).toEqual([
         { label: "components", value: "components", count: 1 },
         { label: "packaging", value: "packaging", count: 1 }
       ])
-      expect(column("category")(after).meta).toMatchObject({
+      expect(updated.category.meta).toMatchObject({
         options: [
           { label: "components", value: "components", count: 1 },
           { label: "packaging", value: "packaging", count: 1 }
         ]
       })
-      expect(column("unitCost")(after).meta).toMatchObject({ min: 1, max: 42 })
+      expect(updated.unitCost.meta).toMatchObject({ min: 1, max: 42 })
       // What a cell is drawn with is the same component in every column, the pencil's too.
       expect(A.map(after, (now) => now.cell)).toEqual(A.map(before, (was) => was.cell))
       expect(A.map(after, (now) => now.header)).toEqual(A.map(before, (was) => was.header))
-      expect(column("edit")(after).cell).toBe(column("edit")(before).cell)
+      expect(updated.edit.cell).toBe(initial.edit.cell)
     })
   )
 

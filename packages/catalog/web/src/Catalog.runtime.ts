@@ -1,5 +1,5 @@
 /**
- * The Catalog member Api and the HTTP client for imports, items and assistant. The app provides both clients
+ * The Catalog member Api and the HTTP client for imports and assistant. The app provides both clients
  * to the atom runtime and binds the HTTP helpers and the live-read client at start (`configureCatalog`). Until it
  * does, every call dies with `CatalogUnbound`, each through its own channel (a call's Effect, a fiber that dies, a
  * runtime whose every run dies): a mistake in the app's start, said where the call is made, never a thrown `Error`.
@@ -19,7 +19,7 @@ import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import type { RequestValidation } from "@beep/locale/RequestValidation"
 
-import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import type { AssistantApi, ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { Api, Call, Fork } from "@inventory/client/Call.runtime"
@@ -40,14 +40,11 @@ type AnyEndpointError =
   | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
 /**
- * The typed client for the catalog's three groups.
+ * The typed client for the catalog's HTTP groups.
  *
  * @category models
  */
-export type CatalogApiClient = HttpApiClient.Client<
-  typeof ImportsApi | typeof ItemsApi | typeof AssistantApi,
-  AnyEndpointError
->
+export type CatalogApiClient = HttpApiClient.Client<typeof ImportsApi | typeof AssistantApi, AnyEndpointError>
 /**
  * The name the screens that moved here call the client by.
  *
@@ -63,8 +60,6 @@ export type Client = CatalogApiClient
 export interface CatalogClientShape {
   /** The import history, staging and review endpoints. */
   readonly imports: CatalogApiClient["imports"]
-  /** The stored catalog and item editor endpoints. */
-  readonly items: CatalogApiClient["items"]
   /** The endpoint that interprets requests about the table's view. */
   readonly assistant: CatalogApiClient["assistant"]
 }

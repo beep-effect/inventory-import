@@ -339,18 +339,19 @@ export const formIssuesOfRequest = (
       onNone: A.empty,
       onSome: (slot) => (slot === "payload" ? A.drop(path, 1) : A.empty())
     })
+  const problem = httpReason(error).pipe(
+    O.filter((reason) => reason instanceof HttpClientError.StatusCodeError),
+    O.map((reason) => reason.cause),
+    O.filter(S.is(HttpApiError.BadRequestProblem)),
+    O.orElse(() => O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)))
+  )
   const typed = RequestRejected.is(error)
   const issues = typed
     ? A.map(error.errors, (issue) => ({ path: pathOf(issue.path), message: sayLocatedIssue(issue, {}) }))
-    : S.is(HttpApiError.BadRequestProblem)(error)
-      ? error.pipe(
-          legacyRequestPaths,
-          A.map((path) => ({
-            path: pathOf(path),
-            message: sayRequestIssue(path, { fields: {} })
-          }))
-        )
-      : A.empty()
+    : A.map(A.flatMap(A.fromOption(problem), legacyRequestPaths), (path) => ({
+        path: pathOf(path),
+        message: sayRequestIssue(path, { fields: {} })
+      }))
   if (typed && error.more) {
     const first = A.findFirst(issues, (issue) => A.isReadonlyArrayEmpty(issue.path))
     const message = O.match(first, {

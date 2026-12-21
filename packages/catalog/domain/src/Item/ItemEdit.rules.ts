@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -67,3 +68,17 @@ export const canMergeItemValues = (input: Edit): boolean => O.isSome(merged(inpu
  * @category combinators
  */
 export const mergeItemValues = (input: Edit): string => merged(input).pipe(O.toArray, A.join(""))
+
+/**
+ * The Save id and the position before its event, scoped to this item's stream.
+ *
+ * **Details**
+ *
+ * The browser sends a 36-character UUID. Bound any other id to the same space. The stream position
+ * distinguishes even two presses with the same prefix. The final segment contains an at sign, so no id,
+ * including one with slashes, can turn this token into an import's confirm/row/part.
+ *
+ * @category constructors
+ */
+export const editVersion = ({ commandId, version }: { readonly commandId: string; readonly version: number }): string =>
+  `edit/${Str.slice(0, 36)(commandId)}@${version}`

@@ -36,7 +36,6 @@ import type { AtLeastInput } from "@alchemy.run/domain/Query"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
@@ -162,9 +161,9 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       void,
       ConfirmErrors | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient | Scope.Scope
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
@@ -217,7 +216,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
     "a confirm whose counts' write fails stays confirmed, is written with the import's next event, and its take-back counted as the walk did",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ConfirmErrors | SqlError.SqlError | ItemChanged | ItemNotFound,
+      ConfirmErrors | SqlError.SqlError,
       TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])

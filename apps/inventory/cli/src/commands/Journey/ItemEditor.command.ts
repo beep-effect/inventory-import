@@ -9,9 +9,11 @@ import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
-import * as P from "effect/Predicate"
+import * as O from "effect/Option"
+import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -46,28 +48,33 @@ const play = Effect.fnUntraced(function* ({
 }: {
   readonly page: Page
   readonly origin: URL
-}): Effect.fn.Return<void, StepThrew> {
+}): Effect.fn.Return<void, StepThrew, Scope.Scope> {
   yield* step(() => page.goto(new URL(`/items?search=${sku}`, origin).href))
 
   const edit = page.getByRole("button", { name: `Edit ${name}`, exact: true })
   const dialog = page.getByRole("dialog")
   const saving = page.getByRole("button", { name: `Saving ${name}`, exact: true })
   const cost = dialog.getByRole("textbox", { name: "Unit cost ($)", exact: true })
-  const id = yield* step(() => edit.getAttribute("data-edit-item"))
-  if (P.isNull(id)) return yield* StepThrew.make({ thrown: "The row has no item id." })
-
   yield* step(() => edit.click())
   const original = yield* step(() => cost.inputValue())
   const goodCost = original === "12.34" ? "12.33" : "12.34"
   const pending = yield* Deferred.make<Route>()
+  const forwarded = yield* Queue.unbounded<Route>()
+  yield* Queue.take(forwarded).pipe(
+    Effect.flatMap((route) => step(() => route.fallback())),
+    Effect.forever,
+    Effect.forkScoped
+  )
   yield* step(() =>
-    page.route(
-      `**/api/v1/items/${id}`,
-      (route) => {
+    page.route("**/api/model/catalog/member/**", (route) => {
+      // Queries share this URL. Hold only the first EditItem command.
+      if (
+        O.exists(O.fromNullOr(route.request().postData()), Str.includes('"tag":"EditItem"')) &&
         Deferred.doneUnsafe(pending, Effect.succeed(route))
-      },
-      { times: 1 }
-    )
+      )
+        return
+      Queue.offerUnsafe(forwarded, route)
+    })
   )
   yield* step(() => cost.fill(refusedCost))
   yield* step(() => dialog.getByRole("button", { name: "Save", exact: true }).click())
@@ -76,7 +83,12 @@ const play = Effect.fnUntraced(function* ({
   yield* check({ holds: disabled, words: "The row still offered Edit while the save was out." })
   yield* step(() => dialog.waitFor({ state: "hidden" }))
 
-  const request = yield* Deferred.await(pending)
+  const request = yield* Deferred.await(pending).pipe(
+    Effect.timeoutOrElse({
+      duration: "30 seconds",
+      orElse: () => Effect.fail(StepThrew.make({ thrown: "Save sent no EditItem command." }))
+    })
+  )
   const problem = yield* S.encodeEffect(HttpApiError.BadRequestProblem)(refused).pipe(StepThrew.mapError())
   yield* step(() => request.fulfill({ status: 400, contentType: "application/problem+json", json: problem }))
   yield* step(() => edit.waitFor())
@@ -96,12 +108,20 @@ const play = Effect.fnUntraced(function* ({
   yield* step(() => dialog.getByRole("button", { name: "Save", exact: true }).click())
   yield* step(() => page.getByText(`Saved ${sku}`, { exact: true }).waitFor())
   yield* step(() => saving.waitFor({ state: "hidden" }))
+  yield* step(() => edit.click())
+  const firstCost = yield* step(() => cost.inputValue())
+  yield* check({ holds: firstCost === goodCost, words: "The next edit reopened on the old cost." })
+  const nextCost = goodCost === "12.34" ? "12.35" : "12.36"
+  yield* step(() => cost.fill(nextCost))
+  yield* step(() => dialog.getByRole("button", { name: "Save", exact: true }).click())
+  yield* step(() => dialog.waitFor({ state: "hidden" }))
+  yield* step(() => edit.waitFor())
   yield* step(() => page.reload())
   yield* step(() => edit.click())
   const storedCost = yield* step(() => cost.inputValue())
-  yield* check({ holds: storedCost === goodCost, words: "The corrected cost was not stored after reload." })
+  yield* check({ holds: storedCost === nextCost, words: "The second save was not stored after reload." })
   yield* Console.log(
-    `${sku}: saw Saving, the refusal on Unit cost, focus on that box, and the corrected cost after reload.`
+    `${sku}: saw Saving, the refusal on Unit cost, focus on that box, and two successive saves with the second cost after reload.`
   )
 })
 

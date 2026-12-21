@@ -6,15 +6,18 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
@@ -117,7 +120,12 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
       const own = yield* member.ItemsPage(broad, asked).pipe(marcus, Effect.orDie)
       const cleanItems = yield* itemsAs("mem_marcus")
       expect([own.total, own.pageCount]).toEqual([25, 1])
-      expect(own.data).toEqual(cleanItems)
+      // The editor needs a version on every page row. The SKU stream returns just the stored record.
+      const records = A.map(own.data, (item) => {
+        assertTrue(ItemPageRow.is(item))
+        return Struct.omit(item, ["version"])
+      })
+      expect(records).toEqual(cleanItems)
       expect(A.map(own.data, (item) => item.sku)).toEqual(
         A.map((yield* store.page(broad, prairie)).data, (item) => item.sku)
       )

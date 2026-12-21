@@ -6,8 +6,7 @@
  * what each valid act does, not a proof; the saga and the policy have no rule the prover reads.
  *
  * The one thing not to break: an item someone changed since the import wrote it is counted kept and named by its
- * row, and the reopen still goes through. Where D1 kept an item the model never saw changed (an edit on the Items
- * page, until `EditItem` at move 4), D1's take-back stands and the walk logs the disagreement once.
+ * row, and the reopen still goes through.
  *
  * @packageDocumentation
  */
@@ -272,18 +271,13 @@ describe("a take-back on the hosted Catalog", () => {
   )
 
   it.effect(
-    "an item D1 kept and the model never saw changed is removed by the walk, and the disagreement is logged once",
+    "an item D1 kept and the model never saw changed is removed by the walk, and the import reopens",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* takenBackThenReopened("InD1Only")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({ result: { removed: 1, restored: 1, kept: 0, keptRows: [] } })
-      expect(run.warned).toEqual([
-        {
-          message:
-            'The catalog\'s model and D1 disagree: D1\'s write goes ahead {"d1":{"removed":0,"kept":1},"model":{"removed":1,"kept":0}}',
-          annotations: expect.objectContaining({ "import.id": importId, "import.revision": 2 })
-        }
-      ])
+      expect(run.walked).toMatchObject({ status: "TakenBack", walkedAt: 2 })
+      expect(run.after).toMatchObject({ status: "Open" })
     })
   )
 })

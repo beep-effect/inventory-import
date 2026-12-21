@@ -22,7 +22,6 @@ import type { HttpClientError } from "effect/http/HttpClientError"
 
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
-import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
@@ -64,7 +63,7 @@ import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy, savedIn } from "./support/saved.ts"
-import { itemsAs, pageIdOf, pastImportsOf, storedItems } from "./support/stored.ts"
+import { editAsMarcus, itemsAs, pastImportsOf, storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
@@ -93,9 +92,9 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | ImportStore
+      TestApiNeeds<"activity" | "imports"> | Models | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
@@ -217,9 +216,9 @@ layer(TypedApp)("vendor cost from the file to Items", (it) => {
       | CrossSiteRequest
       | HttpClientError
       | StorageUnavailable,
-      TestApiNeeds<"imports" | "items"> | Models
+      TestApiNeeds<"imports"> | Models
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const csv =
         "SKU,Name,Category,UOM,Unit Cost,Quantity on Hand,Vendors\n" +
@@ -266,9 +265,9 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   | SchemaError
   | StorageUnavailable,
   // literal-case: HttpApi group names.
-  TestApiNeeds<"imports" | "items" | "activity"> | Models
+  TestApiNeeds<"imports" | "activity"> | Models
 > {
-  const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+  const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
   const marcus = as("mem_marcus")
   const first = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
   yield* client.imports
@@ -338,7 +337,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports" | "activity"> | Models | ImportStore
+      TestApiNeeds<"imports" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, first, second, replaced } = yield* replaceRow2()
       expect([replaced.takeBack.removable, replaced.takeBack.restorable, replaced.takeBack.changedCount]).toEqual([
@@ -404,8 +403,6 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
-      | ItemNotFound
-      | ItemChanged
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -413,29 +410,10 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports" | "activity"> | Models
+      TestApiNeeds<"imports" | "activity"> | Models
     > {
       const { client, marcus, second, insert } = yield* replaceRow2()
-      yield* client.items
-        .edit({
-          params: { id: insert.id },
-          payload: ItemEdit.make({
-            revision: insert.revision,
-            sku: insert.sku,
-            name: "Oak Foam Insert, edited",
-            description: insert.description,
-            category: insert.category,
-            uom: insert.uom,
-            unitCost: insert.unitCost,
-            quantityOnHand: insert.quantityOnHand,
-            reorderPoint: insert.reorderPoint,
-            stocking: insert.stocking,
-            lotTracked: insert.lotTracked,
-            firstReceivedOn: insert.firstReceivedOn,
-            aisleLabel: insert.aisleLabel
-          })
-        })
-        .pipe(marcus)
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" })))
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
       expect([before.takeBack.restorable, before.takeBack.changedCount]).toEqual([0, 1])
       expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["SHH-9574"])
@@ -475,34 +453,22 @@ layer(TypedApp)("take-back counts from D1", (it) => {
     "counts one edited replacement and one edited creation in their own fields",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | Effect.Error<ReturnType<typeof importWithReplacement>>
-      | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
-      | StorageUnavailable,
+      Effect.Error<ReturnType<typeof importWithReplacement>> | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
+      TestApiNeeds<"imports" | "activity"> | Models | ImportStore
     > {
-      const { client, marcus, second, insert } = yield* importWithReplacement(true)
+      const { second, insert } = yield* importWithReplacement(true)
       const store = yield* ImportStore
       const org = OrganizationId.make("org_prairie")
       const stored = yield* itemsAs("mem_marcus")
       const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
       assertTrue(O.isSome(created), "expected created to be present")
 
-      yield* client.items
-        .edit({
-          params: { id: insert.id },
-          payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
-        })
-        .pipe(marcus)
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" })))
       const replacementOnly = yield* store.takeBackCounts(second.id, org)
       expect(replacementOnly).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 1 }))
 
-      yield* client.items
-        .edit({
-          params: { id: created.value.id },
-          payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
-        })
-        .pipe(marcus)
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" })))
       const bothEdited = yield* store.takeBackCounts(second.id, org)
       expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
     })
@@ -516,13 +482,11 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
       "names and counts the edited creation and the edited replacement in one batch, its counts adding up, as takeBackState reads them",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        | Effect.Error<ReturnType<typeof importWithReplacement>>
-        | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
-        | StorageUnavailable,
+        Effect.Error<ReturnType<typeof importWithReplacement>> | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore | TakeBackPreviewStore
+        TestApiNeeds<"imports" | "activity"> | Models | ImportStore | TakeBackPreviewStore
       > {
-        const { client, marcus, second, insert } = yield* importWithReplacement(true)
+        const { second, insert } = yield* importWithReplacement(true)
         const store = yield* ImportStore
         const org = OrganizationId.make("org_prairie")
         const previews = yield* TakeBackPreviewStore
@@ -531,18 +495,8 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         const stored = yield* itemsAs("mem_marcus")
         const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
         assertTrue(O.isSome(created), "expected created to be present")
-        yield* client.items
-          .edit({
-            params: { id: insert.id },
-            payload: ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" }))
-          })
-          .pipe(marcus)
-        yield* client.items
-          .edit({
-            params: { id: created.value.id },
-            payload: ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" }))
-          })
-          .pipe(marcus)
+        yield* editAsMarcus(ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert XL, edited" })))
+        yield* editAsMarcus(ItemEdit.make(Struct.assign(created.value, { name: "Poly Label Roll, edited" })))
         const after = yield* previewOf
         expect([after.removable, after.restorable]).toEqual([before.removable - 1, before.restorable - 1])
         expect(
@@ -591,8 +545,6 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | DecisionsInConfirm
       | DraftMoved
       | AcceptsTakenBack
-      | ItemNotFound
-      | ItemChanged
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -600,9 +552,9 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"items" | "imports" | "activity"> | Models
+      TestApiNeeds<"imports" | "activity"> | Models
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       yield* client.imports
@@ -622,12 +574,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       const firstOption = A.head(stored)
       assertTrue(O.isSome(firstOption), "expected a stored item")
       const first = firstOption.value
-      yield* client.items
-        .edit({
-          params: { id: first.id },
-          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
-        })
-        .pipe(marcus)
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` })))
 
       const shown = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const back = yield* client.imports
@@ -698,9 +645,9 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
+      TestApiNeeds<"imports"> | Models
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
       const params = { id: staged.id }
@@ -759,8 +706,6 @@ layer(TypedApp)(
         | DecisionsInConfirm
         | DraftMoved
         | AcceptsTakenBack
-        | ItemNotFound
-        | ItemChanged
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -768,9 +713,9 @@ layer(TypedApp)(
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items" | "activity"> | Models | ImportStore
+        TestApiNeeds<"imports" | "activity"> | Models | ImportStore
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
         const marcus = as("mem_marcus")
         const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
         const params = { id: staged.id }
@@ -791,12 +736,9 @@ layer(TypedApp)(
         const firstOption = A.head(stored)
         assertTrue(O.isSome(firstOption), "expected the import to have written an item")
         const first = firstOption.value
-        const request = {
-          params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) },
-          payload: ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
-        }
-        const edited = yield* client.items.edit(request).pipe(marcus)
-        const retry = yield* client.items.edit(request).pipe(marcus)
+        const request = ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
+        const edited = yield* editAsMarcus(request)
+        const retry = yield* editAsMarcus(request)
         expect(retry).toEqual(edited)
         const edits = yield* client.activity.recent().pipe(marcus)
         expect(A.filter(edits, (line) => line.action === "EditedAnItem")).toMatchObject([

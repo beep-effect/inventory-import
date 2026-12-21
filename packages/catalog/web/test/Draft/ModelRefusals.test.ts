@@ -15,6 +15,8 @@ import * as Str from "effect/String"
 
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
+import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { installReviewActFailures } from "@inventory/catalog-web/Draft/ReviewActFailure.rules"
 import type { Said } from "@inventory/client/SayError.rules"
 import { sayError } from "@inventory/client/SayError.rules"
@@ -62,6 +64,13 @@ const wordlessOf = Effect.fnUntraced(function* (
     ),
     Str.Order
   )
+})
+
+it("names a concurrent edit and a missing item separately", () => {
+  installReviewActFailures()
+  const conflict = ItemChanged.make({ fields: "{}", aisle: "", version: "edit/other" })
+  expect(sayError(conflict, { fields: {} }).title).toBe("Changed by someone else")
+  expect(sayError(ItemNotFound.make({}), { fields: {} }).title).toBe("Item not found")
 })
 
 it.effect(

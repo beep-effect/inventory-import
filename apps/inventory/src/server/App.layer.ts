@@ -63,7 +63,6 @@ import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
 import {
   ImportCommandsOverCatalog,
-  ItemCommandsOverCatalog,
   MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
   StageUploadOverCatalog,
@@ -244,8 +243,6 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const commands = ImportCommandsOverCatalog.pipe(
     Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ItemOriginsD1))
   )
-  // An item's edit is the catalog's model's, on the version its rows hold; D1's item row follows it.
-  const itemCommands = ItemCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, CatalogStoresD1)))
   const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
   // The knowledge routes: who calls, from the request's own credential, and the knowledge model reached as that caller.
   const knowledge = KnowledgeOverModel.pipe(Layer.provide(Layer.merge(base, reach)))
@@ -262,8 +259,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     catalog,
     mcpItems,
     knowledge,
-    commands,
-    itemCommands
+    commands
   )
 }
 

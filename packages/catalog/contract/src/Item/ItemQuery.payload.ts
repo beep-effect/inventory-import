@@ -58,8 +58,70 @@ export const itemFilterVariants = {
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
 
 /**
+ * The id of the change that made an item's record what it is; never a counter
+ *
+ * **Details**
+ *
+ * The id of the change that made an item's record what it is: a text its sender gives, new for every create and
+ * every replace.
+ *
+ * A restore puts back the version the replace found, so the import that made that version can still take its own
+ * change back. A counter cannot do that: one that restarts would let a late removal naming 1 meet another import's
+ * create.
+ *
+ * @see {@link Version.Encoded} for the change identifier to supply with the item
+ * @category models
+ */
+export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("Version", {
+    description: "The id of the change that made an item's record what it is; never a counter"
+  })
+)
+export type Version = typeof Version.Type
+export declare namespace Version {
+  /**
+   * The `Version` shape as it is encoded.
+   *
+   * @see {@link Version} for the length limits checked when reading a change identifier
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * A stored item and the version the editor saw
+ *
+ * **Details**
+ *
+ * The record and the version come from the same projection row.
+ *
+ * @see {@link ItemPageRow.Encoded} for the stored fields and version to send together
+ * @category models
+ */
+export class ItemPageRow extends S.Opaque<ItemPageRow, StoredItem>()(
+  S.Struct({
+    ...StoredItem.fields,
+    version: Version.annotateKey({ description: "The version to name when editing this row" })
+  }).pipe($I.annotate("ItemPageRow", { description: "A stored item and the version the editor saw" }))
+) {
+  static readonly is = S.is(this)
+}
+export declare namespace ItemPageRow {
+  /**
+   * The row returned by the model.
+   *
+   * @see {@link ItemPageRow} for how the editor reads the stored fields and their version
+   * @category models
+   */
+  export interface Encoded extends StoredItem.Encoded {
+    readonly version: Version.Encoded
+  }
+}
+
+/**
  * One page of items, and how many pages and items the same filters give in all
  *
+ * @see {@link ItemPage.Encoded} for the item rows, page count and total the query supplies
  * @category models
  */
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
@@ -74,17 +136,53 @@ export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol
   )
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+
+  /** Shared page builders preserve the projection token when the source provides it. */
+  static readonly fromRows = (page: {
+    readonly data: ReadonlyArray<StoredItem>
+    readonly total: number
+    readonly pageCount: number
+  }): ItemPage => (ModelItemPage.is(page) ? page : ItemPage.make(page))
 }
 export declare namespace ItemPage {
   /**
    * `ItemPage` on the wire.
    *
+   * @see {@link ItemPage} for how the query result becomes a page of stored items
    * @category models
    */
   export interface Encoded {
     readonly data: ReadonlyArray<StoredItem.Encoded>
     readonly pageCount: number
     readonly total: number
+  }
+}
+
+/**
+ * The Items page as read from the model projection
+ *
+ * @see {@link ModelItemPage.Encoded} for the page fields and versioned rows the projection supplies
+ * @category models
+ */
+export class ModelItemPage extends S.Opaque<ModelItemPage, Pick<ItemPage, "brand">>()(
+  S.Struct({
+    ...ItemPage.fields,
+    data: S.Array(ItemPageRow).annotateKey({ description: "The versioned items in query order" })
+  }).pipe($I.annotate("ModelItemPage", { description: "The Items page as read from the model projection" }))
+) {
+  static readonly is = S.is(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+export declare namespace ModelItemPage {
+  /**
+   * The page on the wire.
+   *
+   * @see {@link ModelItemPage} for how the query response is decoded into versioned rows
+   * @category models
+   */
+  export interface Encoded extends ItemPage.Encoded {
+    readonly data: ReadonlyArray<ItemPageRow.Encoded>
   }
 }
 
@@ -271,6 +369,7 @@ const CountedFacets = S.declare(
  *
  *
  *
+ * @see {@link ItemFacets.Encoded} for the counts and ranges to send with the available filters
  * @category models
  */
 export const ItemFacets = ItemFacetsWire.pipe(
@@ -289,6 +388,7 @@ export declare namespace ItemFacets {
   /**
    * `ItemFacets` on the wire.
    *
+   * @see {@link ItemFacets} for how the filter controls read counts and ranges
    * @category models
    */
   export interface Encoded {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bac9dfb9c7e849ae71c04804b52b5cbfb61976d643cf557d50cb31bbadd99772",
+  "review_key": "similar-code:review:v1:9eb8e7de12dd008e190f11643d0dccef1006027de18511d129fcef745a455ec5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnEditThatChangesNothingRecordsNothing forbids any event when values and aisle already match. The edit version rule would allow a redundant ItemEdited event carrying a matching version. Both proof obligations are needed."
+}

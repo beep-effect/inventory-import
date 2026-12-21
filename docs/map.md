@@ -47,7 +47,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.external.ts` | one Domain.ExternalSystem | contract, domain | none yet | `block-files`, `boundaries`, `model-inputs` |
 | `.port.ts` | one Context.Service the model asks for | contract, domain, kernel | [`packages/catalog/domain/src/Item/ItemStore.port.ts`](../packages/catalog/domain/src/Item/ItemStore.port.ts) | `block-files`, `boundaries`, `service-shape` |
 | `.ports.ts` | the context's ports, as one type | domain | [`packages/catalog/domain/src/Catalog.ports.ts`](../packages/catalog/domain/src/Catalog.ports.ts) | `block-files`, `boundaries`, `service-shape` |
-| `.handler.ts` | what a group of endpoints does | domain | [`packages/catalog/domain/src/Item/Items.handler.ts`](../packages/catalog/domain/src/Item/Items.handler.ts) | `block-files`, `boundaries` |
+| `.handler.ts` | what a group of endpoints does | domain | [`packages/catalog/domain/src/Import/Imports.handler.ts`](../packages/catalog/domain/src/Import/Imports.handler.ts) | `block-files`, `boundaries` |
 | `.handlers.ts` | every handler of the context; in an app, of the app | domain, app | [`packages/catalog/domain/src/Catalog.handlers.ts`](../packages/catalog/domain/src/Catalog.handlers.ts) | `block-files`, `boundaries` |
 | `.memory.ts` | the ports' in-memory twins | domain | [`packages/catalog/domain/src/Item/HeldItems.memory.ts`](../packages/catalog/domain/src/Item/HeldItems.memory.ts) | `block-files`, `boundaries`, `service-shape` |
 | `.adapter.ts` | a port's Layer over a driver | host | [`packages/catalog/host/src/ItemStore.adapter.ts`](../packages/catalog/host/src/ItemStore.adapter.ts) | `block-files`, `boundaries`, `service-shape` |

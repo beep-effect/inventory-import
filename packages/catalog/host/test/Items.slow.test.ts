@@ -3,17 +3,17 @@ import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
-import { ItemChanged, ItemNotFound, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -27,15 +27,16 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { itemsEndpoints } from "@inventory/catalog-host/Http"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, stores } from "./support/database.ts"
+import { editor, edits, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
 
 const item = ItemFields.make({
@@ -146,7 +147,17 @@ const storedItems = Effect.fn("test.storedItems")(function* (): Effect.fn.Return
   return yield* imports.items(editor.organizationId)
 })
 
-layer(fixture)("the D1 Items store and edit endpoint", (it) => {
+/** A shared model over the items imported once for this suite. */
+export interface EditorShape {
+  readonly current: Effect.Success<typeof edits>["current"]
+  readonly send: Effect.Success<typeof edits>["send"]
+  readonly save: Effect.Success<typeof edits>["save"]
+  readonly seed: Effect.Success<typeof edits>["seed"]
+}
+
+class Editor extends Context.Service<Editor, EditorShape>()("@inventory/catalog-host/test/Items.slow.test/Editor") {}
+
+layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item reads and member edits", (it) => {
   it.effect(
     "orders by search relevance until an explicit SKU sort is selected",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
@@ -448,31 +459,28 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
     "writes one activity for a successful edit, identical retry and conflicting stale edit",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
-      ItemsNeeds | SqlClient.SqlClient
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | Editor | SqlClient.SqlClient
     > {
-      const items = yield* itemsEndpoints
+      const items = yield* Editor
       const sql = yield* SqlClient.SqlClient
       const listed = yield* storedItems()
-      const target = A.findFirst(listed, (item) => item.sku === "ABC-0002")
-      assertTrue(O.isSome(target), "the edit target must exist")
-      const original = target.value
-      const params = { id: original.id }
+      const original = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0002"))
+      const open = yield* items.current(original.sku).pipe(Effect.orDie)
       const payload = ItemEdit.make(Struct.assign(original, { name: "Steel Bracket, checked" }))
-      const edited = yield* items.edit({ params, payload })
-      const retry = yield* items.edit({ params, payload })
+      const edited = yield* items.save(payload).pipe(Effect.orDie)
+      const retry = yield* items.send({ edit: payload, expect: open.version }).pipe(Effect.orDie)
       const stale = yield* items
-        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Stale edit" })) })
-        .pipe(Effect.result)
+        .send({ edit: ItemEdit.make(Struct.assign(payload, { name: "Stale edit" })), expect: open.version })
+        .pipe(Effect.flip, Effect.orDie)
       expect(edited.revision).toBe(original.revision + 1)
       expect(edited.name).toBe(payload.name)
       expect(retry).toEqual(edited)
-      assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
-      assertTrue(ItemChanged.is(stale.failure), "the conflicting revision must return ItemChanged")
-      expect(stale.failure.item).toEqual(edited)
+      assertTrue(ItemChanged.is(stale), "the conflicting revision must return ItemChanged")
+      expect(stale.version).toBe(edited.version)
       const final = yield* storedItems()
-      const stored = A.findFirst(final, (item) => item.id === original.id)
-      expect(stored).toEqual(O.some(edited))
+      const stored = yield* Effect.fromOption(A.findFirst(final, (item) => item.id === original.id))
+      expect([stored.name, stored.revision]).toEqual([edited.name, edited.revision])
       const activity =
         yield* sql`SELECT actorId, detail, json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
        AND action = 'ItemEdited'`
@@ -483,11 +491,11 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
     "refuses an edit captured before its creating import was taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | StorageUnavailable,
-      ItemsNeeds | SqlClient.SqlClient | SecureRandom.SecureRandom
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | Editor | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
-      const items = yield* itemsEndpoints
+      const items = yield* Editor
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
       const id = ItemId.make("00000000-0000-4000-8000-000000000005")
@@ -507,9 +515,10 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
         ]
       })
       const listed = yield* storedItems()
-      const target = A.findFirst(listed, (item) => item.id === id)
-      assertTrue(O.isSome(target), "the edit target must exist before take-back")
-      const payload = ItemEdit.make(Struct.assign(target.value, { name: "Edit from an open tab" }))
+      const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.id === id))
+      const payload = ItemEdit.make(Struct.assign(target, { name: "Edit from an open tab" }))
+      yield* items.seed
+      const open = yield* items.current(payload.sku).pipe(Effect.orDie)
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
         TakeBackWrite.make({
@@ -522,9 +531,9 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
         })
       )
       expect(taken).toEqual(TookBack.cases.TookBack.make({}))
-      const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
-      assertTrue(Result.isFailure(refused), "editing a removed item must fail")
-      assertTrue(ItemNotFound.is(refused.failure), "the removed item must return ItemNotFound")
+      yield* items.seed
+      const refused = yield* items.send({ edit: payload, expect: open.version }).pipe(Effect.flip, Effect.orDie)
+      assertTrue(ItemNotFound.is(refused), "the removed item must return ItemNotFound")
       const after = yield* storedItems()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits =
@@ -537,28 +546,26 @@ layer(fixture)("the D1 Items store and edit endpoint", (it) => {
     "stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Cause.NoSuchElementError | Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
-      ItemsNeeds | SqlClient.SqlClient
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | Editor | SqlClient.SqlClient
     > {
-      const items = yield* itemsEndpoints
+      const items = yield* Editor
       const sql = yield* SqlClient.SqlClient
       const listed = yield* storedItems()
       const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0004"))
       // An item the import created has no aisle label.
       assertNone(target.aisleLabel)
-      const labelled = yield* items.edit({
-        params: { id: target.id },
-        payload: ItemEdit.make(Struct.assign(target, { aisleLabel: O.some("Aisle 12, bay 4") }))
-      })
+      const labelled = yield* items
+        .save(ItemEdit.make(Struct.assign(target, { aisleLabel: O.some("Aisle 12, bay 4") })))
+        .pipe(Effect.orDie)
       assertSome(labelled.aisleLabel, "Aisle 12, bay 4")
       // Read again from D1, as a reload does.
       const relisted = yield* storedItems()
       const reread = yield* Effect.fromOption(A.findFirst(relisted, (item) => item.id === target.id))
       assertSome(reread.aisleLabel, "Aisle 12, bay 4")
-      const cleared = yield* items.edit({
-        params: { id: target.id },
-        payload: ItemEdit.make(Struct.assign(labelled, { aisleLabel: O.none() }))
-      })
+      const cleared = yield* items
+        .save(ItemEdit.make(Struct.assign(labelled, { aisleLabel: O.none() })))
+        .pipe(Effect.orDie)
       assertNone(cleared.aisleLabel)
       const stored =
         yield* sql`SELECT sku, aisleLabel FROM item WHERE organizationId = ${editor.organizationId} AND sku IN ('ABC-0003', 'ABC-0004') ORDER BY sku`

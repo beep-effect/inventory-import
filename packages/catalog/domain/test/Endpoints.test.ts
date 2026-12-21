@@ -10,7 +10,6 @@ import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -30,8 +29,7 @@ import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
@@ -50,9 +48,7 @@ import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/Prop
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -78,25 +74,17 @@ import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirme
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
-import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
-import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
-import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
-import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
-import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
-import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
-import { WritePlace } from "@inventory/kernel/EventPlace"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
+import { editsOverTwin } from "./itemEdit.ts"
 import {
   as,
   confirmPress,
@@ -311,43 +299,33 @@ describe("an import, over the twins", () => {
       "an edit goes up a revision, the same edit again writes nothing, and a stale one is Changed",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | StoredItem | ItemChanged | ItemNotFound | StorageUnavailable,
-        ImportStore | ItemStore | CatalogMemoryRef
+        StorageUnavailable,
+        ImportStore | CatalogMemoryRef | Effect.Services<ReturnType<typeof editsOverTwin>>
       > {
-        const items = yield* itemsEndpoints
         const stored = yield* storedOfActor().pipe(as(marcus))
         const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
-        const edit = ItemEdit.make({
-          revision: crate.revision,
-          sku: crate.sku,
-          name: "Oak Crate, large",
-          description: crate.description,
-          category: crate.category,
-          uom: crate.uom,
-          unitCost: crate.unitCost,
-          quantityOnHand: crate.quantityOnHand,
-          reorderPoint: crate.reorderPoint,
-          stocking: crate.stocking,
-          lotTracked: crate.lotTracked,
-          firstReceivedOn: crate.firstReceivedOn,
-          aisleLabel: crate.aisleLabel
-        })
-        yield* refusedAs(items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(priya)), Forbidden)
-        const edited = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))
+        const items = yield* editsOverTwin({ who: dana, stored })
+        const open = yield* items.current(crate.sku).pipe(Effect.orDie)
+        const edit = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, large" }))
+        const edited = yield* items.save(edit).pipe(Effect.orDie)
         expect([edited.name, edited.revision]).toEqual(["Oak Crate, large", 2])
-        const same = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))
-        expect(same.revision).toBe(2)
-        yield* refusedAs(
-          items
-            .edit({
-              params: { id: crate.id },
-              payload: ItemEdit.make(Struct.assign(edit, { name: "Oak Crate, small" }))
-            })
-            .pipe(as(dana)),
-          ItemChanged
+        const same = yield* items.send({ edit: edit, expect: open.version }).pipe(Effect.orDie)
+        expect(same).toEqual(edited)
+        const late = yield* items
+          .send({ edit: ItemEdit.make(Struct.assign(edit, { name: "Oak Crate, small" })), expect: open.version })
+          .pipe(Effect.flip, Effect.orDie)
+        assertTrue(ItemChanged.is(late), "a competing edit returns the current item")
+        expect(late.version).toBe(edited.version)
+        const mirrored = yield* storedOfActor().pipe(as(marcus))
+        expect(A.findFirst(mirrored, (item) => item.id === crate.id)).toMatchObject(
+          O.some({ name: edited.name, revision: edited.revision })
         )
-        const got2 = yield* said("Edited an item")
-        expect(got2).toEqual(["Dana Whitfield: Edited an item: AAA-0001 Oak Crate, large"])
+        const state = yield* Ref.get(items.rows.ref)
+        expect(A.fromIterable(HashMap.values(state.editLines))).toMatchObject([
+          { actorId: dana.id, action: "ItemEdited", fact: O.some({ sku: crate.sku, name: edited.name }) }
+        ])
+        const duplicate = yield* said("Edited an item")
+        expect(duplicate).toEqual([])
       })
     )
 
@@ -403,12 +381,13 @@ describe("an import, over the twins", () => {
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
         | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
-        | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
         | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage> | ImportStore | CatalogMemoryRef
+        | Effect.Services<typeof importsEndpoints | typeof stage>
+        | ImportStore
+        | CatalogMemoryRef
+        | Effect.Services<ReturnType<typeof editsOverTwin>>
       > {
         const imports = yield* importsEndpoints
-        const items = yield* itemsEndpoints
         const store = yield* ImportStore
         const crate = {
           sku: "AAA-0001",
@@ -463,20 +442,15 @@ describe("an import, over the twins", () => {
         const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
         assertTrue(O.isSome(replaced), "expected replaced to be present")
         assertTrue(O.isSome(created), "expected created to be present")
+        const items = yield* editsOverTwin({ who: dana, stored })
         yield* items
-          .edit({
-            params: { id: replaced.value.id },
-            payload: ItemEdit.make(Struct.assign(replaced.value, { name: "Oak Crate XL, edited" }))
-          })
-          .pipe(as(dana))
+          .save(ItemEdit.make(Struct.assign(replaced.value, { name: "Oak Crate XL, edited" })))
+          .pipe(Effect.orDie)
         const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
         expect(replacementOnly).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 1 }))
         yield* items
-          .edit({
-            params: { id: created.value.id },
-            payload: ItemEdit.make(Struct.assign(created.value, { name: "Pine Crate, edited" }))
-          })
-          .pipe(as(dana))
+          .save(ItemEdit.make(Struct.assign(created.value, { name: "Pine Crate, edited" })))
+          .pipe(Effect.orDie)
         const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
         expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
         const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
@@ -749,10 +723,9 @@ layer(App)("stock-only edits", (it) => {
       void,
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
-      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
       | StorageUnavailable,
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
-      | Effect.Services<typeof itemsEndpoints>
+      | Effect.Services<ReturnType<typeof editsOverTwin>>
       | ImportStore
     > {
       const imports = yield* importsEndpoints
@@ -766,163 +739,24 @@ layer(App)("stock-only edits", (it) => {
           )
         })
         .pipe(as(marcus))
-      const items = yield* itemsEndpoints
       const stored = storedOfActor().pipe(as(marcus))
       const before = yield* stored
       const crate = O.getOrThrow(A.findFirst(before, (item) => item.sku === "AAA-0001"))
       const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
-      const params = { id: crate.id }
+      const items = yield* editsOverTwin({ who: dana, stored: before })
       const sameCost = BigDecimal.fromStringUnsafe("12.5000")
-      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost: sameCost })) }).pipe(as(dana))
+      yield* items.save(ItemEdit.make(Struct.assign(crate, { unitCost: sameCost }))).pipe(Effect.orDie)
       expect((yield* read).revision).toBe(crate.revision)
       const unitCost = BigDecimal.fromStringUnsafe("12.75")
-      yield* items.edit({ params, payload: ItemEdit.make(Struct.assign(crate, { unitCost })) }).pipe(as(dana))
+      yield* items.save(ItemEdit.make(Struct.assign(crate, { unitCost }))).pipe(Effect.orDie)
       const cost = yield* read
       expect([BigDecimal.format(cost.unitCost), cost.revision]).toEqual(["12.75", crate.revision + 1])
       const payload = ItemEdit.make(Struct.assign(cost, { quantityOnHand: cost.quantityOnHand + 1 }))
-      yield* items.edit({ params, payload }).pipe(as(dana))
+      yield* items.save(payload).pipe(Effect.orDie)
       const quantity = yield* read
       expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
-      yield* items.edit({ params, payload }).pipe(as(dana))
+      yield* items.save(payload).pipe(Effect.orDie)
       expect((yield* read).revision).toBe(quantity.revision)
-    })
-  )
-})
-
-layer(itemRowsMemory.pipe(Layer.provideMerge(App)))("an item's edit, sent to the catalog's model", (it) => {
-  it.effect(
-    "the model decides an edit and answers the item, D1's row follows what it took, and nothing it refused",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | Effect.Error<ReturnType<typeof stage>>
-      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
-      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
-      | Cause.NoSuchElementError
-      | StoredItem
-      | StorageUnavailable,
-      | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
-      | Effect.Services<typeof itemsEndpoints>
-      | ImportStore
-      | CatalogMemoryRef
-      | ItemRowStore
-      | ItemRowsMemory
-    > {
-      const imports = yield* importsEndpoints
-      const ready = yield* stage(tableOf({ fileName: "told.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
-      yield* imports
-        .commit({
-          params: { id: ready.id },
-          payload: ConfirmRequest.make(
-            { ...confirmPress(), ...none, revision: ready.revision, madeOn: {} },
-            { disableChecks: true }
-          )
-        })
-        .pipe(as(marcus))
-      const stored = yield* storedOfActor().pipe(as(marcus))
-      const crate = yield* Effect.fromOption(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
-      // The model's item as it holds it, and every edit it was sent: the item's id, the edit's name and revision,
-      // and who sent it.
-      const held = yield* Ref.make(crate)
-      const sent = yield* Ref.make<ReadonlyArray<readonly [string, string, number, string]>>([])
-      const rows = yield* ItemRowStore
-      const memory = yield* ItemRowsMemory
-      const item = `${dana.organizationId}/${crate.sku}`
-      const place = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
-      const at = DateTime.makeUnsafe(0)
-      const fieldsOf = (value: StoredItem) =>
-        ItemFields.FromJson.encodeEffect(StoredItem.fieldsOf(value)).pipe(Effect.orDie)
-      yield* rows.write(
-        [
-          ItemRowWrite.cases.Created.make({
-            place: place(1),
-            at,
-            row: ItemRow.make({
-              item,
-              organizationId: dana.organizationId,
-              createdBy: marcus.id,
-              importId: ready.id,
-              confirm: "first",
-              row: 2,
-              part: 0,
-              fields: yield* fieldsOf(crate),
-              version: "v1"
-            })
-          })
-        ],
-        dana.organizationId
-      )
-      const model = ItemCommands.of({
-        edit: Effect.fn("ItemCommands.edit")(function* ({
-          id,
-          edit,
-          actor
-        }: Parameters<ItemCommandsShape["edit"]>[0]): Effect.fn.Return<EditTaken, ItemChanged> {
-          yield* Ref.update(sent, A.append([id, edit.name, edit.revision, actor.name] as const))
-          const current = yield* Ref.get(held)
-          if (edit.revision !== current.revision) {
-            return yield* ItemChanged.make({ reason: `Someone changed ${current.sku}.`, item: current })
-          }
-          const next = StoredItem.make(Struct.assign(current, { name: edit.name, revision: current.revision + 1 }))
-          const projected = ItemRowWrite.cases.Edited.make({
-            place: place(2),
-            item,
-            at,
-            by: actor.id,
-            fields: yield* fieldsOf(next),
-            version: "e1",
-            aisle: "",
-            audit: O.some(EditAudit.make({ operator: "" }))
-          })
-          yield* rows.write([projected, projected], actor.organizationId).pipe(Effect.orDie)
-          yield* Ref.set(held, next)
-          return EditTaken.make({ before: current, item: next })
-        })
-      })
-      const items = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, model))
-      const params = { id: crate.id }
-      const payload = ItemEdit.make(Struct.assign(crate, { name: "Oak Crate, told" }))
-      const d1Row = Effect.flatMap(storedOfActor().pipe(as(marcus)), (all) =>
-        Effect.fromOption(A.findFirst(all, (item) => item.id === crate.id))
-      )
-      // A viewer's edit is refused before the model, which is sent nothing.
-      yield* refusedAs(items.edit({ params, payload }).pipe(as(priya)), Forbidden)
-      const afterViewer = yield* Ref.get(sent)
-      expect(afterViewer).toEqual([])
-      // An editor's edit is the model's: the person is answered the item it gives, and D1's row follows it.
-      const edited = yield* items.edit({ params, payload }).pipe(as(dana))
-      expect([edited.name, edited.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
-      const afterEdit = yield* Ref.get(sent)
-      expect(afterEdit).toEqual([[crate.id, "Oak Crate, told", crate.revision, dana.name]])
-      const followed = yield* d1Row
-      expect([followed.name, followed.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
-      // An edit on the revision before it is refused by the model with the item as it is, and D1 writes nothing.
-      const late = yield* items
-        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, late" })) })
-        .pipe(as(dana), Effect.flip)
-      expect(late).toBeInstanceOf(ItemChanged)
-      expect(late).toMatchObject({ item: { name: "Oak Crate, told", revision: crate.revision + 1 } })
-      const kept = yield* d1Row
-      expect([kept.name, kept.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
-      // A delayed answer is only a response. It cannot overwrite the projection's latest edit.
-      const stale = ItemCommands.of({
-        edit: Effect.fn("ItemCommands.edit")(function* ({ edit }): Effect.fn.Return<EditTaken> {
-          return EditTaken.make({
-            before: crate,
-            item: StoredItem.make(Struct.assign(crate, { name: edit.name, revision: crate.revision + 1 }))
-          })
-        })
-      })
-      const lateItems = yield* itemsEndpoints.pipe(Effect.provideService(ItemCommands, stale))
-      const answered = yield* lateItems
-        .edit({ params, payload: ItemEdit.make(Struct.assign(payload, { name: "Oak Crate, overtaken" })) })
-        .pipe(as(dana))
-      expect(answered.name).toBe("Oak Crate, overtaken")
-      const { editLines } = yield* Ref.get(memory.ref)
-      expect(HashMap.size(editLines)).toBe(1)
-      const editsSaid = yield* said("Edited an item")
-      expect(editsSaid).toEqual([])
-      const overtaken = yield* d1Row
-      expect([overtaken.name, overtaken.revision]).toEqual(["Oak Crate, told", crate.revision + 1])
     })
   )
 })
@@ -1085,16 +919,14 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>
-      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
       | StorageUnavailable,
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
-      | Effect.Services<typeof itemsEndpoints>
+      | Effect.Services<ReturnType<typeof editsOverTwin>>
       | ImportStore
       | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
-      const items = yield* itemsEndpoints
       const view = yield* stage(
         tableOf({
           fileName: "two.csv",
@@ -1135,12 +967,8 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       expect(before).toEqual({ "AAA-0001": false, "AAA-0002": false })
       const stock = yield* storedOfActor().pipe(as(marcus))
       const kept = O.getOrThrow(A.findFirst(stock, (item) => item.sku === "AAA-0001"))
-      yield* items
-        .edit({
-          params: { id: kept.id },
-          payload: ItemEdit.make(Struct.assign(kept, { name: "Oak Crate, edited" }))
-        })
-        .pipe(as(marcus))
+      const items = yield* editsOverTwin({ who: marcus, stored: stock })
+      yield* items.save(ItemEdit.make(Struct.assign(kept, { name: "Oak Crate, edited" }))).pipe(Effect.orDie)
       yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
       const after = yield* takenBackBySku
       expect(after).toEqual({ "AAA-0001": false, "AAA-0002": true })

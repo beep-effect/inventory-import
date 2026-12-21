@@ -7,7 +7,8 @@
 import * as S from "effect/Schema"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemPageRow, Version } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { OrganizationId, RequestId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
 import { ItemBoxes } from "../ItemEdit.form.ts"
@@ -23,7 +24,10 @@ import { ItemBoxes } from "../ItemEdit.form.ts"
  */
 export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol }>()(
   S.Struct({
-    base: StoredItem,
+    base: ItemPageRow,
+    commandId: RequestId.annotateKey({ description: "The same id for every delivery of this press" }),
+    organizationId: OrganizationId.annotateKey({ description: "The organization that made this edit" }),
+    expect: Version.annotateKey({ description: "The version the editor saw" }),
     edit: ItemEdit,
     opened: S.toEncoded(ItemBoxes),
     typed: S.toEncoded(ItemBoxes)
@@ -39,7 +43,10 @@ export declare namespace ItemSave {
    * @category models
    */
   export interface Encoded {
-    readonly base: StoredItem.Encoded
+    readonly base: ItemPageRow.Encoded
+    readonly commandId: RequestId.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly expect: Version.Encoded
     readonly edit: ItemEdit.Encoded
     readonly opened: ItemBoxes.Encoded
     readonly typed: ItemBoxes.Encoded

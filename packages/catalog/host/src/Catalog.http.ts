@@ -1,5 +1,5 @@
 /**
- * What each endpoint of the catalog's three API groups does, as the objects the app hands to
+ * What each endpoint of the catalog's two API groups does, as the objects the app hands to
  * `handlers.handleAll(...)`. The group's Layer is built in the app, against the assembled `Api`: its prefix and its
  * middleware make the group's type the app's own. Each builder resolves the ports once, when the group is built.
  *
@@ -18,12 +18,6 @@ export { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistan
  * @category programs
  */
 export { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-/**
- * Build the item endpoints scoped to the signed-in member’s organization.
- *
- * @category programs
- */
-export { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 /**
  * Build the admin endpoints for the organization's team channel.
  *

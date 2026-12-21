@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e63e859a44aa13ed5e74eec97e57b89cdeaffb14e108f7e4949199445b0678a6",
+  "review_key": "similar-code:review:v1:f52a66ee36b3f9093029d9b80dfa58031aa583aa43f885d19fd1ec597d124ddc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The edit rule keeps a stored item stored and checks each emitted version against the edit. ARemovalIsOnlyOfAnUnchangedItem guards entry into Removed across all commands and checks the removal against the version created by the import."
+}

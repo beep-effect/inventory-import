@@ -777,7 +777,7 @@ export const itemPageReads = Effect.fnUntraced(function* (
         onNone: () => Effect.die(Invariant.make({ message: "item count returned no row" })),
         onSome: (row) => Effect.succeed(row.n)
       })
-      return ItemPage.make({ data, total, pageCount: Math.ceil(total / self.perPage) })
+      return ItemPage.fromRows({ data, total, pageCount: Math.ceil(total / self.perPage) })
     },
     (effect, asked) => pageSpan(effect, asked.query)
   )

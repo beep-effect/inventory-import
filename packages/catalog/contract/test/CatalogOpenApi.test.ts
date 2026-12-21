@@ -24,14 +24,14 @@ import * as OpenApi from "effect/http-api/OpenApi"
 
 import { descriptionOf, documentAt, isAllOf } from "@beep/schema/OpenApiDocument"
 
-import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import { AssistantApi, ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import { $I } from "../src/internal/identity.ts"
 
 const component = Str.replace(/[^a-zA-Z0-9._-]/gu, "_")
 
-const document = OpenApi.fromApi(HttpApi.make("catalog").add(ImportsApi).add(ItemsApi).add(AssistantApi))
+const document = OpenApi.fromApi(HttpApi.make("catalog").add(ImportsApi).add(AssistantApi))
 
 const at = documentAt(document)
 

@@ -1,45 +1,55 @@
 /**
  * The item editor's atoms: which editors are open and on what, the save of an item shown at once, and "Edit again".
  * Keep a save alive after its row leaves the table, open "Edit again" on what the person typed with the refusal on its
- * boxes, and use the server's latest accepted revision as the base for the next edit.
+ * boxes, and use the server's latest accepted version as the base for the next edit.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import * as Domain from "@alchemy.run/domain"
 
 import { query } from "@beep/browser/Dom"
 import { perKey } from "@beep/browser/PerKey"
 
-import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { commandAisle } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import { fitsPastThePage, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
-import { keptOfMember, memberKey } from "@inventory/client/Member.atoms"
+import { newRequestId } from "@inventory/client/Call.runtime"
+import { keptOfMember, member, memberKey } from "@inventory/client/Member.atoms"
 import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { readerWording } from "@inventory/client/Reader.atoms"
+import type { Problems } from "@inventory/form/values/Problems.value"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
-import type { CatalogClient } from "../Catalog.runtime.ts"
-import { catalogApi } from "../Catalog.runtime.ts"
+import { catalogModel } from "../Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
 import type { ItemBoxes } from "./ItemEdit.form.ts"
 import { boxesOf, encodeBoxesOf, itemEditFormFor, keepChangedBoxes } from "./ItemEdit.form.ts"
-import { changedMeanwhile, newerOf, putItem, withEdit } from "./ItemEditor.rules.ts"
+import { itemEditorWords } from "./ItemEditor.data.ts"
+import { changedMeanwhile, putItem, withEdit } from "./ItemEditor.rules.ts"
 import * as ItemEditorState from "./ItemEditor.state.ts"
 import { itemsPage } from "./Items.atoms.ts"
 import type { ItemSave } from "./values/ItemSave.value.ts"
@@ -52,15 +62,13 @@ import type { ItemSave } from "./values/ItemSave.value.ts"
  */
 const openEditors = keptOfMember(() => HashMap.empty<string, ItemEditorState.State.Open>())
 
-/**
- * What the server answered to the last save of each item: the item as stored, at its new revision. Kept while the same
- * member is signed in, also while that is asked again, and shown to nobody else: a page left for another person's, or a
- * sign-in page, is loaded anew, and another organization the person switches to starts with none. A save is counted
- * out until it answers, but the item's row is read again only after that item's last write in flight has answered
- * (each item's editor counts its own), and until then it shows the saved values on the old revision; an editor opened
- * in between takes its revision from here, or its save goes out on the old one and is refused as someone else's.
- */
-const savedItems = keptOfMember(() => HashMap.empty<string, StoredItem>())
+// A page may still show any earlier base in a run of acknowledged edits. Only advance those
+// tokens. A different token might be a concurrent edit or a restore, even at the same revision.
+interface SavedItem {
+  readonly previous: ReadonlyArray<string>
+  readonly row: ItemPageRow
+}
+const savedItems = keptOfMember(() => HashMap.empty<string, SavedItem>())
 
 /**
  * One item's editor: closed with nothing in it until it is opened, and again once it is closed. Its base is never
@@ -77,7 +85,10 @@ export const itemEditorOf = perKey(
           HashMap.get(id),
           O.match({
             onNone: () => ItemEditorState.initial,
-            onSome: (editor) => ({ ...editor, base: newerOf(editor.base, saved) })
+            onSome: (editor) =>
+              O.isSome(saved) && A.contains(saved.value.previous, editor.base.version)
+                ? { ...editor, base: saved.value.row }
+                : editor
           })
         )
       },
@@ -106,6 +117,12 @@ export const openEditorOf = perKey((id: StoredItem["id"]) =>
   Atom.fn<StoredItem>()(
     Effect.fnUntraced(function* (item: StoredItem): Effect.fn.Return<void, S.SchemaError, AtomRegistry.AtomRegistry> {
       const registry = yield* AtomRegistry.AtomRegistry
+      // A host still serving the old page has no token to edit on. Never invent one from the revision.
+      if (!ItemPageRow.is(item)) {
+        invalidate(catalogKeys.items)
+        toast.error(itemEditorWords.unavailable)
+        return
+      }
       const initial = yield* boxesOf(item)
       registry.set(itemEditorOf(id), ItemEditorState.Message.cases.Opened.make({ base: item, opened: initial }))
     })
@@ -128,10 +145,6 @@ export const saveOutOf = perKey((id: string) => Atom.map(savesOut, HashMap.has(i
 
 /** Where the Items table is, and how its address names a search. */
 const itemsAddress = "/items"
-
-/** The notice shown above the boxes after Edit again combines the two edits. */
-const itemChangedNotice =
-  "The boxes you changed still show what you entered. The other boxes show the latest saved values. Review them before saving."
 
 /**
  * "Edit again" on a save that was not kept opens the prepared draft. When the item's row is not on screen
@@ -158,36 +171,67 @@ const editAgain = (input: {
   }
 }
 
-/** An edit as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
+const draftAction = (input: {
+  readonly save: ItemSave
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly problems: Problems
+}) => ({
+  label: itemEditorWords.again,
+  onAction: editAgain({
+    registry: input.registry,
+    editor: ItemEditorState.State.cases.Open.make({
+      base: input.save.base,
+      opened: input.save.opened,
+      initial: input.save.typed,
+      problems: input.problems,
+      notice: O.none()
+    })
+  })
+})
 
-/** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
+type ModelClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
+type EditReply = Effect.Success<ReturnType<ModelClient["EditItem"]>>["reply"]
+
+/** Count the press until its command answers, independently of the projection reads. */
 const sendEdit = (id: StoredItem["id"]) =>
   Effect.fnUntraced(function* (
     save: ItemSave
-  ): Effect.fn.Return<StoredItem, ItemSaveFailure, AtomRegistry.AtomRegistry | CatalogClient> {
+  ): Effect.fn.Return<
+    EditReply,
+    ItemSaveFailure,
+    AtomRegistry.AtomRegistry | Context.Service.Identifier<typeof CatalogMemberApi.Client>
+  > {
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {
         const next = out.pipe(HashMap.get(id), O.match({ onNone: () => by, onSome: (count) => count + by }))
         return next > 0 ? HashMap.set(out, id, next) : HashMap.remove(out, id)
       })
+    const editable = ItemValues.make(save.edit)
+    const values = yield* ItemValues.FromJson.encodeEffect(editable)
+    const aisle = yield* commandAisle(save.edit.aisleLabel)
+    const input = { organizationId: save.organizationId, sku: skuKey(save.base), expect: save.expect, values, aisle }
     count(1)
-    // Sent so that it reaches the server even when the page is left right after Save, while the browser can keep it:
-    // a description may be long enough (32,767 characters) to weigh more than that, and is then sent as before.
-    const kept = O.exists(ItemEdit.FromJson.encodeOption(save.edit), fitsPastThePage)
-    return yield* catalogApi
-      .send((api) => {
-        const edit = api.items.edit({ params: { id }, payload: save.edit })
-        return kept ? outlivesThePage(edit) : edit
+    return yield* catalogModel
+      .sendCommand({
+        commandId: save.commandId,
+        reactivityKeys: [...catalogKeys.items, ...catalogKeys.itemFacets],
+        send: ({ client, sent }) => {
+          const edit = client.EditItem(input, sent)
+          return fitsPastThePage(values) ? outlivesThePage(edit) : edit
+        }
       })
-      .pipe(Effect.ensuring(Effect.sync(() => count(-1))))
+      .pipe(
+        Effect.map((receipt) => receipt.reply),
+        Effect.ensuring(Effect.sync(() => count(-1)))
+      )
   })
 
 /**
  * Saving one item. Optimistic: the row shows the new values at once, and a refusal takes them back with the reason,
  * offering "Edit again" with what the person typed and the refusal on its boxes. Afterwards the item's import
  * (whether it can still be taken back), the filters' values and the audit trail are asked again. Someone else's save
- * in between supplies the revision and values for every box the person left alone.
+ * in between supplies the version and values for every box the person left alone.
  *
  * @category constructors
  */
@@ -201,37 +245,44 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
       })
     ],
     failed: (save) => `${save.base.name} was not saved.`,
-    retry: dual(3, (save: ItemSave, registry: AtomRegistry.AtomRegistry, cause: Cause.Cause<ItemSaveFailure>) => ({
-      label: "Edit again",
-      onAction: editAgain({
-        registry,
-        editor: ItemEditorState.State.cases.Open.make({
-          base: save.base,
-          opened: save.opened,
-          initial: save.typed,
-          problems: registry.get(readerItemForm).refusal(cause),
-          notice: O.none()
+    retry: dual(3, (save: ItemSave, registry: AtomRegistry.AtomRegistry, cause: Cause.Cause<ItemSaveFailure>) =>
+      draftAction({ save, registry, problems: registry.get(readerItemForm).refusal(cause) })
+    ),
+    settled: O.some([...catalogKeys.imports, ...catalogKeys.activity]),
+    onAnswer: dual(3, (reply: EditReply, save: ItemSave, registry: AtomRegistry.AtomRegistry): void => {
+      if (reply.wrote) {
+        const edited = withEdit(save.base, save.edit)
+        const row = ItemPageRow.make(
+          Struct.assign(edited, { version: reply.version, revision: save.base.revision + 1 })
+        )
+        registry.update(savedItems, (held) => {
+          const last = HashMap.get(held, id)
+          const previous =
+            O.isSome(last) && last.value.row.version === save.expect
+              ? A.append(last.value.previous, save.expect)
+              : [save.expect]
+          return HashMap.set(held, id, { previous, row })
         })
-      })
-    })),
-    settled: O.some([...catalogKeys.imports, ...catalogKeys.itemFacets, ...catalogKeys.activity]),
-    onAnswer: dual(3, (saved: StoredItem, _save: ItemSave, registry: AtomRegistry.AtomRegistry): void => {
-      // An editor open on this item now, or opened before the row is read again, is on the saved revision.
-      registry.update(savedItems, (held) => HashMap.set(held, id, saved))
-      toast.success(`Saved ${saved.sku}`)
+      }
+      invalidate(catalogKeys.itemFacets)
+      toast.success(`Saved ${save.base.sku}`)
     }),
     onRefused: dual(3, (error: ItemSaveFailure, save: ItemSave, registry: AtomRegistry.AtomRegistry): boolean =>
-      error.pipe(
-        changedMeanwhile,
+      changedMeanwhile({ error, base: save.base }).pipe(
         O.match({
-          onNone: () => false,
+          onNone: () => {
+            if (!S.is(Domain.CommandIdReused)(error)) return false
+            toast.error(itemEditorWords.notSent, { action: draftAction({ save, registry, problems: noProblems }) })
+            return true
+          },
           onSome: (now) => {
+            registry.update(savedItems, (held) => HashMap.remove(held, id))
             invalidate(catalogKeys.items)
             const latest = encodeBoxesOf(now)
             const retry = Result.isSuccess(latest)
               ? {
                   action: {
-                    label: "Edit again",
+                    label: itemEditorWords.again,
                     onAction: editAgain({
                       registry,
                       editor: ItemEditorState.State.cases.Open.make({
@@ -239,13 +290,13 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
                         opened: latest.success,
                         initial: keepChangedBoxes(save.typed, save.opened, latest.success),
                         problems: noProblems,
-                        notice: O.some(itemChangedNotice)
+                        notice: O.some(itemEditorWords.notice)
                       })
                     })
                   }
                 }
               : {}
-            toast.error("Changed by someone else", {
+            toast.error(itemEditorWords.changed, {
               description: `${now.name} was changed by someone else just before you saved, so your change was not saved. Their values are showing.`,
               ...retry
             })
@@ -258,12 +309,17 @@ export const editItemOf = perKey((id: StoredItem["id"]) =>
 )
 
 /**
- * Saves from the editor's current base, including any revision the server answered while it was open.
+ * Saves from the editor's current base, including any version the server answered while it was open.
  *
  * @category constructors
  */
 export const saveEditorOf = perKey((id: StoredItem["id"]) =>
-  Atom.fnSync<ItemSaving>()((save, ctx) => ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.Saved.make(save)))
+  Atom.fnSync<ItemSaving>()((save, ctx) => {
+    const actor = ctx(member)
+    if (O.isNone(actor)) return
+    const press = Struct.assign(save, { commandId: newRequestId(), organizationId: actor.value.organizationId })
+    ctx.set(itemEditorOf(id), ItemEditorState.Message.cases.Saved.make(press))
+  })
 )
 
 /**

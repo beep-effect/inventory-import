@@ -108,9 +108,9 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      Models | TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
+      Models | TestApiNeeds<"activity" | "imports"> | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
       const params = { id: staged.id }
@@ -134,7 +134,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         | Effect.Error<ReturnType<typeof client.imports.get>>
         | Effect.Error<ReturnType<typeof client.activity.recent>>,
         // literal-case: HttpApi group names.
-        ImportStore | TestApiNeeds<"activity" | "imports" | "items">
+        ImportStore | TestApiNeeds<"activity" | "imports">
       > {
         expect((yield* storedItems("org_prairie")).length).toBe(0)
         const open = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
@@ -197,9 +197,9 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      ImportStore | Models | TestApiNeeds<"imports" | "items">
+      ImportStore | Models | TestApiNeeds<"imports">
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const store = yield* ImportStore
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
@@ -264,9 +264,9 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient | ImportStore
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_twice.csv")) }).pipe(marcus)
@@ -365,9 +365,9 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models
+      TestApiNeeds<"imports"> | Models
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
@@ -421,9 +421,9 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | CrossSiteRequest
       | HttpClientError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       // The import's rows held one change behind the model, as while `DraftRows` is still writing an act.
@@ -444,7 +444,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
         | Effect.Error<ReturnType<typeof upload>>
         | Effect.Error<ReturnType<typeof confirmOf>>,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports" | "items"> | Models
+        TestApiNeeds<"imports"> | Models
       > {
         const staged = yield* upload({ client, table: yield* stage(new File([clean], fileName)) }).pipe(marcus)
         yield* confirmOf(staged)

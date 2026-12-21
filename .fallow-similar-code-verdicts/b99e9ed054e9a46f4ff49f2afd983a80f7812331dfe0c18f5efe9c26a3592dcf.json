@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b99e9ed054e9a46f4ff49f2afd983a80f7812331dfe0c18f5efe9c26a3592dcf",
+  "review_key": "similar-code:review:v1:e7063fac8262f73475f3578d3b8e4c3cecc6edda358a5f4f8f729c00c01ac706",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ASecondCreateChangesNothing preserves the creator, organization, fields and version on repeated creation. The edit rule permits version changes justified by an ItemEdited event and only examines EditItem commands. The two proofs protect different transitions."
+}

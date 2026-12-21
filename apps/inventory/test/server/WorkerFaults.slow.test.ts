@@ -163,9 +163,9 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
+        TestApiNeeds<"activity" | "imports"> | ImportStore
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
         const marcus = as("mem_marcus")
         const staged = yield* upload({ client, table: yield* stage(new File([clean], "unreached.csv")) }).pipe(marcus)
         const params = { id: staged.id }
@@ -215,9 +215,9 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports" | "items"> | ImportStore
+        TestApiNeeds<"activity" | "imports"> | ImportStore
       > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
         const marcus = as("mem_marcus")
         const staged = yield* upload({ client, table: yield* stage(new File([clean], "kept.csv")) }).pipe(marcus)
         const params = { id: staged.id }

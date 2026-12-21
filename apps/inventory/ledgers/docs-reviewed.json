@@ -112,7 +112,6 @@
     "RootDeclaration:Value:@inventory/app/server/Model.route.ModelRoute": "0c64b40642455aa3e803215eac0851b0ccf6ced1773c9f46e2cad3afbdf0bb1e:a00fd4c5265d438aae937d2bdc6747fbab5d5d40421d54f21d89a8b5c1194734",
     "RootDeclaration:Value:@inventory/app/server/Model.route.memberRoute": "f1e153c3fb1095a0c399c8a3f21393116c4607c28eae2056d91aa372eb471a91:2fd39fafcdd033f5878539a48ecfe74b70aaa9f0cb094b98fa7cd1436eec85b5",
     "RootDeclaration:Value:@inventory/app/server/Models.service.ImportCommandsOverCatalog": "7d69022a1d581c0e6d956cf99e504995bdef9638d93702680832732ef9624c34:e001d4bcbf536a8a5ec2088b8718b25af231d51c99b863dad0b6aa9b6984d538",
-    "RootDeclaration:Value:@inventory/app/server/Models.service.ItemCommandsOverCatalog": "951b302ab90fc6644a1c1bf3e73a6c242ec25fcb9b1290b016dfc39dbc8b8a6e:e5a16c706a0703bba9fd4f98b43badaf96b029faf6bed0ebe131a8be460dc35d",
     "RootDeclaration:Value:@inventory/app/server/Models.service.ModelAllowanceOverUsage": "c134a4825c0a34a2eb0c1e0e227d0798f39d660cdd3ae0979a799137955aa8f2:130d67d731a7c58dda07de4e80673ee2b8b96e759f8e50753b7dbb11abe54017",
     "RootDeclaration:Value:@inventory/app/server/Models.service.Models": "62f4c796e9bbfcd8d76c651fbd01a2f1c5ac9c1ac36a94577697fc8c0d40611b:c7b67c5b4994b83b4a362a575973cc90fa3f20563fdeb1d0f86fb52817fd3f6c",
     "RootDeclaration:Value:@inventory/app/server/Models.service.ModelsUnreachable": "07db09479b01acda9da885080e0b3906e577e365bba15be64461518e063bbcfb:c9d5e167d2e689f7fb9f8434404011325bb260e94697918b45dcaad46b742ac3",

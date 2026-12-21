@@ -14,7 +14,6 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -30,7 +29,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Span from "@beep/observability/Span"
 
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
@@ -76,15 +74,13 @@ import { ItemStore } from "./Item/ItemStore.port.ts"
 import { itemKeyOf } from "./Item/ItemText.schema.ts"
 import type { LegacyMemoryShape } from "./Item/LegacyMemory.port.ts"
 import { LegacyMemory } from "./Item/LegacyMemory.port.ts"
-import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
-import { EditOutcome } from "./Item/values/EditOutcome.value.ts"
 import type { SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
 import { $I } from "./internal/identity.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
-import { isOpen, line } from "./internal/memoryState.ts"
+import { isOpen } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
 import { FlagsText } from "./values/FlagsText.value.ts"
 
@@ -341,7 +337,6 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
   ItemStore,
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
-    const random = yield* SecureRandom.SecureRandom
     const of: {
       (organizationId: OrganizationId): (state: CatalogState) => ReadonlyArray<StoredItem>
       (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem>
@@ -364,66 +359,9 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
       const state = yield* Ref.get(ref)
       return facetsOf(of(state, organizationId))
     })
-    const edit: ItemStoreShape["edit"] = dual(
-      3,
-      Effect.fnUntraced(function* (self: string, actor: Member, change: ItemEdit): Effect.fn.Return<EditOutcome> {
-        const lineId = yield* random.uuidV4()
-        const at = yield* DateTime.now
-        return yield* Ref.modify(ref, (state): readonly [EditOutcome, CatalogState] => {
-          const org = actor.organizationId
-          const found = A.findFirst(state.items, (entry) => entry.organizationId === org && entry.item.id === self)
-          if (O.isNone(found)) return [EditOutcome.cases.Missing.make({}), state]
-          const stored = found.value.item
-          const same = sameAsEdit(stored, change)
-          // Written only while the item is at the revision the edit was made on and holds something else.
-          if (stored.revision !== change.revision || same) {
-            return [
-              same ? EditOutcome.cases.Same.make({ item: stored }) : EditOutcome.cases.Changed.make({ item: stored }),
-              state
-            ]
-          }
-          const item: StoredItem = Struct.assign(stored, {
-            name: change.name,
-            description: change.description,
-            category: change.category,
-            uom: change.uom,
-            unitCost: change.unitCost,
-            quantityOnHand: change.quantityOnHand,
-            reorderPoint: change.reorderPoint,
-            stocking: change.stocking,
-            lotTracked: change.lotTracked,
-            firstReceivedOn: change.firstReceivedOn,
-            aisleLabel: change.aisleLabel,
-            revision: stored.revision + 1
-          })
-          return [
-            EditOutcome.cases.Edited.make({ item }),
-            Struct.assign(state, {
-              items: A.map(state.items, (entry) =>
-                entry === found.value
-                  ? Struct.assign(entry, { item, updated: O.some(MemUpdate.make({ by: actor.name, at })) })
-                  : entry
-              ),
-              activity: A.append(
-                state.activity,
-                line({
-                  id: lineId,
-                  organizationId: org,
-                  actorId: actor.id,
-                  actorName: actor.name,
-                  action: "EditedAnItem",
-                  detail: `${stored.sku} ${change.name}`,
-                  at
-                })
-              )
-            })
-          ]
-        })
-      })
-    )
-    return ItemStore.of({ page, facets, edit })
+    return ItemStore.of({ page, facets })
   })
-).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+)
 
 /**
  * `SuggestionStore` in memory.

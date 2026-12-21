@@ -17,11 +17,11 @@ import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import * as Domain from "@alchemy.run/domain"
@@ -48,11 +48,11 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
 import type { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { editsOverTwin } from "./itemEdit.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { as, confirmPress, dana, elena, fiveLines, marcus, stage, storedOfActor, tableOf } from "./support.ts"
 
@@ -172,37 +172,6 @@ const confirmed = Effect.fnUntraced(function* (
   return { id: view.id, receipt }
 })
 
-/** Dana renames the item `sku` on today's Items page: it goes up a revision in today's `item`. */
-const editOnItemsPage: {
-  (sku: string): (self: Hosted) => Effect.Effect<void, Cause.NoSuchElementError>
-  (self: Hosted, sku: string): Effect.Effect<void, Cause.NoSuchElementError>
-} = dual(
-  2,
-  Effect.fnUntraced(function* (self: Hosted, sku: string): Effect.fn.Return<void, Cause.NoSuchElementError> {
-    const items = yield* itemsEndpoints.pipe(Effect.provide(self.twins))
-    const stored = yield* storedOfActor().pipe(as(dana), Effect.provide(self.twins), Effect.orDie)
-    const item = yield* Effect.fromOption(A.findFirst(stored, (one) => one.sku === sku))
-    const edit = ItemEdit.make({
-      revision: item.revision,
-      sku: item.sku,
-      name: `${item.name}, edited`,
-      description: item.description,
-      category: item.category,
-      uom: item.uom,
-      unitCost: item.unitCost,
-      quantityOnHand: item.quantityOnHand,
-      reorderPoint: item.reorderPoint,
-      stocking: item.stocking,
-      lotTracked: item.lotTracked,
-      firstReceivedOn: item.firstReceivedOn,
-      aisleLabel: item.aisleLabel
-    })
-    yield* items
-      .edit({ params: { id: item.id }, payload: edit })
-      .pipe(as(dana), Effect.provide(self.twins), Effect.orDie)
-  })
-)
-
 describe("TakeBackPreview on the catalog's model, served by CatalogMemberApi, over today's tables in memory", () => {
   it.effect(
     "after one imported item's edit, it names that item, counts it once, and removable is one fewer",
@@ -217,7 +186,10 @@ describe("TakeBackPreview on the catalog's model, served by CatalogMemberApi, ov
       const client = yield* host.clientAs(asMarcus)
       const before = yield* client.TakeBackPreview({ importId: id }, { atLeast: receipt })
       expect([before.removable, before.restorable, before.changedCount, before.keptCount]).toEqual([3, 0, 0, 0])
-      yield* editOnItemsPage(host, "AAA-0001")
+      const stored = yield* storedOfActor().pipe(as(dana), Effect.provide(host.twins), Effect.orDie)
+      const item = yield* Effect.fromOption(A.findFirst(stored, (one) => one.sku === "AAA-0001"))
+      const items = yield* editsOverTwin({ who: dana, stored }).pipe(Effect.provide(host.twins))
+      yield* items.save(ItemEdit.make(Struct.assign(item, { name: `${item.name}, edited` }))).pipe(Effect.orDie)
       const after = yield* client.TakeBackPreview({ importId: id }, { atLeast: receipt })
       expect([after.removable, after.changedCount]).toEqual([before.removable - 1, 1])
       expect(A.map(after.changed, (item) => [item.sku, item.name])).toEqual([["AAA-0001", "Oak Crate, edited"]])

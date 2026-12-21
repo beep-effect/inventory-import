@@ -12,7 +12,8 @@ What the type-check and the laws refuse is in [laws](laws.md).
 
 ## Adding a feature: follow the Items example
 
-Design in this order. Do not start from the UI.
+Design in this order. Items uses the member model API. For an HTTP feature, the Imports handlers illustrate the
+corresponding path.
 
 1. **Schema** in the context's contract package (`packages/catalog/contract/src/Item/Item.read.ts`,
    `ItemQuery.payload.ts`): the data and its rules, as Effect Schemas. A value a second file reads takes a file of its
@@ -21,7 +22,8 @@ Design in this order. Do not start from the UI.
    don't validate: payloads, database rows and model output are decoded through a Schema. File cells are read by
    small functions that return a value or a reason naming the column and value: a Schema error is not a sentence
    for the person.
-2. **Contract** in the same package (`Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group): endpoints under
+2. **Contract** for Items in the domain package. `CatalogMember.api.ts` serves `ItemsPage`, `ItemFacets` and
+   `EditItem`. For HTTP, declare the contract in the contract package (`Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group): endpoints under
    `/api/v1` (sign-in's `/api/auth/*` never),
    payloads, every expected failure as a `Schema.TaggedError` with an `httpApiStatus`. Pattern 2 in
    `docs/patterns.md` has a path parameter and several failures.
@@ -30,10 +32,13 @@ Design in this order. Do not start from the UI.
    statement through a Schema (`SqlSchema` for a read, `D1.statement` run with `run` or `batch` of `@beep/d1/D1` for a write).
    Another package imports a domain's or a contract's file by its path and kind, through the package's pattern key:
    `@inventory/catalog-domain/Item/ItemStore.port`.
-4. **Handler** in the domain package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
+4. **Handler** for a Save in `Item/commands/EditItem.command.ts`. For HTTP, see the domain package
+   (`Import/Imports.handler.ts`: what each endpoint does, the ports resolved once);
    the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in
    `src/server/App.layer.ts`.
-5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once in the module's `.atoms.ts`:
+5. **UI** in the web package (`ItemsPage.screen.tsx`). Follow `Items/ItemEditor.atoms.ts` for a Save
+   with the row's version and a command id kept across retries. For HTTP, make a read atom once in the module's
+   `.atoms.ts`:
    `catalogApi.query((api) => api.group.endpoint(...), { reactivityKeys })` (the package's `Catalog.runtime.ts`, from
    `makeApiAtoms` in `@inventory/client/Api.runtime`), read with `useAtomValue`, with loading, empty and error states; what a
    write changed is said with `invalidate(keys)`. A write of a value the person chose is optimistic through

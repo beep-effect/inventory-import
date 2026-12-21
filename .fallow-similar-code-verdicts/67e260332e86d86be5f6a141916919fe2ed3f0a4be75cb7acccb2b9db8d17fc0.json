@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67e260332e86d86be5f6a141916919fe2ed3f0a4be75cb7acccb2b9db8d17fc0",
+  "review_key": "similar-code:review:v1:cc888694b1f6f36a29881ebd4c038ce39a173eb059c5548712bbde746a4bbfcf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AReplaceKeepsWhatItPutAside compares each replacement event's saved fields and version with the pre-state for later restoration. The edit rule checks the post-state version against edit events and the expected version against the pre-state. The event data flows in different directions."
+}

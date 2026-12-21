@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -31,12 +32,12 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { across, fieldCodec } from "@inventory/form/Form.rules"
 
-import type { Client } from "../Catalog.runtime.ts"
 import { catalogFormsFor } from "../Catalog/CatalogForms.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { EditorNumber, editorNumbers } from "./EditorNumber.catalog.ts"
@@ -432,11 +433,14 @@ export const keepChangedBoxes: {
 })
 
 /**
- * What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent.
+ * What a save of an item can fail with: encoding the edit, a command refusal, or a switch of member before delivery.
  *
  * @category models
  */
-export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere
+export type ItemSaveFailure =
+  | Effect.Error<ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["EditItem"]>>
+  | NotSentElsewhere
+  | S.SchemaError
 
 /**
  * An edit read from the form and the exact boxes submitted

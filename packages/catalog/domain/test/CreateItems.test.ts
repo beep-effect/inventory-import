@@ -58,7 +58,6 @@ import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import type { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -560,9 +559,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
-      | Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor>
-      | Effect.Services<typeof itemsEndpoints>
-      | ImportStore
+      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | ImportStore
     > {
       const staged = yield* stage(confirmTable).pipe(as(marcus))
       const store = yield* ImportStore

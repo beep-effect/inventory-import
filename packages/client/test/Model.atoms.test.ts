@@ -44,7 +44,15 @@ import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { expectTypeOf } from "vitest"
 
-import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api.runtime"
+import {
+  apiRuntime,
+  forgetReads,
+  heldReadMembers,
+  keepUnwatched,
+  makeHolds,
+  provideApi
+} from "@inventory/client/Api.runtime"
+import { newRequestId } from "@inventory/client/Call.runtime"
 import { modelHttpClient } from "@inventory/client/Http.browser"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { keyOfMember } from "@inventory/client/Member.rules"
@@ -455,6 +463,45 @@ const lookingAt = Effect.fn("lookingAt")(function* (
 })
 
 describe("a model's command", () => {
+  it.effect(
+    "sends the held id and lets each named read acknowledge the same receipt independently",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const client = recording(host, false)
+      const { registry } = yield* page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+      const commandId = newRequestId()
+      const send = apiRuntime.fn<BumpInput>()((input) =>
+        counting.sendCommand({
+          commandId,
+          reactivityKeys: ["rows", "facets"],
+          send: ({ client: api, sent }) => api.Bump(input, sent)
+        })
+      )
+      const read = (key: string) =>
+        counting.queried((_api, _get, commits) => Effect.succeed(commits), {
+          keep: "Unwatched",
+          reactivityKeys: [key]
+        })
+      const rows = read("rows")
+      const facets = read("facets")
+      registry.mount(send)
+      registry.set(send, { counterId: CounterIds.press, by: 3 })
+      yield* settle
+      const receipt = yield* answered(registry, O.none(), send)
+      expect(client.sent.current).toEqual([commandId])
+      expect(read("other").receiptsOf(registry)).toEqual([])
+      registry.mount(rows)
+      yield* settle
+      expect(AsyncResult.value(registry.get(rows))).toEqual(O.some(receipt.commits))
+      expect(rows.receiptsOf(registry)).toEqual([])
+      expect(facets.receiptsOf(registry)).toEqual(receipt.commits)
+      registry.mount(facets)
+      yield* settle
+      expect(AsyncResult.value(registry.get(facets))).toEqual(O.some(receipt.commits))
+      expect(facets.receiptsOf(registry)).toEqual([])
+    }, Effect.scoped)
+  )
+
   it.effect(
     "is one command per press: each press is decided once, under its own command id",
     Effect.fnUntraced(function* (): Effect.fn.Return<

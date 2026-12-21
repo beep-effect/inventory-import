@@ -688,7 +688,7 @@
       },
       "Item.AnEditIsOnlyOfAStoredItemOnTheVersionItNames": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.EditItem(command)\n  || (ItemState.guards.Stored(before)\n    ? ItemState.State.isAnyOf([\"Stored\"])(after)\n      && (after.version === before.version || (before.version === command.expect && after.version === command.version))\n    : after.status === before.status)"
+        "source": "({ before, after, command, events }) =>\n  !ItemCommand.guards.EditItem(command)\n  || (ItemState.guards.Stored(before)\n    ? ItemState.State.isAnyOf([\"Stored\"])(after)\n      && (A.isReadonlyArrayEmpty(events)\n        ? after.version === before.version\n        : before.version === command.expect\n          && A.every(events, (event) => ItemEvent.guards.ItemEdited(event) && after.version === event.version))\n    : after.status === before.status)"
       },
       "Item.AnEditHoldsWhatItSaysOnlyOnTheVersionItNames": {
         "kind": "transition",

@@ -1947,80 +1947,6 @@
         "summary": "What the item filters can offer"
       }
     },
-    "/api/v1/items/{id}": {
-      "put": {
-        "tags": ["Items"],
-        "operationId": "items.edit",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "schema": {
-              "allOf": [
-                { "$ref": "#/components/schemas/ItemId" },
-                { "description": "The item's id, as `items.page` gives it (`id`)" }
-              ]
-            },
-            "required": true
-          }
-        ],
-        "security": [{ "sessionCookie": [] }],
-        "responses": {
-          "200": {
-            "description": "An item as stored for one organization",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StoredItem" } } }
-          },
-          "400": {
-            "description": "The request contains values that do not satisfy the schema | Bad Request",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RequestRejected" } },
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/BadRequestProblem" } }
-            }
-          },
-          "401": {
-            "description": "The request has no session, its person is in no organization yet, or its page was opened for another member.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotSignedIn" } } }
-          },
-          "403": {
-            "description": "The member's role is too low for this action. | A write that did not come from this app's own pages.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    { "$ref": "#/components/schemas/Forbidden" },
-                    { "$ref": "#/components/schemas/CrossSiteRequest" }
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The item id in the address matches no item of the caller's organization: it was never there, or it was taken back",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ItemNotFound" } } }
-          },
-          "409": {
-            "description": "The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ItemChanged" } } }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/InternalServerErrorProblem" } }
-            }
-          },
-          "503": {
-            "description": "The records could not be reached. Nothing of a failed write was saved; try again in a moment.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageUnavailable" } } }
-          }
-        },
-        "description": "Sets every value of one item but its SKU, tags, dimensions and vendors, on the revision the person saw. Safe to send twice: the same edit again (a double click, a retry) writes nothing and answers the item. An edit made on an older revision that says something else is refused with 409 `ItemChanged`, which carries the item as it is now. A changed item can no longer be taken back with its import. Needs the editor role.",
-        "summary": "Change one item",
-        "requestBody": {
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ItemEdit" } } },
-          "required": true
-        }
-      }
-    },
     "/api/v1/people": {
       "get": {
         "tags": ["People"],
@@ -3047,16 +2973,6 @@
         "description": "The email the person signed up with, whatever its case. Spaces around it are dropped; what is left is 1 to 254 characters",
         "examples": ["elena@sample-supply.test"]
       },
-      "ItemChanged": {
-        "type": "object",
-        "properties": {
-          "_tag": { "type": "string", "enum": ["ItemChanged"] },
-          "reason": { "$ref": "#/components/schemas/ReasonForPerson" },
-          "item": { "$ref": "#/components/schemas/StoredItem" }
-        },
-        "required": ["_tag", "reason", "item"],
-        "additionalProperties": false
-      },
       "StoredItem": {
         "type": "object",
         "properties": {
@@ -3365,79 +3281,6 @@
       "ReasonForPerson": {
         "type": "string",
         "description": "What happened and what to do, in words for the person. A screen can show it as it is"
-      },
-      "ItemNotFound": {
-        "type": "object",
-        "properties": {
-          "_tag": { "type": "string", "enum": ["ItemNotFound"] },
-          "reason": { "$ref": "#/components/schemas/ReasonForPerson" }
-        },
-        "required": ["_tag", "reason"],
-        "additionalProperties": false
-      },
-      "ItemEdit": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "allOf": [
-              { "description": "The revision the person was looking at when they made the change", "examples": [1] }
-            ]
-          },
-          "name": { "type": "string" },
-          "description": {
-            "anyOf": [{ "type": "string", "maxLength": 32767 }, { "type": "null" }],
-            "allOf": [{ "description": "Free text about the item; null for none" }]
-          },
-          "category": { "$ref": "#/components/schemas/Category" },
-          "uom": { "$ref": "#/components/schemas/Uom" },
-          "unitCost": { "$ref": "#/components/schemas/UnitCost" },
-          "quantityOnHand": {
-            "allOf": [
-              { "$ref": "#/components/schemas/Count" },
-              { "description": "How many are in stock; 0 when the file gives none", "examples": [3845] }
-            ]
-          },
-          "reorderPoint": {
-            "anyOf": [{ "$ref": "#/components/schemas/ReorderAtCount" }, { "type": "null" }],
-            "allOf": [
-              { "description": "Reorder when the quantity on hand falls to this number; null when nobody set one" }
-            ]
-          },
-          "stocking": {
-            "allOf": [
-              { "$ref": "#/components/schemas/Stocking" },
-              { "description": "Whether the item is in use: active, inactive, or discontinued on a day" }
-            ]
-          },
-          "lotTracked": { "type": "boolean", "allOf": [{ "description": "Whether stock is tracked by lot" }] },
-          "firstReceivedOn": {
-            "anyOf": [{ "$ref": "#/components/schemas/CalendarDay" }, { "type": "null" }],
-            "allOf": [
-              {
-                "description": "The day the item first came into stock, as year-month-day; null when not known",
-                "examples": ["2019-03-18"]
-              }
-            ]
-          }
-        },
-        "required": [
-          "revision",
-          "name",
-          "description",
-          "category",
-          "uom",
-          "unitCost",
-          "quantityOnHand",
-          "reorderPoint",
-          "stocking",
-          "lotTracked",
-          "firstReceivedOn"
-        ],
-        "additionalProperties": false,
-        "description": "The plain values one item should have after an edit, and the revision it was made on"
       },
       "ItemFacetsWire": {
         "type": "object",

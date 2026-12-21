@@ -36,7 +36,7 @@ import { ofThisPage } from "./OfThisPage.rules.ts"
  *
  * @category models
  */
-export type Client = HttpApiClient.ForApi<typeof Api>
+export type Client = Omit<HttpApiClient.ForApi<typeof Api>, "items">
 
 /** Reuses each early GET once; all other calls keep the API runtime's HTTP client and tracing. */
 const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
@@ -79,10 +79,9 @@ class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiC
       const identity: ApiClientShape["identity"] = client.identity
       const activity: ApiClientShape["activity"] = client.activity
       const imports: ApiClientShape["imports"] = client.imports
-      const items: ApiClientShape["items"] = client.items
       const people: ApiClientShape["people"] = client.people
       const assistant: ApiClientShape["assistant"] = client.assistant
-      return ApiClient.of({ system, identity, activity, imports, items, people, assistant })
+      return ApiClient.of({ system, identity, activity, imports, people, assistant })
     })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 }

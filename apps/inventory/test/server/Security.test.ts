@@ -441,11 +441,12 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.status).toBe(200)
       expect(document.json).toMatchObject({ info: { title: "Items API", version: "1.1.0" } })
       // A schema description, a field description and a key description each reach the document.
-      expect(document.text).toContain("An item as stored for one organization")
+      expect(document.text).toContain("One file on its way in, without its rows")
       expect(document.text).toContain("Data rows the pieces will carry in all")
       expect(document.text).toContain("The file column's position, from 0; null for none, on purpose")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* OpenApiDocument.decodeUnknownEffect(document.json)
+      expect(R.has(spec.paths, "/api/v1/items/{id}")).toBe(false)
       expect(spec.components.schemas["AuditTrail"]).toMatchObject({ items: { title: "Activity.json" } })
       expect(spec.components.schemas["LeadDaysCount"]).toMatchObject({
         description: "Days from order to delivery; null when not given",
@@ -498,7 +499,7 @@ layer(App)("the API over HTTP", (it) => {
       expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$/.test(name))).toEqual([])
       expect(
         A.filter(R.keys(spec.components.schemas), Str.startsWith("_")),
-        "Keep private schema names out of OpenAPI. For a new scalar on ItemEdit, apply its checks to the unnamed wire schema as ItemEdit does for name."
+        "Keep private schema names out of OpenAPI. Apply scalar checks to the unnamed wire schema."
       ).toEqual([])
       expect(
         (yield* send({ method: "GET", body: O.none(), actingAs: O.none(), headers: {}, path: "/api/v1/docs" })).status

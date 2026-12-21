@@ -27,14 +27,16 @@ import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { beforeEach, vi } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import { apiRuntime, makeApiAtoms } from "@inventory/client/Api.runtime"
+import { ConsistencyTimeout } from "@inventory/client/ConsistencyTimeout.schema"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
-import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
+import { optimisticWrite, shown, untilCaughtUp } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
@@ -314,6 +316,55 @@ const world = Effect.fnUntraced(function* (
 })
 
 describe("a successful write whose refreshed read has no value", () => {
+  it.effect(
+    "keeps the overlay through repeated timeouts and retires only presses covered by the read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { registry } = yield* world({})
+      const timeout = ConsistencyTimeout.make({ view: "Items", stream: "Item", key: "bolt", version: 2 })
+      const second = yield* Deferred.make<string>()
+      let writes = 0
+      let reads = 0
+      const source = apiRuntime.atom(
+        Effect.suspend(() => {
+          reads += 1
+          if (reads === 1) return Effect.succeed("old")
+          if (reads <= 3) return Effect.fail(timeout)
+          return Effect.succeed(reads === 4 ? "first" : "second")
+        }).pipe(untilCaughtUp)
+      )
+      const read = shown(source)
+      const save = optimisticWrite({
+        send: (name: string) => {
+          writes += 1
+          return writes === 1 ? Effect.succeed(name) : Deferred.await(second)
+        },
+        changes: [optimisticChange(read, (_old: string, name: string) => name)],
+        failed: () => "Save failed",
+        settled: O.none()
+      })
+      registry.mount(read)
+      registry.mount(save)
+      yield* settle
+      registry.set(save, "first")
+      yield* settle
+      yield* TestClock.adjust("400 millis")
+      expect([reads, writes, registry.get(read).waiting]).toEqual([3, 1, true])
+      expect(AsyncResult.value(registry.get(read))).toEqual(O.some("first"))
+      registry.set(save, "second")
+      yield* settle
+      yield* TestClock.adjust("400 millis")
+      yield* settle
+      expect(registry.get(read.pending)).toHaveLength(1)
+      expect(AsyncResult.value(registry.get(read))).toEqual(O.some("second"))
+      expect(writes).toBe(2)
+      yield* Deferred.succeed(second, "second")
+      yield* settle
+      expect(registry.get(read.pending)).toEqual([])
+      expect(AsyncResult.value(registry.get(read))).toEqual(O.some("second"))
+      expect(toast).not.toHaveBeenCalled()
+    })
+  )
+
   for (const result of [
     AsyncResult.initial<Item, Refused>(),
     AsyncResult.fail(Refused.make({ reason: "Unavailable" }))

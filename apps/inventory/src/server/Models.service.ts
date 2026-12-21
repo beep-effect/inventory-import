@@ -20,14 +20,12 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
-import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -36,7 +34,6 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
-import { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
@@ -58,18 +55,11 @@ import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { foundingIssuerHeader } from "@inventory/access-host/SessionLookup"
-import {
-  ItemChanged as ContractItemChanged,
-  ItemNotFound as ContractItemNotFound
-} from "@inventory/catalog-contract/Catalog.contract"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
-import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -119,22 +109,12 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
-import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
-import type { ItemCommandsShape } from "@inventory/catalog-domain/Item/ItemCommands.port"
-import { ItemCommands } from "@inventory/catalog-domain/Item/ItemCommands.port"
-import { commandAisle } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
-import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
-import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
-import { EditTaken } from "@inventory/catalog-domain/Item/values/EditTaken.value"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import { itemInstanceOf } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
@@ -1467,144 +1447,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       reopen,
       remove
     })
-  })
-)
-
-/**
- * The refusals an item's edit is answered with by the model, with another edit on the same revision that took its
- * command id first; anything else is a fault of its Worker.
- */
-const EditRefusal = S.Union([EditItem.ItemChanged, ItemNotFound, NotPermitted, CommandIdReused]).pipe(
-  S.toTaggedUnion("_tag"),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
-
-/** The item an edit asks for, read as the Items page reads it: its SKU, exactly, on the first page. */
-const pageOfSku = (sku: string): ItemQuery =>
-  ItemQuery.make({
-    page: 1,
-    perPage: 10,
-    sorting: [],
-    filters: [ItemFilter.make({ id: "sku", value: sku, variant: "text", operator: "eq" })],
-    joinOperator: "and",
-    search: ""
-  })
-
-/** The item with the values an edit gives it: every value of the edit but the revision it was made on and the SKU. */
-const editedOf = (input: { readonly item: StoredItem; readonly edit: ItemEdit }): StoredItem =>
-  StoredItem.make(Struct.assign(input.item, Struct.omit(input.edit, ["revision", "sku"])))
-
-/**
- * Sends a person's edit of one item to the catalog's model as `EditItem`, as the person making the request, and answers
- * the item as the Items page reads it after the edit, with the item it was made on.
- *
- * **Details**
- *
- * The version `ItemRows` last wrote for the item is read first, then the item as the Items page reads it (`ItemsPage`,
- * its SKU exactly), so the item is never older than the version the edit is sent on. An edit that says what the item
- * already says answers it as it is: the same edit sent again after it was taken records nothing. An edit made on
- * another revision is refused with the item as it is. Otherwise `EditItem` is
- * sent on that version, under a command id made from the item and that version, so the same edit sent again is
- * answered with the first receipt; the answer waits until `ItemRows` has written it (`atLeast`), so the page read next
- * shows it and a second edit is made on the revision this one gave. A refusal of the model (another edit took the
- * version first, a take-back removed the item, or another edit on the same revision took its command id) is said as
- * the endpoint says it, with the item read again.
- *
- * **Gotchas**
- *
- * If `ItemRows` has not written the edit when the wait ends, the edit is recorded all the same, and the item answered
- * is the one the edit gives, one revision on, as `ItemRows` will write it.
- *
- * @category layers
- */
-export const ItemCommandsOverCatalog = Layer.effect(
-  ItemCommands,
-  Effect.gen(function* () {
-    const models = yield* Models
-    const itemRows = yield* ItemRowStore
-
-    const edit: ItemCommandsShape["edit"] = Effect.fn("ItemCommands.edit")(function* ({
-      id,
-      edit,
-      actor
-    }): Effect.fn.Return<EditTaken, ContractItemChanged | ContractItemNotFound | StorageUnavailable, Scope.Scope> {
-      const { organizationId } = actor
-      const sku = skuKey(edit)
-      const key = itemInstanceOf({ organizationId, sku })
-      const missing = ContractItemNotFound.make({
-        reason: "This item is not in your organization any more: the import that created it was taken back."
-      })
-      const changedTo = (now: StoredItem) =>
-        ContractItemChanged.make({ reason: `Someone changed ${now.sku} while you were editing it.`, item: now })
-      // The id the page names an item by is worked out from its instance: an id this SKU does not give names nothing.
-      if (itemIdOf(key) !== id) return yield* missing
-      const headers = yield* carriedNow
-      const member = yield* models.catalogMember
-      const server = yield* models.catalogServer
-      // The item as the Items page reads it, after `atLeast`; none when the model holds no row of it.
-      const readItem = (atLeast: Query.AtLeastInput) =>
-        member.ItemsPage(pageOfSku(edit.sku), { atLeast, headers }).pipe(
-          Effect.map((page) => A.findFirst(page.data, (item) => item.id === id)),
-          Effect.catch(workerFailed({ step: "ItemCommands.edit", during: "Read" }))
-        )
-      // The version first, then the item at least as late: a change that lands between the two reads gives the item a
-      // revision past the one the person saw, so the edit is refused here, and one that lands after both is refused by
-      // the model on the version. Never an item older than the version it is sent on.
-      const versions = yield* itemRows.versions([key], organizationId)
-      const held = yield* readItem([])
-      if (O.isNone(held)) return yield* missing
-      const now = held.value
-      if (sameAsEdit(now, edit)) return EditTaken.make({ before: now, item: now })
-      if (now.revision !== edit.revision) return yield* changedTo(now)
-      const version = HashMap.get(versions, key)
-      if (O.isNone(version)) return yield* missing
-      const after = editedOf({ item: now, edit })
-      const values = yield* ItemValues.FromJson.encodeEffect(ItemValues.make(edit)).pipe(
-        Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "An item's editable values did not encode" }))
-        )
-      )
-      const aisle = yield* commandAisle(edit.aisleLabel).pipe(
-        Effect.catchTag("SchemaError", () =>
-          Effect.die(Invariant.make({ message: "An edit's aisle label did not decode as the command's aisle" }))
-        )
-      )
-      // A version is at most 64 characters: the edit is named by the item's id (36) and the revision it was made on,
-      // so the same edit sent again names the same command.
-      const commandId = `edit/${id}/${edit.revision}`
-      yield* namesFlow(commandId)
-      // Refused by the model: said with the item as it is now, or as gone when the model holds it no more.
-      const refused = Effect.flatMap(
-        readItem([]),
-        O.match({
-          onNone: () => Effect.fail<ContractItemChanged | ContractItemNotFound>(missing),
-          onSome: (item) => Effect.fail<ContractItemChanged | ContractItemNotFound>(changedTo(item))
-        })
-      )
-      const receipt = yield* server
-        .EditItem(
-          { organizationId, sku, expect: version.value, values, aisle, version: commandId },
-          { commandId, headers }
-        )
-        .pipe(
-          // Another edit took the version first, the item was removed, or another edit on the same revision took its
-          // command id: said once, with the item as it is now. Anything else is a fault of the Worker.
-          Effect.catchIf(EditRefusal.is, () => refused, workerFailed({ step: "ItemCommands.edit", during: "Write" }))
-        )
-      // The item as ItemRows wrote it; when its row has not caught up, the item the edit gives, one revision on.
-      const item = yield* readItem(receipt.commits).pipe(
-        Effect.flatMap(Effect.fromOption),
-        Effect.catch(() =>
-          Effect.as(
-            Effect.logWarning("The item's row did not catch up with its edit; the edit is recorded"),
-            StoredItem.make(Struct.assign(after, { revision: now.revision + 1 }))
-          )
-        )
-      )
-      return EditTaken.make({ before: now, item })
-    }, Effect.scoped)
-
-    return ItemCommands.of({ edit })
   })
 )
 

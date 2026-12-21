@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a23cd389b625cf8474c03902c742277deb8dc79d07a505bda731e9b273b621b5",
+  "review_key": "similar-code:review:v1:7de31d2ecf9e0a39043f5aa820107c980d656da05d2883d3f1f7651d225d9851",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RestoreItem checks the version left by a replace and restores the exact previous fields and version. EditItem checks the expected version and derives the resulting version from the edit event. A restore has no ItemEdited event to check."
+}

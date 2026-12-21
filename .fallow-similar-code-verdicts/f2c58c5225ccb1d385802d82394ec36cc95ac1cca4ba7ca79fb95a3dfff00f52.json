@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2c58c5225ccb1d385802d82394ec36cc95ac1cca4ba7ca79fb95a3dfff00f52",
+  "review_key": "similar-code:review:v1:f1ba349354138930f88c6314c3bf6168448aeae216e792e22d9b3fac6e036e94",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReplaceItem carries the exact replacement fields and version. EditItem carries editable values and gets its version from ItemEdited. The replace rule checks the whole resulting record while the edit rule checks the emitted events and version."
+}

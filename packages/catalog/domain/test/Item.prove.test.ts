@@ -29,7 +29,12 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
-import { canMergeItemValues, mergeItemValues, sameItemValues } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import {
+  canMergeItemValues,
+  editVersion,
+  mergeItemValues,
+  sameItemValues
+} from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
 import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
@@ -50,8 +55,7 @@ const witnessCommand = EditItem.Command.make({
   ...witnessKey,
   expect: "v1",
   values: valuesOf({ ...witnessValues, name: "Zinc bolt" }),
-  aisle: "A-12",
-  version: "e1"
+  aisle: "A-12"
 })
 const witnessActor = Actor.make({
   organizationId: witnessKey.organizationId,
@@ -76,7 +80,7 @@ layer(NodeServices.layer)("Item", (it) => {
       const said = whatBroke(Prove.render(report))
       // The solver's strings need not read as records, so it may leave EditItem's acceptance unknown. A real edit of a
       // readable record settles it: one event recorded, and only that command's acceptance is excused.
-      const recorded = yield* EditItem.decide(witnessState, witnessCommand).pipe(
+      const recorded = yield* EditItem.decide(witnessState, witnessCommand, { commandId: "witness", version: 1 }).pipe(
         Effect.provideService(CurrentActor, witnessActor)
       )
       expect(recorded.length).toBe(1)
@@ -110,10 +114,11 @@ layer(NodeServices.layer)("Item", (it) => {
         ).toBe(true)
       }
       // Past 4,096 paths the prover proves nothing: a check that adds paths shows here first.
+      // EditItem lost four paths when its caller stopped supplying the new version.
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
-      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 33"])
+      ).toEqual(["CreateItem 23", "ReplaceItem 23", "RestoreItem 25", "RemoveItem 21", "EditItem 29"])
       // Every event of the item is recorded by one of its own commands.
       expect(report.outside).toEqual([])
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
@@ -134,13 +139,12 @@ it("the edit rules catch a missing version check, a replaced SKU and an event on
     ...key,
     expect: "v1",
     values: valuesOf(values),
-    aisle: "A-12",
-    version: "e1"
+    aisle: "A-12"
   })
   const event = ItemEdited.Event.make({
     fields,
     aisle: command.aisle,
-    version: command.version,
+    version: editVersion({ commandId: "proof", version: 1 }),
     by: "dana",
     audit: O.some(EditAudit.make({ operator: "" }))
   })

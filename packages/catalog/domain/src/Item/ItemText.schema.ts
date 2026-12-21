@@ -12,8 +12,17 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { Version } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
+
+/**
+ * The id of the change that made an item's record what it is; never a counter
+ *
+ * @category models
+ */
+export { Version }
 
 /**
  * The key a SKU is compared by: the SKU with no spaces, in upper case
@@ -77,35 +86,6 @@ export declare namespace OrganizationKey {
  */
 export const itemKeyOf = (item: { readonly organizationId: string; readonly sku: string }): string =>
   `${item.organizationId}/${item.sku}`
-
-/**
- * The id of the change that made an item's record what it is; never a counter
- *
- * **Details**
- *
- * The id of the change that made an item's record what it is: a text its sender gives, new for every create and
- * every replace.
- *
- * A restore puts back the version the replace found, so the import that made that version can still take its own
- * change back. A counter cannot do that: one that restarts would let a late removal naming 1 meet another import's
- * create.
- *
- * @category models
- */
-export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
-  $I.annotate("Version", {
-    description: "The id of the change that made an item's record what it is; never a counter"
-  })
-)
-export type Version = typeof Version.Type
-export declare namespace Version {
-  /**
-   * The `Version` shape as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = string
-}
 
 /**
  * An item's whole record, as one text

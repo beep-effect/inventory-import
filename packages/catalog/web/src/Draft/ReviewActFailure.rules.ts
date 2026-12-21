@@ -18,6 +18,7 @@ import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
@@ -264,6 +265,7 @@ const Rejection = S.Union([
   ...DecideGroup.Command.rejects,
   ...UndoGroup.Command.rejects,
   ...RecordSuggestion.Command.rejects,
+  ...EditItem.Command.rejects,
   // A staging or a cancel with no upload on its way for its sender: read in the words of an upload that is not there.
   NotUploading
 ]).pipe(
@@ -279,6 +281,14 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
   const title = say(text.Title.make({}))
   const words = (sentence: string) => ({ title, sentence })
   return {
+    ItemChanged: () => ({
+      title: "Changed by someone else",
+      sentence: "Someone changed this item just before you saved, so your change was not saved."
+    }),
+    ItemNotFound: () => ({
+      title: "Item not found",
+      sentence: "This item is not in your organization any more."
+    }),
     NotPermitted: ({ required }) => words(say(text.NotPermitted.make({ role: required }))),
     ImportNotFound: ({ reason }) => words(reader.say(reason, reviewFailures)),
     NotUploading: () => words(reader.say(ReviewFailure.cases.MissingUpload.make({}), reviewFailures)),

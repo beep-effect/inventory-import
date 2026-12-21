@@ -124,6 +124,9 @@ layer(pagesDatabase, { timeout: "60 seconds" })("the Items page's reads of the m
       for (const page of [1, 2, 3]) {
         const onD1 = yield* d1.pages.page({ organizationId, query: costlyByName(page) })
         const inMemory = yield* twin.pages.page({ organizationId, query: costlyByName(page) })
+        for (const item of onD1.data) {
+          expect(item.version).toBe(`confirm-1/${item.quantityOnHand + 1}/0`)
+        }
         expect(pageOf(onD1), `page ${page}`).toEqual(pageOf(inMemory))
         expect([onD1.total, onD1.pageCount], `page ${page}`).toEqual([45, 3])
       }

@@ -25,17 +25,15 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -44,10 +42,9 @@ import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
-import { pageIdOf, storedItems } from "./support/stored.ts"
+import { editsAsMarcus, historicalRename, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 /** What D1 holds of the one import a test made, counted from its tables. */
@@ -115,15 +112,20 @@ const cutOff = Effect.fn("test.takeBackCutOff.cutOff")(function* (
 
 /** The messy sample imported and confirmed by Marcus, then its take-back cut off between the model and D1. */
 const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(function* (): Effect.fn.Return<
-  { readonly client: TestClient; readonly marcus: ReturnType<typeof as>; readonly confirmed: ImportView },
+  {
+    readonly client: TestClient
+    readonly marcus: ReturnType<typeof as>
+    readonly confirmed: ImportView
+    readonly open: ItemPageRow
+  },
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | Effect.Error<ReturnType<typeof stored>>,
   // literal-case: HttpApi group names.
-  TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
+  TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient | ImportStore
 > {
-  const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+  const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
   const marcus = as("mem_marcus")
   const table = yield* stage(new File([messy], "items_messy.csv"))
   const staged = yield* upload({ client, table }).pipe(marcus)
@@ -134,6 +136,12 @@ const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(fun
     })
     .pipe(marcus)
   yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+  const open = yield* Effect.gen(function* () {
+    const edits = yield* editsAsMarcus
+    const rows = yield* storedItems("org_prairie")
+    const first = yield* Effect.fromOption(A.head(rows))
+    return yield* edits.current(first.sku)
+  }).pipe(Effect.scoped, Effect.orDie)
   yield* cutOff(confirmed)
   // The split: the model's rows are gone, D1 still holds every item and the import imported.
   const split = yield* stored()
@@ -148,7 +156,7 @@ const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(fun
       draft: "Imported"
     })
   ])
-  return { client, marcus, confirmed }
+  return { client, marcus, confirmed, open }
 })
 
 layer(TypedApp)("a take-back cut off between the model and D1, then the import read", (it) => {
@@ -162,7 +170,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const params = { id: confirmed.id }
@@ -223,28 +231,27 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       void,
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
       | Cause.NoSuchElementError
-      | StoredItem
+      | ItemPageRow
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore | ItemStore
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient | ImportStore
     > {
-      const { client, marcus, confirmed } = yield* importedAndCutOff()
+      const { client, marcus, confirmed, open } = yield* importedAndCutOff()
       const written = yield* storedItems("org_prairie")
       const first = yield* Effect.fromOption(A.head(written))
       const payload = ItemEdit.make(Struct.assign(first, { name: `${first.name}, edited` }))
       // On the Items page the item is gone: the model's walk removed its row, so its edit is refused and D1 keeps
       // the item as the import wrote it.
-      const refused = yield* client.items
-        .edit({ params: { id: pageIdOf({ organizationId: "org_prairie", sku: first.sku }) }, payload })
-        .pipe(marcus, Effect.flip)
-      assertTrue(ItemNotFound.is(refused), "expected the edit on the Items page refused as ItemNotFound")
-      // A change to D1's row the model never saw, as an edit made before edits were the model's left one: D1's own
-      // edit, the one the endpoint makes where the server runs no model.
-      const items = yield* ItemStore
-      const changed = yield* items.edit(first.id, marcusMember, payload)
-      assertTrue(EditOutcome.guards.Edited(changed), "expected D1 to take the edit")
+      expect(first.sku).toBe(open.sku)
+      const refusal = yield* editsAsMarcus.pipe(
+        Effect.flatMap((edits) => edits.send({ edit: payload, expect: open.version })),
+        Effect.flip,
+        Effect.scoped
+      )
+      assertTrue(ItemNotFound.is(refusal), "the walk removed the item before Save")
+      const changed = yield* historicalRename({ item: first, name: payload.name })
+      expect(changed).toBe(1)
       const mark = yield* logMark
       const view = yield* client.imports.get({ query: { row: [] }, params: { id: confirmed.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)
@@ -280,7 +287,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then a reopen", (
       | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient | ImportStore
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient | ImportStore
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const reopened = yield* client.imports.reopen({ params: { id: confirmed.id } }).pipe(marcus)
