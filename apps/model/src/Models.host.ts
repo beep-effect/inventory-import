@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -104,11 +105,12 @@ const assistantSession = (session: Session["Service"]) =>
   Session.of((effect, call) =>
     session(
       Effect.updateService(effect, CurrentActor, (actor) =>
-        Actor.make({
-          ...actor,
-          role: viewReader.maxRole,
-          agent: O.some(viewReader)
-        })
+        Actor.make(
+          Struct.assign(actor, {
+            role: viewReader.maxRole,
+            agent: O.some(viewReader)
+          })
+        )
       ),
       call
     )
