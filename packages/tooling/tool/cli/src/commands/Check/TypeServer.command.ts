@@ -45,6 +45,20 @@ interface ProjectFile {
 const referencePath = ({ path, target }: { readonly path: Path.Path; readonly target: string }): string =>
   Str.endsWith(".json")(target) ? target : path.join(target, "tsconfig.json")
 
+const referencedProject = Effect.fnUntraced(function* (
+  input: ProjectFile & { readonly references: ReadonlyArray<{ readonly path: string }> }
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  // A solution can delegate browser and worker files to separate projects.
+  for (const reference of input.references) {
+    const target = referencePath({ path: input.path, target: reference.path })
+    if (!Str.startsWith(`${input.root}/`)(target) || !(yield* fs.exists(target))) continue
+    const child = yield* Effect.promise(() => input.api.parseConfigFile(target))
+    if (A.contains(child.fileNames, input.file)) return target
+  }
+  return undefined
+})
+
 const projectAt = Effect.fnUntraced(function* (
   input: ProjectFile & { readonly config: string }
 ): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
@@ -53,14 +67,7 @@ const projectAt = Effect.fnUntraced(function* (
   if (!(yield* fs.exists(config))) return undefined
   const parsed = yield* Effect.promise(() => input.api.parseConfigFile(config))
   if (A.contains(parsed.fileNames, input.file)) return config
-  // A solution can delegate browser and worker files to separate projects.
-  for (const reference of parsed.projectReferences ?? []) {
-    const target = referencePath({ path: input.path, target: reference.path })
-    if (!Str.startsWith(`${input.root}/`)(target) || !(yield* fs.exists(target))) continue
-    const child = yield* Effect.promise(() => input.api.parseConfigFile(target))
-    if (A.contains(child.fileNames, input.file)) return target
-  }
-  return undefined
+  return yield* referencedProject({ ...input, references: parsed.projectReferences ?? [] })
 })
 
 const configFor = Effect.fnUntraced(function* (
