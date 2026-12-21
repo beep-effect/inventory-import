@@ -69,6 +69,7 @@ export const itemPageSizes = [10, 20, 30, 40, 50] as const
  * change back. A counter cannot do that: one that restarts would let a late removal naming 1 meet another import's
  * create.
  *
+ * @see {@link Version.Encoded} for the change identifier to supply with the item
  * @category models
  */
 export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -81,6 +82,7 @@ export declare namespace Version {
   /**
    * The `Version` shape as it is encoded.
    *
+   * @see {@link Version} for the length limits checked when reading a change identifier
    * @category models
    */
   export type Encoded = string
@@ -93,6 +95,7 @@ export declare namespace Version {
  *
  * The record and the version come from the same projection row.
  *
+ * @see {@link ItemPageRow.Encoded} for the stored fields and version to send together
  * @category models
  */
 export class ItemPageRow extends S.Opaque<ItemPageRow, StoredItem>()(
@@ -107,6 +110,7 @@ export declare namespace ItemPageRow {
   /**
    * The row returned by the model.
    *
+   * @see {@link ItemPageRow} for how the editor reads the stored fields and their version
    * @category models
    */
   export interface Encoded extends StoredItem.Encoded {
@@ -156,6 +160,7 @@ export declare namespace ItemPage {
 /**
  * The Items page as read from the model projection
  *
+ * @see {@link ModelItemPage.Encoded} for the page fields and versioned rows the projection supplies
  * @category models
  */
 export class ModelItemPage extends S.Opaque<ModelItemPage, Pick<ItemPage, "brand">>()(
@@ -171,6 +176,7 @@ export declare namespace ModelItemPage {
   /**
    * The page on the wire.
    *
+   * @see {@link ModelItemPage} for how the query response is decoded into versioned rows
    * @category models
    */
   export interface Encoded extends ItemPage.Encoded {
