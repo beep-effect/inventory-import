@@ -114,8 +114,7 @@ Model I/O is `effect/ai` with `@effect/ai-openrouter`, behind the `OpenRouter` s
   is mapped to it by `aiUnavailableOf`. An empty OpenRouter credit (HTTP 402) is `refused`. The driver masks the
   configured key in the provider's detail before truncating and logging it once per failed attempt (`ai.detail`), in
   development only: a production build logs the attempt's error tag and never the provider's text.
-- The driver has no streaming or tool-calling call: nothing uses one. Adding one is a driver change (a method beside
-  `generateObject`, under the same `ModelPolicy`), not a direct `LanguageModel` call in a feature.
+- The driver accepts a bound toolkit with `generateObject`. The same `ModelPolicy` covers the entire exchange.
 - Send the model the minimum: headers and digested values (next point), never a whole file or raw rows. Batch
   questions into one call.
 - **Give a small model digested input.** Send distinct values, counts and three examples per column, already
@@ -157,9 +156,9 @@ const suggest = Effect.fn("records.suggest")(function* (line: string, codes: Rea
 - **What a call cost.** OpenRouter reports dollars per call on the finish part (`metadata.openrouter.usage.cost`);
   the driver turns it into `ModelAnswered.usage.costMicroUsd` (an `Option`: `None` when OpenRouter did not say).
   Measured on `anthropic/claude-haiku-5.5` with the earlier SDK: one structured answer took about 1.6 seconds.
-- **Tool loops.** The driver offers none (above). `effect/ai`'s `Toolkit` with `LanguageModel.generateText` is the
-  shape one would take, added to the driver under `ModelPolicy`; run such a loop inside the request, write one row
-  per step, and let the page poll.
+- **Tool loops.** The table assistant takes one allowance before asking. The model Worker gives it two rounds of
+  `ItemFacets` and `ItemsPage` reads at viewer permissions, followed if needed by a final answer without tools.
+  Every answer must fit `ViewCommand` and the columns sent with the request.
 
 ## 6. Model-written HTML, and an Effect route beside the HttpApi
 

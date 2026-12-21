@@ -216,6 +216,7 @@ describe("a scripted model", () => {
         streamText: () => Stream.empty
       })
       const answer = yield* ask({
+        toolkit: O.none(),
         models: Context.make(LanguageModel.LanguageModel, languageModel),
         model,
         fallbackModels: [fallbackModel],

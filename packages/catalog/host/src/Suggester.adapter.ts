@@ -20,7 +20,6 @@ import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rule
 import { suggestQuestion } from "@inventory/catalog-domain/Suggestion/SuggestQuestion.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
-import { SuggesterOff } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { ownValue } from "@inventory/kernel/Invariant"
 
@@ -81,17 +80,20 @@ export const SuggesterOpenRouter = SuggesterViaAnswerer.pipe(Layer.provide(Answe
  *
  * @category layers
  */
-export const SuggesterFromSettings: Layer.Layer<
-  Layer.Success<typeof SuggesterOff>,
-  Config.ConfigError,
-  HttpClient.HttpClient
-> = Layer.unwrap(
+export const SuggesterFromSettings = Layer.suspend(() => SuggesterViaAnswerer.pipe(Layer.provide(AnswererFromSettings)))
+
+/**
+ * Shared model settings for suggestion passes and the table assistant in the model Worker.
+ *
+ * @category layers
+ */
+export const AnswererFromSettings: Layer.Layer<Answerer, Config.ConfigError, HttpClient.HttpClient> = Layer.unwrap(
   Effect.gen(function* () {
     const settings = yield* Config.option(aiSettings)
-    const off: Layer.Layer<Layer.Success<typeof SuggesterOff>, never, HttpClient.HttpClient> = SuggesterOff
+    const off: Layer.Layer<Answerer, never, HttpClient.HttpClient> = Answerer.off
     if (O.isNone(settings)) return off
     const given = settings.value
-    return SuggesterOpenRouter.pipe(
+    return AnswererOpenRouter.pipe(
       Layer.provide(
         OpenRouter.layer(
           OpenRouterSettings.make({

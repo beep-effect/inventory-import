@@ -311,48 +311,102 @@ layer(testAppWith(answering({ changes: [{ kind: "Search", text: "  steel bracket
 // request for suggestions takes from, counted by the Usage model (in memory here, as under `bun run dev`). Once it is
 // used up the rules answer and say so, and the check is refused, until midnight UTC. The clock is the test clock: it
 // starts at midnight UTC, and the next day comes without waiting for one.
-layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", direction: "Asc" }], cannot: "" })))(
-  "the table assistant and the day's allowance of model calls",
-  (it) => {
-    it.effect(
-      "takes a call from the shared allowance, then answers by the rules and says why, until midnight UTC",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | S.SchemaError
-        | NotSignedIn
-        | StorageUnavailable
-        | BadRequestProblem
-        | RequestRejected
-        | InternalServerErrorProblem
-        | CrossSiteRequest
-        | HttpClientError,
-        // literal-case: HttpApi group names.
-        TestApiNeeds<"assistant">
-      > {
-        const client = yield* HttpApiTest.groups(Api, ["assistant"])
-        const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
-        const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
-        const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
-        expect(A.filter(by, (who) => who === "Model").length).toBe(dailyModelCalls)
-        const lastOption = A.last(answers)
-        assertTrue(O.isSome(lastOption), "expected last to be present")
-        const last = lastOption.value
-        assertTrue(Result.isSuccess(last), "expected lastValue to be present")
-        const lastValue = last.success
-        expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
-        // The rules still do the work: the same sort, read from the words.
-        expect(lastValue.changes).toEqual([{ kind: "Sort", column: "name", direction: "Asc" }])
-        // Another organization has its own allowance.
-        const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
-        assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")
-        const elsewhereValue = elsewhere.success
-        expect(who(elsewhereValue)).toBe("Model")
-        yield* TestClock.adjust("25 hours")
-        const later = yield* ask
-        assertTrue(Result.isSuccess(later), "expected laterValue to be present")
-        const laterValue = later.success
-        expect(who(laterValue)).toBe("Model")
-      })
-    )
-  }
+const withLookups = OpenRouterTest.scripted(
+  [
+    { parts: [{ type: "tool-call", id: "first", name: "CatalogMemberApi_ItemFacets_ask", params: { input: {} } }] },
+    {
+      parts: [
+        {
+          type: "tool-call",
+          id: "second",
+          name: "CatalogMemberApi_ItemsPage_ask",
+          params: {
+            input: {
+              page: 1,
+              perPage: 1,
+              sorting: [],
+              filters: [],
+              joinOperator: "and",
+              search: ""
+            }
+          }
+        }
+      ]
+    },
+    { text: '{"changes":[{"kind":"Sort","column":"name","direction":"Asc"}],"cannot":""}', modelId: O.none() }
+  ],
+  { model: ModelId.make("scripted/model"), fallbackModels: [], policy: ModelPolicy.default }
 )
+
+layer(testAppWith(withLookups.layer))("the table assistant and the day's allowance of model calls", (it) => {
+  it.effect(
+    "takes a call from the shared allowance, then answers by the rules and says why, until midnight UTC",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | RequestRejected
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"assistant">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["assistant"])
+      const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
+      const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
+      const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
+      expect(A.filter(by, (who) => who === "Model").length).toBe(dailyModelCalls)
+      expect(withLookups.calls()).toBe(dailyModelCalls + 2)
+      const lastOption = A.last(answers)
+      assertTrue(O.isSome(lastOption), "expected last to be present")
+      const last = lastOption.value
+      assertTrue(Result.isSuccess(last), "expected lastValue to be present")
+      const lastValue = last.success
+      expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
+      // The rules still do the work: the same sort, read from the words.
+      expect(lastValue.changes).toEqual([{ kind: "Sort", column: "name", direction: "Asc" }])
+      // Another organization has its own allowance.
+      const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
+      assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")
+      const elsewhereValue = elsewhere.success
+      expect(who(elsewhereValue)).toBe("Model")
+      yield* TestClock.adjust("25 hours")
+      const later = yield* ask
+      assertTrue(Result.isSuccess(later), "expected laterValue to be present")
+      const laterValue = later.success
+      expect(who(laterValue)).toBe("Model")
+    })
+  )
+})
+
+// The provider repeats its last reply forever. The third step must have no tools and fail closed.
+const neverFinishes = OpenRouterTest.scripted(
+  [{ parts: [{ type: "tool-call", id: "again", name: "CatalogMemberApi_ItemFacets_ask", params: { input: {} } }] }],
+  { model: ModelId.make("scripted/model"), fallbackModels: [], policy: ModelPolicy.default }
+)
+layer(testAppWith(neverFinishes.layer))("the assistant's tool limit", (it) => {
+  it.effect(
+    "falls back to the rules when the provider keeps asking for another read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | RequestRejected
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"assistant">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["assistant"])
+      const read = yield* client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
+      assertSuccess(Result.map(read, who), "Rules")
+      expect(neverFinishes.calls()).toBe(3)
+    })
+  )
+})

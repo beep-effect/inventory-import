@@ -24,6 +24,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
+import type * as Tool from "effect/ai/Tool"
+import type * as Toolkit from "effect/ai/Toolkit"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 
@@ -36,6 +38,16 @@ import { ModelAccess, modelAccessOf, modelStatusOf } from "./OpenRouter.schema.t
 import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import { answeredAttributes, ask } from "./internal/plan.ts"
+
+/**
+ * The bound read tools for the current model request. A caller supplies none by default.
+ *
+ * @category services
+ */
+export const ModelTools = Context.Reference<O.Option<Toolkit.WithHandler<Record<string, Tool.Any>>>>(
+  $I.id("ModelTools"),
+  { defaultValue: O.none }
+)
 
 type TokenCapped<A, E, R> = Effect.Effect<A, E, R> | Effect.Effect<A, E, Exclude<R, OpenRouterLanguageModel.Config>>
 
@@ -237,7 +249,9 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               self: ModelPrompt,
               schema: Sc
             ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+              const tools = yield* ModelTools
               return yield* ask({
+                toolkit: tools,
                 models,
                 model: access.model,
                 fallbackModels: access.fallbackModels,
