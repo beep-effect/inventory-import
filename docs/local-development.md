@@ -66,6 +66,10 @@ OTLP/HTTP to answer. It prints the Grafana HTTPS URL, the Docker-assigned loopba
 OTLP/gRPC, and the Compose log command. The root Inventory dev stack restarts its two Workers with that collector
 if they are running. The next `bun run dev` also reads the binding. [Follow an import in Grafana](observability-queries.md)
 
+Run `bun run beep app telemetry status` to check this checkout without changing the stack. It asks Docker
+whether the container is running, then checks Grafana and the collector on their published loopback ports.
+Each service has five seconds to answer. The command reports the first failed check.
+
 Run `bun run beep app telemetry down` to release the route, remove the binding and discard the checkout's telemetry
 data. Inventory keeps its database. Rerun `up` to finish an interrupted start or `down` to clean up. A lock
 serializes these operations within the checkout. Use these commands when a running Inventory stack exports to the
