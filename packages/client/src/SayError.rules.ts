@@ -339,11 +339,17 @@ export const formIssuesOfRequest = (
       onNone: A.empty,
       onSome: (slot) => (slot === "payload" ? A.drop(path, 1) : A.empty())
     })
+  const problem = httpReason(error).pipe(
+    O.filter((reason) => reason instanceof HttpClientError.StatusCodeError),
+    O.map((reason) => reason.cause),
+    O.filter(S.is(HttpApiError.BadRequestProblem)),
+    O.getOrElse(() => error)
+  )
   const typed = RequestRejected.is(error)
   const issues = typed
     ? A.map(error.errors, (issue) => ({ path: pathOf(issue.path), message: sayLocatedIssue(issue, {}) }))
-    : S.is(HttpApiError.BadRequestProblem)(error)
-      ? error.pipe(
+    : S.is(HttpApiError.BadRequestProblem)(problem)
+      ? problem.pipe(
           legacyRequestPaths,
           A.map((path) => ({
             path: pathOf(path),

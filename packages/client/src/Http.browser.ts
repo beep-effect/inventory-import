@@ -12,6 +12,8 @@ import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
@@ -55,17 +57,33 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = HttpClient.Ht
   Effect.map(
     HttpClient.transformResponse(
       Effect.flatMap((response) =>
-        HttpClientResponse.filterStatusOk(response).pipe(
-          Effect.tapError(() =>
-            HttpClientResponse.toWeb(response).pipe(
-              O.flatMap((native) => O.fromNullOr(native.body)),
-              O.match({
-                onNone: () => Effect.void,
-                onSome: cancelBody("Could not cancel the rejected model response body")
-              })
+        // Keep field paths on a validation refusal even through the RPC transport's HTTP error wrapper.
+        response.status === 400 && Str.startsWith("application/problem+json")(response.headers["content-type"] ?? "")
+          ? HttpClientResponse.schemaBodyJson(HttpApiError.BadRequestProblem)(response).pipe(
+              Effect.option,
+              Effect.flatMap((problem) =>
+                Effect.fail(
+                  new HttpClientError.HttpClientError({
+                    reason: new HttpClientError.StatusCodeError({
+                      request: response.request,
+                      response,
+                      cause: O.getOrUndefined(problem)
+                    })
+                  })
+                )
+              )
             )
-          )
-        )
+          : HttpClientResponse.filterStatusOk(response).pipe(
+              Effect.tapError(() =>
+                HttpClientResponse.toWeb(response).pipe(
+                  O.flatMap((native) => O.fromNullOr(native.body)),
+                  O.match({
+                    onNone: () => Effect.void,
+                    onSome: cancelBody("Could not cancel the rejected model response body")
+                  })
+                )
+              )
+            )
       )
     )
   ),

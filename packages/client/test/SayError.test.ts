@@ -649,7 +649,11 @@ describe("a model's call that failed before its handler answered", () => {
 
   it.live(
     "cancels a rejected RPC body and leaves successful model responses readable",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BumpAnswer | HttpClientError.HttpClientError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      BumpAnswer | HttpClientError.HttpClientError | S.SchemaError,
+      Scope.Scope
+    > {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
       const cancel = vi.fn()
@@ -686,6 +690,25 @@ describe("a model's call that failed before its handler answered", () => {
       expect(isTransient(failure)).toBe(true)
       expect(sayError(failure, { fields: {} }).reference).toEqual(O.some(reference))
       expect(cancel).toHaveBeenCalledTimes(1)
+
+      const refused = HttpApiError.BadRequestProblem.make({
+        errors: [{ path: ["payload", "unitCost"], message: "Refused" }]
+      })
+      const encoded = yield* S.encodeEffect(HttpApiError.BadRequestProblem)(refused)
+      const validation = Response.json(encoded, {
+        status: 400,
+        headers: { "content-type": "application/problem+json" }
+      })
+      const rejectedEdit = yield* api
+        .Bump({ counterId: CounterIds.press, by: 1 })
+        .pipe(
+          Effect.provideService(FetchHttpClient.Fetch, vi.fn<typeof globalThis.fetch>().mockResolvedValue(validation)),
+          Effect.flip
+        )
+      expect(O.map(formIssuesOfRequest(rejectedEdit), (issues) => A.map(issues, (issue) => issue.path))).toEqual(
+        O.some([["unitCost"]])
+      )
+      expect(isTransient(rejectedEdit)).toBe(false)
 
       const http = yield* Layer.build(modelHttpClient)
       const bytes = yield* HttpClient.get(url).pipe(
