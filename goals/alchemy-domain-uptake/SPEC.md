@@ -75,12 +75,13 @@ use here" with a reason that still holds.
 - [ ] Every item in [INVENTORY](INVENTORY.md) has a status in [PLAN](PLAN.md): `done` with its check named, or
       `closed` with its reason.
 - [ ] `bun run check` and `bun run check:full` pass after each move.
-- [ ] `bun run --cwd packages/catalog/model verify` passes, with the lock committed.
+- [x] `bun run --cwd packages/catalog/domain verify` passes, with the lock committed.
+      [Verification on main](history/2026-12-21-catalog-verification.md).
 - [ ] The messy sample imported through Confirm on a fresh database stores 155 items, and the Result step, the Items
       table and the stored rows agree, seen on screen after moves 3, 4 and 5.
 - [ ] Every block the library exports at the pinned commit, Foldkit and `EffectUI` apart, is imported somewhere in `packages/` or
       `apps/`, or listed under "Blocks with no use here" with a reason that still holds.
-- [ ] `bun run beep docs check` passes.
+- [x] `bun run beep docs check` passes. See the [catalog verification record](history/2026-12-21-catalog-verification.md).
 
 ## Decisions
 
