@@ -11,6 +11,9 @@ options:
   - Error later, through a goal
 recommended: Off, as the sixth inactive
 answer: Off, as the sixth inactive
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/EffectProjects.check.ts#inactive
+  - tsconfig.base.json
 ---
 
 ## Question
