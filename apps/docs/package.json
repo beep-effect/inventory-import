@@ -30,7 +30,7 @@
     "@beep/doc-model": "workspace:*",
     "@inventory/ui": "workspace:*",
     "effect": "catalog:",
-    "shiki": "^4.6.1"
+    "shiki": "^4.7.0"
   },
   "devDependencies": {
     "@beep/system-chrome": "workspace:*",
@@ -40,7 +40,7 @@
     "@types/node": "catalog:",
     "oxigraph": "catalog:",
     "playwright-core": "catalog:",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "catalog:"
   }
 }
