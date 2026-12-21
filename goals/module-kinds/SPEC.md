@@ -54,13 +54,13 @@ code does what it did before.
 
 ## Acceptance
 
-- [ ] The registry is a schema and a table in `packages/tooling/tool/cli`, and `bun run check` fails on a file of a
+- [x] The registry is a schema and a table in `packages/tooling/tool/cli`, and `bun run check` fails on a file of a
       context whose ending it does not know (a test in `packages/tooling/tool/cli/test` adds one and expects the
       refusal).
-- [ ] No `.store.ts` or `.gateway.ts` file is left under `packages/*/model` or `packages/*/contract`:
+- [x] No `.store.ts` or `.gateway.ts` file is left under `packages/*/model` or `packages/*/contract`:
       `find packages -name '*.store.ts' -o -name '*.gateway.ts'` prints nothing outside `node_modules`.
 - [x] `laws boundaries` refuses an import by the kind of the file it loads, with a test for one refused import.
-- [ ] `laws block-files` refuses a named import of `Event` or `Command`, an event file whose stem is not its tag,
+- [x] `laws block-files` refuses a named import of `Event` or `Command`, an event file whose stem is not its tag,
       and a module with more than five files of one kind outside a folder of that kind, each with a test.
 - [ ] Every event, command, state, transition and union of `packages/catalog/model` is in a file of its kind, and
       `bun run --cwd packages/catalog/model verify` passes with the lock unchanged
