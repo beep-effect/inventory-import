@@ -40,6 +40,8 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Local-first inventory import](local-first-import/README.md) graduated on 2026-12-21 to [a local CSV and offline restart proof](../goals/offline-import-draft/SPEC.md). The goal is seeded for later. The [brief](local-first-import/BRIEF.md) orders the comparison feed, sharing and workbook support.
+
 - [Finding behavioral counterexamples](behavioral-counterexamples/README.md) graduated on 2026-12-16. Its [workflow trial](../goals/workflow-counterexamples/SPEC.md) tests whether an agent can find a hidden mistake and identify a missing rule.
 
 - [Package manifests](package-manifests/README.md) (graduated) covers [public module creation](../goals/package-manifests/SPEC.md), [metadata enforcement](../goals/manifest-enforcement/SPEC.md) and [agent lookup](../goals/package-lookup/SPEC.md).

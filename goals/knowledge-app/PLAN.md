@@ -17,7 +17,7 @@ step 2.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | Start the month on a local site: the knowledge routes, the device grant and Benjamin's passkey working locally, the CLI proposing real goal steps, the start date recorded. | todo |
+| 1 | Start the month on a local site: the knowledge routes, the device grant and Benjamin's passkey working locally, the CLI proposing real goal steps, the start date recorded. | done |
 | 2 | After thirty days, read `GetReviewMeasures` from the local store, record it in `history/`, and ask Benjamin about a cap and the paired run's tasks. | todo |
 | 3 | Make `apps/knowledge`, bound to `apps/model`, and move the signing page into it. | todo |
 | 4 | Build Needs you, the queue of proposals waiting on Benjamin. | todo |
