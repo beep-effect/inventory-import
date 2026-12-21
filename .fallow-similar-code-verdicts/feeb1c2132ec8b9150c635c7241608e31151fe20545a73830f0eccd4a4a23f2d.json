@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:feeb1c2132ec8b9150c635c7241608e31151fe20545a73830f0eccd4a4a23f2d",
+  "review_key": "similar-code:review:v1:c9541acbf04963c9c0dcab89bad67fa2720d01d6c59e565e22d22720a3be4c41",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewForConfirm fixes the four rows of confirm.csv, replaces row 3 and optionally leaves out row 2. StoredValuesSaid.test builds stored.csv from the supplied headings and lines and passes through the caller's decisions. Substituting the confirmation fixture would remove the two competing replacements for one SKU. Both already delegate the comparison to review."
+}
