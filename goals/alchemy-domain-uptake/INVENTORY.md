@@ -2694,7 +2694,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: Gains: their own assistant can read their organization's items within their role. Must not lose: no tool confirms, takes back, edits or changes a role; a model proposes and never writes; nobody outside the organization reads its items.
 - **Checked**: App.layer.ts:81-88 mounts exactly what is listed and no MCP route; Catalog.model.ts:161 is `CatalogApi`. `toMcp` is as written (Ai.ts:224, doc 196-222; `McpServer.toolkit` with the toolkit's layer), `McpServer.layerHttp` takes `name`, `version`, `path`, `protocols` (effect/src/ai/McpServer.ts:2828-2835) and `McpProtocol.v2025_11_25` exists (McpProtocol.ts:220); `@alchemy.run/ai` is not installed. Move 9, the row and decisions 50 and 51 (both open) are right. Corrected blockedBy: "a client is authenticated as any other caller" hides two things nobody has decided: an MCP client has no browser session, so what credential it sends is new (51 asks who, not how), and the model's Worker has no route from outside but `MemberApi` through the site, which applies `SameOrigin` (decision 31), so a route for an outside client is hosting. Also the queries rest on open decision 42. Imports written per the repository's law.
 
-### ops-08: The operator's check that the telemetry stack is up asks Docker through a typed client, not a shell-out in a Node script _(not verified)_
+### ops-08: Check the telemetry stack for this checkout
+
+- **[Verified December 21](history/2026-12-21-telemetry-probes.md)**. The command asks the Docker service for the running Compose service and its published ports. Only the running service and two successful health checks produce “Telemetry is up.” The original proposal follows.
 
 - **Block**: Distilled clients (the brief's row; not a block of @alchemy.run/domain)
 - **Where**: `apps/inventory/scripts/telemetry.mjs:6`, `apps/inventory/scripts/telemetry.mjs:15-22`, `apps/inventory/scripts/telemetry.mjs:33-51`, `apps/inventory/package.json:26-27`, `node_modules/@alchemy.run/docker/src/Docker.ts:51-54`, `node_modules/@alchemy.run/docker/src/Docker.ts:161`

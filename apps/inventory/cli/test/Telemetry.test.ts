@@ -53,6 +53,9 @@ const withDocker = (run: (typeof Docker.Service)["run"]) =>
     )
   )
 
+const missingDocker = () =>
+  Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
+
 const output = (stdout: string): CommandOutput => ({ exitCode: ChildProcessSpawner.ExitCode(0), stdout, stderr: "" })
 
 const telemetry = cliOf(telemetryCommand)
@@ -75,6 +78,7 @@ describe("private telemetry", () => {
     { scenario: "stopped", message: "container is stopped or absent", count: 0 },
     { scenario: "grafana", message: "Grafana failed", count: 1 },
     { scenario: "collector", message: "collector failed", count: 2 },
+    { scenario: "missing Docker", message: noDocker, count: 0 },
     { scenario: "daemon", message: "daemon unavailable", count: 0 }
   ] as const) {
     it.effect(
@@ -99,7 +103,7 @@ describe("private telemetry", () => {
               "-f",
               app.file("telemetry", "compose.yaml")
             ]
-            const docker: (typeof Docker.Service)["run"] = (args) => {
+            const docker: (typeof Docker.Service)["run"] = Effect.fn("docker")((args) => {
               if (A.last(args).pipe(O.contains("3000"))) {
                 expect(args).toEqual([...base, "port", "lgtm", "3000"])
                 return Effect.succeed(output("127.0.0.1:40100"))
@@ -109,6 +113,7 @@ describe("private telemetry", () => {
                 return Effect.succeed(output("127.0.0.1:40101"))
               }
               expect(args).toEqual([...base, "ps", "--status", "running", "--services", "lgtm"])
+              if (scenario === "missing Docker") return missingDocker()
               if (scenario === "daemon")
                 return Effect.succeed({
                   exitCode: ChildProcessSpawner.ExitCode(1),
@@ -116,7 +121,7 @@ describe("private telemetry", () => {
                   stderr: "daemon unavailable"
                 })
               return Effect.succeed(output(scenario === "stopped" ? "" : "lgtm\n"))
-            }
+            })
             yield* telemetry(["telemetry", "status"]).pipe(withDocker(docker))
           }).pipe(Effect.provideService(HttpClient.HttpClient, http))
         })
@@ -315,8 +320,7 @@ describe("private telemetry", () => {
     "explains missing Docker on teardown",
     Effect.fn("test.missingDocker")(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const result = yield* teardown({
-        run: () =>
-          Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" })),
+        run: missingDocker,
         message: () => noDocker
       })
       expect(result.result).toEqual(Result.succeed(undefined))
