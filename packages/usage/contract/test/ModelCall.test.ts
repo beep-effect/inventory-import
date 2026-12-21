@@ -1,6 +1,7 @@
 /**
- * The {@link ModelCallPurpose} schema generates only values it accepts (schema-first rule SF-7), and holds exactly the
- * three purposes of `inv:ModelCallPurposeScheme`. The limit test checks {@link dailyModelCalls}.
+ * The {@link ModelCallPurpose} schema generates only values it accepts (schema-first rule SF-7)
+ * and accepts only View, Suggest and Score. Check belongs to the stored event.
+ * The limit test checks {@link dailyModelCalls}.
  *
  * @packageDocumentation
  */
