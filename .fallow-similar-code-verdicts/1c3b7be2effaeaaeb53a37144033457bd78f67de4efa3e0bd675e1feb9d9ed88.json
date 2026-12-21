@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c3b7be2effaeaaeb53a37144033457bd78f67de4efa3e0bd675e1feb9d9ed88",
+  "review_key": "similar-code:review:v1:3de0de6c9ca66f26348142e660948439e43ffb6250dde9b8190783e6b65737f6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "membersRead walks the tar headers into members; tarFilesLeavingLinks calls it with links taken and splits the symbolic links off by name. One reads, the other partitions its result."
+}

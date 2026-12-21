@@ -1253,7 +1253,7 @@ namespace rt {
           stderr = result.stderr ?? Buffer.alloc(0);
         return new Status(
           truth(kw.text) ? stdout.toString("utf8") : stdout,
-          result.signalCode === undefined ? result.exitCode : 1,
+          result.signalCode === undefined ? (result.exitCode ?? 1) : 1,
           truth(kw.text) ? stderr.toString("utf8") : stderr
         );
       });
