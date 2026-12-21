@@ -12,7 +12,6 @@ import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -20,15 +19,13 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { as, testAppAround } from "./support/app.ts"
+import { aroundWrites, as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
@@ -45,82 +42,20 @@ beforeEach(nothingWaiting)
 afterEach(nothingWaiting)
 
 // The real store, with a stand-in around its confirm write.
-const Around = Layer.effect(
-  ImportStore,
-  Effect.gen(function* () {
-    const inner = yield* ImportStore
-    const commit: ImportStoreShape["commit"] = (write) =>
-      Effect.suspend(() =>
-        MutableRef.get(itemsKeepChanging)
-          ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
-          : MutableRef.get(movedOnce)
-            ? Effect.andThen(
-                Effect.sync(() => MutableRef.set(movedOnce, false)),
-                inner.commit(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
-              )
-            : inner.commit(write)
-      )
-    const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
-    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
-    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
-    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
-    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
-    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
-    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-    const find: ImportStoreShape["find"] = inner.find
-    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
-    const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const remove: ImportStoreShape["remove"] = inner.remove
-    const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const choices: ImportStoreShape["choices"] = inner.choices
-    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const reopen: ImportStoreShape["reopen"] = inner.reopen
-    const changes: ImportStoreShape["changes"] = inner.changes
-    const table: ImportStoreShape["table"] = inner.table
-    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
-    const fixed: ImportStoreShape["fixed"] = inner.fixed
-    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
-    const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
-    const failed: ImportStoreShape["failed"] = inner.failed
-    const history: ImportStoreShape["history"] = inner.history
-    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
-    const items: ImportStoreShape["items"] = inner.items
-    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
-    return ImportStore.of({
-      recordDownload,
-      startedUpload,
-      beginUpload,
-      findUpload,
-      putChunk,
-      uploadChunks,
-      finishUpload,
-      discardUpload,
-      find,
-      listOpen,
-      listPast,
-      remove,
-      decisions,
-      choices,
-      createdRows,
-      reopen,
-      changes,
-      table,
-      storedAmong,
-      fixed,
-      takeBack,
-      confirmFailed,
-      failed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
-      items,
-      commit
-    })
-  })
-)
+const Around = aroundWrites({
+  commit: (next) => (write) =>
+    Effect.suspend(() =>
+      MutableRef.get(itemsKeepChanging)
+        ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
+        : MutableRef.get(movedOnce)
+          ? Effect.andThen(
+              Effect.sync(() => MutableRef.set(movedOnce, false)),
+              next(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
+            )
+          : next(write)
+    ),
+  takeBack: (next) => next
+})
 
 layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model took and D1 refused", (it) => {
   it.effect(
