@@ -1,5 +1,5 @@
 /**
- * An offline reader. The host supplies a transport and a synthetic delegated identity.
+ * The host supplies an HTTP client and a synthetic delegated identity to {@link Workspace.testLayer}.
  *
  * @packageDocumentation
  */
@@ -20,15 +20,20 @@ import { reader } from "./internal/reader.ts"
  * @category services
  */
 export interface WorkspaceShape {
-  /** Start with None. Supply the last accepted next value to continue, or repeat an input to replay. */
+  /** Start with None. Pass the next position from the last accepted {@link Page}, or repeat an input to replay.
+   * @see {@link ReadFailed} for when to keep the last acknowledged position
+   */
   readonly read: (position: O.Option<Redacted.Redacted<Progress>>) => Effect.Effect<Page, ReadFailed>
 }
 
 /** Read-only access to direct native Docs under a single parent.
+ * @see {@link Workspace.testLayer} for an offline reader with a supplied HTTP client
  * @category services
  */
 export class Workspace extends Context.Service<Workspace, WorkspaceShape>()($I.id("Workspace")) {
-  /** No default network client or credential discovery. */
+  /** No default network client or credential discovery.
+   * @see {@link Scope} for the delegated identity and permitted folder
+   */
   static readonly testLayer = (scope: Scope) =>
     Layer.effect(
       Workspace,
