@@ -190,3 +190,18 @@ items" and Result read "Imported 155", "Not imported 45", "Already there 0", "Al
 
 - The saga's "a defect ends it `Died`" has no story; the check for "an act has reached this row" is written two
   ways; `under` could fold into the `act` field record. None touches a package file this goal moves.
+
+## Registry checks on December 21, 2026
+
+On main at `301baff581`, the CLI's `Kinds.schema.ts` defines the schema and the `kinds` table.
+The 101 tests in `BlockFiles.test.ts`, `Kinds.test.ts` and `ModuleFolders.test.ts` passed together.
+The cases in `BlockFiles.test.ts` cover an unknown ending, named imports of Command and Event,
+a file named Closing declaring Closed and six command files outside their folder.
+
+In a separate worktree at that commit, adding `packages/catalog/domain/src/Item/KindProbe.thing.ts`
+made `bun run beep laws block-files` reject the unknown ending. Removing the probe brought the
+same check back to green across 4,570 files in 119 packages. The root check runs this law through
+`ledger-laws:check`. A search under `packages` excluding `node_modules` found no files ending in
+`.store.ts` or `.gateway.ts`.
+
+These checks leave the November lock rewrite and the missing checks at individual steps on record.
