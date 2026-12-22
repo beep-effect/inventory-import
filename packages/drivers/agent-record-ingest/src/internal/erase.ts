@@ -3,6 +3,7 @@
  * evidence edits are done, the erase deletes the agent loop's replay candidates cut from what it removed, under the
  * same erase credential, and marks the session or segments so the loop's door keeps no candidate of them again.
  *
+ * @see {@link eraseHandlers} for the routes that resume a journaled erase
  * @packageDocumentation
  */
 
@@ -67,6 +68,7 @@ const hashOf = (object: R2ObjectBody) =>
 /**
  * Only an enrolled erase operator can start, replay or finish this journal.
  *
+ * @see {@link EraseBatch} for the edits submitted for one erase
  * @category constructors
  */
 export const eraseHandlers = (env: IngestBindings) => {

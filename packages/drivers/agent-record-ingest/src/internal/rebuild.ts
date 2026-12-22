@@ -1,6 +1,7 @@
 /**
  * Publish the generation pointer with the precondition from the last complete generation.
  *
+ * @see {@link rebuildHandlers} for the routes that publish the generation
  * @packageDocumentation
  */
 
@@ -25,6 +26,7 @@ const pointer = "witness/current"
 /**
  * Bind the rebuild group to its own secret; every bucket path starts at a fixed prefix.
  *
+ * @see {@link authorizeBearer} for the check against the rebuild secret
  * @category constructors
  */
 export const rebuildHandlers = (env: IngestBindings) => {
