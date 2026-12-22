@@ -57,6 +57,9 @@ const buildRoot = Effect.gen(function* () {
       prefix: "offline-build-"
     })
     .pipe(JourneyFailed.mapError())
+  // The preview bundler follows every project reference, including test and CLI configs.
+  const projects = yield* fs.glob("tsconfig*.json", { root: app.dir }).pipe(JourneyFailed.mapError())
+  yield* fs.makeDirectory(root + "/cli").pipe(JourneyFailed.mapError())
   for (const file of [
     "src",
     "public",
@@ -64,10 +67,8 @@ const buildRoot = Effect.gen(function* () {
     "cloudflare.config.ts",
     "vite.config.ts",
     "package.json",
-    "tsconfig.json",
-    "tsconfig.app.json",
-    "tsconfig.worker.json",
-    "tsconfig.node.json"
+    "cli/tsconfig.json",
+    ...projects
   ]) {
     yield* fs.copy(app.file(file), root + "/" + file).pipe(JourneyFailed.mapError())
   }

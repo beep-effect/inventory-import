@@ -69,9 +69,12 @@ export const signIn = (run: Rehearsal) =>
   Effect.fnUntraced(function* (input: {
     readonly page: Page
     readonly member: string
-  }): Effect.fn.Return<void, StepThrew> {
+  }): Effect.fn.Return<void, StepThrew | JourneyFailed> {
     const { page, member } = input
-    yield* step(() => page.goto(run.origin))
+    const response = yield* step(() => page.goto(run.origin))
+    if (response === null) return yield* JourneyFailed.make({ message: "The local sign-in page returned no response." })
+    if (!response.ok())
+      return yield* JourneyFailed.make({ message: `The local sign-in page returned HTTP ${response.status()}.` })
     yield* press(page)("Sign in as " + member)
     yield* step(() =>
       page.getByRole("button", { name: member + ". Settings, theme and sign out", exact: true }).waitFor()
