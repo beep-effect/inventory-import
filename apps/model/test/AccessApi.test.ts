@@ -17,7 +17,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
 import * as Headers from "effect/http/Headers"
@@ -42,6 +41,7 @@ import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import type { HostedModelsShape } from "@inventory/model-app/Models"
@@ -149,16 +149,19 @@ describe("the access model on the model's Worker", () => {
         SessionLookup,
         Effect.gen(function* () {
           const lookup = yield* SessionLookup
-          return SessionLookup.of({
-            ...lookup,
-            operatorOf: (headers) => {
-              expect(Headers.get(headers, "authorization")).toEqual(Headers.get(sent, "authorization"))
-              return lookup.operatorOf(headers)
-            }
+          const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
+          const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
+          const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) => {
+            expect(Headers.get(headers, "authorization")).toEqual(Headers.get(sent, "authorization"))
+            return lookup.operatorOf(headers)
           })
+          return SessionLookup.of({ verdictOf, memberNow, operatorOf })
         })
       ).pipe(Layer.provide(PeopleStillIn))
       const access = yield* accessOn({ memory: InMemory.make({ manual: true }), sessions })
+      const services = yield* Layer.build(
+        Layer.mergeAll(Domain.protocolInProcess(AccessAdminApi), NodeServices.layer, Layer.fresh(TestConsole.layer))
+      ).pipe(Effect.provideContext(access))
       const cli = toCli(AccessAdminApi, {
         name: "admin",
         expose: ["FoundOrganization"],
@@ -185,20 +188,13 @@ describe("the access model on the model's Worker", () => {
         ]).pipe(Effect.flip, Effect.orDie)
         assertTrue(rejected instanceof CallRejected)
         expect(rejected.rpc).toBe("FoundOrganization")
-        assertSome(S.decodeUnknownOption(NotAnOperator)(rejected.error), NotAnOperator.make({}))
+        assertSome(NotAnOperator.decodeUnknownOption(rejected.error), NotAnOperator.make({}))
         const errors = yield* TestConsole.errorLines
         expect(errors).toHaveLength(1)
-        assertSome(
-          S.decodeUnknownOption(S.fromJsonString(NotAnOperator))(A.join(A.map(errors, String), "")),
-          NotAnOperator.make({})
-        )
+        assertSome(NotAnOperator.FromJson.decodeOption(A.join(A.map(errors, String), "")), NotAnOperator.make({}))
         const out = yield* TestConsole.logLines
         expect(out).toEqual(help)
-      }).pipe(
-        Effect.provide(Domain.protocolInProcess(AccessAdminApi)),
-        Effect.provideContext(access),
-        Effect.provide([NodeServices.layer, TestConsole.layer])
-      )
+      }).pipe(Effect.provideContext(services))
     })
   )
 
