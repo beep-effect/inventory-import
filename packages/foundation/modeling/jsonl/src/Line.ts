@@ -40,6 +40,7 @@ import { $I } from "./internal/identity.ts"
  * O.isSome(result) && Result.isSuccess(result.value) && result.value.success.value // => 42
  * ```
  *
+ * @see {@link ParsedLine.Encoded} for the `line` and `value` fields
  * @category models
  */
 export class ParsedLine extends S.Opaque<ParsedLine, { readonly brand: unique symbol }>()(
@@ -68,6 +69,7 @@ export declare namespace ParsedLine {
   /**
    * `ParsedLine` as it is encoded.
    *
+   * @see {@link ParsedLine} for the schema that checks the `line` and `value` fields
    * @category models
    */
   export interface Encoded {

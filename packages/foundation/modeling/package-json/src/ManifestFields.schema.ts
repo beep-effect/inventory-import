@@ -36,6 +36,7 @@ const listOrConfig = <Config extends S.Top>(config: Config): S.Union<[S.$Array<S
  * StringListField.is(["linux", "!win32"]) // => true
  * ```
  *
+ * @see {@link StringListField.Encoded} for the array of strings
  * @category models
  */
 export const StringListField = S.Array(S.String).pipe(
@@ -51,6 +52,7 @@ export declare namespace StringListField {
   /**
    * `StringListField` as it is encoded.
    *
+   * @see {@link StringListField} for the schema that checks the array of strings
    * @category models
    */
   export type Encoded = ReadonlyArray<string>
@@ -67,6 +69,7 @@ export declare namespace StringListField {
  * StringRecordField.is({ effect: "4.0.4" }) // => true
  * ```
  *
+ * @see {@link StringRecordField.Encoded} for the record of named strings
  * @category models
  */
 export const StringRecordField = S.Record(S.String, S.String).pipe(
@@ -82,6 +85,7 @@ export declare namespace StringRecordField {
   /**
    * `StringRecordField` as it is encoded.
    *
+   * @see {@link StringRecordField} for the schema that checks the record of named strings
    * @category models
    */
   export type Encoded = { readonly [x: string]: string }
@@ -98,6 +102,7 @@ export declare namespace StringRecordField {
  * OpenRecordField.is({ "#internal/*": "./src/internal/*.js" }) // => true
  * ```
  *
+ * @see {@link OpenRecordField.Encoded} for the object with arbitrary string keys
  * @category models
  */
 export const OpenRecordField = S.Record(S.String, S.Unknown).pipe(
@@ -113,6 +118,7 @@ export declare namespace OpenRecordField {
   /**
    * `OpenRecordField` as it is encoded.
    *
+   * @see {@link OpenRecordField} for the schema that checks the object with arbitrary string keys
    * @category models
    */
   export type Encoded = { readonly [x: string]: unknown }
@@ -129,6 +135,7 @@ export declare namespace OpenRecordField {
  * BrowserField.is({ fs: false, "./node.js": "./browser.js" }) // => true
  * ```
  *
+ * @see {@link BrowserField.Encoded} for a browser entry path or a map of replacements and disabled paths
  * @category models
  */
 export const BrowserField = S.Union([S.String, S.Record(S.String, S.Union([S.String, S.Literal(false)]))]).pipe(
@@ -144,6 +151,7 @@ export declare namespace BrowserField {
   /**
    * `BrowserField` as it is encoded.
    *
+   * @see {@link BrowserField} for the schema that checks a browser entry path or a map of replacements and disabled paths
    * @category models
    */
   export type Encoded = string | { readonly [x: string]: string | false }
@@ -160,6 +168,7 @@ export declare namespace BrowserField {
  * ManField.is("./man/doc.1") // => true
  * ```
  *
+ * @see {@link ManField.Encoded} for a manual page path or a list of paths
  * @category models
  */
 export const ManField = S.Union([S.String, S.Array(S.String)]).pipe(
@@ -173,6 +182,7 @@ export declare namespace ManField {
   /**
    * `ManField` as it is encoded.
    *
+   * @see {@link ManField} for the schema that checks a manual page path or a list of paths
    * @category models
    */
   export type Encoded = string | ReadonlyArray<string>
@@ -190,6 +200,7 @@ export declare namespace ManField {
  * BooleanOrStringListField.is(false) // => true
  * ```
  *
+ * @see {@link BooleanOrStringListField.Encoded} for a boolean or a list of strings
  * @category models
  */
 export const BooleanOrStringListField = S.Union([S.Boolean, S.Array(S.String)]).pipe(
@@ -205,6 +216,7 @@ export declare namespace BooleanOrStringListField {
   /**
    * `BooleanOrStringListField` as it is encoded.
    *
+   * @see {@link BooleanOrStringListField} for the schema that checks a boolean or a list of strings
    * @category models
    */
   export type Encoded = boolean | ReadonlyArray<string>
@@ -227,6 +239,7 @@ const OverrideValueSchema: S.Codec<OverrideValueNode, OverrideValue.Encoded> = S
  * OverrideValue.is({ ".": "1.0.0", bar: "2.0.0" }) // => true
  * ```
  *
+ * @see {@link OverrideValue.Encoded} for a replacement string or a nested override map
  * @category models
  */
 export const OverrideValue = OverrideValueSchema.pipe(
@@ -242,6 +255,7 @@ export declare namespace OverrideValue {
   /**
    * `OverrideValue` as it is encoded.
    *
+   * @see {@link OverrideValue} for the schema that checks a replacement string or a nested override map
    * @category models
    */
   export type Encoded = string | { readonly [key: string]: OverrideValue.Encoded }
@@ -258,6 +272,7 @@ export declare namespace OverrideValue {
  * OverridesField.is({ foo: { ".": "1.0.0", bar: "2.0.0" }, baz: "3.0.0" }) // => true
  * ```
  *
+ * @see {@link OverridesField.Encoded} for the map of package selectors to override values
  * @category models
  */
 export const OverridesField = S.Record(S.String, OverrideValue).pipe(
@@ -273,6 +288,7 @@ export declare namespace OverridesField {
   /**
    * `OverridesField` as it is encoded.
    *
+   * @see {@link OverridesField} for the schema that checks the map of package selectors to override values
    * @category models
    */
   export type Encoded = { readonly [x: string]: OverrideValue.Encoded }
@@ -289,6 +305,7 @@ export declare namespace OverridesField {
  * TypesVersionsField.is({ "<4.0": { "*": ["ts3.9/*"] } }) // => true
  * ```
  *
+ * @see {@link TypesVersionsField.Encoded} for the path lists grouped by compiler version and pattern
  * @category models
  */
 export const TypesVersionsField = S.Record(S.String, S.Record(S.String, S.Array(S.String))).pipe(
@@ -304,6 +321,7 @@ export declare namespace TypesVersionsField {
   /**
    * `TypesVersionsField` as it is encoded.
    *
+   * @see {@link TypesVersionsField} for the schema that checks the path lists grouped by compiler version and pattern
    * @category models
    */
   export type Encoded = { readonly [x: string]: { readonly [x: string]: ReadonlyArray<string> } }
@@ -344,6 +362,7 @@ const WorkspacesConfigShape = S.StructWithRest(
  * WorkspacesConfig.is({ catalog: { effect: "4.0.4" }, packages: ["packages/*"] }) // => true
  * ```
  *
+ * @see {@link WorkspacesConfig.Encoded} for the workspace configuration object
  * @category models
  */
 export class WorkspacesConfig extends S.Opaque<WorkspacesConfig, { readonly brand: unique symbol }>()(
@@ -370,6 +389,7 @@ export declare namespace WorkspacesConfig {
   /**
    * The plain wire object a {@link WorkspacesConfig} decodes from and encodes to.
    *
+   * @see {@link WorkspacesConfig} for the schema that checks the workspace configuration object
    * @category models
    */
   export interface Encoded {
@@ -388,6 +408,7 @@ export declare namespace WorkspacesConfig {
  * WorkspacesField.is(["packages/*", "apps/*"]) // => true
  * ```
  *
+ * @see {@link WorkspacesField.Encoded} for the list of workspace patterns or configuration object
  * @category models
  */
 export const WorkspacesField = listOrConfig(WorkspacesConfig).pipe(
@@ -403,6 +424,7 @@ export declare namespace WorkspacesField {
   /**
    * `WorkspacesField` as it is encoded.
    *
+   * @see {@link WorkspacesField} for the schema that checks the list of workspace patterns or configuration object
    * @category models
    */
   export type Encoded = ReadonlyArray<string> | WorkspacesConfig.Encoded

@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * source.resolver // => "systemEtc"
  * ```
  *
+ * @see {@link ConfigSourceRef.Encoded} for the `path` and `resolver` fields
  * @category models
  */
 export class ConfigSourceRef extends S.Opaque<ConfigSourceRef, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace ConfigSourceRef {
   /**
    * `ConfigSourceRef` as it is encoded.
    *
+   * @see {@link ConfigSourceRef} for the schema that checks the `path` and `resolver` fields
    * @category models
    */
   export interface Encoded {
@@ -96,6 +98,7 @@ export declare namespace ConfigSourceRef {
  * ConfigEventPayload.guards.Parsed(payload) // => true
  * ```
  *
+ * @see {@link ConfigEventPayload.Encoded} for the input alternatives including `Discovered.Encoded` and `NotFound.Encoded`
  * @category models
  */
 export const ConfigEventPayload = S.TaggedUnion({
@@ -397,6 +400,7 @@ export declare namespace ConfigEventPayload {
   /**
    * `ConfigEventPayload` as it is encoded: one of its cases, encoded.
    *
+   * @see {@link ConfigEventPayload} for the schema that distinguishes the cases including `Discovered.Encoded` and `NotFound.Encoded`
    * @category models
    */
   export type Encoded =
@@ -431,6 +435,7 @@ export declare namespace ConfigEventPayload {
  * ConfigEventPayload.guards.NotFound(event.event) // => true
  * ```
  *
+ * @see {@link ConfigEvent.Encoded} for the `timestamp` and `event` fields
  * @category models
  */
 export class ConfigEvent extends S.Opaque<ConfigEvent, { readonly brand: unique symbol }>()(
@@ -444,6 +449,7 @@ export declare namespace ConfigEvent {
   /**
    * `ConfigEvent` as it is encoded.
    *
+   * @see {@link ConfigEvent} for the schema that checks the `timestamp` and `event` fields
    * @category models
    */
   export interface Encoded {

@@ -54,6 +54,7 @@ export const CanonicalWorkBound = 1024
  * refusal.reached // => 1025
  * ```
  *
+ * @see {@link CanonicalizationLimitExceeded.Encoded} for fields such as `_tag` and `limit`
  * @category errors
  */
 export class CanonicalizationLimitExceeded extends S.TaggedError<
@@ -78,6 +79,7 @@ export declare namespace CanonicalizationLimitExceeded {
   /**
    * Wire shape of a {@link CanonicalizationLimitExceeded}.
    *
+   * @see {@link CanonicalizationLimitExceeded} for the schema that checks fields such as `_tag` and `limit`
    * @category models
    */
   export interface Encoded {
@@ -105,6 +107,7 @@ export declare namespace CanonicalizationLimitExceeded {
  * Str.endsWith("\n")(text) // => true
  * ```
  *
+ * @see {@link CanonicalNQuads.Encoded} for the canonical nquads supplied as a string
  * @category models
  */
 export const CanonicalNQuads = S.String.pipe(
@@ -120,6 +123,7 @@ export declare namespace CanonicalNQuads {
   /**
    * Wire shape of {@link CanonicalNQuads}.
    *
+   * @see {@link CanonicalNQuads} for the schema that checks the canonical nquads supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -144,6 +148,7 @@ export declare namespace CanonicalNQuads {
  * Str.startsWith("sha256:")(DatasetDigest.make(hash)) // => true
  * ```
  *
+ * @see {@link DatasetDigest.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const DatasetDigest = ContentHash.pipe(
@@ -159,6 +164,7 @@ export declare namespace DatasetDigest {
   /**
    * Wire shape of a {@link DatasetDigest}.
    *
+   * @see {@link DatasetDigest} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`
@@ -177,6 +183,7 @@ export declare namespace DatasetDigest {
  * form.nquads.length // => 0
  * ```
  *
+ * @see {@link CanonicalForm.Encoded} for the `nquads` and `dataset` fields
  * @category models
  */
 export class CanonicalForm extends S.Opaque<CanonicalForm, { readonly brand: unique symbol }>()(
@@ -194,6 +201,7 @@ export declare namespace CanonicalForm {
   /**
    * Wire shape of a {@link CanonicalForm}.
    *
+   * @see {@link CanonicalForm} for the schema that checks the `nquads` and `dataset` fields
    * @category models
    */
   export interface Encoded {

@@ -45,6 +45,7 @@ const UnknownRecord = S.Record(S.String, S.Unknown)
  * FieldTierName.Enum.minimal // => "minimal"
  * ```
  *
+ * @see {@link FieldTierName.Encoded} for the input alternatives including `"minimal"` and `"balanced"`
  * @category models
  */
 // literal-case: the tier name travels in a fetchable handle an MCP client reads.
@@ -60,6 +61,7 @@ export declare namespace FieldTierName {
   /**
    * Encoded string literal for {@link FieldTierName}.
    *
+   * @see {@link FieldTierName} for the schema that distinguishes the cases including `"minimal"` and `"balanced"`
    * @category models
    */
   export type Encoded = "minimal" | "balanced" | "complete"
@@ -277,6 +279,7 @@ const TIER_ORDER: ReadonlyArray<FieldTierName> = A.reverse(FieldTierName.literal
  * oversized.sizeBytes // => 1000
  * ```
  *
+ * @see {@link OversizedFieldProjection.Encoded} for the `value` and `sizeBytes` fields
  * @category models
  */
 export class OversizedFieldProjection extends S.Opaque<OversizedFieldProjection, { readonly brand: unique symbol }>()(
@@ -302,6 +305,7 @@ export declare namespace OversizedFieldProjection {
   /**
    * Encoded representation of {@link OversizedFieldProjection}.
    *
+   * @see {@link OversizedFieldProjection} for the schema that checks the `value` and `sizeBytes` fields
    * @category models
    */
   export interface Encoded {
@@ -334,6 +338,7 @@ export declare namespace OversizedFieldProjection {
  * handle.tier // => "complete"
  * ```
  *
+ * @see {@link FetchableHandle.Encoded} for fields such as `handleId` and `expiresAt`
  * @category models
  */
 export class FetchableHandle extends S.Opaque<FetchableHandle, { readonly brand: unique symbol }>()(
@@ -371,6 +376,7 @@ export declare namespace FetchableHandle {
   /**
    * Encoded representation of {@link FetchableHandle}.
    *
+   * @see {@link FetchableHandle} for the schema that checks fields such as `handleId` and `expiresAt`
    * @category models
    */
   export interface Encoded {
@@ -400,6 +406,7 @@ export declare namespace FetchableHandle {
  * FieldProjectionOutcome.guards.Inline(outcome) // => true
  * ```
  *
+ * @see {@link FieldProjectionOutcome.Encoded} for the cases tagged `Inline` and `Fetchable`
  * @category models
  */
 export const FieldProjectionOutcome = S.TaggedUnion({
@@ -422,6 +429,7 @@ export declare namespace FieldProjectionOutcome {
   /**
    * Encoded representation of {@link FieldProjectionOutcome}.
    *
+   * @see {@link FieldProjectionOutcome} for the schema that checks the cases tagged `Inline` and `Fetchable`
    * @category models
    */
   export type Encoded =
@@ -582,6 +590,7 @@ const cellOf = (cell: { readonly row: R.ReadonlyRecord<string, unknown>; readonl
  * envelope.columns // => ["id", "title"]
  * ```
  *
+ * @see {@link ColumnarEnvelope.Encoded} for the `columns` and `rows` fields
  * @category models
  */
 export class ColumnarEnvelope extends S.Opaque<ColumnarEnvelope, { readonly brand: unique symbol }>()(
@@ -627,6 +636,7 @@ export declare namespace ColumnarEnvelope {
   /**
    * Encoded representation of {@link ColumnarEnvelope}.
    *
+   * @see {@link ColumnarEnvelope} for the schema that checks the `columns` and `rows` fields
    * @category models
    */
   export interface Encoded {

@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(ByteCount)(0) // => true
  * S.is(ByteCount)(1.5) // => false
  * ```
+ * @see {@link ByteCount.Encoded} for the byte count supplied as a number
  * @category models
  */
 export const ByteCount = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -35,6 +36,7 @@ export declare namespace ByteCount {
   /**
    * `ByteCount` as it is encoded.
    *
+   * @see {@link ByteCount} for the schema that checks the byte count supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -65,6 +67,7 @@ export declare namespace ByteCount {
  * first.pipe(O.map((line) => [line.offset, line.length, line.end])) // => O.some([0, 7, 9])
  * ```
  *
+ * @see {@link LineSlice.Encoded} for fields such as `offset` and `end`
  * @category models
  */
 export class LineSlice extends S.Opaque<LineSlice, { readonly brand: unique symbol }>()(
@@ -180,6 +183,7 @@ export declare namespace LineSlice {
   /**
    * `LineSlice` as it is encoded.
    *
+   * @see {@link LineSlice} for the schema that checks fields such as `offset` and `end`
    * @category models
    */
   export interface Encoded {

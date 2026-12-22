@@ -54,6 +54,7 @@ const SchemaErrorFromSelf = S.declare(S.isSchemaError).pipe(
  * MalformedLine.make({ line }).message // => "JSONL unterminated final line at byte offset 0"
  * ```
  *
+ * @see {@link MalformedLine.Encoded} for the `_tag` and `line` fields
  * @category errors
  */
 export class MalformedLine extends S.TaggedError<MalformedLine, { readonly brand: unique symbol }>(
@@ -93,6 +94,7 @@ export declare namespace MalformedLine {
   /**
    * `MalformedLine` as it is encoded.
    *
+   * @see {@link MalformedLine} for the schema that checks the `_tag` and `line` fields
    * @category models
    */
   export interface Encoded {
@@ -127,6 +129,7 @@ export declare namespace MalformedLine {
  * error.known // => ["started"]
  * ```
  *
+ * @see {@link UnknownEvent.Encoded} for fields such as `_tag` and `line`
  * @category errors
  */
 export class UnknownEvent extends S.TaggedError<UnknownEvent, { readonly brand: unique symbol }>($I.id("UnknownEvent"))(
@@ -181,6 +184,7 @@ export declare namespace UnknownEvent {
   /**
    * `UnknownEvent` as it is encoded.
    *
+   * @see {@link UnknownEvent} for the schema that checks fields such as `_tag` and `line`
    * @category models
    */
   export interface Encoded {
@@ -226,6 +230,7 @@ export declare namespace UnknownEvent {
  * O.isSome(failure) && Result.isFailure(failure.value) && failure.value.failure._tag // => "InvalidData"
  * ```
  *
+ * @see {@link InvalidData.Encoded} for fields such as `_tag` and `line`
  * @category errors
  */
 export class InvalidData extends S.TaggedError<InvalidData, { readonly brand: unique symbol }>($I.id("InvalidData"))(
@@ -292,6 +297,7 @@ export declare namespace InvalidData {
   /**
    * `InvalidData` as it is encoded.
    *
+   * @see {@link InvalidData} for the schema that checks fields such as `_tag` and `line`
    * @category models
    */
   export interface Encoded {
@@ -324,6 +330,7 @@ export declare namespace InvalidData {
  * error.terminal // => "closed"
  * ```
  *
+ * @see {@link TerminalViolation.Encoded} for fields such as `_tag` and `event`
  * @category errors
  */
 export class TerminalViolation extends S.TaggedError<TerminalViolation, { readonly brand: unique symbol }>(
@@ -366,6 +373,7 @@ export declare namespace TerminalViolation {
   /**
    * `TerminalViolation` as it is encoded.
    *
+   * @see {@link TerminalViolation} for the schema that checks fields such as `_tag` and `event`
    * @category models
    */
   export interface Encoded {
@@ -393,6 +401,7 @@ export declare namespace TerminalViolation {
  * JournalNotFound.make({ path: "events.jsonl" }).path // => "events.jsonl"
  * ```
  *
+ * @see {@link JournalNotFound.Encoded} for the `_tag` and `path` fields
  * @category errors
  */
 export class JournalNotFound extends S.TaggedError<JournalNotFound, { readonly brand: unique symbol }>(
@@ -428,6 +437,7 @@ export declare namespace JournalNotFound {
   /**
    * `JournalNotFound` as it is encoded.
    *
+   * @see {@link JournalNotFound} for the schema that checks the `_tag` and `path` fields
    * @category models
    */
   export interface Encoded {
@@ -460,6 +470,7 @@ export declare namespace JournalNotFound {
  * Result.isFailure(result) && result.failure._tag // => "UnserializableData"
  * ```
  *
+ * @see {@link UnserializableData.Encoded} for fields such as `_tag` and `event`
  * @category errors
  */
 export class UnserializableData extends S.TaggedError<UnserializableData, { readonly brand: unique symbol }>(
@@ -511,6 +522,7 @@ export declare namespace UnserializableData {
   /**
    * `UnserializableData` as it is encoded.
    *
+   * @see {@link UnserializableData} for the schema that checks fields such as `_tag` and `event`
    * @category models
    */
   export interface Encoded {
@@ -541,6 +553,7 @@ export declare namespace UnserializableData {
  * JournalClosed.make({ event: "updated" }).event // => "updated"
  * ```
  *
+ * @see {@link JournalClosed.Encoded} for the `_tag` and `event` fields
  * @category errors
  */
 export class JournalClosed extends S.TaggedError<JournalClosed, { readonly brand: unique symbol }>(
@@ -578,6 +591,7 @@ export declare namespace JournalClosed {
   /**
    * `JournalClosed` as it is encoded.
    *
+   * @see {@link JournalClosed} for the schema that checks the `_tag` and `event` fields
    * @category models
    */
   export interface Encoded {
@@ -595,6 +609,7 @@ export declare namespace JournalClosed {
  * JournalResyncReason.Enum.Truncated // => "Truncated"
  * JournalResyncReason.is.Replaced("Replaced") // => true
  * ```
+ * @see {@link JournalResyncReason.Encoded} for the input alternatives `"Truncated"` and `"Replaced"`
  * @category models
  */
 export const JournalResyncReason = LiteralKit(["Truncated", "Replaced"]).pipe(
@@ -608,6 +623,7 @@ export declare namespace JournalResyncReason {
   /**
    * `JournalResyncReason` as it is encoded.
    *
+   * @see {@link JournalResyncReason} for the schema that distinguishes the cases `"Truncated"` and `"Replaced"`
    * @category models
    */
   export type Encoded = "Truncated" | "Replaced"
@@ -647,6 +663,7 @@ export declare namespace JournalResyncReason {
  * error.reason // => "Truncated"
  * ```
  *
+ * @see {@link JournalResync.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class JournalResync extends S.TaggedError<JournalResync, { readonly brand: unique symbol }>(
@@ -703,6 +720,7 @@ export declare namespace JournalResync {
   /**
    * `JournalResync` as it is encoded.
    *
+   * @see {@link JournalResync} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -726,6 +744,7 @@ export declare namespace JournalResync {
  * const issue = S.decodeResult(S.Int)(1.5).pipe(Result.getFailure, O.getOrThrow);
  * InvalidJournalConfig.make({ error: issue })._tag // => "InvalidJournalConfig"
  * ```
+ * @see {@link InvalidJournalConfig.Encoded} for the `_tag` and `error` fields
  * @category errors
  */
 export class InvalidJournalConfig extends S.TaggedError<InvalidJournalConfig, { readonly brand: unique symbol }>(
@@ -764,6 +783,7 @@ export declare namespace InvalidJournalConfig {
   /**
    * `InvalidJournalConfig` as it is encoded.
    *
+   * @see {@link InvalidJournalConfig} for the schema that checks the `_tag` and `error` fields
    * @category models
    */
   export interface Encoded {
@@ -784,6 +804,7 @@ export declare namespace InvalidJournalConfig {
  * const issue = S.decodeResult(S.Int)(1.5).pipe(Result.getFailure, O.getOrThrow);
  * InvalidSlice.make({ error: issue })._tag // => "InvalidSlice"
  * ```
+ * @see {@link InvalidSlice.Encoded} for the `_tag` and `error` fields
  * @category errors
  */
 export class InvalidSlice extends S.TaggedError<InvalidSlice, { readonly brand: unique symbol }>($I.id("InvalidSlice"))(
@@ -822,6 +843,7 @@ export declare namespace InvalidSlice {
   /**
    * `InvalidSlice` as it is encoded.
    *
+   * @see {@link InvalidSlice} for the schema that checks the `_tag` and `error` fields
    * @category models
    */
   export interface Encoded {
@@ -846,6 +868,7 @@ export declare namespace InvalidSlice {
  * error._tag // => "JournalWriteConflict"
  * error.expected // => 100
  * ```
+ * @see {@link JournalWriteConflict.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class JournalWriteConflict extends S.TaggedError<JournalWriteConflict, { readonly brand: unique symbol }>(
@@ -895,6 +918,7 @@ export declare namespace JournalWriteConflict {
   /**
    * `JournalWriteConflict` as it is encoded.
    *
+   * @see {@link JournalWriteConflict} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -921,6 +945,7 @@ export declare namespace JournalWriteConflict {
  * error.offset // => 3
  * error._tag // => "InvalidUtf8"
  * ```
+ * @see {@link InvalidUtf8.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class InvalidUtf8 extends S.TaggedError<InvalidUtf8, { readonly brand: unique symbol }>($I.id("InvalidUtf8"))(
@@ -966,6 +991,7 @@ export declare namespace InvalidUtf8 {
   /**
    * `InvalidUtf8` as it is encoded.
    *
+   * @see {@link InvalidUtf8} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -992,6 +1018,7 @@ export declare namespace InvalidUtf8 {
  * error.offset // => 80
  * error.end // => 83
  * ```
+ * @see {@link JournalUnterminated.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class JournalUnterminated extends S.TaggedError<JournalUnterminated, { readonly brand: unique symbol }>(
@@ -1040,6 +1067,7 @@ export declare namespace JournalUnterminated {
   /**
    * `JournalUnterminated` as it is encoded.
    *
+   * @see {@link JournalUnterminated} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -1068,6 +1096,7 @@ export declare namespace JournalUnterminated {
  * JsonlError.guards.JournalClosed(error) // => true
  * ```
  *
+ * @see {@link JsonlError.Encoded} for the cases tagged `MalformedLine` and `UnknownEvent` among others
  * @category models
  */
 export const JsonlError = S.Union([
@@ -1094,6 +1123,7 @@ export declare namespace JsonlError {
   /**
    * `JsonlError` as it is encoded.
    *
+   * @see {@link JsonlError} for the schema that checks the cases tagged `MalformedLine` and `UnknownEvent` among others
    * @category models
    */
   export type Encoded =

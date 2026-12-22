@@ -39,6 +39,7 @@ import { DEP_TYPES, isWorkspaceSpecifier } from "./internal/shared.ts"
  * manifest.dependencies?.effect // => "^4.0.0"
  * ```
  *
+ * @see {@link WorkspaceManifest.Encoded} for fields such as `name` and `dependencies`
  * @category models
  */
 export class WorkspaceManifest extends S.Opaque<WorkspaceManifest, { readonly brand: unique symbol }>()(
@@ -108,6 +109,7 @@ export declare namespace WorkspaceManifest {
   /**
    * `WorkspaceManifest` as it is encoded.
    *
+   * @see {@link WorkspaceManifest} for the schema that checks fields such as `name` and `dependencies`
    * @category models
    */
   export interface Encoded {
@@ -200,6 +202,7 @@ const unsatisfiedRows = (input: {
  * report.valid // => true
  * ```
  *
+ * @see {@link LockfileIntegrity.Encoded} for fields such as `valid` and `missingWorkspaces`
  * @category models
  */
 export class LockfileIntegrity extends S.Opaque<LockfileIntegrity, { readonly brand: unique symbol }>()(
@@ -351,6 +354,7 @@ export declare namespace LockfileIntegrity {
   /**
    * `LockfileIntegrity` as it is encoded.
    *
+   * @see {@link LockfileIntegrity} for the schema that checks fields such as `valid` and `missingWorkspaces`
    * @category models
    */
   export interface Encoded {

@@ -32,6 +32,7 @@ import { fieldValueStatics } from "./internal/wire.ts"
  * error.message // => 'Invalid package name "Bad Name": does not satisfy npm naming rules'
  * ```
  *
+ * @see {@link InvalidPackageNameError.Encoded} for the `_tag` and `input` fields
  * @category errors
  */
 export class InvalidPackageNameError extends S.TaggedError<InvalidPackageNameError, { readonly brand: unique symbol }>(
@@ -77,6 +78,7 @@ export declare namespace InvalidPackageNameError {
   /**
    * `InvalidPackageNameError` as it is encoded.
    *
+   * @see {@link InvalidPackageNameError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -109,6 +111,7 @@ const isNotReserved = S.makeFilter(
  * ScopedPackageName.is("@beep/semver") // => true
  * ```
  *
+ * @see {@link ScopedPackageName.Encoded} for the scoped package name supplied as a string
  * @category models
  */
 export const ScopedPackageName = S.String.pipe(
@@ -124,6 +127,7 @@ export declare namespace ScopedPackageName {
   /**
    * `ScopedPackageName` as it is encoded.
    *
+   * @see {@link ScopedPackageName} for the schema that checks the scoped package name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -140,6 +144,7 @@ export declare namespace ScopedPackageName {
  * UnscopedPackageName.is("semver") // => true
  * ```
  *
+ * @see {@link UnscopedPackageName.Encoded} for the unscoped package name supplied as a string
  * @category models
  */
 export const UnscopedPackageName = S.String.pipe(
@@ -157,6 +162,7 @@ export declare namespace UnscopedPackageName {
   /**
    * `UnscopedPackageName` as it is encoded.
    *
+   * @see {@link UnscopedPackageName} for the schema that checks the unscoped package name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -206,6 +212,7 @@ const opaquePackageName = (
  * PackageName.unscoped("@beep/semver") // => "semver"
  * ```
  *
+ * @see {@link PackageName.Encoded} for the package name supplied as a string
  * @category models
  */
 export const PackageName = class extends opaquePackageName(
@@ -292,6 +299,7 @@ export declare namespace PackageName {
   /**
    * `PackageName` as it is encoded.
    *
+   * @see {@link PackageName} for the schema that checks the package name supplied as a string
    * @category models
    */
   export type Encoded = string

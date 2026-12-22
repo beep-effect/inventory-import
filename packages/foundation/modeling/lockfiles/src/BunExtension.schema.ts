@@ -47,6 +47,7 @@ const OverrideValue: S.Codec<BunOverrideValue> = S.Union([
  * extension.overrides // => { parent: { child: "^2.0.0" } }
  * ```
  *
+ * @see {@link BunExtension.Encoded} for fields such as `_tag` and `catalog`
  * @category models
  */
 export class BunExtension extends S.Opaque<BunExtension, { readonly brand: unique symbol }>()(
@@ -115,6 +116,7 @@ export declare namespace BunExtension {
   /**
    * `BunExtension` as it is encoded.
    *
+   * @see {@link BunExtension} for the schema that checks fields such as `_tag` and `catalog`
    * @category models
    */
   export interface Encoded {

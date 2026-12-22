@@ -98,6 +98,7 @@ export const toIntegrityHash = (raw: string | undefined): Effect.Effect<O.Option
  * PeerSuffixSplit.is({ plain: "1.0.0", peerSuffix: "(effect@4.0.0)" }) // => true
  * ```
  *
+ * @see {@link PeerSuffixSplit.Encoded} for the `plain` and `peerSuffix` fields
  * @category models
  */
 export class PeerSuffixSplit extends S.Opaque<PeerSuffixSplit, { readonly brand: unique symbol }>()(
@@ -151,6 +152,7 @@ export declare namespace PeerSuffixSplit {
   /**
    * `PeerSuffixSplit` as it is encoded.
    *
+   * @see {@link PeerSuffixSplit} for the schema that checks the `plain` and `peerSuffix` fields
    * @category models
    */
   export interface Encoded {
@@ -212,6 +214,7 @@ export const splitPeerSuffix = (raw: string): PeerSuffixSplit.Encoded =>
  * NameVersion.is({ name: "@scope/lib", version: "1.2.3" }) // => true
  * ```
  *
+ * @see {@link NameVersion.Encoded} for the `name` and `version` fields
  * @category models
  */
 export class NameVersion extends S.Opaque<NameVersion, { readonly brand: unique symbol }>()(
@@ -253,6 +256,7 @@ export declare namespace NameVersion {
   /**
    * `NameVersion` as it is encoded.
    *
+   * @see {@link NameVersion} for the schema that checks the `name` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -428,6 +432,7 @@ export const importerDependencies: {
  * PeerDeclarations.is({ peerDependencies: {}, peerDependenciesMeta: {} }) // => true
  * ```
  *
+ * @see {@link PeerDeclarations.Encoded} for the `peerDependencies` and `peerDependenciesMeta` fields
  * @category models
  */
 export class PeerDeclarations extends S.Opaque<PeerDeclarations, { readonly brand: unique symbol }>()(
@@ -481,6 +486,7 @@ export declare namespace PeerDeclarations {
   /**
    * `PeerDeclarations` as it is encoded.
    *
+   * @see {@link PeerDeclarations} for the schema that checks the `peerDependencies` and `peerDependenciesMeta` fields
    * @category models
    */
   export interface Encoded {
@@ -703,6 +709,7 @@ export const gatePnpmVersion = (document: unknown): Effect.Effect<string, ParseF
  * SyntaxFailure.is({ stage: "Syntax", cause: "invalid YAML" }) // => true
  * ```
  *
+ * @see {@link SyntaxFailure.Encoded} for the `stage` and `cause` fields
  * @category models
  */
 export class SyntaxFailure extends S.Opaque<SyntaxFailure, { readonly brand: unique symbol }>()(
@@ -752,6 +759,7 @@ export declare namespace SyntaxFailure {
   /**
    * `SyntaxFailure` as it is encoded.
    *
+   * @see {@link SyntaxFailure} for the schema that checks the `stage` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -771,6 +779,7 @@ export declare namespace SyntaxFailure {
  * ValidationFailure.is({ stage: "Validation", cause: "invalid shape" }) // => true
  * ```
  *
+ * @see {@link ValidationFailure.Encoded} for the `stage` and `cause` fields
  * @category models
  */
 export class ValidationFailure extends S.Opaque<ValidationFailure, { readonly brand: unique symbol }>()(
@@ -820,6 +829,7 @@ export declare namespace ValidationFailure {
   /**
    * `ValidationFailure` as it is encoded.
    *
+   * @see {@link ValidationFailure} for the schema that checks the `stage` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -839,6 +849,7 @@ export declare namespace ValidationFailure {
  * ContentFailure.is({ stage: "Syntax", cause: "invalid YAML" }) // => true
  * ```
  *
+ * @see {@link ContentFailure.Encoded} for the input alternatives `SyntaxFailure.Encoded` and `ValidationFailure.Encoded`
  * @category models
  */
 export const ContentFailure = S.Union([SyntaxFailure, ValidationFailure]).pipe(
@@ -855,6 +866,7 @@ export declare namespace ContentFailure {
   /**
    * `ContentFailure` as it is encoded.
    *
+   * @see {@link ContentFailure} for the schema that distinguishes the cases `SyntaxFailure.Encoded` and `ValidationFailure.Encoded`
    * @category models
    */
   export type Encoded = SyntaxFailure.Encoded | ValidationFailure.Encoded
@@ -871,6 +883,7 @@ export declare namespace ContentFailure {
  * FramingFailure.is({ stage: "Framing", reason: "NoLockfileDocument", documents: 0 }) // => true
  * ```
  *
+ * @see {@link FramingFailure.Encoded} for fields such as `stage` and `reason`
  * @category models
  */
 export class FramingFailure extends S.Opaque<FramingFailure, { readonly brand: unique symbol }>()(
@@ -921,6 +934,7 @@ export declare namespace FramingFailure {
   /**
    * `FramingFailure` as it is encoded.
    *
+   * @see {@link FramingFailure} for the schema that checks fields such as `stage` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -941,6 +955,7 @@ export declare namespace FramingFailure {
  * ParseFailure.is({ stage: "Validation", cause: "invalid shape" }) // => true
  * ```
  *
+ * @see {@link ParseFailure.Encoded} for the input alternatives including `SyntaxFailure.Encoded` and `ValidationFailure.Encoded`
  * @category models
  */
 export const ParseFailure = S.Union([SyntaxFailure, ValidationFailure, FramingFailure]).pipe(
@@ -957,6 +972,7 @@ export declare namespace ParseFailure {
   /**
    * `ParseFailure` as it is encoded.
    *
+   * @see {@link ParseFailure} for the schema that distinguishes the cases including `SyntaxFailure.Encoded` and `ValidationFailure.Encoded`
    * @category models
    */
   export type Encoded = SyntaxFailure.Encoded | ValidationFailure.Encoded | FramingFailure.Encoded
@@ -1036,6 +1052,7 @@ export const framingFailure: {
  * LockfileFields.is({ lockfileVersion: "9", packages: [], workspaceDependencies: [], importers: [] }) // => true
  * ```
  *
+ * @see {@link LockfileFields.Encoded} for fields such as `lockfileVersion` and `packages`
  * @category models
  */
 export class LockfileFields extends S.Opaque<LockfileFields, { readonly brand: unique symbol }>()(
@@ -1098,6 +1115,7 @@ export declare namespace LockfileFields {
   /**
    * `LockfileFields` as it is encoded.
    *
+   * @see {@link LockfileFields} for the schema that checks fields such as `lockfileVersion` and `packages`
    * @category models
    */
   export interface Encoded {
@@ -1120,6 +1138,7 @@ export declare namespace LockfileFields {
  * WorkspaceEntry.is({ dependencies: { react: "^18" } }) // => true
  * ```
  *
+ * @see {@link WorkspaceEntry.Encoded} for fields such as `dependencies` and `devDependencies`
  * @category models
  */
 export class WorkspaceEntry extends S.Opaque<WorkspaceEntry, { readonly brand: unique symbol }>()(
@@ -1183,6 +1202,7 @@ export declare namespace WorkspaceEntry {
   /**
    * `WorkspaceEntry` as it is encoded.
    *
+   * @see {@link WorkspaceEntry} for the schema that checks fields such as `dependencies` and `devDependencies`
    * @category models
    */
   export interface Encoded {
@@ -1448,6 +1468,7 @@ export const workspaceEntryOf = (sections: WorkspaceEntry.Encoded): WorkspaceEnt
  * ResolvedEdges.is({ resolved: { react: "react@18.3.1" }, unresolvedEdges: [] }) // => true
  * ```
  *
+ * @see {@link ResolvedEdges.Encoded} for the `resolved` and `unresolvedEdges` fields
  * @category models
  */
 export class ResolvedEdges extends S.Opaque<ResolvedEdges, { readonly brand: unique symbol }>()(
@@ -1501,6 +1522,7 @@ export declare namespace ResolvedEdges {
   /**
    * `ResolvedEdges` as it is encoded.
    *
+   * @see {@link ResolvedEdges} for the schema that checks the `resolved` and `unresolvedEdges` fields
    * @category models
    */
   export interface Encoded {
@@ -1548,6 +1570,7 @@ export const partitionEdges = (
  * PackageResolution.is({ integrity: "sha512-AAAA" }) // => true
  * ```
  *
+ * @see {@link PackageResolution.Encoded} for the `integrity` field
  * @category models
  */
 export class PackageResolution extends S.Opaque<PackageResolution, { readonly brand: unique symbol }>()(
@@ -1592,6 +1615,7 @@ export declare namespace PackageResolution {
   /**
    * `PackageResolution` as it is encoded.
    *
+   * @see {@link PackageResolution} for the schema that checks the `integrity` field
    * @category models
    */
   export interface Encoded {

@@ -66,6 +66,7 @@ const LockfileParseStage = LiteralKit(["Syntax", "Validation"]).pipe(
  * error.stage // => "Syntax"
  * ```
  *
+ * @see {@link LockfileParseError.Encoded} for fields such as `_tag` and `format`
  * @category errors
  */
 export class LockfileParseError extends S.TaggedError<LockfileParseError, { readonly brand: unique symbol }>(
@@ -145,6 +146,7 @@ export declare namespace LockfileParseError {
   /**
    * `LockfileParseError` as it is encoded.
    *
+   * @see {@link LockfileParseError} for the schema that checks fields such as `_tag` and `format`
    * @category models
    */
   export interface Encoded {
@@ -181,6 +183,7 @@ export declare namespace LockfileParseError {
  * error.reason // => "NoImporters"
  * ```
  *
+ * @see {@link LockfileFramingError.Encoded} for fields such as `_tag` and `format`
  * @category errors
  */
 export class LockfileFramingError extends S.TaggedError<LockfileFramingError, { readonly brand: unique symbol }>(
@@ -260,6 +263,7 @@ export declare namespace LockfileFramingError {
   /**
    * `LockfileFramingError` as it is encoded.
    *
+   * @see {@link LockfileFramingError} for the schema that checks fields such as `_tag` and `format`
    * @category models
    */
   export interface Encoded {
@@ -332,6 +336,7 @@ const publishDirEntriesOf = (extension: LockfileExtension | undefined): Readonly
  * lockfile.format // => "npm"
  * ```
  *
+ * @see {@link Lockfile.Encoded} for fields such as `format` and `lockfileVersion`
  * @category models
  */
 export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol }>($I.id("Lockfile"))(
@@ -714,6 +719,7 @@ export declare namespace Lockfile {
   /**
    * `Lockfile` as it is encoded.
    *
+   * @see {@link Lockfile} for the schema that checks fields such as `format` and `lockfileVersion`
    * @category models
    */
   export interface Encoded {

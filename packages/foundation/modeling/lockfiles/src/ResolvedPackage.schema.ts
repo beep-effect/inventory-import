@@ -74,6 +74,7 @@ const EMPTY_EDGE_NAMES: ReadonlyArray<string> = []
  * R.size(pkg.resolved) // => 0
  * ```
  *
+ * @see {@link ResolvedPackage.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class ResolvedPackage extends S.Class<ResolvedPackage, { readonly brand: unique symbol }>(
@@ -285,6 +286,7 @@ export declare namespace ResolvedPackage {
   /**
    * `ResolvedPackage` as it is encoded.
    *
+   * @see {@link ResolvedPackage} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {

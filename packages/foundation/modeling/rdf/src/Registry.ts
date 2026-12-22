@@ -120,6 +120,7 @@ export type RegistryNamespace<P extends RegistryPrefix> = {
  * O.exists(expandPredicate("^skos:broader"), ExpandedPredicate.is) // => true
  * ```
  *
+ * @see {@link ExpandedPredicate.Encoded} for the `inverse` and `iri` fields
  * @category models
  */
 export class ExpandedPredicate extends S.Opaque<ExpandedPredicate, { readonly brand: unique symbol }>()(
@@ -139,6 +140,7 @@ export declare namespace ExpandedPredicate {
   /**
    * Wire shape of an {@link ExpandedPredicate}.
    *
+   * @see {@link ExpandedPredicate} for the schema that checks the `inverse` and `iri` fields
    * @category models
    */
   export interface Encoded {
@@ -504,6 +506,7 @@ const baseIri = (base: string): string => O.getOrThrowWith(baseOf(base), unregis
  * error.reason // => "LiveTerm"
  * ```
  *
+ * @see {@link RegistryMintError.Encoded} for fields such as `_tag` and `iri`
  * @category errors
  */
 export class RegistryMintError extends S.TaggedError<RegistryMintError, { readonly brand: unique symbol }>(
@@ -524,6 +527,7 @@ export declare namespace RegistryMintError {
   /**
    * Wire shape of a {@link RegistryMintError}.
    *
+   * @see {@link RegistryMintError} for the schema that checks fields such as `_tag` and `iri`
    * @category models
    */
   export interface Encoded {
@@ -697,6 +701,7 @@ const unknownIri = (term: string) => new SchemaIssue.InvalidValue({ message: `Un
  * Result.getOrThrow(CurieFromIri.encodeResult(term)) // => "owl:Class"
  * ```
  *
+ * @see {@link CurieFromIri.Encoded} for the curie from iri supplied as a string
  * @category models
  */
 export const CurieFromIri = S.String.pipe(
@@ -730,6 +735,7 @@ export declare namespace CurieFromIri {
   /**
    * Wire shape of a {@link CurieFromIri} (a registry CURIE string).
    *
+   * @see {@link CurieFromIri} for the schema that checks the curie from iri supplied as a string
    * @category models
    */
   export type Encoded = string

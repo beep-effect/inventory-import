@@ -204,6 +204,7 @@ const defaultClientInfo: ImplementationInput = { name: "@beep/mcp-kit/client", v
  * McpClientOptions.make({}).protocolVersion // => "2026-07-28"
  * ```
  *
+ * @see {@link McpClientOptions.Encoded} for fields such as `protocolVersion` and `clientInfo`
  * @category models
  */
 export class McpClientOptions extends S.Opaque<McpClientOptions, { readonly brand: unique symbol }>()(
@@ -231,6 +232,7 @@ export declare namespace McpClientOptions {
   /**
    * Encoded representation of {@link McpClientOptions}.
    *
+   * @see {@link McpClientOptions} for the schema that checks fields such as `protocolVersion` and `clientInfo`
    * @category models
    */
   export interface Encoded {
@@ -251,6 +253,7 @@ export declare namespace McpClientOptions {
  * JsonRpcError.make({ code: -32601, message: "Method not found" }).code // => -32601
  * ```
  *
+ * @see {@link JsonRpcError.Encoded} for fields such as `code` and `message`
  * @category models
  */
 export class JsonRpcError extends S.Opaque<JsonRpcError, { readonly brand: unique symbol }>()(
@@ -265,6 +268,7 @@ export declare namespace JsonRpcError {
   /**
    * Encoded representation of {@link JsonRpcError}.
    *
+   * @see {@link JsonRpcError} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {
@@ -285,6 +289,7 @@ export declare namespace JsonRpcError {
  * JsonRpcId.is(7) // => true
  * ```
  *
+ * @see {@link JsonRpcId.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const JsonRpcId = S.Union([S.String, S.Finite]).pipe(
@@ -298,6 +303,7 @@ export declare namespace JsonRpcId {
   /**
    * Encoded representation of {@link JsonRpcId}.
    *
+   * @see {@link JsonRpcId} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -320,6 +326,7 @@ export declare namespace JsonRpcId {
  * JsonRpcMessage.make({ id: 1, method: "server/discover", params: {} }).jsonrpc // => "2.0"
  * ```
  *
+ * @see {@link JsonRpcMessage.Encoded} for fields such as `jsonrpc` and `id`
  * @category models
  */
 export class JsonRpcMessage extends S.Opaque<JsonRpcMessage, { readonly brand: unique symbol }>()(
@@ -342,6 +349,7 @@ export declare namespace JsonRpcMessage {
   /**
    * Encoded representation of {@link JsonRpcMessage}.
    *
+   * @see {@link JsonRpcMessage} for the schema that checks fields such as `jsonrpc` and `id`
    * @category models
    */
   export interface Encoded {
@@ -368,6 +376,7 @@ export declare namespace JsonRpcMessage {
  * // => '{"jsonrpc":"2.0","method":"ping"}'
  * ```
  *
+ * @see {@link JsonRpcMessageFromLine.Encoded} for the json rpc message from line supplied as a string
  * @category models
  */
 export const JsonRpcMessageFromLine = S.fromJsonString(JsonRpcMessage).pipe(
@@ -386,6 +395,7 @@ export declare namespace JsonRpcMessageFromLine {
   /**
    * Encoded representation of {@link JsonRpcMessageFromLine}.
    *
+   * @see {@link JsonRpcMessageFromLine} for the schema that checks the json rpc message from line supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -410,6 +420,7 @@ const isImplementation = S.is(McpSchema.Implementation)
  * // => ["2026-07-28"]
  * ```
  *
+ * @see {@link McpDiscoverResult.Encoded} for fields such as `supportedVersions` and `capabilities`
  * @category models
  */
 export class McpDiscoverResult extends S.Class<McpDiscoverResult, { readonly brand: unique symbol }>(
@@ -442,6 +453,7 @@ export declare namespace McpDiscoverResult {
   /**
    * Encoded representation of {@link McpDiscoverResult}.
    *
+   * @see {@link McpDiscoverResult} for the schema that checks fields such as `supportedVersions` and `capabilities`
    * @category models
    */
   export interface Encoded {
@@ -857,6 +869,7 @@ export const decodeHttpMessages: {
  * McpHttpExchange.make({ status: 202, messages: [] }).messages // => []
  * ```
  *
+ * @see {@link McpHttpExchange.Encoded} for the `status` and `messages` fields
  * @category models
  */
 export class McpHttpExchange extends S.Opaque<McpHttpExchange, { readonly brand: unique symbol }>()(
@@ -870,6 +883,7 @@ export declare namespace McpHttpExchange {
   /**
    * Encoded representation of {@link McpHttpExchange}.
    *
+   * @see {@link McpHttpExchange} for the schema that checks the `status` and `messages` fields
    * @category models
    */
   export interface Encoded {
@@ -885,6 +899,7 @@ export declare namespace McpHttpExchange {
  *
  * A defect of the transport.
  *
+ * @see {@link McpHttpBodyUnreadable.Encoded} for fields such as `_tag` and `status`
  * @category errors
  */
 export class McpHttpBodyUnreadable extends S.TaggedError<McpHttpBodyUnreadable, { readonly brand: unique symbol }>(
@@ -904,6 +919,7 @@ export declare namespace McpHttpBodyUnreadable {
   /**
    * Encoded representation of {@link McpHttpBodyUnreadable}.
    *
+   * @see {@link McpHttpBodyUnreadable} for the schema that checks fields such as `_tag` and `status`
    * @category models
    */
   export interface Encoded {
@@ -1075,6 +1091,7 @@ const codecFor = RpcSerialization.json.codecFor
  * McpHttpProtocolOptions.make({ url: "http://localhost/mcp" }).url // => "http://localhost/mcp"
  * ```
  *
+ * @see {@link McpHttpProtocolOptions.Encoded} for fields such as `url` and `client`
  * @category models
  */
 export class McpHttpProtocolOptions extends S.Opaque<McpHttpProtocolOptions, { readonly brand: unique symbol }>()(
@@ -1101,6 +1118,7 @@ export declare namespace McpHttpProtocolOptions {
   /**
    * Encoded representation of {@link McpHttpProtocolOptions}.
    *
+   * @see {@link McpHttpProtocolOptions} for the schema that checks fields such as `url` and `client`
    * @category models
    */
   export interface Encoded {
@@ -1117,6 +1135,7 @@ export declare namespace McpHttpProtocolOptions {
  *
  * A defect of the protocol layer.
  *
+ * @see {@link McpClientMetadataUnencodable.Encoded} for the `_tag` field
  * @category errors
  */
 export class McpClientMetadataUnencodable extends S.TaggedError<
@@ -1134,6 +1153,7 @@ export declare namespace McpClientMetadataUnencodable {
   /**
    * Encoded representation of {@link McpClientMetadataUnencodable}.
    *
+   * @see {@link McpClientMetadataUnencodable} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -1148,6 +1168,7 @@ export declare namespace McpClientMetadataUnencodable {
  *
  * A defect of the protocol layer.
  *
+ * @see {@link McpTransportFailed.Encoded} for fields such as `_tag` and `requestId`
  * @category errors
  */
 export class McpTransportFailed extends S.TaggedError<McpTransportFailed, { readonly brand: unique symbol }>(
@@ -1167,6 +1188,7 @@ export declare namespace McpTransportFailed {
   /**
    * Encoded representation of {@link McpTransportFailed}.
    *
+   * @see {@link McpTransportFailed} for the schema that checks fields such as `_tag` and `requestId`
    * @category models
    */
   export interface Encoded {

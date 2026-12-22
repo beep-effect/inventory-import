@@ -56,6 +56,7 @@ import { $I } from "./internal/identity.ts"
  * TierGateSettlement.is.Completed(TierGateSettlement.Enum.Completed) // => true
  * ```
  *
+ * @see {@link TierGateSettlement.Encoded} for the input alternatives including `"Completed"` and `"Failed"`
  * @category models
  */
 export const TierGateSettlement = LiteralKit(["Completed", "Failed", "Interrupted"]).pipe(
@@ -70,6 +71,7 @@ export declare namespace TierGateSettlement {
   /**
    * Encoded string literal for {@link TierGateSettlement}.
    *
+   * @see {@link TierGateSettlement} for the schema that distinguishes the cases including `"Completed"` and `"Failed"`
    * @category models
    */
   export type Encoded = "Completed" | "Failed" | "Interrupted"
@@ -91,6 +93,7 @@ export declare namespace TierGateSettlement {
  * TierGateOutcome.is.approved(TierGateOutcome.Enum.approved) // => true
  * ```
  *
+ * @see {@link TierGateOutcome.Encoded} for the input alternatives `"approved"` and `"refused"`
  * @category models
  */
 // literal-case: the outcome is a word of the persisted audit record.
@@ -106,6 +109,7 @@ export declare namespace TierGateOutcome {
   /**
    * Encoded string literal for {@link TierGateOutcome}.
    *
+   * @see {@link TierGateOutcome} for the schema that distinguishes the cases `"approved"` and `"refused"`
    * @category models
    */
   export type Encoded = "approved" | "refused"
@@ -138,6 +142,7 @@ export declare namespace TierGateOutcome {
  * audit.tool // => "delete_document"
  * ```
  *
+ * @see {@link TierGateAuditRecord.Encoded} for fields such as `tool` and `outcome`
  * @category models
  */
 export class TierGateAuditRecord extends S.Opaque<TierGateAuditRecord, { readonly brand: unique symbol }>()(
@@ -187,6 +192,7 @@ export declare namespace TierGateAuditRecord {
   /**
    * Encoded representation of {@link TierGateAuditRecord}.
    *
+   * @see {@link TierGateAuditRecord} for the schema that checks fields such as `tool` and `outcome`
    * @category models
    */
   export interface Encoded {
@@ -228,6 +234,7 @@ export declare namespace TierGateAuditRecord {
  * TierGateVerdict.guards.approved(verdict) // => true
  * ```
  *
+ * @see {@link TierGateVerdict.Encoded} for input fields such as `verdict` and `audit`
  * @category models
  */
 export const TierGateVerdict = TierGateOutcome.toTaggedUnion("verdict")({
@@ -245,6 +252,7 @@ export declare namespace TierGateVerdict {
   /**
    * Encoded representation of {@link TierGateVerdict}.
    *
+   * @see {@link TierGateVerdict} for the schema that checks input fields such as `verdict` and `audit`
    * @category models
    */
   export type Encoded =
@@ -403,6 +411,7 @@ export class TierGate extends Context.Service<TierGate, TierGateShape>()($I.id("
  * policy.approvedTools // => ["delete_document"]
  * ```
  *
+ * @see {@link TierGatePolicy.Encoded} for the `approvedTools` field
  * @category models
  */
 export class TierGatePolicy extends S.Opaque<TierGatePolicy, { readonly brand: unique symbol }>()(
@@ -423,6 +432,7 @@ export declare namespace TierGatePolicy {
   /**
    * Encoded representation of {@link TierGatePolicy}.
    *
+   * @see {@link TierGatePolicy} for the schema that checks the `approvedTools` field
    * @category models
    */
   export interface Encoded {

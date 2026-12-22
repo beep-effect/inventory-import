@@ -29,6 +29,7 @@ import { $I } from "./internal/identity.ts"
  * dependency.isRange // => true
  * ```
  *
+ * @see {@link Dependency.Encoded} for fields such as `name` and `specifier`
  * @category models
  */
 export class Dependency extends S.Class<Dependency, { readonly brand: unique symbol }>($I.id("Dependency"))(
@@ -304,6 +305,7 @@ export declare namespace Dependency {
   /**
    * `Dependency` as it is encoded.
    *
+   * @see {@link Dependency} for the schema that checks fields such as `name` and `specifier`
    * @category models
    */
   export interface Encoded {

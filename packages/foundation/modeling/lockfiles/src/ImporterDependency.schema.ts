@@ -51,6 +51,7 @@ import { $I } from "./internal/identity.ts"
  * Effect.runSync(roundTrip) // => "^4.0.0"
  * ```
  *
+ * @see {@link ImporterDependency.Encoded} for fields such as `name` and `specifier`
  * @category models
  */
 export class ImporterDependency extends S.Opaque<ImporterDependency, { readonly brand: unique symbol }>()(
@@ -129,6 +130,7 @@ export declare namespace ImporterDependency {
   /**
    * `ImporterDependency` as it is encoded.
    *
+   * @see {@link ImporterDependency} for the schema that checks fields such as `name` and `specifier`
    * @category models
    */
   export interface Encoded {
