@@ -47,6 +47,7 @@ import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.me
 import { Actor, CurrentActor } from "@inventory/access-domain/Actor/Actor.context"
 import { Session } from "@inventory/access-domain/Actor/Session.middleware"
 import { personNotFoundSentence } from "@inventory/access-domain/People/LastAdmin.rules"
+import { sayMemberActRefusal } from "@inventory/access-domain/People/MemberAct.rules"
 import * as Membership from "@inventory/access-domain/People/Membership.rejection"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
@@ -74,6 +75,7 @@ import { PeopleTableRemoveCell, PeopleTableRoleCell } from "@inventory/access-we
 import * as TeamEditorState from "@inventory/access-web/People/TeamEditor.state"
 import { actor as signedIn } from "@inventory/access-web/Session/Session.atoms"
 import { provideMember } from "@inventory/client/Member.runtime"
+import { sayError } from "@inventory/client/SayError.rules"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
 import type { HeldTableProps } from "@inventory/data-table/HeldTable.component"
 import { Drawn } from "@inventory/data-table/Kit.rules"
@@ -352,6 +354,19 @@ it.effect.each(["role", "removal"] as const)(
     ])
     expect(audit).toHaveBeenCalledTimes(2)
     expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual([])
+  })
+)
+
+it.effect(
+  "explains both membership refusals in full through the shared error presenter",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const explain = sayMemberActRefusal({ actor: admin, person: dana })
+    const last = yield* Effect.fail(Membership.LastAdmin.make({})).pipe(explain, Effect.flip)
+    const absent = yield* Effect.fail(Membership.PersonNotFound.make({})).pipe(explain, Effect.flip)
+    expect(sayError(last, { fields: {} }).sentence).toBe(
+      "Dana Whitfield is the only admin of Prairie Tools. Make someone else an admin first."
+    )
+    expect(sayError(absent, { fields: {} }).sentence).toBe("That person is not a member of your organization.")
   })
 )
 

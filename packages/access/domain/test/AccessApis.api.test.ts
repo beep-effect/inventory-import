@@ -9,11 +9,15 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 
-import { Access } from "@inventory/access-domain/Access.model"
+import * as Domain from "@alchemy.run/domain"
+
+import { Access, AccessHandlers } from "@inventory/access-domain/Access.model"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { OrganizationRecord } from "@inventory/access-domain/Organization/OrganizationRecord.view"
 
@@ -67,3 +71,7 @@ it("together the three Apis serve every command of the model, each once", () => 
     tagsOf(Access.commands)
   )
 })
+
+it.effect("builds every Access handler from the projection and query stores in memory", () =>
+  Access.layer(AccessHandlers).pipe(Layer.provide(AccessModelStoresMemory), Layer.provide(Domain.InMemory), Layer.build)
+)

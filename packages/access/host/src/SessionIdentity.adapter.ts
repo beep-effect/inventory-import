@@ -26,9 +26,9 @@ import type { SessionState } from "@inventory/access-contract/Session/SessionSta
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import * as SessionHandlers from "@inventory/access-domain/Session/Session.handler"
 import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActingOperator, CurrentActor } from "@inventory/kernel/Actor"
@@ -178,13 +178,11 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             signUp: signUpOfferOf(settings.signUp)
           })
           const user = yield* signedIn(session)
-          return yield* accessHandlers
-            .sessionState({
-              user,
-              features,
-              impersonatorName: O.flatMap(session, (current) => current.impersonatorName)
-            })
-            .pipe(Effect.provideService(MemberDirectory, directory))
+          return yield* SessionHandlers.sessionState({
+            user,
+            features,
+            impersonatorName: O.flatMap(session, (current) => current.impersonatorName)
+          }).pipe(Effect.provideService(MemberDirectory, directory))
         })
         return Sessions.of({ state })
       })

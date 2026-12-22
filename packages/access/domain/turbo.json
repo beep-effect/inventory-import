@@ -49,8 +49,7 @@
     // the relation's, then every sequence of up to three commands through the three Apis, held against the lock file
     // that keeps the rules as written. It reads what the proofs read, and the model, its rules, its Apis and the lock,
     // and `MemberRows` with its port and the memory twin each sequence's story writes through, the queries `People`
-    // and `AuditTrail` with the ports and twins they read, the view `OrganizationRecord`, with the ports the memory host
-    // builds on (`Access.ports.ts`).
+    // and `AuditTrail` with the ports and twins they read, and the view `OrganizationRecord`.
     // `bun run beep laws model-inputs` walks the relative imports of the model and its Apis, and of every code file of
     // the package these inputs read (its own test), and fails on a file no input here reads, so this list cannot fall
     // behind the model.
