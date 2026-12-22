@@ -50,17 +50,18 @@ export declare namespace OperatorBannerCopy {
 export const operatorBannerBook = {
   cases: OperatorBannerCopy,
   en: {
-    ActingAs: "You’re acting on behalf of this account.",
+    ActingAs:
+      "You’re acting on behalf of this account. You can’t change how this person signs in. They can do that in their own session.",
     Stop: "Stop",
     Stopping: "Stopping…",
     Failed: "We couldn’t confirm the switch back to your account. Reload to check who’s signed in."
   },
   es: {
     ActingAs: modelEntry({
-      text: "Está actuando en nombre de esta cuenta.",
-      sourceHash: "282084264ec4c8e9ef44cbf202d78661ea58d3d53c5af346eb41901434a99acf",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
+      text: "Está actuando en nombre de esta cuenta. No puede cambiar la forma en que esta persona inicia sesión. La persona puede hacerlo en su propia sesión.",
+      sourceHash: "a47e15f3b03be73df78a9be6b171ab504b98fea9e84a5b53f7af4a9b8af30f52",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-22",
       reviewed: false
     }),
     Stop: modelEntry({

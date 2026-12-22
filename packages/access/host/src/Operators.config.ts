@@ -18,7 +18,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { InternalAdapter } from "@better-auth/core"
+import type { HookEndpointContext, InternalAdapter } from "@better-auth/core"
 import type { BetterAuthPlugin, DBAdapter, Session, User } from "better-auth"
 import {
   APIError,
@@ -36,6 +36,7 @@ import { hook } from "@beep/better-auth/Hooks"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { VerifiedFlag } from "./internal/authRead.ts"
+import { changesSignIn } from "./internal/changesSignIn.ts"
 import { $I } from "./internal/identity.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
 
@@ -82,14 +83,17 @@ const refused: {
   (code: string, message: string): APIError
 } = dual(2, (code: string, message: string): APIError => APIError.from("FORBIDDEN", { code, message }))
 
-const guardImpersonation = Effect.fnUntraced(function* (path: string): Effect.fn.Return<void, APIError> {
-  if (A.contains(grantPaths, path))
+const guardImpersonation = Effect.fnUntraced(function* (ctx: HookEndpointContext): Effect.fn.Return<void, APIError> {
+  if (A.contains(grantPaths, ctx.path))
     return yield* Effect.fail(
       refused("OPERATOR_CANNOT_AUTHORIZE", "An operator cannot authorize a client while signed in as a person.")
     )
-  if (path === "/change-password")
+  if (changesSignIn(ctx))
     return yield* Effect.fail(
-      refused("OPERATOR_CANNOT_SET_PASSWORD", "An operator cannot set a password while signed in as a person.")
+      refused(
+        ctx.path === "/change-password" ? "OPERATOR_CANNOT_SET_PASSWORD" : "OPERATOR_CANNOT_CHANGE_SIGN_IN",
+        "You cannot change how this person signs in during support. They can make changes in their own session."
+      )
     )
 })
 
@@ -402,11 +406,9 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       before: [
         {
           matcher: (context) =>
-            A.contains(membershipPaths, context.path) ||
-            A.contains(grantPaths, context.path) ||
-            context.path === "/change-password",
+            A.contains(membershipPaths, context.path) || A.contains(grantPaths, context.path) || changesSignIn(context),
           handler: createAuthMiddleware(
-            Effect.fn("Operators.guardMembership")(function* (ctx): Effect.fn.Return<void, APIError> {
+            Effect.fn("Operators.guardSupportSession")(function* (ctx): Effect.fn.Return<void, APIError> {
               const found = yield* Effect.tryPromise({
                 try: () => getAuthoritativeSessionFromCtx(ctx),
                 catch: kept
@@ -415,7 +417,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
               const session = found.value
               const impersonating = marked(session.session)
               const operator = namedOperator(operators, session.user)
-              if (impersonating) yield* guardImpersonation(ctx.path)
+              if (impersonating) yield* guardImpersonation(ctx)
               if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
                 return yield* Effect.fail(
                   refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership.")
