@@ -871,6 +871,7 @@ export declare namespace AccessEmails {
 /**
  * The two environment variables a production or preview site reads together for Discord sign-in.
  *
+ * @see {@link DiscordSource.Encoded} for the two variable names supplied by the stage
  * @category models
  */
 export class DiscordSource extends S.Opaque<DiscordSource, { readonly brand: unique symbol }>()(
@@ -880,13 +881,18 @@ export class DiscordSource extends S.Opaque<DiscordSource, { readonly brand: uni
     id: S.tag("DISCORD_CLIENT_ID").pipe(S.annotateKey({ description: "The Discord application id variable" })),
     // literal-case: the secret variable read at deploy
     secret: S.tag("DISCORD_CLIENT_SECRET").pipe(S.annotateKey({ description: "The Discord client secret variable" }))
-  }).pipe($I.annotate("DiscordSource", { description: "The Discord application settings the site reads at deploy" }))
+  }).pipe(
+    $I.annotate("DiscordSource", {
+      description: "The two environment variables a production or preview site reads together for Discord sign-in."
+    })
+  )
 ) {}
 
 export declare namespace DiscordSource {
   /**
    * The deployment variable names for this stage's Discord application.
    *
+   * @see {@link DiscordSource} for the schema that checks both variable names before deployment
    * @category models
    */
   export interface Encoded {
