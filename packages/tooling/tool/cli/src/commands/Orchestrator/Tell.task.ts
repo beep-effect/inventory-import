@@ -86,7 +86,7 @@ const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
   const github = yield* MergeGitHub
   return yield* Effect.forEach(
     reached,
-    Effect.fnUntraced(function* (threadId: string) {
+    Effect.fnUntraced(function* (threadId: string): Effect.fn.Return<TellDelivery, never, never> {
       const fields = { pull: ask.pull.number, threadId, jobs: ids }
       const target = yield* Effect.result(github.target(fields.pull))
       if (Result.isFailure(target)) {

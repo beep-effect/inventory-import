@@ -529,8 +529,11 @@ describe("orchestrator tell", () => {
         expect(calls).toStrictEqual(failLookup ? ["target"] : ["target", "steer"])
         expect(posts).toStrictEqual([])
         expect(written).toStrictEqual([])
-        expect(OrchestratorTell.guards.Ran(pass) && pass.deliveries).toMatchObject([
-          { _tag: "SendFailed", said: expect.stringContaining(failLookup ? "GitHub unavailable" : "T3 unavailable") }
+        const deliveries = OrchestratorTell.guards.Ran(pass) ? pass.deliveries : []
+        expect(deliveries).toHaveLength(1)
+        const failures = A.filter(deliveries, TellDelivery.guards.SendFailed)
+        expect(A.map(failures, (failure) => failure.said)).toStrictEqual([
+          expect.stringContaining(failLookup ? "GitHub unavailable" : "T3 unavailable")
         ])
       }
     }, Effect.scoped)
@@ -575,11 +578,12 @@ esac
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.run("chmod", ["+x", "t3"])
+        const built = yield* Layer.build(ThreadSend.layer)
         const steer = Effect.gen(function* () {
           const service = yield* ThreadSend
           yield* service.steer(ThreadPost.make({ threadId: "owner", message: "red job" }))
         }).pipe(
-          Effect.provide(ThreadSend.layer),
+          Effect.provideContext(built),
           Effect.provideService(
             ConfigProvider.ConfigProvider,
             ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
@@ -588,16 +592,26 @@ esac
         const state = repo.join(repo.root, "state")
         const sent = repo.join(repo.root, "sent")
         yield* repo.write(state, '{"thread":{"pendingRequestCount":1}}')
-        expect((yield* Effect.flip(steer)).said).toContain("waiting for the operator")
-        expect(yield* repo.exists(sent)).toBe(false)
-        for (const response of ['{"thread":{}}', "invalid"]) {
+        const pending = yield* Effect.flip(steer)
+        expect(pending.said).toContain("waiting for the operator")
+        const answered = yield* repo.exists(sent)
+        expect(answered).toBe(false)
+        for (const response of [
+          '{"thread":{}}',
+          '{"thread":{"pendingRequestCount":-1}}',
+          '{"thread":{"pendingRequestCount":0.5}}',
+          "invalid"
+        ]) {
           yield* repo.write(state, response)
-          expect((yield* Effect.flip(steer)).said).toContain("no valid pending request count")
-          expect(yield* repo.exists(sent)).toBe(false)
+          const invalid = yield* Effect.flip(steer)
+          expect(invalid.said).toContain("no valid pending request count")
+          const delivered = yield* repo.exists(sent)
+          expect(delivered).toBe(false)
         }
         yield* repo.write(state, '{"thread":{"pendingRequestCount":0}}')
         yield* steer
-        expect(yield* repo.text(sent)).toBe("red job")
+        const message = yield* repo.text(sent)
+        expect(message).toBe("red job")
       })
     )
   )

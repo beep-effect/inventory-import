@@ -17,9 +17,6 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as S from "effect/Schema"
-
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -27,19 +24,7 @@ import { sendSteers } from "./T3Cli.rules.ts"
 import { runT3 } from "./T3Cli.task.ts"
 import { ThreadSendFailed } from "./Wake.errors.ts"
 import type { ThreadPost } from "./Wake.schema.ts"
-
-/** A pending request can turn a tell into the operator's answer. Read no messages. */
-const ThreadShowFromJson = S.Struct({
-  thread: S.Struct({
-    pendingRequestCount: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-      S.annotateKey({ description: "Requests waiting for the operator" })
-    )
-  }).pipe(S.annotateKey({ description: "The owner thread" }))
-}).pipe(
-  S.fromJsonString,
-  $I.annotate("ThreadShowFromJson", { description: "The request count from t3 thread show --json" }),
-  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
-)
+import { ThreadShow } from "./Wake.schema.ts"
 
 /**
  * The send's contract.
@@ -82,18 +67,20 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       Effect.orElseSucceed(() => false),
       Effect.provideService(Repo, repo)
     )
-    const steer: ThreadSendShape["steer"] = Effect.fn("ThreadSend.steer")(function* (post: ThreadPost) {
+    const steer: ThreadSendShape["steer"] = Effect.fn("ThreadSend.steer")(function* (
+      post: ThreadPost
+    ): Effect.fn.Return<void, ThreadSendFailed, never> {
       const steers = yield* canSteer
       const answer = yield* runT3({
         args: ["thread", "show", post.threadId, "--messages", "0", "--json"],
         stdin: "",
         failed: (said) => ThreadSendFailed.make({ said })
       }).pipe(Effect.provideService(Repo, repo))
-      const { thread } = yield* ThreadShowFromJson.decodeEffect(answer).pipe(
+      const { thread } = yield* ThreadShow.FromJson.decodeEffect(answer).pipe(
         Effect.mapError(() => ThreadSendFailed.make({ said: "t3 thread show returned no valid pending request count" }))
       )
       if (thread.pendingRequestCount > 0) {
-        return yield* Effect.fail(ThreadSendFailed.make({ said: "the thread is waiting for the operator" }))
+        return yield* ThreadSendFailed.make({ said: "the thread is waiting for the operator" })
       }
       return yield* sendWith({ post, flags: steers ? ["--steer"] : [] })
     })
