@@ -518,6 +518,7 @@ export declare namespace SecurityFinding {
  * `.security_findings // []` read it.
  *
  * @see {@link SecurityReport.Encoded} for the `security_findings` field
+ * @see {@link SecurityFinding} for the contents of each entry
  * @category models
  */
 export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: unique symbol }>()(

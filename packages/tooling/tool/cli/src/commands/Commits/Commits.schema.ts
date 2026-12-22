@@ -29,6 +29,7 @@ import { $I } from "../../internal/identity.ts"
  * one an author adds, since a path cannot show it.
  *
  * @see {@link ChangeClass.Encoded} for the input alternatives including `"decision"` and `"packet"`
+ * @see {@link PathClass} for the classes assigned to individual paths
  * @category models
  */
 // literal-case: the values of the Change-Class commit trailer, written in lowercase in commit messages as git trailers are
@@ -203,6 +204,7 @@ export declare namespace PathClass {
  * `YYYY-MM-DD`, its subject, and each path it changed, none for a commit that changed no file.
  *
  * @see {@link LoggedCommit.Encoded} for fields such as `commit` and `day`
+ * @see {@link LoggedCommits} for how to decode a sequence of log entries
  * @category models
  */
 export class LoggedCommit extends S.Class<LoggedCommit, { readonly brand: unique symbol }>($I.id("LoggedCommit"))(
@@ -253,6 +255,7 @@ const commitOf = (record: string): O.Option<LoggedCommit.Encoded> => {
  * each as its record.
  *
  * @see {@link LoggedCommits.Encoded} for the logged commits supplied as a string
+ * @see {@link LoggedCommit} for the record decoded from each entry
  * @category models
  */
 export const LoggedCommits = S.String.pipe(
@@ -313,6 +316,7 @@ export const readLoggedCommits = readerOf({ codec: LoggedCommits, name: "LoggedC
  * ```
  *
  * @see {@link ChangeClasses.Encoded} for the change classes supplied as a string
+ * @see {@link ChangeClass} for the accepted class names
  * @category models
  */
 export const ChangeClasses = S.String.pipe(
@@ -397,6 +401,7 @@ const goalStepOf = (text: string): GoalStep.Encoded =>
  * ```
  *
  * @see {@link Advances.Encoded} for the advances supplied as a string
+ * @see {@link GoalStep} for the goal and step named by each entry
  * @category models
  */
 export const Advances = S.String.pipe(
@@ -604,6 +609,7 @@ const zLogTransforms = <E>(input: {
  * Read from a log written with `-z` in `messagedFormat`, cut at the record separator; encoded, each as its record.
  *
  * @see {@link MessagedCommits.Encoded} for the messaged commits supplied as a string
+ * @see {@link MessagedCommit} for the record decoded for each commit
  * @category models
  */
 export const MessagedCommits = S.String.pipe(
@@ -677,6 +683,7 @@ export declare namespace GoalPlan {
  * the steps its plan numbers.
  *
  * @see {@link CheckPlaces.Encoded} for fields such as `places` and `explorations`
+ * @see {@link GoalPlan} for the plan associated with a goal
  * @category models
  */
 export class CheckPlaces extends S.Class<CheckPlaces, { readonly brand: unique symbol }>($I.id("CheckPlaces"))(
@@ -771,6 +778,7 @@ export const recordedFormat =
  * The commits of a log read for querying, each with its day, subject, trailers and changed paths
  *
  * @see {@link RecordedCommits.Encoded} for the recorded commits supplied as a string
+ * @see {@link RecordedCommit} for the record decoded for each commit
  * @category models
  */
 export const RecordedCommits = S.String.pipe(

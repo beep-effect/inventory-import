@@ -62,6 +62,7 @@ export declare namespace Step {
  * The fixture generates between one and five steps.
  *
  * @see {@link PipelineDescriptor.Encoded} for the `steps` and `inputs` fields
+ * @see {@link Step} for the operations in the pipeline
  * @category models
  */
 export class PipelineDescriptor extends S.Opaque<PipelineDescriptor, { readonly brand: unique symbol }>()(
@@ -114,6 +115,7 @@ export declare namespace ClockScript {
  * The typed failure of a failing step: its index in the pipeline
  *
  * @see {@link StepFailure.Encoded} for the `_tag` and `step` fields
+ * @see {@link PipelineDescriptor} for how the pipeline orders its steps
  * @category models
  */
 export class StepFailure extends S.Opaque<StepFailure, { readonly brand: unique symbol }>()(

@@ -146,7 +146,7 @@ export declare namespace KeepaliveStep {
   /**
    * `KeepaliveStep` as it is written: one of its three cases.
    *
-   * @see {@link KeepaliveStep} for the schema that distinguishes the cases including `Write.Encoded` and `AlreadySet.Encoded`
+   * @see {@link KeepaliveStep} for how the schema distinguishes Write, AlreadySet and LeaveOther
    * @category models
    */
   export type Encoded = Write.Encoded | AlreadySet.Encoded | LeaveOther.Encoded

@@ -201,6 +201,7 @@ export declare namespace NewIssue {
  * The completed runs of ci.yml made in a window
  *
  * @see {@link RunsQuery.Encoded} for the `repository` and `span` fields
+ * @see {@link CensusSpan} for the time range covered by the query
  * @category models
  */
 export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(

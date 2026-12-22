@@ -340,6 +340,9 @@ export declare namespace BackendOperationError {
  * ```
  *
  * @see {@link NLPBackendError.Encoded} for the input alternatives including `BackendNotSupported.Encoded` and `BackendInitError.Encoded`
+ * @see {@link BackendOperationError} for failures during an operation
+ * @see {@link BackendInitError} for failures during initialization
+ * @see {@link BackendNotSupported} for the error for an unsupported backend
  * @category models
  */
 export const NLPBackendError = S.Union([BackendNotSupported, BackendInitError, BackendOperationError]).pipe(

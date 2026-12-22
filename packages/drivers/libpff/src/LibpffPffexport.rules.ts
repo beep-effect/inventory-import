@@ -294,6 +294,7 @@ export declare namespace PffexportExistingExportPolicy {
  * ```
  *
  * @see {@link PffexportEngineConfig.Encoded} for fields such as `bwrapPath` and `existingExportPolicy`
+ * @see {@link PffexportMode} for which items the engine exports
  * @category models
  */
 export class PffexportEngineConfig extends S.Opaque<PffexportEngineConfig, { readonly brand: unique symbol }>()(

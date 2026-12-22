@@ -406,6 +406,7 @@ const weeklySample = LiteralKit([
  * availability separately. A measured week still needs its coverage, percentiles and cost reviewed.
  *
  * @see {@link PressureTake.Encoded} for fields such as `repository` and `span`
+ * @see {@link PressureReport} for the report produced from the sample
  * @category models
  */
 export class PressureTake extends S.Opaque<PressureTake, { readonly brand: unique symbol }>()(

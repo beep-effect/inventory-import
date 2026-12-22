@@ -586,6 +586,7 @@ export declare namespace PullsCensus {
  * whole, and the pull requests are not read until every run is.
  *
  * @see {@link PullsCensusTake.Encoded} for the `census` and `read` fields
+ * @see {@link RunsWithJobs} for the runs left for the next census
  * @category models
  */
 export class PullsCensusTake extends S.Opaque<PullsCensusTake, { readonly brand: unique symbol }>()(

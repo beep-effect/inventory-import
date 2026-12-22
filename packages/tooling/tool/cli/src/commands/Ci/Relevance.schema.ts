@@ -456,6 +456,7 @@ export declare namespace TaskCause {
  * it, which is the cache doing its work. `Irrelevant`: not reached, and run all the same, with the cause.
  *
  * @see {@link TaskVerdict.Encoded} for the cases tagged `Reached` and `WholeTree` among others
+ * @see {@link TaskCause} for the reasons a task can run
  * @category models
  */
 export const TaskVerdict = S.TaggedUnion({
@@ -489,6 +490,8 @@ export declare namespace TaskVerdict {
  * `jobNotReached` is whole jobs the plan leaves out for the change; the other three are tasks inside a reached job.
  *
  * @see {@link Causes.Encoded} for fields such as `jobNotReached` and `forcedRun`
+ * @see {@link JobVerdict} for how the reader classifies a job
+ * @see {@link TaskCause} for the reasons counted per task
  * @category models
  */
 export class Causes extends S.Opaque<Causes, { readonly brand: unique symbol }>()(
@@ -766,6 +769,7 @@ export declare namespace KeptSummary {
  * turbo runs the run was stopped in; their time is counted from a summary where one was kept.
  *
  * @see {@link LocalRunRelevance.Encoded} for fields such as `id` and `kind`
+ * @see {@link LocalPaths} for how much of the changed path list was retained
  * @category models
  */
 export class LocalRunRelevance extends S.Opaque<LocalRunRelevance, { readonly brand: unique symbol }>()(

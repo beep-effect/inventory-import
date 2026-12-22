@@ -471,6 +471,7 @@ export declare namespace JournalNotFound {
  * ```
  *
  * @see {@link UnserializableData.Encoded} for fields such as `_tag` and `event`
+ * @see {@link InvalidData} for the separate error for data that fails validation
  * @category errors
  */
 export class UnserializableData extends S.TaggedError<UnserializableData, { readonly brand: unique symbol }>(
@@ -664,6 +665,7 @@ export declare namespace JournalResyncReason {
  * ```
  *
  * @see {@link JournalResync.Encoded} for fields such as `_tag` and `path`
+ * @see {@link JournalResyncReason} for why the journal reader must resynchronize
  * @category errors
  */
 export class JournalResync extends S.TaggedError<JournalResync, { readonly brand: unique symbol }>(

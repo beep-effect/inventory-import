@@ -63,6 +63,7 @@ export declare namespace OperationDescriptor {
  * Two law operations that trace different events.
  *
  * @see {@link DistinctPair.Encoded} for the two operation descriptors
+ * @see {@link OperationDescriptor} for the operation at each position
  * @category models
  */
 export const DistinctPair = S.Tuple([OperationDescriptor, OperationDescriptor]).check(

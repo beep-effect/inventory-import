@@ -271,7 +271,7 @@ export declare namespace EntityPatternOption {
  * S.is(LiteralPatternOption)(["DATE"]) // => false
  * ```
  *
- * @see {@link LiteralPatternOption.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for LiteralPatternOption
+ * @see {@link LiteralPatternOption.Encoded} for the nonempty list of literal strings
  * @category models
  */
 export const LiteralPatternOption = S.NonEmptyArray(S.Union([S.NonEmptyString, EmptyPatternChoice]))
@@ -289,7 +289,7 @@ export declare namespace LiteralPatternOption {
   /**
    * Encoded representation of {@link LiteralPatternOption}.
    *
-   * @see {@link LiteralPatternOption} for the schema that checks the `readonly [string, ...ReadonlyArray<string>]` input for LiteralPatternOption
+   * @see {@link LiteralPatternOption} for how the schema checks a list of one or more strings
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
@@ -528,6 +528,9 @@ export declare namespace MarkRange {
  * ```
  *
  * @see {@link Pattern.Encoded} for fields such as `_tag` and `elements`
+ * @see {@link LiteralPatternElement} for matching literal text
+ * @see {@link EntityPatternElement} for matching by entity type
+ * @see {@link POSPatternElement} for matching by part of speech
  * @category models
  */
 export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }>()(

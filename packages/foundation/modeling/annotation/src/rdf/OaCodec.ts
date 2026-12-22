@@ -685,6 +685,7 @@ export declare namespace OaEncodeRefused {
  * ```
  *
  * @see {@link OaImport.Encoded} for fields such as `document` and `importedActivities`
+ * @see {@link OaDocument} for the document containing the accepted annotations
  * @category models
  */
 export class OaImport extends S.Opaque<OaImport, { readonly brand: unique symbol }>()(

@@ -52,6 +52,7 @@ export declare namespace CacheFolder {
  * environment names no absolute `TURBO_CACHE_DIR`.
  *
  * @see {@link PushCache.Encoded} for the input alternatives `Shared.Encoded` and `Own.Encoded`
+ * @see {@link CacheFolder} for the absolute path required for a shared cache
  * @category models
  */
 export const PushCache = S.TaggedUnion({

@@ -105,6 +105,7 @@ export declare namespace CallCount {
  * and `left` how many it leaves for the next census. A refused census reads none.
  *
  * @see {@link CallPlan.Encoded} for fields such as `need` and `allowed`
+ * @see {@link CallCount} for the units used to budget requests
  * @category models
  */
 export class CallPlan extends S.Opaque<CallPlan, { readonly brand: unique symbol }>()(
@@ -143,6 +144,7 @@ export declare namespace CallPlan {
  * plan leaves runs for the next census, `reads` holds only part of the runs chosen.
  *
  * @see {@link RunsWithJobs.Encoded} for fields such as `listed` and `reads`
+ * @see {@link CallPlan} for how the budget limits the runs read
  * @category models
  */
 export class RunsWithJobs extends S.Opaque<RunsWithJobs, { readonly brand: unique symbol }>()(
@@ -182,6 +184,7 @@ export declare namespace RunsWithJobs {
  * whole.
  *
  * @see {@link CensusTake.Encoded} for the `census` and `read` fields
+ * @see {@link RunsWithJobs} for the read that may leave runs for the next census
  * @category models
  */
 export class CensusTake extends S.Opaque<CensusTake, { readonly brand: unique symbol }>()(

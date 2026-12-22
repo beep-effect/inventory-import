@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link ParsedLine.Encoded} for the `line` and `value` fields
+ * @see {@link LineSlice} for the source line before JSON parsing
  * @category models
  */
 export class ParsedLine extends S.Opaque<ParsedLine, { readonly brand: unique symbol }>()(

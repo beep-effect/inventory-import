@@ -30,6 +30,7 @@ import { DocumentId } from "./Document.schema.ts"
  * ```
  *
  * @see {@link PositiveNumber.Encoded} for the positive number supplied as a number
+ * @see {@link BM25Config} for how the ranking parameters use this constraint
  * @category models
  */
 export const PositiveNumber = S.Finite.check(

@@ -251,6 +251,7 @@ export declare namespace ExecutionMetrics {
  * ```
  *
  * @see {@link Complexity.Encoded} for the four growth rates from constant through quadratic
+ * @see {@link OperationCost} for the cost estimate that records this growth rate
  * @category models
  */
 // literal-case: big-O notation is the standard spelling of a complexity class
@@ -696,6 +697,7 @@ export declare namespace OperationCategory {
  * ```
  *
  * @see {@link ExecutionOptions.Encoded} for fields such as `cache` and `strategy`
+ * @see {@link ExecutionStrategy} for the available ways to run an operation
  * @category models
  */
 export class ExecutionOptions extends S.Opaque<ExecutionOptions, { readonly brand: unique symbol }>()(

@@ -378,6 +378,7 @@ const lawNames = S.Array(S.NonEmptyString).pipe(
  * table names, so a law added to the repository lands in it. A runner runs them with `check laws --part <id>`.
  *
  * @see {@link LawSelection.Encoded} for the input alternatives `Named.Encoded` and `Rest.Encoded`
+ * @see {@link LawsShard} for the half of the laws that the selection covers
  * @category models
  */
 export const LawSelection = S.TaggedUnion({
@@ -891,6 +892,7 @@ export declare namespace PartitionReach {
  * recorded reason it keeps a runner to itself, none where it may share one.
  *
  * @see {@link Partition.Encoded} for fields such as `id` and `name`
+ * @see {@link PartitionBin} for how the planner groups weighted partitions
  * @category models
  */
 export class Partition extends S.Opaque<Partition, { readonly brand: unique symbol }>()(
@@ -1188,6 +1190,7 @@ export declare namespace CiPlan {
  * the partition with fewer tasks than the derived plan gives it.
  *
  * @see {@link PlanGap.Encoded} for the input alternatives including `NotHeld.Encoded` and `LeftOutWithWork.Encoded`
+ * @see {@link CiPlan} for the plan being checked for gaps
  * @category models
  */
 export const PlanGap = S.TaggedUnion({

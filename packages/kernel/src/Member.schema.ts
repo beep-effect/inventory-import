@@ -27,6 +27,8 @@ import { $I } from "./internal/identity.ts"
  * Each component is an id of 1 to 64 letters, digits, underscores or hyphens. Use `Member.key` to make the key from a member and `sameMemberKey` to compare optional keys.
  *
  * @see {@link MemberKey.Encoded} for the member key supplied as a string
+ * @see {@link sameMemberKey} for how to compare two keys
+ * @see {@link Member} for the record identified by this key
  * @category models
  */
 export const MemberKey = S.String.check(
@@ -61,6 +63,7 @@ export declare namespace MemberKey {
  * Use this shape in storage that represents absence with empty text. The decoder reads an `Option` so callers can handle absence with `O.match`.
  *
  * @see {@link MemberKeyOrEmpty.Encoded} for the member key or empty supplied as a string
+ * @see {@link MemberKey} for the rules for a nonempty key
  * @category models
  */
 export const MemberKeyOrEmpty = MemberKey.pipe(

@@ -101,7 +101,8 @@ const decodePatternElement = (input: string): Effect.Effect<PatternElement, Sche
  * S.decodeEffect(BracketStringToPOSPatternElement)("[ADJ|NOUN]").pipe(Effect.runSync).value // => ["ADJ", "NOUN"]
  * ```
  *
- * @see {@link BracketStringToPOSPatternElement.Encoded} for the bracket string to pospattern element supplied as a string
+ * @see {@link BracketStringToPOSPatternElement.Encoded} for the bracketed text before parsing
+ * @see {@link POSPatternElement} for the decoded part of speech
  * @category models
  */
 export const BracketStringToPOSPatternElement = S.String.pipe(
@@ -125,7 +126,7 @@ export declare namespace BracketStringToPOSPatternElement {
   /**
    * Encoded representation of {@link BracketStringToPOSPatternElement}.
    *
-   * @see {@link BracketStringToPOSPatternElement} for the schema that checks the bracket string to pospattern element supplied as a string
+   * @see {@link BracketStringToPOSPatternElement} for how the parser reads a bracketed part of speech
    * @category models
    */
   export type Encoded = string
@@ -144,7 +145,8 @@ export declare namespace BracketStringToPOSPatternElement {
  * S.decodeEffect(BracketStringToEntityPatternElement)("[DATE|TIME]").pipe(Effect.runSync).value // => ["DATE", "TIME"]
  * ```
  *
- * @see {@link BracketStringToEntityPatternElement.Encoded} for the bracket string to entity pattern element supplied as a string
+ * @see {@link BracketStringToEntityPatternElement.Encoded} for the bracketed text before parsing
+ * @see {@link EntityPatternElement} for the decoded entity pattern
  * @category models
  */
 export const BracketStringToEntityPatternElement = S.String.pipe(
@@ -172,7 +174,7 @@ export declare namespace BracketStringToEntityPatternElement {
   /**
    * Encoded representation of {@link BracketStringToEntityPatternElement}.
    *
-   * @see {@link BracketStringToEntityPatternElement} for the schema that checks the bracket string to entity pattern element supplied as a string
+   * @see {@link BracketStringToEntityPatternElement} for how the parser reads a bracketed entity type
    * @category models
    */
   export type Encoded = string
@@ -277,6 +279,7 @@ export declare namespace BracketStringToPatternElement {
  * ```
  *
  * @see {@link PatternElementsFromString.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for PatternElementsFromString
+ * @see {@link BracketStringToPatternElement} for how the parser reads each element
  * @category models
  */
 export const PatternElementsFromString = S.NonEmptyArray(BracketStringToPatternElement).pipe(

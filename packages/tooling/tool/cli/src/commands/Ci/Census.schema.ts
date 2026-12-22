@@ -429,6 +429,7 @@ export declare namespace EventTally {
  * have both times; the others are counted in `leftOut`.
  *
  * @see {@link JobTally.Encoded} for fields such as `event` and `name`
+ * @see {@link WorkflowJob} for the job counted in this tally
  * @category models
  */
 export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol }>()(
@@ -468,6 +469,8 @@ export declare namespace JobTally {
  * failure; a run in which it did not (cancelled, skipped, absent) is counted in `unanswered`.
  *
  * @see {@link AnswerTally.Encoded} for fields such as `event` and `name`
+ * @see {@link WorkflowJob} for the individual jobs in a run
+ * @see {@link WorkflowRun} for the run behind an answer
  * @category models
  */
 export class AnswerTally extends S.Opaque<AnswerTally, { readonly brand: unique symbol }>()(

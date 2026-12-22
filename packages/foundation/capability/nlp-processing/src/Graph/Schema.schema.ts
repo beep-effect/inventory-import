@@ -129,6 +129,7 @@ const textNodeFields = {
  * ```
  *
  * @see {@link TextNode.Encoded} for the input alternatives including `Sentence.Encoded` and `Token.Encoded`
+ * @see {@link TextNodeType} for the kinds of node in a text graph
  * @category models
  */
 export const TextNode = TextNodeType.toTaggedUnion("type")({
@@ -275,6 +276,7 @@ const textEdgeFields = {
  * ```
  *
  * @see {@link TextEdge.Encoded} for the input alternatives including `Contains.Encoded` and `Follows.Encoded`
+ * @see {@link TextEdgeRelation} for the relations that can connect two nodes
  * @category models
  */
 export const TextEdge = TextEdgeRelation.toTaggedUnion("relation")({
@@ -769,6 +771,7 @@ export declare namespace LemmaNode {
  * ```
  *
  * @see {@link DependencyToken.Encoded} for the `text` and `position` fields
+ * @see {@link DependencyNode} for how a dependency refers to this token
  * @category models
  */
 export class DependencyToken extends S.Opaque<DependencyToken, { readonly brand: unique symbol }>()(
@@ -815,6 +818,7 @@ export declare namespace DependencyToken {
  * ```
  *
  * @see {@link DependencyNode.Encoded} for fields such as `relation` and `head`
+ * @see {@link DependencyToken} for the text and position of a token
  * @category models
  */
 export class DependencyNode extends S.Opaque<DependencyNode, { readonly brand: unique symbol }>()(
@@ -867,6 +871,7 @@ export declare namespace DependencyNode {
  * ```
  *
  * @see {@link RelationParticipant.Encoded} for fields such as `text` and `entityType`
+ * @see {@link RelationNode} for how a participant fits into a relation
  * @category models
  */
 export class RelationParticipant extends S.Opaque<RelationParticipant, { readonly brand: unique symbol }>()(
@@ -918,6 +923,7 @@ export declare namespace RelationParticipant {
  * ```
  *
  * @see {@link RelationNode.Encoded} for fields such as `relationType` and `subject`
+ * @see {@link RelationParticipant} for the subject and object of the relation
  * @category models
  */
 export class RelationNode extends S.Opaque<RelationNode, { readonly brand: unique symbol }>()(

@@ -51,6 +51,7 @@ export declare namespace PageRow {
  * One section of the page: its heading, the words before its table, and the table, which may have no rows.
  *
  * @see {@link PageSection.Encoded} for fields such as `heading` and `before`
+ * @see {@link PageRow} for the contents of one row in a section
  * @category models
  */
 export class PageSection extends S.Opaque<PageSection, { readonly brand: unique symbol }>()(

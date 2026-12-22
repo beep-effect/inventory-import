@@ -23,6 +23,7 @@ import { $I } from "../../internal/identity.ts"
  * One task's execution as turbo records it. Turbo may omit a cancelled or never-started task entirely. A row without execution is tolerated as unattempted.
  *
  * @see {@link TurboExecution.Encoded} for the `exitCode` and `error` fields
+ * @see {@link TurboTask} for the task that may lack an execution record
  * @category models
  */
 export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I.id("TurboExecution"))(
@@ -220,6 +221,7 @@ export declare namespace FixLine {
  * - `Counted`: how many tasks ran and how many failed: the summary's last line.
  *
  * @see {@link CheckFinding.Encoded} for the input alternatives including `NoRun.Encoded` and `TaskFailed.Encoded`
+ * @see {@link FixLine} for the log lines that explain what to fix
  * @category models
  */
 export const CheckFinding = S.TaggedUnion({
@@ -321,7 +323,7 @@ export declare namespace CheckFinding {
   /**
    * The encoded form accepted by the `CheckFinding` schema.
    *
-   * @see {@link CheckFinding} for the schema that distinguishes the cases including `NoRun.Encoded` and `TaskFailed.Encoded`
+   * @see {@link CheckFinding} for how the schema distinguishes NoRun, TaskFailed and Counted findings
    * @category models
    */
   export type Encoded = NoRun.Encoded | TaskFailed.Encoded | Counted.Encoded

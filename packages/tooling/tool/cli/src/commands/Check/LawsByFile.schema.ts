@@ -20,7 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * **Details**
  *
  * A ledger law whose shape can judge only the changed files against main's ledger: each is a listed law
- * (`listedLawOf`), which reads each file alone. Having the mode does not put a law on `ByFileLaw`; the comparison does.
+ * (`listedLawOf`), which reads each file alone. Having the mode does not put a law on {@link ByFileLaw}; the comparison does.
  * The other ledger laws read across files (a goal's name, a package's manifest, the words declared anywhere) or have
  * a shape of their own, and run whole.
  *
@@ -61,11 +61,12 @@ export declare namespace FileLaw {
  * **Details**
  *
  * A ledger law that `bun run beep check ledger-laws` runs by file on a change: the changed files against main's
- * ledger. Exactly the `FileLaw`s whose recorded comparison ran them by file at least once on a main that passed them,
+ * ledger. Exactly the {@link FileLaw}s whose recorded comparison ran them by file at least once on a main that passed them,
  * with no differing verdict there (`differed` empty); a difference where main already failed the law
  * (`differedOnRed`) is kept in the record and does not count. The CLI's test holds the list to the record.
  *
  * @see {@link ByFileLaw.Encoded} for the input alternatives including `"literal-aliases"` and `"option-identity"`
+ * @see {@link LawComparison} for the comparison that records differing results
  * @category models
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
@@ -101,8 +102,8 @@ export declare namespace ByFileLaw {
  *
  * **Details**
  *
- * `chosen` runs each law on `ByFileLaw` by file and the rest whole; `whole` runs every law whole, as the nightly run
- * and a check that trusts nothing should; `by-file` runs every `FileLaw` by file, listed or not, which is what the
+ * `chosen` runs each law on {@link ByFileLaw} by file and the rest whole; `whole` runs every law whole, as the nightly run
+ * and a check that trusts nothing should; `by-file` runs every {@link FileLaw} by file, listed or not, which is what the
  * both-ways comparison sets beside the whole run.
  *
  * @see {@link LedgerLawsMode.Encoded} for the input alternatives including `"chosen"` and `"whole"`

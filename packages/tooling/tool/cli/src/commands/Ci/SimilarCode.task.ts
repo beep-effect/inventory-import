@@ -108,6 +108,7 @@ const decided = S.NullOr(S.Boolean).pipe(S.optionalKey)
  * candidate's two ids, fallow's outcome and the reason for it.
  *
  * @see {@link SimilarCodeVerdict.Encoded} for fields such as `candidate_id` and `review_key`
+ * @see {@link SimilarCodeVerdicts} for the file format for a collection of decisions
  * @category models
  */
 export class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly brand: unique symbol }>()(
@@ -131,6 +132,7 @@ export class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly 
  * The gate builds it from the verdicts folder.
  *
  * @see {@link SimilarCodeVerdicts.Encoded} for the `schema_version` and `verdicts` fields
+ * @see {@link SimilarCodeVerdict} for the decision recorded for one candidate
  * @category models
  */
 export class SimilarCodeVerdicts extends S.Opaque<SimilarCodeVerdicts, { readonly brand: unique symbol }>()(
@@ -271,6 +273,8 @@ class ReviewedCandidate extends S.Opaque<ReviewedCandidate, { readonly brand: un
  * The part of `fallow similar-code review --format json` the gate reads: each candidate and how a verdict matched it.
  *
  * @see {@link SimilarCodeReview.Encoded} for the `candidates` field
+ * @see {@link SimilarCodeVerdicts} for the decisions for reviewed candidates
+ * @see {@link SimilarCodeDiscovery} for how the candidates are identified
  * @category models
  */
 export class SimilarCodeReview extends S.Opaque<SimilarCodeReview, { readonly brand: unique symbol }>()(

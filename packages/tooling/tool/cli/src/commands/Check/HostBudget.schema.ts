@@ -119,6 +119,7 @@ export declare namespace WorkerCountText {
  * `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING` are read as this: a count of at least one, which only lowers a width.
  *
  * @see {@link CeilingText.Encoded} for the ceiling text supplied as a string
+ * @see {@link Width} for how the ceiling limits parallelism
  * @category models
  */
 export const CeilingText = S.String.check(
@@ -145,6 +146,7 @@ export declare namespace CeilingText {
  * `0` turns the floor off. `24`, `12.5` and `0` are floors; `24G`, `-1` and `24 GiB` are not, and are said and passed over.
  *
  * @see {@link MemoryFloorText.Encoded} for the memory floor text supplied as a string
+ * @see {@link MemoryFloor} for how the environment setting affects the reserve
  * @category models
  */
 export const MemoryFloorText = S.String.check(
@@ -341,6 +343,7 @@ export const ciMemoryWaitLimit = Duration.minutes(10)
  * memory, which waiting could never meet.
  *
  * @see {@link MemoryFloor.Encoded} for the input alternatives including `Budget.Encoded` and `Environment.Encoded`
+ * @see {@link MemoryBudget} for the floor specified by the workstation
  * @category models
  */
 export const MemoryFloor = S.TaggedUnion({
@@ -457,6 +460,7 @@ export declare namespace MemoryFloor {
  * host; or a ceiling the caller named, when it is lower; or the tasks the memory above the floor carries, when that is lower.
  *
  * @see {@link Width.Encoded} for the input alternatives including `Caller.Encoded` and `Environment.Encoded`
+ * @see {@link HostBudgetFile} for the file that supplies the host limit
  * @category models
  */
 export const Width = S.TaggedUnion({

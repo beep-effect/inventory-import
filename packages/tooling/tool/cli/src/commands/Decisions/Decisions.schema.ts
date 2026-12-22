@@ -190,6 +190,7 @@ export declare namespace DecisionId {
  * The array is never empty and names no decision twice.
  *
  * @see {@link ConfirmedDecisions.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for ConfirmedDecisions
+ * @see {@link DecisionId} for the rules for each identifier
  * @category models
  */
 export const ConfirmedDecisions = S.NonEmptyArray(
@@ -263,6 +264,9 @@ export declare namespace PartName {
  * part's name is the writer's words; it is not blank.
  *
  * @see {@link DecisionReference.Encoded} for the `decision` and `part` fields
+ * @see {@link DecisionReferenceFromString} for how to read a reference from text
+ * @see {@link PartName} for the name after the hash
+ * @see {@link DecisionId} for the identifier before the optional fragment
  * @category models
  */
 export class DecisionReference extends S.Opaque<DecisionReference, { readonly brand: unique symbol }>()(
@@ -312,7 +316,7 @@ export declare namespace DecisionReference {
  *
  * **Details**
  *
- * A `DecisionReference` as a link field writes it: `<id>`, or `<id>#<part>`. What follows the first `#` is the part,
+ * A {@link DecisionReference} as a link field writes it: `<id>`, or `<id>#<part>`. What follows the first `#` is the part,
  * so `<id>#` and `<id>#   ` name no part and are refused.
  *
  * **Example** (Reading a reference to one clause of a decision)
@@ -741,6 +745,7 @@ export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; r
  * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
  *
  * @see {@link DecisionFrontmatter.Encoded} for the `Decision` record with `title` and `date`
+ * @see {@link Decision} for the full record built from the header and file
  * @category models
  */
 export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
@@ -860,6 +865,8 @@ export declare namespace DecisionFrontmatter {
  * links checked.
  *
  * @see {@link Decision.Encoded} for fields such as `file` and `title`
+ * @see {@link DecisionReferences} for the references to other decisions
+ * @see {@link DecisionFrontmatter} for the header of the decision file
  * @category models
  */
 export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I.id("Decision"))(
@@ -1096,6 +1103,7 @@ export declare namespace LegacyKey {
  * in that file is checked as every value is.
  *
  * @see {@link LegacyValue.Encoded} for fields such as `file` and `key`
+ * @see {@link LegacyKey} for the obsolete keys a reader recognizes
  * @category models
  */
 export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique symbol }>()(
@@ -1317,6 +1325,9 @@ export declare namespace DecisionsFinding {
  * wrote (`superseded_by:`).
  *
  * @see {@link SupersessionEnds.Encoded} for fields such as `linked` and `unread`
+ * @see {@link SupersessionEnd} for the decision at either end of the relationship
+ * @see {@link DecisionsFinding} for the findings reported for unreadable decisions
+ * @see {@link Linked} for the references the reader could follow
  * @category models
  */
 export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly brand: unique symbol }>()(

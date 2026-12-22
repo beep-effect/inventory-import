@@ -473,6 +473,7 @@ export declare namespace ProcessSignal {
  * The signal a child's normal interruption gets: SIGINT for turbo, SIGTERM for a step
  *
  * @see {@link StopSignal.Encoded} for the input alternatives `"SIGINT"` and `"SIGTERM"`
+ * @see {@link ProcessSignal} for the full set of process signals
  * @category models
  */
 // literal-case: POSIX signal names, as kill(2) reads them

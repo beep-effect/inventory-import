@@ -100,6 +100,7 @@ export declare namespace ReplayedMerge {
  * generated from the code, which is never merged as text but written again by its own command.
  *
  * @see {@link DriverKind.Encoded} for the input alternatives `"Plan"` and `"Generated"`
+ * @see {@link GeneratedPage} for the pages handled by the generated file driver
  * @category models
  */
 export const DriverKind = LiteralKit(["Plan", "Generated"]).pipe(

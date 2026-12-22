@@ -162,6 +162,7 @@ const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pip
  * The parts of a `package.json` a version is read from.
  *
  * @see {@link VersionedPackage.Encoded} for fields such as `catalog` and `version`
+ * @see {@link VersionSpec} for the version formats the reader accepts
  * @category models
  */
 export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand: unique symbol }>(

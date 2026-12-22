@@ -191,7 +191,7 @@ export declare namespace AppDirsError {
  * it is a defect at layer construction rather than a typed error: used as
  * given it would win rung 1 and resolve against the working directory.
  * `directory` names the kind and `path` the rejected value. When several
- * overrides are relative, the first in `AppDirKind` order is reported.
+ * overrides are relative, the first in {@link AppDirKind} order is reported.
  *
  * **Example** (Describe a relative override)
  *
@@ -203,6 +203,7 @@ export declare namespace AppDirsError {
  * ```
  *
  * @see {@link AppDirsOverrideError.Encoded} for fields such as `_tag` and `directory`
+ * @see {@link AppDirsNamespaceError} for failures specific to the namespace
  * @category errors
  */
 export class AppDirsOverrideError extends S.TaggedError<AppDirsOverrideError, { readonly brand: unique symbol }>(
@@ -342,6 +343,7 @@ export declare namespace ResolvedAppDirs {
  * ```
  *
  * @see {@link AppDirOverrides.Encoded} for fields such as `config` and `data`
+ * @see {@link AbsolutePath} for the path required for each override
  * @category models
  */
 export class AppDirOverrides extends S.Opaque<AppDirOverrides, { readonly brand: unique symbol }>()(
@@ -431,6 +433,8 @@ export declare namespace AppDirOverrides {
  * ```
  *
  * @see {@link AppDirsOptions.Encoded} for fields such as `namespace` and `native`
+ * @see {@link AppDirsNamespaceError} for how an invalid namespace is reported
+ * @see {@link AppDirOverrides} for the directories a caller can replace
  * @category models
  */
 export class AppDirsOptions extends S.Opaque<AppDirsOptions, { readonly brand: unique symbol }>()(

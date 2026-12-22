@@ -122,6 +122,7 @@ export declare namespace FoundationKind {
  * (a context's web layer and a ui-system package).
  *
  * @see {@link PackageRuns.Encoded} for the input alternatives including `"Node"` and `"Browser"`
+ * @see {@link FoundationKind} for the foundation categories that determine the runtime
  * @category models
  */
 export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
@@ -197,6 +198,8 @@ export declare namespace PackageDescription {
  * What the command is asked: its flags, the family, layer and kind each from its closed list, before anything is checked against the family.
  *
  * @see {@link PackageRequest.Encoded} for fields such as `name` and `family`
+ * @see {@link FoundationKind} for the kinds of foundation package
+ * @see {@link LayerName} for the layer names available within a context
  * @category models
  */
 export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: unique symbol }>()(
@@ -323,6 +326,7 @@ export declare namespace DriversPackage {
  * A foundation library: `@beep/<name>` under its foundation kind.
  *
  * @see {@link FoundationPackage.Encoded} for fields such as `family` and `name`
+ * @see {@link FoundationKind} for the permitted foundation categories
  * @category models
  */
 export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly brand: unique symbol }>()(
@@ -418,6 +422,11 @@ export declare namespace UiSystemPackage {
  * The one package a run makes, a case for each family.
  *
  * @see {@link PackageTarget.Encoded} for the input alternatives including `ContextPackage.Encoded` and `DriversPackage.Encoded`
+ * @see {@link UiSystemPackage} for the fields that identify a UI component
+ * @see {@link ToolingPackage} for the fields that identify a tool
+ * @see {@link FoundationPackage} for the fields that identify a foundation module
+ * @see {@link DriversPackage} for the fields that identify a driver
+ * @see {@link ContextPackage} for the fields that identify a context layer
  * @category models
  */
 export const PackageTarget = Family.mapMembers(() =>
@@ -566,7 +575,7 @@ export declare namespace BeepMeta {
  *
  * A new package's `package.json`, its keys in the order its siblings write them.
  *
- * @see {@link PackageJson.Encoded} for the `module` record with `name` and `version`
+ * @see {@link PackageJson.Encoded} for the package fields including `name`, `version` and `type`
  * @category models
  */
 export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
@@ -600,7 +609,7 @@ export declare namespace PackageJson {
   /**
    * The encoded value of `PackageJson`, written out.
    *
-   * @see {@link PackageJson} for the schema that checks the `module` record with `name` and `version`
+   * @see {@link PackageJson} for how the schema checks a package with `type` set to `module`
    * @category models
    */
   export interface Encoded {
@@ -626,7 +635,7 @@ export declare namespace PackageJson {
  *
  * **Details**
  *
- * `PackageJson` as the file's text: two spaces a level, as the formatter leaves a `package.json`.
+ * {@link PackageJson} as the file's text: two spaces a level, as the formatter leaves a `package.json`.
  *
  * @see {@link PackageJsonText.Encoded} for the package json text supplied as a string
  * @category models

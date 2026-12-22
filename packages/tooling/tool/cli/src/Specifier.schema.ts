@@ -254,6 +254,7 @@ export declare namespace AbsoluteSpecifier {
  * A module specifier's kinds, each with its parts.
  *
  * @see {@link ModuleSpecifierParts.Encoded} for the input alternatives including `RelativeSpecifier.Encoded` and `BuiltinSpecifier.Encoded`
+ * @see {@link BuiltinSpecifier} for how a built-in module is represented
  * @see {@link ModuleSpecifierKind} for the tags that distinguish the decoded cases
  * @category models
  */

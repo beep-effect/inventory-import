@@ -70,6 +70,7 @@ export declare namespace AiPhoneticAlgorithmKit {
  * ```
  *
  * @see {@link AiPhoneticAlgorithm.Encoded} for the input alternatives `"soundex"` and `"phonetize"`
+ * @see {@link AiPhoneticAlgorithmKit} for the supported algorithm names
  * @category models
  */
 export const AiPhoneticAlgorithm = AiPhoneticAlgorithmKit.pipe(
@@ -180,6 +181,7 @@ export declare namespace AiToken {
  * ```
  *
  * @see {@link AiAnalysis.Encoded} for fields such as `characterCount` and `sentenceCount`
+ * @see {@link AiToken} for the fields of each token
  * @category models
  */
 export class AiAnalysis extends S.Opaque<AiAnalysis, { readonly brand: unique symbol }>()(
@@ -638,6 +640,7 @@ export declare namespace AiCorpusConfig {
  * count, and vocabulary size.
  *
  * @see {@link AiCorpusSummary.Encoded} for fields such as `config` and `corpusId`
+ * @see {@link AiCorpusConfig} for the settings used to build the corpus
  * @category models
  */
 export class AiCorpusSummary extends S.Opaque<AiCorpusSummary, { readonly brand: unique symbol }>()(
@@ -775,6 +778,8 @@ export declare namespace AiCorpusMatrixShape {
  * document-term matrix.
  *
  * @see {@link AiCorpusStats.Encoded} for fields such as `averageDocumentLength` and `corpusId`
+ * @see {@link AiCorpusMatrixShape} for the dimensions of the matrix
+ * @see {@link AiCorpusIdf} for the inverse document frequencies
  * @category models
  */
 export class AiCorpusStats extends S.Opaque<AiCorpusStats, { readonly brand: unique symbol }>()(

@@ -204,6 +204,7 @@ export declare namespace ReviewDownloadRequest {
  * A take-back: the last change the Result step had received, and the press's own id.
  *
  * @see {@link TakeBackRequest.Encoded} for the `commandId` and `seen` fields
+ * @see {@link PressPicture} for the state the caller saw
  * @see {@link SeenChange} for the last change received by the screen
  * @category models
  */
@@ -241,6 +242,7 @@ export declare namespace TakeBackRequest {
  * A removal: the last change the screen had received, and the press's own id.
  *
  * @see {@link RemoveRequest.Encoded} for the `commandId` and `seen` fields
+ * @see {@link PressPicture} for the state the caller saw
  * @see {@link SeenChange} for the last change received by the screen
  * @category models
  */

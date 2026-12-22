@@ -281,6 +281,7 @@ export declare namespace SemverGroup {
  * The part of `.syncpackrc.json` the pins follow from: its `semverGroups`, in order.
  *
  * @see {@link SyncpackFile.Encoded} for the `semverGroups` field
+ * @see {@link SemverGroup} for how one group specifies a version policy
  * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("SyncpackFile"))(

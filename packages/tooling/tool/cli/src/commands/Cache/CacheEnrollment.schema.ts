@@ -123,6 +123,7 @@ export declare namespace OpReference {
  * reference: its value is read with `op read` for each run and never written anywhere.
  *
  * @see {@link CacheEnrollment.Encoded} for fields such as `api` and `team`
+ * @see {@link CacheEnrollmentJson} for how to read the settings from JSON
  * @see {@link OpReference} for how the configuration names the location of a token
  * @category models
  */

@@ -107,6 +107,7 @@ export const leaseNameOf = (lease: PrePushLease.Encoded): string =>
  * takes it for a lease.
  *
  * @see {@link PrePushLeaseName.Encoded} for the pre push lease name supplied as a string
+ * @see {@link PrePushLease} for the lease decoded from a folder name
  * @category models
  */
 export const PrePushLeaseName = S.String.pipe(
@@ -476,6 +477,7 @@ export declare namespace LegacyRef {
  * every machine sharing the home: an owner of another boot is Unknown, never Dead.
  *
  * @see {@link TmpFolder.Encoded} for fields such as `folder` and `lease`
+ * @see {@link LeaseVerdict} for the possible assessments of a lease
  * @category models
  */
 export class TmpFolder extends S.Opaque<TmpFolder, { readonly brand: unique symbol }>()(
@@ -646,7 +648,7 @@ export declare namespace LeaseHome {
  * **Details**
  *
  * The TMPDIR is a short folder of its own outside the lease folder, `<cache>/beep/t/<nonce>`, so that a socket a step
- * binds under it fits a Unix socket's path (see `fitsUnixSocket`).
+ * binds under it fits a Unix socket's path (see {@link fitsUnixSocket}).
  *
  * @see {@link HeldLease.Encoded} for fields such as `name` and `folder`
  * @category models
