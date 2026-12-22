@@ -16,7 +16,9 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
 
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
-import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { RemoveRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
@@ -41,12 +43,18 @@ vi.hoisted(() => {
 /** What the server answers a removal with. */
 type Remove = (request: {
   readonly params: { readonly id: ImportId }
-}) => Effect.Effect<void, ImportNotFound | AlreadyImported>
+  readonly payload: RemoveRequest
+}) => Effect.Effect<void, ImportNotFound | AlreadyImported | DraftMoved>
 
 /** A server with two open imports; `remove` answers as the test says, on `time` (the test's clock). */
 const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<never> }) => {
   const { remove, time } = options
-  const first = viewAt({ id: importNo(21), revision: 1, fileName: "a.csv" })
+  const first = viewAt({
+    id: importNo(21),
+    revision: 1,
+    fileName: "a.csv",
+    press: O.some(PressPicture.make({ seen: 4, shown: "" }))
+  })
   const second = viewAt({ id: importNo(22), revision: 1, fileName: "b.csv" })
   // An import removed, or found already gone, is no longer in the list the server answers (`gone`).
   const asked = { open: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
@@ -154,6 +162,37 @@ describe("removing an open import", () => {
       expect(exit).toEqual(
         Exit.fail(AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) }))
       )
+      assertSome(t.listed(), ["a.csv", "b.csv"])
+      expect(t.asked.open).toBe(2)
+    })
+  )
+
+  it.effect(
+    "the card returns with the stale removal reason when another page has changed the import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const answer = yield* Deferred.make<void, DraftMoved>()
+      const seen: Array<number> = []
+      const t = yield* world(({ payload }) =>
+        Effect.suspend(() => {
+          seen.push(payload.seen)
+          return Deferred.await(answer)
+        })
+      )
+      yield* settle
+      const removal = removeImportOf(t.first.id)
+      t.registry.mount(removal)
+      t.registry.set(removal, t.first)
+      yield* settle
+      expect(seen).toEqual([4])
+      assertSome(t.listed(), ["b.csv"])
+      const moved = DraftMoved.make({
+        detail: ReviewFailure.cases.MovedRemove.make({ fileName: t.first.fileName }),
+        revision: 2
+      })
+      yield* Deferred.fail(answer, moved)
+      yield* settle
+      const exit = yield* Effect.exit(AtomRegistry.getResult(t.registry, removal))
+      expect(exit).toEqual(Exit.fail(moved))
       assertSome(t.listed(), ["a.csv", "b.csv"])
       expect(t.asked.open).toBe(2)
     })
