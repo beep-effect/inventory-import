@@ -23,7 +23,7 @@ No runtime changes, model calls in CI, new block requirements for exempt exports
 
 ## Constraints
 
-Wait for the law. Start each batch from a checked commit. Use one PR per package per sweep, disjoint fixer ownership and at most three unresolved rounds before escalation.
+Wait for the law. Start each batch from a checked commit. After the table-schema pilot, use [eleven grouped pull requests](../../explorations/jsdoc-interconnections/decisions/2026-12-22-group-the-remaining-link-repairs.md) across four lanes and five waves. Keep fixer ownership disjoint and escalate after three unresolved rounds.
 
 ## Acceptance
 
