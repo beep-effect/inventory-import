@@ -453,9 +453,19 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
       })
       expect(refused.headers.get("location")).toContain("OPERATOR_CANNOT_CHANGE_SIGN_IN")
       expect(store["account"]).toHaveLength(2)
+      const marked = store["session"]
+      assertDefined(marked)
+      expect(marked).toMatchObject([{ userId: "user_ada", impersonatedBy: "user_casey" }])
+      const previous = A.head(marked).pipe(O.map((row) => row["id"]))
       const ordinary = yield* socialCallback({ ...attempt, provider: "google", path: "sign-in/social" })
       expect(ordinary.headers.get("location")).toBe("/done")
-      expect(sessionOwners(store)).toEqual(["user_ada", "user_ada"])
+      // The same browser replaces its previous session for this account on sign-in.
+      expect(sessionOwners(store)).toEqual(["user_ada"])
+      const sessions = store["session"]
+      assertDefined(sessions)
+      const current = A.head(sessions)
+      expect(O.map(current, (row) => row["id"])).not.toEqual(previous)
+      expect(O.flatMap(current, (row) => O.fromNullishOr(row["impersonatedBy"]))).toEqual(O.none())
     })
   )
 
