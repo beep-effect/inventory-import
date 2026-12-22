@@ -64,6 +64,7 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
+import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -86,7 +87,7 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
@@ -874,16 +875,19 @@ test(
   { timeout: 60_000 }
 )
 
-test(
-  "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+/** Stage an import and leave the member watching it, with no further writes to that import. */
+const quietCatalogWatch = ({
+  url,
+  cookie,
+  importId
+}: {
+  readonly url: string
+  readonly cookie: string
+  readonly importId: ImportId
+}) =>
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
     const model = yield* modelWorkerUrl
-    const http = yield* HttpClient.HttpClient
-    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const member = yield* memberOf(url, cookie)
-    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
     const columns = yield* ColumnsText.encodeEffect(
       fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
@@ -909,6 +913,21 @@ test(
     )
     const opened = yield* Queue.take(delivered)
     deepStrictEqual(opened, true)
+    return { delivered, watching, member }
+  })
+
+test(
+  "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+  Effect.gen(function* () {
+    const outputs = yield* stack
+    const url = String(outputs.url)
+    const http = yield* HttpClient.HttpClient
+    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const { watching, delivered } = yield* quietCatalogWatch({
+      url,
+      cookie,
+      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+    })
     const signedOut = yield* http.execute(
       HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
         HttpClientRequest.setHeaders({ origin: url, cookie }),
@@ -917,6 +936,7 @@ test(
     )
     deepStrictEqual(signedOut.status, 200)
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+    deepStrictEqual(yield* Queue.size(delivered), 0)
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
@@ -1002,4 +1022,39 @@ test(
     deepStrictEqual(targetRole(people), O.some("viewer"))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
+)
+
+test(
+  "a quiet Catalog watch ends at expiry when the admin removes its reader",
+  Effect.gen(function* () {
+    const url = String((yield* stack).url)
+    const { password } = yield* testAccountsAt(url)
+    const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
+    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
+    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const admin = yield* memberOf(url, cookie)
+    const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
+    const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
+    const { watching, delivered, member } = yield* quietCatalogWatch({
+      url,
+      cookie: yield* signInAs(url, O.some("marcus@example-works.test")),
+      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
+    })
+    const command = RemoveMember.Command.make({
+      organizationId: admin.organizationId,
+      memberId: member.id,
+      by: admin.id,
+      userId: UserId.make("usr_marcus")
+    })
+    const receipt = yield* throughSite.RemoveMember(command, { headers })
+    const remaining = yield* throughSite.People({}, { headers, atLeast: receipt.commits })
+    deepStrictEqual(
+      A.some(remaining, (person) => person.memberId === member.id),
+      false
+    )
+    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+    assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
+    deepStrictEqual(yield* Queue.size(delivered), 0)
+  }).pipe(Effect.scoped),
+  { timeout: 150_000 }
 )
