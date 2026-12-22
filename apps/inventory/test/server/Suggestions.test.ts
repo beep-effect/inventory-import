@@ -17,6 +17,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 
+import { RuntimeContext } from "alchemy/RuntimeContext"
+
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -32,15 +34,17 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { ProposedSuggestion, digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
+import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
+import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
+import type { Proposed } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
+import { proposeWith } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
-import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
+import { SuggesterOpenRouter } from "@inventory/catalog-host/Suggester"
 import { uncountedSentence, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
@@ -177,48 +181,68 @@ describe("a stored suggestion", () => {
   )
 })
 
-layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model")))))(
-  "with no model",
-  (it) => {
-    it.effect(
-      "the rules answer and say so: a name from each description, no category, and no call is taken",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Answerer> {
-        const source = yield* sourceOf([], {})
-        const taken = yield* Ref.make(0)
-        const proposed = yield* propose({
-          source,
-          fileName: "items_messy.csv",
-          take: taken.pipe(Ref.update(Num.increment), Effect.as(AllowanceAnswer.cases.Taken.make({})))
-        })
-        expect(SuggestionAnswer.guards.Rules(proposed.answeredBy)).toBe(true)
-        const calls = yield* Ref.get(taken)
-        expect(calls).toBe(0)
-        expect(proposed.answeredBy).toEqual(
-          SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.ModelFailed.make({ kind: "NoKey" }) })
-        )
-        expect(englishSuggestionAnswer(proposed.answeredBy)).toBe(
-          "Answered by the fixed rules, not a model: No AI key is set up, so the model was not asked. Everything else works without it. The rules answered instead."
-        )
-        expect(proposed.lines).toEqual([
-          SuggestionLine.cases.NamesFromDescription.make({ count: 2 }),
-          SuggestionLine.cases.CategoriesLeft.make({ count: 2 })
-        ])
-        expect(
-          A.map(proposed.suggestions, (s) =>
-            ProposedSuggestion.guards.Column(s) ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]
-          )
-        ).toEqual([
-          [7, "Nylon Coil", "Rule", "Low"],
-          [83, "Copper Plate 1/4in", "Rule", "Low"]
-        ])
-        expect(A.map(proposed.lines, englishSuggestionLine)).toEqual([
-          "Suggested 2 names from the description",
-          "Left 2 categories for you: a rule does not guess a category"
-        ])
+const adapter = Layer.merge(SuggesterOpenRouter, RuntimeContext.phantom)
+
+/** Exercise the same two declared operations the saga supplies to the proposal rules. */
+const propose = Effect.fnUntraced(function* (input: {
+  readonly source: SuggestSource
+  readonly fileName: string
+  readonly take: Effect.Effect<AllowanceAnswer>
+}): Effect.fn.Return<Proposed, never, Layer.Success<typeof adapter>> {
+  const model = yield* Suggester
+  const availability = yield* SuggesterStatus
+  const status = yield* availability.status()
+  return yield* proposeWith({
+    source: input.source,
+    status: status.availability,
+    take: input.take,
+    ask: (asked) =>
+      Effect.map(model.suggest({ fileName: input.fileName, asked }), (answered) => ({
+        value: SuggestAnswer.make(answered.value),
+        answeredBy: answered.answeredBy
+      }))
+  })
+})
+
+layer(adapter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model")))))("with no model", (it) => {
+  it.effect(
+    "the rules answer and say so: a name from each description, no category, and no call is taken",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof adapter>> {
+      const source = yield* sourceOf([], {})
+      const taken = yield* Ref.make(0)
+      const proposed = yield* propose({
+        source,
+        fileName: "items_messy.csv",
+        take: taken.pipe(Ref.update(Num.increment), Effect.as(AllowanceAnswer.cases.Taken.make({})))
       })
-    )
-  }
-)
+      expect(SuggestionAnswer.guards.Rules(proposed.answeredBy)).toBe(true)
+      const calls = yield* Ref.get(taken)
+      expect(calls).toBe(0)
+      expect(proposed.answeredBy).toEqual(
+        SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.ModelFailed.make({ kind: "NoKey" }) })
+      )
+      expect(englishSuggestionAnswer(proposed.answeredBy)).toBe(
+        "Answered by the fixed rules, not a model: No AI key is set up, so the model was not asked. Everything else works without it. The rules answered instead."
+      )
+      expect(proposed.lines).toEqual([
+        SuggestionLine.cases.NamesFromDescription.make({ count: 2 }),
+        SuggestionLine.cases.CategoriesLeft.make({ count: 2 })
+      ])
+      expect(
+        A.map(proposed.suggestions, (s) =>
+          ProposedSuggestion.guards.Column(s) ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]
+        )
+      ).toEqual([
+        [7, "Nylon Coil", "Rule", "Low"],
+        [83, "Copper Plate 1/4in", "Rule", "Low"]
+      ])
+      expect(A.map(proposed.lines, englishSuggestionLine)).toEqual([
+        "Suggested 2 names from the description",
+        "Left 2 categories for you: a rule does not guess a category"
+      ])
+    })
+  )
+})
 
 const answer =
   '{"names":[{"rowNumber":7,"name":"Nylon Coil"}],"categories":[{"rowNumber":40,"category":"FinishedGoods"},{"rowNumber":116,"category":"Misc"}],"columns":[]}'
@@ -228,10 +252,10 @@ const scripted = OpenRouterTest.scripted([{ text: answer, modelId: O.none() }], 
   policy: ModelPolicy.default
 })
 
-layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (it) => {
+layer(adapter.pipe(Layer.provide(scripted.layer)))("with a model", (it) => {
   it.effect(
     "one call is taken, the answer goes through the guard, and with the allowance used the rules answer",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Answerer> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof adapter>> {
       const source = yield* sourceOf([], {})
       const taken = yield* Ref.make(0)
       const proposed = yield* propose({

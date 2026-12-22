@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5de8d4cae28558a89a62ae25e88bf072261ff47ee500de0b35102fb16d41474b",
+  "review_key": "similar-code:review:v1:1a98c137b19ff84bb120acb0d59ea83e56c0edd7ffe4a0a8fae2f1af8f282980",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "staysAfterUndoFor names the rows of an undone group that keep a later decision another person made. leftOverLinesFor says what the person had decided on each named row, what the import saved instead where it holds another decision, and what another tab of theirs held. They read different records and write different sentences."
+}

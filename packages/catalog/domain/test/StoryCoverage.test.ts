@@ -40,6 +40,7 @@ import reviewStories from "./Review.story.test.ts?raw"
 import deadlineStories from "./SuggestionDeadline.story.test.ts?raw"
 import channelStories from "./TellTheChannel.story.test.ts?raw"
 import uploadStories from "./Upload.story.test.ts?raw"
+import { stubNames } from "./catalogStubs.ts"
 
 /** What a command of a model shows of itself to this check: its tag and the tags of the refusals it can give. */
 type Told = { readonly tag: string; readonly rejects: ReadonlyArray<{ readonly tag: string }> }
@@ -82,6 +83,14 @@ describe("every command and every refusal has a story", () => {
     const without = A.map(stories, Str.replaceAll("Story.rejected(HistoryEnds", "Story.rejected(Elsewhere"))
     expect(untold([...Catalog.commands], without).rejections).toEqual(["HistoryEnds"])
   })
+
+  it.each(["DecidedSince", "PutBackSince", "NoLongerThere", "UndoneSince"])(
+    "names the missing refusal when every story of %s is removed",
+    (tag) => {
+      const without = A.map(stories, Str.replaceAll(`Story.rejected(${tag}.make(`, "Story.rejected(Elsewhere("))
+      expect(untold([...Catalog.commands], without).rejections).toEqual([tag])
+    }
+  )
 
   it("names a command and a rejection added to the model with no story", () => {
     const added: ReadonlyArray<Told> = [
@@ -224,5 +233,23 @@ describe("every policy and every saga of the model has a story", () => {
     // Its steps go; its import, `{ SuggestionPass }` from `/SuggestionPass.saga.ts`, and the header that names it stay.
     const without = A.map(processStories, Str.replaceAll("(SuggestionPass,", "(Elsewhere,"))
     expect(unstarted(processesOf(), without).sagas).toEqual(["SuggestionPass"])
+  })
+})
+
+/** A named call may start with a label, as when two passes run together. Imports alone never count. */
+const uncalled = (files: ReadonlyArray<string>) =>
+  A.filter(stubNames, (name) => {
+    const call = new RegExp(`Story\\.call\\(\\s*(?:"[^"]+"\\s*,\\s*)?${name}\\.`)
+    return !A.some(files, (file) => call.test(file))
+  })
+
+describe("every external system stubbed in Verify has an explicit call in a story", () => {
+  it("checks the same systems the replay is given", () => {
+    expect(uncalled(processStories)).toEqual([])
+  })
+
+  it("names the missing calls even with the imports, stubs and status calls still present", () => {
+    const without = A.map(processStories, Str.replaceAll("Suggester.suggest", "Elsewhere.suggest"))
+    expect(uncalled(without)).toEqual(["Suggester"])
   })
 })

@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,8 +37,10 @@ import { hook } from "@beep/better-auth/Hooks"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { VerifiedFlag } from "./internal/authRead.ts"
-import { $I } from "./internal/identity.ts"
+import type { SignInRequest } from "./internal/changesSignIn.ts"
+import { changesSignIn } from "./internal/changesSignIn.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
+import { activeSession, marked } from "./internal/supportSession.ts"
 
 /** How long an operator may stay signed in as a person. */
 const impersonationHour = 60 * 60 * 1000
@@ -82,14 +85,17 @@ const refused: {
   (code: string, message: string): APIError
 } = dual(2, (code: string, message: string): APIError => APIError.from("FORBIDDEN", { code, message }))
 
-const guardImpersonation = Effect.fnUntraced(function* (path: string): Effect.fn.Return<void, APIError> {
-  if (A.contains(grantPaths, path))
+const guardImpersonation = Effect.fnUntraced(function* (ctx: SignInRequest): Effect.fn.Return<void, APIError> {
+  if (A.contains(grantPaths, ctx.path))
     return yield* Effect.fail(
       refused("OPERATOR_CANNOT_AUTHORIZE", "An operator cannot authorize a client while signed in as a person.")
     )
-  if (path === "/change-password")
+  if (changesSignIn(ctx))
     return yield* Effect.fail(
-      refused("OPERATOR_CANNOT_SET_PASSWORD", "An operator cannot set a password while signed in as a person.")
+      refused(
+        ctx.path === "/change-password" ? "OPERATOR_CANNOT_SET_PASSWORD" : "OPERATOR_CANNOT_CHANGE_SIGN_IN",
+        "You cannot change how this person signs in during support. They can make changes in their own session."
+      )
     )
 })
 
@@ -106,22 +112,6 @@ interface OperatorSession {
   readonly user: { readonly id: string; readonly name: string; readonly email: string; readonly emailVerified: boolean }
   readonly session: { readonly token: string }
 }
-
-class Impersonation extends S.Opaque<Impersonation, { readonly brand: unique symbol }>()(
-  S.Struct({
-    impersonatedBy: S.OptionFromOptionalNullOr(S.String).pipe(
-      S.annotateKey({ description: "The operator signed in as this person, when the session is marked" })
-    )
-  }).pipe($I.annotate("Impersonation", { description: "The operator a session impersonates for, when it is marked" }))
-) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
-}
-
-const marked = (session: unknown) =>
-  O.match(Impersonation.decodeUnknownOption(session), {
-    onNone: () => false,
-    onSome: ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty)
-  })
 
 /**
  * A signed-in account whose email {@link namesOperator} finds on the list and whose verification flag
@@ -402,20 +392,20 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
       before: [
         {
           matcher: (context) =>
-            A.contains(membershipPaths, context.path) ||
-            A.contains(grantPaths, context.path) ||
-            context.path === "/change-password",
+            A.contains(membershipPaths, context.path) || A.contains(grantPaths, context.path) || changesSignIn(context),
           handler: createAuthMiddleware(
-            Effect.fn("Operators.guardMembership")(function* (ctx): Effect.fn.Return<void, APIError> {
-              const found = yield* Effect.tryPromise({
-                try: () => getAuthoritativeSessionFromCtx(ctx),
-                catch: kept
-              }).pipe(Effect.map(O.fromNullOr))
+            Effect.fn("Operators.guardSupportSession")(function* (ctx): Effect.fn.Return<void, APIError> {
+              const found = yield* activeSession(ctx)
               if (O.isNone(found)) return
               const session = found.value
               const impersonating = marked(session.session)
               const operator = namedOperator(operators, session.user)
-              if (impersonating) yield* guardImpersonation(ctx.path)
+              if (impersonating) {
+                yield* guardImpersonation({
+                  path: ctx.path,
+                  ...R.getSomes({ headers: O.fromUndefinedOr(ctx.headers) })
+                })
+              }
               if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
                 return yield* Effect.fail(
                   refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership.")

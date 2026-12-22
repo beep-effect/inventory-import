@@ -25,10 +25,10 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * The kinds of value a formatting rule can print.
+ * {@link NumberFormatKind} lists the numeric rules. {@link KnownType} identifies the platform identifiers a text rule can display.
  *
  * A rule only applies to a property of the matching kind: `number` to every
- * numeric property, `timestamp` to instants, `date` to calendar dates,
+ * numeric property, `timestamp` to instants, `date` to calendar dates (see {@link DatetimePreset} for their display choices),
  * `boolean` to booleans and `knownType` to values that hold a platform
  * identifier.
  *
@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  * kinds // => ["Number", "Timestamp", "Date", "Boolean", "KnownType"]
  * ```
  *
+ * @see {@link ValueFormatKind.Encoded} for the input alternatives including `"Number"` and `"Boolean"`
  * @category models
  */
 export const ValueFormatKind = LiteralKit(["Number", "Timestamp", "Date", "Boolean", "KnownType"]).pipe(
@@ -55,6 +56,7 @@ export declare namespace ValueFormatKind {
   /**
    * `ValueFormatKind` on the wire.
    *
+   * @see {@link ValueFormatKind} for the schema that distinguishes the cases including `"Number"` and `"Boolean"`
    * @category models
    */
   export type Encoded = "Number" | "Boolean" | "Date" | "Timestamp" | "KnownType"
@@ -65,7 +67,7 @@ export declare namespace ValueFormatKind {
  *
  * **Details**
  *
- * The ways a number can be printed.
+ * Numeric rules can specify a {@link NumberScale}, {@link NumberRatio} or {@link CurrencyStyle}. Duration rules pair a {@link DurationInputUnit} with a {@link DurationPrecision}.
  *
  * **Example** (Pick the number formats that carry a unit)
  *
@@ -77,6 +79,7 @@ export declare namespace ValueFormatKind {
  * kinds // => ["Currency", "StandardUnit", "CustomUnit"]
  * ```
  *
+ * @see {@link NumberFormatKind.Encoded} for the input alternatives including `"Affix"` and `"Standard"`
  * @category models
  */
 export const NumberFormatKind = LiteralKit([
@@ -101,6 +104,7 @@ export declare namespace NumberFormatKind {
   /**
    * `NumberFormatKind` on the wire.
    *
+   * @see {@link NumberFormatKind} for the schema that distinguishes the cases including `"Affix"` and `"Standard"`
    * @category models
    */
   export type Encoded =
@@ -124,7 +128,7 @@ export declare namespace NumberFormatKind {
  *
  * **Details**
  *
- * How the magnitude of a number is written.
+ * How the magnitude of a number is written. {@link CurrencyStyle} controls the abbreviation of currency amounts.
  *
  * For 1234: `standard` prints "1,234", `scientific` and `engineering` print
  * "1.234E3" (engineering keeps the exponent a multiple of three) and `compact`
@@ -141,6 +145,7 @@ export declare namespace NumberFormatKind {
  * notation // => "Scientific"
  * ```
  *
+ * @see {@link NumberNotation.Encoded} for the input alternatives including `"Standard"` and `"Scientific"`
  * @category models
  */
 export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering", "Compact"]).pipe(
@@ -155,6 +160,7 @@ export declare namespace NumberNotation {
   /**
    * `NumberNotation` on the wire.
    *
+   * @see {@link NumberNotation} for the schema that distinguishes the cases including `"Standard"` and `"Scientific"`
    * @category models
    */
   export type Encoded = "Standard" | "Scientific" | "Engineering" | "Compact"
@@ -183,6 +189,7 @@ export declare namespace NumberNotation {
  * rounded // => [3, 2, 3]
  * ```
  *
+ * @see {@link NumberRoundingMode.Encoded} for the input alternatives including `"Ceil"` and `"Floor"`
  * @category models
  */
 export const NumberRoundingMode = LiteralKit(["Ceil", "Floor", "RoundClosest"]).pipe(
@@ -197,6 +204,7 @@ export declare namespace NumberRoundingMode {
   /**
    * `NumberRoundingMode` on the wire.
    *
+   * @see {@link NumberRoundingMode} for the schema that distinguishes the cases including `"Ceil"` and `"Floor"`
    * @category models
    */
   export type Encoded = "Ceil" | "Floor" | "RoundClosest"
@@ -224,6 +232,7 @@ export declare namespace NumberRoundingMode {
  * style // => "Compact"
  * ```
  *
+ * @see {@link CurrencyStyle.Encoded} for the input alternatives `"Standard"` and `"Compact"`
  * @category models
  */
 export const CurrencyStyle = LiteralKit(["Standard", "Compact"]).pipe(
@@ -238,6 +247,7 @@ export declare namespace CurrencyStyle {
   /**
    * `CurrencyStyle` on the wire.
    *
+   * @see {@link CurrencyStyle} for the schema that distinguishes the cases `"Standard"` and `"Compact"`
    * @category models
    */
   export type Encoded = "Standard" | "Compact"
@@ -265,6 +275,7 @@ export declare namespace CurrencyStyle {
  * scaled // => 1.5
  * ```
  *
+ * @see {@link NumberScale.Encoded} for the input alternatives including `"Thousands"` and `"Millions"`
  * @category models
  */
 export const NumberScale = LiteralKit(["Thousands", "Millions", "Billions"]).pipe(
@@ -279,6 +290,7 @@ export declare namespace NumberScale {
   /**
    * `NumberScale` on the wire.
    *
+   * @see {@link NumberScale} for the schema that distinguishes the cases including `"Thousands"` and `"Millions"`
    * @category models
    */
   export type Encoded = "Thousands" | "Millions" | "Billions"
@@ -309,6 +321,7 @@ export declare namespace NumberScale {
  * multipliers // => [100, 1000, 10000]
  * ```
  *
+ * @see {@link NumberRatio.Encoded} for the input alternatives including `"Percentage"` and `"PerMille"`
  * @category models
  */
 export const NumberRatio = LiteralKit(["Percentage", "PerMille", "BasisPoints"]).pipe(
@@ -323,6 +336,7 @@ export declare namespace NumberRatio {
   /**
    * `NumberRatio` on the wire.
    *
+   * @see {@link NumberRatio} for the schema that distinguishes the cases including `"Percentage"` and `"PerMille"`
    * @category models
    */
   export type Encoded = "Percentage" | "PerMille" | "BasisPoints"
@@ -337,7 +351,7 @@ export declare namespace NumberRatio {
  *
  * **Details**
  *
- * Finest unit a printed duration may show.
+ * Finest unit a printed duration may show. {@link DurationInputUnit} specifies the stored unit.
  *
  * **Example** (Decode a duration precision)
  *
@@ -350,6 +364,7 @@ export declare namespace NumberRatio {
  * precision // => "Minutes"
  * ```
  *
+ * @see {@link DurationPrecision.Encoded} for the input alternatives including `"Seconds"` and `"Days"`
  * @category models
  */
 export const DurationPrecision = LiteralKit(["Days", "Hours", "Minutes", "Seconds", "Auto"]).pipe(
@@ -364,6 +379,7 @@ export declare namespace DurationPrecision {
   /**
    * `DurationPrecision` on the wire.
    *
+   * @see {@link DurationPrecision} for the schema that distinguishes the cases including `"Seconds"` and `"Days"`
    * @category models
    */
   export type Encoded = "Seconds" | "Days" | "Hours" | "Minutes" | "Auto"
@@ -371,6 +387,10 @@ export declare namespace DurationPrecision {
 
 /**
  * Unit the stored number of a duration property is counted in.
+ *
+ * **Details**
+ *
+ * {@link DurationPrecision} selects the finest unit to display.
  *
  * **Example** (Convert a stored duration to milliseconds)
  *
@@ -382,6 +402,7 @@ export declare namespace DurationPrecision {
  * millis // => 90000
  * ```
  *
+ * @see {@link DurationInputUnit.Encoded} for the input alternatives `"Seconds"` and `"Milliseconds"`
  * @category models
  */
 export const DurationInputUnit = LiteralKit(["Seconds", "Milliseconds"]).pipe(
@@ -396,6 +417,7 @@ export declare namespace DurationInputUnit {
   /**
    * `DurationInputUnit` on the wire.
    *
+   * @see {@link DurationInputUnit} for the schema that distinguishes the cases `"Seconds"` and `"Milliseconds"`
    * @category models
    */
   export type Encoded = "Seconds" | "Milliseconds"
@@ -421,6 +443,7 @@ export declare namespace DurationInputUnit {
  * - `dateFormatTime`: hours, minutes and seconds
  * - `dateFormatIsoInstant`: the ISO 8601 instant, independent of locale and time zone
  *
+ * @see {@link DatetimePreset.Encoded} for the input alternatives including `"DateFormatRelativeToNow"` and `"DateFormatDate"`
  * @category models
  */
 export const DatetimePreset = LiteralKit([
@@ -443,6 +466,7 @@ export declare namespace DatetimePreset {
   /**
    * `DatetimePreset` on the wire.
    *
+   * @see {@link DatetimePreset} for the schema that distinguishes the cases including `"DateFormatRelativeToNow"` and `"DateFormatDate"`
    * @category models
    */
   export type Encoded =
@@ -471,6 +495,7 @@ export declare namespace DatetimePreset {
  * behind a global artifact identifier. Resolving any of them needs a lookup
  * service.
  *
+ * @see {@link KnownType.Encoded} for the input alternatives including `"UserOrGroupId"` and `"ResourceRid"`
  * @category models
  */
 export const KnownType = LiteralKit(["UserOrGroupId", "ResourceRid", "ArtifactGid"]).pipe(
@@ -485,6 +510,7 @@ export declare namespace KnownType {
   /**
    * `KnownType` on the wire.
    *
+   * @see {@link KnownType} for the schema that distinguishes the cases including `"UserOrGroupId"` and `"ResourceRid"`
    * @category models
    */
   export type Encoded = "UserOrGroupId" | "ResourceRid" | "ArtifactGid"

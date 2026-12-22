@@ -1,6 +1,6 @@
 /**
- * The contract of a minimal, engine-agnostic SPARQL query service: the request, one result per query profile, the
- * failure, and a layer that refuses every query until a driver supplies an engine.
+ * {@link SparqlQueryService} accepts a query and returns one result per query profile. Until a driver
+ * supplies an engine, {@link UnsupportedSparqlQueryServiceLive} refuses every query.
  *
  * @packageDocumentation
  */
@@ -38,6 +38,7 @@ const contractMetadata = serviceContractMetadata({
  * SparqlQueryProfile.is.Ask("Ask") // => true
  * ```
  *
+ * @see {@link SparqlQueryProfile.Encoded} for the three query form names
  * @category models
  */
 export const SparqlQueryProfile = LiteralKit(["Select", "Ask", "Construct"]).pipe(
@@ -52,6 +53,7 @@ export declare namespace SparqlQueryProfile {
   /**
    * Encoded string literal for {@link SparqlQueryProfile}.
    *
+   * @see {@link SparqlQueryProfile} for the schema that recognizes supported query forms
    * @category models
    */
   export type Encoded = "Select" | "Ask" | "Construct"
@@ -74,6 +76,8 @@ export declare namespace SparqlQueryProfile {
  * request.profile // => "Ask"
  * ```
  *
+ * @see {@link SparqlQueryRequest.Encoded} for the query text, profile, dataset and optional timeout
+ * @see {@link SparqlQueryProfile} for the supported query forms
  * @category models
  */
 export class SparqlQueryRequest extends S.Opaque<SparqlQueryRequest, { readonly brand: unique symbol }>()(
@@ -100,6 +104,7 @@ export declare namespace SparqlQueryRequest {
   /**
    * Wire shape of a {@link SparqlQueryRequest}.
    *
+   * @see {@link SparqlQueryRequest} for the schema that checks query text and timeout
    * @category models
    */
   export interface Encoded {
@@ -126,6 +131,7 @@ export declare namespace SparqlQueryRequest {
  * result.rows // => []
  * ```
  *
+ * @see {@link SparqlSelectResult.Encoded} for the variable bindings in each row
  * @category models
  */
 export class SparqlSelectResult extends S.Opaque<SparqlSelectResult, { readonly brand: unique symbol }>()(
@@ -147,6 +153,7 @@ export declare namespace SparqlSelectResult {
   /**
    * Wire shape of a {@link SparqlSelectResult}.
    *
+   * @see {@link SparqlSelectResult} for the schema that reads RDF terms from SELECT rows
    * @category models
    */
   export interface Encoded {
@@ -167,6 +174,7 @@ export declare namespace SparqlSelectResult {
  * result.value // => true
  * ```
  *
+ * @see {@link SparqlAskResult.Encoded} for the boolean answer and its profile tag
  * @category models
  */
 export class SparqlAskResult extends S.Opaque<SparqlAskResult, { readonly brand: unique symbol }>()(
@@ -185,6 +193,7 @@ export declare namespace SparqlAskResult {
   /**
    * Wire shape of a {@link SparqlAskResult}.
    *
+   * @see {@link SparqlAskResult} for the schema that checks an ASK response
    * @category models
    */
   export interface Encoded {
@@ -207,6 +216,7 @@ export declare namespace SparqlAskResult {
  * HashSet.size(result.dataset.quads) // => 0
  * ```
  *
+ * @see {@link SparqlConstructResult.Encoded} for the dataset returned with the Construct tag
  * @category models
  */
 export class SparqlConstructResult extends S.Opaque<SparqlConstructResult, { readonly brand: unique symbol }>()(
@@ -228,6 +238,7 @@ export declare namespace SparqlConstructResult {
   /**
    * Wire shape of a {@link SparqlConstructResult}.
    *
+   * @see {@link SparqlConstructResult} for the schema that reads the constructed graph
    * @category models
    */
   export interface Encoded {
@@ -249,6 +260,10 @@ export declare namespace SparqlConstructResult {
  * Result.isSuccess(result) // => true
  * ```
  *
+ * @see {@link SparqlQueryResult.Encoded} for the three tagged response formats
+ * @see {@link SparqlSelectResult} for variable bindings
+ * @see {@link SparqlAskResult} for a boolean answer
+ * @see {@link SparqlConstructResult} for a constructed dataset
  * @category models
  */
 export const SparqlQueryResult = S.Union([SparqlSelectResult, SparqlAskResult, SparqlConstructResult]).pipe(
@@ -265,6 +280,7 @@ export declare namespace SparqlQueryResult {
   /**
    * Wire shape of a {@link SparqlQueryResult}.
    *
+   * @see {@link SparqlQueryResult} for the schema that selects a result by query profile
    * @category models
    */
   export type Encoded = SparqlSelectResult.Encoded | SparqlAskResult.Encoded | SparqlConstructResult.Encoded
@@ -281,6 +297,7 @@ export declare namespace SparqlQueryResult {
  * SparqlQueryErrorReason.is.UnsupportedProfile("UnsupportedProfile") // => true
  * ```
  *
+ * @see {@link SparqlQueryErrorReason.Encoded} for the failure codes a driver can report
  * @category models
  */
 export const SparqlQueryErrorReason = LiteralKit(["UnsupportedProfile", "Unimplemented"]).pipe(
@@ -299,6 +316,7 @@ export declare namespace SparqlQueryErrorReason {
   /**
    * Encoded string literal for {@link SparqlQueryErrorReason}.
    *
+   * @see {@link SparqlQueryErrorReason} for the schema that recognizes query failure reasons
    * @category models
    */
   export type Encoded = "UnsupportedProfile" | "Unimplemented"
@@ -319,6 +337,7 @@ export declare namespace SparqlQueryErrorReason {
  * error.reason // => "UnsupportedProfile"
  * ```
  *
+ * @see {@link SparqlQueryError.Encoded} for the failure tag, reason and message
  * @category errors
  */
 export class SparqlQueryError extends S.TaggedError<SparqlQueryError, { readonly brand: unique symbol }>(
@@ -344,6 +363,7 @@ export declare namespace SparqlQueryError {
   /**
    * Wire shape of a {@link SparqlQueryError}.
    *
+   * @see {@link SparqlQueryError} for the typed failure returned by the query service
    * @category models
    */
   export interface Encoded {
@@ -356,6 +376,7 @@ export declare namespace SparqlQueryError {
 /**
  * SPARQL query service contract shape: run one query over a dataset.
  *
+ * @see {@link SparqlQueryService} for the service tag a query engine provides
  * @category services
  */
 export interface SparqlQueryServiceShape {
@@ -385,6 +406,7 @@ export interface SparqlQueryServiceShape {
  * result.profile // => "Ask"
  * ```
  *
+ * @see {@link SparqlQueryServiceShape} for the execute operation a driver implements
  * @category services
  */
 export class SparqlQueryService extends Context.Service<SparqlQueryService, SparqlQueryServiceShape>()(
@@ -427,6 +449,8 @@ const execute: SparqlQueryServiceShape["execute"] = Effect.fn("UnsupportedSparql
  * error.reason // => "Unimplemented"
  * ```
  *
+ * @see {@link SparqlQueryService} for the service this layer provides
+ * @see {@link SparqlQueryError} for the failure returned for every query
  * @category layers
  */
 export const UnsupportedSparqlQueryServiceLive = Layer.succeed(SparqlQueryService, SparqlQueryService.of({ execute }))

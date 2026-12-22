@@ -39,7 +39,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importDraft } from "./ImportDraft.table.ts"
 import { importSuggestion } from "./ImportSuggestion.table.ts"
-import { auditLine } from "./internal/auditLine.ts"
+import { suggestionAuditLine } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 import { suggestionRows } from "./internal/storedSuggestion.ts"
@@ -75,7 +75,7 @@ export const SuggestionStoreD1 = Layer.effect(
   Effect.gen(function* () {
     const query = yield* drizzleReads
     const { batch } = yield* D1
-    const line = yield* auditLine
+    const line = yield* suggestionAuditLine
 
     // Each row read on its own (`suggestionFromStored`): one that says no whole suggestion is left out, never the list.
     const findAll = SqlSchema.findAll({

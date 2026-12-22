@@ -12,6 +12,8 @@ options:
   - "Not in Move 6"
 recommended: "Everything of that org"
 answer: "Everything of that org"
+governs:
+  - packages/usage/domain/src/Allowance/ForgetAllowance.rewrite.ts#ForgetAllowance
 ---
 
 Asked as move 6 (people) began.

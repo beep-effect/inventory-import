@@ -48,6 +48,7 @@ const FormatInputKind = LiteralKit(["Number", "Day", "Instant", "Flag", "Text"])
  *
  * A number to print: every numeric type, held exactly as a decimal.
  *
+ * @see {@link NumberInput.Encoded} for the `Number` record with `value`
  * @category models
  */
 export class NumberInput extends S.Opaque<NumberInput, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace NumberInput {
   /**
    * `NumberInput` on the wire.
    *
+   * @see {@link NumberInput} for the schema that checks the `Number` record with `value`
    * @category models
    */
   export interface Encoded {
@@ -72,6 +74,7 @@ export declare namespace NumberInput {
 /**
  * A day on the calendar to print.
  *
+ * @see {@link DayInput.Encoded} for the `Day` record with `value`
  * @category models
  */
 export class DayInput extends S.Opaque<DayInput, { readonly brand: unique symbol }>()(
@@ -85,6 +88,7 @@ export declare namespace DayInput {
   /**
    * `DayInput` on the wire.
    *
+   * @see {@link DayInput} for the schema that checks the `Day` record with `value`
    * @category models
    */
   export interface Encoded {
@@ -96,6 +100,7 @@ export declare namespace DayInput {
 /**
  * An instant to print.
  *
+ * @see {@link InstantInput.Encoded} for the `Instant` record with `value`
  * @category models
  */
 export class InstantInput extends S.Opaque<InstantInput, { readonly brand: unique symbol }>()(
@@ -109,6 +114,7 @@ export declare namespace InstantInput {
   /**
    * `InstantInput` on the wire.
    *
+   * @see {@link InstantInput} for the schema that checks the `Instant` record with `value`
    * @category models
    */
   export interface Encoded {
@@ -120,6 +126,7 @@ export declare namespace InstantInput {
 /**
  * A yes or no to print.
  *
+ * @see {@link FlagInput.Encoded} for the `Flag` record with `value`
  * @category models
  */
 export class FlagInput extends S.Opaque<FlagInput, { readonly brand: unique symbol }>()(
@@ -133,6 +140,7 @@ export declare namespace FlagInput {
   /**
    * `FlagInput` on the wire.
    *
+   * @see {@link FlagInput} for the schema that checks the `Flag` record with `value`
    * @category models
    */
   export interface Encoded {
@@ -144,6 +152,7 @@ export declare namespace FlagInput {
 /**
  * A text to print.
  *
+ * @see {@link TextInput.Encoded} for the `Text` record with `value`
  * @category models
  */
 export class TextInput extends S.Opaque<TextInput, { readonly brand: unique symbol }>()(
@@ -157,6 +166,7 @@ export declare namespace TextInput {
   /**
    * `TextInput` on the wire.
    *
+   * @see {@link TextInput} for the schema that checks the `Text` record with `value`
    * @category models
    */
   export interface Encoded {
@@ -170,8 +180,9 @@ export declare namespace TextInput {
  *
  * **Details**
  *
- * What a formatting rule prints: a number, a day, an instant, a yes or no, or a text.
+ * {@link formatValue} prints a number ({@link NumberInput}), a day ({@link DayInput}), an instant ({@link InstantInput}), a yes or no ({@link FlagInput}) or text ({@link TextInput}).
  *
+ * @see {@link FormatInput.Encoded} for the input alternatives including `NumberInput.Encoded` and `DayInput.Encoded`
  * @category models
  */
 export const FormatInput = FormatInputKind.mapMembers(() =>
@@ -189,6 +200,7 @@ export declare namespace FormatInput {
   /**
    * `FormatInput` on the wire.
    *
+   * @see {@link FormatInput} for the schema that distinguishes the cases including `NumberInput.Encoded` and `DayInput.Encoded`
    * @category models
    */
   export type Encoded =
@@ -204,8 +216,10 @@ export declare namespace FormatInput {
  *
  * **Details**
  *
- * Why a rule could not print a value.
+ * When {@link formatValue} fails, the `reason` field of {@link FormatRefused} explains what went wrong
+ * and `text` identifies the offending input.
  *
+ * @see {@link FormatRefusedReason.Encoded} for the input alternatives including `"NotItsValue"` and `"NotACurrencyCode"`
  * @category models
  */
 export const FormatRefusedReason = LiteralKit([
@@ -225,6 +239,7 @@ export declare namespace FormatRefusedReason {
   /**
    * `FormatRefusedReason` on the wire.
    *
+   * @see {@link FormatRefusedReason} for the schema that distinguishes the cases including `"NotItsValue"` and `"NotACurrencyCode"`
    * @category models
    */
   export type Encoded =
@@ -243,8 +258,9 @@ export declare namespace FormatRefusedReason {
  *
  * **Details**
  *
- * A value a rule could not print, with why and the text at fault: a currency code or a unit the locale does not know, a fraction where a label needs a whole number, a number with no label, a zone that is not one.
+ * A value {@link formatValue} could not print, with its {@link FormatRefusedReason} and the text at fault: a currency code or a unit the locale does not know, a fraction where a label needs a whole number, a number with no label, a zone that is not one.
  *
+ * @see {@link FormatRefused.Encoded} for the `reason` and `text` fields
  * @category models
  */
 export class FormatRefused extends S.Opaque<FormatRefused, { readonly brand: unique symbol }>()(
@@ -258,6 +274,7 @@ export declare namespace FormatRefused {
   /**
    * `FormatRefused` on the wire.
    *
+   * @see {@link FormatRefused} for the schema that checks the `reason` and `text` fields
    * @category models
    */
   export interface Encoded {

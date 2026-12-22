@@ -405,7 +405,7 @@ const answerOf: {
         onNone: () => "Open",
         onSome: (decision) => {
           if (decision.place.kind === "LeftOut") return "Out"
-          const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
+          const column = O.getOrElse(Problem.columnOf(problem), () => "")
           if (A.contains(decision.accepted, column)) return "Answered"
           return O.match(R.get(decision.edits, column), {
             onNone: () => "Open",
@@ -490,7 +490,7 @@ export function reviewJobs(input: {
                 onNone: () =>
                   `${index === 0 ? "Line" : "line"} ${entry.line} says “length” for ${entry.material}: pick m or pcs`,
                 onSome: (hint) =>
-                  `${index === 0 ? "Line" : "line"} ${entry.line} says “length” for ${entry.material}: pick m or pcs (${hint.label}, ${O.match(hint.note, { onNone: () => "suggested", onSome: (note) => note })})`
+                  `${index === 0 ? "Line" : "line"} ${entry.line} says “length” for ${entry.material}: pick m or pcs (${hint.label}, ${O.getOrElse(hint.note, () => "suggested")})`
               })
             }
             if (problem.kind === "comma")

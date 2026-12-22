@@ -106,17 +106,18 @@ const objectTypeSeedFields = {
  *
  * A kind of object: its names, its declared properties, which of them identifies and which names an object, and their metadata.
  *
- * `primaryKey` and `titleProperty` are keys of `properties`, and the primary key's type tag is a primary key kind.
+ * `primaryKey` and `titleProperty` are keys of `properties`, and the primary key's type tag belongs to {@link PrimaryKeyKind}.
  *
  * **Gotchas**
  *
  * Because those checks span fields, the schema is a class with a generator
  * link (random fields would almost never agree with each other). Values are
  * therefore instances: build them with `ObjectType.make` or by decoding, not
- * as bare object literals. A key of `properties` that is not a property name
+ * as bare object literals. A key of `properties` that fails {@link PropertyApiName}
  * (the empty string) is dropped on decode instead of failing it, as in every
  * record keyed by a name.
  *
+ * @see {@link ObjectType.Encoded} for fields such as `apiName` and `displayName`
  * @category models
  */
 export class ObjectType extends S.Class<ObjectType, { readonly brand: unique symbol }>($I.id("ObjectType"))(
@@ -294,6 +295,7 @@ export declare namespace ObjectType {
   /**
    * `ObjectType` on the wire.
    *
+   * @see {@link ObjectType} for the schema that checks fields such as `apiName` and `displayName`
    * @category models
    */
   export interface Encoded {

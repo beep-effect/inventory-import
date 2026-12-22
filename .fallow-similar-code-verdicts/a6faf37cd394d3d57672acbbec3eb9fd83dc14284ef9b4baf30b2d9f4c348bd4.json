@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6faf37cd394d3d57672acbbec3eb9fd83dc14284ef9b4baf30b2d9f4c348bd4",
+  "review_key": "similar-code:review:v1:c2049c1e07d820fc3bc7bdd1277e4bf720db2e5b56416ca1fde9d362c9c08784",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn resolves site settings and calls authRules to build the shared Better Auth policy, including provider link validation and session hooks. It then selects D1 plugins with composeAuth and supplies the database to the layer. The shared policy already has one implementation. Combining these functions would tie it to the D1 runtime."
+}

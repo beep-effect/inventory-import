@@ -226,10 +226,7 @@ export const makeBox: {
       const now = get(box)
       const value = get(held)
       const askedSearch = readSearch(value)
-      const draft = O.filter(
-        Box.draftOf(now),
-        (typed) => O.match(now.asked, { onNone: () => typed.over, onSome: (asked) => asked }) === value
-      )
+      const draft = O.filter(Box.draftOf(now), (typed) => O.getOrElse(now.asked, () => typed.over) === value)
       return O.match(draft, {
         onNone: () => Shown.make({ draft: value, asked: value, search: askedSearch, askedSearch, waiting: false }),
         onSome: ({ entry }) =>

@@ -12,6 +12,7 @@ import * as Str from "effect/String"
  *   the line. A bare `##`, with no `[` straight after it, is not a command.
  *
  * Lines are what .NET reading a stream gives: split at CRLF, CR or LF.
+ * @see {@link isCommand} for the two parser rules for a single line
  */
 
 /** The runner's line breaks. */
@@ -24,12 +25,12 @@ const DOT_NET_WHITESPACE = /^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a
  */
 export const isDotNetWhitespace = (ch: string): boolean => DOT_NET_WHITESPACE.test(ch)
 
-/** Would the runner read this one line as a command, by either parser. */
+/** Test one line with both parsers. Use {@link commandLines} to check a whole log. */
 export const isCommand = (line: string): boolean => {
   let i = 0
   while (O.exists(Str.charAt(line, i), isDotNetWhitespace)) i++
   return Str.slice(i, i + 2)(line) === "::" || Str.includes("##[")(line)
 }
 
-/** The lines of `text` the runner would read as a command. */
+/** The lines of `text` that {@link isCommand} recognizes as commands. */
 export const commandLines = (text: string): ReadonlyArray<string> => A.filter(Str.split(LINE_BREAK)(text), isCommand)

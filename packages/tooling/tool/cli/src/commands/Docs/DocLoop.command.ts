@@ -21,17 +21,18 @@ import { docLoopWorkstation } from "./DocLoopReview.task.ts"
 import { sweepLinks } from "./DocSweep.task.ts"
 
 const review = (
-  input: Parameters<typeof runDocLoop>[0] & { readonly fullInventory: boolean }
+  input: Parameters<typeof runDocLoop>[0] & { readonly fullInventory: boolean; readonly changedBlocks: boolean }
 ): ReturnType<typeof runDocLoop> => {
-  if (!input.fullInventory) return runDocLoop(input)
-  if (input.applyOnly || input.writtenCategories || A.isReadonlyArrayNonEmpty(input.under))
+  const modes = A.filter([input.fullInventory, input.changedBlocks], (enabled) => enabled)
+  if (A.isReadonlyArrayEmpty(modes)) return runDocLoop(input)
+  if (modes.length > 1 || input.applyOnly || input.writtenCategories || A.isReadonlyArrayNonEmpty(input.under))
     return Effect.fail(
       RepoError.make({
         path: "docs loop",
-        message: "Use --full-inventory alone to review a complete owner without publishing."
+        message: "Use either --full-inventory or --changed-blocks alone for a read-only link review."
       })
     )
-  return docLoopWorkstation.pipe(Effect.andThen(sweepLinks({ asked: input.asked })))
+  return docLoopWorkstation.pipe(Effect.andThen(sweepLinks({ asked: input.asked, changedBlocks: input.changedBlocks })))
 }
 
 /**
@@ -43,6 +44,10 @@ export const docsLoopCommand = Command.make(
   "loop",
   {
     package: Argument.String("package").pipe(Argument.withDescription("The workspace name or folder to review")),
+    changedBlocks: Flag.Boolean("changed-blocks").pipe(
+      Flag.withDescription("Review only added or edited JSDoc blocks since the merge base with main"),
+      Flag.withDefault(false)
+    ),
     fullInventory: Flag.Boolean("full-inventory").pipe(
       Flag.withDescription(
         "Review every inventory item independently twice and save local receipts without publishing"
@@ -63,10 +68,11 @@ export const docsLoopCommand = Command.make(
       Flag.optional
     )
   },
-  ({ package: pkg, fullInventory, applyOnly, writtenCategories, under }) =>
+  ({ package: pkg, fullInventory, changedBlocks, applyOnly, writtenCategories, under }) =>
     review({
       asked: pkg,
       fullInventory,
+      changedBlocks,
       applyOnly,
       writtenCategories,
       under: O.getOrElse(under, A.empty<string>)
@@ -81,9 +87,13 @@ export const docsLoopCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Review and fix one package's documentation on the workstation"),
   Command.withDescription(
-    "Use --full-inventory alone at a clean checked commit for a read-only review of every block and uncovered export in a workspace or . for the repository root. Two isolated readers save resumable verdicts under .data/docs/link-sweep. Open findings fail the run. For the stale queue on a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings independently and apply only confirmed replacements. Each stage requires a tool-free subscription runner with structured output and no MCP or saved session. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. Add --under <path> (repeatable) to review only source files under those package-relative source paths and record only that subset in the review ledgers so large packages can be reviewed in resumable slices. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts."
+    "Use --full-inventory alone at a clean checked commit for a read-only review of every block and uncovered export in a workspace or . for the repository root. Use --changed-blocks instead for added or edited JSDoc blocks since the merge base with main. Two isolated readers save resumable verdicts under .data/docs/link-sweep for full reviews or .data/docs/link-sweep-changed for edits. Open findings fail the run. For the stale queue on a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings independently and apply only confirmed replacements. Each stage requires a tool-free subscription runner with structured output and no MCP or saved session. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. Add --under <path> (repeatable) to review only source files under those package-relative source paths and record only that subset in the review ledgers so large packages can be reviewed in resumable slices. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts."
   ),
   examples([
+    {
+      words: "@beep/table-schema --changed-blocks",
+      does: "Checks only the JSDoc blocks changed on the branch"
+    },
     {
       words: "@inventory/catalog-domain",
       does: "Reviews and publishes documentation changes for the catalog domain"

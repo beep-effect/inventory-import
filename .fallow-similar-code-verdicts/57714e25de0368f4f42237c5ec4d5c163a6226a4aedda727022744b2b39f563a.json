@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57714e25de0368f4f42237c5ec4d5c163a6226a4aedda727022744b2b39f563a",
+  "review_key": "similar-code:review:v1:ee13d7eab27d9776bdc3cd9ed1886a2da64d21942af60defc829a358cee33312",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "viewReaderScripted supplies an isolated queue of replies decoded as ViewCommand to readerFor. The latter builds questions, enforces the length limit and returns ViewReading for every source, including the live provider and the reader without a key. The scripted reader already delegates these steps to readerFor."
+}

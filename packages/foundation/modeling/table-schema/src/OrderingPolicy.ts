@@ -58,6 +58,7 @@ const OrderingViolationKind = LiteralKit(["UnknownSortProperty", "NotOrderable"]
 /**
  * A sort keys on a property that the object type does not declare.
  *
+ * @see {@link UnknownSortProperty.Encoded} for the `UnknownSortProperty` record with `property`
  * @category models
  */
 export class UnknownSortProperty extends S.Opaque<UnknownSortProperty, { readonly brand: unique symbol }>()(
@@ -75,6 +76,7 @@ export declare namespace UnknownSortProperty {
   /**
    * `UnknownSortProperty` on the wire.
    *
+   * @see {@link UnknownSortProperty} for the schema that checks the `UnknownSortProperty` record with `property`
    * @category models
    */
   export interface Encoded {
@@ -86,6 +88,11 @@ export declare namespace UnknownSortProperty {
 /**
  * A sort keys on a property whose type has no order: a list or a group of fields.
  *
+ * **Details**
+ *
+ * {@link orderable} records which property types support sorting.
+ *
+ * @see {@link NotOrderable.Encoded} for the `NotOrderable` record with `property` and `propertyType`
  * @category models
  */
 export class NotOrderable extends S.Opaque<NotOrderable, { readonly brand: unique symbol }>()(
@@ -104,6 +111,7 @@ export declare namespace NotOrderable {
   /**
    * `NotOrderable` on the wire.
    *
+   * @see {@link NotOrderable} for the schema that checks the `NotOrderable` record with `property` and `propertyType`
    * @category models
    */
   export interface Encoded {
@@ -116,6 +124,11 @@ export declare namespace NotOrderable {
 /**
  * One way an ordering can disagree with the object type it is meant for.
  *
+ * **Details**
+ *
+ * {@link checkOrdering} reports an unknown key ({@link UnknownSortProperty}) or a property whose type has no order ({@link NotOrderable}).
+ *
+ * @see {@link OrderingViolation.Encoded} for the input alternatives `UnknownSortProperty.Encoded` and `NotOrderable.Encoded`
  * @category models
  */
 export const OrderingViolation = OrderingViolationKind.mapMembers(() =>
@@ -133,6 +146,7 @@ export declare namespace OrderingViolation {
   /**
    * `OrderingViolation` on the wire.
    *
+   * @see {@link OrderingViolation} for the schema that distinguishes the cases `UnknownSortProperty.Encoded` and `NotOrderable.Encoded`
    * @category models
    */
   export type Encoded = UnknownSortProperty.Encoded | NotOrderable.Encoded

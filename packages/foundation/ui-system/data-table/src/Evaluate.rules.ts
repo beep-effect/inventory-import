@@ -250,14 +250,12 @@ const leafPredicate: {
       onSome: (scalar) => {
         const compare = comparisonOf(leaf, scalar, locale)
         return (row) =>
-          O.match(read(row), {
-            onNone: () => false,
-            onSome: (value) =>
-              A.some(
-                A.filter(elementsOf(value), (element) => !isBlankFor(scalar.is)(O.some(element))),
-                (candidate) => A.some(operands, (operand) => compare(candidate, operand))
-              )
-          })
+          O.exists(read(row), (value) =>
+            A.some(
+              A.filter(elementsOf(value), (element) => !isBlankFor(scalar.is)(O.some(element))),
+              (candidate) => A.some(operands, (operand) => compare(candidate, operand))
+            )
+          )
       }
     })
   }

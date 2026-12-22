@@ -1,5 +1,5 @@
 /**
- * Whether a model can be asked: the answerer says so, and a feature with none goes straight to its rules.
+ * The suggestion and view operations report availability before a feature spends a call.
  *
  * @packageDocumentation
  */

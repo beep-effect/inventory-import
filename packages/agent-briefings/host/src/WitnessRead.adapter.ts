@@ -39,7 +39,8 @@ const restart = () =>
 
 /**
  * Wait for {@link materializeWitnessSnapshot} to build the authorized repository snapshot before accepting SQL.
- * Check that the generation is still current before passing each query to {@link WitnessSql}.
+ * Check that the generation is still current before passing each local query to {@link WitnessSql}.
+ * For a {@link BriefingSubject}, fetch the {@link Briefing} from the worker for that same generation.
  *
  * @category programs
  */

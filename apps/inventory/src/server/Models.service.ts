@@ -61,7 +61,6 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -130,7 +129,7 @@ import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
-import { hostedReader, remoteReader } from "@inventory/catalog-host/ViewReader"
+import { ViewReaderOpenRouter, hostedReader, remoteReader } from "@inventory/catalog-host/ViewReader"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -270,7 +269,7 @@ export declare namespace ModelsUnreachable {
  */
 export interface ModelsShape {
   /** The view call on the host of the catalog, using the site's provider when hosted in memory. */
-  readonly assistant: (answerer: Answerer["Service"]) => ViewReaderShape["read"]
+  readonly assistant: (reader: ViewReaderShape) => ViewReaderShape["read"]
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
   readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
   /** The catalog's server command client and member query client, scoped to a request. */
@@ -558,7 +557,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             step: "Models.member"
           })
         })
-        const assistant: ModelsShape["assistant"] = (answerer) => hostedReader({ answerer, toolkit: hosted.assistant })
+        const assistant: ModelsShape["assistant"] = (reader) => hostedReader({ reader, toolkit: hosted.assistant })
         return Models.of({
           assistant,
           usageServer,
@@ -1606,9 +1605,9 @@ export const HostedViewReader = Layer.effect(
   ViewReader,
   Effect.gen(function* () {
     const models = yield* Models
-    const answerer = yield* Answerer
-    const status: ViewReaderShape["status"] = answerer.status
-    const read: ViewReaderShape["read"] = models.assistant(answerer)
+    const reader = yield* ViewReader
+    const status: ViewReaderShape["status"] = reader.status
+    const read: ViewReaderShape["read"] = models.assistant(reader)
     return ViewReader.of({ status, read })
   })
-)
+).pipe(Layer.provide(ViewReaderOpenRouter))

@@ -15,6 +15,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The outer representation of a decoded field, independently of its table data type.
  *
+ * @see {@link HeldRepresentation.Encoded} for the input alternatives including `"Plain"` and `"Option"`
  * @category models
  */
 export const HeldRepresentation = LiteralKit(["Plain", "Option", "Nullable", "Undefinable", "Nullish", "Unknown"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace HeldRepresentation {
   /**
    * `HeldRepresentation` on the wire.
    *
+   * @see {@link HeldRepresentation} for the schema that distinguishes the cases including `"Plain"` and `"Option"`
    * @category models
    */
   export type Encoded = "Plain" | "Option" | "Nullable" | "Undefinable" | "Nullish" | "Unknown"

@@ -822,12 +822,9 @@ const closesFence: {
   (mark: string): (text: string) => boolean
   (text: string, mark: string): boolean
 } = dual(2, (text: string, mark: string): boolean =>
-  O.match(Str.match(/^\s*(`{3,}|~{3,})\s*$/)(text), {
-    onNone: () => false,
-    onSome: (found) => {
-      const closing = `${found[1]}`
-      return Str.startsWith(Str.slice(0, 1)(mark))(closing) && closing.length >= mark.length
-    }
+  O.exists(Str.match(/^\s*(`{3,}|~{3,})\s*$/)(text), (found) => {
+    const closing = `${found[1]}`
+    return Str.startsWith(Str.slice(0, 1)(mark))(closing) && closing.length >= mark.length
   })
 )
 

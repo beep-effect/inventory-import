@@ -717,7 +717,7 @@ layer(
   )
 )("local inventory HTTPS", (it) => {
   it.effect(
-    "the model Worker reads the secure cookie issued by the named local site",
+    "the named local model Worker reads the secure cookie and excludes the disposable test operator",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
@@ -726,6 +726,7 @@ layer(
       const origin = "https://inventory-checkout.localhost:2443"
       yield* localInventory.pipe(
         Effect.provideService(KeptAcrossRestarts, true),
+        Effect.provideService(GivenLocalSettings, { AUTH_OPERATOR_EMAILS: Redacted.make("ada@example.test") }),
         Effect.provideService(
           ConfigProvider.ConfigProvider,
           ConfigProvider.fromUnknown({ PORTLESS_URL: origin, PORT: "4456", USER: "ada" })
@@ -735,6 +736,7 @@ layer(
       const model = stack.resources.ModelWorker
       assertDefined(model)
       expect(model.Props.env.BETTER_AUTH_SECURE_COOKIES).toBe("true")
+      expect(model.Props.env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
       expect(websiteEnv(stack).BETTER_AUTH_URL).toBe(origin)
     })
   )
@@ -747,7 +749,7 @@ layer(
   )
 )("local inventory telemetry", (it) => {
   it.effect(
-    "binds the configured local collector and secret headers to both Workers",
+    "binds the collector, headers and disposable test operator to both local Workers",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
@@ -755,8 +757,10 @@ layer(
     > {
       const endpoint = "http://localhost:4318/otlp"
       const headers = "authorization=Bearer%20synthetic,x-tenant=local"
+      const operator = "ada@example.test"
       const result = yield* localInventory.pipe(
         Effect.provideService(GivenLocalSettings, {
+          AUTH_OPERATOR_EMAILS: Redacted.make(operator),
           OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make(endpoint),
           OTEL_EXPORTER_OTLP_HEADERS: Redacted.make(headers)
         })
@@ -770,6 +774,10 @@ layer(
       expect(modelHeaders).toBe(headers)
       expect(model.Props.env.OTEL_SERVICE_NAME).toBe("inventory-model")
       const site = websiteEnv(stack)
+      const modelOperator = yield* readSecret(model.Props.env.AUTH_OPERATOR_EMAILS)
+      const siteOperator = yield* readSecret(site.AUTH_OPERATOR_EMAILS)
+      expect(modelOperator).toBe(operator)
+      expect(siteOperator).toBe(operator)
       const siteEndpoint = yield* readSecret(site.OTEL_EXPORTER_OTLP_ENDPOINT)
       const siteHeaders = yield* readSecret(site.OTEL_EXPORTER_OTLP_HEADERS)
       expect(siteEndpoint).toBe(endpoint)

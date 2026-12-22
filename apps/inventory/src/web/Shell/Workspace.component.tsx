@@ -20,7 +20,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { importInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
-import { importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importPageViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
 import type { ChunkLoad } from "@inventory/client/Chunk.browser"
 import { ChunkNotLoaded, loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
@@ -89,7 +89,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
   const { actor } = useAtomValue(sessionView)
   const label = useAtomValue(pageLabel)
   // The same read the import page shows: no second request.
-  const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShownOf }))
+  const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importPageViewOf }))
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
   const inImport = AppPath.is["/"](props.page.path) && O.isSome(props.importId)
   // The organization is already named at the top of the sidebar: beside a narrow page the bar keeps its room.

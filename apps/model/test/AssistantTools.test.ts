@@ -28,8 +28,10 @@ import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavail
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/ScriptedAnswer.value"
 import { viewReader } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
+import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import type { ViewReading } from "@inventory/catalog-domain/Assistant/values/ViewReading.value"
 import { facetsOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
@@ -87,7 +89,7 @@ layer(
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable | ViewReading, HostedModels | Scope.Scope> {
       const hosted = yield* HostedModels
       const provider = yield* Layer.build(
-        Answerer.scripted({
+        viewReaderScripted({
           model: "scripted/binding",
           answers: [
             ScriptedAnswer.cases.Answer.make({
@@ -96,8 +98,8 @@ layer(
           ]
         })
       )
-      const answerer = Context.get(provider, Answerer)
-      const { fetch } = yield* modelsWorker.pipe(Effect.provideService(HostedModels, { ...hosted, answerer }))
+      const reader = Context.get(provider, ViewReader)
+      const { fetch } = yield* modelsWorker.pipe(Effect.provideService(HostedModels, { ...hosted, reader }))
       const scope = yield* Effect.scope
       const http = throughBinding({ fetch, scope })
       const asked = ViewRequest.make({

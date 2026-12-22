@@ -1,12 +1,10 @@
 /**
  * One import as this tab holds it: its view, its staged rows and the workbook it was read from. The rule this file
- * protects: a staged file's rows, which never change, are asked for once and kept for the page, and an import found
- * removed is let go and named whatever step the page draws.
+ * protects: the page reads a staged file's rows just once because they never change.
  *
  * @packageDocumentation
  */
 
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -14,12 +12,12 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { member } from "@inventory/client/Member.atoms"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogApi } from "../Catalog.runtime.ts"
-import { removedHere } from "../Draft/Draft.runtime.ts"
 import type { OpenWorkbook } from "./values/OpenWorkbook.value.ts"
 
 /**
@@ -59,27 +57,25 @@ export const importViewOf = perKey((id: ImportId) =>
 export const importViewShownOf = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importViewOf(id)))
 
 /**
- * Mounted by the import page, whatever it draws: an import opened by its address and found removed has no step to
- * follow its draft, and what the person's closed tabs kept for it is let go and named here all the same.
+ * The removal the open page received for this import. Only the page opens the model watch, so the workspace can
+ * show the same result without loading the import commands.
  *
  * @category constructors
  */
-export const followRemovalOf = perKey((id: ImportId) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
-      const registry = get.registry
-      get.subscribe(
-        importViewShownOf(id),
-        (result) => {
-          if (!AsyncResult.isFailure(result) || result.waiting) return
-          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(ImportNotFound.is))
-          if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
-        },
-        { immediate: true }
-      )
-    }),
-    0
-  )
+export const removalOf = perKey((_id: ImportId) => Atom.make(O.none<ImportNotFound>()))
+
+/**
+ * The page and its breadcrumb share one view. A removal in this organization supersedes the last HTTP response.
+ *
+ * @category constructors
+ */
+export const importPageViewOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const gone = get(removalOf(id))
+    if (O.isSome(gone) && O.exists(get(member), (who) => who.organizationId === gone.value.organizationId))
+      return AsyncResult.fail(gone.value)
+    return get(importViewShownOf(id))
+  })
 )
 
 /**

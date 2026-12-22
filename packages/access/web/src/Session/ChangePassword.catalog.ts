@@ -85,7 +85,7 @@ export const changePasswordBook = {
     NoPassword: "This account has no password to change.",
     BadLength: "Use a new password with 12 to 128 characters.",
     Compromised: "That password appeared in a data breach. Choose a different one.",
-    OperatorRefused: "An operator cannot set a password while signed in as a person.",
+    OperatorRefused: "You can’t change this person’s password during support. They can change it in their own session.",
     ConfirmAgain: "Your password was not changed. Confirm your sign-in to try again.",
     TryAgain: "Your password could not be changed. Try again."
   },
@@ -168,10 +168,10 @@ export const changePasswordBook = {
       reviewed: false
     }),
     OperatorRefused: modelEntry({
-      text: "Un operador no puede establecer una contraseña mientras inicia sesión como persona.",
-      sourceHash: "bd4de98561802a345b407adf40b6a8bf0335b6b4e00bcf31473adfac1a5d2273",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
+      text: "No puede cambiar la contraseña de esta persona durante la asistencia. La persona puede cambiarla en su propia sesión.",
+      sourceHash: "4f80c9071744df7df3e207d1fa54a905c9010cda6d20d4bc226c772ba88cf218",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-22",
       reviewed: false
     }),
     ConfirmAgain: modelEntry({

@@ -13,11 +13,12 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Redacted from "effect/Redacted"
 
 import * as Alchemy from "alchemy"
 
 import { InfraStage } from "./InfraStage.service.ts"
-import { inventory, stackProviders } from "./Inventory.stack.ts"
+import { GivenLocalSettings, inventory, stackProviders } from "./Inventory.stack.ts"
 import { refusalsAsConfig } from "./internal/deployment.ts"
 
 /**
@@ -27,6 +28,15 @@ import { refusalsAsConfig } from "./internal/deployment.ts"
  * @category constants
  */
 export const localStackState = Alchemy.inMemoryState()
+
+/**
+ * Give the disposable stack a seed operator for the duration of a test deployment.
+ * The site and model Workers need the same operator to found the sample organizations.
+ *
+ * @category combinators
+ */
+export const withSeedOperator = (email: string) =>
+  Effect.provideService(GivenLocalSettings, { AUTH_OPERATOR_EMAILS: Redacted.make(email) })
 
 /**
  * The app on this machine: `bun run beep infra dev` from the repository root.

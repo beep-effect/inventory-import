@@ -17,7 +17,6 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
-import { identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -245,7 +244,7 @@ export const ask = Effect.fnUntraced(
 
     const model = A.findFirst(response.content, (part) => part.type === "response-metadata").pipe(
       O.flatMap((part) => ModelName.decodeUnknownOption(part.modelId)),
-      O.match({ onNone: () => options.model, onSome: identity })
+      O.getOrElse(() => options.model)
     )
     // A missing price on any round leaves the total unknown.
     const costMicroUsd = O.map(

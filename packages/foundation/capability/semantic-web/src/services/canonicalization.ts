@@ -1,6 +1,6 @@
 /**
- * The contract of RDF dataset canonicalization: the requests, results and failure of a service that writes a dataset
- * as canonical text and fingerprints it. A driver implements it; this module holds no engine.
+ * {@link CanonicalizationService} writes canonical RDF text and fingerprints datasets. This module defines
+ * the requests, results and errors. A driver supplies the engine.
  *
  * @packageDocumentation
  */
@@ -43,6 +43,7 @@ const contractMetadata = serviceContractMetadata({
  * CanonicalizationAlgorithm.is["rdfc-1.0"]("rdfc-1.0") // => true
  * ```
  *
+ * @see {@link CanonicalizationAlgorithm.Encoded} for the algorithm names sent with a request
  * @category models
  */
 // literal-case: rdfc-1.0 is the W3C algorithm's name, and both names are the wire values a request carries
@@ -58,6 +59,7 @@ export declare namespace CanonicalizationAlgorithm {
   /**
    * Encoded string literal for {@link CanonicalizationAlgorithm}.
    *
+   * @see {@link CanonicalizationAlgorithm} for the distinction between graph identity and lexical ordering
    * @category models
    */
   export type Encoded = "rdfc-1.0" | "lexical-sort-v1"
@@ -74,6 +76,7 @@ export declare namespace CanonicalizationAlgorithm {
  * CanonicalizationErrorReason.is.UnsupportedAlgorithm("UnsupportedAlgorithm") // => true
  * ```
  *
+ * @see {@link CanonicalizationErrorReason.Encoded} for the reason codes returned by the driver
  * @category models
  */
 export const CanonicalizationErrorReason = LiteralKit([
@@ -97,6 +100,7 @@ export declare namespace CanonicalizationErrorReason {
   /**
    * Encoded string literal for {@link CanonicalizationErrorReason}.
    *
+   * @see {@link CanonicalizationErrorReason} for the schema that recognizes canonicalization failures
    * @category models
    */
   export type Encoded = "WorkLimitExceeded" | "UnsupportedAlgorithm" | "CanonicalizationFailure" | "FingerprintFailure"
@@ -117,6 +121,8 @@ export declare namespace CanonicalizationErrorReason {
  * error.reason // => "UnsupportedAlgorithm"
  * ```
  *
+ * @see {@link CanonicalizationError.Encoded} for the tag, reason and diagnostic message
+ * @see {@link CanonicalizationErrorReason} for the failures a driver can report
  * @category errors
  */
 export class CanonicalizationError extends S.TaggedError<CanonicalizationError, { readonly brand: unique symbol }>(
@@ -142,6 +148,7 @@ export declare namespace CanonicalizationError {
   /**
    * Wire shape of a {@link CanonicalizationError}.
    *
+   * @see {@link CanonicalizationError} for the typed failure shared by both operations
    * @category models
    */
   export interface Encoded {
@@ -176,6 +183,7 @@ const datasetRequestFields = {
  * Result.isSuccess(request) // => true
  * ```
  *
+ * @see {@link CanonicalizeDatasetRequest.Encoded} for the dataset, algorithm and optional work limit
  * @category models
  */
 export class CanonicalizeDatasetRequest extends S.Opaque<
@@ -202,6 +210,7 @@ export declare namespace CanonicalizeDatasetRequest {
   /**
    * Wire shape of a {@link CanonicalizeDatasetRequest}.
    *
+   * @see {@link CanonicalizeDatasetRequest} for the schema that reads a request for canonical text
    * @category models
    */
   export interface Encoded {
@@ -225,6 +234,8 @@ export declare namespace CanonicalizeDatasetRequest {
  * HashSet.size(request.dataset.quads) // => 0
  * ```
  *
+ * @see {@link FingerprintDatasetRequest.Encoded} for the inputs to a fingerprint request
+ * @see {@link CanonicalizationAlgorithm} for why lexical sorting cannot establish graph identity
  * @category models
  */
 export class FingerprintDatasetRequest extends S.Opaque<FingerprintDatasetRequest, { readonly brand: unique symbol }>()(
@@ -247,6 +258,7 @@ export declare namespace FingerprintDatasetRequest {
   /**
    * Wire shape of a {@link FingerprintDatasetRequest}.
    *
+   * @see {@link FingerprintDatasetRequest} for the schema that checks the optional work limit
    * @category models
    */
   export interface Encoded {
@@ -269,6 +281,7 @@ export declare namespace FingerprintDatasetRequest {
  * result.canonicalText // => ""
  * ```
  *
+ * @see {@link CanonicalDatasetResult.Encoded} for the canonical text and its dataset
  * @category models
  */
 export class CanonicalDatasetResult extends S.Opaque<CanonicalDatasetResult, { readonly brand: unique symbol }>()(
@@ -290,6 +303,7 @@ export declare namespace CanonicalDatasetResult {
   /**
    * Wire shape of a {@link CanonicalDatasetResult}.
    *
+   * @see {@link CanonicalDatasetResult} for the schema that reads a canonicalized dataset
    * @category models
    */
   export interface Encoded {
@@ -318,6 +332,7 @@ export declare namespace CanonicalDatasetResult {
  * Result.isSuccess(result) // => true
  * ```
  *
+ * @see {@link DatasetFingerprint.Encoded} for the text stored alongside the fingerprint
  * @category models
  */
 export class DatasetFingerprint extends S.Opaque<DatasetFingerprint, { readonly brand: unique symbol }>()(
@@ -341,6 +356,7 @@ export declare namespace DatasetFingerprint {
   /**
    * Wire shape of a {@link DatasetFingerprint}.
    *
+   * @see {@link DatasetFingerprint} for the schema that reads a fingerprint result
    * @category models
    */
   export interface Encoded {
@@ -352,6 +368,7 @@ export declare namespace DatasetFingerprint {
 /**
  * Canonicalization service contract shape: canonical text of a dataset, and its fingerprint.
  *
+ * @see {@link CanonicalizationService} for the service tag a driver provides
  * @category services
  */
 export interface CanonicalizationServiceShape {
@@ -393,6 +410,7 @@ export interface CanonicalizationServiceShape {
  * result.canonicalText // => ""
  * ```
  *
+ * @see {@link CanonicalizationServiceShape} for the canonicalize and fingerprint operations
  * @category services
  */
 export class CanonicalizationService extends Context.Service<CanonicalizationService, CanonicalizationServiceShape>()(

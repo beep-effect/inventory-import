@@ -78,8 +78,9 @@ export const authPlugins = (input: {
   organizationKeys,
   keyRuleDeclaration,
   ...O.toArray(input.challenge),
-  authenticator,
+  // Refuse support-session writes before the authenticator consumes an enrollment proof.
   accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),
+  authenticator,
   ...O.toArray(O.fromUndefinedOr(input.recovery)),
   ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
   ...O.fromUndefinedOr(input.demo).pipe(

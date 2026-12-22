@@ -23,24 +23,20 @@ import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { asAgent } from "@inventory/kernel/Agent"
-/** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ActivityId } from "@inventory/kernel/Ids"
-import { ownValue } from "@inventory/kernel/Invariant"
 import type { DisplayName } from "@inventory/kernel/Text"
 
-import type { ModelAnswered } from "../Answer/Answerer.port.ts"
-import { Answerer } from "../Answer/Answerer.port.ts"
+import type { ModelAnswered } from "../Answer/ModelAnswer.rules.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { $I } from "../internal/identity.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestDigest, SuggestSource } from "./Suggest.rules.ts"
 import { ProposedSuggestion, answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
-import { suggestQuestion } from "./SuggestQuestion.rules.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
-import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
+import type { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
+
 /**
  * The suggestion agent's run, with access capped at editor.
  *
@@ -137,35 +133,6 @@ export const proposeWith = Effect.fn("Suggestions.proposeWith")(function* <R, R2
     suggestions: checked.suggestions,
     answeredBy,
     lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Model" })
-  })
-})
-
-/**
- * Works out the suggestions for an import through the `Answerer` port and stores nothing.
- *
- * **Details**
- *
- * `proposeWith`, asking the port's model as the suggestion agent. `take` takes one call from the day's allowance and
- * is run only when a model is about to be asked.
- *
- * @category programs
- */
-export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
-  readonly source: SuggestSource
-  readonly fileName: string
-  readonly take: Effect.Effect<AllowanceAnswer, never, R>
-}): Effect.fn.Return<Proposed, never, R | Answerer> {
-  const answerer = yield* Answerer
-  return yield* proposeWith({
-    source: input.source,
-    status: answerer.status,
-    take: input.take,
-    ask: (asked) =>
-      suggestQuestion({ fileName: input.fileName, asked }).pipe(
-        ownValue("Suggestions.propose: the question to the model did not encode"),
-        Effect.flatMap((question) => answerer.ask(question, SuggestAnswer)),
-        asAgent(suggester)
-      )
   })
 })
 

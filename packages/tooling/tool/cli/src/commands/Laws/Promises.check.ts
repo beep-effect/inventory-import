@@ -144,7 +144,7 @@ export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
     "the journeys' Playwright route handlers for a preview's Access, which Playwright calls and awaits",
   "packages/tooling/tool/app-map/src/internal/routes.ts":
     "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
-  "packages/client/src/Locks.browser.ts":
+  "packages/foundation/browser/browser/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which the browser HTTP client calls and awaits",

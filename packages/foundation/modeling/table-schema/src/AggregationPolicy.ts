@@ -168,7 +168,7 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  *
  * `integer` is a whole number whatever the property; `numeric` is a number
  * whatever the property's own numeric type; `sameAsProperty` is a value of
- * the property's own type.
+ * the property's own type. {@link metricResultKind} gives the kind each metric produces.
  *
  * **Example** (Describe a result kind)
  *
@@ -183,6 +183,7 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  * describe("SameAsProperty") // => "a value of the property's own type"
  * ```
  *
+ * @see {@link MetricResultKind.Encoded} for the input alternatives including `"Integer"` and `"Numeric"`
  * @category models
  */
 export const MetricResultKind = LiteralKit(["Integer", "Numeric", "SameAsProperty"]).pipe(
@@ -197,6 +198,7 @@ export declare namespace MetricResultKind {
   /**
    * `MetricResultKind` on the wire.
    *
+   * @see {@link MetricResultKind} for the schema that distinguishes the cases including `"Integer"` and `"Numeric"`
    * @category models
    */
   export type Encoded = "Integer" | "Numeric" | "SameAsProperty"
@@ -237,6 +239,7 @@ const AggregationViolationKind = LiteralKit(["UnknownProperty", "MetricNotAllowe
 /**
  * A metric or a grouping reads a property, or a struct field, that the object type does not declare.
  *
+ * @see {@link UnknownAggregatedProperty.Encoded} for the `UnknownProperty` record with `operation` and `property`
  * @category models
  */
 export class UnknownAggregatedProperty extends S.Opaque<UnknownAggregatedProperty, { readonly brand: unique symbol }>()(
@@ -257,6 +260,7 @@ export declare namespace UnknownAggregatedProperty {
   /**
    * `UnknownAggregatedProperty` on the wire.
    *
+   * @see {@link UnknownAggregatedProperty} for the schema that checks the `UnknownProperty` record with `operation` and `property`
    * @category models
    */
   export interface Encoded {
@@ -271,8 +275,9 @@ export declare namespace UnknownAggregatedProperty {
  *
  * **Details**
  *
- * , such as the sum of a string.
+ * For example, a string has no sum. {@link metricsFor} lists the metrics its type allows.
  *
+ * @see {@link MetricNotAllowed.Encoded} for the `MetricNotAllowed` record with `metric` and `property`
  * @category models
  */
 export class MetricNotAllowed extends S.Opaque<MetricNotAllowed, { readonly brand: unique symbol }>()(
@@ -293,6 +298,7 @@ export declare namespace MetricNotAllowed {
   /**
    * `MetricNotAllowed` on the wire.
    *
+   * @see {@link MetricNotAllowed} for the schema that checks the `MetricNotAllowed` record with `metric` and `property`
    * @category models
    */
   export interface Encoded {
@@ -309,8 +315,9 @@ export declare namespace MetricNotAllowed {
  *
  * **Details**
  *
- * , such as exact grouping on a struct.
+ * For example, a struct cannot use exact grouping. {@link groupingsFor} lists the groupings its type allows.
  *
+ * @see {@link GroupingNotAllowed.Encoded} for the `GroupingNotAllowed` record with `grouping` and `property`
  * @category models
  */
 export class GroupingNotAllowed extends S.Opaque<GroupingNotAllowed, { readonly brand: unique symbol }>()(
@@ -331,6 +338,7 @@ export declare namespace GroupingNotAllowed {
   /**
    * `GroupingNotAllowed` on the wire.
    *
+   * @see {@link GroupingNotAllowed} for the schema that checks the `GroupingNotAllowed` record with `grouping` and `property`
    * @category models
    */
   export interface Encoded {
@@ -344,6 +352,10 @@ export declare namespace GroupingNotAllowed {
 
 /**
  * One way an aggregation request can disagree with the object type it is meant for.
+ *
+ * **Details**
+ *
+ * {@link checkAggregation} returns every violation in a request.
  *
  * **Example** (Explain a violation in words)
  *
@@ -366,6 +378,7 @@ export declare namespace GroupingNotAllowed {
  * explain(violation) // => "Sum does not apply to String"
  * ```
  *
+ * @see {@link AggregationViolation.Encoded} for the input alternatives including `UnknownAggregatedProperty.Encoded` and `MetricNotAllowed.Encoded`
  * @category models
  */
 export const AggregationViolation = AggregationViolationKind.mapMembers(() =>
@@ -383,6 +396,7 @@ export declare namespace AggregationViolation {
   /**
    * `AggregationViolation` on the wire.
    *
+   * @see {@link AggregationViolation} for the schema that distinguishes the cases including `UnknownAggregatedProperty.Encoded` and `MetricNotAllowed.Encoded`
    * @category models
    */
   export type Encoded = UnknownAggregatedProperty.Encoded | MetricNotAllowed.Encoded | GroupingNotAllowed.Encoded

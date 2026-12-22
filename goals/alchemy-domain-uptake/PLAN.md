@@ -45,6 +45,24 @@ Three more need nothing at all, being tooling of the scratchpad: **tests-40**, *
 
 ## Done
 
+- **host-21** `done`. [Correlation](history/2026-12-21-stage-and-confirm.md#host-21) traced the same
+  command ID from the confirm request to the item saga across two traces.
+- **host-22** `done`. [StagedTableHeld](history/2026-12-21-stage-and-confirm.md#host-22) held the projection,
+  then checked the uploader could read the table and another organization could not.
+- **tests-17** `done`. The [Review queue tests](history/2026-12-21-import-receipts.md) exercised one tab,
+  two tabs for one person and two people against the catalog in memory.
+- **tests-24** `done`. [LongReasons and OutcomeRows](history/2026-12-21-import-receipts.md) checked the
+  32,767-character cells on D1 and the stored decoder's treatment of long quotes.
+- **tests-25** `done`. [ImportsTwin](history/2026-12-21-import-receipts.md) compared the event and Result
+  with stored items on both imports and after taking the first back.
+- **tests-26** `done`. The [session and local stack checks](history/2026-12-21-review-queue-session.md)
+  preserved the original member's command across an organization switch and stopped the watch after sign-out.
+- **host-33** `done`. The [comment on pull request 2163 and declaration checks](history/2026-12-21-preview-readback.md)
+  showed the address and caught the removal of either resource. The comment predates the suspension of Preview.
+- **ops-05** `done`. The [operator checks](history/2026-12-20-move-9-merged-work.md) covered
+  [the single documented POST](../../apps/inventory/test/server/Security.test.ts) and
+  [the unauthenticated 404](../../apps/inventory/test/server/ModelRoute.test.ts).
+
 - **usage-06** `done`. The [endpoint removal](../../decisions/2026-12-15-the-ai-check-endpoint-is-removed.md)
   and [stored-call decision](../../explorations/alchemy-domain/decisions/2026-12-16-the-check-purpose-stays-for-stored-calls-only.md)
   leave `Check` readable only on old events. The [December 21 checks](history/2026-12-21-check-removal.md)
@@ -63,6 +81,39 @@ Three more need nothing at all, being tooling of the scratchpad: **tests-40**, *
 - **tests-40** `done`: the `verify` template (`ScratchTemplates.data.ts`) gives every declaration its `{ description }`, declares `<Name>Api` and a `sometimes` rule (`AShelfCanBeCounted`), and its test holds every rule `Verify.aggregate` reports to "proved", with no name written by hand, then runs `Verify.model` through the Api with `undone` empty. A comment names the lock and `require.proved` read from it for when the experiment graduates; the template writes no lock. The second case of `ScratchTemplates.slow.test.ts` moves the shelf's lower bound from `NeverMoreThanTheLimit` into `TheCountRisesByOne`: every searched sequence still keeps it and the prover no longer proves it (it starts from a count of -1), and the template's test fails on that rule, under "Checked", by name. The old test (`render` not empty) passed on the same files: seen once, by hand, in a scratch experiment.
 - **tests-41** `done`: a fifth template, `served`: `<Name>.model.ts` holds the shelf, the view `ShelfCount`, the outside system `Notifier` (one operation, `tell`), the policy `TellWhenFull`, whose handler passes a key made from the event's stream and number, the model and its Api; `<Name>.test.ts` runs a story with `Notifier` stubbed (`Story.call` with the key, `Story.succeed`, `Story.view`), a story that leaves the call unanswered and must fail naming `Notifier.tell`, and the Api in process on `Domain.InMemory` with a twin of the notifier that records each call. `scratch new` refuses it, as it refuses `verify`, until the prover is installed (`Scratch.test.ts`). The slow test makes all five templates and passes on Node and under the type-checker with every diagnostic on (10 of 10 tests). The flag's description, `docs/commands.md`, `docs/scratchpad.md` and the README name it.
 - **tests-42** `done`: the experiment `context-from-a-package`, from the `verify` template, ended by `scratch:drop` with its line in `scratchpad/LOG.md`. Two copies of one aggregate, whose command names a middleware that provides `CurrentActor`, whose `decide` refuses a viewer, and whose transition `AViewerChangesNothing` yields the actor as `Import.AViewerChangesNothing` does: one imports `CurrentActor` by the package's name (`@inventory/catalog-model/Actor/Actor.context`), the other a copy by a relative path. Both rows were `Proved` in `Prove.report` and `Verify.aggregate` passed on both; with the viewer check taken out of the package copy's `decide`, the row was `Violated` with a viewer as `CurrentActor`, so the prover reads the package's context. The catalog's `Session` is not in its package's exports, so the experiment declared its own middleware; no package changed. Nothing of the app moves: decision 32 stands, and one shared `CurrentActor` would be a new decision of his. The old finding is now out of date at `BRIEF.md:182` and `:1616`, the comment at the top of `packages/catalog/model/src/Actor/Actor.context.ts` and the RequestContext row of `.claude/agents/domain.md`. Correcting them is a documents change of its own, not made here.
+
+## Closed by decision
+
+### Names and group rows in move 3
+
+- **catalog-26** `closed`. [Each line keeps the name written at the time of the act](../../decisions/2026-12-03-a-line-keeps-the-name-written-at-the-act.md).
+  The twelve columns stay in place.
+- **catalog-27** `closed`. [Group rows and patches stay readable](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md).
+  The separate work on an organization's departure remains open.
+
+### People and storage in move 6
+
+- **access-12** `closed`. [The People list is a query](../../explorations/alchemy-domain/decisions/2026-12-15-the-people-list-is-a-query.md). The page reads it again after a change.
+- **access-19** `closed`. [Membership events carry IDs](../../explorations/alchemy-domain/decisions/2026-12-15-the-people-list-is-a-query.md). The query gets names and email addresses
+  from accounts, so there are no sealed member details to store.
+- **access-20** `closed`. [The signed brief excludes links to the ERP vocabulary](../../explorations/alchemy-domain/decisions/2026-12-15-web-39-and-access-20-are-closed.md).
+- **access-21** `closed`. [Decision 21a](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md) assigns founding to an operator through the admin API.
+  A refusal leaves the existing account in place.
+- **web-39** `closed`. [The signed brief excludes a separate live watch of the member's role](../../explorations/alchemy-domain/decisions/2026-12-15-web-39-and-access-20-are-closed.md).
+
+[The decision to keep group rows readable](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md) also rules out sealing, a vault and wrapped keys.
+That closes the following five items.
+
+- **host-28** `closed`. Local development needs no root key for sealing.
+- **host-29** `closed`. Staging and production need no wrapping key in Secrets Store.
+- **host-30** `closed`. There are no subject keys to keep in a separate D1 database.
+- **tests-33** `closed`. No story seals a value or shreds a subject key.
+- **tests-34** `closed`. No API call needs a vault backed by test keys.
+
+### Suggestions in move 8
+
+- **catalog-47** `closed`. [Suggestions stay in D1](../../explorations/alchemy-domain/decisions/2026-12-17-suggestions-stay-in-d1.md) so the import checks and removal can use the
+  same atomic writes as the suggestions they depend on.
 
 ## Current blocker
 
@@ -201,7 +252,12 @@ His answers of the third round, the same day: the refusals' words are today's wh
   `/imports/:id/mapping`. Before retiring the endpoint, prove that a redelivered `ColumnMatched` writes the
   columns, take-backs and one matching Activity line on D1. The matching Activity line still comes from the legacy write.
 - **host-18**, part 1 (finish upload). The editor check runs first. The site sends `StageImport` under the upload's id with the signed-in member's session and waits for `DraftRows` through the command receipt. D1 creates the draft from `ImportStaged` and the upload, moves its chunks, removes the upload and records one “Uploaded a file” line with the member's name read at write time, in the batch guarded by the event's marker. The Worker test discards the first finish answer, retries, and checks the rows, Activity and recorded event. On fresh local D1, “Use items_messy.csv” opened Review for that file with 200 rows, 155 Ready, 24 Needs a decision and 21 Cannot import. Confirm, take-back and remove are part 2.
-- **tests-18**, the fold project's real member client reads the review at a generated checkpoint and folds the stream suffix to the model's instances. A fixed case takes back a group that covered a row's own decision in the first read. The row and group story asserts each intermediate status, stream append and review, with a coverage check for each view, stream and query. The existing predict property continues to compare the four commands it covers against the memory host.
+- **tests-18** `done`. The [December 10 audit](history/2026-12-10-moves-3-and-4-read-again.md)
+  records the checkpoint and prediction checks. The [fold property](../../packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts)
+  resumes a two-person review from a generated cursor. [ImportPredict](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
+  compares the model and its host for all three member commands on `Import` (match, suggest and reopen)
+  and the server commands for confirm, take-back and removal. The [group story](../../packages/catalog/domain/test/Group.story.test.ts)
+  checks the status, appended entries and review after a row decision, a group decision and undo.
 - **tests-24** `done`. The [December 21 checks](history/2026-12-21-import-receipts.md) cover
   long cells through Confirm on fresh D1 and oversized stored reasons in the host decoder.
 - **tests-25** `done`. In [ImportsTwin](../../apps/inventory/test/server/ImportsTwin.test.ts), the
@@ -303,10 +359,7 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
 
 ## Not verified
 
-- **tests-26**, the saved decision queue waits for the review screen to use the new queue. The Catalog page session tests cover the
-  pressing member, organization-switch refusal, and watch recovery after session re-confirmation.
-  The local stack test covers Catalog's WebSocket expiry after sign-out.
-
-The original review left 40 items to verify. The [Preview comment on #2163 and the stack tests](history/2026-12-21-preview-readback.md) verify host-33. The [December 21 checks](history/2026-12-21-import-receipts.md) cover tests-24 and tests-25. The [staging and confirmation tests](history/2026-12-21-stage-and-confirm.md) verify host-21 and host-22. The original list follows.
+The original review left 40 items to verify. The list below preserves that starting point.
+The December 21 entries under [Done](#done) identify the checks that have since passed.
 
 tests-05, tests-06, tests-07, host-09, host-10, host-11, host-12, host-13, tests-14, usage-05, web-08, catalog-29, catalog-30, host-21, host-22, host-23, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, host-26, tests-31, tests-32, access-22, access-23, access-24, tests-35, tests-36, access-27, catalog-47, host-32, web-41, host-33, ops-08, ops-09, tests-38, host-34. Each is read against the code before its brief is written.

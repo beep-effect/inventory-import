@@ -32,6 +32,7 @@ export class Event extends Domain.Event(
   $I.named("ImportRemoved", { description: "An import with nothing in force was removed" })
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
 }
 
 /**

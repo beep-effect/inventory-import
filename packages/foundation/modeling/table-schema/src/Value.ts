@@ -53,6 +53,7 @@ const acceptingNumericString = <Numeric extends S.Codec<number, number>>(numeric
  * values // => [true, false]
  * ```
  *
+ * @see {@link BooleanValue.Encoded} for the input alternatives including `boolean` and `"true"`
  * @category models
  */
 export const BooleanValue = S.Union([
@@ -79,6 +80,7 @@ export declare namespace BooleanValue {
   /**
    * `BooleanValue` on the wire.
    *
+   * @see {@link BooleanValue} for the schema that distinguishes the cases including `boolean` and `"true"`
    * @category models
    */
   export type Encoded = boolean | "true" | "false"
@@ -113,6 +115,7 @@ const ByteRange = S.Int.check(
  * verdicts // => [true, true, false, false]
  * ```
  *
+ * @see {@link ByteValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const ByteValue = acceptingNumericString(ByteRange).pipe(
@@ -125,6 +128,7 @@ export declare namespace ByteValue {
   /**
    * `ByteValue` on the wire.
    *
+   * @see {@link ByteValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -162,6 +166,7 @@ const ShortRange = S.Int.check(
  * outcome // => [32767, true]
  * ```
  *
+ * @see {@link ShortValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const ShortValue = acceptingNumericString(ShortRange).pipe(
@@ -174,6 +179,7 @@ export declare namespace ShortValue {
   /**
    * `ShortValue` on the wire.
    *
+   * @see {@link ShortValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -201,6 +207,7 @@ const IntegerRange = S.Int
  * verdicts // => [true, true, false]
  * ```
  *
+ * @see {@link IntegerValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const IntegerValue = acceptingNumericString(IntegerRange).pipe(
@@ -213,6 +220,7 @@ export declare namespace IntegerValue {
   /**
    * `IntegerValue` on the wire.
    *
+   * @see {@link IntegerValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -248,6 +256,7 @@ const Int64FromString = S.BigIntFromString.check(
  * next.toString() // => "9007199254740994"
  * ```
  *
+ * @see {@link LongValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const LongValue = S.Union([
@@ -265,6 +274,7 @@ export declare namespace LongValue {
   /**
    * `LongValue` on the wire.
    *
+   * @see {@link LongValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -304,6 +314,7 @@ const Float32Range = S.Finite.check(
  * verdicts // => [true, true, false]
  * ```
  *
+ * @see {@link FloatValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const FloatValue = acceptingNumericString(Float32Range).pipe(
@@ -316,6 +327,7 @@ export declare namespace FloatValue {
   /**
    * `FloatValue` on the wire.
    *
+   * @see {@link FloatValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -346,6 +358,7 @@ export declare namespace FloatValue {
  * outcome // => { value: 1000, refusals: [true, true, true] }
  * ```
  *
+ * @see {@link DoubleValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const DoubleValue = acceptingNumericString(S.Finite).pipe(
@@ -358,6 +371,7 @@ export declare namespace DoubleValue {
   /**
    * `DoubleValue` on the wire.
    *
+   * @see {@link DoubleValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -418,6 +432,7 @@ const BoundedDecimal = S.BigDecimal.check(
  *
  * A decimal read only from its written digits: the text-only member of {@link DecimalValue}. A JSON number is refused, so a value decoded through it never went through a float.
  *
+ * @see {@link DecimalText.Encoded} for the decimal text supplied as a string
  * @category models
  */
 export const DecimalText = PlainDecimalText.pipe(
@@ -437,6 +452,7 @@ export declare namespace DecimalText {
   /**
    * `DecimalText` on the wire.
    *
+   * @see {@link DecimalText} for the schema that checks the decimal text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -451,7 +467,8 @@ export declare namespace DecimalText {
  *
  * Encoding writes every digit and never switches to exponent notation, and it
  * keeps the scale it was given, so `"12.50"` survives a round trip as written.
- * Decoding also accepts a JSON number; encoding always emits the string.
+ * Decoding also accepts a JSON number. Encoding always emits the string.
+ * Use {@link DecimalText} when the input must preserve the written digits.
  *
  * **Example** (Keep trailing zeros and large magnitudes exact)
  *
@@ -466,6 +483,7 @@ export declare namespace DecimalText {
  * wire // => ["12.50", "12345678901234567890.5"]
  * ```
  *
+ * @see {@link DecimalValue.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const DecimalValue = S.Union([
@@ -493,6 +511,7 @@ export declare namespace DecimalValue {
   /**
    * `DecimalValue` on the wire.
    *
+   * @see {@link DecimalValue} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -516,6 +535,7 @@ export declare namespace DecimalValue {
  * verdicts // => [true, true, false]
  * ```
  *
+ * @see {@link StringValue.Encoded} for the string value supplied as a string
  * @category models
  */
 export const StringValue = S.String.pipe(
@@ -528,6 +548,7 @@ export declare namespace StringValue {
   /**
    * `StringValue` on the wire.
    *
+   * @see {@link StringValue} for the schema that checks the string value supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -538,7 +559,8 @@ export declare namespace StringValue {
  *
  * **Details**
  *
- * Value of a `date` property: a calendar day, the same `YYYY-MM-DD` string on both sides.
+ * Use a real Gregorian date from `0001-01-01` through `9999-12-31`. Decoding rejects impossible days such as
+ * `2023-02-29`. The encoded and decoded values use the same `YYYY-MM-DD` string.
  *
  * **Example** (Decode a leap day and refuse one that never happened)
  *
@@ -554,6 +576,7 @@ export declare namespace StringValue {
  * outcome // => ["2024-02-29", true]
  * ```
  *
+ * @see {@link DateValue.Encoded} for the date value supplied as a string
  * @category models
  */
 export const DateValue = CalendarDay.pipe(
@@ -568,6 +591,7 @@ export declare namespace DateValue {
   /**
    * `DateValue` on the wire.
    *
+   * @see {@link DateValue} for the schema that checks the date value supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -611,6 +635,7 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
  * DateTime.toEpochMillis(instant) // => 1609736400000
  * ```
  *
+ * @see {@link TimestampValue.Encoded} for the timestamp value supplied as a string
  * @category models
  */
 export const TimestampValue = S.String.check(
@@ -638,6 +663,7 @@ export declare namespace TimestampValue {
   /**
    * `TimestampValue` on the wire.
    *
+   * @see {@link TimestampValue} for the schema that checks the timestamp value supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -659,6 +685,7 @@ export declare namespace TimestampValue {
  * verdicts // => [[true, true, true], [false, false, false]]
  * ```
  *
+ * @see {@link ScalarValue.Encoded} for the input alternatives including `string` and `number`
  * @category models
  */
 export const ScalarValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
@@ -673,6 +700,7 @@ export declare namespace ScalarValue {
   /**
    * `ScalarValue` on the wire.
    *
+   * @see {@link ScalarValue} for the schema that distinguishes the cases including `string` and `number`
    * @category models
    */
   export type Encoded = string | number | boolean

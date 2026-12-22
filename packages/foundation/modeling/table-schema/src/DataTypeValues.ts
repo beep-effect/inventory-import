@@ -13,7 +13,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Every `type` tag used by the table.
+ * {@link PropertyTypeKind} and {@link ValueTypeKind} each select their tags from this list.
  *
  * **Example** (Derive a universe from the master vocabulary)
  *
@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  * sizes // => [13, 13]
  * ```
  *
+ * @see {@link DataTypeKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
  */
 export const DataTypeKind = LiteralKit([
@@ -52,6 +53,7 @@ export declare namespace DataTypeKind {
   /**
    * `DataTypeKind` on the wire.
    *
+   * @see {@link DataTypeKind} for the schema that distinguishes the cases including `"String"` and `"Boolean"`
    * @category models
    */
   export type Encoded =
@@ -79,8 +81,9 @@ export declare namespace DataTypeKind {
  *
  * **Details**
  *
- * Tags a property of an object type may have.
+ * An object property accepts these tags from {@link DataTypeKind}.
  *
+ * @see {@link PropertyTypeKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
  */
 export const PropertyTypeKind = DataTypeKind.pick([
@@ -109,6 +112,7 @@ export declare namespace PropertyTypeKind {
   /**
    * `PropertyTypeKind` on the wire.
    *
+   * @see {@link PropertyTypeKind} for the schema that distinguishes the cases including `"String"` and `"Boolean"`
    * @category models
    */
   export type Encoded =
@@ -132,8 +136,9 @@ export declare namespace PropertyTypeKind {
  *
  * **Details**
  *
- * Tags a value type (a reusable constrained base type) may be built from.
+ * A value type constrains a reusable base type chosen from {@link DataTypeKind}.
  *
+ * @see {@link ValueTypeKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
  */
 export const ValueTypeKind = DataTypeKind.pick([
@@ -162,6 +167,7 @@ export declare namespace ValueTypeKind {
   /**
    * `ValueTypeKind` on the wire.
    *
+   * @see {@link ValueTypeKind} for the schema that distinguishes the cases including `"String"` and `"Boolean"`
    * @category models
    */
   export type Encoded =
@@ -185,7 +191,7 @@ export declare namespace ValueTypeKind {
  *
  * **Details**
  *
- * Tags whose values are numbers for the purpose of arithmetic, range comparison and numeric aggregation.
+ * The {@link DataTypeKind} tags that count as numbers for the purpose of arithmetic, range comparison and numeric aggregation.
  *
  * **Example** (Tell which numbers travel as text)
  *
@@ -206,6 +212,7 @@ export declare namespace ValueTypeKind {
  * beyondJsonNumbers // => ["Long", "Decimal"]
  * ```
  *
+ * @see {@link NumericKind.Encoded} for the input alternatives including `"Byte"` and `"Short"`
  * @category models
  */
 export const NumericKind = DataTypeKind.pick(["Byte", "Short", "Integer", "Long", "Float", "Double", "Decimal"]).pipe(
@@ -220,6 +227,7 @@ export declare namespace NumericKind {
   /**
    * `NumericKind` on the wire.
    *
+   * @see {@link NumericKind} for the schema that distinguishes the cases including `"Byte"` and `"Short"`
    * @category models
    */
   export type Encoded = "Byte" | "Short" | "Integer" | "Long" | "Float" | "Double" | "Decimal"
@@ -230,7 +238,7 @@ export declare namespace NumericKind {
  *
  * **Details**
  *
- * Tags whose values are points in time: a calendar date or an instant.
+ * The {@link DataTypeKind} tags for points in time include a calendar date or an instant.
  *
  * **Example** (Refuse the generated client's name for a date)
  *
@@ -243,6 +251,7 @@ export declare namespace NumericKind {
  * verdicts // => [true, true, false]
  * ```
  *
+ * @see {@link TemporalKind.Encoded} for the input alternatives `"Date"` and `"Timestamp"`
  * @category models
  */
 export const TemporalKind = DataTypeKind.pick(["Date", "Timestamp"]).pipe(
@@ -257,6 +266,7 @@ export declare namespace TemporalKind {
   /**
    * `TemporalKind` on the wire.
    *
+   * @see {@link TemporalKind} for the schema that distinguishes the cases `"Date"` and `"Timestamp"`
    * @category models
    */
   export type Encoded = "Date" | "Timestamp"
@@ -267,7 +277,7 @@ export declare namespace TemporalKind {
  *
  * **Details**
  *
- * Tags a primary key property may have.
+ * A primary key accepts these tags from {@link PropertyTypeKind}.
  *
  * This is the union of the two sources that constrain primary keys: the typed
  * wire primary key values (date, string, timestamp, boolean, integer, double,
@@ -284,6 +294,7 @@ export declare namespace TemporalKind {
  * neverKeys // => ["Float", "Decimal"]
  * ```
  *
+ * @see {@link PrimaryKeyKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
  */
 export const PrimaryKeyKind = DataTypeKind.pick([
@@ -308,6 +319,7 @@ export declare namespace PrimaryKeyKind {
   /**
    * `PrimaryKeyKind` on the wire.
    *
+   * @see {@link PrimaryKeyKind} for the schema that distinguishes the cases including `"String"` and `"Boolean"`
    * @category models
    */
   export type Encoded = "String" | "Boolean" | "Byte" | "Short" | "Integer" | "Long" | "Double" | "Date" | "Timestamp"
@@ -318,7 +330,7 @@ export declare namespace PrimaryKeyKind {
  *
  * **Details**
  *
- * Tags whose values every universe that has the tag reads with the same codec.
+ * Wherever these tags occur, including in {@link PropertyTypeKind} and {@link ValueTypeKind}, the same codec reads their values.
  *
  * A `long` is a 64-bit integer written as text whether it is a property, an
  * argument, a query result or an agent value. The same holds for every scalar
@@ -339,6 +351,7 @@ export declare namespace PrimaryKeyKind {
  * ownRows // => ["Array", "Struct"]
  * ```
  *
+ * @see {@link SharedValueKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
  */
 export const SharedValueKind = DataTypeKind.pick([
@@ -365,6 +378,7 @@ export declare namespace SharedValueKind {
   /**
    * `SharedValueKind` on the wire.
    *
+   * @see {@link SharedValueKind} for the schema that distinguishes the cases including `"String"` and `"Boolean"`
    * @category models
    */
   export type Encoded =

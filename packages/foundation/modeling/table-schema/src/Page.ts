@@ -21,8 +21,8 @@ import { $I } from "./internal/identity.ts"
  * Opaque cursor naming where the next page starts.
  *
  * A token is only meaningful to the endpoint that issued it and only for the
- * same query. Send none on the first request, then copy the previous
- * response's token verbatim.
+ * same query. Omit the token from the first {@link PageRequest}, then copy the token
+ * from the previous {@link Page} verbatim.
  *
  * **Example** (Brand a page token)
  *
@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * verdicts // => [true, false]
  * ```
  *
+ * @see {@link PageToken.Encoded} for the page token supplied as a string
  * @category models
  */
 export const PageToken = S.NonEmptyString.pipe(
@@ -50,6 +51,7 @@ export declare namespace PageToken {
   /**
    * `PageToken` on the wire.
    *
+   * @see {@link PageToken} for the schema that checks the page token supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -60,7 +62,7 @@ export declare namespace PageToken {
  *
  * **Details**
  *
- * The size is a request, not a promise: read the page token, not the number
+ * The size is a request, not a promise: read the {@link PageToken}, not the number
  * of items returned, to learn whether more pages exist.
  *
  * A page size is an integer of at least one.
@@ -76,6 +78,7 @@ export declare namespace PageToken {
  * verdicts // => [true, false, false]
  * ```
  *
+ * @see {@link PageSize.Encoded} for the page size supplied as a number
  * @category models
  */
 export const PageSize = S.Int.check(
@@ -96,6 +99,7 @@ export declare namespace PageSize {
   /**
    * `PageSize` on the wire.
    *
+   * @see {@link PageSize} for the schema that checks the page size supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -112,7 +116,7 @@ export declare namespace PageSize {
  * so a count beyond the exact range of a JSON number loses no digit, and
  * encodes back to a decimal string.
  *
- * A total count is never negative.
+ * A total count is never negative. A {@link Page} can omit it when the source supplies no total.
  *
  * **Example** (Decode a total count)
  *
@@ -139,6 +143,7 @@ export declare namespace PageSize {
  * accepted // => [true, true, false, false, false]
  * ```
  *
+ * @see {@link TotalCount.Encoded} for the total count supplied as a string
  * @category models
  */
 export const TotalCount = S.BigIntFromString.check(
@@ -159,6 +164,7 @@ export declare namespace TotalCount {
   /**
    * `TotalCount` on the wire.
    *
+   * @see {@link TotalCount} for the schema that checks the total count supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -173,8 +179,8 @@ export declare namespace TotalCount {
  *
  * **Details**
  *
- * Both are optional: without a size the endpoint picks its default, and without
- * a token it starts from the first page. The list requests of the library are
+ * Without a {@link PageSize} the endpoint picks its default. Without a
+ * {@link PageToken} it starts from the first page. The list requests of the library are
  * built from these fields and do not declare their own: the object load request
  * and the read options take both, the link load request takes the token only.
  *
@@ -191,6 +197,7 @@ export declare namespace TotalCount {
  * wire // => { pageSize: 50 }
  * ```
  *
+ * @see {@link PageRequest.Encoded} for the `pageSize` and `pageToken` fields
  * @category models
  */
 export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique symbol }>()(
@@ -214,6 +221,7 @@ export declare namespace PageRequest {
   /**
    * `PageRequest` on the wire.
    *
+   * @see {@link PageRequest} for the schema that checks the `pageSize` and `pageToken` fields
    * @category models
    */
   export interface Encoded {

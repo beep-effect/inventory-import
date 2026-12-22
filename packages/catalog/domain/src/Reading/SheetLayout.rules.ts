@@ -738,10 +738,9 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   if (!A.isReadonlyArrayNonEmpty(withData)) {
     return yield* Effect.fail(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" }))
   }
-  const chosen = O.match(asked, {
-    onNone: () => largest(A.isReadonlyArrayNonEmpty(visibleWithData) ? visibleWithData : withData),
-    onSome: identity
-  })
+  const chosen = O.getOrElse(asked, () =>
+    largest(A.isReadonlyArrayNonEmpty(visibleWithData) ? visibleWithData : withData)
+  )
   const { index, sheet, summary } = chosen
   const others = A.filter(visibleWithData, (entry) => entry.index !== index)
   const othersText = listOf(

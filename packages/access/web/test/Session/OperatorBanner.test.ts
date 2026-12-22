@@ -37,6 +37,7 @@ it("shows Stop and the account being used only on a marked session", () => {
   expect(render(NoOrganization.make(account))).toBe("")
   const banner = render(NoOrganization.make({ ...account, impersonatorName: O.some("Casey Operator") }))
   expect(banner).toContain("dana@example.test")
+  expect(banner).toContain("You can’t change how this person signs in. They can do that in their own session.")
   expect(banner).toContain("Stop")
   expect(banner).not.toContain("Casey Operator")
 })

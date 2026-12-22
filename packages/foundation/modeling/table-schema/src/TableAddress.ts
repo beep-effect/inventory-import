@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
  * tags // => ["Address", "Local"]
  * ```
  *
+ * @see {@link TableKeep.Encoded} for the address prefix or the `Local` tag
  * @category models
  */
 export const TableKeep = S.TaggedUnion({
@@ -47,6 +48,7 @@ export declare namespace TableKeep {
   /**
    * `TableKeep` on the wire.
    *
+   * @see {@link TableKeep} for the schema that requires a prefix only for address storage
    * @category models
    */
   export type Encoded = { readonly _tag: "Address"; readonly prefix: string } | { readonly _tag: "Local" }
@@ -59,6 +61,7 @@ export declare namespace TableKeep {
  *
  * , as the address holds it. A key may appear more than once (two conditions on one column), and the order of the entries is the order of the conditions.
  *
+ * @see {@link AddressEntry.Encoded} for the `readonly [string, string]` input for AddressEntry
  * @category models
  */
 export const AddressEntry = S.Tuple([
@@ -72,6 +75,7 @@ export declare namespace AddressEntry {
   /**
    * `AddressEntry` on the wire.
    *
+   * @see {@link AddressEntry} for the schema that checks the `readonly [string, string]` input for AddressEntry
    * @category models
    */
   export type Encoded = readonly [string, string]
@@ -82,8 +86,9 @@ export declare namespace AddressEntry {
  *
  * **Details**
  *
- * The keys a table's query writes besides one key a filtered column (today's `sort`, `joinOperator`, `search`; a whole tree in `where`; the relative ranges in `within`). A column may not be named as one of them.
+ * The keys a table's query writes besides one key a filtered column (today's `sort`, `joinOperator`, `search`; a whole tree in `where`; the relative ranges in `within`). {@link isAddressKey} checks these keys and those reserved by {@link ViewKey} before a column name enters the address.
  *
+ * @see {@link QueryKey.Encoded} for the input alternatives including `"sort"` and `"search"`
  * @category models
  */
 // literal-case: the query keys of the table's address, spelled as the address writes them
@@ -97,6 +102,7 @@ export declare namespace QueryKey {
   /**
    * `QueryKey` on the wire.
    *
+   * @see {@link QueryKey} for the schema that distinguishes the cases including `"sort"` and `"search"`
    * @category models
    */
   export type Encoded = "sort" | "search" | "where" | "joinOperator" | "within"
@@ -107,8 +113,9 @@ export declare namespace QueryKey {
  *
  * **Details**
  *
- * The keys a table's view writes: besides what is hidden, held, formatted, totalled and grouped, the columns' order (`order`) and widths (`width`), each written only where the view differs from the one the table opened with. A column may not be named as one of them either: its filter would be read as the view.
+ * The keys a table's view writes: besides what is hidden, held, formatted, totalled and grouped, the columns' order (`order`) and widths (`width`), each written only where the view differs from the one the table opened with. {@link isAddressKey} checks both these names and {@link QueryKey} names. A column cannot use either set. Its filter would be read as the view.
  *
+ * @see {@link ViewKey.Encoded} for the input alternatives including `"format"` and `"group"`
  * @category models
  */
 // literal-case: the view keys of the table's address, spelled as the address writes them
@@ -132,6 +139,7 @@ export declare namespace ViewKey {
   /**
    * `ViewKey` on the wire.
    *
+   * @see {@link ViewKey} for the schema that distinguishes the cases including `"format"` and `"group"`
    * @category models
    */
   export type Encoded =

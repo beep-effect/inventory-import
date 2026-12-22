@@ -437,7 +437,7 @@ export const fieldCodec =
     readonly read: (text: string) => Result.Result<To["Encoded"], string>
     readonly show: (value: To["Encoded"]) => string
   }) =>
-    O.match(O.fromUndefinedOr(reading.source), { onNone: () => S.String, onSome: identity }).pipe(
+    O.getOrElse(O.fromUndefinedOr(reading.source), () => S.String).pipe(
       S.withConstructorDefault(Effect.succeed("")),
       S.decodeTo(
         to,

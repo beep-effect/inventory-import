@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -25,6 +26,7 @@ import * as TestClock from "effect/testing/TestClock"
 import * as Domain from "@alchemy.run/domain"
 import type { ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ModelHost } from "@alchemy.run/domain/Platform"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -98,8 +100,18 @@ class ImportHistoryApi extends Domain.Api("ImportHistoryApi", {
 type Client = ClientOf<typeof ImportHistoryApi>
 type ListError = Effect.Error<ReturnType<Client["ImportHistory"]["list"]>>
 
+interface HistoryHost {
+  readonly recordOn: (...events: ReadonlyArray<ImportEvent>) => Effect.Effect<void>
+  readonly clientAs: (who: Actor) => Effect.Effect<Client, never, Scope.Scope>
+  readonly remove: (who: Actor) => Effect.Effect<void>
+  readonly life: Effect.Effect<ImportState.State>
+  readonly repeated: Effect.Effect<number>
+}
+
 /** The model on a memory host on the test clock, over a member record in which a person can be removed. */
-const hosted = Effect.gen(function* () {
+const historyHost = Effect.fnUntraced(function* (
+  redeliver: boolean
+): Effect.fn.Return<HistoryHost, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const record = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
@@ -126,8 +138,34 @@ const hosted = Effect.gen(function* () {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
+  const repeats = yield* Ref.make(0)
+  // Retry the accepted batch after the first run has flushed its appends. Calling the handler twice
+  // inside a run would allocate two append positions on the same input.
+  const deliverAgain = (host: ModelHost): ModelHost => ({
+    ...host,
+    projection: (projection, kit) =>
+      host.projection(projection, {
+        ...kit,
+        run: (key, batch) =>
+          kit
+            .run(key, batch)
+            .pipe(
+              Effect.andThen(kit.run(key, batch)),
+              Effect.andThen(Ref.update(repeats, (count) => count + batch.length))
+            )
+      })
+  })
+  const handlers = ImportHistoryModel.layer(Layer.mergeAll(ImportHistoryWriterLive, ImportHistoryLive))
+  const twice = handlers.pipe(
+    Layer.updateService(Domain.Platform, (platform) =>
+      Domain.Platform.of({
+        ...platform,
+        model: flow(platform.model, Effect.map(deliverAgain))
+      })
+    )
+  )
   const model = yield* Layer.build(
-    ImportHistoryModel.layer(Layer.mergeAll(ImportHistoryWriterLive, ImportHistoryLive)).pipe(
+    (redeliver ? twice : handlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(record),
       Layer.provide(draftRowsMemory)
@@ -152,8 +190,10 @@ const hosted = Effect.gen(function* () {
   const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
   /** The import as its own events left it: what the model stored. */
   const life = imports.get(Import.ref(importId))
-  return { recordOn, clientAs, remove, life }
+  return { recordOn, clientAs, remove, life, repeated: Ref.get(repeats) }
 })
+
+const hosted = historyHost(false)
 
 const stagedEvent = ImportStaged.Event.make({
   organizationId: org,
@@ -342,6 +382,23 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
       expect(lineCounts(second)).toEqual([{ created: 1, updated: 0, already: 1, notImported: 2 }])
       const confirmedAgain = yield* host.life
       expect(lineCounts(second)).toEqual(storedCounts(confirmedAgain))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "redelivering each press and completion writes each history entry once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const host = yield* historyHost(true)
+      const reader = yield* host.clientAs(priya)
+      yield* host.recordOn(stagedEvent)
+      yield* host.recordOn(confirmedAs({ change: 1, plan: firstPlan }))
+      yield* host.recordOn(writtenAsStated)
+      yield* host.recordOn(takenBackEvent)
+      yield* host.recordOn(walkedEvent)
+      const repeated = yield* host.repeated
+      expect(repeated).toBe(4)
+      const entries = yield* entriesFor(reader)
+      expect(A.map(entries, kindOf)).toEqual(["confirm pressed", "confirm line", "take-back pressed", "take-back line"])
     }, Effect.scoped)
   )
 

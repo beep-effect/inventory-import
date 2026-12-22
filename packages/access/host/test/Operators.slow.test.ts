@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, vi } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
@@ -14,20 +14,26 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
+import type { InternalAdapter } from "@better-auth/core"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { closedOperatorPaths } from "@inventory/access-host/Operators"
+import { Invariant } from "@inventory/kernel/Invariant"
 
+import { changesSignIn } from "../src/internal/changesSignIn.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
@@ -69,15 +75,29 @@ interface MemberRow {
 }
 interface Store {
   readonly user: ReadonlyArray<AccountRow>
+  readonly passkey: ReadonlyArray<{ readonly id: string }>
   readonly session: ReadonlyArray<SessionRow>
   readonly member: ReadonlyArray<MemberRow>
   readonly operatorActivity?: ReadonlyArray<ActivityRow>
 }
 
+const declarations = () =>
+  authPlugins({
+    challenge: O.none(),
+    usernames: O.some(Invariant.make({ message: "Support must stop before username lookup." }).pipe(Effect.die)),
+    signInCodes: O.some(quietDelivery),
+    directory: O.none(),
+    passkeySite: O.some(new URL(origin)),
+    operators: [operator.email]
+  })
+
 const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
     readonly store: Store
+    readonly adapter: InternalAdapter
     readonly browser: () => {
+      readonly saveSpanish: Effect.Effect<void, AuthCallFailed>
+      readonly registration: Effect.Effect<Response, AuthCallFailed>
       readonly post: (sent: {
         readonly path: string
         readonly body: unknown
@@ -115,6 +135,18 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
     ],
     session: [],
     verification: [],
+    passkey: [
+      {
+        id: "fixture",
+        userId: person.id,
+        credentialID: "fixture",
+        publicKey: "fixture",
+        counter: 0,
+        deviceType: "singleDevice",
+        backedUp: false,
+        createdAt: at(0)
+      }
+    ],
     organization: [{ id: "org_prairie", name: "Prairie", slug: "prairie", createdAt: at(0) }],
     member: [
       {
@@ -153,14 +185,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
         rateLimit: false
       }),
       store: AuthStore.Enum.Postgres,
-      declared: authPlugins({
-        challenge: O.none(),
-        usernames: O.none(),
-        signInCodes: O.none(),
-        directory: O.none(),
-        passkeySite: O.none(),
-        operators: [operator.email]
-      })
+      declared: declarations()
     })
   )
   const browser = () => {
@@ -184,9 +209,28 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
         : UnknownValue.FromJson.decodeEffect(text).pipe(Effect.mapError(rejectedAuthCall))
       return { status: response.status, body }
     })
-    return { post }
+    const registration = Effect.tryPromise({
+      try: () =>
+        auth.handler(
+          new Request(`${origin}/api/auth/passkey/generate-register-options`, {
+            headers: { origin, cookie: Cookies.toCookieHeader(jar) }
+          })
+        ),
+      catch: rejectedAuthCall
+    })
+    // ReaderPreferences.save calls the server API with the acting member's headers.
+    const saveSpanish = Effect.tryPromise({
+      try: () =>
+        auth.api.updateUser({
+          body: { language: readerTags.spanish },
+          headers: new Headers({ origin, cookie: Cookies.toCookieHeader(jar) })
+        }),
+      catch: rejectedAuthCall
+    }).pipe(Effect.asVoid)
+    return { post, registration, saveSpanish }
   }
-  return { store, browser }
+  const { internalAdapter } = yield* Effect.promise(() => auth.$context)
+  return { store, browser, adapter: internalAdapter }
 })
 
 const signIn = ({
@@ -232,6 +276,119 @@ describe("named operators", () => {
       expect(roleWrite.status).toBe(404)
       const dana = A.findFirst(store.member, (member) => member.id === "mem_dana")
       expect(O.exists(dana, (member) => member.role === "editor")).toBe(true)
+    })
+  )
+
+  it("classifies every route in the configured credential plugins", () => {
+    const plugins = A.flatMap(declarations(), (declaration) => declaration.plugins)
+    const credentialPlugins = A.filter(plugins, (plugin) =>
+      A.contains(["passkey", "two-factor", "member-username", "email-otp"], plugin.id)
+    )
+    expect(credentialPlugins).toHaveLength(4)
+    const endpoints = A.flatMap(credentialPlugins, (plugin) =>
+      A.flatMap(O.toArray(O.fromUndefinedOr(plugin.endpoints)), (entries) => R.values(entries))
+    )
+    const paths = A.getSomes(A.map(endpoints, (endpoint) => O.fromNullishOr(endpoint.path)))
+    const unchanged = [
+      "/sign-in/username",
+      "/sign-in/email-otp",
+      "/username/current",
+      "/authenticator/settings",
+      "/passkey/list-user-passkeys",
+      "/passkey/generate-authenticate-options",
+      "/passkey/verify-authentication"
+    ]
+    for (const path of paths) {
+      expect(changesSignIn({ path }), path).toBe(!A.contains(unchanged, path))
+    }
+    expect(
+      changesSignIn({ path: "/sign-in/email-otp", headers: new Headers({ "x-inventory-authenticator": "enroll" }) })
+    ).toBe(true)
+    expect(paths).toEqual(expect.arrayContaining([...unchanged, "/username/claim", "/passkey/verify-registration"]))
+  })
+
+  it.effect(
+    "keeps the passkey when the support session store fails once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { browser, store, adapter } = yield* stage()
+      const support = browser()
+      const signedIn = yield* signIn({ browser: support, account: operator })
+      expect(signedIn.status).toBe(200)
+      const acting = yield* support.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
+      expect(acting.status).toBe(200)
+      const remove = { path: "/passkey/delete-passkey", body: { id: "fixture" } }
+      const reads = vi.spyOn(adapter, "findSession").mockRejectedValueOnce(new Error("store unavailable"))
+      const failed = yield* support.post(remove)
+      expect(failed.status).toBe(503)
+      expect(failed.body).toMatchObject({ code: "SESSION_LOOKUP_UNAVAILABLE" })
+      expect(reads).toHaveBeenCalledTimes(1)
+      const recovered = yield* support.post(remove)
+      expect(recovered.status).toBe(403)
+      expect(recovered.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+      expect(store.passkey).toContainEqual(expect.objectContaining({ id: "fixture", userId: person.id }))
+    })
+  )
+
+  it.effect(
+    "lets support save the person's language but refuses an email change in the same session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { browser, store } = yield* stage()
+      const support = browser()
+      const signedIn = yield* signIn({ browser: support, account: operator })
+      expect(signedIn.status).toBe(200)
+      const acting = yield* support.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
+      expect(acting.status).toBe(200)
+      yield* support.saveSpanish
+      const closed = yield* support.post({ path: "/update-user", body: { language: readerTags.english } })
+      expect(closed.status).toBe(404)
+      const change = yield* support.post({ path: "/change-email", body: { newEmail: "new@example.test" } })
+      expect(change.status).toBe(403)
+      expect(change.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+      expect(store.user).toContainEqual(
+        expect.objectContaining({ id: person.id, language: readerTags.spanish, email: person.email })
+      )
+    })
+  )
+
+  it.effect(
+    "reserves passkey registration and sign-in changes for the person's own session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { browser } = yield* stage()
+      const own = browser()
+      const signedIn = yield* signIn({ browser: own, account: person })
+      expect(signedIn.status).toBe(200)
+      const options = yield* own.registration
+      expect(options.status).toBe(200)
+
+      const changed = yield* own.post({
+        path: "/change-password",
+        body: { currentPassword: person.password, newPassword: "another-long-password" }
+      })
+      expect(changed.status).toBe(200)
+
+      const support = browser()
+      const named = yield* signIn({ browser: support, account: operator })
+      expect(named.status).toBe(200)
+      const acting = yield* support.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
+      expect(acting.status).toBe(200)
+      const refused = yield* support.registration
+      expect(refused.status).toBe(403)
+      for (const sent of [
+        { path: "/passkey/verify-registration", body: { response: {} } },
+        { path: "/passkey/delete-passkey", body: { id: "fixture" } },
+        { path: "/username/claim", body: { username: "fixture", previous: null } },
+        { path: "/email-otp/request-email-change", body: { newEmail: "new@example.test" } },
+        { path: "/email-otp/change-email", body: { newEmail: "new@example.test", otp: "000000" } },
+        { path: "/link-social", body: { provider: "discord" } },
+        { path: "/unlink-account", body: { providerId: "discord" } },
+        { path: "/two-factor/enable", body: {} },
+        { path: "/two-factor/generate-backup-codes", body: {} },
+        { path: "/two-factor/verify-totp", body: { code: "000000" } }
+      ]) {
+        const result = yield* support.post(sent)
+        expect(result.status, sent.path).toBe(403)
+        expect(result.body, sent.path).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+      }
     })
   )
 

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -16,7 +16,7 @@ import { Story } from "@alchemy.run/domain/Story"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import { TeamChannel } from "@inventory/catalog-domain/Import/TeamChannel.external"
+import { TeamChannel, TeamChannelUnavailable } from "@inventory/catalog-domain/Import/TeamChannel.external"
 import type { TeamChannelSettingShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSetting } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -33,6 +33,7 @@ import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionL
 
 import { TellTheChannel, TellTheChannelLive } from "../src/Import/TellTheChannel.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { runWithRetries } from "./policyRun.ts"
 
 class ChannelStory extends Domain.Model("ChannelStory", {
   aggregates: [Import],
@@ -70,29 +71,33 @@ const staged = ImportStaged.Event.make({
 const counts = { created: 146, updated: 3, already: 0, notImported: 2 }
 const written = { plan: "confirm-channel", created: 146, updated: 3, skipped: [] }
 
+const confirmNotice = [
+  Story.given(life, staged),
+  Story.provide(CurrentActor, ana),
+  Story.when(
+    ConfirmImport.Command.make({
+      importId,
+      planId: written.plan,
+      seen: 0,
+      planAt: 0,
+      shown: "reviewed",
+      plan: "reviewed",
+      ...counts
+    })
+  ),
+  Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by: "ana", ...counts })),
+  Story.call(TeamChannel.post, {
+    organizationId,
+    text: "Ana Ruiz imported 149 items: 3 changed, 2 left out.",
+    key: `Import/${importId}/2`
+  })
+] as const
+
 it.effect(
   "posts the exact notice for each event under a distinct key",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     yield* story(
-      Story.given(life, staged),
-      Story.provide(CurrentActor, ana),
-      Story.when(
-        ConfirmImport.Command.make({
-          importId,
-          planId: written.plan,
-          seen: 0,
-          planAt: 0,
-          shown: "reviewed",
-          plan: "reviewed",
-          ...counts
-        })
-      ),
-      Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by: "ana", ...counts })),
-      Story.call(TeamChannel.post, {
-        organizationId,
-        text: "Ana Ruiz imported 149 items: 3 changed, 2 left out.",
-        key: `Import/${importId}/2`
-      }),
+      ...confirmNotice,
       Story.succeed(TeamChannel.post, { posted: "Posted" }),
       Story.when(MarkItemsWritten.Command.make({ importId, ...written })),
       Story.then(life, ItemsWritten.Event.make(written)),
@@ -116,5 +121,18 @@ it.effect(
       }),
       Story.succeed(TeamChannel.post, { posted: "Posted" })
     )
+  })
+)
+
+it.effect(
+  "a refused notice leaves the confirmed import for platform redelivery without a second channel call",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const failure = yield* story(
+      ...confirmNotice,
+      Story.fail(TeamChannel.post, TeamChannelUnavailable.make({})),
+      Story.then(life)
+    ).pipe(runWithRetries, Effect.flip, Effect.orDie)
+    expect(failure.reason).toContain("the team channel did not take the notice")
+    expect(failure.events[`Import/${importId}`]).toEqual(["ImportStaged", "ImportConfirmed"])
   })
 )

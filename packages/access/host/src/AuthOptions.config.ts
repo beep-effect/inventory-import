@@ -30,7 +30,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import type { GenericEndpointContext } from "@better-auth/core"
 import { i18n } from "@better-auth/i18n"
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
-import { APIError, createAuthMiddleware } from "better-auth/api"
+import { APIError, createAuthMiddleware, getOAuthState } from "better-auth/api"
 import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
 import type { Statements } from "better-auth/plugins/access"
@@ -75,6 +75,7 @@ import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
+import { supportLinkRefusal } from "./internal/supportSession.ts"
 
 /**
  * The website supplies one pending {@link AccountEmail}, the site origin and the verification sender
@@ -546,6 +547,35 @@ export const authOptions = (input: AuthOptionsInput) =>
 
 const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" } as const
 
+type ProviderUserInfo = Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]
+
+type Admission = (email: unknown) => boolean
+type ProviderRefusal = { readonly error: string }
+type LinkTarget = O.Option<{ readonly userId: string }>
+
+// Check the profile before looking up the browser session. Check the link target only
+// after support has been ruled out, so an operator always receives the support refusal.
+const discordProfileRefusal: {
+  (admits: Admission): (info: ProviderUserInfo) => O.Option<ProviderRefusal>
+  (info: ProviderUserInfo, admits: Admission): O.Option<ProviderRefusal>
+} = dual(2, (info: ProviderUserInfo, admits: Admission): O.Option<ProviderRefusal> => {
+  const { user, source } = info
+  if (source.oauth?.providerId !== "discord") return O.none()
+  if (user.emailVerified !== true) return O.some({ error: "discord_email_unverified" })
+  if (source.action === "create-user" && !admits(user.email)) return O.some({ error: "signup_disabled" })
+  return O.none()
+})
+
+const discordLinkRefusal: {
+  (link: LinkTarget): (info: ProviderUserInfo) => void | ProviderRefusal
+  (info: ProviderUserInfo, link: LinkTarget): void | ProviderRefusal
+} = dual(2, (info: ProviderUserInfo, link: LinkTarget): void | ProviderRefusal => {
+  const { user, source } = info
+  if (source.oauth?.providerId !== "discord") return
+  if (!O.exists(link, (target) => target.userId === user.id)) return { error: "discord_link_required" }
+  return
+})
+
 /**
  * Builds the shared settings from {@link AuthRulesInput}, omitting absent third-party options.
  * {@link authOptions} supplies the database and secret. {@link withSignInCodes} enables emailed codes.
@@ -554,6 +584,11 @@ const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" 
  */
 export const authRules = (input: AuthRulesInput) => {
   const settings = input
+  const admits = (email: unknown) =>
+    O.match(settings.mayCreateAccount, {
+      onNone: () => true,
+      onSome: (mayCreate) => O.exists(SignUpEmail.decodeUnknownOption(email), mayCreate)
+    })
   const canCreateOrganization = settings.canCreateOrganization !== false
   const closedCreationPaths = canCreateOrganization ? [] : ["/organization/create"]
   const address = settings.baseURL
@@ -586,6 +621,25 @@ export const authRules = (input: AuthRulesInput) => {
     // OAuth state may already be gone, along with its per-attempt error URL.
     onAPIError: { throw: true, errorURL: "/sign-in" },
     user: {
+      // Better Auth's disableImplicitLinking affects every provider. Google and Microsoft keep
+      // their verified-address rule. Only a signed-in link flow can add Discord to an existing user.
+      ...(O.isSome(O.fromUndefinedOr(settings.providers))
+        ? {
+            validateUserInfo: Effect.fn("Auth.validateUserInfo")(function* (
+              info: ProviderUserInfo,
+              ctx: GenericEndpointContext
+            ): Effect.fn.Return<void | { readonly error: string }, APIError> {
+              const profile = discordProfileRefusal(info, admits)
+              if (O.isSome(profile)) return profile.value
+              if (info.source.action !== "link-account" || info.source.method !== "oauth") return
+              const state = yield* Effect.promise(() => getOAuthState())
+              const link = O.fromNullishOr(state?.link)
+              const support = yield* supportLinkRefusal(ctx, link)
+              if (O.isSome(support)) return support.value
+              return discordLinkRefusal(info, link)
+            }, hook)
+          }
+        : {}),
       additionalFields: {
         language: {
           type: [...Shipped.literals],
@@ -693,15 +747,8 @@ export const authRules = (input: AuthRulesInput) => {
         create: {
           // Sign-up is closed to everyone the owner has not named (decision "infra I8"). Refused here, where every
           // way of making an account passes, so no route can make one the setting does not allow.
-          before: (user) => {
-            const email: unknown = user.email
-            // No rule: anyone, as the schema script needs. An email that is no text is refused.
-            const allowed = O.match(settings.mayCreateAccount, {
-              onNone: () => true,
-              onSome: (mayCreate) => O.exists(SignUpEmail.decodeUnknownOption(email), mayCreate)
-            })
-            return hook(allowed ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage })))
-          }
+          before: (user) =>
+            hook(admits(user.email) ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage })))
         }
       },
       session: {

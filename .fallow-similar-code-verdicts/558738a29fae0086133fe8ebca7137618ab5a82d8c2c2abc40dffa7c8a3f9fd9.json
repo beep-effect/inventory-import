@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:558738a29fae0086133fe8ebca7137618ab5a82d8c2c2abc40dffa7c8a3f9fd9",
+  "review_key": "similar-code:review:v1:5876cbdb469bd0214eaf2891e31ffae5985f07b299f34f8646d1c3eaa933c7ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "queuePressOnReview works out from a review read what the person had seen (the versions, the undo and whether a group covered the row) and calls queueReviewPress, which encodes the press as a command. Caller and callee."
+}
