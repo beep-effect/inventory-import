@@ -124,6 +124,18 @@ describe("companion link callers", () => {
 const complete = Str.replace("Input.Encoded", "Account.Encoded")(tree[reader])
 const reversed = Str.replace(" * @see {@link Account} for the schema that derives the key.", " *")(complete)
 
+const refusedComparison = (name: string) => (value: string) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      vi.stubEnv(name, value)
+    }),
+    () => Effect.flip(workspaceCompanions(false)),
+    () =>
+      Effect.sync(() => {
+        vi.unstubAllEnvs()
+      })
+  )
+
 describe("companion regression gate", () => {
   it.effect("allows old debt after a line shift but refuses a different missing direction", () =>
     inGitTree(
@@ -170,16 +182,7 @@ describe("companion regression gate", () => {
         const before = yield* repo.run("git", ["worktree", "list", "--porcelain"])
         const move = yield* repo.run("git", ["mv", reader, "packages/fixture/src/Moved.ts"])
         expect(move.code).toBe(0)
-        const moved = yield* Effect.acquireUseRelease(
-          Effect.sync(() => {
-            vi.stubEnv("GIT_INDEX_FILE", repo.join(repo.root, ".git/index"))
-          }),
-          () => Effect.flip(workspaceCompanions(false)),
-          () =>
-            Effect.sync(() => {
-              vi.unstubAllEnvs()
-            })
-        )
+        const moved = yield* refusedComparison("GIT_INDEX_FILE")(repo.join(repo.root, ".git/index"))
         expect(CheckFailed.is(moved)).toBe(true)
         const after = yield* repo.run("git", ["worktree", "list", "--porcelain"])
         expect(after.stdout).toEqual(before.stdout)
@@ -219,9 +222,25 @@ describe("companion regression gate", () => {
         yield* repo.write(manifest, json({ name: "old" }))
         yield* onMain()
         yield* repo.write(manifest, original)
-        const failure = yield* Effect.flip(workspaceCompanions(false))
+        const failure = yield* refusedComparison("TMPDIR")(repo.root)
         expect(RepoError.is(failure)).toBe(true)
         expect(failure.message).toContain("no workspace manifest")
+      })
+    )
+  )
+
+  it.effect("compares a dependency with an optional peer installed only in the proposal", () =>
+    inGitTree(
+      {
+        ...tree,
+        ".gitignore": "node_modules/\n",
+        [reader]: `import "../../../vendor/adapter"\n${complete}`,
+        "vendor/adapter.d.ts": "export type { Peer } from 'optional-peer'"
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.write(repo.join(repo.root, "node_modules/optional-peer/index.d.ts"), "export type Peer = string")
+        yield* workspaceCompanions(false)
       })
     )
   )
@@ -232,7 +251,7 @@ describe("companion regression gate", () => {
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.write(repo.join(repo.root, "node_modules/outer-only/index.d.ts"), tree[target])
-        const failure = yield* Effect.flip(workspaceCompanions(false))
+        const failure = yield* refusedComparison("TMPDIR")(repo.root)
         expect(RepoError.is(failure)).toBe(true)
         expect(failure.message).toContain("Compiler input outside the workspace")
       })

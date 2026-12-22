@@ -70,10 +70,10 @@ const baseCompanions = Effect.fn("DocLaw.baseCompanions")(function* (): Effect.f
   const repo = isolatedGit(original)
   const commit = yield* baseCommit().pipe(Effect.provideService(Repo, repo))
   const fs = yield* FileSystem.FileSystem
-  const home = repo.join(repo.root, ".claude", "worktrees")
-  yield* fs.makeDirectory(home, { recursive: true }).pipe(Effect.mapError(RepoError.fromPathError(home)))
+  // A checkout below the proposal would resolve optional peers from its node_modules.
+  // Use the runner's temporary directory. The compiler still rejects any outside input.
   const directory = yield* fs
-    .makeTempDirectoryScoped({ directory: home, prefix: "doc-links-" })
+    .makeTempDirectoryScoped({ prefix: "doc-links-" })
     .pipe(Effect.mapError(() => unavailable("Cannot allocate the companion comparison directory.")))
   const tree = repo.join(directory, "base")
   const create = repo.run("git", [
