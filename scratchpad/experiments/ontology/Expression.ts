@@ -146,13 +146,17 @@ export declare namespace Characteristic {
 }
 
 /**
- * The kinds of thing of @alchemy.run/domain this module reads by shape.
+ * The aggregate and view shapes recognized by the ontology reader.
+ *
+ * **Details**
+ *
+ * The reader identifies these shapes in `@alchemy.run/domain` declarations.
  *
  * @see {@link DomainKind.Encoded} for the `"Aggregate" | "View"` input
  * @category schemas
  */
 export const DomainKind = LiteralKit(["Aggregate", "View"]).pipe(
-  $I.annotate("DomainKind", { description: "The kinds of thing of @alchemy.run/domain this module reads by shape." })
+  $I.annotate("DomainKind", { description: "The aggregate and view shapes recognized by the ontology reader." })
 )
 
 /**
