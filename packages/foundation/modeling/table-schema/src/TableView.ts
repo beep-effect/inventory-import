@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  *
  * At the start, at the end, or nowhere.
  *
+ * @see {@link ColumnPin.Encoded} for the input alternatives including `"None"` and `"End"`
  * @category models
  */
 export const ColumnPin = LiteralKit(["Start", "End", "None"]).pipe(
@@ -36,6 +37,7 @@ export declare namespace ColumnPin {
   /**
    * `ColumnPin` on the wire.
    *
+   * @see {@link ColumnPin} for the schema that distinguishes the cases including `"None"` and `"End"`
    * @category models
    */
   export type Encoded = "None" | "End" | "Start"
@@ -48,6 +50,7 @@ export declare namespace ColumnPin {
  *
  * The ones held at the start, the ones held nowhere, the ones held at the end, or, for a column the table's definition holds, none (it stays where it is).
  *
+ * @see {@link ColumnRun.Encoded} for the input alternatives including `"None"` and `"End"`
  * @category models
  */
 export const ColumnRun = LiteralKit(["Start", "None", "End", "Held"]).pipe(
@@ -60,6 +63,7 @@ export declare namespace ColumnRun {
   /**
    * `ColumnRun` on the wire.
    *
+   * @see {@link ColumnRun} for the schema that distinguishes the cases including `"None"` and `"End"`
    * @category models
    */
   export type Encoded = "None" | "End" | "Start" | "Held"
@@ -72,6 +76,7 @@ export declare namespace ColumnRun {
  *
  * A column's width in pixels: a whole number from 48 to 800.
  *
+ * @see {@link ColumnWidth.Encoded} for the column width supplied as a number
  * @category models
  */
 export const ColumnWidth = S.Int.check(
@@ -91,6 +96,7 @@ export declare namespace ColumnWidth {
   /**
    * `ColumnWidth` on the wire.
    *
+   * @see {@link ColumnWidth} for the schema that checks the column width supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -103,6 +109,7 @@ export declare namespace ColumnWidth {
  *
  * Hidden or shown, pinned or not, its width (none: the column takes the room the others leave, as a held list's column with no width does today), the format chosen for it (none: Default, the column's own drawing), and the calculation chosen under it in the totals row (none: nothing chosen).
  *
+ * @see {@link ColumnView.Encoded} for fields such as `property` and `hidden`
  * @category models
  */
 export class ColumnView extends S.Opaque<ColumnView, { readonly brand: unique symbol }>()(
@@ -139,6 +146,7 @@ export declare namespace ColumnView {
   /**
    * `ColumnView` on the wire.
    *
+   * @see {@link ColumnView} for the schema that checks fields such as `property` and `hidden`
    * @category models
    */
   export interface Encoded {
@@ -174,6 +182,7 @@ const groupedOnce = S.makeFilter((names: ReadonlyArray<PropertyApiName>) => A.de
  *
  * , each property at most once, whether the coverage line under the headings is on and whether each heading shows its column's type icon (each off when not said, so the table first reads as today's), the columns its rows are grouped by, outermost first (none when not said), and the groups that are closed (all open when not said).
  *
+ * @see {@link TableView.Encoded} for fields such as `columns` and `coverage`
  * @category models
  */
 export class TableView extends S.Opaque<TableView, { readonly brand: unique symbol }>()(
@@ -212,6 +221,7 @@ export declare namespace TableView {
   /**
    * `TableView` on the wire.
    *
+   * @see {@link TableView} for the schema that checks fields such as `columns` and `coverage`
    * @category models
    */
   export interface Encoded {
@@ -230,6 +240,7 @@ export declare namespace TableView {
  *
  * Its width (none takes the room the others leave) and, for a column that may step aside when the page is short of room, its place in that queue (lowest steps aside first); a column with no place always shows; and where it is held when the table scrolls sideways (a held list pins its first column at the start and its end columns at the end). Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
  *
+ * @see {@link ColumnLayout.Encoded} for fields such as `property` and `width`
  * @category models
  */
 export class ColumnLayout extends S.Opaque<ColumnLayout, { readonly brand: unique symbol }>()(
@@ -257,6 +268,7 @@ export declare namespace ColumnLayout {
   /**
    * `ColumnLayout` on the wire.
    *
+   * @see {@link ColumnLayout} for the schema that checks fields such as `property` and `width`
    * @category models
    */
   export interface Encoded {

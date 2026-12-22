@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * flip("Asc") // => "Desc"
  * ```
  *
+ * @see {@link SortDirection.Encoded} for the input alternatives `"Asc"` and `"Desc"`
  * @category models
  */
 export const SortDirection = LiteralKit(["Asc", "Desc"]).pipe(
@@ -45,6 +46,7 @@ export declare namespace SortDirection {
   /**
    * `SortDirection` on the wire.
    *
+   * @see {@link SortDirection} for the schema that distinguishes the cases `"Asc"` and `"Desc"`
    * @category models
    */
   export type Encoded = "Asc" | "Desc"
@@ -53,6 +55,7 @@ export declare namespace SortDirection {
 /**
  * One key of a sort: a property and, optionally, the direction to sort it in.
  *
+ * @see {@link PropertyOrdering.Encoded} for the `property` and `direction` fields
  * @category models
  */
 export class PropertyOrdering extends S.Opaque<PropertyOrdering, { readonly brand: unique symbol }>()(
@@ -82,6 +85,7 @@ export declare namespace PropertyOrdering {
   /**
    * `PropertyOrdering` on the wire.
    *
+   * @see {@link PropertyOrdering} for the schema that checks the `property` and `direction` fields
    * @category models
    */
   export interface Encoded {
@@ -93,6 +97,7 @@ export declare namespace PropertyOrdering {
 /**
  * Orders results by the listed properties, the first one deciding and each later one breaking ties.
  *
+ * @see {@link OrderByFields.Encoded} for the `Fields` record with `fields`
  * @category models
  */
 export class OrderByFields extends S.Opaque<OrderByFields, { readonly brand: unique symbol }>()(
@@ -110,6 +115,7 @@ export declare namespace OrderByFields {
   /**
    * `OrderByFields` on the wire.
    *
+   * @see {@link OrderByFields} for the schema that checks the `Fields` record with `fields`
    * @category models
    */
   export interface Encoded {

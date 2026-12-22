@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
  *
  * (the Items page's limit).
  *
+ * @see {@link SearchText.Encoded} for the search text supplied as a string
  * @category models
  */
 export const SearchText = S.String.check(S.isMaxLength(200)).pipe(
@@ -34,6 +35,7 @@ export declare namespace SearchText {
   /**
    * `SearchText` on the wire.
    *
+   * @see {@link SearchText} for the schema that checks the search text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -56,6 +58,7 @@ export declare namespace SearchText {
  * parts // => [0, ""]
  * ```
  *
+ * @see {@link TableQuery.Encoded} for fields such as `where` and `orderBy`
  * @category models
  */
 export class TableQuery extends S.Opaque<TableQuery, { readonly brand: unique symbol }>()(
@@ -96,6 +99,7 @@ export declare namespace TableQuery {
   /**
    * `TableQuery` on the wire.
    *
+   * @see {@link TableQuery} for the schema that checks fields such as `where` and `orderBy`
    * @category models
    */
   export interface Encoded {

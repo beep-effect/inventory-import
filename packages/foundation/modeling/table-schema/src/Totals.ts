@@ -29,6 +29,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A calculation of the totals row: the port's metrics as they are (`Count`, `Sum`, `Avg`, `Min`, `Max`, `ExactDistinct`, `Filled`), the percentile taken only as the median (`Median`). Read from the port's own list, so a metric added there is one here.
  *
+ * @see {@link Calculation.Encoded} for the input alternatives including `"Count"` and `"Sum"`
  * @category models
  */
 export const Calculation = LiteralKit([...AggregationKind.omit(["Percentile"]).literals, "Median"] as const).pipe(
@@ -43,6 +44,7 @@ export declare namespace Calculation {
   /**
    * `Calculation` on the wire.
    *
+   * @see {@link Calculation} for the schema that distinguishes the cases including `"Count"` and `"Sum"`
    * @category models
    */
   export type Encoded = "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Median"
@@ -55,6 +57,7 @@ export declare namespace Calculation {
  *
  * as the data type it is drawn as holds one: a safe whole number or a float as a number, a long as a bigint, a decimal as its digits, a day, an instant.
  *
+ * @see {@link TotalScalar.Encoded} for the input alternatives including `string` and `number`
  * @category models
  */
 export const TotalScalar = S.Union([S.Finite, S.BigInt, S.BigDecimal, CalendarDay, S.DateTimeUtc]).pipe(
@@ -67,6 +70,7 @@ export declare namespace TotalScalar {
   /**
    * `TotalScalar` on the wire.
    *
+   * @see {@link TotalScalar} for the schema that distinguishes the cases including `string` and `number`
    * @category models
    */
   export type Encoded = string | number | bigint | BigDecimal.BigDecimal | DateTime.Utc
@@ -88,6 +92,7 @@ const counted = RowCount.annotateKey({ description: "How many." })
  * - `OutOfRange`: the result leaves its type's range, above or below, so no number is shown rather than a wrong one.
  * - `NotNumbers`: the values are not numbers the calculation adds (a list), so no number is shown rather than 0.
  *
+ * @see {@link TotalValue.Encoded} for the count, scalar and unit fields carried by each kind of total
  * @category models
  */
 export const TotalValue = S.TaggedUnion({
@@ -131,6 +136,7 @@ export declare namespace TotalValue {
   /**
    * `TotalValue` on the wire.
    *
+   * @see {@link TotalValue} for the schema that distinguishes a count, a value and a total with mixed units
    * @category models
    */
   export type Encoded =
@@ -187,6 +193,7 @@ export declare namespace TotalValue {
  *
  * One calculation a screen asks for: the column, the calculation, and the sibling whose text is the column's unit (none where its own format reads no unit), by which a total adds only like with like.
  *
+ * @see {@link TotalRequest.Encoded} for fields such as `property` and `calculation`
  * @category models
  */
 export class TotalRequest extends S.Opaque<TotalRequest, { readonly brand: unique symbol }>()(
@@ -206,6 +213,7 @@ export declare namespace TotalRequest {
   /**
    * `TotalRequest` on the wire.
    *
+   * @see {@link TotalRequest} for the schema that checks fields such as `property` and `calculation`
    * @category models
    */
   export interface Encoded {
@@ -222,6 +230,7 @@ export declare namespace TotalRequest {
  *
  * What a screen asks a source to sum up over the rows a query leaves: the chosen calculations, for which columns to count the rows holding a value (the coverage line, empty when it is off), and the columns to group the rows by, outermost first (none: no groups).
  *
+ * @see {@link SummaryRequest.Encoded} for fields such as `totals` and `coverage`
  * @category models
  */
 export class SummaryRequest extends S.Opaque<SummaryRequest, { readonly brand: unique symbol }>()(
@@ -242,6 +251,7 @@ export declare namespace SummaryRequest {
   /**
    * `SummaryRequest` on the wire.
    *
+   * @see {@link SummaryRequest} for the schema that checks fields such as `totals` and `coverage`
    * @category models
    */
   export interface Encoded {
@@ -254,6 +264,7 @@ export declare namespace SummaryRequest {
 /**
  * One column's worked-out calculation.
  *
+ * @see {@link ColumnTotal.Encoded} for fields such as `property` and `calculation`
  * @category models
  */
 export class ColumnTotal extends S.Opaque<ColumnTotal, { readonly brand: unique symbol }>()(
@@ -268,6 +279,7 @@ export declare namespace ColumnTotal {
   /**
    * `ColumnTotal` on the wire.
    *
+   * @see {@link ColumnTotal} for the schema that checks fields such as `property` and `calculation`
    * @category models
    */
   export interface Encoded {
@@ -284,6 +296,7 @@ export declare namespace ColumnTotal {
  *
  * How many of the rows a query leaves hold a value in one column.
  *
+ * @see {@link ColumnCoverage.Encoded} for the `property` and `filled` fields
  * @category models
  */
 export class ColumnCoverage extends S.Opaque<ColumnCoverage, { readonly brand: unique symbol }>()(
@@ -297,6 +310,7 @@ export declare namespace ColumnCoverage {
   /**
    * `ColumnCoverage` on the wire.
    *
+   * @see {@link ColumnCoverage} for the schema that checks the `property` and `filled` fields
    * @category models
    */
   export interface Encoded {
@@ -312,6 +326,7 @@ export declare namespace ColumnCoverage {
  *
  * One group of rows: the column it groups by, the value its rows hold there (its key), how many rows it holds, the calculation chosen under each column worked out over its rows (its subtotals), and inside it either the next level's groups or, at the last level, its rows' keys (the primary key's text) in the order they were held. A class, since the tree refers to itself.
  *
+ * @see {@link GroupNode.Encoded} for fields such as `property` and `key`
  * @category models
  */
 export class GroupNode extends S.Class<GroupNode, { readonly brand: unique symbol }>($I.id("GroupNode"))(
@@ -334,6 +349,7 @@ export declare namespace GroupNode {
   /**
    * `GroupNode` on the wire.
    *
+   * @see {@link GroupNode} for the schema that checks fields such as `property` and `key`
    * @category models
    */
   export interface Encoded {
@@ -353,6 +369,7 @@ export declare namespace GroupNode {
  *
  * How many rows, each chosen calculation, and each column's coverage asked for, and the groups asked for (none when the rows are not grouped).
  *
+ * @see {@link TableSummary.Encoded} for fields such as `rows` and `totals`
  * @category models
  */
 export class TableSummary extends S.Opaque<TableSummary, { readonly brand: unique symbol }>()(
@@ -372,6 +389,7 @@ export declare namespace TableSummary {
   /**
    * `TableSummary` on the wire.
    *
+   * @see {@link TableSummary} for the schema that checks fields such as `rows` and `totals`
    * @category models
    */
   export interface Encoded {

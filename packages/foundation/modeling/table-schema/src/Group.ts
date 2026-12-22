@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  *   decimal as its digits) and, where the column reads a unit from a sibling, that unit: 10 EA and 10 BX are two groups.
  * - `NotSet`: the rows whose value is blank (decision a-calculation-skips-blank-values reads a blank the same way).
  *
+ * @see {@link GroupedValue.Encoded} for the scalar and optional unit a group can carry, or the `NotSet` tag
  * @category models
  */
 export const GroupedValue = S.TaggedUnion({
@@ -43,6 +44,7 @@ export declare namespace GroupedValue {
   /**
    * `GroupedValue` on the wire.
    *
+   * @see {@link GroupedValue} for the schema that distinguishes an empty group key from a value with a unit
    * @category models
    */
   export type Encoded =
@@ -57,6 +59,7 @@ export declare namespace GroupedValue {
  *
  * A group named from the outermost level in: each level's key as its text (`groupedValueText`: the value as the wire carries it, its unit after a space, the empty text for Not set). The view keeps the closed groups this way, and the address writes them so; a path that names no group is kept harmlessly.
  *
+ * @see {@link GroupPath.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for GroupPath
  * @category models
  */
 export const GroupPath = S.NonEmptyArray(
@@ -69,6 +72,7 @@ export declare namespace GroupPath {
   /**
    * `GroupPath` on the wire.
    *
+   * @see {@link GroupPath} for the schema that checks the `readonly [string, ...ReadonlyArray<string>]` input for GroupPath
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
@@ -81,6 +85,7 @@ export declare namespace GroupPath {
  *
  * The column, and the sibling whose text is its unit (none where its own format reads no unit), so a group holds one value in one unit.
  *
+ * @see {@link GroupLevel.Encoded} for the `property` and `unit` fields
  * @category models
  */
 export class GroupLevel extends S.Opaque<GroupLevel, { readonly brand: unique symbol }>()(
@@ -99,6 +104,7 @@ export declare namespace GroupLevel {
   /**
    * `GroupLevel` on the wire.
    *
+   * @see {@link GroupLevel} for the schema that checks the `property` and `unit` fields
    * @category models
    */
   export interface Encoded {

@@ -17,6 +17,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Each case says what it saw, and its line says what the person writing the table does about it.
  *
+ * @see {@link UntypedReason.Encoded} for the input alternatives including `UnknownDeclaration.Encoded` and `MixedUnion.Encoded`
  * @category models
  */
 export const UntypedReason = S.TaggedUnion({
@@ -400,6 +401,7 @@ export declare namespace UntypedReason {
   /**
    * `UntypedReason` on the wire.
    *
+   * @see {@link UntypedReason} for the schema that distinguishes the cases including `UnknownDeclaration.Encoded` and `MixedUnion.Encoded`
    * @category models
    */
   export type Encoded =
@@ -427,6 +429,7 @@ export declare namespace UntypedReason {
  *
  * A field the adapter refused: its path from the row (`["vendors", "[]", "unitCost"]`, an array element is `[]`) and why.
  *
+ * @see {@link UntypedField.Encoded} for the `path` and `reason` fields
  * @category models
  */
 export class UntypedField extends S.Opaque<UntypedField, { readonly brand: unique symbol }>()(
@@ -443,6 +446,7 @@ export declare namespace UntypedField {
   /**
    * `UntypedField` on the wire.
    *
+   * @see {@link UntypedField} for the schema that checks the `path` and `reason` fields
    * @category models
    */
   export interface Encoded {

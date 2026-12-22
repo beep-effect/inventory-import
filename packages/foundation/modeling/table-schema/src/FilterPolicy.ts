@@ -39,6 +39,7 @@ import { $I } from "./internal/identity.ts"
  * The kit is built from the union's own discriminants, so an operator cannot
  * exist in one and be missing from the other.
  *
+ * @see {@link FilterOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
  */
 export const FilterOperator = LiteralKit(ObjectFilter.discriminants).pipe(
@@ -53,6 +54,7 @@ export declare namespace FilterOperator {
   /**
    * `FilterOperator` on the wire.
    *
+   * @see {@link FilterOperator} for the schema that distinguishes the cases including `"Lt"` and `"Gt"`
    * @category models
    */
   export type Encoded =
@@ -90,6 +92,7 @@ export declare namespace FilterOperator {
  * verdicts // => [true, false, 11]
  * ```
  *
+ * @see {@link PropertyOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
  */
 export const PropertyOperator = FilterOperator.omit(["And", "Or", "Not"]).pipe(
@@ -104,6 +107,7 @@ export declare namespace PropertyOperator {
   /**
    * `PropertyOperator` on the wire.
    *
+   * @see {@link PropertyOperator} for the schema that distinguishes the cases including `"Lt"` and `"Gt"`
    * @category models
    */
   export type Encoded =
@@ -131,6 +135,7 @@ export declare namespace PropertyOperator {
  * ComparisonOperator.literals // => ["Lt", "Gt", "Lte", "Gte", "Eq"]
  * ```
  *
+ * @see {@link ComparisonOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
  */
 export const ComparisonOperator = FilterOperator.pick(["Lt", "Gt", "Lte", "Gte", "Eq"]).pipe(
@@ -145,6 +150,7 @@ export declare namespace ComparisonOperator {
   /**
    * `ComparisonOperator` on the wire.
    *
+   * @see {@link ComparisonOperator} for the schema that distinguishes the cases including `"Lt"` and `"Gt"`
    * @category models
    */
   export type Encoded = "Lt" | "Gt" | "Lte" | "Gte" | "Eq"
@@ -161,6 +167,7 @@ export declare namespace ComparisonOperator {
  * MembershipOperator.literals // => ["In", "IsNull", "Contains"]
  * ```
  *
+ * @see {@link MembershipOperator.Encoded} for the input alternatives including `"In"` and `"IsNull"`
  * @category models
  */
 export const MembershipOperator = FilterOperator.pick(["In", "IsNull", "Contains"]).pipe(
@@ -175,6 +182,7 @@ export declare namespace MembershipOperator {
   /**
    * `MembershipOperator` on the wire.
    *
+   * @see {@link MembershipOperator} for the schema that distinguishes the cases including `"In"` and `"IsNull"`
    * @category models
    */
   export type Encoded = "In" | "IsNull" | "Contains"
@@ -191,6 +199,7 @@ export declare namespace MembershipOperator {
  * TextOperator.literals // => ["ContainsText", "StartsWith", "EndsWith"]
  * ```
  *
+ * @see {@link TextOperator.Encoded} for the input alternatives including `"ContainsText"` and `"StartsWith"`
  * @category models
  */
 export const TextOperator = FilterOperator.pick(["ContainsText", "StartsWith", "EndsWith"]).pipe(
@@ -205,6 +214,7 @@ export declare namespace TextOperator {
   /**
    * `TextOperator` on the wire.
    *
+   * @see {@link TextOperator} for the schema that distinguishes the cases including `"ContainsText"` and `"StartsWith"`
    * @category models
    */
   export type Encoded = "ContainsText" | "StartsWith" | "EndsWith"
@@ -221,6 +231,7 @@ export declare namespace TextOperator {
  * LogicalOperator.literals // => ["And", "Or", "Not"]
  * ```
  *
+ * @see {@link LogicalOperator.Encoded} for the input alternatives including `"And"` and `"Or"`
  * @category models
  */
 export const LogicalOperator = FilterOperator.pick(["And", "Or", "Not"]).pipe(
@@ -235,6 +246,7 @@ export declare namespace LogicalOperator {
   /**
    * `LogicalOperator` on the wire.
    *
+   * @see {@link LogicalOperator} for the schema that distinguishes the cases including `"And"` and `"Or"`
    * @category models
    */
   export type Encoded = "And" | "Or" | "Not"
@@ -344,6 +356,7 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
  * OperandFamily.literals // => ["Text", "Number", "Boolean"]
  * ```
  *
+ * @see {@link OperandFamily.Encoded} for the input alternatives including `"Number"` and `"Boolean"`
  * @category models
  */
 export const OperandFamily = LiteralKit(["Text", "Number", "Boolean"]).pipe(
@@ -358,6 +371,7 @@ export declare namespace OperandFamily {
   /**
    * `OperandFamily` on the wire.
    *
+   * @see {@link OperandFamily} for the schema that distinguishes the cases including `"Number"` and `"Boolean"`
    * @category models
    */
   export type Encoded = "Number" | "Boolean" | "Text"
@@ -436,6 +450,7 @@ const FilterViolationKind = LiteralKit(["UnknownProperty", "OperatorNotAllowed",
 /**
  * A filter tests a property, or a struct field, that the object type does not declare.
  *
+ * @see {@link UnknownProperty.Encoded} for the `UnknownProperty` record with `operator` and `property`
  * @category models
  */
 export class UnknownProperty extends S.Opaque<UnknownProperty, { readonly brand: unique symbol }>()(
@@ -454,6 +469,7 @@ export declare namespace UnknownProperty {
   /**
    * `UnknownProperty` on the wire.
    *
+   * @see {@link UnknownProperty} for the schema that checks the `UnknownProperty` record with `operator` and `property`
    * @category models
    */
   export interface Encoded {
@@ -466,6 +482,7 @@ export declare namespace UnknownProperty {
 /**
  * A filter applies an operator that the property's type does not admit.
  *
+ * @see {@link OperatorNotAllowed.Encoded} for the `OperatorNotAllowed` record with `operator` and `property`
  * @category models
  */
 export class OperatorNotAllowed extends S.Opaque<OperatorNotAllowed, { readonly brand: unique symbol }>()(
@@ -486,6 +503,7 @@ export declare namespace OperatorNotAllowed {
   /**
    * `OperatorNotAllowed` on the wire.
    *
+   * @see {@link OperatorNotAllowed} for the schema that checks the `OperatorNotAllowed` record with `operator` and `property`
    * @category models
    */
   export interface Encoded {
@@ -500,6 +518,7 @@ export declare namespace OperatorNotAllowed {
 /**
  * A filter compares a property with an operand of a family its type does not admit.
  *
+ * @see {@link OperandMismatch.Encoded} for the `OperandMismatch` record with `operator` and `property`
  * @category models
  */
 export class OperandMismatch extends S.Opaque<OperandMismatch, { readonly brand: unique symbol }>()(
@@ -521,6 +540,7 @@ export declare namespace OperandMismatch {
   /**
    * `OperandMismatch` on the wire.
    *
+   * @see {@link OperandMismatch} for the schema that checks the `OperandMismatch` record with `operator` and `property`
    * @category models
    */
   export interface Encoded {
@@ -544,6 +564,7 @@ export declare namespace OperandMismatch {
  * `or` matches none. It is reported because it is almost always the result of
  * building a filter from an empty list by mistake.
  *
+ * @see {@link EmptyCombinator.Encoded} for the `EmptyCombinator` record with `operator`
  * @category models
  */
 export class EmptyCombinator extends S.Opaque<EmptyCombinator, { readonly brand: unique symbol }>()(
@@ -561,6 +582,7 @@ export declare namespace EmptyCombinator {
   /**
    * `EmptyCombinator` on the wire.
    *
+   * @see {@link EmptyCombinator} for the schema that checks the `EmptyCombinator` record with `operator`
    * @category models
    */
   export interface Encoded {
@@ -586,6 +608,7 @@ export declare namespace EmptyCombinator {
  * explain(EmptyCombinator.make({ operator: "Or" })) // => "Or has no operands"
  * ```
  *
+ * @see {@link FilterViolation.Encoded} for the input alternatives including `UnknownProperty.Encoded` and `OperatorNotAllowed.Encoded`
  * @category models
  */
 export const FilterViolation = FilterViolationKind.mapMembers(() =>
@@ -603,6 +626,7 @@ export declare namespace FilterViolation {
   /**
    * `FilterViolation` on the wire.
    *
+   * @see {@link FilterViolation} for the schema that distinguishes the cases including `UnknownProperty.Encoded` and `OperatorNotAllowed.Encoded`
    * @category models
    */
   export type Encoded =

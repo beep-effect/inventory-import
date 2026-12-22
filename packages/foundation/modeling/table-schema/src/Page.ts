@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * verdicts // => [true, false]
  * ```
  *
+ * @see {@link PageToken.Encoded} for the page token supplied as a string
  * @category models
  */
 export const PageToken = S.NonEmptyString.pipe(
@@ -50,6 +51,7 @@ export declare namespace PageToken {
   /**
    * `PageToken` on the wire.
    *
+   * @see {@link PageToken} for the schema that checks the page token supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -76,6 +78,7 @@ export declare namespace PageToken {
  * verdicts // => [true, false, false]
  * ```
  *
+ * @see {@link PageSize.Encoded} for the page size supplied as a number
  * @category models
  */
 export const PageSize = S.Int.check(
@@ -96,6 +99,7 @@ export declare namespace PageSize {
   /**
    * `PageSize` on the wire.
    *
+   * @see {@link PageSize} for the schema that checks the page size supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -139,6 +143,7 @@ export declare namespace PageSize {
  * accepted // => [true, true, false, false, false]
  * ```
  *
+ * @see {@link TotalCount.Encoded} for the total count supplied as a string
  * @category models
  */
 export const TotalCount = S.BigIntFromString.check(
@@ -159,6 +164,7 @@ export declare namespace TotalCount {
   /**
    * `TotalCount` on the wire.
    *
+   * @see {@link TotalCount} for the schema that checks the total count supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -191,6 +197,7 @@ export declare namespace TotalCount {
  * wire // => { pageSize: 50 }
  * ```
  *
+ * @see {@link PageRequest.Encoded} for the `pageSize` and `pageToken` fields
  * @category models
  */
 export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique symbol }>()(
@@ -214,6 +221,7 @@ export declare namespace PageRequest {
   /**
    * `PageRequest` on the wire.
    *
+   * @see {@link PageRequest} for the schema that checks the `pageSize` and `pageToken` fields
    * @category models
    */
   export interface Encoded {

@@ -60,6 +60,7 @@ export const annotateOptionalColumn =
  *
  * A field's default column settings. The name is the field's and the label is its key title. A column read from an annotation reads: whether a value may be changed in its cell is said by a table's definition, never by the row.
  *
+ * @see {@link ColumnAnnotation.Encoded} for fields such as `drawing` and `parameters`
  * @category models
  */
 export class ColumnAnnotation extends S.Opaque<ColumnAnnotation, { readonly brand: unique symbol }>()(
@@ -72,6 +73,7 @@ export declare namespace ColumnAnnotation {
   /**
    * `ColumnAnnotation` on the wire.
    *
+   * @see {@link ColumnAnnotation} for the schema that checks fields such as `drawing` and `parameters`
    * @category models
    */
   export interface Encoded {
@@ -89,6 +91,7 @@ export declare namespace ColumnAnnotation {
  *
  * The default table declared by a row, before the reader checks its names against that row.
  *
+ * @see {@link TableAnnotation.Encoded} for the `columns` and `opening` fields
  * @category models
  */
 export class TableAnnotation extends S.Opaque<TableAnnotation, { readonly brand: unique symbol }>()(
@@ -104,6 +107,7 @@ export declare namespace TableAnnotation {
   /**
    * `TableAnnotation` on the wire.
    *
+   * @see {@link TableAnnotation} for the schema that checks the `columns` and `opening` fields
    * @category models
    */
   export interface Encoded {
@@ -121,6 +125,7 @@ const field = S.String.annotateKey({ description: "The field named by the proble
  *
  * A reason an annotated row could not supply a default table.
  *
+ * @see {@link AnnotationProblem.Encoded} for the refusal tags and the field or issue each can carry
  * @category models
  */
 export const AnnotationProblem = S.TaggedUnion({
@@ -141,6 +146,7 @@ export declare namespace AnnotationProblem {
   /**
    * `AnnotationProblem` on the wire.
    *
+   * @see {@link AnnotationProblem} for the schema that distinguishes a missing annotation from an unreadable definition
    * @category models
    */
   export type Encoded =

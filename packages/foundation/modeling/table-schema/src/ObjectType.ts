@@ -117,6 +117,7 @@ const objectTypeSeedFields = {
  * (the empty string) is dropped on decode instead of failing it, as in every
  * record keyed by a name.
  *
+ * @see {@link ObjectType.Encoded} for fields such as `apiName` and `displayName`
  * @category models
  */
 export class ObjectType extends S.Class<ObjectType, { readonly brand: unique symbol }>($I.id("ObjectType"))(
@@ -294,6 +295,7 @@ export declare namespace ObjectType {
   /**
    * `ObjectType` on the wire.
    *
+   * @see {@link ObjectType} for the schema that checks fields such as `apiName` and `displayName`
    * @category models
    */
   export interface Encoded {

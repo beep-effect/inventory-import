@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A range of days counted back from today, or the calendar month or year today falls in.
  *
+ * @see {@link RelativeRange.Encoded} for the input alternatives including `"Last7Days"` and `"Last30Days"`
  * @category models
  */
 export const RelativeRange = LiteralKit(["Last7Days", "Last30Days", "ThisMonth", "ThisYear"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace RelativeRange {
   /**
    * `RelativeRange` on the wire.
    *
+   * @see {@link RelativeRange} for the schema that distinguishes the cases including `"Last7Days"` and `"Last30Days"`
    * @category models
    */
   export type Encoded = "Last7Days" | "Last30Days" | "ThisMonth" | "ThisYear"
@@ -45,6 +47,7 @@ export declare namespace RelativeRange {
  *
  * One column of days or instants kept within a relative range: the rows whose value falls on one of its days.
  *
+ * @see {@link WithinRange.Encoded} for the `property` and `range` fields
  * @category models
  */
 export class WithinRange extends S.Opaque<WithinRange, { readonly brand: unique symbol }>()(
@@ -58,6 +61,7 @@ export declare namespace WithinRange {
   /**
    * `WithinRange` on the wire.
    *
+   * @see {@link WithinRange} for the schema that checks the `property` and `range` fields
    * @category models
    */
   export interface Encoded {

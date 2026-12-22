@@ -40,6 +40,7 @@ const PropertyOrConstantKind = LiteralKit(["Constant", "PropertyType"])
 /**
  * Text that is the same for every object.
  *
+ * @see {@link StringConstant.Encoded} for the `Constant` record with `value`
  * @category models
  */
 export class StringConstant extends S.Opaque<StringConstant, { readonly brand: unique symbol }>()(
@@ -53,6 +54,7 @@ export declare namespace StringConstant {
   /**
    * `StringConstant` on the wire.
    *
+   * @see {@link StringConstant} for the schema that checks the `Constant` record with `value`
    * @category models
    */
   export interface Encoded {
@@ -70,6 +72,7 @@ export declare namespace StringConstant {
  * *value* supplies the text. Nothing is fetched: when that property is not
  * loaded or is null there is no text.
  *
+ * @see {@link PropertyLookup.Encoded} for the `PropertyType` record with `propertyApiName`
  * @category models
  */
 export class PropertyLookup extends S.Opaque<PropertyLookup, { readonly brand: unique symbol }>()(
@@ -89,6 +92,7 @@ export declare namespace PropertyLookup {
   /**
    * `PropertyLookup` on the wire.
    *
+   * @see {@link PropertyLookup} for the schema that checks the `PropertyType` record with `propertyApiName`
    * @category models
    */
   export interface Encoded {
@@ -130,6 +134,7 @@ export declare namespace PropertyLookup {
  * codes // => ["USD", "EUR"]
  * ```
  *
+ * @see {@link PropertyOrConstant.Encoded} for the input alternatives `StringConstant.Encoded` and `PropertyLookup.Encoded`
  * @category models
  */
 export const PropertyOrConstant = PropertyOrConstantKind.mapMembers(() =>
@@ -147,6 +152,7 @@ export declare namespace PropertyOrConstant {
   /**
    * `PropertyOrConstant` on the wire.
    *
+   * @see {@link PropertyOrConstant} for the schema that distinguishes the cases `StringConstant.Encoded` and `PropertyLookup.Encoded`
    * @category models
    */
   export type Encoded = StringConstant.Encoded | PropertyLookup.Encoded
@@ -176,6 +182,7 @@ export declare namespace PropertyOrConstant {
  * wire // => { maximumFractionDigits: 2, notation: "Compact" }
  * ```
  *
+ * @see {@link NumberFormatOptions.Encoded} for fields such as `useGrouping` and `convertNegativeToParenthesis`
  * @category models
  */
 export class NumberFormatOptions extends S.Opaque<NumberFormatOptions, { readonly brand: unique symbol }>()(
@@ -208,6 +215,7 @@ export declare namespace NumberFormatOptions {
   /**
    * `NumberFormatOptions` on the wire.
    *
+   * @see {@link NumberFormatOptions} for the schema that checks fields such as `useGrouping` and `convertNegativeToParenthesis`
    * @category models
    */
   export interface Encoded {
@@ -343,6 +351,7 @@ const BaseFormatOptions = NumberFormatOptions.pipe(
  * sides // => [false, true]
  * ```
  *
+ * @see {@link Affix.Encoded} for the `prefix` and `postfix` fields
  * @category models
  */
 export class Affix extends S.Opaque<Affix, { readonly brand: unique symbol }>()(
@@ -366,6 +375,7 @@ export declare namespace Affix {
   /**
    * `Affix` on the wire.
    *
+   * @see {@link Affix} for the schema that checks the `prefix` and `postfix` fields
    * @category models
    */
   export interface Encoded {
@@ -387,6 +397,7 @@ const DurationFormatStyleKind = LiteralKit(["HumanReadable", "Timecode"])
  *
  * Duration printed as unit-labelled parts, such as "1h 1m 1s".
  *
+ * @see {@link HumanReadableDuration.Encoded} for the `HumanReadable` record with `showFullUnits`
  * @category models
  */
 export class HumanReadableDuration extends S.Opaque<HumanReadableDuration, { readonly brand: unique symbol }>()(
@@ -407,6 +418,7 @@ export declare namespace HumanReadableDuration {
   /**
    * `HumanReadableDuration` on the wire.
    *
+   * @see {@link HumanReadableDuration} for the schema that checks the `HumanReadable` record with `showFullUnits`
    * @category models
    */
   export interface Encoded {
@@ -422,6 +434,7 @@ export declare namespace HumanReadableDuration {
  *
  * Duration printed as a clock-style timecode, such as "01:01:01".
  *
+ * @see {@link TimecodeDuration.Encoded} for the `Timecode` type tag
  * @category models
  */
 export class TimecodeDuration extends S.Opaque<TimecodeDuration, { readonly brand: unique symbol }>()(
@@ -436,6 +449,7 @@ export declare namespace TimecodeDuration {
   /**
    * `TimecodeDuration` on the wire.
    *
+   * @see {@link TimecodeDuration} for the schema that checks the `Timecode` type tag
    * @category models
    */
   export interface Encoded {
@@ -459,6 +473,7 @@ export declare namespace TimecodeDuration {
  * wire // => { type: "HumanReadable", showFullUnits: true }
  * ```
  *
+ * @see {@link DurationFormatStyle.Encoded} for the input alternatives `HumanReadableDuration.Encoded` and `TimecodeDuration.Encoded`
  * @category models
  */
 export const DurationFormatStyle = DurationFormatStyleKind.mapMembers(() =>
@@ -476,6 +491,7 @@ export declare namespace DurationFormatStyle {
   /**
    * `DurationFormatStyle` on the wire.
    *
+   * @see {@link DurationFormatStyle} for the schema that distinguishes the cases `HumanReadableDuration.Encoded` and `TimecodeDuration.Encoded`
    * @category models
    */
   export type Encoded = HumanReadableDuration.Encoded | TimecodeDuration.Encoded
@@ -488,6 +504,7 @@ export declare namespace DurationFormatStyle {
 /**
  * Number printed as it is, with no unit and no scaling.
  *
+ * @see {@link NumberFormatStandard.Encoded} for the `Standard` record with `baseFormatOptions`
  * @category models
  */
 export class NumberFormatStandard extends S.Opaque<NumberFormatStandard, { readonly brand: unique symbol }>()(
@@ -505,6 +522,7 @@ export declare namespace NumberFormatStandard {
   /**
    * `NumberFormatStandard` on the wire.
    *
+   * @see {@link NumberFormatStandard} for the schema that checks the `Standard` record with `baseFormatOptions`
    * @category models
    */
   export interface Encoded {
@@ -545,6 +563,7 @@ const FixedValueLabels = S.Record(S.String, S.String)
  *
  * Every key of `values` is an integer written in base ten.
  *
+ * @see {@link NumberFormatFixedValues.Encoded} for the `FixedValues` record with `values`
  * @category models
  */
 export class NumberFormatFixedValues extends S.Opaque<NumberFormatFixedValues, { readonly brand: unique symbol }>()(
@@ -564,6 +583,7 @@ export declare namespace NumberFormatFixedValues {
   /**
    * `NumberFormatFixedValues` on the wire.
    *
+   * @see {@link NumberFormatFixedValues} for the schema that checks the `FixedValues` record with `values`
    * @category models
    */
   export interface Encoded {
@@ -575,6 +595,7 @@ export declare namespace NumberFormatFixedValues {
 /**
  * Number printed as an amount of money in a currency.
  *
+ * @see {@link NumberFormatCurrency.Encoded} for the `Currency` record with `baseFormatOptions` and `style`
  * @category models
  */
 export class NumberFormatCurrency extends S.Opaque<NumberFormatCurrency, { readonly brand: unique symbol }>()(
@@ -596,6 +617,7 @@ export declare namespace NumberFormatCurrency {
   /**
    * `NumberFormatCurrency` on the wire.
    *
+   * @see {@link NumberFormatCurrency} for the schema that checks the `Currency` record with `baseFormatOptions` and `style`
    * @category models
    */
   export interface Encoded {
@@ -613,6 +635,7 @@ export declare namespace NumberFormatCurrency {
  *
  * Number printed with a unit the locale knows how to write, such as `meter` or `celsius`.
  *
+ * @see {@link NumberFormatStandardUnit.Encoded} for the `StandardUnit` record with `baseFormatOptions` and `unit`
  * @category models
  */
 export class NumberFormatStandardUnit extends S.Opaque<NumberFormatStandardUnit, { readonly brand: unique symbol }>()(
@@ -633,6 +656,7 @@ export declare namespace NumberFormatStandardUnit {
   /**
    * `NumberFormatStandardUnit` on the wire.
    *
+   * @see {@link NumberFormatStandardUnit} for the schema that checks the `StandardUnit` record with `baseFormatOptions` and `unit`
    * @category models
    */
   export interface Encoded {
@@ -649,6 +673,7 @@ export declare namespace NumberFormatStandardUnit {
  *
  * Number printed with a free-text unit after it, such as "1,500 widgets".
  *
+ * @see {@link NumberFormatCustomUnit.Encoded} for the `CustomUnit` record with `baseFormatOptions` and `unit`
  * @category models
  */
 export class NumberFormatCustomUnit extends S.Opaque<NumberFormatCustomUnit, { readonly brand: unique symbol }>()(
@@ -669,6 +694,7 @@ export declare namespace NumberFormatCustomUnit {
   /**
    * `NumberFormatCustomUnit` on the wire.
    *
+   * @see {@link NumberFormatCustomUnit} for the schema that checks the `CustomUnit` record with `baseFormatOptions` and `unit`
    * @category models
    */
   export interface Encoded {
@@ -686,6 +712,7 @@ export declare namespace NumberFormatCustomUnit {
  * The wire nests the two sides under a key also called `affix`; the domain
  * calls that record `decoration` so the case does not read `affix.affix`.
  *
+ * @see {@link NumberFormatAffix.Encoded} for the `Affix` record with `baseFormatOptions` and `decoration`
  * @category models
  */
 export class NumberFormatAffix extends S.Opaque<NumberFormatAffix, { readonly brand: unique symbol }>()(
@@ -702,6 +729,7 @@ export declare namespace NumberFormatAffix {
   /**
    * `NumberFormatAffix` on the wire.
    *
+   * @see {@link NumberFormatAffix} for the schema that checks the `Affix` record with `baseFormatOptions` and `decoration`
    * @category models
    */
   export interface Encoded {
@@ -720,6 +748,7 @@ export declare namespace NumberFormatAffix {
  * it `inputUnit`, because it is a unit and not a value. This format takes no
  * {@link NumberFormatOptions}.
  *
+ * @see {@link NumberFormatDuration.Encoded} for the `Duration` record with `formatStyle` and `precision`
  * @category models
  */
 export class NumberFormatDuration extends S.Opaque<NumberFormatDuration, { readonly brand: unique symbol }>()(
@@ -742,6 +771,7 @@ export declare namespace NumberFormatDuration {
   /**
    * `NumberFormatDuration` on the wire.
    *
+   * @see {@link NumberFormatDuration} for the schema that checks the `Duration` record with `formatStyle` and `precision`
    * @category models
    */
   export interface Encoded {
@@ -759,6 +789,7 @@ export declare namespace NumberFormatDuration {
  *
  * , such as 1500 as "1.5K".
  *
+ * @see {@link NumberFormatScale.Encoded} for the `Scale` record with `scaleType` and `baseFormatOptions`
  * @category models
  */
 export class NumberFormatScale extends S.Opaque<NumberFormatScale, { readonly brand: unique symbol }>()(
@@ -777,6 +808,7 @@ export declare namespace NumberFormatScale {
   /**
    * `NumberFormatScale` on the wire.
    *
+   * @see {@link NumberFormatScale} for the schema that checks the `Scale` record with `scaleType` and `baseFormatOptions`
    * @category models
    */
   export interface Encoded {
@@ -793,6 +825,7 @@ export declare namespace NumberFormatScale {
  *
  * Fraction multiplied up and printed as a proportion, such as 0.15 as "15%".
  *
+ * @see {@link NumberFormatRatio.Encoded} for the `Ratio` record with `ratioType` and `baseFormatOptions`
  * @category models
  */
 export class NumberFormatRatio extends S.Opaque<NumberFormatRatio, { readonly brand: unique symbol }>()(
@@ -811,6 +844,7 @@ export declare namespace NumberFormatRatio {
   /**
    * `NumberFormatRatio` on the wire.
    *
+   * @see {@link NumberFormatRatio} for the schema that checks the `Ratio` record with `ratioType` and `baseFormatOptions`
    * @category models
    */
   export interface Encoded {
@@ -847,6 +881,7 @@ export declare namespace NumberFormatRatio {
  * flags // => [false, true]
  * ```
  *
+ * @see {@link NumberFormat.Encoded} for the input alternatives including `NumberFormatStandard.Encoded` and `NumberFormatFixedValues.Encoded`
  * @category models
  */
 export const NumberFormat = NumberFormatKind.mapMembers(() =>
@@ -875,6 +910,7 @@ export declare namespace NumberFormat {
   /**
    * `NumberFormat` on the wire.
    *
+   * @see {@link NumberFormat} for the schema that distinguishes the cases including `NumberFormatStandard.Encoded` and `NumberFormatFixedValues.Encoded`
    * @category models
    */
   export type Encoded =
@@ -898,6 +934,7 @@ const DatetimeFormatKind = LiteralKit(["StringFormat", "LocalizedFormat"])
 /**
  * Date or instant printed with a custom pattern.
  *
+ * @see {@link DatetimeStringFormat.Encoded} for the `StringFormat` record with `pattern`
  * @category models
  */
 export class DatetimeStringFormat extends S.Opaque<DatetimeStringFormat, { readonly brand: unique symbol }>()(
@@ -915,6 +952,7 @@ export declare namespace DatetimeStringFormat {
   /**
    * `DatetimeStringFormat` on the wire.
    *
+   * @see {@link DatetimeStringFormat} for the schema that checks the `StringFormat` record with `pattern`
    * @category models
    */
   export interface Encoded {
@@ -931,6 +969,7 @@ export declare namespace DatetimeStringFormat {
  * The wire keeps the preset under a key called `format`, inside a value that
  * is itself the `format` of its rule; the domain calls it `preset`.
  *
+ * @see {@link DatetimeLocalizedFormat.Encoded} for the `LocalizedFormat` record with `preset`
  * @category models
  */
 export class DatetimeLocalizedFormat extends S.Opaque<DatetimeLocalizedFormat, { readonly brand: unique symbol }>()(
@@ -948,6 +987,7 @@ export declare namespace DatetimeLocalizedFormat {
   /**
    * `DatetimeLocalizedFormat` on the wire.
    *
+   * @see {@link DatetimeLocalizedFormat} for the schema that checks the `LocalizedFormat` record with `preset`
    * @category models
    */
   export interface Encoded {
@@ -959,6 +999,7 @@ export declare namespace DatetimeLocalizedFormat {
 /**
  * How a calendar date or an instant is printed: by a custom pattern or by a locale-aware preset.
  *
+ * @see {@link DatetimeFormat.Encoded} for the input alternatives `DatetimeStringFormat.Encoded` and `DatetimeLocalizedFormat.Encoded`
  * @category models
  */
 export const DatetimeFormat = DatetimeFormatKind.mapMembers(() =>
@@ -976,6 +1017,7 @@ export declare namespace DatetimeFormat {
   /**
    * `DatetimeFormat` on the wire.
    *
+   * @see {@link DatetimeFormat} for the schema that distinguishes the cases `DatetimeStringFormat.Encoded` and `DatetimeLocalizedFormat.Encoded`
    * @category models
    */
   export type Encoded = DatetimeStringFormat.Encoded | DatetimeLocalizedFormat.Encoded
@@ -986,6 +1028,7 @@ const DatetimeTimezoneKind = LiteralKit(["Static", "User"])
 /**
  * One fixed time zone for every viewer, given as text or read from a sibling property.
  *
+ * @see {@link StaticTimezone.Encoded} for the `Static` record with `zoneId`
  * @category models
  */
 export class StaticTimezone extends S.Opaque<StaticTimezone, { readonly brand: unique symbol }>()(
@@ -1005,6 +1048,7 @@ export declare namespace StaticTimezone {
   /**
    * `StaticTimezone` on the wire.
    *
+   * @see {@link StaticTimezone} for the schema that checks the `Static` record with `zoneId`
    * @category models
    */
   export interface Encoded {
@@ -1016,6 +1060,7 @@ export declare namespace StaticTimezone {
 /**
  * The time zone of whoever is looking at the value.
  *
+ * @see {@link UserTimezone.Encoded} for the `User` type tag
  * @category models
  */
 export class UserTimezone extends S.Opaque<UserTimezone, { readonly brand: unique symbol }>()(
@@ -1028,6 +1073,7 @@ export declare namespace UserTimezone {
   /**
    * `UserTimezone` on the wire.
    *
+   * @see {@link UserTimezone} for the schema that checks the `User` type tag
    * @category models
    */
   export interface Encoded {
@@ -1052,6 +1098,7 @@ export declare namespace UserTimezone {
  * fixed // => [false, true]
  * ```
  *
+ * @see {@link DatetimeTimezone.Encoded} for the input alternatives `StaticTimezone.Encoded` and `UserTimezone.Encoded`
  * @category models
  */
 export const DatetimeTimezone = DatetimeTimezoneKind.mapMembers(() => Tuple.make(StaticTimezone, UserTimezone)).pipe(
@@ -1067,6 +1114,7 @@ export declare namespace DatetimeTimezone {
   /**
    * `DatetimeTimezone` on the wire.
    *
+   * @see {@link DatetimeTimezone} for the schema that distinguishes the cases `StaticTimezone.Encoded` and `UserTimezone.Encoded`
    * @category models
    */
   export type Encoded = StaticTimezone.Encoded | UserTimezone.Encoded
@@ -1086,6 +1134,7 @@ export declare namespace DatetimeTimezone {
  * The wire keeps the number format under `numberType`, a second discriminator
  * next to `type`; the domain calls it `format`, as the date and timestamp rules do.
  *
+ * @see {@link NumberValueFormat.Encoded} for the `Number` record with `format`
  * @category models
  */
 export class NumberValueFormat extends S.Opaque<NumberValueFormat, { readonly brand: unique symbol }>()(
@@ -1103,6 +1152,7 @@ export declare namespace NumberValueFormat {
   /**
    * `NumberValueFormat` on the wire.
    *
+   * @see {@link NumberValueFormat} for the schema that checks the `Number` record with `format`
    * @category models
    */
   export interface Encoded {
@@ -1118,6 +1168,7 @@ export declare namespace NumberValueFormat {
  *
  * Rule that prints an instant with a {@link DatetimeFormat} in a chosen time zone.
  *
+ * @see {@link TimestampValueFormat.Encoded} for the `Timestamp` record with `format` and `displayTimezone`
  * @category models
  */
 export class TimestampValueFormat extends S.Opaque<TimestampValueFormat, { readonly brand: unique symbol }>()(
@@ -1136,6 +1187,7 @@ export declare namespace TimestampValueFormat {
   /**
    * `TimestampValueFormat` on the wire.
    *
+   * @see {@link TimestampValueFormat} for the schema that checks the `Timestamp` record with `format` and `displayTimezone`
    * @category models
    */
   export interface Encoded {
@@ -1152,6 +1204,7 @@ export declare namespace TimestampValueFormat {
  *
  * Rule that prints a calendar date with a {@link DatetimeFormat}; a date has no time zone to choose.
  *
+ * @see {@link DateValueFormat.Encoded} for the `Date` record with `format`
  * @category models
  */
 export class DateValueFormat extends S.Opaque<DateValueFormat, { readonly brand: unique symbol }>()(
@@ -1169,6 +1222,7 @@ export declare namespace DateValueFormat {
   /**
    * `DateValueFormat` on the wire.
    *
+   * @see {@link DateValueFormat} for the schema that checks the `Date` record with `format`
    * @category models
    */
   export interface Encoded {
@@ -1180,6 +1234,7 @@ export declare namespace DateValueFormat {
 /**
  * Rule that prints a boolean as one of two fixed texts.
  *
+ * @see {@link BooleanValueFormat.Encoded} for the `Boolean` record with `valueIfTrue` and `valueIfFalse`
  * @category models
  */
 export class BooleanValueFormat extends S.Opaque<BooleanValueFormat, { readonly brand: unique symbol }>()(
@@ -1198,6 +1253,7 @@ export declare namespace BooleanValueFormat {
   /**
    * `BooleanValueFormat` on the wire.
    *
+   * @see {@link BooleanValueFormat} for the schema that checks the `Boolean` record with `valueIfTrue` and `valueIfFalse`
    * @category models
    */
   export interface Encoded {
@@ -1210,6 +1266,7 @@ export declare namespace BooleanValueFormat {
 /**
  * Rule that prints a string holding a platform identifier as the thing it identifies.
  *
+ * @see {@link KnownTypeValueFormat.Encoded} for the `KnownType` record with `knownType`
  * @category models
  */
 export class KnownTypeValueFormat extends S.Opaque<KnownTypeValueFormat, { readonly brand: unique symbol }>()(
@@ -1227,6 +1284,7 @@ export declare namespace KnownTypeValueFormat {
   /**
    * `KnownTypeValueFormat` on the wire.
    *
+   * @see {@link KnownTypeValueFormat} for the schema that checks the `KnownType` record with `knownType`
    * @category models
    */
   export interface Encoded {
@@ -1266,6 +1324,7 @@ export declare namespace KnownTypeValueFormat {
  * summary // => "number (Ratio)"
  * ```
  *
+ * @see {@link ValueFormat.Encoded} for the input alternatives including `NumberValueFormat.Encoded` and `TimestampValueFormat.Encoded`
  * @category models
  */
 export const ValueFormat = ValueFormatKind.mapMembers(() =>
@@ -1283,6 +1342,7 @@ export declare namespace ValueFormat {
   /**
    * `ValueFormat` on the wire.
    *
+   * @see {@link ValueFormat} for the schema that distinguishes the cases including `NumberValueFormat.Encoded` and `TimestampValueFormat.Encoded`
    * @category models
    */
   export type Encoded =

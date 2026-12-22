@@ -103,6 +103,7 @@ const formatMetricKey = Match.type<MetricKey.Encoded>().pipe(
  * facts // => [["address.zip", "Max"], "address.zip.Max"]
  * ```
  *
+ * @see {@link MetricKeyFromName.Encoded} for the metric key from name supplied as a string
  * @category models
  */
 export const MetricKeyFromName = S.String.pipe(
@@ -124,6 +125,7 @@ export declare namespace MetricKeyFromName {
   /**
    * `MetricKeyFromName` on the wire.
    *
+   * @see {@link MetricKeyFromName} for the schema that checks the metric key from name supplied as a string
    * @category models
    */
   export type Encoded = string

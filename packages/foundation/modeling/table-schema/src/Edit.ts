@@ -34,6 +34,7 @@ import { $I } from "./internal/identity.ts"
  *
  * It reads, or it edits. Who may edit is given to the table by its screen; this says only which columns an editor may change.
  *
+ * @see {@link ColumnAccess.Encoded} for the input alternatives `"Reads"` and `"Edits"`
  * @category models
  */
 export const ColumnAccess = LiteralKit(["Reads", "Edits"]).pipe(
@@ -46,6 +47,7 @@ export declare namespace ColumnAccess {
   /**
    * `ColumnAccess` on the wire.
    *
+   * @see {@link ColumnAccess} for the schema that distinguishes the cases `"Reads"` and `"Edits"`
    * @category models
    */
   export type Encoded = "Reads" | "Edits"
@@ -62,6 +64,7 @@ export declare namespace ColumnAccess {
  *
  * A cell's value before or after an edit: one case for each data type that edits, blank, or a value that is not its column's own (21.5 in a whole-number column). A decimal is read only from its digits, never from a number. A value not its column's own keeps the words its cell said, so the line after a save can name it; it is never written back.
  *
+ * @see {@link EditValue.Encoded} for the input alternatives including `Blank.Encoded` and `NotOwn.Encoded`
  * @category models
  */
 export const EditValue = S.TaggedUnion({
@@ -237,6 +240,7 @@ export declare namespace EditValue {
   /**
    * `EditValue` on the wire.
    *
+   * @see {@link EditValue} for the schema that distinguishes the cases including `Blank.Encoded` and `NotOwn.Encoded`
    * @category models
    */
   export type Encoded =
@@ -260,6 +264,7 @@ export declare namespace EditValue {
  *
  * An id as it is, a whole-number key as its digits.
  *
+ * @see {@link RecordKey.Encoded} for the record key supplied as a string
  * @category models
  */
 export const RecordKey = S.NonEmptyString.pipe(
@@ -273,6 +278,7 @@ export declare namespace RecordKey {
   /**
    * `RecordKey` on the wire.
    *
+   * @see {@link RecordKey} for the schema that checks the record key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -281,6 +287,7 @@ export declare namespace RecordKey {
 /**
  * Which version of a record: 1 as created, one more after each save.
  *
+ * @see {@link Revision.Encoded} for the revision supplied as a number
  * @category models
  */
 export const Revision = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
@@ -293,6 +300,7 @@ export declare namespace Revision {
   /**
    * `Revision` on the wire.
    *
+   * @see {@link Revision} for the schema that checks the revision supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -301,6 +309,7 @@ export declare namespace Revision {
 /**
  * One cell: a row by its key, and a property.
  *
+ * @see {@link CellAt.Encoded} for the `row` and `property` fields
  * @category models
  */
 export class CellAt extends S.Class<CellAt, { readonly brand: unique symbol }>($I.id("CellAt"))(
@@ -320,6 +329,7 @@ export declare namespace CellAt {
   /**
    * `CellAt` on the wire.
    *
+   * @see {@link CellAt} for the schema that checks the `row` and `property` fields
    * @category models
    */
   export interface Encoded {
@@ -332,6 +342,7 @@ export declare namespace CellAt {
  * One edit asked for: the cell, its value before and after, and the revision its editor opened on, which is the
  * revision the save is sent at.
  *
+ * @see {@link CellEdit.Encoded} for fields such as `before` and `after`
  * @category models
  */
 export class CellEdit extends CellAt.extend<CellEdit>($I.id("CellEdit"))(
@@ -347,6 +358,7 @@ export declare namespace CellEdit {
   /**
    * `CellEdit` on the wire.
    *
+   * @see {@link CellEdit} for the schema that checks fields such as `before` and `after`
    * @category models
    */
   export interface Encoded extends CellAt.Encoded {
@@ -359,6 +371,7 @@ export declare namespace CellEdit {
 /**
  * An edit the source stored: the revision it was sent at (`revision`) and the revision its save wrote (`saved`).
  *
+ * @see {@link SavedEdit.Encoded} for the `saved` field
  * @category models
  */
 export class SavedEdit extends CellEdit.extend<SavedEdit>($I.id("SavedEdit"))(
@@ -370,6 +383,7 @@ export declare namespace SavedEdit {
   /**
    * `SavedEdit` on the wire.
    *
+   * @see {@link SavedEdit} for the schema that checks the `saved` field
    * @category models
    */
   export interface Encoded extends CellEdit.Encoded {
@@ -388,6 +402,7 @@ export declare namespace SavedEdit {
  *
  * Why a value was not saved, in words, naming the column.
  *
+ * @see {@link EditProblem.Encoded} for the `property` and `words` fields
  * @category models
  */
 export class EditProblem extends S.Opaque<EditProblem, { readonly brand: unique symbol }>()(
@@ -401,6 +416,7 @@ export declare namespace EditProblem {
   /**
    * `EditProblem` on the wire.
    *
+   * @see {@link EditProblem} for the schema that checks the `property` and `words` fields
    * @category models
    */
   export interface Encoded {
@@ -420,6 +436,7 @@ export declare namespace EditProblem {
  *
  * This visit's saved edits, newest first; the revision this visit last wrote to each row; and the rows with a save or an undo of this visit on its way. Held in memory for the page's life, never in the address or in browser storage.
  *
+ * @see {@link EditLog.Encoded} for fields such as `edits` and `wrote`
  * @category models
  */
 export class EditLog extends S.Opaque<EditLog, { readonly brand: unique symbol }>()(
@@ -443,6 +460,7 @@ export declare namespace EditLog {
   /**
    * `EditLog` on the wire.
    *
+   * @see {@link EditLog} for the schema that checks fields such as `edits` and `wrote`
    * @category models
    */
   export interface Encoded {
@@ -459,6 +477,7 @@ export declare namespace EditLog {
  *
  * What this visit sent to the source: a save of an edit, or an undo of its newest saved edit.
  *
+ * @see {@link SentEdit.Encoded} for the input alternatives `Save.Encoded` and `Undo.Encoded`
  * @category models
  */
 export const SentEdit = S.TaggedUnion({
@@ -516,6 +535,7 @@ export declare namespace SentEdit {
   /**
    * `SentEdit` on the wire.
    *
+   * @see {@link SentEdit} for the schema that distinguishes the cases `Save.Encoded` and `Undo.Encoded`
    * @category models
    */
   export type Encoded = Save.Encoded | Undo.Encoded
@@ -528,6 +548,7 @@ export declare namespace SentEdit {
  *
  * The row's earlier edits can no longer be undone (someone wrote in between), a saved edit cannot be undone (the value it replaced was not one its column can hold), or an undo was refused.
  *
+ * @see {@link LogNote.Encoded} for the input alternatives including `EarlierDropped.Encoded` and `CannotUndo.Encoded`
  * @category models
  */
 export const LogNote = S.TaggedUnion({
@@ -608,6 +629,7 @@ export declare namespace LogNote {
   /**
    * `LogNote` on the wire.
    *
+   * @see {@link LogNote} for the schema that distinguishes the cases including `EarlierDropped.Encoded` and `CannotUndo.Encoded`
    * @category models
    */
   export type Encoded = EarlierDropped.Encoded | CannotUndo.Encoded | NotUndone.Encoded
@@ -620,6 +642,7 @@ export declare namespace LogNote {
  *
  * Nothing is left to undo, a save or undo of this visit is still on its way, or the row was changed since this visit last wrote it (or is gone).
  *
+ * @see {@link UndoRefused.Encoded} for the input alternatives including `Nothing.Encoded` and `StillSaving.Encoded`
  * @category models
  */
 export const UndoRefused = S.TaggedUnion({
@@ -699,6 +722,7 @@ export declare namespace UndoRefused {
   /**
    * `UndoRefused` on the wire.
    *
+   * @see {@link UndoRefused} for the schema that distinguishes the cases including `Nothing.Encoded` and `StillSaving.Encoded`
    * @category models
    */
   export type Encoded = Nothing.Encoded | StillSaving.Encoded | ChangedSince.Encoded

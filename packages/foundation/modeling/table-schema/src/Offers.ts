@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A control that writes filter leaves for one column.
  *
+ * @see {@link FilterInput.Encoded} for the input alternatives including `"Exact"` and `"Contains"`
  * @category models
  */
 export const FilterInput = LiteralKit([
@@ -38,6 +39,7 @@ export declare namespace FilterInput {
   /**
    * `FilterInput` on the wire.
    *
+   * @see {@link FilterInput} for the schema that distinguishes the cases including `"Exact"` and `"Contains"`
    * @category models
    */
   export type Encoded = "Exact" | "Contains" | "Text" | "Blank" | "Facet" | "Range" | "DateRange" | "Toggle"

@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
  * The wire has no "unordered" literal: a metric that does not order the
  * result simply omits its direction, which is `None` here.
  *
+ * @see {@link OrderDirection.Encoded} for the input alternatives `"Asc"` and `"Desc"`
  * @category models
  */
 export const OrderDirection = LiteralKit(["Asc", "Desc"]).pipe(
@@ -46,6 +47,7 @@ export declare namespace OrderDirection {
   /**
    * `OrderDirection` on the wire.
    *
+   * @see {@link OrderDirection} for the schema that distinguishes the cases `"Asc"` and `"Desc"`
    * @category models
    */
   export type Encoded = "Asc" | "Desc"
@@ -67,6 +69,7 @@ export declare namespace OrderDirection {
  * sizes // => [8, 7]
  * ```
  *
+ * @see {@link AggregationKind.Encoded} for the input alternatives including `"Count"` and `"Sum"`
  * @category models
  */
 export const AggregationKind = LiteralKit([
@@ -90,6 +93,7 @@ export declare namespace AggregationKind {
   /**
    * `AggregationKind` on the wire.
    *
+   * @see {@link AggregationKind} for the schema that distinguishes the cases including `"Count"` and `"Sum"`
    * @category models
    */
   export type Encoded = "Count" | "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Percentile"
@@ -113,6 +117,7 @@ export declare namespace AggregationKind {
  * verdicts // => [true, false]
  * ```
  *
+ * @see {@link PropertyMetricKind.Encoded} for the input alternatives including `"Sum"` and `"Avg"`
  * @category models
  */
 export const PropertyMetricKind = AggregationKind.omit(["Count"]).pipe(
@@ -127,6 +132,7 @@ export declare namespace PropertyMetricKind {
   /**
    * `PropertyMetricKind` on the wire.
    *
+   * @see {@link PropertyMetricKind} for the schema that distinguishes the cases including `"Sum"` and `"Avg"`
    * @category models
    */
   export type Encoded = "Sum" | "Avg" | "Min" | "Max" | "ExactDistinct" | "Filled" | "Percentile"
@@ -139,6 +145,7 @@ export declare namespace PropertyMetricKind {
  *
  * Every way to divide objects into groups before aggregating, by its wire tag.
  *
+ * @see {@link GroupByKind.Encoded} for the `"Exact"` input for GroupByKind
  * @category models
  */
 export const GroupByKind = LiteralKit(["Exact"]).pipe(
@@ -153,6 +160,7 @@ export declare namespace GroupByKind {
   /**
    * `GroupByKind` on the wire.
    *
+   * @see {@link GroupByKind} for the schema that checks the `"Exact"` input for GroupByKind
    * @category models
    */
   export type Encoded = "Exact"
@@ -169,6 +177,7 @@ export declare namespace GroupByKind {
  *
  * The name under which a metric's value comes back in each result row.
  *
+ * @see {@link MetricName.Encoded} for the metric name supplied as a string
  * @category models
  */
 export const MetricName = S.NonEmptyString.pipe(
@@ -184,6 +193,7 @@ export declare namespace MetricName {
   /**
    * `MetricName` on the wire.
    *
+   * @see {@link MetricName} for the schema that checks the metric name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -196,6 +206,7 @@ export declare namespace MetricName {
  *
  * Key of one grouping in a result row's `group` record: the name of the property the row was grouped by.
  *
+ * @see {@link GroupKey.Encoded} for the group key supplied as a string
  * @category models
  */
 export const GroupKey = S.NonEmptyString.pipe(
@@ -211,6 +222,7 @@ export declare namespace GroupKey {
   /**
    * `GroupKey` on the wire.
    *
+   * @see {@link GroupKey} for the schema that checks the group key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -246,6 +258,7 @@ const propertyMetric = <const Tag extends PropertyMetricKind>(tag: Tag) =>
 /**
  * Counts the objects in each group.
  *
+ * @see {@link CountAggregation.Encoded} for the `Count` record with `name` and `direction`
  * @category models
  */
 export class CountAggregation extends S.Opaque<CountAggregation, { readonly brand: unique symbol }>()(
@@ -258,6 +271,7 @@ export declare namespace CountAggregation {
   /**
    * `CountAggregation` on the wire.
    *
+   * @see {@link CountAggregation} for the schema that checks the `Count` record with `name` and `direction`
    * @category models
    */
   export interface Encoded {
@@ -270,6 +284,7 @@ export declare namespace CountAggregation {
 /**
  * Adds up a numeric property over each group.
  *
+ * @see {@link SumAggregation.Encoded} for the `Sum` record with `property` and `name`
  * @category models
  */
 export class SumAggregation extends S.Opaque<SumAggregation, { readonly brand: unique symbol }>()(
@@ -282,6 +297,7 @@ export declare namespace SumAggregation {
   /**
    * `SumAggregation` on the wire.
    *
+   * @see {@link SumAggregation} for the schema that checks the `Sum` record with `property` and `name`
    * @category models
    */
   export interface Encoded {
@@ -295,6 +311,7 @@ export declare namespace SumAggregation {
 /**
  * Averages a numeric property over each group.
  *
+ * @see {@link AverageAggregation.Encoded} for the `Avg` record with `property` and `name`
  * @category models
  */
 export class AverageAggregation extends S.Opaque<AverageAggregation, { readonly brand: unique symbol }>()(
@@ -307,6 +324,7 @@ export declare namespace AverageAggregation {
   /**
    * `AverageAggregation` on the wire.
    *
+   * @see {@link AverageAggregation} for the schema that checks the `Avg` record with `property` and `name`
    * @category models
    */
   export interface Encoded {
@@ -320,6 +338,7 @@ export declare namespace AverageAggregation {
 /**
  * Takes the smallest value of a property in each group.
  *
+ * @see {@link MinAggregation.Encoded} for the `Min` record with `property` and `name`
  * @category models
  */
 export class MinAggregation extends S.Opaque<MinAggregation, { readonly brand: unique symbol }>()(
@@ -332,6 +351,7 @@ export declare namespace MinAggregation {
   /**
    * `MinAggregation` on the wire.
    *
+   * @see {@link MinAggregation} for the schema that checks the `Min` record with `property` and `name`
    * @category models
    */
   export interface Encoded {
@@ -345,6 +365,7 @@ export declare namespace MinAggregation {
 /**
  * Takes the largest value of a property in each group.
  *
+ * @see {@link MaxAggregation.Encoded} for the `Max` record with `property` and `name`
  * @category models
  */
 export class MaxAggregation extends S.Opaque<MaxAggregation, { readonly brand: unique symbol }>()(
@@ -357,6 +378,7 @@ export declare namespace MaxAggregation {
   /**
    * `MaxAggregation` on the wire.
    *
+   * @see {@link MaxAggregation} for the schema that checks the `Max` record with `property` and `name`
    * @category models
    */
   export interface Encoded {
@@ -372,6 +394,7 @@ export declare namespace MaxAggregation {
  *
  * **Gotchas**
  *
+ * @see {@link ExactDistinctAggregation.Encoded} for the `ExactDistinct` record with `property` and `name`
  * @category models
  */
 export class ExactDistinctAggregation extends S.Opaque<ExactDistinctAggregation, { readonly brand: unique symbol }>()(
@@ -386,6 +409,7 @@ export declare namespace ExactDistinctAggregation {
   /**
    * `ExactDistinctAggregation` on the wire.
    *
+   * @see {@link ExactDistinctAggregation} for the schema that checks the `ExactDistinct` record with `property` and `name`
    * @category models
    */
   export interface Encoded {
@@ -406,6 +430,7 @@ export declare namespace ExactDistinctAggregation {
  * Not one of OSDK's metrics: the table's totals row says how many rows hold a value ("133 of 155"), which neither
  * the object count nor the distinct count tells.
  *
+ * @see {@link FilledAggregation.Encoded} for the `Filled` record with `property` and `name`
  * @category models
  */
 export class FilledAggregation extends S.Opaque<FilledAggregation, { readonly brand: unique symbol }>()(
@@ -420,6 +445,7 @@ export declare namespace FilledAggregation {
   /**
    * `FilledAggregation` on the wire.
    *
+   * @see {@link FilledAggregation} for the schema that checks the `Filled` record with `property` and `name`
    * @category models
    */
   export interface Encoded {
@@ -437,6 +463,7 @@ export declare namespace FilledAggregation {
  *
  * A fraction from 0 to 1: which percentile a metric takes (0.5 is the median).
  *
+ * @see {@link PercentileFraction.Encoded} for the percentile fraction supplied as a number
  * @category models
  */
 export const PercentileFraction = S.Finite.check(
@@ -454,6 +481,7 @@ export declare namespace PercentileFraction {
   /**
    * `PercentileFraction` on the wire.
    *
+   * @see {@link PercentileFraction} for the schema that checks the percentile fraction supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -471,6 +499,7 @@ export declare namespace PercentileFraction {
  * The table computes only the median (0.5); another fraction needs a rule for where between two values it falls,
  * which nobody has decided, and is refused.
  *
+ * @see {@link PercentileAggregation.Encoded} for the `Percentile` record with `property` and `percentile`
  * @category models
  */
 export class PercentileAggregation extends S.Opaque<PercentileAggregation, { readonly brand: unique symbol }>()(
@@ -490,6 +519,7 @@ export declare namespace PercentileAggregation {
   /**
    * `PercentileAggregation` on the wire.
    *
+   * @see {@link PercentileAggregation} for the schema that checks the `Percentile` record with `property` and `percentile`
    * @category models
    */
   export interface Encoded {
@@ -504,6 +534,7 @@ export declare namespace PercentileAggregation {
 /**
  * One metric to compute over each group of objects.
  *
+ * @see {@link Aggregation.Encoded} for the input alternatives including `CountAggregation.Encoded` and `SumAggregation.Encoded`
  * @category models
  */
 export const Aggregation = AggregationKind.mapMembers(() =>
@@ -528,6 +559,7 @@ export declare namespace Aggregation {
   /**
    * `Aggregation` on the wire.
    *
+   * @see {@link Aggregation} for the schema that distinguishes the cases including `CountAggregation.Encoded` and `SumAggregation.Encoded`
    * @category models
    */
   export type Encoded =
@@ -567,6 +599,7 @@ export declare namespace Aggregation {
  * verdicts // => [true, true, false, false]
  * ```
  *
+ * @see {@link GroupDefaultValue.Encoded} for the group default value supplied as a string
  * @category models
  */
 export const GroupDefaultValue = S.String.pipe(
@@ -581,6 +614,7 @@ export declare namespace GroupDefaultValue {
   /**
    * `GroupDefaultValue` on the wire.
    *
+   * @see {@link GroupDefaultValue} for the schema that checks the group default value supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -613,6 +647,7 @@ const exactFields = {
  *
  * `defaultValue` and `includeNullValues: true` are never both set.
  *
+ * @see {@link ExactGrouping.Encoded} for the `Exact` record with `property` and `maxGroupCount`
  * @category models
  */
 export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: unique symbol }>()(
@@ -634,6 +669,7 @@ export declare namespace ExactGrouping {
   /**
    * `ExactGrouping` on the wire.
    *
+   * @see {@link ExactGrouping} for the schema that checks the `Exact` record with `property` and `maxGroupCount`
    * @category models
    */
   export interface Encoded {
@@ -648,6 +684,7 @@ export declare namespace ExactGrouping {
 /**
  * One way to divide objects into groups before aggregating them.
  *
+ * @see {@link GroupBy.Encoded} for the `ExactGrouping.Encoded` input for GroupBy
  * @category models
  */
 export const GroupBy = GroupByKind.mapMembers(() => Tuple.make(ExactGrouping)).pipe(
@@ -661,6 +698,7 @@ export declare namespace GroupBy {
   /**
    * `GroupBy` on the wire.
    *
+   * @see {@link GroupBy} for the schema that checks the `ExactGrouping.Encoded` input for GroupBy
    * @category models
    */
   export type Encoded = ExactGrouping.Encoded
@@ -745,6 +783,7 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
  *
  * A metric never orders the result when a grouping keeps a null group.
  *
+ * @see {@link AggregateRequest.Encoded} for fields such as `aggregations` and `where`
  * @category models
  */
 export class AggregateRequest extends S.Opaque<AggregateRequest, { readonly brand: unique symbol }>()(
@@ -771,6 +810,7 @@ export declare namespace AggregateRequest {
   /**
    * `AggregateRequest` on the wire.
    *
+   * @see {@link AggregateRequest} for the schema that checks fields such as `aggregations` and `where`
    * @category models
    */
   export interface Encoded {
@@ -791,6 +831,7 @@ export declare namespace AggregateRequest {
  * the minimum of an empty group. Its type depends on the metric and on the
  * property, which this envelope does not know, so it is JSON.
  *
+ * @see {@link MetricResult.Encoded} for the `name` and `value` fields
  * @category models
  */
 export class MetricResult extends S.Opaque<MetricResult, { readonly brand: unique symbol }>()(
@@ -807,6 +848,7 @@ export declare namespace MetricResult {
   /**
    * `MetricResult` on the wire.
    *
+   * @see {@link MetricResult} for the schema that checks the `name` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -818,6 +860,7 @@ export declare namespace MetricResult {
 /**
  * One row of an aggregation result: a group of objects and the metrics computed over it.
  *
+ * @see {@link AggregationRow.Encoded} for the `group` and `metrics` fields
  * @category models
  */
 export class AggregationRow extends S.Opaque<AggregationRow, { readonly brand: unique symbol }>()(
@@ -837,6 +880,7 @@ export declare namespace AggregationRow {
   /**
    * `AggregationRow` on the wire.
    *
+   * @see {@link AggregationRow} for the schema that checks the `group` and `metrics` fields
    * @category models
    */
   export interface Encoded {
@@ -848,6 +892,7 @@ export declare namespace AggregationRow {
 /**
  * What an aggregation returns: one row per group.
  *
+ * @see {@link AggregateResponse.Encoded} for the `excludedItems` and `data` fields
  * @category models
  */
 export class AggregateResponse extends S.Opaque<AggregateResponse, { readonly brand: unique symbol }>()(
@@ -868,6 +913,7 @@ export declare namespace AggregateResponse {
   /**
    * `AggregateResponse` on the wire.
    *
+   * @see {@link AggregateResponse} for the schema that checks the `excludedItems` and `data` fields
    * @category models
    */
   export interface Encoded {
@@ -885,6 +931,7 @@ const MetricKeyKind = LiteralKit(["Count", "Property"])
 /**
  * Identifies the object count among a row's metrics.
  *
+ * @see {@link CountKey.Encoded} for the `Count` type tag
  * @category models
  */
 export class CountKey extends S.Opaque<CountKey, { readonly brand: unique symbol }>()(
@@ -897,6 +944,7 @@ export declare namespace CountKey {
   /**
    * `CountKey` on the wire.
    *
+   * @see {@link CountKey} for the schema that checks the `Count` type tag
    * @category models
    */
   export interface Encoded {
@@ -907,6 +955,7 @@ export declare namespace CountKey {
 /**
  * Identifies one metric of one property among a row's metrics.
  *
+ * @see {@link PropertyMetricKey.Encoded} for the `Property` record with `property` and `metric`
  * @category models
  */
 export class PropertyMetricKey extends S.Opaque<PropertyMetricKey, { readonly brand: unique symbol }>()(
@@ -925,6 +974,7 @@ export declare namespace PropertyMetricKey {
   /**
    * `PropertyMetricKey` on the wire.
    *
+   * @see {@link PropertyMetricKey} for the schema that checks the `Property` record with `property` and `metric`
    * @category models
    */
   export interface Encoded {
@@ -951,6 +1001,7 @@ export declare namespace PropertyMetricKey {
  * describe(key) // => "Avg of salary"
  * ```
  *
+ * @see {@link MetricKey.Encoded} for the input alternatives `CountKey.Encoded` and `PropertyMetricKey.Encoded`
  * @category models
  */
 export const MetricKey = MetricKeyKind.mapMembers(() => Tuple.make(CountKey, PropertyMetricKey)).pipe(
@@ -966,6 +1017,7 @@ export declare namespace MetricKey {
   /**
    * `MetricKey` on the wire.
    *
+   * @see {@link MetricKey} for the schema that distinguishes the cases `CountKey.Encoded` and `PropertyMetricKey.Encoded`
    * @category models
    */
   export type Encoded = CountKey.Encoded | PropertyMetricKey.Encoded
@@ -978,6 +1030,7 @@ export declare namespace MetricKey {
  *
  * The metrics computed from one property in one result row, each present only when the row carried it.
  *
+ * @see {@link PropertyMetricValues.Encoded} for fields such as `Sum` and `Avg`
  * @category models
  */
 export class PropertyMetricValues extends S.Opaque<PropertyMetricValues, { readonly brand: unique symbol }>()(
@@ -999,6 +1052,7 @@ export declare namespace PropertyMetricValues {
   /**
    * `PropertyMetricValues` on the wire.
    *
+   * @see {@link PropertyMetricValues} for the schema that checks fields such as `Sum` and `Avg`
    * @category models
    */
   export interface Encoded {
@@ -1019,6 +1073,7 @@ export declare namespace PropertyMetricValues {
  *
  * A result row's metrics, regrouped from a flat list of named values into a lookup by property and metric.
  *
+ * @see {@link MetricLookup.Encoded} for fields such as `properties` and `aliased`
  * @category models
  */
 export class MetricLookup extends S.Opaque<MetricLookup, { readonly brand: unique symbol }>()(
@@ -1046,6 +1101,7 @@ export declare namespace MetricLookup {
   /**
    * `MetricLookup` on the wire.
    *
+   * @see {@link MetricLookup} for the schema that checks fields such as `properties` and `aliased`
    * @category models
    */
   export interface Encoded {

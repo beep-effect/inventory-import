@@ -23,6 +23,7 @@ const comparandField = ScalarValue.annotateKey({ description: "Value the propert
 /**
  * Matches objects whose property is less than a value.
  *
+ * @see {@link LessThan.Encoded} for the `Lt` record with `property` and `value`
  * @category models
  */
 export class LessThan extends S.Opaque<LessThan, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace LessThan {
   /**
    * `LessThan` on the wire.
    *
+   * @see {@link LessThan} for the schema that checks the `Lt` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -47,6 +49,7 @@ export declare namespace LessThan {
 /**
  * Matches objects whose property is greater than a value.
  *
+ * @see {@link GreaterThan.Encoded} for the `Gt` record with `property` and `value`
  * @category models
  */
 export class GreaterThan extends S.Opaque<GreaterThan, { readonly brand: unique symbol }>()(
@@ -59,6 +62,7 @@ export declare namespace GreaterThan {
   /**
    * `GreaterThan` on the wire.
    *
+   * @see {@link GreaterThan} for the schema that checks the `Gt` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -71,6 +75,7 @@ export declare namespace GreaterThan {
 /**
  * Matches objects whose property is less than or equal to a value.
  *
+ * @see {@link LessThanOrEqual.Encoded} for the `Lte` record with `property` and `value`
  * @category models
  */
 export class LessThanOrEqual extends S.Opaque<LessThanOrEqual, { readonly brand: unique symbol }>()(
@@ -85,6 +90,7 @@ export declare namespace LessThanOrEqual {
   /**
    * `LessThanOrEqual` on the wire.
    *
+   * @see {@link LessThanOrEqual} for the schema that checks the `Lte` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -97,6 +103,7 @@ export declare namespace LessThanOrEqual {
 /**
  * Matches objects whose property is greater than or equal to a value.
  *
+ * @see {@link GreaterThanOrEqual.Encoded} for the `Gte` record with `property` and `value`
  * @category models
  */
 export class GreaterThanOrEqual extends S.Opaque<GreaterThanOrEqual, { readonly brand: unique symbol }>()(
@@ -111,6 +118,7 @@ export declare namespace GreaterThanOrEqual {
   /**
    * `GreaterThanOrEqual` on the wire.
    *
+   * @see {@link GreaterThanOrEqual} for the schema that checks the `Gte` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -123,6 +131,7 @@ export declare namespace GreaterThanOrEqual {
 /**
  * Matches objects whose property equals a value.
  *
+ * @see {@link Equals.Encoded} for the `Eq` record with `property` and `value`
  * @category models
  */
 export class Equals extends S.Opaque<Equals, { readonly brand: unique symbol }>()(
@@ -135,6 +144,7 @@ export declare namespace Equals {
   /**
    * `Equals` on the wire.
    *
+   * @see {@link Equals} for the schema that checks the `Eq` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +161,7 @@ export declare namespace Equals {
  *
  * An empty list matches every object, not none.
  *
+ * @see {@link OneOf.Encoded} for the `In` record with `property` and `value`
  * @category models
  */
 export class OneOf extends S.Opaque<OneOf, { readonly brand: unique symbol }>()(
@@ -165,6 +176,7 @@ export declare namespace OneOf {
   /**
    * `OneOf` on the wire.
    *
+   * @see {@link OneOf} for the schema that checks the `In` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -177,6 +189,7 @@ export declare namespace OneOf {
 /**
  * Matches objects by whether their property has a value at all.
  *
+ * @see {@link IsNull.Encoded} for the `IsNull` record with `property` and `value`
  * @category models
  */
 export class IsNull extends S.Opaque<IsNull, { readonly brand: unique symbol }>()(
@@ -193,6 +206,7 @@ export declare namespace IsNull {
   /**
    * `IsNull` on the wire.
    *
+   * @see {@link IsNull} for the schema that checks the `IsNull` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -205,6 +219,7 @@ export declare namespace IsNull {
 /**
  * Matches objects whose array property contains a value.
  *
+ * @see {@link Contains.Encoded} for the `Contains` record with `property` and `value`
  * @category models
  */
 export class Contains extends S.Opaque<Contains, { readonly brand: unique symbol }>()(
@@ -219,6 +234,7 @@ export declare namespace Contains {
   /**
    * `Contains` on the wire.
    *
+   * @see {@link Contains} for the schema that checks the `Contains` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -236,6 +252,7 @@ export declare namespace Contains {
  * Case and accents are ignored: both sides are decomposed, their marks removed and lower-cased in the reader's
  * language. Only a text property admits it.
  *
+ * @see {@link ContainsText.Encoded} for the `ContainsText` record with `property` and `value`
  * @category models
  */
 export class ContainsText extends S.Opaque<ContainsText, { readonly brand: unique symbol }>()(
@@ -254,6 +271,7 @@ export declare namespace ContainsText {
   /**
    * `ContainsText` on the wire.
    *
+   * @see {@link ContainsText} for the schema that checks the `ContainsText` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -271,6 +289,7 @@ export declare namespace ContainsText {
  * Case and accents are ignored: both sides are decomposed, their marks removed and lower-cased in the reader's
  * language. Only a text property admits it.
  *
+ * @see {@link StartsWith.Encoded} for the `StartsWith` record with `property` and `value`
  * @category models
  */
 export class StartsWith extends S.Opaque<StartsWith, { readonly brand: unique symbol }>()(
@@ -289,6 +308,7 @@ export declare namespace StartsWith {
   /**
    * `StartsWith` on the wire.
    *
+   * @see {@link StartsWith} for the schema that checks the `StartsWith` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -306,6 +326,7 @@ export declare namespace StartsWith {
  * Case and accents are ignored: both sides are decomposed, their marks removed and lower-cased in the reader's
  * language. Only a text property admits it.
  *
+ * @see {@link EndsWith.Encoded} for the `EndsWith` record with `property` and `value`
  * @category models
  */
 export class EndsWith extends S.Opaque<EndsWith, { readonly brand: unique symbol }>()(
@@ -324,6 +345,7 @@ export declare namespace EndsWith {
   /**
    * `EndsWith` on the wire.
    *
+   * @see {@link EndsWith} for the schema that checks the `EndsWith` record with `property` and `value`
    * @category models
    */
   export interface Encoded {
@@ -340,6 +362,7 @@ const suspendedObjectFilter = S.suspend(
 /**
  * Matches objects that satisfy every listed filter.
  *
+ * @see {@link And.Encoded} for the `And` record with `filters`
  * @category models
  */
 export class And extends S.Opaque<And, { readonly brand: unique symbol }>()(
@@ -355,6 +378,7 @@ export declare namespace And {
   /**
    * `And` on the wire.
    *
+   * @see {@link And} for the schema that checks the `And` record with `filters`
    * @category models
    */
   export interface Encoded {
@@ -366,6 +390,7 @@ export declare namespace And {
 /**
  * Matches objects that satisfy at least one of the listed filters.
  *
+ * @see {@link Or.Encoded} for the `Or` record with `filters`
  * @category models
  */
 export class Or extends S.Opaque<Or, { readonly brand: unique symbol }>()(
@@ -381,6 +406,7 @@ export declare namespace Or {
   /**
    * `Or` on the wire.
    *
+   * @see {@link Or} for the schema that checks the `Or` record with `filters`
    * @category models
    */
   export interface Encoded {
@@ -392,6 +418,7 @@ export declare namespace Or {
 /**
  * Matches objects that do not satisfy a filter.
  *
+ * @see {@link Not.Encoded} for the `Not` record with `filter`
  * @category models
  */
 export class Not extends S.Opaque<Not, { readonly brand: unique symbol }>()(
@@ -405,6 +432,7 @@ export declare namespace Not {
   /**
    * `Not` on the wire.
    *
+   * @see {@link Not} for the schema that checks the `Not` record with `filter`
    * @category models
    */
   export interface Encoded {
@@ -457,6 +485,7 @@ const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
  * facts // => [true, false, "Property", 11]
  * ```
  *
+ * @see {@link PropertyFilter.Encoded} for the input alternatives including `LessThan.Encoded` and `GreaterThan.Encoded`
  * @category models
  */
 export const PropertyFilter = PropertyFilterKind.mapMembers(() =>
@@ -486,6 +515,7 @@ export declare namespace PropertyFilter {
   /**
    * `PropertyFilter` on the wire.
    *
+   * @see {@link PropertyFilter} for the schema that distinguishes the cases including `LessThan.Encoded` and `GreaterThan.Encoded`
    * @category models
    */
   export type Encoded =
@@ -505,6 +535,7 @@ export declare namespace PropertyFilter {
 /**
  * A predicate over the objects of one type: property tests combined with and, or and not.
  *
+ * @see {@link ObjectFilter.Encoded} for the input alternatives including `PropertyFilter.Encoded` and `And.Encoded`
  * @category models
  */
 export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
@@ -537,6 +568,7 @@ export declare namespace ObjectFilter {
   /**
    * `ObjectFilter` on the wire.
    *
+   * @see {@link ObjectFilter} for the schema that distinguishes the cases including `PropertyFilter.Encoded` and `And.Encoded`
    * @category models
    */
   export type Encoded = PropertyFilter.Encoded | And.Encoded | Or.Encoded | Not.Encoded
