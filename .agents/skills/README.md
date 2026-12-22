@@ -77,9 +77,11 @@ text; `_shared/gist-categories.md`; and the references the longer skills were sp
 steps is `explorations/erp-ontology/research/03-skills-review.md`.
 `grilling`, `grill-me` and `unslop` began as the vendored skills in the table below and keep their licences.
 
-ui-sdk's skill, for the kit's components, is not copied here: it ships with the installed `@ui-sdk/core`, at
-`node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md`, so it always matches the version in use; `AGENTS.md` and
-`docs/kit.md` point at it and at ui-sdk's docs in `node_modules/@ui-sdk/react/docs/`.
+ui-sdk's skill, for the kit's components, is here twice. The copy in `ui-sdk/` is upstream's at the commit in the table
+below, so an agent finds it by name. The one that ships with the installed `@ui-sdk/core`, at
+`node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md`, matches the version in use and wins where the two differ: the copy
+is newer than 0.1.0-beta.24 and also describes Angular. `AGENTS.md` and `docs/kit.md` point at the installed one and at
+ui-sdk's docs in `node_modules/@ui-sdk/react/docs/`.
 
 ## Vendored, with their licences
 
@@ -98,4 +100,13 @@ The "Skills" section of `docs/agents.md` (moved there from `CLAUDE.md`) says how
 | `okf-open-knowledge-format` | [fabricioctelles/skills](https://github.com/fabricioctelles/skills/tree/main/skills/okf-open-knowledge-format) by ft.ia.br | commit `ec4099f` (skill version 2.0) | Apache-2.0 (the repository's `LICENSE`, copied into the folder) | Writes `docs/` in the Open Knowledge Format (v0.2). Its `scripts/validate.sh` is kept as published and no longer run: `bun run docs:check` holds the documents to OKF 0.3 with the repository's own check (goals/documents-graph, step 3) |
 | `oauth` | [vercel-labs/portless](https://github.com/vercel-labs/portless/tree/2eea0bb766b477ecafe6217c93dc526a6c279493/skills/oauth) | commit `2eea0bb` | Apache-2.0, included in the skill | Local OAuth callbacks when using Portless |
 | `better-auth-best-practices`, `create-auth`, `email-and-password-best-practices`, `organization-best-practices`, `two-factor-authentication-best-practices`, `better-auth-security-best-practices` | [better-auth/skills](https://github.com/better-auth/skills) by Better Auth, the pack its docs install (`bunx skills add better-auth/skills`) | commit `20c9e88` | No licence file in that repository (the Better Auth library itself is MIT) | Better Auth's own rules for sign-in, sessions, organisations, roles and their security settings. Sign-in is installed: `docs/auth.md` says how it is wired here and wins where they disagree |
+| `better-ui` | [jakubkrehel/skills](https://github.com/jakubkrehel/skills) by Jakub Krehel | commit `2c72762` | MIT | Exact values for radius, optical alignment, shadows and icon states. The sibling skills it names (`better-typography`, `better-motion` and the others) are not here |
+| `extract-taste` | [ibelick/skills](https://github.com/ibelick/skills) by Julien Thibeaut | commit `62ac2c7` | MIT | Measures a reference (a site, an image, an app) and rebuilds its palette, type and key pieces as a canvas. `refine-taste`, which it names, is not here |
+| `improve` | [shadcn/improve](https://github.com/shadcn/improve) by shadcn | commit `cac56e1` | MIT | Audits a codebase read-only and writes plans another agent can carry out |
+| `interface-design` | [Dammyjay93/interface-design](https://github.com/Dammyjay93/interface-design) by Damola Akinleye | commit `2f9be32` | MIT | Direction, hierarchy and states for dashboards and data screens |
+| `ui-sdk` | [vercel-labs/ui](https://github.com/vercel-labs/ui), `packages/core/skills/ui-sdk` | commit `c6507be` | Apache-2.0 | ui-sdk's own skill for its components and behaviors; the installed copy wins (above) |
 | `drizzle` | the `skills/drizzle` folder of the published [drizzle-kit](https://www.npmjs.com/package/drizzle-kit) package (`drizzle-kit skills` installs it) | 1.0.0-rc.6 (skill revision 15) | MIT (the package's `package.json`; no licence file) | drizzle-kit's own rules for schema code, migrations, hints and its JSON output. Removed with Drizzle on 2026-11-18 and copied back unchanged on 2026-12-03 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-skill-comes-back-without-its-mcp.md)), with one added section, "In this repository", that points to `docs/standards/tables.md`, which wins where they disagree. Its MCP server is not configured |
+
+`skills-lock.json` at the root records the source, commit and hash of five of them (`better-ui`, `extract-taste`,
+`improve`, `interface-design`, `ui-sdk`), as the skills installer wrote it. The `LICENSE` in each of those folders was
+added by hand from the same commit.

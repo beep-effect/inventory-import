@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "better-ui": {
+      "commit": "2c72762dbc0c87b787ee4ec3e8c9de2579e57c5a",
+      "computedHash": "29a8d6b6a3a50c28caa0caabbf94cbd1b542566a275567a219cdd29d1e36a818",
+      "skillPath": "skills/better-ui/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "extract-taste": {
+      "commit": "62ac2c76e189f040b8088e45be3ff4508b04f1b1",
+      "computedHash": "112fe9b99c1552109820c6d614cf35a8c32c03f40bf0d57beb26a438bf0322b7",
+      "skillPath": "skills/extract-taste/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "improve": {
+      "commit": "cac56e1ebd3c279aa9153616cfeac7b174ab90f9",
+      "computedHash": "9e8fe9ea4f9a0e4155801d1624e38ca23798467bb88b447efaa5120f7b1fe802",
+      "skillPath": "skills/improve/SKILL.md",
+      "source": "shadcn/improve",
+      "sourceType": "github"
+    },
+    "interface-design": {
+      "commit": "2f9be3206855bcb2d1d0af262c8bae25cba6658d",
+      "computedHash": "1491bb966a2c289550e0d6eb25c19b0570ead479240f6b2ba5766d94599ea744",
+      "skillPath": ".claude/skills/interface-design/SKILL.md",
+      "source": "Dammyjay93/interface-design",
+      "sourceType": "github"
+    },
+    "ui-sdk": {
+      "commit": "c6507be6c850ecf69147101ec01d8b8aeff181c6",
+      "computedHash": "68067a014d29174e27b80de46e3525dae8c5c9930a33d70b1a6aa9b6ddd50abd",
+      "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
+      "source": "vercel-labs/ui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

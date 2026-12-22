@@ -189,6 +189,7 @@ process.exitCode = 2
         {
           ".agents/skills/shadcn/scripts/coverage.mjs": exits,
           ".agents/skills/design-taste-frontend/scripts/draw.mjs": exits,
+          ".agents/skills/extract-taste/measure.mjs": exits,
           ".agents/skills/ontology-foundational-auditor/scripts/validate.ts": exits,
           ".agents/skills/our-own/scripts/run.ts": exits,
           "vendor/copy/run.js": exits
