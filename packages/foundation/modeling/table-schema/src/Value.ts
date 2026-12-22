@@ -559,7 +559,8 @@ export declare namespace StringValue {
  *
  * **Details**
  *
- * The `CalendarDay` schema from `@beep/schema/LocalDate` checks the date. Both sides use the same `YYYY-MM-DD` string.
+ * Use a real Gregorian date from `0001-01-01` through `9999-12-31`. Decoding rejects impossible days such as
+ * `2023-02-29`. The encoded and decoded values use the same `YYYY-MM-DD` string.
  *
  * **Example** (Decode a leap day and refuse one that never happened)
  *
