@@ -241,7 +241,8 @@ describe("the model's Worker, put together in memory", () => {
         })
       ).pipe(Effect.exit)
       expect(whyOf(exit)).toBe("built")
-      expect(yield* Ref.get(told)).toEqual(
+      const hosted = yield* Ref.get(told)
+      expect(hosted).toEqual(
         HashSet.make(
           "Access legacyData=false",
           "Catalog legacyData=false",

@@ -22,7 +22,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
@@ -353,7 +353,7 @@ it.effect.prop(
       const after = yield* items.get(ref)
       if (press.commandId === "stale") {
         assertTrue("rejection" in prediction)
-        expect(prediction.rejection._tag).toBe("ItemChanged")
+        assertTrue(S.is(EditItem.ItemChanged)(prediction.rejection))
         assertFailure(sent, prediction.rejection)
         expect(after).toEqual(before)
       } else {
