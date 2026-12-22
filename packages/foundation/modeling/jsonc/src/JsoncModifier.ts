@@ -40,7 +40,7 @@ import { valueOfProperty } from "./internal/property.ts"
  *
  * **Details**
  *
- * Raised when `JsoncModifier.modify` cannot navigate the requested path: the value at `depth` is not the container
+ * Raised when {@link JsoncModifier.modify} cannot navigate the requested path: the value at `depth` is not the container
  * kind the next segment requires.
  *
  * - `path`: the full path passed to `JsoncModifier.modify`.
@@ -134,6 +134,8 @@ export declare namespace JsoncModificationError {
  * plain literal; only `tabSize`, `insertSpaces` and `eol` affect generated
  * content. Modelled as a struct so callers pass a literal at the boundary.
  *
+ * {@link JsoncModifier.modify} uses the supplied {@link JsoncFormattingOptionsLike} settings when writing new content.
+ *
  * **Example** (Insert with tabs)
  *
  * ```ts
@@ -197,6 +199,7 @@ export declare namespace JsoncModifyOptions {
  * ```
  *
  * @see {@link JsoncPlacementFailure.Encoded} for the input alternatives `"DeleteInEmptyDocument"` and `"IndexOutOfRange"`
+ * @see {@link JsoncPlacementError} for the error that reports this reason
  * @category models
  */
 export const JsoncPlacementFailure = LiteralKit(["DeleteInEmptyDocument", "IndexOutOfRange"]).pipe(
@@ -235,6 +238,7 @@ export declare namespace JsoncPlacementFailure {
  * ```
  *
  * @see {@link JsoncPlacementError.Encoded} for fields such as `_tag` and `path`
+ * @see {@link JsoncPlacementFailure} for what each placement failure means
  * @category errors
  */
 export class JsoncPlacementError extends S.TaggedError<JsoncPlacementError, { readonly brand: unique symbol }>(

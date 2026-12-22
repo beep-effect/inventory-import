@@ -196,7 +196,7 @@ export declare namespace D1BatchMismatch {
  *
  * **Details**
  *
- * A write D1 refused by one of our named checks (`<table>_<column>_<rule>`, TB-10). Every write is encoded by its
+ * The {@link CheckName} follows `<table>_<column>_<rule>` (TB-10). Every write is encoded by its
  * schema first, and a check is never stricter than its schema, so a refusal means the two disagree: right code rules
  * it out, and the statement dies with this defect, never a failure a caller handles. Its batch wrote nothing. It keeps
  * the table and the check's name, never a bound value and never the rest of D1's message. An unnamed check, a

@@ -390,7 +390,7 @@ export const makeLimit: {
  * At most twelve on one shelf.
  *
  * @see {@link ShelfLimit.Encoded} for the shelf limit supplied as a number
- * @see {@link makeLimit} for the factory that sets the limit to 12
+ * @see {@link makeLimit} for how the factory applies the upper bound passed here as 12
  * @category schemas
  */
 export const ShelfLimit = makeLimit($I, "ShelfLimit", 12)

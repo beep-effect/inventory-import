@@ -191,7 +191,7 @@ export declare namespace Confidence {
  *
  * **Details**
  *
- * A session belongs to a merge or a unit of work, by the evidence listed, with a confidence the rule gave it.
+ * The {@link LinkTarget} identifies the merge or unit of work.
  *
  * Each {@link LinkEvidence} entry supports the link. {@link Confidence} gives the range of scores.
  *

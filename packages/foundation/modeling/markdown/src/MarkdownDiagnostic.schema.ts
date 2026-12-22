@@ -53,6 +53,7 @@ export declare namespace MarkdownParseErrorCode {
  * One structured diagnostic: its (MarkdownParseErrorCode:type), a human-readable `message`, and its exact position (`offset`/`length`, plus zero-based `line`/`character`).
  *
  * @see {@link MarkdownDiagnostic.Encoded} for fields such as `code` and `message`
+ * @see {@link MarkdownParseErrorCode} for the fatal conditions the code can identify
  * @category models
  
  */

@@ -376,6 +376,7 @@ export declare namespace UnreadableDirectory {
  * ```
  *
  * @see {@link DescendResult.Encoded} for the `matches` and `unreadable` fields
+ * @see {@link DescendRecordOptions} for the options that select record mode
  * @see {@link UnreadableDirectory} for the path and cause recorded for each unreadable directory
  * @category models
  */

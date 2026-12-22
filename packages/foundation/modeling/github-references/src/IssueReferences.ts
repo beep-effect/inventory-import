@@ -166,6 +166,8 @@ export declare namespace IssueReference {
  * No offsets: in the bare-line dialect the whole line is the reference, so
  * positions within it locate nothing a caller acts on.
  *
+ * {@link ClosingKeyword} lists the words that can introduce the issue number.
+ *
  * **Example** (Validate a whole-line reference)
  *
  * ```ts

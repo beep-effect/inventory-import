@@ -887,6 +887,7 @@ export declare namespace Link {
  * LinkReference — a link referring to a Definition by identifier (`[text][ref]`).
  *
  * @see {@link LinkReference.Encoded} for the `linkReference` record with `children` and `identifier`
+ * @see {@link Definition} for the link destination matched by `identifier`
  * @category models
  
  */
@@ -952,6 +953,7 @@ export declare namespace LinkReference {
  * FootnoteReference — a GFM footnote marker (`[^alpha]`), associating this point in the text with a FootnoteDefinition by identifier.
  *
  * @see {@link FootnoteReference.Encoded} for the `footnoteReference` record with `identifier` and `label`
+ * @see {@link FootnoteDefinition} for the footnote body matched by `identifier`
  * @category models
  
  */
@@ -1239,6 +1241,7 @@ export declare namespace Definition {
  * FootnoteDefinition — a GFM footnote definition (`[^alpha]: bravo.`), the content a FootnoteReference points at.
  *
  * @see {@link FootnoteDefinition.Encoded} for the `footnoteDefinition` record with `children` and `identifier`
+ * @see {@link FootnoteReference} for the inline marker that points here by `identifier`
  * @category models
  
  */
@@ -1387,6 +1390,7 @@ export declare namespace Heading {
  * ListItem — one item of a List.
  *
  * @see {@link ListItem.Encoded} for the `listItem` record with `checked` and `children`
+ * @see {@link List} for the list that holds these items
  * @category models
  
  */
@@ -1546,6 +1550,8 @@ export declare namespace Blockquote {
  * TableCell — one cell of a TableRow: a header cell if its grandparent Table's first row, a data cell otherwise.
  *
  * @see {@link TableCell.Encoded} for the `tableCell` record with `children` and `position`
+ * @see {@link TableRow} for the row that holds this cell
+ * @see {@link Table} for the table that sets column alignment
  * @category models
  
  */
@@ -1591,7 +1597,8 @@ export declare namespace TableCell {
 /**
  * Table-cell nodes admitted as children of a table row.
  *
- * @see {@link RowContent.Encoded} for the alternatives defined by `RowContentEncoded`
+ * @see {@link RowContent.Encoded} for the encoded cell in a table row
+ * @see {@link TableCell} for the only node a row admits
  * @category models
  
  */
@@ -1603,9 +1610,9 @@ export type RowContent = typeof RowContent.Type
 
 export declare namespace RowContent {
   /**
-   * The encoded form accepted by `RowContent`.
+   * The encoded form accepted by {@link RowContent}.
    *
-   * @see {@link RowContent} for the schema that checks the alternatives defined by `RowContentEncoded`
+   * @see {@link RowContent} for the schema that checks cell in a table row
    * @category models
    */
   export type Encoded = RowContentEncoded
@@ -1617,6 +1624,7 @@ type RowContentShape = TableCell
  * TableRow — one row of a Table: the labels of the columns if it is the table's first row, a data row otherwise.
  *
  * @see {@link TableRow.Encoded} for the `tableRow` record with `children` and `position`
+ * @see {@link Table} for the table whose first row supplies the column labels
  * @category models
  
  */
@@ -1661,7 +1669,8 @@ export declare namespace TableRow {
 /**
  * Table-row nodes admitted as children of a table.
  *
- * @see {@link TableContent.Encoded} for the alternatives defined by `TableContentEncoded`
+ * @see {@link TableContent.Encoded} for the encoded row in a table
+ * @see {@link TableRow} for the only node a table admits
  * @category models
  
  */
@@ -1673,9 +1682,9 @@ export type TableContent = typeof TableContent.Type
 
 export declare namespace TableContent {
   /**
-   * The encoded form accepted by `TableContent`.
+   * The encoded form accepted by {@link TableContent}.
    *
-   * @see {@link TableContent} for the schema that checks the alternatives defined by `TableContentEncoded`
+   * @see {@link TableContent} for the schema that checks row in a table
    * @category models
    */
   export type Encoded = TableContentEncoded
@@ -1734,7 +1743,11 @@ export declare namespace Table {
 /**
  * Nodes admitted as block content, including GFM tables and footnotes and constructed MDX flow content.
  *
- * @see {@link FlowContent.Encoded} for the alternatives defined by `FlowContentEncoded`
+ * @see {@link FlowContent.Encoded} for the encoded block nodes allowed in flow content
+ * @see {@link MdxJsxFlowElement} for a block JSX element
+ * @see {@link MdxFlowExpression} for a block expression
+ * @see {@link FootnoteDefinition} for a footnote body
+ * @see {@link Table} for a GFM table
  * @category models
  
  */
@@ -1763,9 +1776,9 @@ export type FlowContent = typeof FlowContent.Type
 
 export declare namespace FlowContent {
   /**
-   * The encoded form accepted by `FlowContent`.
+   * The encoded form accepted by {@link FlowContent}.
    *
-   * @see {@link FlowContent} for the schema that checks the alternatives defined by `FlowContentEncoded`
+   * @see {@link FlowContent} for the schema that checks block nodes allowed in flow content
    * @category models
    */
   export type Encoded = FlowContentEncoded
@@ -1788,7 +1801,8 @@ type FlowContentShape =
 /**
  * List-item nodes admitted as children of a list.
  *
- * @see {@link ListContent.Encoded} for the alternatives defined by `ListContentEncoded`
+ * @see {@link ListContent.Encoded} for the encoded item in a list
+ * @see {@link ListItem} for the only node a list admits
  * @category models
  
  */
@@ -1800,9 +1814,9 @@ export type ListContent = typeof ListContent.Type
 
 export declare namespace ListContent {
   /**
-   * The encoded form accepted by `ListContent`.
+   * The encoded form accepted by {@link ListContent}.
    *
-   * @see {@link ListContent} for the schema that checks the alternatives defined by `ListContentEncoded`
+   * @see {@link ListContent} for the schema that checks item in a list
    * @category models
    */
   export type Encoded = ListContentEncoded
@@ -1886,6 +1900,7 @@ const MdxJsxName = S.NonEmptyString.pipe(
  * MdxJsxAttribute — a named JSX attribute (`<a b="c" />`). `value` is a string literal, a MdxJsxAttributeValueExpression, or — for a boolean attribute (`<a b />`) — absent or `null`, both of which the mdast-util-mdx-jsx contract spells (its parser writes `null`; absence is the constructed-tree spelling). The serializer treats the two identically.
  *
  * @see {@link MdxJsxAttribute.Encoded} for the `mdxJsxAttribute` record with `name` and `position`
+ * @see {@link MdxJsxAttributeValueExpression} for an unevaluated expression supplied as the attribute value
  * @category models
  
  */
@@ -1991,6 +2006,8 @@ export declare namespace MdxJsxExpressionAttribute {
  * The union of every node that may appear in a JSX element's `attributes` array. A real `Schema.Union`, as documented on `RowContent`.
  *
  * @see {@link MdxJsxAttributeContent.Encoded} for the alternatives defined by `MdxJsxAttributeContentEncoded`
+ * @see {@link MdxJsxExpressionAttribute} for a spread expression in place of a named attribute
+ * @see {@link MdxJsxAttribute} for a named attribute
  * @category models
  
  */
@@ -2096,6 +2113,7 @@ export declare namespace MdxJsxFlowElement {
  * MdxJsxTextElement — a JSX element in text (phrasing) position (`a <b>c</b> d`). `name` is `null` for a fragment; children are phrasing content. Refuses attributes on a fragment and an empty-string name, on the same terms as MdxJsxFlowElement.
  *
  * @see {@link MdxJsxTextElement.Encoded} for the `mdxJsxTextElement` record with `attributes` and `children`
+ * @see {@link MdxJsxFlowElement} for the shared rules for names and fragment attributes
  * @category models
  
  */
@@ -2313,6 +2331,7 @@ export declare namespace FrontmatterFormat {
  * Frontmatter — the raw, fidelity-preserving capture of a document's metadata block. `value` is the source text between the fences, exactly as written (never inline-parsed, never decoded); `format` records which fence captured it. The position spans the whole block including both fence lines.
  *
  * @see {@link Frontmatter.Encoded} for the `frontmatter` record with `format` and `position`
+ * @see {@link FrontmatterFormat} for which fence selects each format
  * @category models
  
  */
@@ -2366,7 +2385,8 @@ export declare namespace Frontmatter {
 /**
  * Captured frontmatter metadata admitted at the document root.
  *
- * @see {@link FrontmatterContent.Encoded} for the alternatives defined by `FrontmatterContentEncoded`
+ * @see {@link FrontmatterContent.Encoded} for the encoded frontmatter record
+ * @see {@link Frontmatter} for the single node admitted here
  * @category models
  
  */
@@ -2380,9 +2400,9 @@ export type FrontmatterContent = typeof FrontmatterContent.Type
 
 export declare namespace FrontmatterContent {
   /**
-   * The encoded form accepted by `FrontmatterContent`.
+   * The encoded form accepted by {@link FrontmatterContent}.
    *
-   * @see {@link FrontmatterContent} for the schema that checks the alternatives defined by `FrontmatterContentEncoded`
+   * @see {@link FrontmatterContent} for the schema that checks frontmatter record
    * @category models
    */
   export type Encoded = FrontmatterContentEncoded

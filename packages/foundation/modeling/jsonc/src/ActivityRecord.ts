@@ -70,6 +70,8 @@ export declare namespace ActivityOutcome {
  *
  * The record never ends before it starts, and a failed run generated nothing.
  *
+ * {@link ActivityStart} captures the initial facts. {@link ActivityOutcome} describes how the activity ended.
+ *
  * **Example** (Record a completed run)
  *
  * ```ts
@@ -192,6 +194,10 @@ export declare namespace ActivityRecordInvalidReason {
 
 /**
  * An activity record whose id does not match its start.
+ *
+ * **Details**
+ *
+ * {@link verifyActivityRecord} reports a failed check using an {@link ActivityRecordInvalidReason}.
  *
  * **Example** (Build a refusal)
  *

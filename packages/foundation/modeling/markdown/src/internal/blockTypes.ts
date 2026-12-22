@@ -305,6 +305,7 @@ export declare namespace DefinitionData {
  * A GFM footnote definition's label carried on the block.
  *
  * @see {@link FootnoteData.Encoded} for fields such as `key` and `identifier`
+ * @see {@link DefinitionData} for the shared `key` and `identifier` fields
  * @category models
  
  */

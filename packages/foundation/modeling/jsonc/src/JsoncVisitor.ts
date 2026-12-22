@@ -52,6 +52,8 @@ const Span = { offset: S.Finite, length: S.Finite }
  * - `Comment`: a line or block comment span.
  * - `Error`: a recovered parse error; `code` is its `JsoncParseErrorCode`.
  *
+ * {@link JsoncPath} locates a value in the document. Error events carry a {@link JsoncParseErrorCode}.
+ *
  * **Example** (Construct and guard events)
  *
  * ```ts

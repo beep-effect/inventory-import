@@ -36,7 +36,7 @@ export { SectionReconciliation } from "./SectionOutcome.ts"
  *
  * **Gotchas**
  *
- * Every reason names an ambiguity whose silent resolution corrupts a file.
+ * Each {@link ScanFailureReason} names an ambiguity whose silent resolution corrupts a file.
  * A skipped unterminated marker makes the next write append a **second** copy
  * of the section; a duplicate means every sync updates the first copy while
  * the stale second one lives on disk forever. Malformed input therefore fails

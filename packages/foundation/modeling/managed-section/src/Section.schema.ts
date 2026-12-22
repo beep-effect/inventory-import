@@ -205,6 +205,7 @@ export declare namespace SectionId {
  * ```
  *
  * @see {@link Section.Encoded} for fields such as `key` and `commentStyle`
+ * @see {@link SectionId} for how the key and comment style identify a section
  * @category models
  */
 export class Section extends S.Class<Section, { readonly brand: unique symbol }>($I.id("Section"))(

@@ -423,7 +423,7 @@ const collapseSpaceRunsLikeScanner = (text: string): string => Str.replace(/ +/g
  *
  * Some documents carry markers written before this package existed, such as
  * `<!-- BEGIN GENERATED: INSTRUMENTATION CATALOG -->`. Listing them on a
- * dialect lets those sections be read and rewritten byte for byte without a
+ * {@link LiteralMarkerDialect} lets those sections be read and rewritten byte for byte without a
  * one-time marker migration. `begin` and `end` are the text between the
  * comment prefix and suffix, compared with the same whitespace tolerance as
  * the ruled form. A literal marker carries no attributes.
@@ -974,7 +974,7 @@ export declare namespace SectionDialect {
  * `--- BEGIN <key> <phrase> ---` form; every other key keeps the ruled form.
  * A listed key has exactly one spelling, so a ruled marker naming it is
  * ordinary text to this dialect. Everything else, the scanner's refusals,
- * line-ending handling and read-back check included, is the base dialect's.
+ * line-ending handling and read-back check included, comes from {@link SectionDialect}.
  * `markers` is non-empty, holds one spelling per key and never reuses a
  * marker text.
  *

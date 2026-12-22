@@ -165,7 +165,8 @@ export declare namespace JsoncFormattingOptions {
  * JsoncFormattingOptions.make(like).tabSize // => 2
  * ```
  *
- * @see {@link JsoncFormattingOptionsLike.Encoded} for the input fields `tabSize` and `insertSpaces`
+ * @see {@link JsoncFormattingOptionsLike.Encoded} for input fields such as `tabSize` and `insertSpaces`
+ * @see {@link JsoncFormattingOptions} for the schema that applies formatting defaults
  * @category models
  */
 export const JsoncFormattingOptionsLike = S.toEncoded(JsoncFormattingOptions).pipe(
@@ -179,7 +180,7 @@ export declare namespace JsoncFormattingOptionsLike {
   /**
    * `JsoncFormattingOptionsLike` as it is encoded.
    *
-   * @see {@link JsoncFormattingOptionsLike} for the schema that checks the input fields `tabSize` and `insertSpaces`
+   * @see {@link JsoncFormattingOptionsLike} for the schema that accepts settings such as `tabSize` and `insertSpaces`
    * @category models
    */
   export type Encoded = {

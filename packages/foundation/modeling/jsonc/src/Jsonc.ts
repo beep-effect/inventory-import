@@ -125,6 +125,7 @@ export declare namespace JsoncParseErrorCode {
  * ```
  *
  * @see {@link JsoncParseErrorDetail.Encoded} for fields such as `code` and `offset`
+ * @see {@link JsoncParseErrorCode} for the codes reported at the source offset
  * @category models
  */
 export class JsoncParseErrorDetail extends S.Opaque<JsoncParseErrorDetail, { readonly brand: unique symbol }>()(
@@ -414,6 +415,7 @@ export declare namespace JsoncStringifyErrorCode {
  * ```
  *
  * @see {@link JsoncStringifyOptions.Encoded} for the `tabSize` and `insertSpaces` fields
+ * @see {@link Jsonc.stringifyResultWith} for how to write JSON text with these options
  * @category models
  */
 export class JsoncStringifyOptions extends S.Opaque<JsoncStringifyOptions, { readonly brand: unique symbol }>()(

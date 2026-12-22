@@ -379,7 +379,7 @@ const policyOf = (options: RunOptions.Encoded | undefined): Effect.Effect<RunPol
  * // => true
  * ```
  *
- * @see {@link CommandOutput.Encoded} for fields such as `stdout` and `stderr`
+ * @see {@link CommandOutput.Encoded} for the encoded `stdout`, `stderr` and `exitCode` fields
  * @category models
  */
 export class CommandOutput extends S.Class<CommandOutput, { readonly brand: unique symbol }>($I.id("CommandOutput"))(

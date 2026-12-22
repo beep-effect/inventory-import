@@ -109,6 +109,7 @@ export declare namespace MarkdownParseOptions {
  * Parse failure: the MarkdownDiagnostic describing why the document was rejected.
  *
  * @see {@link MarkdownParseError.Encoded} for the `_tag` and `diagnostic` fields
+ * @see {@link MarkdownDiagnostic} for the code, message and position of the parse failure
  * @category errors
  
  */
@@ -169,6 +170,7 @@ export declare namespace MarkdownParseError {
  * Stringify failure: the MarkdownDiagnostic describing why the tree was refused.
  *
  * @see {@link MarkdownStringifyError.Encoded} for the `_tag` and `diagnostic` fields
+ * @see {@link MarkdownDiagnostic} for the code and message explaining why the tree was refused
  * @category errors
  
  */

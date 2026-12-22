@@ -57,7 +57,7 @@ type SyncOutcomeCases =
  *
  * **Details**
  *
- * `Updated` carries both sides rather than a diff. Callers can compare
+ * `Updated` carries both {@link Section} values. Callers can compare
  * `before.content` and `after.content` with their preferred diff library.
  *
  * **Example** (Guarding an updated outcome)

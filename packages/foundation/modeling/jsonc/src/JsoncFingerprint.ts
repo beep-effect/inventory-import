@@ -201,6 +201,8 @@ export declare namespace JsoncCanonicalizeError {
  * fail typed with the option set, and so does a member key with an unpaired
  * surrogate even when its value is `undefined`.
  *
+ * {@link JsoncFingerprint.canonicalizeResultWith} applies these settings. See {@link JsoncCanonicalizeErrorCode} for the possible failure codes.
+ *
  * **Example** (Leave out unset optional members)
  *
  * ```ts
