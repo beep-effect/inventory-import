@@ -1,0 +1,89 @@
+/**
+ * Exercise the notice policy against real commands with a stubbed mailer.
+ *
+ * @packageDocumentation
+ */
+import { it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
+import * as Domain from "@alchemy.run/domain"
+import { Story } from "@alchemy.run/domain/Story"
+
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { Access } from "@inventory/access-domain/Access.model"
+import { Actor, CurrentActor } from "@inventory/access-domain/Actor/Actor.context"
+import { Member } from "@inventory/access-domain/Member/Member.aggregate"
+import * as MemberJoined from "@inventory/access-domain/Member/events/MemberJoined.event"
+import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
+import * as AccountClaimed from "@inventory/access-domain/MemberAccount/events/AccountClaimed.event"
+import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
+import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinCounted.event"
+import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
+import { Mailer } from "@inventory/access-domain/People/Mailer.external"
+import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
+import { OrganizationId, UserId, MemberId } from "@inventory/kernel/Ids"
+
+import { MailOnAdd, mailOnAdd } from "../src/People/MailOnAdd.policy.ts"
+class PeopleNotices extends Domain.Model("PeopleNotices", {
+  aggregates: [Organization, Member, MemberAccount],
+  decisions: Access.decisions,
+  policies: [MailOnAdd]
+}) {}
+const organizationId = OrganizationId.make("org_prairie")
+const by = MemberId.make("ana")
+const userId = UserId.make("u-bo")
+const memberId = MemberId.make("bo")
+const organization = Organization.ref(organizationId)
+const added = {
+  organizationId,
+  by,
+  role: "editor",
+  key: `Organization/${organizationId}/2`
+} as const
+const accepted = { delivery: "Sent" } as const
+const recipient = AccountEmail.decodeOption("bo@example.test")
+const members = Story.make(PeopleNotices, {
+  layer: mailOnAdd((scope) =>
+    Effect.succeed(scope.organizationId === organizationId && scope.userId === userId ? recipient : O.none())
+  ),
+  stub: [Mailer]
+})
+const input = { organizationId, memberId, userId, role: "editor" } as const
+const add = AddMember.Command.make({ ...input, by })
+const join = [
+  Story.given(
+    organization,
+    OrganizationFounded.Event.make({
+      name: "Prairie",
+      founder: by,
+      account: UserId.make("u-ana"),
+      by: UserId.make("u-operator")
+    })
+  ),
+  Story.given(
+    Member.ref(`${organizationId}/${by}`),
+    MemberJoined.Event.make({ organizationId, memberId: by, userId: UserId.make("u-ana"), role: "admin" })
+  ),
+  Story.provide(
+    CurrentActor,
+    Actor.make({ organizationId, memberId: by, role: "admin", operator: "None", agent: O.none() })
+  ),
+  Story.when(add),
+  Story.then(Member.ref(`${organizationId}/${memberId}`), MemberJoined.Event.make(input)),
+  Story.then(organization, JoinCounted.Event.make({ memberId, userId, role: "editor", by })),
+  Story.then(MemberAccount.ref(`${organizationId}/${userId}`), AccountClaimed.Event.make({ memberId }))
+] as const
+
+it.effect("mails the joined account once, even when an admin repeats the addition", () =>
+  members(
+    ...join,
+    Story.call(Mailer.added, { ...added, to: O.getOrThrow(recipient) }),
+    Story.succeed(Mailer.added, accepted),
+    Story.when(add),
+    Story.then(organization)
+  )
+)
+it.effect("does not send an addition notice without that account in the organization", () =>
+  Story.make(PeopleNotices, { layer: mailOnAdd(() => Effect.succeedNone), stub: [Mailer] })(...join)
+)

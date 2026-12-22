@@ -11,17 +11,19 @@ import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
-import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import type { Email } from "@beep/schema/Email"
+
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import { Mailer, Notice } from "./Mailer.external.ts"
+import { Import } from "./Import.aggregate.ts"
+import * as ImportState from "./Import.state.ts"
+import { ImportMailer } from "./ImportMailer.external.ts"
+import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
+import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import { ImportNotice } from "./values/ImportNotice.value.ts"
 
 /**
  * Send a private notice about a confirmation or its reversal
@@ -49,12 +51,12 @@ export const mailOnConfirm = (
   addressOf: (scope: {
     readonly organizationId: OrganizationId
     readonly memberId: MemberId
-  }) => Effect.Effect<O.Option<AccountEmail>, StorageUnavailable>
+  }) => Effect.Effect<O.Option<Email>, StorageUnavailable>
 ) =>
   MailOnConfirm.toLayer(
     Effect.gen(function* () {
       const imports = yield* Import
-      const mailer = yield* Mailer
+      const mailer = yield* ImportMailer
       return Effect.fn("MailOnConfirm.deliver")(function* ({
         source,
         event,
@@ -78,13 +80,13 @@ export const mailOnConfirm = (
           const { created, updated, already, notImported } = event
           yield* mailer.send({
             ...delivery,
-            notice: Notice.cases.ImportIn.make({ created, updated, already, notImported })
+            notice: ImportNotice.cases.ImportIn.make({ created, updated, already, notImported })
           })
         } else {
           const { removed, restored, kept, keptReplaced } = event
           yield* mailer.send({
             ...delivery,
-            notice: Notice.cases.ImportTakenBack.make({ removed, restored, kept, keptReplaced })
+            notice: ImportNotice.cases.ImportTakenBack.make({ removed, restored, kept, keptReplaced })
           })
         }
       })

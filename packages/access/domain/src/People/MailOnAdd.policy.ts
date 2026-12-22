@@ -9,17 +9,16 @@ import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
-import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
-import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinCounted.event"
 import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
+import { Organization } from "../Organization/Organization.aggregate.ts"
+import * as JoinCounted from "../Organization/events/JoinCounted.event.ts"
 import { $I } from "../internal/identity.ts"
-import { Mailer, Notice } from "./Mailer.external.ts"
+import { Mailer } from "./Mailer.external.ts"
 
 /**
  * Notify an account that an administrator added it to an organization
@@ -56,14 +55,15 @@ export const mailOnAdd = (
         source,
         event,
         envelope
-      }: TriggerOf<typeof MailOnAdd>): Effect.fn.Return<void, never, RuntimeContext> {
+      }: TriggerOf<typeof MailOnAdd>): Effect.fn.Return<void, never, Effect.Services<ReturnType<typeof mailer.added>>> {
         const organizationId = source.id
         const address = yield* addressOf({ organizationId, userId: event.userId }).pipe(storageInBackground)
         if (O.isNone(address)) return
-        yield* mailer.send({
+        yield* mailer.added({
           to: address.value,
           organizationId,
-          notice: Notice.cases.Added.make({ role: event.role, by: event.by }),
+          role: event.role,
+          by: event.by,
           key: `${envelope.stream}/${envelope.seq}`
         })
       })
