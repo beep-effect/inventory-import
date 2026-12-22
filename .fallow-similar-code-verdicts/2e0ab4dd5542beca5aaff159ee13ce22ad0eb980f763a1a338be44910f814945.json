@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:2e0ab4dd5542beca5aaff159ee13ce22ad0eb980f763a1a338be44910f814945",
-  "review_key": "similar-code:review:v1:a19a9ebd3cf648f1606f6652597d1f94dd29aeca8c08bdd6c4002ff6baa11344",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "servicesWith composes the services the handlers use (access, the models, the catalog and its commands, the founding accounts); makeApp composes the whole app around it: the routes, observability, identity, sign-in, the database and the address limit. makeApp calls servicesWith."
-}

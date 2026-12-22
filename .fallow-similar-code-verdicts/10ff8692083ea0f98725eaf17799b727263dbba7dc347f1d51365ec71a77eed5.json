@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:10ff8692083ea0f98725eaf17799b727263dbba7dc347f1d51365ec71a77eed5",
-  "review_key": "similar-code:review:v1:9ba7065f4ffeaeb00d16b51b731ded668f9f30db4bd85529a0ef8ce220187923",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "servicesWith composes the app's services over the access storage, the models and the AI layer; makeApp composes the whole app over the database, the identity and the sign-in and calls servicesWith for its services. They take overlapping option records because one is a part of the other, and each now passes the people founding read along."
-}

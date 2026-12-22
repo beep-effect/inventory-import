@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:1210273b859742c92579ec4eae90c74a3a94a43ae4057d1a43be9e99b6621e88",
-  "review_key": "similar-code:review:v1:e2d239fdf541f5f6ff1fb542b076091814038721f00f2861a1b1b64afb522970",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "servicesWith composes the services the handlers use; makeApp composes the whole app on a database, identity and sign-in and calls servicesWith. Composition at two levels: makeApp already reuses servicesWith."
-}

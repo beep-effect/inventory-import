@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:c357c9b67ee5fa0c651f29773d8260cef3e597076702c737d86d3f3be00660a1",
-  "review_key": "similar-code:review:v1:10afa7ea8f17c199938cb825e733c703040b21e8be6fc2ad6bbdd67b8c15a643",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "makeApp already composes servicesWith: servicesWith builds the handlers' services (access, models, catalog, commands, now the upload commands too), makeApp adds the routes, HTTP client, observability and the AI model on top of it. Their option records overlap because one passes its options to the other."
-}

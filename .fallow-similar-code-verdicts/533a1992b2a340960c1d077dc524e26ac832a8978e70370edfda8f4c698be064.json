@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:533a1992b2a340960c1d077dc524e26ac832a8978e70370edfda8f4c698be064",
-  "review_key": "similar-code:review:v1:c29e1fcdf957e4919e6831554eccb698c9d243ea3025b91c521873bdafa2aadc",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "servicesWith wires the site to the models through the supplied binding and session lookup. modelsOn builds the Worker contexts and supplies the catalog with its local usage allowance. Sharing these layers would require site dependencies inside the model Worker."
-}

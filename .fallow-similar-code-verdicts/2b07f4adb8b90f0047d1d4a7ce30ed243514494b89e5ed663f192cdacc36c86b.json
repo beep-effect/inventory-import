@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:2b07f4adb8b90f0047d1d4a7ce30ed243514494b89e5ed663f192cdacc36c86b",
-  "review_key": "similar-code:review:v1:bb6eefc4b8a3431c35832f3832c19998daa3ab02966fc4c01217125a1e5cbd4b",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "makeApp installs the HTTP routes, including the optional purchasing proxy, and calls servicesWith for the session, models and catalog. servicesWith only assembles those dependencies. The shared options connect caller and callee."
-}

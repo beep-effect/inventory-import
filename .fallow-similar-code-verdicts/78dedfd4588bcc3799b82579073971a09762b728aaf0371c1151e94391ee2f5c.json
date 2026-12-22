@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:78dedfd4588bcc3799b82579073971a09762b728aaf0371c1151e94391ee2f5c",
-  "review_key": "similar-code:review:v1:e6d256e4d9b90b0fb34a903f6e8cdf52cb8e29f09cccd07f80bf9088949fdb9d",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "makeApp provides HTTP routes, identity, rate limits and observability. It already calls servicesWith for the shared service graph. Using servicesWith as the entry point would leave the application without its routes."
-}
