@@ -24,7 +24,7 @@ import { outlivesThePage } from "@inventory/client/Api.runtime"
 import { readAsPageMember } from "@inventory/client/Member.runtime"
 
 import { accessKeys } from "../Access.data.ts"
-import { accessModel } from "../AccessModel.runtime.ts"
+import { accessModel } from "../Access/AccessModel.runtime.ts"
 
 /** The roster read through {@link AccessMemberApi} for a founded organization.
  *

@@ -15,7 +15,7 @@ import { answerOf } from "@inventory/client/Api.atoms"
 import { readerFormatters } from "@inventory/client/Reader.atoms"
 
 import { accessKeys } from "../Access.data.ts"
-import { accessModel } from "../AccessModel.runtime.ts"
+import { accessModel } from "../Access/AccessModel.runtime.ts"
 import { auditEventColumns } from "./AuditEvents.data.ts"
 
 /**
