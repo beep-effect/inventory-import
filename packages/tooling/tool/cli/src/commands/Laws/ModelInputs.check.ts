@@ -115,6 +115,7 @@ const reached = {
  * import that names no file, and each path a mutants file names that is no file of its package.
  *
  * @see {@link ModelInputsFinding.Encoded} for the input alternatives including `Held.Encoded` and `Refused.Encoded`
+ * @see {@link ReachedBy} for how an import or a mutants file points to the input
  * @category models
  */
 export const ModelInputsFinding = S.TaggedUnion({

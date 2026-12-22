@@ -59,6 +59,7 @@ export declare namespace RowSegment {
  * apart), and the room below the last run. The runs' lines and the rooms add up to the body's whole height.
  *
  * @see {@link RowWindow.Encoded} for the `segments` and `tail` fields
+ * @see {@link RowSegment} for the visible rows in each segment
  * @category models
  */
 export class RowWindow extends S.Opaque<RowWindow, { readonly brand: unique symbol }>()(
@@ -91,6 +92,7 @@ export declare namespace RowWindow {
  * view is (`keep`, the line holding the grid's focus), none when no line is.
  *
  * @see {@link WindowInput.Encoded} for fields such as `offset` and `viewport`
+ * @see {@link RowWindow} for the resulting view of the rows
  * @category models
  */
 export class WindowInput extends S.Opaque<WindowInput, { readonly brand: unique symbol }>()(
@@ -152,6 +154,7 @@ export declare namespace BodyLineKind {
  * the distance from a row's top to the next row's, so the line between rows is counted once.
  *
  * @see {@link LinePitch.Encoded} for the `item` and `group` fields
+ * @see {@link BodyLineKind} for the kinds of line whose height is measured
  * @category models
  */
 export class LinePitch extends S.Opaque<LinePitch, { readonly brand: unique symbol }>()(
@@ -184,6 +187,8 @@ export declare namespace LinePitch {
  * holds the view.
  *
  * @see {@link ScrollBand.Encoded} for the `offset` and `viewport` fields
+ * @see {@link WindowInput} for the other inputs used to compute the window
+ * @see {@link RowWindow} for the portion of the grid shown at this position
  * @category models
  */
 export class ScrollBand extends S.Opaque<ScrollBand, { readonly brand: unique symbol }>()(

@@ -120,6 +120,7 @@ export type RowDraft = Omit<FilterMenuRow.Pending, "_tag" | "key">
  * row's key).
  *
  * @see {@link FilterMenuState.Encoded} for fields such as `rows` and `join`
+ * @see {@link FilterMenuRow} for the fields of one filter row
  * @category models
  */
 export class FilterMenuState extends S.Opaque<FilterMenuState, { readonly brand: unique symbol }>()(

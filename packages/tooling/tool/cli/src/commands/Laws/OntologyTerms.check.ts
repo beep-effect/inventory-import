@@ -165,6 +165,7 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
  * The rules a finding can name are 1, 1b, 3, 4, 5, 6 and 7; `ruleWords` gives each the number a finding line prints.
  *
  * @see {@link OntologyRule.Encoded} for the input alternatives including `"Rule1"` and `"Rule1B"`
+ * @see {@link OntologyTermsFinding} for how the check reports violations
  * @category models
  */
 export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
@@ -204,6 +205,7 @@ export declare namespace OntologyRule {
  * files, so none was checked; and a file the law stopped in, with why.
  *
  * @see {@link OntologyTermsFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
+ * @see {@link OntologyRule} for the rules that can be cited in a finding
  * @category models
  */
 export const OntologyTermsFinding = S.TaggedUnion({

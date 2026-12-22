@@ -114,6 +114,7 @@ export declare namespace FileClass {
  * One place that breaks one rule.
  *
  * @see {@link Break.Encoded} for fields such as `rule` and `dir`
+ * @see {@link InternalsRule} for the public API rule that was broken
  * @category models
  */
 export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
@@ -164,6 +165,9 @@ const classCounts = {
  * for each workspace and one for each file.
  *
  * @see {@link InternalsFinding.Encoded} for the input alternatives including `Read.Encoded` and `Tally.Encoded`
+ * @see {@link FileClass} for the file categories the check distinguishes
+ * @see {@link Break} for the details of a reported violation
+ * @see {@link InternalsRule} for the rules the check applies
  * @category models
  */
 export const InternalsFinding = S.TaggedUnion({

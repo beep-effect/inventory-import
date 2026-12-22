@@ -477,7 +477,7 @@ export declare namespace LegacyRef {
  * every machine sharing the home: an owner of another boot is Unknown, never Dead.
  *
  * @see {@link TmpFolder.Encoded} for fields such as `folder` and `lease`
- * @see {@link PrePushLeaseName} for how to decode the lease from the folder name
+ * @see {@link PrePushLeaseName} for the lease name read from `.beep-lease`
  * @see {@link LeaseVerdict} for the possible assessments of a lease
  * @category models
  */

@@ -268,8 +268,8 @@ const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
  * The entries of the hint state file, oldest first: only SHA-256 digests in lowercase hexadecimal are kept when it is
  * read, and any other entry is dropped.
  *
- * @see {@link IdiomSeenHints.Encoded} for the list of previously seen hints
- * @see {@link IdiomHintKey} for the parts of each stored key
+ * @see {@link IdiomSeenHints.Encoded} for the list of SHA-256 digests
+ * @see {@link IdiomHintKey} for the key whose JSON text is hashed
  * @category models
  */
 export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(

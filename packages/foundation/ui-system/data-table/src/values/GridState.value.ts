@@ -96,6 +96,7 @@ const Place = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * stop goes when that line or that column is no longer drawn.
  *
  * @see {@link GridFocus.Encoded} for fields such as `cell` and `line`
+ * @see {@link GridCell} for the cell that holds focus
  * @category models
  */
 export class GridFocus extends S.Opaque<GridFocus, { readonly brand: unique symbol }>()(
@@ -131,6 +132,7 @@ export declare namespace GridFocus {
  * holds (what Page Up and Page Down move by).
  *
  * @see {@link GridOutline.Encoded} for fields such as `lines` and `columns`
+ * @see {@link GridLine} for the contents of one line in the grid
  * @category models
  */
 export class GridOutline extends S.Opaque<GridOutline, { readonly brand: unique symbol }>()(
@@ -216,6 +218,7 @@ export declare namespace GridKey {
  * total's menu, a group's button) and whether it is on a heading's resize handle.
  *
  * @see {@link GridAt.Encoded} for fields such as `focus` and `control`
+ * @see {@link GridFocus} for the position associated with the control
  * @category models
  */
 export class GridAt extends S.Opaque<GridAt, { readonly brand: unique symbol }>()(
@@ -253,6 +256,7 @@ export declare namespace GridAt {
  *   handle's own keys).
  *
  * @see {@link GridIntent.Encoded} for the cases tagged `Focus` and `Open` among others
+ * @see {@link GridCell} for the cell targeted by a focus request
  * @category models
  */
 export const GridIntent = S.TaggedUnion({

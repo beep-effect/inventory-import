@@ -76,7 +76,7 @@ export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchp
  * What `laws or-die` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @see {@link OrDieFinding.Encoded} for the cases tagged `Clean` and `At`
+ * @see {@link OrDieFinding.Encoded} for the Clean and At cases alongside ledger and file errors
  * @category models
  */
 export const OrDieFinding = S.TaggedUnion({
@@ -116,7 +116,7 @@ export declare namespace OrDieFinding {
   /**
    * The encoded form accepted by the `OrDieFinding` schema.
    *
-   * @see {@link OrDieFinding} for the schema that checks the cases tagged `Clean` and `At`
+   * @see {@link OrDieFinding} for how the schema checks violations, ledger findings and unread files
    * @category models
    */
   export type Encoded =

@@ -263,6 +263,8 @@ const blockKinds = (description: string) =>
  * it at none, and no other law reads it.
  *
  * @see {@link Kind.Encoded} for fields such as `declares` and `heldBy`
+ * @see {@link UiHolds} for the exports expected in a UI file of this kind
+ * @see {@link Extension} for the allowed file extensions
  * @category models
  */
 export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
@@ -977,7 +979,7 @@ const specifierEnding = (written: string): O.Option<string> => {
  * and `X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
  * kind.
  *
- * @see {@link SpecifierKind.Encoded} for the specifier kind supplied as a string
+ * @see {@link SpecifierKind.Encoded} for the import specifier as written
  * @category models
  */
 export const SpecifierKind = S.String.pipe(
@@ -999,7 +1001,7 @@ export declare namespace SpecifierKind {
   /**
    * The encoded value of `SpecifierKind`, written out.
    *
-   * @see {@link SpecifierKind} for the schema that checks the specifier kind supplied as a string
+   * @see {@link SpecifierKind} for how the decoder looks up a kind by its file ending
    * @category models
    */
   export type Encoded = string
