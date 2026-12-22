@@ -1,6 +1,7 @@
 /**
  * A revoked digest must cease authorizing new writes immediately.
  *
+ * @see {@link WriterTokensShape} for the operations subject to revocation
  * @packageDocumentation
  */
 
@@ -18,6 +19,7 @@ import { $I } from "./identity.ts"
 /**
  * A credential is revealed only at the transport and digest boundaries.
  *
+ * @see {@link WriterTokens} for the service that exposes these operations
  * @category services
  */
 export interface WriterTokensShape {
@@ -43,6 +45,7 @@ export interface WriterTokensShape {
 /**
  * The administrative and writer capabilities over one bucket.
  *
+ * @see {@link WriterTokensShape} for the grant and evidence operations
  * @category services
  */
 export class WriterTokens extends Context.Service<WriterTokens, WriterTokensShape>()($I.id("WriterTokens")) {}

@@ -1,6 +1,7 @@
 /**
  * Each active sender and harness has one clock across token rotations.
  *
+ * @see {@link quietOnes} for the calculation across token rotations
  * @packageDocumentation
  */
 
@@ -22,6 +23,8 @@ const identity = (one: Pick<Arrival, "person" | "machine" | "harness">) => `${on
  * A receipt resets the clock only if a grant covers its person, machine, and harness and the receipt was received
  * at or after the clock's current start time.
  *
+ * @see {@link QuietInput} for the grants, arrivals and time of the check
+ * @see {@link QuietNotice} for the result for one silent harness
  * @category getters
  */
 export const quietOnes = ({ grants, receipts, now }: QuietInput): Array<QuietNotice> => {
