@@ -58,6 +58,7 @@ import type { UiPackage } from "./uiPackages.ts"
  * below its module's folder, a value outside `values/`, a file in `values/` that is no value, or a test outside
  * its module's folder of the test root.
  *
+ * @see {@link ModuleFault.Encoded} for the input alternatives including `"Root"` and `"Stray"`
  * @category models
  */
 export const ModuleFault = LiteralKit(["Root", "Stray", "Deep", "LooseValue", "NotAValue", "Test"]).pipe(
@@ -70,6 +71,7 @@ export declare namespace ModuleFault {
   /**
    * The encoded value of `ModuleFault`, written out.
    *
+   * @see {@link ModuleFault} for the schema that distinguishes the cases including `"Root"` and `"Stray"`
    * @category models
    */
   export type Encoded = "Root" | "Stray" | "Deep" | "LooseValue" | "NotAValue" | "Test"
@@ -83,6 +85,7 @@ export declare namespace ModuleFault {
  * A package with module folders, as the law reads it: its folder, where its source and its tests are, the modules it
  * lists, and which files may sit at its source root.
  *
+ * @see {@link ModulePackage.Encoded} for fields such as `dir` and `sourceRoot`
  * @category models
  */
 export class ModulePackage extends S.Opaque<ModulePackage, { readonly brand: unique symbol }>()(
@@ -121,6 +124,7 @@ export declare namespace ModulePackage {
   /**
    * The encoded value of `ModulePackage`, written out.
    *
+   * @see {@link ModulePackage} for the schema that checks fields such as `dir` and `sourceRoot`
    * @category models
    */
   export interface Encoded {
@@ -140,6 +144,7 @@ export declare namespace ModulePackage {
  *
  * One misplaced file: what is wrong with where it sits, and where it goes, in words that end a sentence.
  *
+ * @see {@link Misplaced.Encoded} for the `fault` and `goes` fields
  * @category models
  */
 export class Misplaced extends S.Opaque<Misplaced, { readonly brand: unique symbol }>()(
@@ -155,6 +160,7 @@ export declare namespace Misplaced {
   /**
    * The encoded value of `Misplaced`, written out.
    *
+   * @see {@link Misplaced} for the schema that checks the `fault` and `goes` fields
    * @category models
    */
   export interface Encoded {
@@ -217,6 +223,7 @@ export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLay
  * S.is(ModuleName)("Notices.ts") // => false
  * ```
  *
+ * @see {@link ModuleName.Encoded} for the module name supplied as a string
  * @category models
  */
 export const ModuleName = S.String.check(
@@ -237,6 +244,7 @@ export declare namespace ModuleName {
   /**
    * The encoded value of `ModuleName`, written out.
    *
+   * @see {@link ModuleName} for the schema that checks the module name supplied as a string
    * @category models
    */
   export type Encoded = string

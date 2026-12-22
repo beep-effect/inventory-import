@@ -84,6 +84,7 @@ import {
  * What is wrong with an exported name: a keyed atom that does not end in `Of`, a scoped one that does not end in
  * `Scope`, or a name that ends in `Atom`.
  *
+ * @see {@link AtomNameFault.Encoded} for the input alternatives including `"Keyed"` and `"Scoped"`
  * @category models
  */
 export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
@@ -96,6 +97,7 @@ export declare namespace AtomNameFault {
   /**
    * The encoded value of `AtomNameFault`, written out.
    *
+   * @see {@link AtomNameFault} for the schema that distinguishes the cases including `"Keyed"` and `"Scoped"`
    * @category models
    */
   export type Encoded = "Keyed" | "Scoped" | "Suffix"
@@ -108,6 +110,7 @@ export declare namespace AtomNameFault {
  *
  * One exported name that breaks the rule: where, what it is called, what is wrong, and the name to write instead.
  *
+ * @see {@link AtomNameAt.Encoded} for fields such as `line` and `name`
  * @category models
  */
 export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique symbol }>()(
@@ -123,6 +126,7 @@ export declare namespace AtomNameAt {
   /**
    * The encoded value of `AtomNameAt`, written out.
    *
+   * @see {@link AtomNameAt} for the schema that checks fields such as `line` and `name`
    * @category models
    */
   export interface Encoded {
@@ -172,6 +176,7 @@ const scopedModules: ReadonlyArray<string> = [scopedModule, "@effect/atom-react"
  * How a value is made, as far as this law reads it: by `perKey` or `Atom.family`, by the scoped constructor, or
  * otherwise.
  *
+ * @see {@link Maker.Encoded} for the input alternatives including `"Keyed"` and `"Scoped"`
  * @category models
  */
 export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
@@ -184,6 +189,7 @@ export declare namespace Maker {
   /**
    * The encoded value of `Maker`, written out.
    *
+   * @see {@link Maker} for the schema that distinguishes the cases including `"Keyed"` and `"Scoped"`
    * @category models
    */
   export type Encoded = "Keyed" | "Scoped" | "Other"

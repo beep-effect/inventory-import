@@ -129,6 +129,7 @@ const browserFolders: ReadonlyArray<RegExp> = [
  *
  * A path passes when at least one pattern in `browserFolders` matches it. `BrowserCode.is` gives the same test as a predicate.
  *
+ * @see {@link BrowserCode.Encoded} for the browser code supplied as a string
  * @category models
  */
 export const BrowserCode = S.String.check(
@@ -148,6 +149,7 @@ export declare namespace BrowserCode {
   /**
    * The encoded value of `BrowserCode`, written out.
    *
+   * @see {@link BrowserCode} for the schema that checks the browser code supplied as a string
    * @category models
    */
   export type Encoded = string

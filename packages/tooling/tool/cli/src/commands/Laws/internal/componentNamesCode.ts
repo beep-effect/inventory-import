@@ -78,6 +78,7 @@ import { ComponentDeclared, ComponentExport, uiComponentsOf } from "./uiComponen
  * The two endings the law reads: a screen, which declares one component, and a component file, whose exports start
  * with its stem.
  *
+ * @see {@link NamedFileKind.Encoded} for the input alternatives `"screen"` and `"component"`
  * @category models
  */
 // literal-case: the file ending it names (`X.screen.tsx`, `X.component.tsx`), cut off a file name as written
@@ -91,6 +92,7 @@ export declare namespace NamedFileKind {
   /**
    * `NamedFileKind` encodes as `"screen"` or `"component"`.
    *
+   * @see {@link NamedFileKind} for the schema that distinguishes the cases `"screen"` and `"component"`
    * @category models
    */
   export type Encoded = "screen" | "component"
@@ -106,6 +108,7 @@ export declare namespace NamedFileKind {
  * one component named otherwise (`Unnamed`), a screen with no component (`Missing`), and a component a component file
  * exports whose name does not start with the file's stem (`Prefix`).
  *
+ * @see {@link NameFault.Encoded} for the input alternatives including `"Second"` and `"Constant"`
  * @category models
  */
 export const NameFault = LiteralKit(["Second", "Constant", "Nested", "Unnamed", "Missing", "Prefix"]).pipe(
@@ -118,6 +121,7 @@ export declare namespace NameFault {
   /**
    * The encoded value of `NameFault`, written out.
    *
+   * @see {@link NameFault} for the schema that distinguishes the cases including `"Second"` and `"Constant"`
    * @category models
    */
   export type Encoded = "Second" | "Constant" | "Nested" | "Unnamed" | "Missing" | "Prefix"
@@ -130,6 +134,7 @@ export declare namespace NameFault {
  *
  * A file the law reads: its ending's kind and its stem.
  *
+ * @see {@link NamedFile.Encoded} for the `kind` and `stem` fields
  * @category models
  */
 export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symbol }>()(
@@ -145,6 +150,7 @@ export declare namespace NamedFile {
   /**
    * The encoded value of `NamedFile`, written out.
    *
+   * @see {@link NamedFile} for the schema that checks the `kind` and `stem` fields
    * @category models
    */
   export interface Encoded {
@@ -180,6 +186,7 @@ const namedPartsOf = (file: string): NamedFile.Encoded => {
  * file.stem // => "ItemsPage"
  * ```
  *
+ * @see {@link NamedFilePath.Encoded} for the named file path supplied as a string
  * @category models
  */
 export const NamedFilePath = S.String.check(
@@ -201,6 +208,7 @@ export declare namespace NamedFilePath {
   /**
    * The encoded value of `NamedFilePath`, written out.
    *
+   * @see {@link NamedFilePath} for the schema that checks the named file path supplied as a string
    * @category models
    */
   export type Encoded = string
