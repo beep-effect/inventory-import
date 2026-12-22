@@ -31,6 +31,7 @@ import * as Os from "node:os"
 import * as Process from "node:process"
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
@@ -77,7 +78,8 @@ export interface HostBudgetShape {
    */
   readonly readings: Effect.Effect<HostReadings>
   /**
-   * Counts this run among the host's check runs until the scope closes, and gives how many there are, this one too,
+   * Registers before any lease or memory wait. Off CI, a budget with CPU counts admits the oldest runs first.
+   * The scope owns the registration through waiting and running. Returns the live count, including this run,
    * and the run file that counts it. When `BEEP_HOST_RUN` names, by an absolute path, a run still going (a push), this
    * run is counted as that one and writes no file of its own; otherwise it writes `<pid>-<random>` beside that file,
    * or in the runs folder under the home when the variable is not set or names no run file in a folder named
@@ -230,27 +232,41 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       const alive = (pid: number) =>
         Effect.try({ try: () => Process.kill(pid, 0), catch: () => "not reached" as const }).pipe(Effect.isSuccess)
 
-      /** Whether the run file `name` in `folder` is a run still going; one that is not is removed. */
+      /** The queue key of a live run. Refreshing mtime must leave its birth order intact. */
       const going = Effect.fnUntraced(function* (input: {
         readonly folder: string
         readonly name: string
-        readonly now: DateTime.Utc
-      }): Effect.fn.Return<boolean> {
+        readonly now: number
+      }): Effect.fn.Return<O.Option<HostRun.Registration>> {
         const file = path.join(input.folder, input.name)
         const pid = O.flatMap(A.head(Str.split("-")(input.name)), S.decodeOption(S.NumberFromString.check(S.isInt())))
-        const modified = yield* fs.stat(file).pipe(
-          Effect.map((info) => O.flatMap(info.mtime, S.decodeOption(S.DateTimeUtcFromDate))),
-          Effect.orElseSucceed(() => O.none<DateTime.Utc>())
-        )
-        const young = O.exists(modified, (modifiedAt) =>
-          modifiedAt.pipe(DateTime.distance(input.now), Duration.isLessThan(runLifetime))
-        )
-        const counted = young && O.isSome(pid) && (yield* alive(pid.value))
-        if (!counted)
-          yield* fs
-            .remove(file)
-            .pipe(Effect.ignore({ log: "Debug", message: "A run file that no longer counts could not be removed" }))
-        return counted
+        const info = yield* Effect.option(fs.stat(file))
+        if (O.isNone(info) || O.isNone(info.value.mtime)) return O.none()
+        const modified = info.value.mtime.value.getTime()
+        if (
+          RunFileName.is(input.name) &&
+          input.now - modified < Duration.toMillis(runLifetime) &&
+          O.isSome(pid) &&
+          pid.value > 0 &&
+          (yield* alive(pid.value))
+        ) {
+          const born = O.match(info.value.birthtime, {
+            onNone: () => modified,
+            onSome: (date) => date.getTime() || modified
+          })
+          return O.some({ name: input.name, born })
+        }
+        yield* fs.remove(file).pipe(Effect.ignore({ log: "Debug", message: "A stale run file could not be removed" }))
+        return O.none()
+      })
+
+      const liveRuns = Effect.fnUntraced(function* (
+        folder: string
+      ): Effect.fn.Return<ReadonlyArray<HostRun.Registration>> {
+        const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
+        const now = yield* Clock.currentTimeMillis
+        const entries = yield* Effect.forEach(names, (name) => going({ folder, name, now }), { concurrency: 1 })
+        return A.getSomes(entries)
       })
 
       /** The folder of the host's run files, under `$HOME`; none without a home. */
@@ -294,7 +310,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         const file = path.join(folder, `${Process.pid}-${random.toString(36)}`)
         return yield* Effect.acquireRelease(
           fs.makeDirectory(folder, { recursive: true }).pipe(
-            Effect.andThen(fs.writeFileString(file, "")),
+            Effect.andThen(fs.writeFileString(file, "", { flag: "wx" })),
             Effect.as(O.some(file)),
             Effect.orElseSucceed(() => O.none<string>()),
             Effect.tap((written) =>
@@ -315,37 +331,79 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         )
       })
 
+      // Only the owner refreshes the registration. Its scope stops this fiber before removing the file.
+      const refresh = Effect.fnUntraced(function* (file: string): Effect.fn.Return<void> {
+        const now = yield* DateTime.nowAsDate
+        yield* fs
+          .utimes(file, now, now)
+          .pipe(Effect.ignore({ log: "Debug", message: "Could not refresh the host run" }))
+      })
+
       const joined: HostBudgetShape["joined"] = Effect.gen(function* () {
         const parent = yield* parentRun
         const where = yield* countedIn(parent)
         if (O.isNone(where)) return uncountedRun
         const folder = where.value
-        const now = yield* DateTime.now
-        // A run the push still counts: this one is counted as it, and writes nothing of its own.
-        const asParent =
-          O.isSome(parent) && (yield* going({ folder, name: parent.value.name, now }))
-            ? O.some(path.join(folder, parent.value.name))
-            : O.none<string>()
-        const file = O.isSome(asParent) ? asParent : yield* ownRun(folder)
-        const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
-        const runs = yield* Effect.filter(names, (name) => going({ folder, name, now }), { concurrency: 1 })
-        return HostRun.make({ runs: Math.max(1, runs.length), file })
+        const started = yield* Clock.currentTimeMillis
+        const inherited = O.isSome(parent) ? yield* going({ ...parent.value, now: started }) : O.none()
+        if (O.isSome(inherited)) {
+          const file = path.join(folder, inherited.value.name)
+          const slot = yield* setVariable(hostVariables.slot)
+          return HostRun.make({
+            runs: Math.max(1, (yield* liveRuns(folder)).length),
+            file: O.some(file),
+            admitted: O.contains(slot, file)
+          })
+        }
+        const file = yield* ownRun(folder)
+        if (O.isNone(file)) return uncountedRun
+        yield* refresh(file.value).pipe(Effect.delay(Duration.minutes(5)), Effect.forever, Effect.forkScoped)
+        const name = path.basename(file.value)
+        const ci = yield* setVariable("CI")
+        const budget = onCi(ci) ? O.none() : yield* budgetPath().pipe(Effect.flatMap(budgetFile))
+        const slots = O.flatMap(budget, HostBudgetFile.slots)
+        const limit = Duration.toMillis(Duration.hours(1))
+        let nextNotice = 0
+        while (true) {
+          const live = yield* liveRuns(folder)
+          const runs = Math.max(1, live.length)
+          const own = A.findFirst(live, (entry) => entry.name === name)
+          const elapsed = (yield* Clock.currentTimeMillis) - started
+          const waited = Duration.format(Duration.millis(elapsed))
+          if (O.isNone(slots) || O.isNone(own)) {
+            if (nextNotice > 0)
+              yield* Console.log(`Host registry unavailable. Starting after ${waited} with shared widths.`)
+            return HostRun.make({ runs, file })
+          }
+          const ahead = HostRun.ahead({ live, own: own.value })
+          if (ahead < slots.value) {
+            if (nextNotice > 0) yield* Console.log(`Host slot available. Starting after ${waited}.`)
+            return HostRun.make({ runs, file, admitted: true })
+          }
+          if (elapsed >= limit) {
+            yield* Console.log(`Host slot wait timed out after ${waited}. Starting anyway with shared widths.`)
+            return HostRun.make({ runs, file })
+          }
+          if (elapsed >= nextNotice) {
+            yield* Console.log(
+              `Waiting for a host slot. ${ahead} ahead, limit ${slots.value}. ${nextNotice === 0 ? "Will wait up to 60 minutes." : `Waited ${waited}.`}`
+            )
+            nextNotice += Duration.toMillis(Duration.minutes(5))
+          }
+          yield* Effect.sleep(Duration.millis(Math.min(5000, limit - elapsed)))
+        }
       }).pipe(Effect.withSpan("HostBudget.joined"))
 
       const others: HostBudgetShape["others"] = Effect.gen(function* () {
         const parent = yield* parentRun
         const where = yield* countedIn(parent)
         if (O.isNone(where)) return 0
-        const folder = where.value
-        const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
         const own = `${Process.pid}-`
-        const counted = (name: string) =>
-          !Str.startsWith(own)(name) && !O.exists(parent, (named) => named.name === name)
-        const now = yield* DateTime.now
-        const runs = yield* Effect.filter(A.filter(names, counted), (name) => going({ folder, name, now }), {
-          concurrency: 1
-        })
-        return runs.length
+        const live = yield* liveRuns(where.value)
+        return A.filter(
+          live,
+          ({ name }) => !Str.startsWith(own)(name) && !O.exists(parent, (named) => named.name === name)
+        ).length
       }).pipe(Effect.withSpan("HostBudget.others"))
 
       const memory: HostBudgetShape["memory"] = memoryAt("/proc").pipe(

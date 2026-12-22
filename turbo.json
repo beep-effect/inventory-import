@@ -21,6 +21,7 @@
     // - `CI` and `GITHUB_ACTIONS`: Vitest refuses new snapshots under CI and enables its GitHub Actions reporter on
     //   GitHub's runner. The model's `verify` names `CI` in its own `env` because it affects the result.
     // - `VITEST_MAX_WORKERS`: how many workers a test run may start; CI gives one (docs/standards/engineering.md).
+    // - `BEEP_HOST_*`: nested checks reuse the outer run and its budget, including inside a push.
     // - `LEDGER_BASE`: the commit CI names for the laws with a ledger, which are never replayed.
     // - `JAVA_HOME` and `XDG_CACHE_HOME`: where the reasoner finds Java and keeps its jar; `reason` is never replayed.
     // - `MISE_*`: the version manager's own, so its shims find the Node `.tool-versions` pins.
@@ -29,6 +30,9 @@
       "CI",
       "GITHUB_ACTIONS",
       "VITEST_MAX_WORKERS",
+      "BEEP_HOST_RUN",
+      "BEEP_HOST_SLOT",
+      "BEEP_HOST_BUDGET",
       "LEDGER_BASE",
       "JAVA_HOME",
       "XDG_CACHE_HOME",
