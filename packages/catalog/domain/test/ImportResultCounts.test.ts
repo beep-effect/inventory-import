@@ -222,7 +222,11 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       const host = yield* hosted()
       const asAna = yield* host.clientAs(sessionAs(ana))
       yield* host.record(stagedEvent)
+      yield* host.drain
       const confirm = yield* host.record(confirmedEvent)
+      // Without the receipt, the member still sees the staged import while its confirmation waits.
+      const earlier = yield* asAna.ImportResultCounts({ importId })
+      expect(earlier.kind).toBe("NotConfirmed")
       const pending = yield* asAna.ImportResultCounts({ importId }, { atLeast: confirm }).pipe(Effect.forkScoped)
       yield* realPause(150)
       expect(pending.pollUnsafe()).toBeUndefined()
@@ -246,6 +250,9 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       yield* host.record(stagedEvent, confirmedEvent)
       yield* host.drain
       const written = yield* host.record(writtenEvent)
+      const earlier = yield* asAna.ImportResultCounts({ importId })
+      expect(earlier.kind).toBe("Writing")
+      expect(earlier).not.toHaveProperty("created")
       const pending = yield* asAna.ImportResultCounts({ importId }, { atLeast: written }).pipe(Effect.forkScoped)
       const firstPage = yield* asAna.ImportOutcomes({ importId }, { atLeast: written }).pipe(Effect.forkScoped)
       yield* realPause(150)
