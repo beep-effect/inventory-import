@@ -9,6 +9,28 @@ description: Owner assignments, estimated first readings and CLI checkpoints aft
 These estimates use the inventory at `e2a0188f7c`. The [grouping decision](../../../explorations/jsdoc-interconnections/decisions/2026-12-22-group-the-remaining-link-repairs.md) sets the publication order.
 Recompute counts on the merged pilot and record any changes before assigning work.
 
+## Before either reader starts
+
+The [pilot](2026-12-22-table-schema-pilot.md#what-hosted-ci-caught) checked destinations and
+collected verdicts before hosted CI evaluated the prose. A valid destination can still appear in
+a second lead paragraph or displace the schema's own description.
+
+1. Finish the owner's prose and links. Copy the schema annotation's description exactly into
+   the single lead paragraph. Put navigation under **Details** and retain the required leading
+   `@see` link. Follow [DOC-2](../../../docs/standards/documentation.md#doc-2-a-block-is-a-lead-three-optional-sections-examples-then-tags)
+   and [DOC-11](../../../docs/standards/documentation.md#doc-11-a-schemas-or-a-blocks-lead-is-its-annotation).
+2. At the candidate commit, rebuild the documentation model and findings for every affected
+   owner on a worker. The workspace `doc-ledgers:check` task includes those dependencies.
+   Running `bun run beep laws doc-ledgers` alone reads cached findings. Require fresh results
+   covering the edited files and zero findings for both `doc-layout` and `doc-annotation-leads`.
+   If the workspace build exceeds capacity, verify both findings files for each affected owner
+   separately. A missing result never counts as zero. Record the revision and results before
+   spending reader calls. Hosted CI still has to pass the full workspace check.
+3. Give both readers that same source. If a correction changes the text, repeat the law check
+   and obtain two fresh verdicts for every revised block. Keep earlier ballots for the audit.
+
+## Publication order
+
 Inventory SHA-256 `6ee9bc162d575442019936c1b9d2462143a438f501b09e1ceb8437ae4c446260`. 67 owners, 8,580 directions, approximately 8,722 edited blocks in 1,352 files and 2,846 first-pass calls. Each file costs two calls per batch of up to 24 changed blocks. Shared blocks count once. An uncovered export counts as one possible new block. Recompute from the real diff before reading.
 
 Use 11 PRs across four lanes. Each nonempty cell is one PR. The number is the first-pass reader call estimate. Wait for the preceding wave to merge before starting the next. Within the same PR, commit shared definitions before their consumers, in phase order. Freeze each PR before publication and push once, then fix any CI findings. Keep every owner's evidence separate. The phase order comes from workspace dependencies, including dev and peer dependencies.

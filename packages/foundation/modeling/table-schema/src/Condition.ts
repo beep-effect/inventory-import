@@ -29,8 +29,9 @@ export const isBlankText = S.is(
  *
  * **Details**
  *
- * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is between, has any of, has none of, is empty, is not empty), then the additions (starts with, ends with, and a list's has any, all or none of). Each writes one shape of the port's tree. The words differ by the kind of value (`QueryWords.data.ts`): `Lt` on a day reads "Is before".
+ * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is between, has any of, has none of, is empty, is not empty), then the additions (starts with, ends with, and a list's has any, all or none of). Each writes one shape of the port's tree. The words depend on the {@link ConditionKind} (`QueryWords.data.ts`): `Lt` on a day reads "Is before".
  *
+ * @see {@link ConditionOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
  */
 export const ConditionOperator = LiteralKit([
@@ -64,6 +65,7 @@ export declare namespace ConditionOperator {
   /**
    * `ConditionOperator` on the wire.
    *
+   * @see {@link ConditionOperator} for the schema that distinguishes the cases including `"Lt"` and `"Gt"`
    * @category models
    */
   export type Encoded =
@@ -92,8 +94,9 @@ export declare namespace ConditionOperator {
  *
  * **Details**
  *
- * The kind of column a condition is on, as today's filter variants name them (text, number, date, select, boolean) and the two kinds today's table does not filter (a list, a group of fields). It picks a column's comparisons and their words: `Lt` reads "Is less than" on a number and "Is before" on a day.
+ * The kind of column a condition is on, as today's filter variants name them (text, number, date, select, boolean) and the two kinds today's table does not filter (a list, a group of fields). It determines which {@link ConditionOperator} values a column accepts and how they read: `Lt` reads "Is less than" on a number and "Is before" on a day.
  *
+ * @see {@link ConditionKind.Encoded} for the input alternatives including `"Number"` and `"Boolean"`
  * @category models
  */
 export const ConditionKind = LiteralKit(["Text", "Number", "Date", "Select", "Boolean", "List", "Fields"]).pipe(
@@ -106,6 +109,7 @@ export declare namespace ConditionKind {
   /**
    * `ConditionKind` on the wire.
    *
+   * @see {@link ConditionKind} for the schema that distinguishes the cases including `"Number"` and `"Boolean"`
    * @category models
    */
   export type Encoded = "Number" | "Boolean" | "Text" | "Date" | "Select" | "List" | "Fields"
@@ -114,6 +118,7 @@ export declare namespace ConditionKind {
 /**
  * How the conditions of a query join: every one must match, or any one.
  *
+ * @see {@link Join.Encoded} for the input alternatives `"And"` and `"Or"`
  * @category models
  */
 export const Join = LiteralKit(["And", "Or"]).pipe(
@@ -126,6 +131,7 @@ export declare namespace Join {
   /**
    * `Join` on the wire.
    *
+   * @see {@link Join} for the schema that distinguishes the cases `"And"` and `"Or"`
    * @category models
    */
   export type Encoded = "And" | "Or"
@@ -136,8 +142,9 @@ export declare namespace Join {
  *
  * **Details**
  *
- * The operators that take no value: "is not set", "is set".
+ * The {@link ConditionOperator} cases that take no value: "is not set", "is set".
  *
+ * @see {@link NoValueOperator.Encoded} for the input alternatives `"IsNotSet"` and `"IsSet"`
  * @category models
  */
 export const NoValueOperator = ConditionOperator.pick(["IsNotSet", "IsSet"]).pipe(
@@ -150,6 +157,7 @@ export declare namespace NoValueOperator {
   /**
    * `NoValueOperator` on the wire.
    *
+   * @see {@link NoValueOperator} for the schema that distinguishes the cases `"IsNotSet"` and `"IsSet"`
    * @category models
    */
   export type Encoded = "IsNotSet" | "IsSet"
@@ -160,8 +168,9 @@ export declare namespace NoValueOperator {
  *
  * **Details**
  *
- * The operators that take one value.
+ * The {@link ConditionOperator} cases that take one value.
  *
+ * @see {@link OneValueOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
  */
 export const OneValueOperator = ConditionOperator.pick([
@@ -183,6 +192,7 @@ export declare namespace OneValueOperator {
   /**
    * `OneValueOperator` on the wire.
    *
+   * @see {@link OneValueOperator} for the schema that distinguishes the cases including `"Lt"` and `"Gt"`
    * @category models
    */
   export type Encoded =
@@ -203,8 +213,9 @@ export declare namespace OneValueOperator {
  *
  * **Details**
  *
- * The operators that take both ends of a range.
+ * The {@link ConditionOperator} cases that take both ends of a range.
  *
+ * @see {@link TwoValueOperator.Encoded} for the `"Between"` input for TwoValueOperator
  * @category models
  */
 export const TwoValueOperator = ConditionOperator.pick(["Between"]).pipe(
@@ -217,6 +228,7 @@ export declare namespace TwoValueOperator {
   /**
    * `TwoValueOperator` on the wire.
    *
+   * @see {@link TwoValueOperator} for the schema that checks the `"Between"` input for TwoValueOperator
    * @category models
    */
   export type Encoded = "Between"
@@ -227,8 +239,9 @@ export declare namespace TwoValueOperator {
  *
  * **Details**
  *
- * The operators that take one or more values chosen from a list.
+ * The {@link ConditionOperator} cases that take one or more values chosen from a list.
  *
+ * @see {@link SeveralValueOperator.Encoded} for the input alternatives including `"IsAnyOf"` and `"IsNoneOf"`
  * @category models
  */
 export const SeveralValueOperator = ConditionOperator.pick([
@@ -249,6 +262,7 @@ export declare namespace SeveralValueOperator {
   /**
    * `SeveralValueOperator` on the wire.
    *
+   * @see {@link SeveralValueOperator} for the schema that distinguishes the cases including `"IsAnyOf"` and `"IsNoneOf"`
    * @category models
    */
   export type Encoded = "IsAnyOf" | "IsNoneOf" | "HasAnyOf" | "HasAllOf" | "HasNoneOf"
@@ -261,8 +275,9 @@ const property = PropertyApiName.annotateKey({ description: "The property the co
  *
  * **Details**
  *
- * One condition of a query: a property, an operator and exactly the values that operator takes, its case named by how many it takes (none, one, the two ends of a range, or one or more chosen). "is between" with one end, or "is set" with a value, cannot be made.
+ * One condition of a query: a property, an operator and exactly the values that operator takes, its case named by how many it takes (none for {@link NoValueOperator}, one for {@link OneValueOperator}, both ends of a range for {@link TwoValueOperator}, or a selection for {@link SeveralValueOperator}). "is between" with one end, or "is set" with a value, cannot be made.
  *
+ * @see {@link Condition.Encoded} for the input alternatives including `None.Encoded` and `One.Encoded`
  * @category models
  */
 export const Condition = S.TaggedUnion({
@@ -412,6 +427,7 @@ export declare namespace Condition {
   /**
    * `Condition` on the wire.
    *
+   * @see {@link Condition} for the schema that distinguishes the cases including `None.Encoded` and `One.Encoded`
    * @category models
    */
   export type Encoded = None.Encoded | One.Encoded | Two.Encoded | Several.Encoded

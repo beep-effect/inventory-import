@@ -60,6 +60,7 @@ const suspendedPropertyType = S.suspend(
  *
  * Whether a row always has a value: `Required` always does, `Optional` may lack the key, `Nullable` may hold none (a null or an `Option`).
  *
+ * @see {@link Presence.Encoded} for the input alternatives including `"Nullable"` and `"Required"`
  * @category models
  */
 export const Presence = LiteralKit(["Required", "Optional", "Nullable"]).pipe(
@@ -74,6 +75,7 @@ export declare namespace Presence {
   /**
    * `Presence` on the wire.
    *
+   * @see {@link Presence} for the schema that distinguishes the cases including `"Nullable"` and `"Required"`
    * @category models
    */
   export type Encoded = "Nullable" | "Required" | "Optional"
@@ -88,6 +90,11 @@ const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(
 /**
  * Property type of a homogeneous list.
  *
+ * **Details**
+ *
+ * Every element shares one {@link PropertyType}.
+ *
+ * @see {@link ArrayType.Encoded} for the `Array` record with `elementType` and `elementValueTypeApiName`
  * @category models
  */
 export class ArrayType extends S.Opaque<ArrayType, { readonly brand: unique symbol }>()(
@@ -105,6 +112,7 @@ export declare namespace ArrayType {
   /**
    * `ArrayType` on the wire.
    *
+   * @see {@link ArrayType} for the schema that checks the `Array` record with `elementType` and `elementValueTypeApiName`
    * @category models
    */
   export interface Encoded {
@@ -117,6 +125,11 @@ export declare namespace ArrayType {
 /**
  * One named field of a struct property.
  *
+ * **Details**
+ *
+ * Its {@link PropertyType} describes the value and {@link Presence} says when it can be absent.
+ *
+ * @see {@link StructFieldType.Encoded} for fields such as `apiName` and `dataType`
  * @category models
  */
 export class StructFieldType extends S.Opaque<StructFieldType, { readonly brand: unique symbol }>()(
@@ -137,6 +150,7 @@ export declare namespace StructFieldType {
   /**
    * `StructFieldType` on the wire.
    *
+   * @see {@link StructFieldType} for the schema that checks fields such as `apiName` and `dataType`
    * @category models
    */
   export interface Encoded {
@@ -150,6 +164,11 @@ export declare namespace StructFieldType {
 /**
  * Property type of a record with named, individually typed fields.
  *
+ * **Details**
+ *
+ * Each {@link StructFieldType} has a distinct API name.
+ *
+ * @see {@link StructType.Encoded} for the `Struct` record with `fields`
  * @category models
  */
 export class StructType extends S.Opaque<StructType, { readonly brand: unique symbol }>()(
@@ -178,6 +197,7 @@ export declare namespace StructType {
   /**
    * `StructType` on the wire.
    *
+   * @see {@link StructType} for the schema that checks the `Struct` record with `fields`
    * @category models
    */
   export interface Encoded {
@@ -195,7 +215,7 @@ export declare namespace StructType {
  *
  * **Details**
  *
- * Everything a property of an object type can hold: scalar types, arrays and structs.
+ * A property holds a scalar or a composite value. {@link ArrayType} and {@link StructType} describe the nested types.
  *
  * **Example** (Describe a property type with one exhaustive match)
  *
@@ -209,6 +229,7 @@ export declare namespace StructType {
  * verdicts // => [true, false, true]
  * ```
  *
+ * @see {@link PropertyType.Encoded} for the input alternatives including `BooleanType.Encoded` and `ByteType.Encoded`
  * @category models
  */
 export const PropertyType = PropertyTypeKind.mapMembers(() =>
@@ -240,6 +261,7 @@ export declare namespace PropertyType {
   /**
    * `PropertyType` on the wire.
    *
+   * @see {@link PropertyType} for the schema that distinguishes the cases including `BooleanType.Encoded` and `ByteType.Encoded`
    * @category models
    */
   export type Encoded =
@@ -283,6 +305,7 @@ export declare namespace PropertyType {
  * facts // => [true, true]
  * ```
  *
+ * @see {@link PropertyLabel.Encoded} for the title or property name stored with a label
  * @category models
  */
 export const PropertyLabel = S.TaggedUnion({
@@ -300,6 +323,7 @@ export declare namespace PropertyLabel {
   /**
    * `PropertyLabel` on the wire.
    *
+   * @see {@link PropertyLabel} for the schema that distinguishes a field title from a fallback property name
    * @category models
    */
   export type Encoded =
@@ -313,7 +337,7 @@ export declare namespace PropertyLabel {
  * **Details**
  *
  * The property's own API name is the key under which the object type stores
- * this record, so it is not repeated here.
+ * this record, so it is not repeated here. {@link PropertyType} describes the value, {@link Presence} says when it can be absent, and {@link ValueFormat} controls its display.
  *
  * **Example** (Declare a property with only what matters)
  *
@@ -329,6 +353,7 @@ export declare namespace PropertyLabel {
  * summary // => ["String", true, "Required"]
  * ```
  *
+ * @see {@link PropertyDefinition.Encoded} for fields such as `dataType` and `displayName`
  * @category models
  */
 export class PropertyDefinition extends S.Opaque<PropertyDefinition, { readonly brand: unique symbol }>()(
@@ -370,6 +395,7 @@ export declare namespace PropertyDefinition {
   /**
    * `PropertyDefinition` on the wire.
    *
+   * @see {@link PropertyDefinition} for the schema that checks fields such as `dataType` and `displayName`
    * @category models
    */
   export interface Encoded {
@@ -388,6 +414,7 @@ const PropertySelectorKind = LiteralKit(["Property", "StructField", "TitleProper
 /**
  * Selects a property by its API name.
  *
+ * @see {@link PropertyByName.Encoded} for the `Property` record with `apiName`
  * @category models
  */
 export class PropertyByName extends S.Opaque<PropertyByName, { readonly brand: unique symbol }>()(
@@ -401,6 +428,7 @@ export declare namespace PropertyByName {
   /**
    * `PropertyByName` on the wire.
    *
+   * @see {@link PropertyByName} for the schema that checks the `Property` record with `apiName`
    * @category models
    */
   export interface Encoded {
@@ -412,6 +440,7 @@ export declare namespace PropertyByName {
 /**
  * Selects one field of a struct property.
  *
+ * @see {@link StructFieldOfProperty.Encoded} for the `StructField` record with `propertyApiName` and `structFieldApiName`
  * @category models
  */
 export class StructFieldOfProperty extends S.Opaque<StructFieldOfProperty, { readonly brand: unique symbol }>()(
@@ -426,6 +455,7 @@ export declare namespace StructFieldOfProperty {
   /**
    * `StructFieldOfProperty` on the wire.
    *
+   * @see {@link StructFieldOfProperty} for the schema that checks the `StructField` record with `propertyApiName` and `structFieldApiName`
    * @category models
    */
   export interface Encoded {
@@ -438,6 +468,7 @@ export declare namespace StructFieldOfProperty {
 /**
  * Selects whichever property is the object type's title.
  *
+ * @see {@link TitleProperty.Encoded} for the `TitleProperty` type tag
  * @category models
  */
 export class TitleProperty extends S.Opaque<TitleProperty, { readonly brand: unique symbol }>()(
@@ -450,6 +481,7 @@ export declare namespace TitleProperty {
   /**
    * `TitleProperty` on the wire.
    *
+   * @see {@link TitleProperty} for the schema that checks the `TitleProperty` type tag
    * @category models
    */
   export interface Encoded {
@@ -460,6 +492,7 @@ export declare namespace TitleProperty {
 /**
  * Selects whichever property is the object type's primary key.
  *
+ * @see {@link PrimaryKeyProperty.Encoded} for the `PrimaryKeyProperty` type tag
  * @category models
  */
 export class PrimaryKeyProperty extends S.Opaque<PrimaryKeyProperty, { readonly brand: unique symbol }>()(
@@ -474,6 +507,7 @@ export declare namespace PrimaryKeyProperty {
   /**
    * `PrimaryKeyProperty` on the wire.
    *
+   * @see {@link PrimaryKeyProperty} for the schema that checks the `PrimaryKeyProperty` type tag
    * @category models
    */
   export interface Encoded {
@@ -486,7 +520,7 @@ export declare namespace PrimaryKeyProperty {
  *
  * **Details**
  *
- * Addresses a property, a struct field, or a role (title, primary key) in filters, ordering, selection and aggregation.
+ * Filters, ordering, selection and aggregation address a property by name ({@link PropertyByName}), by field ({@link StructFieldOfProperty}) or by role ({@link TitleProperty} or {@link PrimaryKeyProperty}).
  *
  * **Example** (Address a struct field and the title)
  *
@@ -508,6 +542,7 @@ export declare namespace PrimaryKeyProperty {
  * paths // => ["address.city", "<title>"]
  * ```
  *
+ * @see {@link PropertySelector.Encoded} for the input alternatives including `PropertyByName.Encoded` and `StructFieldOfProperty.Encoded`
  * @category models
  */
 export const PropertySelector = PropertySelectorKind.mapMembers(() =>
@@ -525,6 +560,7 @@ export declare namespace PropertySelector {
   /**
    * `PropertySelector` on the wire.
    *
+   * @see {@link PropertySelector} for the schema that distinguishes the cases including `PropertyByName.Encoded` and `StructFieldOfProperty.Encoded`
    * @category models
    */
   export type Encoded =

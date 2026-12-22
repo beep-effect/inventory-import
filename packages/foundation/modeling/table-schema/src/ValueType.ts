@@ -79,6 +79,7 @@ const suspendedConstraint = S.suspend(
  * verdicts // => [true, false]
  * ```
  *
+ * @see {@link StructFieldName.Encoded} for the struct field name supplied as a string
  * @category models
  */
 export const StructFieldName = S.NonEmptyString.pipe(
@@ -94,6 +95,7 @@ export declare namespace StructFieldName {
   /**
    * `StructFieldName` on the wire.
    *
+   * @see {@link StructFieldName} for the schema that checks the struct field name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -120,6 +122,7 @@ export declare namespace StructFieldName {
  * verdicts // => [true, true, false]
  * ```
  *
+ * @see {@link ValueTypeVersion.Encoded} for the value type version supplied as a string
  * @category models
  */
 export const ValueTypeVersion = S.NonEmptyString.pipe(
@@ -135,6 +138,7 @@ export declare namespace ValueTypeVersion {
   /**
    * `ValueTypeVersion` on the wire.
    *
+   * @see {@link ValueTypeVersion} for the schema that checks the value type version supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -151,6 +155,7 @@ export declare namespace ValueTypeVersion {
  * This one declares neither, so it is its own record instead of a reuse of the
  * shared tag: a value built here can never encode keys the wire does not have.
  *
+ * @see {@link ValueTypeDecimal.Encoded} for the `Decimal` type tag
  * @category models
  */
 export class ValueTypeDecimal extends S.Opaque<ValueTypeDecimal, { readonly brand: unique symbol }>()(
@@ -165,6 +170,7 @@ export declare namespace ValueTypeDecimal {
   /**
    * `ValueTypeDecimal` on the wire.
    *
+   * @see {@link ValueTypeDecimal} for the schema that checks the `Decimal` type tag
    * @category models
    */
   export interface Encoded {
@@ -175,6 +181,11 @@ export declare namespace ValueTypeDecimal {
 /**
  * Base type of a homogeneous list.
  *
+ * **Details**
+ *
+ * Every element has the same {@link ValueTypeFieldType}.
+ *
+ * @see {@link ValueTypeArray.Encoded} for the `Array` record with `elementType`
  * @category models
  */
 export class ValueTypeArray extends S.Opaque<ValueTypeArray, { readonly brand: unique symbol }>()(
@@ -191,6 +202,7 @@ export declare namespace ValueTypeArray {
   /**
    * `ValueTypeArray` on the wire.
    *
+   * @see {@link ValueTypeArray} for the schema that checks the `Array` record with `elementType`
    * @category models
    */
   export interface Encoded {
@@ -202,6 +214,11 @@ export declare namespace ValueTypeArray {
 /**
  * One field of a struct base type: a name and the base type of its value.
  *
+ * **Details**
+ *
+ * Both the {@link StructFieldName} and the {@link ValueTypeFieldType} can be omitted.
+ *
+ * @see {@link ValueTypeStructField.Encoded} for the `name` and `fieldType` fields
  * @category models
  */
 export class ValueTypeStructField extends S.Opaque<ValueTypeStructField, { readonly brand: unique symbol }>()(
@@ -225,6 +242,7 @@ export declare namespace ValueTypeStructField {
   /**
    * `ValueTypeStructField` on the wire.
    *
+   * @see {@link ValueTypeStructField} for the schema that checks the `name` and `fieldType` fields
    * @category models
    */
   export interface Encoded {
@@ -236,6 +254,11 @@ export declare namespace ValueTypeStructField {
 /**
  * Base type of a record with named, individually typed fields.
  *
+ * **Details**
+ *
+ * The `fields` array preserves the declaration order of the {@link ValueTypeStructField} entries.
+ *
+ * @see {@link ValueTypeStruct.Encoded} for the `Struct` record with `fields`
  * @category models
  */
 export class ValueTypeStruct extends S.Opaque<ValueTypeStruct, { readonly brand: unique symbol }>()(
@@ -255,6 +278,7 @@ export declare namespace ValueTypeStruct {
   /**
    * `ValueTypeStruct` on the wire.
    *
+   * @see {@link ValueTypeStruct} for the schema that checks the `Struct` record with `fields`
    * @category models
    */
   export interface Encoded {
@@ -264,16 +288,14 @@ export declare namespace ValueTypeStruct {
 }
 
 /**
- * The base type a value type constrains: scalars, composites that nest freely and a reference.
+ * The scalar, array or struct that a value type constrains.
  *
  * **Details**
  *
- * The base type a value type constrains: 12 scalars, 5 composites that nest freely and a reference.
- *
- * Eleven scalar tags are the kernel's shared records. The decimal, the five
- * composites and the reference are declared here because their payloads
- * belong to this universe alone. Every child type is optional on the wire, so
- * every child is an `Option` here.
+ * {@link ValueTypeKind} lists the thirteen `type` tags. Ten scalar cases use the kernel's shared records.
+ * {@link ValueTypeDecimal} supplies the eleventh scalar. The two composite cases can nest recursively.
+ * A {@link ValueTypeArray} may omit its element type, and each {@link ValueTypeStructField} of a {@link ValueTypeStruct}
+ * may omit its field type. Both optional types decode to `Option` values.
  *
  * **Example** (Tell composite base types from scalar ones)
  *
@@ -288,6 +310,7 @@ export declare namespace ValueTypeStruct {
  * verdicts // => [true, false, true]
  * ```
  *
+ * @see {@link ValueTypeFieldType.Encoded} for the input alternatives including `BooleanType.Encoded` and `ByteType.Encoded`
  * @category models
  */
 export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
@@ -309,7 +332,7 @@ export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
 ).pipe(
   S.toTaggedUnion("type"),
   $I.annotate("ValueTypeFieldType", {
-    description: "The base type a value type constrains: scalars, composites that nest freely and a reference."
+    description: "The scalar, array or struct that a value type constrains."
   })
 )
 
@@ -319,6 +342,7 @@ export declare namespace ValueTypeFieldType {
   /**
    * `ValueTypeFieldType` on the wire.
    *
+   * @see {@link ValueTypeFieldType} for the schema that distinguishes the cases including `BooleanType.Encoded` and `ByteType.Encoded`
    * @category models
    */
   export type Encoded =
@@ -344,6 +368,10 @@ export declare namespace ValueTypeFieldType {
 /**
  * The kinds of rule a value type can place on its base type.
  *
+ * **Details**
+ *
+ * Each kind tags one member of {@link ValueTypeConstraint}.
+ *
  * **Example** (List the constraint kinds in wire order)
  *
  * ```ts
@@ -353,6 +381,7 @@ export declare namespace ValueTypeFieldType {
  * kinds // => ["Struct", "Regex", "Array", "Length", "Range", "Enum"]
  * ```
  *
+ * @see {@link ValueTypeConstraintKind.Encoded} for the input alternatives including `"Enum"` and `"Array"`
  * @category models
  */
 export const ValueTypeConstraintKind = LiteralKit(["Struct", "Regex", "Array", "Length", "Range", "Enum"]).pipe(
@@ -367,6 +396,7 @@ export declare namespace ValueTypeConstraintKind {
   /**
    * `ValueTypeConstraintKind` on the wire.
    *
+   * @see {@link ValueTypeConstraintKind} for the schema that distinguishes the cases including `"Enum"` and `"Array"`
    * @category models
    */
   export type Encoded = "Enum" | "Array" | "Struct" | "Range" | "Regex" | "Length"
@@ -377,9 +407,10 @@ export declare namespace ValueTypeConstraintKind {
  *
  * **Details**
  *
- * The wire brands the keys as property API names even though they name the
- * fields of the struct being constrained; the brand is kept as the wire has it.
+ * The wire uses {@link PropertyApiName} for each field of the constrained struct
+ * and {@link ValueTypeApiName} for the value type that field must satisfy.
  *
+ * @see {@link StructConstraint.Encoded} for the `Struct` record with `properties`
  * @category models
  */
 export class StructConstraint extends S.Opaque<StructConstraint, { readonly brand: unique symbol }>()(
@@ -399,6 +430,7 @@ export declare namespace StructConstraint {
   /**
    * `StructConstraint` on the wire.
    *
+   * @see {@link StructConstraint} for the schema that checks the `Struct` record with `properties`
    * @category models
    */
   export interface Encoded {
@@ -410,6 +442,7 @@ export declare namespace StructConstraint {
 /**
  * Requires text to match a regular expression, wholly or in part.
  *
+ * @see {@link RegexConstraint.Encoded} for the `Regex` record with `pattern` and `partialMatch`
  * @category models
  */
 export class RegexConstraint extends S.Opaque<RegexConstraint, { readonly brand: unique symbol }>()(
@@ -430,6 +463,7 @@ export declare namespace RegexConstraint {
   /**
    * `RegexConstraint` on the wire.
    *
+   * @see {@link RegexConstraint} for the schema that checks the `Regex` record with `pattern` and `partialMatch`
    * @category models
    */
   export interface Encoded {
@@ -444,8 +478,9 @@ export declare namespace RegexConstraint {
  *
  * **Details**
  *
- * Bounds how many elements a list holds, whether they repeat, and what each element must satisfy.
+ * Bounds how many elements a list holds, whether they repeat, and which {@link ValueTypeConstraint} each element must satisfy.
  *
+ * @see {@link ArrayConstraint.Encoded} for the `Array` record with `minimumSize` and `maximumSize`
  * @category models
  */
 export class ArrayConstraint extends S.Opaque<ArrayConstraint, { readonly brand: unique symbol }>()(
@@ -478,6 +513,7 @@ export declare namespace ArrayConstraint {
   /**
    * `ArrayConstraint` on the wire.
    *
+   * @see {@link ArrayConstraint} for the schema that checks the `Array` record with `minimumSize` and `maximumSize`
    * @category models
    */
   export interface Encoded {
@@ -506,6 +542,7 @@ export declare namespace ArrayConstraint {
  * wire // => [{ type: "Length", minimumLength: 1 }, { type: "Length", minimumLength: 2, maximumLength: 2 }]
  * ```
  *
+ * @see {@link LengthConstraint.Encoded} for the `Length` record with `minimumLength` and `maximumLength`
  * @category models
  */
 export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly brand: unique symbol }>()(
@@ -578,6 +615,7 @@ export declare namespace LengthConstraint {
   /**
    * `LengthConstraint` on the wire.
    *
+   * @see {@link LengthConstraint} for the schema that checks the `Length` record with `minimumLength` and `maximumLength`
    * @category models
    */
   export interface Encoded {
@@ -593,7 +631,7 @@ export declare namespace LengthConstraint {
  * **Details**
  *
  * The wire types the bounds as `any`. They are scalars of the value type's
- * base type, held here as the wire scalar that carries them (text, number or
+ * base type, held here as the {@link ScalarValue} that carries them (text, number or
  * boolean): a bound on a 64-bit integer, a decimal, a date or an instant is the
  * text it travels as. The wire calls this record `RangesConstraint`, although
  * it holds one range.
@@ -616,6 +654,7 @@ export declare namespace LengthConstraint {
  * wire // => [{ type: "Range", minimumValue: 0 }, { type: "Range", minimumValue: "2020", maximumValue: "2029" }]
  * ```
  *
+ * @see {@link ValueRangeConstraint.Encoded} for the `Range` record with `minimumValue` and `maximumValue`
  * @category models
  */
 export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { readonly brand: unique symbol }>()(
@@ -681,6 +720,7 @@ export declare namespace ValueRangeConstraint {
   /**
    * `ValueRangeConstraint` on the wire.
    *
+   * @see {@link ValueRangeConstraint} for the schema that checks the `Range` record with `minimumValue` and `maximumValue`
    * @category models
    */
   export interface Encoded {
@@ -696,9 +736,10 @@ export declare namespace ValueRangeConstraint {
  * **Details**
  *
  * The wire allows a `null` entry, which means that having no value is itself
- * an allowed option. Here that entry is `None`, so the scalar options stay
+ * an allowed option. Here that entry is `None`, so the {@link ScalarValue} options stay
  * free of a null case.
  *
+ * @see {@link EnumConstraint.Encoded} for the `Enum` record with `options`
  * @category models
  */
 export class EnumConstraint extends S.Opaque<EnumConstraint, { readonly brand: unique symbol }>()(
@@ -716,6 +757,7 @@ export declare namespace EnumConstraint {
   /**
    * `EnumConstraint` on the wire.
    *
+   * @see {@link EnumConstraint} for the schema that checks the `Enum` record with `options`
    * @category models
    */
   export interface Encoded {
@@ -727,6 +769,11 @@ export declare namespace EnumConstraint {
 /**
  * A rule a value type places on values of its base type.
  *
+ * **Details**
+ *
+ * The {@link ValueTypeConstraintKind} selects a rule for fields ({@link StructConstraint}), patterns ({@link RegexConstraint}), lists ({@link ArrayConstraint}), lengths ({@link LengthConstraint}), bounds ({@link ValueRangeConstraint}) or choices ({@link EnumConstraint}).
+ *
+ * @see {@link ValueTypeConstraint.Encoded} for the input alternatives including `StructConstraint.Encoded` and `RegexConstraint.Encoded`
  * @category models
  */
 export const ValueTypeConstraint = ValueTypeConstraintKind.mapMembers(() =>
@@ -744,6 +791,7 @@ export declare namespace ValueTypeConstraint {
   /**
    * `ValueTypeConstraint` on the wire.
    *
+   * @see {@link ValueTypeConstraint} for the schema that distinguishes the cases including `StructConstraint.Encoded` and `RegexConstraint.Encoded`
    * @category models
    */
   export type Encoded =
@@ -764,7 +812,7 @@ export declare namespace ValueTypeConstraint {
  *
  * **Details**
  *
- * A value type as the ontology exposes it: a named, versioned base type together with its constraints.
+ * A value type as the ontology exposes it: a named, versioned {@link ValueTypeFieldType} with a {@link ValueTypeConstraint} for each rule.
  *
  * A property opts in by naming the value type (`valueTypeApiName`); the
  * ontology metadata then lists this record under the same API name. Every
@@ -788,6 +836,7 @@ export declare namespace ValueTypeConstraint {
  * summary // => ["String", 2]
  * ```
  *
+ * @see {@link OntologyValueType.Encoded} for fields such as `apiName` and `displayName`
  * @category models
  */
 export class OntologyValueType extends S.Opaque<OntologyValueType, { readonly brand: unique symbol }>()(
@@ -815,6 +864,7 @@ export declare namespace OntologyValueType {
   /**
    * `OntologyValueType` on the wire.
    *
+   * @see {@link OntologyValueType} for the schema that checks fields such as `apiName` and `displayName`
    * @category models
    */
   export interface Encoded {

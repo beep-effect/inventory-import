@@ -33,6 +33,7 @@ import { $I } from "./internal/identity.ts"
  * tag.type // => "Boolean"
  * ```
  *
+ * @see {@link BooleanType.Encoded} for the `Boolean` type tag
  * @category models
  */
 export class BooleanType extends S.Opaque<BooleanType, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace BooleanType {
   /**
    * `BooleanType` on the wire.
    *
+   * @see {@link BooleanType} for the schema that checks the `Boolean` type tag
    * @category models
    */
   export interface Encoded {
@@ -59,6 +61,7 @@ export declare namespace BooleanType {
  *
  * Tag of a signed 8-bit integer.
  *
+ * @see {@link ByteType.Encoded} for the `Byte` type tag
  * @category models
  */
 export class ByteType extends S.Opaque<ByteType, { readonly brand: unique symbol }>()(
@@ -71,6 +74,7 @@ export declare namespace ByteType {
   /**
    * `ByteType` on the wire.
    *
+   * @see {@link ByteType} for the schema that checks the `Byte` type tag
    * @category models
    */
   export interface Encoded {
@@ -85,6 +89,7 @@ export declare namespace ByteType {
  *
  * Tag of a signed 16-bit integer.
  *
+ * @see {@link ShortType.Encoded} for the `Short` type tag
  * @category models
  */
 export class ShortType extends S.Opaque<ShortType, { readonly brand: unique symbol }>()(
@@ -97,6 +102,7 @@ export declare namespace ShortType {
   /**
    * `ShortType` on the wire.
    *
+   * @see {@link ShortType} for the schema that checks the `Short` type tag
    * @category models
    */
   export interface Encoded {
@@ -111,6 +117,7 @@ export declare namespace ShortType {
  *
  * Tag of a signed 32-bit integer.
  *
+ * @see {@link IntegerType.Encoded} for the `Integer` type tag
  * @category models
  */
 export class IntegerType extends S.Opaque<IntegerType, { readonly brand: unique symbol }>()(
@@ -123,6 +130,7 @@ export declare namespace IntegerType {
   /**
    * `IntegerType` on the wire.
    *
+   * @see {@link IntegerType} for the schema that checks the `Integer` type tag
    * @category models
    */
   export interface Encoded {
@@ -137,6 +145,7 @@ export declare namespace IntegerType {
  *
  * Tag of a signed 64-bit integer, which travels as a string because JSON numbers cannot hold it.
  *
+ * @see {@link LongType.Encoded} for the `Long` type tag
  * @category models
  */
 export class LongType extends S.Opaque<LongType, { readonly brand: unique symbol }>()(
@@ -151,6 +160,7 @@ export declare namespace LongType {
   /**
    * `LongType` on the wire.
    *
+   * @see {@link LongType} for the schema that checks the `Long` type tag
    * @category models
    */
   export interface Encoded {
@@ -165,6 +175,7 @@ export declare namespace LongType {
  *
  * Tag of a 32-bit floating point number.
  *
+ * @see {@link FloatType.Encoded} for the `Float` type tag
  * @category models
  */
 export class FloatType extends S.Opaque<FloatType, { readonly brand: unique symbol }>()(
@@ -177,6 +188,7 @@ export declare namespace FloatType {
   /**
    * `FloatType` on the wire.
    *
+   * @see {@link FloatType} for the schema that checks the `Float` type tag
    * @category models
    */
   export interface Encoded {
@@ -191,6 +203,7 @@ export declare namespace FloatType {
  *
  * Tag of a 64-bit floating point number.
  *
+ * @see {@link DoubleType.Encoded} for the `Double` type tag
  * @category models
  */
 export class DoubleType extends S.Opaque<DoubleType, { readonly brand: unique symbol }>()(
@@ -203,6 +216,7 @@ export declare namespace DoubleType {
   /**
    * `DoubleType` on the wire.
    *
+   * @see {@link DoubleType} for the schema that checks the `Double` type tag
    * @category models
    */
   export interface Encoded {
@@ -219,6 +233,7 @@ export declare namespace DoubleType {
  *
  * When both are present, `scale` does not exceed `precision`.
  *
+ * @see {@link DecimalType.Encoded} for the `Decimal` record with `precision` and `scale`
  * @category models
  */
 export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique symbol }>()(
@@ -257,6 +272,7 @@ export declare namespace DecimalType {
   /**
    * `DecimalType` on the wire.
    *
+   * @see {@link DecimalType} for the schema that checks the `Decimal` record with `precision` and `scale`
    * @category models
    */
   export interface Encoded {
@@ -273,6 +289,7 @@ export declare namespace DecimalType {
  *
  * Tag of Unicode text.
  *
+ * @see {@link StringType.Encoded} for the `String` type tag
  * @category models
  */
 export class StringType extends S.Opaque<StringType, { readonly brand: unique symbol }>()(
@@ -283,6 +300,7 @@ export declare namespace StringType {
   /**
    * `StringType` on the wire.
    *
+   * @see {@link StringType} for the schema that checks the `String` type tag
    * @category models
    */
   export interface Encoded {
@@ -297,6 +315,7 @@ export declare namespace StringType {
  *
  * Tag of a calendar date with no time of day and no zone.
  *
+ * @see {@link DateType.Encoded} for the `Date` type tag
  * @category models
  */
 export class DateType extends S.Opaque<DateType, { readonly brand: unique symbol }>()(
@@ -309,6 +328,7 @@ export declare namespace DateType {
   /**
    * `DateType` on the wire.
    *
+   * @see {@link DateType} for the schema that checks the `Date` type tag
    * @category models
    */
   export interface Encoded {
@@ -323,6 +343,7 @@ export declare namespace DateType {
  *
  * Tag of an instant on the UTC timeline.
  *
+ * @see {@link TimestampType.Encoded} for the `Timestamp` type tag
  * @category models
  */
 export class TimestampType extends S.Opaque<TimestampType, { readonly brand: unique symbol }>()(
@@ -335,6 +356,7 @@ export declare namespace TimestampType {
   /**
    * `TimestampType` on the wire.
    *
+   * @see {@link TimestampType} for the schema that checks the `Timestamp` type tag
    * @category models
    */
   export interface Encoded {

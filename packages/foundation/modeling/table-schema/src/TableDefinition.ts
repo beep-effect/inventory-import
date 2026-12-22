@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  *
  * "Code", "CommaList". PascalCase, as a registry's member reads.
  *
+ * @see {@link CellName.Encoded} for the cell name supplied as a string
  * @category models
  */
 export const CellName = S.NonEmptyString.check(
@@ -58,6 +59,7 @@ export declare namespace CellName {
   /**
    * `CellName` on the wire.
    *
+   * @see {@link CellName} for the schema that checks the cell name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -70,6 +72,7 @@ export declare namespace CellName {
  *
  * "ItemIsActive". PascalCase, as a registry's member reads.
  *
+ * @see {@link DerivationName.Encoded} for the derivation name supplied as a string
  * @category models
  */
 export const DerivationName = S.NonEmptyString.check(
@@ -85,6 +88,7 @@ export declare namespace DerivationName {
   /**
    * `DerivationName` on the wire.
    *
+   * @see {@link DerivationName} for the schema that checks the derivation name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -99,8 +103,9 @@ export declare namespace DerivationName {
  *
  * **Details**
  *
- * By the kit's match for its type, by a registered cell, or by one format rule. Never two: a cell and a format together cannot be written, in the builder or in JSON.
+ * By the kit's match for its type, by a registered cell ({@link CellName}), or by one {@link ValueFormat} rule. Never two: a cell and a format together cannot be written, in the builder or in JSON.
  *
+ * @see {@link ColumnDrawing.Encoded} for the input alternatives including `ByType.Encoded` and `Cell.Encoded`
  * @category models
  */
 export const ColumnDrawing = S.TaggedUnion({
@@ -180,6 +185,7 @@ export declare namespace ColumnDrawing {
   /**
    * `ColumnDrawing` on the wire.
    *
+   * @see {@link ColumnDrawing} for the schema that distinguishes the cases including `ByType.Encoded` and `Cell.Encoded`
    * @category models
    */
   export type Encoded = ByType.Encoded | Cell.Encoded | Format.Encoded
@@ -194,8 +200,9 @@ export declare namespace ColumnDrawing {
  *
  * **Details**
  *
- * Filter inputs, metrics and groupings. Nothing is taken away when not said, so a column offers what its value type or data type offers; a removal can only narrow, never add.
+ * The column may exclude a {@link FilterInput}, a {@link PropertyMetricKind} or a {@link GroupByKind}. Nothing is taken away when not said, so a column offers what its value type or data type offers; a removal can only narrow, never add.
  *
+ * @see {@link OfferRemovals.Encoded} for fields such as `filters` and `metrics`
  * @category models
  */
 export class OfferRemovals extends S.Opaque<OfferRemovals, { readonly brand: unique symbol }>()(
@@ -222,6 +229,7 @@ export declare namespace OfferRemovals {
   /**
    * `OfferRemovals` on the wire.
    *
+   * @see {@link OfferRemovals} for the schema that checks fields such as `filters` and `metrics`
    * @category models
    */
   export interface Encoded {
@@ -236,8 +244,13 @@ export declare namespace OfferRemovals {
  *
  * **Details**
  *
- * `ColumnLayout`'s width, place in the steps-aside queue and pin (the same fields, so their checks and words have one home), whether its heading is a plain label (Format and Group by only, no sort and no Hide), the filter's kind where it is not the column's own, and whether its menus list its values with counts. Whether the heading's menu sits at the end is not said here: it follows the column's alignment.
+ * {@link ColumnLayout} supplies the width, position in the steps-aside queue and pin.
+ * A plain heading offers only Format and Group by. It omits sorting and Hide.
+ * The optional `filterKind` selects a {@link ConditionKind} when the filter differs from the column's own.
+ * The `listed` setting controls whether menus show values with counts. Column alignment determines
+ * whether the heading menu sits at the end.
  *
+ * @see {@link ColumnOpening.Encoded} for fields such as `width` and `stepsAside`
  * @category models
  */
 export class ColumnOpening extends S.Opaque<ColumnOpening, { readonly brand: unique symbol }>()(
@@ -265,6 +278,7 @@ export declare namespace ColumnOpening {
   /**
    * `ColumnOpening` on the wire.
    *
+   * @see {@link ColumnOpening} for the schema that checks fields such as `width` and `stepsAside`
    * @category models
    */
   export interface Encoded {
@@ -286,8 +300,9 @@ export declare namespace ColumnOpening {
  *
  * **Details**
  *
- * The property it shows, its heading (none: the field's own display name), whether its value may be changed in its cell (always said: an authority is never a default), how it draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away from its type's offers, and how it opens.
+ * The property it shows, its heading (none: the field's own display name), and how it opens ({@link ColumnOpening}). {@link ColumnAccess} must explicitly allow or deny edits. {@link ColumnDrawing} defaults to the property's type. {@link FormatParameters} governs the Format menu, and {@link OfferRemovals} narrows the choices.
  *
+ * @see {@link ColumnDefinition.Encoded} for fields such as `property` and `label`
  * @category models
  */
 export class ColumnDefinition extends S.Opaque<ColumnDefinition, { readonly brand: unique symbol }>()(
@@ -330,6 +345,7 @@ export declare namespace ColumnDefinition {
   /**
    * `ColumnDefinition` on the wire.
    *
+   * @see {@link ColumnDefinition} for the schema that checks fields such as `property` and `label`
    * @category models
    */
   export interface Encoded {
@@ -348,8 +364,9 @@ export declare namespace ColumnDefinition {
  *
  * **Details**
  *
- * A property a table adds to its row, computed from the row: the name it is a property under, and the registered derivation that computes it. Its data type and presence are the registration's.
+ * A property a table adds to its row, computed from the row: the name it is a property under, and the {@link DerivationName} that identifies the registered computation. Its data type and presence are the registration's.
  *
+ * @see {@link DerivedProperty.Encoded} for the `property` and `derivation` fields
  * @category models
  */
 export class DerivedProperty extends S.Opaque<DerivedProperty, { readonly brand: unique symbol }>()(
@@ -363,6 +380,7 @@ export declare namespace DerivedProperty {
   /**
    * `DerivedProperty` on the wire.
    *
+   * @see {@link DerivedProperty} for the schema that checks the `property` and `derivation` fields
    * @category models
    */
   export interface Encoded {
@@ -385,8 +403,9 @@ const eachSortPropertyOnce = S.makeFilter(
  *
  * **Details**
  *
- * The rows' opening order, toolbar controls and always-shown columns. Each is empty when omitted.
+ * The rows' opening order (a sequence of {@link PropertyOrdering} keys), toolbar controls and always-shown columns. Each is empty when omitted.
  *
+ * @see {@link TableOpening.Encoded} for fields such as `order` and `quickFacets`
  * @category models
  */
 export class TableOpening extends S.Opaque<TableOpening, { readonly brand: unique symbol }>()(
@@ -423,6 +442,7 @@ export declare namespace TableOpening {
   /**
    * `TableOpening` on the wire.
    *
+   * @see {@link TableOpening} for the schema that checks fields such as `order` and `quickFacets`
    * @category models
    */
   export interface Encoded {
@@ -511,8 +531,9 @@ const alwaysShownDoesNotStepAside = S.makeFilter(
  *
  * **Details**
  *
- * A table's definition: the row it is for, where its state is kept (in a component's own atoms when not said), the properties it derives, its columns in display order (each property once, no two at one place in the steps-aside queue), and how it opens (every name it says a column).
+ * A table's definition: the row it is for, where its state is kept ({@link TableKeep} defaults to the component's own atoms), the properties it derives ({@link DerivedProperty}), its columns in display order ({@link ColumnDefinition}) and its initial settings ({@link TableOpening}). Each property occurs once, each place in the steps-aside queue belongs to one column, and every opening setting names an existing column.
  *
+ * @see {@link TableDefinition.Encoded} for fields such as `objectType` and `keep`
  * @category models
  */
 export class TableDefinition extends S.Opaque<TableDefinition, { readonly brand: unique symbol }>()(
@@ -547,6 +568,7 @@ export declare namespace TableDefinition {
   /**
    * `TableDefinition` on the wire.
    *
+   * @see {@link TableDefinition} for the schema that checks fields such as `objectType` and `keep`
    * @category models
    */
   export interface Encoded {
@@ -571,8 +593,10 @@ const dataType = PropertyTypeKind.pipe(S.annotateKey({ description: "The column'
  *
  * **Details**
  *
- * or its kit. Every problem names what it is about, so a person can act on it, and is a schema so it can be shown and kept beside what it refused.
+ * A {@link TableDefinition} can also disagree with its kit. A rejected format carries a {@link FormatViolation}.
+ * Each problem names its subject and can be stored beside the rejected definition.
  *
+ * @see {@link DefinitionProblem.Encoded} for the input alternatives including `NotADefinition.Encoded` and `ForAnotherRow.Encoded`
  * @category models
  */
 export const DefinitionProblem = S.TaggedUnion({
@@ -1075,6 +1099,7 @@ export declare namespace DefinitionProblem {
   /**
    * `DefinitionProblem` on the wire.
    *
+   * @see {@link DefinitionProblem} for the schema that distinguishes the cases including `NotADefinition.Encoded` and `ForAnotherRow.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1103,8 +1128,9 @@ export declare namespace DefinitionProblem {
  *
  * **Details**
  *
- * The column is made and the thing is said. A column named as one of the address's own keys ("sort", "group") is the one case today.
+ * A {@link DefinitionProblem} prevents construction. A note lets the column be built and records a warning. A column named as one of the address's own keys ("sort", "group") is the one case today.
  *
+ * @see {@link DefinitionNote.Encoded} for the `NameIsAKey.Encoded` input for DefinitionNote
  * @category models
  */
 export const DefinitionNote = S.TaggedUnion({
@@ -1141,6 +1167,7 @@ export declare namespace DefinitionNote {
   /**
    * `DefinitionNote` on the wire.
    *
+   * @see {@link DefinitionNote} for the schema that checks the `NameIsAKey.Encoded` input for DefinitionNote
    * @category models
    */
   export type Encoded = NameIsAKey.Encoded
