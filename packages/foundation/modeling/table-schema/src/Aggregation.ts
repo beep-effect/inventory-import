@@ -536,6 +536,8 @@ export declare namespace PercentileAggregation {
 /**
  * One metric to compute over each group of objects.
  *
+ * **Details**
+ *
  * The `type` tag selects a metric from {@link AggregationKind}. An {@link AggregateRequest} lists
  * the metrics to compute in its `aggregations` field.
  *
@@ -687,7 +689,11 @@ export declare namespace ExactGrouping {
 }
 
 /**
- * One way to divide objects into groups before aggregating them. The current case is {@link ExactGrouping}.
+ * One way to divide objects into groups before aggregating them.
+ *
+ * **Details**
+ *
+ * The current case is {@link ExactGrouping}.
  *
  * @see {@link GroupBy.Encoded} for the `ExactGrouping.Encoded` input for GroupBy
  * @category models
@@ -865,6 +871,9 @@ export declare namespace MetricResult {
 
 /**
  * One row of an aggregation result: a group of objects and the metrics computed over it.
+ *
+ * **Details**
+ *
  * Each {@link GroupKey} names a grouping property. Each {@link MetricResult} records a named metric.
  *
  * @see {@link AggregationRow.Encoded} for the `group` and `metrics` fields
@@ -897,7 +906,11 @@ export declare namespace AggregationRow {
 }
 
 /**
- * What an aggregation returns: one {@link AggregationRow} per group.
+ * What an aggregation returns: one row per group.
+ *
+ * **Details**
+ *
+ * Each {@link AggregationRow} pairs a group with its calculated metrics.
  *
  * @see {@link AggregateResponse.Encoded} for the `excludedItems` and `data` fields
  * @category models
@@ -937,6 +950,9 @@ const MetricKeyKind = LiteralKit(["Count", "Property"])
 
 /**
  * Identifies the object count among a row's metrics.
+ *
+ * **Details**
+ *
  * The other {@link MetricKey} case, {@link PropertyMetricKey}, identifies a metric on one property.
  *
  * @see {@link CountKey.Encoded} for the `Count` type tag
@@ -961,7 +977,11 @@ export declare namespace CountKey {
 }
 
 /**
- * Identifies one {@link PropertyMetricKind} for a property. The other {@link MetricKey} case, {@link CountKey}, counts objects.
+ * Identifies one metric of one property among a row's metrics.
+ *
+ * **Details**
+ *
+ * The {@link PropertyMetricKind} selects the calculation. The other {@link MetricKey} case, {@link CountKey}, counts objects.
  *
  * @see {@link PropertyMetricKey.Encoded} for the `Property` record with `property` and `metric`
  * @category models
@@ -993,7 +1013,11 @@ export declare namespace PropertyMetricKey {
 }
 
 /**
- * What a conventionally named metric stands for: the object count ({@link CountKey}) or one metric of one property ({@link PropertyMetricKey}).
+ * What a conventionally named metric stands for: the object count, or one metric of one property.
+ *
+ * **Details**
+ *
+ * Use {@link CountKey} for the object count and {@link PropertyMetricKey} for a calculation on a property.
  *
  * **Example** (Describe a metric key)
  *

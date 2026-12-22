@@ -360,7 +360,11 @@ const suspendedObjectFilter = S.suspend(
 )
 
 /**
- * Matches objects that satisfy every listed {@link ObjectFilter}.
+ * Matches objects that satisfy every listed filter.
+ *
+ * **Details**
+ *
+ * Each entry in `filters` is an {@link ObjectFilter}, so a conjunction can contain other conjunctions.
  *
  * @see {@link And.Encoded} for the `And` record with `filters`
  * @category models
@@ -533,7 +537,10 @@ export declare namespace PropertyFilter {
 }
 
 /**
- * A predicate over the objects of one type.
+ * A predicate over the objects of one type: property tests combined with and, or and not.
+ *
+ * **Details**
+ *
  * Combine {@link PropertyFilter} tests with {@link And}, {@link Or} and {@link Not}.
  *
  * @see {@link ObjectFilter.Encoded} for the input alternatives including `PropertyFilter.Encoded` and `And.Encoded`

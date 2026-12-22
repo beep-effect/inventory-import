@@ -307,7 +307,11 @@ export declare namespace Revision {
 }
 
 /**
- * One cell identified by a row's {@link RecordKey} and a {@link PropertyApiName}.
+ * One cell: a row by its key, and a property.
+ *
+ * **Details**
+ *
+ * The {@link RecordKey} identifies the row and the {@link PropertyApiName} identifies the column.
  *
  * @see {@link CellAt.Encoded} for the `row` and `property` fields
  * @category models
@@ -542,9 +546,11 @@ export declare namespace SentEdit {
 }
 
 /**
- * What the line says about the {@link EditLog} after an answer.
+ * What the line says of the log after an answer.
  *
  * **Details**
+ *
+ * Read this note alongside the {@link EditLog} to see which edits can still be undone.
  *
  * The row's earlier edits can no longer be undone (someone wrote in between), a {@link SavedEdit} cannot be undone (the value it replaced was not one its column can hold), or an undo was refused.
  *

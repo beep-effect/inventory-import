@@ -387,6 +387,9 @@ export declare namespace DurationPrecision {
 
 /**
  * Unit the stored number of a duration property is counted in.
+ *
+ * **Details**
+ *
  * {@link DurationPrecision} selects the finest unit to display.
  *
  * **Example** (Convert a stored duration to milliseconds)

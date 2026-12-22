@@ -263,6 +263,9 @@ export declare namespace SummaryRequest {
 
 /**
  * One column's worked-out calculation.
+ *
+ * **Details**
+ *
  * The {@link Calculation} determines which {@link TotalValue} the column returns.
  *
  * @see {@link ColumnTotal.Encoded} for fields such as `property` and `calculation`

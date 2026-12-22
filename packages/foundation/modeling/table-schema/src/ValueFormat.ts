@@ -460,6 +460,8 @@ export declare namespace TimecodeDuration {
 /**
  * How the parts of a duration are laid out when it is printed.
  *
+ * **Details**
+ *
  * {@link HumanReadableDuration} labels each part with its unit. {@link TimecodeDuration} uses a clock display.
  *
  * **Example** (Encode a duration style)
@@ -504,7 +506,11 @@ export declare namespace DurationFormatStyle {
 // -----------------------------------------------------------------------------
 
 /**
- * Number printed as it is, with no unit and no scaling. {@link NumberFormatOptions} controls the digits.
+ * Number printed as it is, with no unit and no scaling.
+ *
+ * **Details**
+ *
+ * {@link NumberFormatOptions} controls the digits.
  *
  * @see {@link NumberFormatStandard.Encoded} for the `Standard` record with `baseFormatOptions`
  * @category models
@@ -596,6 +602,9 @@ export declare namespace NumberFormatFixedValues {
 
 /**
  * Number printed as an amount of money in a currency.
+ *
+ * **Details**
+ *
  * A {@link PropertyOrConstant} supplies the currency code and {@link CurrencyStyle} controls its display.
  *
  * @see {@link NumberFormatCurrency.Encoded} for the `Currency` record with `baseFormatOptions` and `style`
@@ -1000,6 +1009,10 @@ export declare namespace DatetimeLocalizedFormat {
 }
 
 /**
+ * How a calendar date or an instant is printed: by a custom pattern or by a locale-aware preset.
+ *
+ * **Details**
+ *
  * A date or instant uses a custom pattern ({@link DatetimeStringFormat}) or a locale-aware preset ({@link DatetimeLocalizedFormat}).
  *
  * @see {@link DatetimeFormat.Encoded} for the input alternatives `DatetimeStringFormat.Encoded` and `DatetimeLocalizedFormat.Encoded`
@@ -1029,7 +1042,11 @@ export declare namespace DatetimeFormat {
 const DatetimeTimezoneKind = LiteralKit(["Static", "User"])
 
 /**
- * One fixed time zone for every viewer. A {@link PropertyOrConstant} supplies the zone as text or reads it from a sibling property.
+ * One fixed time zone for every viewer, given as text or read from a sibling property.
+ *
+ * **Details**
+ *
+ * A {@link PropertyOrConstant} supplies the zone identifier.
  *
  * @see {@link StaticTimezone.Encoded} for the `Static` record with `zoneId`
  * @category models
@@ -1085,6 +1102,10 @@ export declare namespace UserTimezone {
 }
 
 /**
+ * Time zone an instant is printed in: one fixed zone, or each viewer's own.
+ *
+ * **Details**
+ *
  * An instant appears in a fixed zone ({@link StaticTimezone}) or the viewer's own zone ({@link UserTimezone}).
  *
  * **Example** (Tell a fixed zone from the viewer's zone)
@@ -1268,6 +1289,8 @@ export declare namespace BooleanValueFormat {
 
 /**
  * Rule that prints a string holding a platform identifier as the thing it identifies.
+ *
+ * **Details**
  *
  * The {@link KnownType} specifies the kind of identifier.
  *

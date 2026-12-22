@@ -86,7 +86,10 @@ export declare namespace UnknownSortProperty {
 }
 
 /**
- * A sort uses a list or a group of fields as its key.
+ * A sort keys on a property whose type has no order: a list or a group of fields.
+ *
+ * **Details**
+ *
  * {@link orderable} records which property types support sorting.
  *
  * @see {@link NotOrderable.Encoded} for the `NotOrderable` record with `property` and `propertyType`
@@ -120,6 +123,9 @@ export declare namespace NotOrderable {
 
 /**
  * One way an ordering can disagree with the object type it is meant for.
+ *
+ * **Details**
+ *
  * {@link checkOrdering} reports an unknown key ({@link UnknownSortProperty}) or a property whose type has no order ({@link NotOrderable}).
  *
  * @see {@link OrderingViolation.Encoded} for the input alternatives `UnknownSortProperty.Encoded` and `NotOrderable.Encoded`

@@ -18,6 +18,9 @@ import { $I } from "./internal/identity.ts"
 
 /**
  * A control that writes filter leaves for one column.
+ *
+ * **Details**
+ *
  * {@link inputOperators} lists the operators each control can write.
  *
  * @see {@link FilterInput.Encoded} for the input alternatives including `"Exact"` and `"Contains"`

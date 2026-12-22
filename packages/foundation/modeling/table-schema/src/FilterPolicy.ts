@@ -125,7 +125,11 @@ export declare namespace PropertyOperator {
 }
 
 /**
- * The {@link FilterOperator} cases for comparing a property with one value cover four orderings and equality.
+ * Operators that compare a property with one value: the four orderings and equality.
+ *
+ * **Details**
+ *
+ * The matching {@link FilterOperator} tags are `Lt`, `Gt`, `Lte`, `Gte` and `Eq`.
  *
  * **Example** (List the comparison operators)
  *
@@ -157,7 +161,11 @@ export declare namespace ComparisonOperator {
 }
 
 /**
- * The {@link FilterOperator} cases for list membership, null checks and array containment.
+ * Operators that test membership or presence: one of a list, null or not, array contains.
+ *
+ * **Details**
+ *
+ * The matching {@link FilterOperator} tags are `In`, `IsNull` and `Contains`.
  *
  * **Example** (List the membership operators)
  *
@@ -189,7 +197,11 @@ export declare namespace MembershipOperator {
 }
 
 /**
- * The {@link FilterOperator} cases for matching text ignore case and accents.
+ * Operators that match a text property against a piece of text, ignoring case and accents.
+ *
+ * **Details**
+ *
+ * The matching {@link FilterOperator} tags are `ContainsText`, `StartsWith` and `EndsWith`.
  *
  * **Example** (List the text operators)
  *
@@ -221,7 +233,11 @@ export declare namespace TextOperator {
 }
 
 /**
- * The {@link FilterOperator} cases that combine or negate filters.
+ * Operators that combine filters rather than test a property.
+ *
+ * **Details**
+ *
+ * The matching {@link FilterOperator} tags are `And`, `Or` and `Not`.
  *
  * **Example** (List the logical operators)
  *
@@ -347,6 +363,9 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
 
 /**
  * The forms a comparison operand takes on the wire, one per JSON scalar.
+ *
+ * **Details**
+ *
  * {@link operandFamily} identifies the family of a {@link ScalarValue}.
  *
  * **Example** (List the operand families)
@@ -482,6 +501,9 @@ export declare namespace UnknownProperty {
 
 /**
  * A filter applies an operator that the property's type does not admit.
+ *
+ * **Details**
+ *
  * {@link operatorsOf} lists the operators the type allows.
  *
  * @see {@link OperatorNotAllowed.Encoded} for the `OperatorNotAllowed` record with `operator` and `property`
@@ -518,7 +540,10 @@ export declare namespace OperatorNotAllowed {
 }
 
 /**
- * A filter compares a property with an operand outside its allowed families.
+ * A filter compares a property with an operand of a family its type does not admit.
+ *
+ * **Details**
+ *
  * {@link operandsOf} lists the {@link OperandFamily} values the type allows.
  *
  * @see {@link OperandMismatch.Encoded} for the `OperandMismatch` record with `operator` and `property`
@@ -596,6 +621,9 @@ export declare namespace EmptyCombinator {
 
 /**
  * One way a filter can disagree with the object type it is meant for.
+ *
+ * **Details**
+ *
  * {@link checkFilter} returns one violation for each disagreement it finds.
  *
  * **Example** (Explain a violation in words)

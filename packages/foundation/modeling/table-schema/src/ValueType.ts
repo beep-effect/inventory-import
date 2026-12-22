@@ -179,7 +179,11 @@ export declare namespace ValueTypeDecimal {
 }
 
 /**
- * Base type of a homogeneous list. Every element has the same {@link ValueTypeFieldType}.
+ * Base type of a homogeneous list.
+ *
+ * **Details**
+ *
+ * Every element has the same {@link ValueTypeFieldType}.
  *
  * @see {@link ValueTypeArray.Encoded} for the `Array` record with `elementType`
  * @category models
@@ -208,7 +212,11 @@ export declare namespace ValueTypeArray {
 }
 
 /**
- * One field of a struct base type pairs a {@link StructFieldName} with its {@link ValueTypeFieldType}.
+ * One field of a struct base type: a name and the base type of its value.
+ *
+ * **Details**
+ *
+ * Both the {@link StructFieldName} and the {@link ValueTypeFieldType} can be omitted.
  *
  * @see {@link ValueTypeStructField.Encoded} for the `name` and `fieldType` fields
  * @category models
@@ -244,7 +252,11 @@ export declare namespace ValueTypeStructField {
 }
 
 /**
- * Base type of a record with one {@link ValueTypeStructField} per named field.
+ * Base type of a record with named, individually typed fields.
+ *
+ * **Details**
+ *
+ * The `fields` array preserves the declaration order of the {@link ValueTypeStructField} entries.
  *
  * @see {@link ValueTypeStruct.Encoded} for the `Struct` record with `fields`
  * @category models
@@ -320,7 +332,7 @@ export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
 ).pipe(
   S.toTaggedUnion("type"),
   $I.annotate("ValueTypeFieldType", {
-    description: "The base type a value type constrains: scalars, composites that nest freely and a reference."
+    description: "The scalar, array or struct that a value type constrains."
   })
 )
 
@@ -355,6 +367,8 @@ export declare namespace ValueTypeFieldType {
 
 /**
  * The kinds of rule a value type can place on its base type.
+ *
+ * **Details**
  *
  * Each kind tags one member of {@link ValueTypeConstraint}.
  *
@@ -754,8 +768,10 @@ export declare namespace EnumConstraint {
 
 /**
  * A rule a value type places on values of its base type.
- * The {@link ValueTypeConstraintKind} selects a rule for fields ({@link StructConstraint}), patterns ({@link RegexConstraint}),
- * lists ({@link ArrayConstraint}), lengths ({@link LengthConstraint}), bounds ({@link ValueRangeConstraint}) or choices ({@link EnumConstraint}).
+ *
+ * **Details**
+ *
+ * The {@link ValueTypeConstraintKind} selects a rule for fields ({@link StructConstraint}), patterns ({@link RegexConstraint}), lists ({@link ArrayConstraint}), lengths ({@link LengthConstraint}), bounds ({@link ValueRangeConstraint}) or choices ({@link EnumConstraint}).
  *
  * @see {@link ValueTypeConstraint.Encoded} for the input alternatives including `StructConstraint.Encoded` and `RegexConstraint.Encoded`
  * @category models

@@ -353,6 +353,8 @@ export declare namespace GroupingNotAllowed {
 /**
  * One way an aggregation request can disagree with the object type it is meant for.
  *
+ * **Details**
+ *
  * {@link checkAggregation} returns every violation in a request.
  *
  * **Example** (Explain a violation in words)
