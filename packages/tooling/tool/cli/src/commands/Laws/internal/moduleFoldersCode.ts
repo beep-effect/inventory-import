@@ -145,6 +145,7 @@ export declare namespace ModulePackage {
  * One misplaced file: what is wrong with where it sits, and where it goes, in words that end a sentence.
  *
  * @see {@link Misplaced.Encoded} for the `fault` and `goes` fields
+ * @see {@link ModuleFault} for the possible problems with a module's location
  * @category models
  */
 export class Misplaced extends S.Opaque<Misplaced, { readonly brand: unique symbol }>()(

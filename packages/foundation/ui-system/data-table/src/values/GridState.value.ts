@@ -218,7 +218,7 @@ export declare namespace GridKey {
  * total's menu, a group's button) and whether it is on a heading's resize handle.
  *
  * @see {@link GridAt.Encoded} for fields such as `focus` and `control`
- * @see {@link GridFocus} for the position associated with the control
+ * @see {@link GridFocus} for the cell holding the tab stop and its position
  * @category models
  */
 export class GridAt extends S.Opaque<GridAt, { readonly brand: unique symbol }>()(

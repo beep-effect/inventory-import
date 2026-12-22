@@ -16,6 +16,7 @@ import { FixSource } from "./FixSource.value.ts"
  * Who took a step of the run: the reader, a rule or a model
  *
  * @see {@link ActivitySource.Encoded} for the input alternatives including `"Read"` and `"Rule"`
+ * @see {@link FixSource} for the sources specific to fixes
  * @category models
  */
 export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(

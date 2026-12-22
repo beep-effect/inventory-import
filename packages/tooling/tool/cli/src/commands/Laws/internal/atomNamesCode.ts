@@ -111,6 +111,7 @@ export declare namespace AtomNameFault {
  * One exported name that breaks the rule: where, what it is called, what is wrong, and the name to write instead.
  *
  * @see {@link AtomNameAt.Encoded} for fields such as `line` and `name`
+ * @see {@link AtomNameFault} for why the name was flagged
  * @category models
  */
 export class AtomNameAt extends S.Opaque<AtomNameAt, { readonly brand: unique symbol }>()(

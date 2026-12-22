@@ -145,6 +145,7 @@ export declare namespace Carried {
  * A carried line as its part writes it: its places and where they came from, with no kind.
  *
  * @see {@link CarriedWritten.Encoded} for the `places` and `from` fields
+ * @see {@link Carried} for the line after decoding adds its kind
  * @category models
  */
 export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: unique symbol }>()(
@@ -175,6 +176,9 @@ export declare namespace CarriedWritten {
  * written before a line could be carried reads as it did; decoded into its kind.
  *
  * @see {@link LedgerLine.Encoded} for the input alternatives `number` and `CarriedWritten.Encoded`
+ * @see {@link Carried} for the carried line after decoding
+ * @see {@link CarriedWritten} for the object form stored in the ledger
+ * @see {@link Plain} for the line decoded from a number
  * @category models
  */
 export const LedgerLine = LedgerLineKind.mapMembers(() =>
@@ -809,7 +813,7 @@ export const ledgerShard = (law: string): string => `ledgers/${law}.json`
  *
  * **Details**
  *
- * Decode the root path into its law name, or encode the name with `ledgerShard`.
+ * Decode the root path into its law name, or encode the name with {@link ledgerShard}.
  *
  * **Example** (Recovering a law name from its root ledger filename)
  *
@@ -912,7 +916,8 @@ const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
  * part.name // => "words.json"
  * ```
  *
- * @see {@link LedgerPart.Encoded} for the ledger part supplied as a string
+ * @see {@link LedgerPart.Encoded} for the path before decoding
+ * @see {@link LedgerPartParts} for the folder and filename decoded from the path
  * @category models
  */
 export const LedgerPart = S.String.check(

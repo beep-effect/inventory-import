@@ -157,6 +157,7 @@ export const worktreeEntriesOf = (text: string): ReadonlyArray<WorktreeEntry> =>
  * and when git last wrote its own files for it (its HEAD, index or reflog; none when they cannot be read).
  *
  * @see {@link SeenWorktree.Encoded} for fields such as `entry` and `primary`
+ * @see {@link WorktreeEntry} for the worktree details supplied by Git
  * @category models
  */
 export class SeenWorktree extends S.Opaque<SeenWorktree, { readonly brand: unique symbol }>()(
@@ -272,6 +273,7 @@ export declare namespace SeenFolder {
  * folder without a tracked file.
  *
  * @see {@link LeftoverSnapshot.Encoded} for fields such as `now` and `uptimeSeconds`
+ * @see {@link SeenFolder} for the details collected for each folder
  * @category models
  */
 export class LeftoverSnapshot extends S.Opaque<LeftoverSnapshot, { readonly brand: unique symbol }>()(

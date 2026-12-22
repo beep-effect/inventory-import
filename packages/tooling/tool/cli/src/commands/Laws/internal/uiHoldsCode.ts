@@ -162,6 +162,7 @@ export declare namespace ExportForm {
  * The forms an export has by its own syntax: every form but a hand-on, which is read where it is declared.
  *
  * @see {@link OwnForm.Encoded} for the export forms other than `HandedOn`
+ * @see {@link ExportForm} for the complete list including `HandedOn`
  * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
@@ -212,6 +213,7 @@ const UnseenComponentForm = ExportForm.pick(["Value", "Jsx"])
  * from another module (`HandedOn`, with the specifier it comes from, which only a hand-on has).
  *
  * @see {@link UiExport.Encoded} for the input alternatives `Own.Encoded` and `HandedOn.Encoded`
+ * @see {@link OwnForm} for the syntax of a locally defined export
  * @category models
  */
 export const UiExport = S.TaggedUnion({

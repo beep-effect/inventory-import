@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * The decoded unticked rows by fix group.
  *
  * @see {@link UntickedRows.Encoded} for the row keys grouped by group id
+ * @see {@link RowKey} for the identifier stored for each unticked row
  * @category models
  */
 export const UntickedRows = S.Record(

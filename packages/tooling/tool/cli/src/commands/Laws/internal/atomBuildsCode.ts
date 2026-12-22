@@ -122,6 +122,7 @@ export declare namespace AtomBuildFault {
  * One build that breaks the rule: where, the builder as the file writes it, and what is wrong.
  *
  * @see {@link AtomBuildAt.Encoded} for fields such as `line` and `built`
+ * @see {@link AtomBuildFault} for the problem found at this line
  * @category models
  */
 export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique symbol }>()(

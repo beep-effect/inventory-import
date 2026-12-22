@@ -648,7 +648,7 @@ const file = S.String.pipe(S.annotateKey({ description: "The file, from the root
  *
  * @see {@link EffectImportsFinding.Encoded} for the input alternatives including `Wrote.Encoded` and `Held.Encoded`
  * @see {@link RepairLeft} for the problem left after an attempted repair
- * @see {@link ImportFault} for the import problem and its location
+ * @see {@link ImportFault} for the reason the import is invalid
  * @category models
  */
 export const EffectImportsFinding = S.TaggedUnion({

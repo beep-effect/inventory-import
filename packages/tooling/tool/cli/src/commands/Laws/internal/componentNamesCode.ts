@@ -187,6 +187,7 @@ const namedPartsOf = (file: string): NamedFile.Encoded => {
  * ```
  *
  * @see {@link NamedFilePath.Encoded} for the named file path supplied as a string
+ * @see {@link NamedFile} for the record decoded from the path
  * @category models
  */
 export const NamedFilePath = S.String.check(

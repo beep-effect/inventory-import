@@ -16,7 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * An element's tag name, which a document may spell either way.
  *
- * @see {@link UpperCased.Encoded} for the upper cased supplied as a string
+ * @see {@link UpperCased.Encoded} for the text before conversion
  * @category models
  */
 export const UpperCased = S.String.pipe(
@@ -30,7 +30,7 @@ export declare namespace UpperCased {
   /**
    * `UpperCased` encoded: the text as written.
    *
-   * @see {@link UpperCased} for the schema that checks the upper cased supplied as a string
+   * @see {@link UpperCased} for how decoding converts the input to upper case
    * @category models
    */
   export type Encoded = string

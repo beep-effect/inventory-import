@@ -48,6 +48,7 @@ const fromV1 = (old: SavedProgressV1): SavedProgress =>
  * The review's decisions version 1 kept are left out; the rest is kept. Progress is written as version 2 only.
  *
  * @see {@link SavedProgressFromV1.Encoded} for fields such as `version` and `step`
+ * @see {@link SavedProgress} for the current format for saved progress
  * @category models
  */
 export const SavedProgressFromV1 = SavedProgressV1.pipe(

@@ -21,7 +21,7 @@ import { ReviewDecision } from "./ReviewDecision.value.ts"
  *
  * A decision read from and written to its stored flags: the codec a saved draft uses.
  *
- * Decoding reads `DecisionFlags` into a `ReviewDecision`. Encoding fails with a typed error when the flags refuse the
+ * Decoding reads {@link DecisionFlags} into a {@link ReviewDecision}. Encoding fails with a typed error when the flags refuse the
  * decision.
  *
  * @see {@link ReviewDecisionFromFlags.Encoded} for the `DecisionFlags.Encoded` input for ReviewDecisionFromFlags

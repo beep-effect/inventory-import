@@ -23,6 +23,7 @@ import { Confidence } from "./Confidence.value.ts"
  * Where an imported value came from: a fix's source, or the person
  *
  * @see {@link ChangeSource.Encoded} for the input alternatives including `"Rule"` and `"Model"`
+ * @see {@link MarkSource} for the source names, including `Unknown`
  * @category models
  */
 export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(

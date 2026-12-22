@@ -277,6 +277,7 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
  * kind the layer opens, or a `null` that closes an `internal/` folder.
  *
  * @see {@link KeptAs.Encoded} for the input alternatives including `"PackageJson"` and `"Exception"`
+ * @see {@link PatternKeysException} for the exceptions that let a key stay
  * @category models
  */
 export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opened", "Denied"]).pipe(

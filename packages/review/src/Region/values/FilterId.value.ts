@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * The views of the rows a person can pick: each status, the rows the rules fixed, and all of them.
  *
  * @see {@link FilterId.Encoded} for the input alternatives including `"Needs"` and `"Cannot"`
+ * @see {@link RowStatus} for the statuses available as filters
  * @category models
  */
 export const FilterId = LiteralKit([...RowStatus.literals, "Auto", "All"]).pipe(

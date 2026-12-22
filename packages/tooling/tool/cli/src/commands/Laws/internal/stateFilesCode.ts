@@ -178,6 +178,7 @@ export declare namespace ModuleRead {
  * how it reads the module.
  *
  * @see {@link ModuleImport.Encoded} for fields such as `from` and `line`
+ * @see {@link ModuleRead} for how the import reads the module
  * @category models
  */
 export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: unique symbol }>()(

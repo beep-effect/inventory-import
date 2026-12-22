@@ -268,7 +268,7 @@ const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
  * The entries of the hint state file, oldest first: only SHA-256 digests in lowercase hexadecimal are kept when it is
  * read, and any other entry is dropped.
  *
- * @see {@link IdiomSeenHints.Encoded} for the list of SHA-256 digests
+ * @see {@link IdiomSeenHints.Encoded} for the stored strings before decoding discards invalid digests
  * @see {@link IdiomHintKey} for the key whose JSON text is hashed
  * @category models
  */

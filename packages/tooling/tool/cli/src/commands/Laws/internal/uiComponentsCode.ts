@@ -316,6 +316,9 @@ export declare namespace PropsType {
  * One component a `.tsx` file declares.
  *
  * @see {@link UiComponent.Encoded} for fields such as `name` and `declared`
+ * @see {@link PropsType} for the component's props type
+ * @see {@link ComponentExport} for how the file exports the component
+ * @see {@link ComponentDeclared} for how the component is declared
  * @category models
  */
 export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique symbol }>()(

@@ -28,6 +28,8 @@ import { $I } from "../internal/identity.ts"
  * model compares them and never reads inside them.
  *
  * @see {@link Actor.Encoded} for fields such as `organizationId` and `memberId`
+ * @see {@link MemberId} for the identity of the member within that organization
+ * @see {@link OrganizationId} for the organization the actor belongs to
  * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(

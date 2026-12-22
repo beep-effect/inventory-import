@@ -238,6 +238,7 @@ export const AllowanceDaysLive = AllowanceDays.toLayer(
  * `DaysToClose` lists every organization's open day under this one key.
  *
  * @see {@link DaysToCloseKey.Encoded} for the `"All"` input for DaysToCloseKey
+ * @see {@link DaysToCloseState} for the state stored under this key
  * @category models
  */
 export const DaysToCloseKey = LiteralKit(["All"]).pipe(

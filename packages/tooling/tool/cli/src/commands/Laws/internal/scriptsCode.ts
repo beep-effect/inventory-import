@@ -51,6 +51,7 @@ import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
  * three kinds of step in a workflow.
  *
  * @see {@link ScriptsKind.Encoded} for the input alternatives including `"ScriptFile"` and `"ScriptsFolder"`
+ * @see {@link ScriptFile} for the rule that recognizes a script by its filename
  * @category models
  */
 export const ScriptsKind = LiteralKit([

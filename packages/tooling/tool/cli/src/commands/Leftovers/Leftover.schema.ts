@@ -106,6 +106,7 @@ export declare namespace LeftoverProcess {
  * deletes whole once the folder is read again and still holds only build outputs.
  *
  * @see {@link LeftoverTarget.Encoded} for the input alternatives including `Processes.Encoded` and `Worktree.Encoded`
+ * @see {@link LeftoverProcess} for the details recorded for each process
  * @category models
  */
 export const LeftoverTarget = S.TaggedUnion({
@@ -310,6 +311,9 @@ export declare namespace LeftoverVerdict {
  * take and whether removal on request may take it. A size or an age that was not read is none, never a zero.
  *
  * @see {@link Leftover.Encoded} for fields such as `kind` and `where`
+ * @see {@link LeftoverVerdict} for what the tool can do with the resource
+ * @see {@link LeftoverTarget} for the resource identified by the finding
+ * @see {@link LeftoverKind} for the categories of leftover resources
  * @category models
  */
 export class Leftover extends S.Opaque<Leftover, { readonly brand: unique symbol }>()(

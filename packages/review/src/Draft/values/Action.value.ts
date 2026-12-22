@@ -101,6 +101,8 @@ const except = S.Array(S.String).pipe(
  * undone, or a proposal rejected. `Redo` puts the last step taken back in force again.
  *
  * @see {@link Action.Encoded} for the input alternatives including `Accept.Encoded` and `AcceptGroup.Encoded`
+ * @see {@link ActionType} for the full list of action types
+ * @see {@link RevertHow} for the two ways to reverse a change
  * @category models
  */
 export const Action = ActionType.toTaggedUnion("type")({

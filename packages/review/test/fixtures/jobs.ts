@@ -452,6 +452,7 @@ const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
  * The review describes what will happen when the file is imported.
  *
  * @see {@link JobReview.Encoded} for input fields such as `job` and `status`
+ * @see {@link Job} for the job under review
  */
 export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symbol }>()(
   S.Struct({

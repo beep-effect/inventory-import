@@ -136,6 +136,7 @@ export const propsTypesSpec: ListedSpec = {
  * number moved; what the ledger says; and a file it could not read.
  *
  * @see {@link PropsTypesFinding.Encoded} for the Clean and At cases alongside ledger and file errors
+ * @see {@link PropsFault} for the problems a component props type can have
  * @category models
  */
 export const PropsTypesFinding = S.TaggedUnion({

@@ -128,6 +128,7 @@ const isManifest = (file: string): boolean => ManifestFile.is(file)
  * could not list the files; a file or an exception it could not read; and the hook's refusal.
  *
  * @see {@link ScriptsFinding.Encoded} for the cases tagged `Clean` and `Refused` among others
+ * @see {@link ScriptsHookInput} for the input the hook checks
  * @category models
  */
 export const ScriptsFinding = S.TaggedUnion({

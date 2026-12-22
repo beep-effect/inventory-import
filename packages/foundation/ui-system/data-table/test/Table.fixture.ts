@@ -145,7 +145,7 @@ export declare namespace Retired {
  *
  * The fixture mirrors the opaque struct used by the catalog.
  *
- * @see {@link ItemRow.Encoded} for the cases tagged `Active` and `Retired`
+ * @see {@link ItemRow.Encoded} for the row fields including `id` and `stocking`
  * @category fixtures
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(

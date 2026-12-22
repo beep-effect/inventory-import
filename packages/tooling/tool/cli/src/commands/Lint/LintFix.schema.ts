@@ -90,6 +90,7 @@ const scopeWords = LintFixScope.match({
  * The files to fix, from the repository's root, and which files they are.
  *
  * @see {@link LintFixInput.Encoded} for the `files` and `scope` fields
+ * @see {@link LintFixScope} for which files to include
  * @category models
  */
 export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: unique symbol }>()(
@@ -119,6 +120,7 @@ export declare namespace LintFixInput {
  * The steps in order, with the sentence printed before them.
  *
  * @see {@link LintFixPlan.Encoded} for the `steps` and `sentence` fields
+ * @see {@link LintFixStep} for the actions in the plan
  * @category models
  */
 export class LintFixPlan extends S.Opaque<LintFixPlan, { readonly brand: unique symbol }>()(

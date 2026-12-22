@@ -69,6 +69,7 @@ class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
  * Each case of `RowPlace`, and `RowPlace` as it is stored.
  *
  * @see {@link RowPlace.Encoded} for the input alternatives including `Open.Encoded` and `Kept.Encoded`
+ * @see {@link RowPlaceKind} for the names of all row states
  * @category models
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, LeftOut)).pipe(
