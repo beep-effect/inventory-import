@@ -64,7 +64,7 @@ it.effect("deletes only the departing organization's proposal for the step", () 
     Story.rewrite(stream(organizationId), ForgetWorkItem.make({})),
     Story.state(stream(organizationId), (state) => expect(state).toEqual(WorkItem.definition.initial)),
     Story.state(stream(other.organizationId), (state) =>
-      expect(O.getOrThrow(HashMap.get(reviewOf(state).pending, proposalId)).proposer).toEqual(
+      expect(reviewOf(state).pending.pipe(HashMap.get(proposalId), O.getOrThrow).proposer).toEqual(
         Proposer.cases.Person.make({ memberId: other.memberId })
       )
     )
