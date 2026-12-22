@@ -161,6 +161,11 @@ layer(NodeServices.layer)("Usage", (it) => {
       // searched, no command never accepted, no sequence that does something else when run as a story.
       expect(report.undone, said).toEqual([])
       expect(Verify.verified(report), said).toBe(true)
+      // Verify runs Prove.rewriteReport for each registered rewrite. Deletes pass by definition.
+      // The two-organization story checks what disappears and what the views retain.
+      expect(report.changes, said).toContainEqual(
+        expect.objectContaining({ name: "ForgetAllowance", kind: "rewrite", standing: "proved" })
+      )
       // Set only by UPDATE_VERIFY_LOCK=1: a run that relocked a rule is not a run that checked it.
       expect(report.relocked, said).toEqual([])
       // What every line above takes for granted, in Verify's own words. The fifth is why the session is tested apart
