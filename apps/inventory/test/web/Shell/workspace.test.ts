@@ -7,7 +7,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -198,12 +197,11 @@ it.live(
     const { preload } = yield* Effect.promise(() => import("../../../src/web/Shell/Preload.browser.ts"))
     const { takeEarly } = yield* Effect.promise(() => import("@inventory/client/Early.browser"))
     preload()
-    const table = takeEarly(`${path}/table`)
-    assertTrue(O.isSome(table), "the staged table was requested before Review loaded")
+    const table = yield* Effect.fromOption(takeEarly(`${path}/table`)).pipe(Effect.orDie)
     yield* settle
     expect(A.map(review.asked, (request) => request.path)).toEqual([`${path}/table`])
     answerAt(review, 0, "{}", 200)
-    const response = yield* table.value.pipe(Effect.orDie)
+    const response = yield* table.pipe(Effect.orDie)
     expect(response.status).toBe(200)
     expect(takeEarly(`${path}/table`)).toEqual(O.none())
     expect(takeEarly(path)).toEqual(O.none())
