@@ -24,7 +24,6 @@ const accountChanges = [
   "/change-email",
   "/send-verification-email",
   "/verify-email",
-  "/update-user",
   "/delete-user",
   "/delete-user/callback",
   "/link-social",

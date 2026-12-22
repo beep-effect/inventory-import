@@ -22,6 +22,7 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -92,6 +93,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
     readonly store: Store
     readonly browser: () => {
+      readonly saveSpanish: Effect.Effect<void, AuthCallFailed>
       readonly registration: Effect.Effect<Response, AuthCallFailed>
       readonly post: (sent: {
         readonly path: string
@@ -202,7 +204,16 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
         ),
       catch: rejectedAuthCall
     })
-    return { post, registration }
+    // ReaderPreferences.save calls the server API with the acting member's headers.
+    const saveSpanish = Effect.tryPromise({
+      try: () =>
+        auth.api.updateUser({
+          body: { language: readerTags.spanish },
+          headers: new Headers({ origin, cookie: Cookies.toCookieHeader(jar) })
+        }),
+      catch: rejectedAuthCall
+    }).pipe(Effect.asVoid)
+    return { post, registration, saveSpanish }
   }
   return { store, browser }
 })
@@ -280,6 +291,27 @@ describe("named operators", () => {
     ).toBe(true)
     expect(paths).toEqual(expect.arrayContaining([...unchanged, "/username/claim", "/passkey/verify-registration"]))
   })
+
+  it.effect(
+    "lets support save the person's language but refuses an email change in the same session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { browser, store } = yield* stage()
+      const support = browser()
+      const signedIn = yield* signIn({ browser: support, account: operator })
+      expect(signedIn.status).toBe(200)
+      const acting = yield* support.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
+      expect(acting.status).toBe(200)
+      yield* support.saveSpanish
+      const closed = yield* support.post({ path: "/update-user", body: { language: readerTags.english } })
+      expect(closed.status).toBe(404)
+      const change = yield* support.post({ path: "/change-email", body: { newEmail: "new@example.test" } })
+      expect(change.status).toBe(403)
+      expect(change.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+      expect(store.user).toContainEqual(
+        expect.objectContaining({ id: person.id, language: readerTags.spanish, email: person.email })
+      )
+    })
+  )
 
   it.effect(
     "reserves passkey registration and sign-in changes for the person's own session",
