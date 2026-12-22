@@ -73,3 +73,16 @@ The documentation model files on main matched the accepted revision byte for
 byte. Neither the documentation model nor semantic web had a missing direction.
 The workspace still needs the remaining edits and the final reconciliation of
 changed blocks with both readers' receipts.
+
+## Open issue with imported names
+
+During the table-schema review at `e71496872c`, the documentation model resolved
+`CalendarDay` in the `DateValue` block to the unrelated UI component
+`@inventory/ui/components/calendar.CalendarDay`. The [source import](../../../packages/foundation/modeling/table-schema/src/Value.ts#L16)
+comes from `@beep/schema/LocalDate`. The [schema declaration](../../../packages/foundation/modeling/schema/src/LocalDate/LocalDate.calendarDay.ts#L95)
+checks Gregorian dates.
+
+After three unresolved rounds the orchestrator accepted a description of the
+actual date constraints, retaining the required `DateValue.Encoded` link.
+The resolver still needs a fix and a regression case proving that the local
+import wins over a same-named export elsewhere in the workspace.

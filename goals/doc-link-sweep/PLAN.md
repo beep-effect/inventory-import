@@ -22,7 +22,10 @@ Benjamin chose on 2026-12-22 to [fix every missing link and read only the blocks
 The [package merges and inventory](history/2026-12-22-package-merges.md) left 9,116 directions to write across 68 owners.
 
 1. Give the review a mode that covers only the blocks a branch changed, and prove it on `@beep/table-schema`.
-2. Repair the remaining packages under the regression gate, with shared schemas before their consumers.
+2. Recompute the inventory on the merged pilot. Follow the [grouping decision](../../explorations/jsdoc-interconnections/decisions/2026-12-22-group-the-remaining-link-repairs.md) and
+   [lane assignments](history/2026-12-22-review-lanes.md) for eleven pull requests across four lanes and five waves.
+   Merge each wave before starting the next. Keep owners separate within each group, commit shared schemas first
+   and preserve both readers’ verdicts on every changed block. Escalate after three unresolved rounds.
 3. Reconcile the inventory and the receipts, then start step 4.
 
 The [access reread](history/2026-12-17-access-integration.md#verification-after-the-six-edits) covered
