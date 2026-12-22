@@ -114,11 +114,13 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
 
 describe("the access model on the model's Worker", () => {
   it.live(
-    "refuses a change of role sent with no session",
+    "refuses a change of role and an audit read sent with no session",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { member } = yield* hosted()
       const refused = yield* member.ChangeRole(ivyMadeAdmin).pipe(Effect.flip, Effect.orDie)
       expect(refused).toBeInstanceOf(NotSignedIn)
+      const audit = yield* member.AuditTrail({ reader: O.none() }).pipe(Effect.flip, Effect.orDie)
+      expect(audit).toBeInstanceOf(NotSignedIn)
     })
   )
 
@@ -162,7 +164,9 @@ describe("the access model on the model's Worker", () => {
         [hal.memberId, "admin"],
         [ivy.memberId, "admin"]
       ])
-      const trail = yield* member.AuditTrail({}, { ...as(hal), atLeast: receipt.commits }).pipe(Effect.orDie)
+      const trail = yield* member
+        .AuditTrail({ reader: O.none() }, { ...as(hal), atLeast: receipt.commits })
+        .pipe(Effect.orDie)
       expect(A.head(trail).pipe(O.map((line) => line.action))).toEqual(O.some("ChangedRole"))
     })
   )
@@ -175,7 +179,7 @@ describe("the access model on the model's Worker", () => {
       yield* control.drain
       const people = yield* member.People({}, as(ana)).pipe(Effect.orDie)
       expect(A.map(people, (person) => person.memberId)).toEqual([ana.memberId])
-      const trail = yield* member.AuditTrail({}, as(ana)).pipe(Effect.orDie)
+      const trail = yield* member.AuditTrail({ reader: O.none() }, as(ana)).pipe(Effect.orDie)
       expect(A.every(trail, (line) => line.organizationId === ana.organizationId)).toBe(true)
       expect(A.some(trail, (line) => line.action === "ChangedRole")).toBe(false)
     })

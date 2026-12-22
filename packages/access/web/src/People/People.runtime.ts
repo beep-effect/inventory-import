@@ -10,7 +10,6 @@
 
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import type * as Atom from "effect/reactivity/Atom"
@@ -23,20 +22,15 @@ import type * as ChangeRole from "@inventory/access-domain/People/commands/Chang
 import type * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
 import { readAsPageMember } from "@inventory/client/Member.runtime"
-import { makeModelAtoms } from "@inventory/client/Model.runtime"
 
 import { accessKeys } from "../Access.data.ts"
-
-// The app provides the generated Context.Service. People uses only one-shot RPC.
-const model = makeModelAtoms(AccessMemberApi.Client, {
-  liveClient: () => AccessMemberApi.Client.pipe(Layer.effect(AccessMemberApi.Client))
-})
+import { accessModel } from "../Access/AccessModel.runtime.ts"
 
 /** The roster read through {@link AccessMemberApi} for a founded organization.
  *
  * @category constants
  */
-export const modelPeople = model.queried((client, _get, atLeast) => client.People({}, { atLeast }), {
+export const modelPeople = accessModel.queried((client, _get, atLeast) => client.People({}, { atLeast }), {
   keep: "Unwatched",
   reactivityKeys: accessKeys.people
 })
@@ -49,7 +43,7 @@ const writeOptions = { shows: O.none(), reactivityKeys: O.none() }
  * @category constructors
  */
 export const modelRole = () =>
-  model.command<ChangeRole.Command>()(writeOptions)((client, input, { commandId }) =>
+  accessModel.command<ChangeRole.Command>()(writeOptions)((client, input, { commandId }) =>
     outlivesThePage(client.ChangeRole(input, { commandId, consistency: "eventual" }))
   )
 
@@ -58,7 +52,7 @@ export const modelRole = () =>
  * @category constructors
  */
 export const modelRemove = () =>
-  model.command<RemoveMember.Command>()(writeOptions)((client, input, { commandId }) =>
+  accessModel.command<RemoveMember.Command>()(writeOptions)((client, input, { commandId }) =>
     outlivesThePage(client.RemoveMember(input, { commandId, consistency: "eventual" }))
   )
 

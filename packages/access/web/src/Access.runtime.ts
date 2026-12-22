@@ -1,7 +1,6 @@
 /**
- * The app's runtime provides {@link AccessClient} for exactly three groups: {@link IdentityApi},
- * {@link PeopleApi} and {@link ActivityApi}. Access screens read and write through the atoms on
- * {@link accessApi}.
+ * The app provides {@link AccessClient} for identity and the remaining People HTTP calls.
+ * Activity reads its rows from the member client in Access/AccessModel.runtime.ts.
  *
  * @packageDocumentation
  */
@@ -12,7 +11,7 @@ import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import type { RequestValidation } from "@beep/locale/RequestValidation"
 
-import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import type { IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -28,14 +27,11 @@ type AnyEndpointError =
   | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
 /**
- * The typed client for {@link IdentityApi}, {@link PeopleApi} and {@link ActivityApi}.
+ * The typed client for {@link IdentityApi} and {@link PeopleApi}.
  *
  * @category models
  */
-export type AccessApiClient = HttpApiClient.Client<
-  typeof IdentityApi | typeof PeopleApi | typeof ActivityApi,
-  AnyEndpointError
->
+export type AccessApiClient = HttpApiClient.Client<typeof IdentityApi | typeof PeopleApi, AnyEndpointError>
 
 /**
  * The {@link AccessApiClient} provided under the {@link AccessClient} service tag.
