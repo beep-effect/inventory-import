@@ -21,6 +21,22 @@ import { JourneyFailed } from "./Journey.errors.ts"
 import { step } from "./Sample.task.ts"
 
 /**
+ * The alert dialog can have readable text before its opening transition reveals it in a screenshot.
+ * Wait for the actual presentation, including on browsers with reduced motion.
+ *
+ * @category programs
+ */
+export const shownDialog = (page: Page) =>
+  step(() =>
+    page.waitForFunction(() => {
+      const dialog = document.querySelector('[role="alertdialog"]:not([data-starting-style]):not([data-ending-style])')
+      return (
+        dialog instanceof HTMLElement && dialog.getClientRects().length > 0 && getComputedStyle(dialog).opacity === "1"
+      )
+    })
+  ).pipe(Effect.asVoid)
+
+/**
  * Update the last completed step before starting another browser operation.
  *
  * @category models
@@ -78,21 +94,23 @@ export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
  *
  * @category programs
  */
-export const captureFailure = (input: { readonly page: Page; readonly folder: string }) =>
+export const captureFailure = (input: { readonly page: Page; readonly folder: string; readonly otherTab?: boolean }) =>
   Effect.addFinalizer((exit) =>
     Exit.match(exit, {
       onSuccess: () => Effect.void,
       onFailure: () =>
-        step(() =>
-          input.page.screenshot({
-            path: `${input.folder}/failure.png`,
-            timeout: 3000,
-            animations: "disabled",
-            mask: [input.page.locator("input, textarea, [contenteditable=true]")]
-          })
-        ).pipe(
-          Effect.catch(() => Console.warn("The failure screenshot was unavailable.")),
-          Effect.asVoid
-        )
+        input.page.isClosed()
+          ? Effect.void
+          : step(() =>
+              input.page.screenshot({
+                path: `${input.folder}/${input.otherTab === true ? "failure-other-tab" : "failure"}.png`,
+                timeout: 3000,
+                animations: "disabled",
+                mask: [input.page.locator("input, textarea, [contenteditable=true]")]
+              })
+            ).pipe(
+              Effect.catch(() => Console.warn("The failure screenshot was unavailable.")),
+              Effect.asVoid
+            )
     })
   )
