@@ -140,19 +140,18 @@ const companionPlans = Effect.fn("Docs.companionPlans")(function* (input: {
   const { sources } = input
   const lines = A.empty<Line>()
   const plans = A.empty<LinkPlan>()
-  for (const entry of input.files) {
-    const missing = A.flatMap(entry.exports, (api) => api.missing)
-    if (A.isReadonlyArrayEmpty(missing)) continue
+  const action = input.write ? "written" : "proposed"
+  const candidates = A.map(input.files, (entry) => ({
+    entry,
+    missing: A.reduce(entry.exports, 0, (count, api) => count + api.missing.length)
+  }))
+  for (const { entry, missing } of A.filter(candidates, (candidate) => candidate.missing > 0)) {
     const source = sources[entry.file]
     if (source === undefined) return yield* RepoError.make({ path: entry.file, message: "No source for link edits" })
     const result = fixCompanions({ ...entry, source })
     if (Result.isFailure(result)) return yield* RepoError.make({ path: entry.file, message: result.failure })
     const { places, text } = result.success
-    lines.push(
-      out(
-        `${entry.file}  ${places} links ${input.write ? "written" : "proposed"}, ${missing.length - places} left for manual editing`
-      )
-    )
+    lines.push(out(`${entry.file}  ${places} links ${action}, ${missing - places} left for manual editing`))
     if (places > 0) plans.push({ file: entry.file, source, text })
   }
   return { lines, plans }
