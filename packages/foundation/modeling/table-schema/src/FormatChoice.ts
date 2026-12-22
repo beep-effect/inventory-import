@@ -42,7 +42,7 @@ export declare namespace FormatChoiceId {
 }
 
 /**
- * The two words a yes or no is printed as.
+ * The two words a yes or no is printed as. {@link FormatParameters} supplies them through `flagWords`.
  *
  * @see {@link FlagWords.Encoded} for the `valueIfTrue` and `valueIfFalse` fields
  * @category models

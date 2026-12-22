@@ -180,7 +180,7 @@ export declare namespace TextInput {
  *
  * **Details**
  *
- * A rule prints a number ({@link NumberInput}), a day ({@link DayInput}), an instant ({@link InstantInput}), a yes or no ({@link FlagInput}) or text ({@link TextInput}).
+ * {@link formatValue} prints a number ({@link NumberInput}), a day ({@link DayInput}), an instant ({@link InstantInput}), a yes or no ({@link FlagInput}) or text ({@link TextInput}).
  *
  * @see {@link FormatInput.Encoded} for the input alternatives including `NumberInput.Encoded` and `DayInput.Encoded`
  * @category models
@@ -257,7 +257,7 @@ export declare namespace FormatRefusedReason {
  *
  * **Details**
  *
- * A value a rule could not print, with its {@link FormatRefusedReason} and the text at fault: a currency code or a unit the locale does not know, a fraction where a label needs a whole number, a number with no label, a zone that is not one.
+ * A value {@link formatValue} could not print, with its {@link FormatRefusedReason} and the text at fault: a currency code or a unit the locale does not know, a fraction where a label needs a whole number, a number with no label, a zone that is not one.
  *
  * @see {@link FormatRefused.Encoded} for the `reason` and `text` fields
  * @category models

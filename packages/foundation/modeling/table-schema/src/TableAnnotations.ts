@@ -89,7 +89,7 @@ export declare namespace ColumnAnnotation {
  *
  * **Details**
  *
- * The default table declared by a row, before the reader checks its names against that row.
+ * The reader checks the names in the default table against the row and reports each {@link AnnotationProblem}.
  *
  * @see {@link TableAnnotation.Encoded} for the `columns` and `opening` fields
  * @category models

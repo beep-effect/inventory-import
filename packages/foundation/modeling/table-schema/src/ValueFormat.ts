@@ -68,7 +68,7 @@ export declare namespace StringConstant {
  *
  * **Details**
  *
- * The wire tags this case `propertyType`, but it names a property whose
+ * The wire tags this case `propertyType`. Its {@link PropertyApiName} identifies the property whose
  * *value* supplies the text. Nothing is fetched: when that property is not
  * loaded or is null there is no text.
  *
@@ -504,7 +504,7 @@ export declare namespace DurationFormatStyle {
 // -----------------------------------------------------------------------------
 
 /**
- * Number printed as it is, with no unit and no scaling.
+ * Number printed as it is, with no unit and no scaling. {@link NumberFormatOptions} controls the digits.
  *
  * @see {@link NumberFormatStandard.Encoded} for the `Standard` record with `baseFormatOptions`
  * @category models
@@ -596,6 +596,7 @@ export declare namespace NumberFormatFixedValues {
 
 /**
  * Number printed as an amount of money in a currency.
+ * A {@link PropertyOrConstant} supplies the currency code and {@link CurrencyStyle} controls its display.
  *
  * @see {@link NumberFormatCurrency.Encoded} for the `Currency` record with `baseFormatOptions` and `style`
  * @category models
@@ -635,7 +636,7 @@ export declare namespace NumberFormatCurrency {
  *
  * **Details**
  *
- * Number printed with a unit the locale knows how to write, such as `meter` or `celsius`.
+ * A {@link PropertyOrConstant} supplies a unit the locale knows how to write, such as `meter` or `celsius`.
  *
  * @see {@link NumberFormatStandardUnit.Encoded} for the `StandardUnit` record with `baseFormatOptions` and `unit`
  * @category models
@@ -673,7 +674,7 @@ export declare namespace NumberFormatStandardUnit {
  *
  * **Details**
  *
- * Number printed with a free-text unit after it, such as "1,500 widgets".
+ * {@link NumberFormatOptions} controls the digits and a {@link PropertyOrConstant} supplies the unit, as in "1,500 widgets".
  *
  * @see {@link NumberFormatCustomUnit.Encoded} for the `CustomUnit` record with `baseFormatOptions` and `unit`
  * @category models
@@ -999,7 +1000,7 @@ export declare namespace DatetimeLocalizedFormat {
 }
 
 /**
- * How a calendar date or an instant is printed: by a custom pattern or by a locale-aware preset.
+ * A date or instant uses a custom pattern ({@link DatetimeStringFormat}) or a locale-aware preset ({@link DatetimeLocalizedFormat}).
  *
  * @see {@link DatetimeFormat.Encoded} for the input alternatives `DatetimeStringFormat.Encoded` and `DatetimeLocalizedFormat.Encoded`
  * @category models
@@ -1084,7 +1085,7 @@ export declare namespace UserTimezone {
 }
 
 /**
- * Time zone an instant is printed in: one fixed zone, or each viewer's own.
+ * An instant appears in a fixed zone ({@link StaticTimezone}) or the viewer's own zone ({@link UserTimezone}).
  *
  * **Example** (Tell a fixed zone from the viewer's zone)
  *

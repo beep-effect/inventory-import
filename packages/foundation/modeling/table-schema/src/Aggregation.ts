@@ -27,7 +27,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Direction in which result groups are sorted by a metric.
+ * Direction in which an {@link Aggregation} sorts result groups by a metric.
  *
  * The wire has no "unordered" literal: a metric that does not order the
  * result simply omits its direction, which is `None` here.
@@ -394,6 +394,8 @@ export declare namespace MaxAggregation {
  *
  * **Gotchas**
  *
+ * Repeated values count once. {@link FilledAggregation} counts every object with a value.
+ *
  * @see {@link ExactDistinctAggregation.Encoded} for the `ExactDistinct` record with `property` and `name`
  * @category models
  */
@@ -682,7 +684,7 @@ export declare namespace ExactGrouping {
 }
 
 /**
- * One way to divide objects into groups before aggregating them.
+ * One way to divide objects into groups before aggregating them. The current case is {@link ExactGrouping}.
  *
  * @see {@link GroupBy.Encoded} for the `ExactGrouping.Encoded` input for GroupBy
  * @category models
@@ -779,7 +781,7 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
  *
  * **Details**
  *
- * A metric orders the result only when there is at most one grouping.
+ * An {@link Aggregation} can order the result only when the request has at most one {@link GroupBy} entry.
  *
  * A metric never orders the result when a grouping keeps a null group.
  * {@link AggregationOrderingChecks} applies both rules.
@@ -892,7 +894,7 @@ export declare namespace AggregationRow {
 }
 
 /**
- * What an aggregation returns: one row per group.
+ * What an aggregation returns: one {@link AggregationRow} per group.
  *
  * @see {@link AggregateResponse.Encoded} for the `excludedItems` and `data` fields
  * @category models
@@ -956,7 +958,7 @@ export declare namespace CountKey {
 }
 
 /**
- * Identifies one metric of one property among a row's metrics.
+ * Identifies one {@link PropertyMetricKind} for a property. The other {@link MetricKey} case, {@link CountKey}, counts objects.
  *
  * @see {@link PropertyMetricKey.Encoded} for the `Property` record with `property` and `metric`
  * @category models
@@ -988,7 +990,7 @@ export declare namespace PropertyMetricKey {
 }
 
 /**
- * What a conventionally named metric stands for: the object count, or one metric of one property.
+ * What a conventionally named metric stands for: the object count ({@link CountKey}) or one metric of one property ({@link PropertyMetricKey}).
  *
  * **Example** (Describe a metric key)
  *

@@ -55,7 +55,7 @@ export declare namespace Calculation {
  *
  * **Details**
  *
- * as the data type it is drawn as holds one: a safe whole number or a float as a number, a long as a bigint, a decimal as its digits, a day, an instant.
+ * A {@link TotalValue} holds a scalar according to its {@link PropertyTypeKind}. A safe integer or float uses a number, a long uses a bigint and a decimal keeps its digits. Days and instants retain their own representations.
  *
  * @see {@link TotalScalar.Encoded} for the input alternatives including `string` and `number`
  * @category models

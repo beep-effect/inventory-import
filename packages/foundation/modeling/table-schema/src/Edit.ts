@@ -400,7 +400,7 @@ export declare namespace SavedEdit {
  *
  * **Details**
  *
- * Why a value was not saved, in words, naming the column.
+ * The {@link PropertyApiName} identifies the column whose value the source refused to save.
  *
  * @see {@link EditProblem.Encoded} for the `property` and `words` fields
  * @category models
@@ -640,7 +640,7 @@ export declare namespace LogNote {
  *
  * **Details**
  *
- * Nothing is left to undo, a save or undo of this visit is still on its way, or the row was changed since this visit last wrote it (or is gone).
+ * The {@link EditLog} has nothing left to undo, a save or undo is pending, or another change removed or replaced the row.
  *
  * @see {@link UndoRefused.Encoded} for the input alternatives including `Nothing.Encoded` and `StillSaving.Encoded`
  * @category models
