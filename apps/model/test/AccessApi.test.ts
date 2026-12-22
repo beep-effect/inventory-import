@@ -10,7 +10,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -177,8 +177,9 @@ describe("the access model on the model's Worker", () => {
           "--name",
           "Harbor Goods"
         ]).pipe(Effect.flip, Effect.orDie)
-        expect(rejected).toBeInstanceOf(CallRejected)
-        expect(rejected).toMatchObject({ rpc: "FoundOrganization", error: { _tag: "NotAnOperator" } })
+        assertTrue(rejected instanceof CallRejected)
+        expect(rejected.rpc).toBe("FoundOrganization")
+        assertSome(S.decodeUnknownOption(NotAnOperator)(rejected.error), NotAnOperator.make({}))
         const errors = yield* TestConsole.errorLines
         expect(errors).toHaveLength(1)
         assertSome(
