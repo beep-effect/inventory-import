@@ -88,6 +88,8 @@ export declare namespace DepthCap {
  *
  * `maxDepth` caps the chain's length; it defaults to 256.
  *
+ * The `maxDepth` setting uses {@link DepthCap} to bound the chain returned by {@link Walker.ascend}.
+ *
  * **Gotchas**
  *
  * A **relative** ceiling is a **defect**, not a typed failure, and is never resolved against the process working

@@ -52,6 +52,7 @@ export declare namespace EnrolledRepository {
  * The machine's enrollment, as its file holds it
  *
  * @see {@link LocalEnrollment.Encoded} for fields such as `worker` and `person`
+ * @see {@link Enrollment} for the enrollment sent to the worker without local clone folders
  * @category models
  */
 export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand: unique symbol }>()(

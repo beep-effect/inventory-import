@@ -12,7 +12,7 @@ import { NoteId, NoteInput } from "./NoteInput.ts"
 /**
  * A note read from the test database
  *
- * @see {@link Note.Encoded} for the input fields `id` and `body`
+ * @see {@link Note.Encoded} for input fields such as `id` and `body`
  */
 export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -29,7 +29,7 @@ export declare namespace Note {
   /**
    * The input representation of `Note`.
    *
-   * @see {@link Note} for the schema that checks the input fields `id` and `body`
+   * @see {@link Note} for the schema that checks input fields such as `id` and `body`
    * @category models
    */
   export interface Encoded {

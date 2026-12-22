@@ -84,7 +84,7 @@ export declare namespace Reverted {
 /**
  * Why a merge counts as failed
  *
- * @see {@link Failure.Encoded} for the input alternatives `Reworked.Encoded` and `Reverted.Encoded`
+ * @see {@link Failure.Encoded} for the input alternatives {@link Reworked.Encoded} and {@link Reverted.Encoded}
  * @category models
  */
 export const Failure = FailureKind.mapMembers(() => Tuple.make(Reworked, Reverted)).pipe(
@@ -96,7 +96,7 @@ export declare namespace Failure {
   /**
    * A failure, as stored.
    *
-   * @see {@link Failure} for the schema that distinguishes the cases `Reworked.Encoded` and `Reverted.Encoded`
+   * @see {@link Failure} for the schema that distinguishes the cases {@link Reworked.Encoded} and {@link Reverted.Encoded}
    * @category models
    */
   export type Encoded = Reworked.Encoded | Reverted.Encoded

@@ -30,6 +30,7 @@ const TargetKind = LiteralKit(["Merge", "Unit"]).pipe(
  * A merge, by its commit.
  *
  * @see {@link ToMerge.Encoded} for fields such as `kind` and `repository`
+ * @see {@link LinkTarget} for the choice between a merge and a unit of work
  * @category models
  */
 export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace ToMerge {
  * A unit of work, by the kind and id the repository gives it.
  *
  * @see {@link ToUnit.Encoded} for fields such as `kind` and `repository`
+ * @see {@link LinkTarget} for the choice between a merge and a unit of work
  * @category models
  */
 export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>()(
@@ -190,6 +192,8 @@ export declare namespace Confidence {
  * **Details**
  *
  * A session belongs to a merge or a unit of work, by the evidence listed, with a confidence the rule gave it.
+ *
+ * Each {@link LinkEvidence} entry supports the link. {@link Confidence} gives the range of scores.
  *
  * @see {@link Link.Encoded} for fields such as `session` and `target`
  * @category models

@@ -38,7 +38,7 @@ export const checked = sqliteTable(
  *
  * The fixture reads these rows from `checked`.
  *
- * @see {@link Checked.Encoded} for the input fields `id` and `body`
+ * @see {@link Checked.Encoded} for input fields such as `id` and `body`
  */
 export class Checked extends S.Opaque<Checked, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -57,7 +57,7 @@ export declare namespace Checked {
   /**
    * The input representation of `Checked`.
    *
-   * @see {@link Checked} for the schema that checks the input fields `id` and `body`
+   * @see {@link Checked} for the schema that checks input fields such as `id` and `body`
    * @category models
    */
   export interface Encoded {
@@ -76,7 +76,7 @@ export declare namespace Checked {
  *
  * What a test writes into `checked`: any text and any number, so a write can reach the table's checks.
  *
- * @see {@link CheckedInput.Encoded} for the input fields `id` and `body`
+ * @see {@link CheckedInput.Encoded} for input fields such as `id` and `body`
  */
 export class CheckedInput extends S.Opaque<CheckedInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,7 +91,7 @@ export declare namespace CheckedInput {
   /**
    * The input representation of `CheckedInput`.
    *
-   * @see {@link CheckedInput} for the schema that checks the input fields `id` and `body`
+   * @see {@link CheckedInput} for the schema that checks input fields such as `id` and `body`
    * @category models
    */
   export interface Encoded {

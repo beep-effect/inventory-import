@@ -82,6 +82,7 @@ export declare namespace OnUnreadable {
  * ```
  *
  * @see {@link OnUnreadableArray.Encoded} for the input alternatives `"Fail"` and `"Skip"`
+ * @see {@link OnUnreadable} for the complete policy list, including the recording option
  * @category models
  */
 export const OnUnreadableArray = OnUnreadable.pick(["Fail", "Skip"]).pipe(
@@ -260,6 +261,8 @@ export declare namespace DescendOptions {
  * array-returning overload while the implementation resolved a {@link DescendResult}, and every array method on it
  * would fail with no type error anywhere.
  *
+ * Unlike {@link DescendOptions}, this mode returns a {@link DescendResult} that includes unreadable directories.
+ *
  * **Example** (Construct record-mode descent options)
  *
  * ```ts
@@ -326,6 +329,7 @@ export declare namespace DescendRecordOptions {
  * ```
  *
  * @see {@link UnreadableDirectory.Encoded} for the `path` and `cause` fields
+ * @see {@link DescendResult} for the result that collects unreadable directories
  * @category models
  */
 export class UnreadableDirectory extends S.Opaque<UnreadableDirectory, { readonly brand: unique symbol }>()(
@@ -372,6 +376,7 @@ export declare namespace UnreadableDirectory {
  * ```
  *
  * @see {@link DescendResult.Encoded} for the `matches` and `unreadable` fields
+ * @see {@link UnreadableDirectory} for the path and cause recorded for each unreadable directory
  * @category models
  */
 export class DescendResult extends S.Opaque<DescendResult, { readonly brand: unique symbol }>()(
@@ -418,6 +423,7 @@ export declare namespace DescendResult {
  * ```
  *
  * @see {@link DescendError.Encoded} for fields such as `_tag` and `pattern`
+ * @see {@link DescendErrorReason} for the possible reasons for stopping the walk
  * @category errors
  */
 export class DescendError extends S.TaggedError<DescendError, { readonly brand: unique symbol }>($I.id("DescendError"))(

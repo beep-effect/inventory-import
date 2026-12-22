@@ -85,6 +85,7 @@ const expansionStage = Match.type<GlobPatternError | DescendError>().pipe(
  * ```
  *
  * @see {@link CompileAndExpandOptions.Encoded} for the `glob` field
+ * @see {@link GlobPatternOptions} for the settings and defaults used when compiling the pattern
  * @category models
  */
 export class CompileAndExpandOptions extends S.Opaque<CompileAndExpandOptions, { readonly brand: unique symbol }>()(
@@ -120,6 +121,8 @@ export declare namespace CompileAndExpandOptions {
  * fixes, so `cause` keeps the underlying typed error intact rather than flattening it into a string. Read
  * {@link GlobExpansionError.stage} when only the phase matters; either way the original payload (a guard's
  * `limit`, a descent's `path`) is still there.
+ *
+ * The cause is a {@link GlobPatternError} during compilation or a {@link DescendError} during traversal.
  *
  * **Example** (Retain the descent failure phase)
  *

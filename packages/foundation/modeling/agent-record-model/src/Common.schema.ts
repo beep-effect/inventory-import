@@ -174,7 +174,7 @@ export declare namespace RepositoryName {
  *
  * A person, as their GitHub login: bound to the ingest token the Worker issued, and stamped by the Worker.
  *
- * @see {@link GitHubLogin.Encoded} for the git hub login supplied as a string
+ * @see {@link GitHubLogin.Encoded} for the GitHub login supplied as a string
  * @category models
  */
 export const GitHubLogin = S.String.check(
@@ -185,7 +185,7 @@ export declare namespace GitHubLogin {
   /**
    * The encoded form accepted by the `GitHubLogin` schema.
    *
-   * @see {@link GitHubLogin} for the schema that checks the git hub login supplied as a string
+   * @see {@link GitHubLogin} for the schema that checks the GitHub login supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -284,6 +284,8 @@ export declare namespace KnownText {
  *
  * A text setting, recorded or unknown. Decoding refuses a missing one: "Unknown" is written, never assumed.
  *
+ * Use {@link KnownText} for a recorded value and {@link UnknownSetting} when the source did not record one.
+ *
  * @see {@link TextSetting.Encoded} for the input alternatives `KnownText.Encoded` and `UnknownSetting.Encoded`
  * @category models
  */
@@ -296,7 +298,7 @@ export declare namespace TextSetting {
   /**
    * The encoded form accepted by the `TextSetting` schema.
    *
-   * @see {@link TextSetting} for the schema that distinguishes the cases `KnownText.Encoded` and `UnknownSetting.Encoded`
+   * @see {@link TextSetting} for the schema that distinguishes the cases {@link KnownText.Encoded} and {@link UnknownSetting.Encoded}
    * @category models
    */
   export type Encoded = KnownText.Encoded | UnknownSetting.Encoded
@@ -339,6 +341,8 @@ export declare namespace KnownFlag {
  *
  * An on-or-off setting, recorded or unknown. An unrecorded flag is unknown, never off.
  *
+ * Use {@link KnownFlag} for a recorded value and {@link UnknownSetting} when the source did not record one.
+ *
  * @see {@link FlagSetting.Encoded} for the input alternatives `KnownFlag.Encoded` and `UnknownSetting.Encoded`
  * @category models
  */
@@ -351,7 +355,7 @@ export declare namespace FlagSetting {
   /**
    * The encoded form accepted by the `FlagSetting` schema.
    *
-   * @see {@link FlagSetting} for the schema that distinguishes the cases `KnownFlag.Encoded` and `UnknownSetting.Encoded`
+   * @see {@link FlagSetting} for the schema that distinguishes the cases {@link KnownFlag.Encoded} and {@link UnknownSetting.Encoded}
    * @category models
    */
   export type Encoded = KnownFlag.Encoded | UnknownSetting.Encoded
@@ -364,6 +368,8 @@ export declare namespace FlagSetting {
  *
  * Who wrote a record: the person (stamped by the Worker from the token), the machine and the harness account. An
  * account the harness did not record is unknown.
+ *
+ * The token identifies the person by {@link GitHubLogin}. The source records the {@link MachineName} and uses {@link TextSetting} for the account.
  *
  * @see {@link Writer.Encoded} for fields such as `person` and `machine`
  * @category models

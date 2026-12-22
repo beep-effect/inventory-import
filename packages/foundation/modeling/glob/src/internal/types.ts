@@ -34,7 +34,7 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
  *
  * The schema states the option domain. Engine entry points take the plain
  * encoded bag ({@link EngineOptionsInput}) without decoding it: validation
- * lives in the facade's GlobPatternOptions schema, and the engine only
+ * lives in the facade's {@link GlobPatternOptions} schema, and the engine only
  * hard-validates the numeric caps (assertCap) because a bad cap is a wiring
  * bug wherever it comes from — a NaN or fractional cap still dies as
  * InvalidCap at the engine rather than as a schema error.

@@ -582,7 +582,7 @@ export declare namespace ReportedTokenCount {
   /**
    * A token total as reported by the provider.
    *
-   * @see {@link ReportedTokenCount} for the schema that distinguishes the cases including `number` and `null`
+   * @see {@link ReportedTokenCount} for the schema that turns an absent or null total into zero
    * @category models
    */
   export type Encoded = number | null | undefined
@@ -665,6 +665,7 @@ export declare namespace ModelUsage {
  * Which model answered, whether it was a fallback, and what the call used.
  *
  * @see {@link ModelAnswered.Encoded} for fields such as `model` and `fallback`
+ * @see {@link ModelUsage} for the usage measured for the call
  * @category models
  */
 export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: unique symbol }>()(
@@ -683,6 +684,7 @@ export declare namespace ModelAnswered {
    * Which model answered, whether it was a fallback, and the measured usage.
    *
    * @see {@link ModelAnswered} for the schema that checks fields such as `model` and `fallback`
+   * @see {@link ModelUsage.Encoded} for the usage fields supplied with an answer
    * @category models
    */
   export interface Encoded {

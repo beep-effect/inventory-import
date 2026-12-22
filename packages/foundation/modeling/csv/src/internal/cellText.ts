@@ -28,7 +28,7 @@ export declare namespace CsvText {
   /**
    * Cell text before the reader applies trimming.
    *
-   * @see {@link CsvText} for the schema that checks the csv text supplied as a string
+   * @see {@link CsvText} for the schema that trims whitespace from the cell text
    * @category models
    */
   export type Encoded = string

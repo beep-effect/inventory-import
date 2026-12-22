@@ -48,7 +48,7 @@ export declare namespace SqlWord {
   /**
    * A case-insensitive word before the stored-table normalizer folds its case.
    *
-   * @see {@link SqlWord} for the schema that checks the sql word supplied as a string
+   * @see {@link SqlWord} for the schema that converts a SQL word to uppercase
    * @category models
    */
   export type Encoded = string
@@ -83,7 +83,7 @@ export declare namespace SqlText {
   /**
    * The SQL expression before comments and spacing are normalized.
    *
-   * @see {@link SqlText} for the schema that checks the sql text supplied as a string
+   * @see {@link SqlText} for the schema that normalizes the spelling of SQL text
    * @category models
    */
   export type Encoded = string
@@ -96,6 +96,8 @@ export declare namespace SqlText {
  *
  * One column: its stored name, its declared type upper-cased (SQLite reads a type without regard to case), whether it
  * refuses NULL, its default as SQL text, and its place in the primary key (0: not in it).
+ *
+ * {@link SqlWord} normalizes the declared type and {@link SqlText} normalizes the default expression.
  *
  * @see {@link StoredColumn.Encoded} for fields such as `name` and `type`
  * @category models
@@ -189,6 +191,8 @@ export declare namespace StoredForeignKey {
  * a part with its case's `make` (a column's collation is `BINARY` unless one is given), and the decode upper-cases the
  * collation and writes the expression in its one form.
  *
+ * {@link SqlWord} normalizes the collation and {@link SqlText} normalizes the expression.
+ *
  * @see {@link IndexPart.Encoded} for the input alternatives `Column.Encoded` and `Expression.Encoded`
  * @category models
  */
@@ -278,6 +282,8 @@ export declare namespace IndexPart {
  *
  * One index made by `CREATE INDEX`: its name, whether it is unique, its parts in order, and its `WHERE` as SQL text
  * when it is partial. An index SQLite makes for a primary key or a unique constraint is not one of these.
+ *
+ * Each {@link IndexPart} describes a key component. The optional WHERE clause uses {@link SqlText}.
  *
  * @see {@link StoredIndex.Encoded} for fields such as `name` and `unique`
  * @category models

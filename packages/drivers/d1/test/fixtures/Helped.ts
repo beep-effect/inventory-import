@@ -293,7 +293,7 @@ export declare namespace Huge {
  *
  * JavaScript rounds the last digits when printing the lower bound.
  *
- * @see {@link Far.Encoded} for the far supplied as a number
+ * @see {@link Far.Encoded} for the numeric input before the lower bound is checked
  */
 export const Far = S.Finite.check(S.isGreaterThanOrEqualTo(4611686018427387904)).pipe(
   $I.annotate("HelpedFar", { description: "A number of at least 2^62" }),
@@ -310,7 +310,7 @@ export declare namespace Far {
   /**
    * The input representation of `Far`.
    *
-   * @see {@link Far} for the schema that checks the far supplied as a number
+   * @see {@link Far} for the schema that requires a number of at least 2^62
    * @category models
    */
   export type Encoded = number

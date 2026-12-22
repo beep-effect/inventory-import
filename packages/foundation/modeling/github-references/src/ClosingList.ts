@@ -112,6 +112,10 @@ export const REFERENCE_KEYWORDS = ReferenceKeyword.literals
 /**
  * A closing or non-closing keyword accepted by the list dialect.
  *
+ * **Details**
+ *
+ * {@link ClosingKeyword} identifies words that close an issue. {@link ReferenceKeyword} identifies words that only refer to it.
+ *
  * **Example** (Recognize both keyword sets)
  *
  * ```ts
@@ -585,6 +589,7 @@ const isJsRegexWhitespaceWithoutARegex = (char: string | undefined): boolean =>
  * ```
  *
  * @see {@link HarvestedReferenceList.Encoded} for fields such as `keyword` and `closing`
+ * @see {@link ReferenceList} for the reference fields before source offsets are added
  * @category models
  */
 export class HarvestedReferenceList extends S.Opaque<HarvestedReferenceList, { readonly brand: unique symbol }>()(

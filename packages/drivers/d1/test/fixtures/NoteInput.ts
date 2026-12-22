@@ -70,6 +70,10 @@ export declare namespace NoteInput {
 /**
  * The notes a batch statement writes from JSON
  *
+ * **Details**
+ *
+ * The `notes` string contains a JSON array of {@link NoteInput} values.
+ *
  * @see {@link JsonBatchRequest.Encoded} for the input field `notes`
  */
 export class JsonBatchRequest extends S.Opaque<JsonBatchRequest, { readonly brand: unique symbol }>()(

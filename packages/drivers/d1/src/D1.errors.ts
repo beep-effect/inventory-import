@@ -200,7 +200,7 @@ export declare namespace D1BatchMismatch {
  * schema first, and a check is never stricter than its schema, so a refusal means the two disagree: right code rules
  * it out, and the statement dies with this defect, never a failure a caller handles. Its batch wrote nothing. It keeps
  * the table and the check's name, never a bound value and never the rest of D1's message. An unnamed check, a
- * `UNIQUE`, `NOT NULL` or `FOREIGN KEY` failure stays a `D1Error` at `execute`.
+ * `UNIQUE`, `NOT NULL` or `FOREIGN KEY` failure stays a {@link D1Error} at `execute`.
  *
  * @see {@link D1CheckRefused.Encoded} for fields such as `_tag` and `table`
  * @category errors

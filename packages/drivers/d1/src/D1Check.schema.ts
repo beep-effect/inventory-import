@@ -35,6 +35,7 @@ const Segment = S.String.check(
  * For a check spanning several columns, the column part names the first one guarded.
  *
  * @see {@link CheckParts.Encoded} for fields such as `table` and `column`
+ * @see {@link CheckName} for the name decoded into these parts
  * @category models
  */
 export class CheckParts extends S.Opaque<CheckParts, { readonly brand: unique symbol }>()(
@@ -82,6 +83,7 @@ type WrittenName = typeof WrittenName.Type
  * ```
  *
  * @see {@link CheckName.Encoded} for the three parts of a check name separated by underscores
+ * @see {@link CheckParts} for the three parts returned by decoding
  * @category models
  */
 export const CheckName = WrittenName.pipe(

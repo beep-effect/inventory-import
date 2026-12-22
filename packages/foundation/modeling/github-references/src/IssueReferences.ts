@@ -176,6 +176,7 @@ export declare namespace IssueReference {
  * ```
  *
  * @see {@link BareLineReference.Encoded} for the `issueNumber` and `keyword` fields
+ * @see {@link IssueReference} for the reference with source offsets
  * @category models
  */
 export class BareLineReference extends S.Opaque<BareLineReference, { readonly brand: unique symbol }>()(

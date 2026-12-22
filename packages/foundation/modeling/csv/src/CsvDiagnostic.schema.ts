@@ -355,6 +355,7 @@ export declare namespace CsvTextLimit {
  * The text went past one of its caps. Always fatal: a cap keeps a hostile file in the typed channel.
  *
  * @see {@link LimitExceeded.Encoded} for fields such as `kind` and `limit`
+ * @see {@link CsvTextLimit} for the limits that can stop parsing
  * @category models
  */
 export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: unique symbol }>()(
@@ -611,6 +612,8 @@ export declare namespace CsvDiagnostic {
  * **Details**
  *
  * Any finding a read can make, warning or fatal: the ten kinds in one closed union.
+ *
+ * {@link CsvWarningFinding} lists recoverable findings and {@link CsvFatalFinding} lists failures that stop parsing.
  *
  * @see {@link CsvFinding.Encoded} for the input alternatives including `UnterminatedQuote.Encoded` and `StrayQuote.Encoded`
  * @category models

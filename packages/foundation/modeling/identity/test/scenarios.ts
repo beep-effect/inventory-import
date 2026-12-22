@@ -83,7 +83,11 @@ export declare namespace Count {
 /**
  * A count a second person checked.
  *
- * @see {@link CheckedCount.Encoded} for the input fields `shelf` and `counted`
+ * **Details**
+ *
+ * The `shelf` and `counted` fields come from {@link Count}.
+ *
+ * @see {@link CheckedCount.Encoded} for the input fields `shelf`, `counted` and `checkedBy`
  * @category models
  */
 export class CheckedCount extends Count.extend<CheckedCount>($I.id("CheckedCount"))(
@@ -98,7 +102,7 @@ export declare namespace CheckedCount {
   /**
    * The input representation of `CheckedCount`.
    *
-   * @see {@link CheckedCount} for the schema that checks the input fields `shelf` and `counted`
+   * @see {@link CheckedCount} for the schema that checks the input fields `shelf`, `counted` and `checkedBy`
    * @category models
    */
   export interface Encoded {
@@ -280,6 +284,7 @@ export interface ThreadNode {
  * The recursive schema uses a data-first annotation so inference does not depend on its own declared type.
  *
  * @see {@link Thread.Encoded} for the input fields `text` and `replies`
+ * @see {@link ThreadNode} for the decoded node and its recursive replies
  * @category schemas
  */
 export const Thread: S.Codec<ThreadNode, Thread.Encoded> = $I.annotate(
@@ -335,9 +340,9 @@ export const shelfCodeForm = S.isPattern(/^[A-Z]{3}-\d+$/, { description: "Three
  *
  * **Details**
  *
- * The schema checks that the count is a whole number.
+ * The integer check is followed by {@link notNegative}, which rejects counts below zero.
  *
- * @see {@link Counted.Encoded} for the counted supplied as a number
+ * @see {@link Counted.Encoded} for the numeric input before validation
  * @category schemas
  */
 export const Counted = S.Int.check(notNegative).pipe($I.annotate("Counted", { description: "A count as entered" }))
@@ -385,6 +390,7 @@ export const makeLimit: {
  * At most twelve on one shelf.
  *
  * @see {@link ShelfLimit.Encoded} for the shelf limit supplied as a number
+ * @see {@link makeLimit} for the factory that sets the limit to 12
  * @category schemas
  */
 export const ShelfLimit = makeLimit($I, "ShelfLimit", 12)

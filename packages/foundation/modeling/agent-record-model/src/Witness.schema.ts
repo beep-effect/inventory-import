@@ -164,6 +164,7 @@ export declare namespace WitnessTable {
  * A session as one harness saw it: who ran it where, and its settings.
  *
  * @see {@link WitnessSession.Encoded} for fields such as `kind` and `session`
+ * @see {@link RunSettings} for the settings recorded for this session
  * @category models
  */
 export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: unique symbol }>()(
@@ -302,6 +303,7 @@ export declare namespace Usage {
  * One call to a model, with the model the harness named and its usage.
  *
  * @see {@link WitnessModelCall.Encoded} for fields such as `kind` and `session`
+ * @see {@link Usage} for the token counts recorded for this call
  * @category models
  */
 export class WitnessModelCall extends S.Opaque<WitnessModelCall, { readonly brand: unique symbol }>()(
@@ -575,6 +577,7 @@ export declare namespace WitnessUnread {
  * A row of the Witness tables; its kind names the table.
  *
  * @see {@link WitnessRow.Encoded} for the input alternatives including `WitnessSession.Encoded` and `WitnessTurn.Encoded`
+ * @see {@link WitnessTable} for the table names used as row kinds
  * @category models
  */
 export const WitnessRow = WitnessTable.mapMembers(() =>

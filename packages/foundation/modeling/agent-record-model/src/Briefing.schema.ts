@@ -131,6 +131,7 @@ export declare namespace BriefingEvent {
  * An outcome and its proposed subject before admission to the briefing
  *
  * @see {@link BriefingCandidate.Encoded} for fields such as `repository` and `subject`
+ * @see {@link Briefing} for the briefing that lists admitted events
  * @category models
  */
 export class BriefingCandidate extends S.Opaque<BriefingCandidate, { readonly brand: unique symbol }>()(

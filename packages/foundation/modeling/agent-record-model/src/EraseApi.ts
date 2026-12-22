@@ -30,6 +30,7 @@ const evidencePath = S.String.check(
  * A replacement exists only for a manifest that still describes surviving files.
  *
  * @see {@link EraseEdit.Encoded} for fields such as `key` and `before`
+ * @see {@link Manifest} for the file list retained after a partial deletion
  * @category models
  */
 export class EraseEdit extends S.Opaque<EraseEdit, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace EraseEdit {
  * The operator identity is attached by the Worker using its credential binding.
  *
  * @see {@link EraseBatch.Encoded} for fields such as `operation` and `request`
+ * @see {@link EraseEdit} for the changes listed in `edits`
  * @category models
  */
 export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique symbol }>()(
@@ -105,6 +107,7 @@ export declare namespace EraseBatch {
  * An active operation can be resumed by the same command after an interrupted write or rebuild.
  *
  * @see {@link EraseStatus.Encoded} for fields such as `operation` and `request`
+ * @see {@link EraseBatch} for the resumable operation identified by this status
  * @category models
  */
 export class EraseStatus extends S.Opaque<EraseStatus, { readonly brand: unique symbol }>()(

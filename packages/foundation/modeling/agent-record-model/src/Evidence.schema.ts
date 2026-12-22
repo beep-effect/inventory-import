@@ -181,6 +181,7 @@ const CursorKind = LiteralKit(["Bytes", "Whole", "Changes"]).pipe(
  * The bytes from one offset up to another of an append-only file.
  *
  * @see {@link ByteRange.Encoded} for fields such as `kind` and `from`
+ * @see {@link AppendOnly} for the file capture method that uses byte offsets
  * @category models
  */
 export class ByteRange extends S.Opaque<ByteRange, { readonly brand: unique symbol }>()(
@@ -237,6 +238,7 @@ export declare namespace WholeFile {
  * The rows of a SQLite store whose change column lies past one value up to another.
  *
  * @see {@link ChangeRange.Encoded} for fields such as `kind` and `after`
+ * @see {@link SqliteChanges} for the table and change column that define this range
  * @category models
  */
 export class ChangeRange extends S.Opaque<ChangeRange, { readonly brand: unique symbol }>()(

@@ -672,7 +672,7 @@ export const fromString = (options: CsvCodecOptions): S.Codec<CsvTable, string> 
  *
  * Uses the default options of {@link fromString}.
  *
- * @see {@link CsvFromString.Encoded} for the csv from string supplied as a string
+ * @see {@link CsvFromString.Encoded} for the CSV source text accepted by the default codec
  * @category models
  */
 export const CsvFromString = fromString(CsvCodecOptions.default).pipe(
@@ -689,7 +689,7 @@ export declare namespace CsvFromString {
   /**
    * The serialized CSV text.
    *
-   * @see {@link CsvFromString} for the schema that checks the csv from string supplied as a string
+   * @see {@link CsvFromString} for the default codec that parses and prints CSV text
    * @category models
    */
   export type Encoded = string

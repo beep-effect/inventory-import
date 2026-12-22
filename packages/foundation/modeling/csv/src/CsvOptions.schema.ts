@@ -217,6 +217,7 @@ export declare namespace CsvDetectEncoding {
  * Read the bytes in one encoding.
  *
  * @see {@link CsvFixedEncoding.Encoded} for the `kind` and `encoding` fields
+ * @see {@link CsvEncodingName} for the supported encoding names
  * @category models
  */
 export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly brand: unique symbol }>()(
@@ -245,6 +246,8 @@ export declare namespace CsvFixedEncoding {
  * **Details**
  *
  * How the encoding of bytes is chosen.
+ *
+ * Choose {@link CsvDetectEncoding} for detection or {@link CsvFixedEncoding} for a specified encoding.
  *
  * @see {@link CsvEncodingChoice.Encoded} for the input alternatives `CsvDetectEncoding.Encoded` and `CsvFixedEncoding.Encoded`
  * @category models
@@ -633,6 +636,7 @@ export declare namespace CsvReadOptions {
  * The line break written after each record.
  *
  * @see {@link CsvTerminator.Encoded} for the input alternatives `"Crlf"` and `"Lf"`
+ * @see {@link CsvRecordEnd} for the wider set of record endings recognized on input
  * @category models
  */
 export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(

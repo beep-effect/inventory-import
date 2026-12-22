@@ -15,6 +15,10 @@ import { $I } from "./internal/identity.ts"
 /**
  * A check state outside the vocabulary was projected.
  *
+ * **Details**
+ *
+ * {@link projectCheckState} expects a member of {@link CheckState}.
+ *
  * **Example** (Construct a vocabulary projection error)
  *
  * ```ts
@@ -175,6 +179,7 @@ export declare namespace CheckState {
  * ```
  *
  * @see {@link CheckRunConclusion.Encoded} for the input alternatives including `"success"` and `"failure"`
+ * @see {@link CheckState} for the states from which conclusions are projected
  * @category models
  */
 // literal-case: GitHub REST API check-run conclusion spellings
@@ -305,6 +310,8 @@ export declare namespace CheckRunCompleted {
  * conclusion, and a completed one always does. Both members are branded
  * `S.Opaque` structs, so values are plain objects; build them with
  * `CheckRunInProgress.make` and `CheckRunCompleted.make`, or decode them.
+ *
+ * Use {@link CheckRunInProgress} for an active run and {@link CheckRunCompleted} for a finished run.
  *
  * **Example** (Validate a CheckRunProjection value)
  *
