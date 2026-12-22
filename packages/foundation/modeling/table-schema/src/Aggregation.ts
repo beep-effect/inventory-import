@@ -104,7 +104,7 @@ export declare namespace AggregationKind {
  *
  * **Details**
  *
- * The metrics that are computed from one property's values: every metric except the object count.
+ * The metrics that are computed from one property's values: every {@link AggregationKind} except the object count.
  *
  * **Example** (Tell a property metric from the count)
  *
@@ -204,7 +204,7 @@ export declare namespace MetricName {
  *
  * **Details**
  *
- * Key of one grouping in a result row's `group` record: the name of the property the row was grouped by.
+ * Key of one grouping in an {@link AggregationRow}'s `group` record: the name of the property the row was grouped by.
  *
  * @see {@link GroupKey.Encoded} for the group key supplied as a string
  * @category models
@@ -428,7 +428,7 @@ export declare namespace ExactDistinctAggregation {
  * A blank value is not counted.
  *
  * Not one of OSDK's metrics: the table's totals row says how many rows hold a value ("133 of 155"), which neither
- * the object count nor the distinct count tells.
+ * the object count ({@link CountAggregation}) nor the distinct count ({@link ExactDistinctAggregation}) tells.
  *
  * @see {@link FilledAggregation.Encoded} for the `Filled` record with `property` and `name`
  * @category models
@@ -496,7 +496,7 @@ export declare namespace PercentileFraction {
  *
  * **Gotchas**
  *
- * The table computes only the median (0.5); another fraction needs a rule for where between two values it falls,
+ * The table computes only the median (0.5); another {@link PercentileFraction} needs a rule for where between two values it falls,
  * which nobody has decided, and is refused.
  *
  * @see {@link PercentileAggregation.Encoded} for the `Percentile` record with `property` and `percentile`
@@ -582,7 +582,7 @@ export declare namespace Aggregation {
  *
  * **Details**
  *
- * The value an exact grouping files null property values under: text, whatever the property's type.
+ * The value an {@link ExactGrouping} files null property values under: text, whatever the property's type.
  *
  * The wire types this field `string` for every property type, so a numeric or
  * boolean default is written out by the caller (`"0"`, `"false"`). `Type` and
@@ -641,7 +641,7 @@ const exactFields = {
  * **Details**
  *
  * By default objects whose property is null fall out of the result. They can
- * instead be filed under a `defaultValue`, or form a null group of their own
+ * instead be filed under a `defaultValue` (a {@link GroupDefaultValue}), or form a null group of their own
  * with `includeNullValues`, but not both: the two answers to "where do nulls
  * go" contradict each other.
  *
@@ -782,6 +782,7 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
  * A metric orders the result only when there is at most one grouping.
  *
  * A metric never orders the result when a grouping keeps a null group.
+ * {@link AggregationOrderingChecks} applies both rules.
  *
  * @see {@link AggregateRequest.Encoded} for fields such as `aggregations` and `where`
  * @category models
@@ -1071,7 +1072,7 @@ export declare namespace PropertyMetricValues {
  *
  * **Details**
  *
- * A result row's metrics, regrouped from a flat list of named values into a lookup by property and metric.
+ * An {@link AggregationRow}'s metrics, regrouped from a flat list of {@link MetricResult} values into a lookup by property and metric.
  *
  * @see {@link MetricLookup.Encoded} for fields such as `properties` and `aliased`
  * @category models

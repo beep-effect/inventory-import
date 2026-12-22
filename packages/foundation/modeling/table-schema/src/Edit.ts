@@ -62,7 +62,7 @@ export declare namespace ColumnAccess {
  *
  * **Details**
  *
- * A cell's value before or after an edit: one case for each data type that edits, blank, or a value that is not its column's own (21.5 in a whole-number column). A decimal is read only from its digits, never from a number. A value not its column's own keeps the words its cell said, so the line after a save can name it; it is never written back.
+ * A cell's value before or after an edit: one case for each data type that edits, blank, or a value that is not its column's own (21.5 in a whole-number column). {@link DecimalText} reads a decimal only from its digits, never from a number. A value not its column's own keeps the words its cell said, so the line after a save can name it; it is never written back.
  *
  * @see {@link EditValue.Encoded} for the input alternatives including `Blank.Encoded` and `NotOwn.Encoded`
  * @category models

@@ -34,7 +34,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Every filter operator: the `type` tags of the filter union.
+ * Every filter operator: the `type` tags of the {@link ObjectFilter} union.
  *
  * The kit is built from the union's own discriminants, so an operator cannot
  * exist in one and be missing from the other.
@@ -79,7 +79,7 @@ export declare namespace FilterOperator {
  *
  * **Details**
  *
- * Operators that test one property: every operator except the logical combinators.
+ * Operators that test one property: every {@link FilterOperator} except the {@link LogicalOperator} combinators.
  *
  * **Example** (Tell a property operator from a combinator)
  *
@@ -481,6 +481,7 @@ export declare namespace UnknownProperty {
 
 /**
  * A filter applies an operator that the property's type does not admit.
+ * {@link operatorsOf} lists the operators the type allows.
  *
  * @see {@link OperatorNotAllowed.Encoded} for the `OperatorNotAllowed` record with `operator` and `property`
  * @category models
@@ -516,7 +517,8 @@ export declare namespace OperatorNotAllowed {
 }
 
 /**
- * A filter compares a property with an operand of a family its type does not admit.
+ * A filter compares a property with an operand outside its allowed families.
+ * {@link operandsOf} lists the {@link OperandFamily} values the type allows.
  *
  * @see {@link OperandMismatch.Encoded} for the `OperandMismatch` record with `operator` and `property`
  * @category models
@@ -593,6 +595,7 @@ export declare namespace EmptyCombinator {
 
 /**
  * One way a filter can disagree with the object type it is meant for.
+ * {@link checkFilter} returns one violation for each disagreement it finds.
  *
  * **Example** (Explain a violation in words)
  *

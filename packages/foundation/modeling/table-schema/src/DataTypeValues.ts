@@ -13,7 +13,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Every `type` tag used by the table.
+ * {@link PropertyTypeKind} and {@link ValueTypeKind} each select their tags from this list.
  *
  * **Example** (Derive a universe from the master vocabulary)
  *
@@ -81,7 +81,7 @@ export declare namespace DataTypeKind {
  *
  * **Details**
  *
- * Tags a property of an object type may have.
+ * An object property accepts these tags from {@link DataTypeKind}.
  *
  * @see {@link PropertyTypeKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
@@ -136,7 +136,7 @@ export declare namespace PropertyTypeKind {
  *
  * **Details**
  *
- * Tags a value type (a reusable constrained base type) may be built from.
+ * A value type constrains a reusable base type chosen from {@link DataTypeKind}.
  *
  * @see {@link ValueTypeKind.Encoded} for the input alternatives including `"String"` and `"Boolean"`
  * @category models
@@ -191,7 +191,7 @@ export declare namespace ValueTypeKind {
  *
  * **Details**
  *
- * Tags whose values are numbers for the purpose of arithmetic, range comparison and numeric aggregation.
+ * The {@link DataTypeKind} tags that count as numbers for the purpose of arithmetic, range comparison and numeric aggregation.
  *
  * **Example** (Tell which numbers travel as text)
  *
@@ -238,7 +238,7 @@ export declare namespace NumericKind {
  *
  * **Details**
  *
- * Tags whose values are points in time: a calendar date or an instant.
+ * The {@link DataTypeKind} tags for points in time include a calendar date or an instant.
  *
  * **Example** (Refuse the generated client's name for a date)
  *
@@ -277,7 +277,7 @@ export declare namespace TemporalKind {
  *
  * **Details**
  *
- * Tags a primary key property may have.
+ * A primary key accepts these tags from {@link PropertyTypeKind}.
  *
  * This is the union of the two sources that constrain primary keys: the typed
  * wire primary key values (date, string, timestamp, boolean, integer, double,
@@ -330,7 +330,7 @@ export declare namespace PrimaryKeyKind {
  *
  * **Details**
  *
- * Tags whose values every universe that has the tag reads with the same codec.
+ * Wherever these tags occur, including in {@link PropertyTypeKind} and {@link ValueTypeKind}, the same codec reads their values.
  *
  * A `long` is a 64-bit integer written as text whether it is a property, an
  * argument, a query result or an agent value. The same holds for every scalar

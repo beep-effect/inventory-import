@@ -29,7 +29,7 @@ export const isBlankText = S.is(
  *
  * **Details**
  *
- * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is between, has any of, has none of, is empty, is not empty), then the additions (starts with, ends with, and a list's has any, all or none of). Each writes one shape of the port's tree. The words differ by the kind of value (`QueryWords.data.ts`): `Lt` on a day reads "Is before".
+ * What a condition asks of a column: today's comparisons (is, is not, contains, does not contain, the four bounds, is between, has any of, has none of, is empty, is not empty), then the additions (starts with, ends with, and a list's has any, all or none of). Each writes one shape of the port's tree. The words depend on the {@link ConditionKind} (`QueryWords.data.ts`): `Lt` on a day reads "Is before".
  *
  * @see {@link ConditionOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
@@ -94,7 +94,7 @@ export declare namespace ConditionOperator {
  *
  * **Details**
  *
- * The kind of column a condition is on, as today's filter variants name them (text, number, date, select, boolean) and the two kinds today's table does not filter (a list, a group of fields). It picks a column's comparisons and their words: `Lt` reads "Is less than" on a number and "Is before" on a day.
+ * The kind of column a condition is on, as today's filter variants name them (text, number, date, select, boolean) and the two kinds today's table does not filter (a list, a group of fields). It determines which {@link ConditionOperator} values a column accepts and how they read: `Lt` reads "Is less than" on a number and "Is before" on a day.
  *
  * @see {@link ConditionKind.Encoded} for the input alternatives including `"Number"` and `"Boolean"`
  * @category models
@@ -142,7 +142,7 @@ export declare namespace Join {
  *
  * **Details**
  *
- * The operators that take no value: "is not set", "is set".
+ * The {@link ConditionOperator} cases that take no value: "is not set", "is set".
  *
  * @see {@link NoValueOperator.Encoded} for the input alternatives `"IsNotSet"` and `"IsSet"`
  * @category models
@@ -168,7 +168,7 @@ export declare namespace NoValueOperator {
  *
  * **Details**
  *
- * The operators that take one value.
+ * The {@link ConditionOperator} cases that take one value.
  *
  * @see {@link OneValueOperator.Encoded} for the input alternatives including `"Lt"` and `"Gt"`
  * @category models
@@ -213,7 +213,7 @@ export declare namespace OneValueOperator {
  *
  * **Details**
  *
- * The operators that take both ends of a range.
+ * The {@link ConditionOperator} cases that take both ends of a range.
  *
  * @see {@link TwoValueOperator.Encoded} for the `"Between"` input for TwoValueOperator
  * @category models
@@ -239,7 +239,7 @@ export declare namespace TwoValueOperator {
  *
  * **Details**
  *
- * The operators that take one or more values chosen from a list.
+ * The {@link ConditionOperator} cases that take one or more values chosen from a list.
  *
  * @see {@link SeveralValueOperator.Encoded} for the input alternatives including `"IsAnyOf"` and `"IsNoneOf"`
  * @category models
@@ -275,7 +275,7 @@ const property = PropertyApiName.annotateKey({ description: "The property the co
  *
  * **Details**
  *
- * One condition of a query: a property, an operator and exactly the values that operator takes, its case named by how many it takes (none, one, the two ends of a range, or one or more chosen). "is between" with one end, or "is set" with a value, cannot be made.
+ * One condition of a query: a property, an operator and exactly the values that operator takes, its case named by how many it takes (none for {@link NoValueOperator}, one for {@link OneValueOperator}, both ends of a range for {@link TwoValueOperator}, or a selection for {@link SeveralValueOperator}). "is between" with one end, or "is set" with a value, cannot be made.
  *
  * @see {@link Condition.Encoded} for the input alternatives including `None.Encoded` and `One.Encoded`
  * @category models

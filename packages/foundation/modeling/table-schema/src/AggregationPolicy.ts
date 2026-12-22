@@ -168,7 +168,7 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  *
  * `integer` is a whole number whatever the property; `numeric` is a number
  * whatever the property's own numeric type; `sameAsProperty` is a value of
- * the property's own type.
+ * the property's own type. {@link metricResultKind} gives the kind each metric produces.
  *
  * **Example** (Describe a result kind)
  *
@@ -275,7 +275,7 @@ export declare namespace UnknownAggregatedProperty {
  *
  * **Details**
  *
- * , such as the sum of a string.
+ * For example, a string has no sum. {@link metricsFor} lists the metrics its type allows.
  *
  * @see {@link MetricNotAllowed.Encoded} for the `MetricNotAllowed` record with `metric` and `property`
  * @category models
@@ -315,7 +315,7 @@ export declare namespace MetricNotAllowed {
  *
  * **Details**
  *
- * , such as exact grouping on a struct.
+ * For example, a struct cannot use exact grouping. {@link groupingsFor} lists the groupings its type allows.
  *
  * @see {@link GroupingNotAllowed.Encoded} for the `GroupingNotAllowed` record with `grouping` and `property`
  * @category models
@@ -352,6 +352,8 @@ export declare namespace GroupingNotAllowed {
 
 /**
  * One way an aggregation request can disagree with the object type it is meant for.
+ *
+ * {@link checkAggregation} returns every violation in a request.
  *
  * **Example** (Explain a violation in words)
  *
