@@ -27,9 +27,8 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * `revision` reuses the typed revision kinds of `@beep/schema/Conformance`: a
- * git commit, a release, a dated snapshot, a registry version, a retrieved
- * snapshot or a package revision.
+ * The `revision.kind` field identifies a Git commit, release, dated snapshot, registry version,
+ * retrieved snapshot or package revision. For a retrieved snapshot, `retrievedOn` records the date.
  *
  * **Example** (Decode a pinned source)
  *
