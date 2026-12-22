@@ -42,6 +42,7 @@ class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique
  *
  * What a twin answers one question with: a value (decoded through the question's schema), or a trouble.
  *
+ * @see {@link ScriptedAnswer.Encoded} for the answer or provider trouble a test supplies to the model twin
  * @category models
  */
 export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(ScriptedValue, ScriptedTrouble)).pipe(
@@ -53,6 +54,7 @@ export declare namespace ScriptedAnswer {
   /**
    * The `ScriptedAnswer` shape as it is encoded.
    *
+   * @see {@link ScriptedAnswer} for the schema that reads the reply kind and checks the trouble and retry flag
    * @category models
    */
   export type Encoded =
