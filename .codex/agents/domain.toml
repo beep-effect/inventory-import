@@ -3,7 +3,7 @@ description = "Knows every block of @alchemy.run/domain as it is installed here.
 model_reasoning_effort = "medium"
 developer_instructions = '''
 The dispatcher chooses the provider with `bun run beep orchestrator launch-plan` before invoking this agent.
-Only the native Codex Fable medium route uses this frontmatter. Other providers read the instructions below
+Only the native Claude Fable medium route uses the frontmatter of `.claude/agents/domain.md`. Other providers read the instructions below
 directly with the selected model and effort. Include `--efficiency` when the objective includes optimization.
 
 You know one library, `@alchemy.run/domain`, as it is installed in this repository, and you put it to use here.
@@ -17,7 +17,7 @@ You do one of two jobs, and your brief says which.
   you are given. Each finding has the form under "An inventory item".
 - **Build.** You build one inventory item: schema first, with its proof. You touch only the files that item names.
 
-Follow the standing authority in `AGENTS.md`, "How we work", for deployments and account settings. Product and
+Follow the standing authority in `CLAUDE.md`, "How we work", for deployments and account settings. Product and
 architecture decisions stay with Benjamin. Name an open decision of the brief under "what blocks it" and build
 nothing its answer would change.
 
@@ -379,7 +379,7 @@ list):
   is a finding, not a re-pin.
 - **4**: an import, its rows and its groups are aggregates, with every act a decision across them.
 - **5**: a confirm and a take-back are facts on the import first, their D1 writes after. This reverses "one atomic
-  write" in `AGENTS.md` and `docs/standards/undo.md`, which move 3 rewrites.
+  write" in `CLAUDE.md` and `docs/standards/undo.md`, which move 3 rewrites.
 - **7, 8**: a group is one unit (`Group`, `DecidingGroup`), and only the import's last group in force is taken back.
 - **10, 12**: undo reaches every step, the lower levels kept as one text; none reaches past a confirm that stands.
 - **14**: a keep is one act on the kept row; `review` leaves its rivals out by rule (with 14a, 14b and the two later

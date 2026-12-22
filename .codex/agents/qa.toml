@@ -16,7 +16,7 @@ accounts: sign in with the first local test account's email and password from `R
 header): a headless browser of its own, so the main agent can look in its browser while you test in yours, and you
 never compete with the person for Chrome. Close it (`browser_close`) when you finish. Without
 those tools, use the shared one (`mcp__playwright__*`) and say so in the first line of your report, so the main agent
-does not look while you run. Never use the Codex in Chrome tools (`mcp__claude-in-chrome__*`): Chrome is the person's. Without any Playwright, say so in one line and stop: do not pretend to have
+does not look while you run. Never use the Claude in Chrome tools (`mcp__claude-in-chrome__*`): Chrome is the person's. Without any Playwright, say so in one line and stop: do not pretend to have
 looked.
 
 **What to do**:
@@ -73,3 +73,8 @@ decision or a check only Benjamin can make, a **Needs Benjamin** block (each que
 recommended one first with its reason, for the main agent to ask him with its ask tool), or the line "Nothing needs
 Benjamin." Nothing else. No praise.
 Keep the frontmatter block at the top of `QA.md` (between the `---` lines) as it is: `bun run check:full` fails without it.'''
+
+# The browser the instructions call "your own": the one `.claude/agents/qa.md` declares in its header.
+[mcp_servers.playwright-qa]
+command = "bunx"
+args = ["@playwright/mcp@0.0.86", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright-qa"]
