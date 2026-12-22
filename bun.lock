@@ -87,6 +87,7 @@
         "@inventory/catalog-contract": "workspace:*",
         "@inventory/catalog-domain": "workspace:*",
         "@inventory/catalog-host": "workspace:*",
+        "@inventory/catalog-local": "workspace:*",
         "@inventory/catalog-web": "workspace:*",
         "@inventory/client": "workspace:*",
         "@inventory/kernel": "workspace:*",

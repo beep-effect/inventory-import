@@ -110,6 +110,8 @@ export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
   "packages/access/host/src/TrialPostgres.config.ts":
     "the trial directory's Better Auth database adapter, whose methods Better Auth calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "apps/inventory/src/web/Offline/Shell.main.ts":
+    "the static service worker's FetchEvent, which takes a cache response through respondWith",
   "apps/inventory/test/server/fixtures/MemberSocketWorker.ts":
     "the slow test's stand-in site Worker, whose fetch Cloudflare calls and awaits",
   "apps/model/src/internal/rehearsalEntrypoints.ts":

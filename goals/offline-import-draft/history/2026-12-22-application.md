@@ -1,0 +1,64 @@
+---
+type: History
+title: Prepare a private CSV and reopen it from a cold browser
+description: How the signed permission, static files and catalog worker fit together for the local rehearsal.
+---
+
+# Prepare a private CSV and reopen it from a cold browser
+
+[Steps 2 and 3](../PLAN.md) connect the [private writer](2026-12-21-worker.md) to a separate page for
+one synthetic file. The regular importer still talks to the server. It has no link into this rehearsal.
+
+## What a prepared browser can do
+
+The [preparation page](../../../apps/inventory/src/web/Offline/Prepare.screen.tsx) names the member and
+organization. It says who can read the local files, when access ends, what signing out removes and why the
+server cannot restore the work. It offers a way to stay online. After an explicit press, the browser checks
+the static files, asks for persistent storage and writes a random marker through the database worker.
+A second worker must read the same marker before the page can report readiness. The page reports a
+refusal of persistent storage separately.
+
+The [local issuer](../../../packages/access/host/src/internal/offlineAccess.ts) checks the active session
+against the seed and the membership directory. It signs the origin, opaque account and membership handles,
+role, check time, session end and deadline. The earlier of 24 hours and the session end wins.
+The [permission check](../../../apps/inventory/src/web/Offline/Permission.browser.ts) verifies the pinned
+key, the signed bytes and the clock before drawing a row or accepting a change. The signature cannot conceal
+a file from someone who controls the browser profile. A disconnected device learns of a role change only
+when it checks again. A new server key requires fresh preparation.
+
+The [shell](../../../apps/inventory/src/web/Offline/Shell.browser.ts) installs a complete set of
+integrity-checked files before registering the new worker. Earlier rehearsal tabs can keep their version.
+The worker answers only the exact local navigation and listed static requests. Only the dedicated database
+worker may evaluate Wasm. The page keeps its normal script policy.
+
+## What survives interruption
+
+The [file handoff](../../../apps/inventory/src/web/Offline/Files.browser.ts) admits the clean sample or
+the same bytes with the first heading changed to `Bin X7`. The browser checks the file against the built
+size and digest. The existing saved-file store holds the original Blob. A private file identifier in the
+enrollment index lets a restart finish an interrupted read. The [CSV adapter](../../../packages/catalog/web/src/Reading/LocalCsv.rules.ts)
+uses the existing reader and the ordered chunks it emits. Staging commits all chunks together.
+
+[Match](../../../packages/catalog/web/src/Match/OfflineMatch.screen.tsx) and
+[Review](../../../packages/catalog/web/src/Review/OfflineReview.screen.tsx) use the catalog's rules.
+The original cells stay unchanged. Mapping choices and quantity edits describe how to review them.
+The review labels all inventory comparisons pending. There is no Confirm action. The save indicator changes
+only after the worker replies. Reopening a failed edit reads the committed revision.
+
+[Cleanup](../../../apps/inventory/src/web/Offline/Cleanup.browser.ts) locks the departing scopes before
+erasing their files. A blocked deletion leaves a durable marker for the next start. A timeout keeps the
+work locked. Erasing one removed membership requires a verified removal for its original scope.
+The role, deadline, session and account checks are exercised by the [access tests](../../../apps/inventory/test/web/Offline/Access.test.ts)
+and [issuer tests](../../../packages/access/host/test/OfflineAccess.test.ts).
+
+## Checks and limits
+
+The integration copy used the writer from [PR #2297](https://github.com/beep-effect/inventory-import/pull/2297).
+Its ordinary production build passed its identity check. Its output contained no rehearsal shell, PGlite
+assets or grant issuer. The separate Chromium 159.0.8154.112 rehearsal showed 14 of 15 fields matched
+when column A was named `Bin X7`. After mapping it to SKU and changing SHH-9574 from 3,845 to 3,846,
+a cold restart showed 3,846 and two pending actions. The failed 3,999 edit remained visible as unsaved.
+This run used an integration copy with the journey harness. It predates the final branch and its CI run.
+
+[Step 4](../PLAN.md) owns the repeatable command,
+its recorded measurements, request counts and the separate online regression run.

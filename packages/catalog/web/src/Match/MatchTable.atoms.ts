@@ -59,7 +59,7 @@ export const matchRowOf = (input: { readonly entry: ColumnMatch; readonly table:
  *
  * @category constructors
  */
-export const matchRowsOf = perKey((_id: ImportId) => Atom.make<ReadonlyArray<MatchRow>>([]))
+export const matchRowsOf = perKey((_id: ImportId | "offline") => Atom.make<ReadonlyArray<MatchRow>>([]))
 
 // The match rows are already held when the step draws.
 const notWorking = Atom.make(false)
@@ -72,7 +72,7 @@ const aroundTable = 74
  *
  * @category constructors
  */
-export const matchBindingOf = perKey((id: ImportId) =>
+export const matchBindingOf = perKey((id: ImportId | "offline") =>
   Result.map(matchTable, (table) =>
     heldTableOf({
       id: `match-${id}`,

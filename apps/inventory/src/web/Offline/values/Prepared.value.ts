@@ -1,0 +1,68 @@
+/**
+ * The browser keeps a small signed access record for each prepared membership.
+ * The active grant is a fence, independent of the membership and the file identity.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { OfflineAnswer } from "@inventory/access-contract/Session/OfflineAccess.payload"
+import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
+import { Enrollment } from "@inventory/catalog-local/Draft"
+import { MemberKey } from "@inventory/kernel/Member"
+
+import { $I } from "../../../internal/identity.ts"
+
+/**
+ * One explicitly prepared membership on this browser
+ *
+ * **Details**
+ *
+ * Metadata sufficient to resume or erase one workspace, even when its organization has disappeared from the menu.
+ *
+ * @see {@link Prepared.Encoded} for the durable record
+ * @category models
+ */
+export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol }>()(
+  S.Struct({
+    enrollment: Enrollment,
+    account: Enrollment.fields.scope.annotateKey({ description: "Opaque account handle for sign-out" }),
+    member: MemberKey.annotateKey({ description: "The signed-in page that requested preparation" }),
+    proof: OfflineAnswer,
+    pin: S.Uint8ArrayFromBase64.annotateKey({ description: "Verification key from the explicit preparation" }),
+    session: S.OptionFromNullOr(S.String).annotateKey({
+      description: "Browser session-change marker at authorization"
+    }),
+    observed: S.DateTimeUtcFromMillis.annotateKey({ description: "Latest observed device time" }),
+    file: S.OptionFromNullOr(Uuid).annotateKey({ description: "Private saved file, including one still being read" }),
+    revision: S.OptionFromNullOr(S.Natural).annotateKey({
+      description: "Absent until every numbered piece is durable"
+    }),
+    pending: S.Natural.annotateKey({ description: "Last acknowledged pending action count" }),
+    locked: S.Boolean.annotateKey({ description: "Wait for an explicit successful online check" }),
+    clearing: S.Boolean.annotateKey({ description: "Locked until database and file deletion both succeed" })
+  }).pipe($I.annotate("Prepared", { description: "One explicitly prepared membership on this browser" }))
+) {}
+export declare namespace Prepared {
+  /**
+   * One locally stored permission and cleanup record.
+   *
+   * @see {@link Prepared} for the schema that checks the record
+   * @category models
+   */
+  export interface Encoded {
+    readonly enrollment: Enrollment.Encoded
+    readonly account: string
+    readonly member: string
+    readonly proof: OfflineAnswer.Encoded
+    readonly pin: string
+    readonly session: string | null
+    readonly observed: number
+    readonly file: string | null
+    readonly revision: number | null
+    readonly pending: number
+    readonly locked: boolean
+    readonly clearing: boolean
+  }
+}

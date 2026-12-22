@@ -13,16 +13,24 @@ import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { sharedStorage } from "@beep/browser/Storage"
+import { browserWindow } from "@beep/browser/Window"
 
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { pendingReviewActs, screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { storedFromText, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { uploadInProgress } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { retireProgressWrites } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 import { eraseSignedOutFile, savedFileKeys } from "@inventory/review/SavedProgress/SavedFile.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+
+const privateFiles =
+  import.meta.env.MODE === "offline-rehearsal" &&
+  O.exists(browserWindow(), (page) => page.location.hostname === "127.0.0.1")
+    ? O.some(loadChunk(() => import("@/Offline/Cleanup.browser")))
+    : O.none()
 
 const scopesOf = ({ actor, organizations }: SessionView): ReadonlyArray<ProgressScope> =>
   A.dedupeWith(
@@ -57,6 +65,7 @@ const keptFor = (scopes: ReadonlyArray<ProgressScope>): ReadonlyArray<string> =>
 export interface UnsentProgress {
   readonly files: number
   readonly decisions: number
+  readonly unavailable?: true
 }
 
 /**
@@ -70,7 +79,15 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<UnsentProgress> {
   const { registry, session } = input
   const scopes = scopesOf(session)
-  if (A.isReadonlyArrayEmpty(scopes)) return { files: 0, decisions: 0 }
+  const local =
+    import.meta.env.MODE === "offline-rehearsal" && O.isSome(privateFiles)
+      ? yield* privateFiles.value.pipe(
+          Effect.flatMap((module) => module.privateProgress(session)),
+          Effect.option
+        )
+      : O.some({ files: 0, decisions: 0 })
+  if (O.isNone(local)) return { files: 0, decisions: 0, unavailable: true }
+  if (A.isReadonlyArrayEmpty(scopes)) return local.value
   const prefixes = A.map(scopes, progressKey)
   const live = registry.get(entriesToSend)
   const liveKeys = A.filter(live, (key) => A.some(prefixes, (own) => Str.startsWith(own)(key)))
@@ -110,7 +127,11 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
         })
       )
   )
-  return { files, decisions: A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting }
+  return {
+    files: files + local.value.files,
+    decisions:
+      A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting + local.value.decisions
+  }
 })
 
 /**
@@ -119,6 +140,11 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
  * @category programs
  */
 export const forgetSignOutProgress = Effect.fnUntraced(function* (session: SessionView): Effect.fn.Return<void> {
+  if (import.meta.env.MODE === "offline-rehearsal" && O.isSome(privateFiles))
+    yield* privateFiles.value.pipe(
+      Effect.flatMap((module) => module.forgetPrivate(session)),
+      Effect.catch(() => Effect.logWarning("Private CSV cleanup must finish before the next offline session"))
+    )
   const retired = yield* Effect.sync(retireProgressWrites)
   if (O.isNone(retired)) yield* Effect.logWarning("The browser could not retire saved progress in other tabs")
   const scopes = scopesOf(session)

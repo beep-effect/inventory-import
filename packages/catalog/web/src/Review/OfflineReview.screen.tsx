@@ -1,0 +1,198 @@
+/**
+ * Review a private draft against its file alone. The shared Review actions need inventory and never mount here.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import { createColumnHelper } from "@tanstack/react-table"
+import type * as React from "react"
+
+import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
+import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader.component"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
+import { DataTable } from "@inventory/ui/components/data-table/data-table"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { Input } from "@inventory/ui/components/input"
+import { useDataTable } from "@inventory/ui/hooks/use-data-table"
+
+import { moneyText } from "./ReviewBody.rules.ts"
+
+/**
+ * Saved values and local actions. The shell retains a failed action for Retry.
+ *
+ * @category models
+ */
+export interface OfflineReviewProps {
+  readonly table: StagedTable
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly decisions: SavedDecisions
+  readonly unsaved: O.Option<{ readonly row: RowId; readonly value: string }>
+  readonly busy: boolean
+  readonly editable: boolean
+  readonly history: React.ReactNode
+  readonly edit: (change: {
+    readonly row: RowId
+    readonly patch: Extract<Patch, { readonly kind: "Edit" }>
+    readonly observed: string
+  }) => void
+}
+
+const labels = defaultReviewWords
+const outcomes = {
+  Ready: { label: labels.ready, tone: "Info" },
+  Decision: { label: labels.needs, tone: "Warning" },
+  Cannot: { label: labels.cannot, tone: "Danger" },
+  Out: { label: labels.out, tone: "Outline" },
+  Already: { label: labels.stored, tone: "Neutral" }
+} as const
+
+const col = createColumnHelper<
+  DataTableFeatures,
+  {
+    readonly item: ReviewedRow
+    readonly disabled: boolean
+    readonly edit: OfflineReviewProps["edit"]
+    readonly unsaved: OfflineReviewProps["unsaved"]
+  }
+>()
+// Stable cell components keep the native input alive during a save. Only a changed committed value
+// (including Undo or Redo) replaces its draft. Enter uses the same blur path as leaving the cell.
+const columns = col.columns([
+  col.display({ id: "row", header: "Row", size: 60, cell: ({ row }) => row.original.item.rowNumber }),
+  col.display({
+    id: "sku",
+    header: fieldLabels.sku,
+    cell: ({ row }) => <span className="font-mono">{row.original.item.values.sku}</span>
+  }),
+  col.display({ id: "name", header: fieldLabels.name, size: 240, cell: ({ row }) => row.original.item.values.name }),
+  col.display({
+    id: "quantityOnHand",
+    header: fieldLabels.quantityOnHand,
+    size: 185,
+    cell: ({ row }) => {
+      const { item, disabled, edit, unsaved } = row.original
+      const observed = item.values.quantityOnHand
+      const shown = O.isSome(unsaved) && unsaved.value.row === item.id ? unsaved.value.value : observed
+      return (
+        <div className="flex items-center justify-end gap-2">
+          <Input
+            key={shown}
+            aria-label={`Quantity on hand for ${Str.isEmpty(item.values.sku) ? item.rowNumber : item.values.sku}`}
+            inputMode="decimal"
+            className="h-7 text-right"
+            defaultValue={shown}
+            maxLength={32767}
+            disabled={disabled}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") event.currentTarget.value = observed
+              if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur()
+            }}
+            onBlur={(event) => {
+              const value = event.currentTarget.value
+              if (!disabled && value !== observed)
+                edit({
+                  row: item.id,
+                  observed,
+                  patch: Patch.cases.Edit.make({ kind: "Edit", column: "quantityOnHand", value })
+                })
+            }}
+          />
+          {item.values.uom}
+        </div>
+      )
+    }
+  }),
+  col.display({
+    id: "outcome",
+    header: "Provisional outcome",
+    size: 200,
+    cell: ({ row }) => {
+      const item = row.original.item
+      const outcome = outcomes[item.outcome]
+      return (
+        <div className="flex flex-col items-start">
+          <StatusPill tone={outcome.tone}>{outcome.label}</StatusPill>
+          {A.isReadonlyArrayNonEmpty(item.reasons) ? (
+            <span className="whitespace-normal">{A.join(A.map(item.reasons, englishReason), " ")}</span>
+          ) : null}
+        </div>
+      )
+    }
+  }),
+  col.display({
+    id: "inventory",
+    header: "Inventory",
+    size: 200,
+    cell: () => <StatusPill tone="Outline">Inventory check pending</StatusPill>
+  })
+])
+
+/**
+ * Count each file row once and mark every comparison pending until inventory is available.
+ *
+ * @category constructors
+ */
+export function OfflineReview(props: OfflineReviewProps) {
+  const { table, choices, decisions, edit } = props
+  const disabled = props.busy || !props.editable
+  const formatters = englishReviewFormatters
+  const { counts, rows, sums } = review({ table, choices, decisions, formatters, storedItems: [], ...noHistory })
+  const grid = useDataTable({
+    mode: "client",
+    columns,
+    data: A.map(rows, (item) => ({ item, disabled, edit, unsaved: props.unsaved })),
+    getRowId: (entry) => entry.item.id,
+    enableRowSelection: false,
+    config: { defaultPageSize: 25, pageSizeOptions: [25, 50, 100] }
+  })
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>Review {table.fileName}</PageHeaderTitle>
+          <PageHeaderLine>
+            Inventory has never synced. Provisional totals · {counts.rows} rows ·{" "}
+            {moneyText({ formatters, text: sums.readyStockValue })} ready stock
+          </PageHeaderLine>
+        </PageHeaderContent>
+        <PageHeaderActions>{props.history}</PageHeaderActions>
+      </PageHeader>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-3 sm:px-9">
+        {A.map(readerWarnings(table), (warning) => (
+          <p key={warning.message}>{warning.message}</p>
+        ))}
+        <p className="text-sm tabular-nums">
+          {labels.ready} {counts.ready} · {labels.needs} {counts.decision} · {labels.cannot} {counts.cannot} ·{" "}
+          {labels.out} {counts.out} · {labels.stored} {counts.already}
+        </p>
+        <DataTable
+          table={grid.table}
+          stickyHeader
+          aria-label="Provisional inventory review"
+          className="min-h-0 flex-1"
+          withPagination={rows.length > 25}
+        />
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,167 @@
+/**
+ * The online page prepares the static shell, pins the first key and verifies a real storage round trip. A required
+ * recheck invalidates the old grant before sending anything and never shares work.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
+import { Enrollment } from "@inventory/catalog-local/Draft"
+import type { MemberKey } from "@inventory/kernel/Member"
+
+import { choose, lock, refusal, selected } from "./Access.rules.ts"
+import { disable, resumeCleanup } from "./Cleanup.browser.ts"
+import type { IndexChange } from "./Index.browser.ts"
+import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
+import { proveStorage } from "./Owner.browser.ts"
+import type { Access } from "./Permission.browser.ts"
+import { ask, authorize, availableStorage, rehearsalOrigin, verifyProof } from "./Permission.browser.ts"
+import { prepareShell } from "./Shell.browser.ts"
+import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
+import { Prepared } from "./values/Prepared.value.ts"
+
+const changed = OfflineRefusal.because("Changed")
+const storage = OfflineRefusal.because("Storage")
+
+const persistence = Effect.gen(function* () {
+  const manager = yield* availableStorage
+  if (!P.isFunction(manager.persist)) return false
+  return yield* Effect.tryPromise({ try: () => manager.persist(), catch: storage }).pipe(
+    Effect.orElseSucceed(() => false)
+  )
+})
+
+const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect.fn.Return<void, OfflineRefusal> {
+  const claim = yield* verifyProof(row)
+  const issue = refusal({
+    row,
+    claim,
+    origin: yield* rehearsalOrigin,
+    session: yield* sessionMarker,
+    now: yield* DateTime.now,
+    write: false
+  })
+  if (O.isSome(issue)) return yield* issue.value
+})
+
+// No other tab can display a draft until the nonce survives close and reopen.
+const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
+  const { enrollment } = row
+  const permission = Effect.gen(function* () {
+    const current = yield* readIndex.pipe(Effect.map(selected))
+    if (!O.exists(current, (saved) => saved.enrollment.grant === enrollment.grant && saved.locked && !saved.clearing))
+      return yield* changed()
+    yield* eligible(row)
+  })
+  yield* permission
+  yield* proveStorage({ enrollment, permission })
+  yield* withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
+      yield* permission
+      yield* put(choose({ index, row }))
+    })
+  )
+  return yield* authorize({ expected: O.some(enrollment), write: false })
+})
+
+/**
+ * Prepare only from an explicit press on a live, signed-in page. A new pin is trusted here alone.
+ *
+ * @category programs
+ */
+export const prepare = Effect.fn("Offline.prepare")(function* (
+  member: MemberKey
+): Effect.fn.Return<{ readonly access: Access; readonly persistent: boolean }, OfflineRefusal> {
+  yield* rehearsalOrigin
+  yield* resumeCleanup
+  const session = yield* sessionMarker
+  const before = yield* readIndex
+  const proof = yield* ask({ member })
+  const pin = proof.publicKey
+  const claim = yield* verifyProof({ proof, pin })
+  if (!OfflineClaim.guards.Granted(claim) || claim.role === "viewer") return yield* changed()
+  const persistent = yield* persistence
+  yield* prepareShell.pipe(Effect.mapError(storage))
+  const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })
+  const row = yield* withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
+      if (!Eq.equals(before.active, index.active)) return yield* changed()
+      const stored = A.findFirst(index.entries, (entry) => entry.enrollment.scope === claim.scope)
+      if (O.exists(stored, (entry) => entry.clearing || entry.account !== claim.account || entry.member !== member))
+        return yield* changed()
+      const row = Prepared.make({
+        enrollment,
+        proof,
+        pin,
+        session,
+        member,
+        account: claim.account,
+        observed: claim.checkedAt,
+        file: O.flatMap(stored, (entry) => entry.file),
+        revision: O.flatMap(stored, (entry) => entry.revision),
+        pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
+        clearing: false,
+        locked: false
+      })
+      yield* eligible(row)
+      yield* put(choose({ index, row: lock(row) }))
+      return row
+    })
+  )
+  return { access: yield* activate(row), persistent }
+})
+
+/**
+ * Fence delayed requests, answers and other tabs before the network call. A refusal leaves the work locked.
+ * Only a signed removal for this exact principal may erase it.
+ *
+ * @category programs
+ */
+export const recheck = Effect.gen(function* () {
+  yield* resumeCleanup
+  const session = yield* sessionMarker
+  const previous = yield* withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
+      const found = selected(index)
+      if (O.isNone(found)) return yield* OfflineRefusal.make({ reason: "Unprepared" })
+      if (found.value.clearing) return yield* OfflineRefusal.make({ reason: "Cleanup" })
+      const enrollment = Enrollment.make({ scope: found.value.enrollment.scope, grant: SecureRandom.uuidV4Unsafe() })
+      const next = Prepared.make(Struct.assign(found.value, { enrollment, locked: true }))
+      yield* put(choose({ index, row: next }))
+      return next
+    })
+  )
+  const proof = yield* ask({ previous })
+  const claim = yield* verifyProof({ proof, pin: previous.pin })
+  const latest = yield* sessionMarker
+  if (
+    claim.origin !== (yield* rehearsalOrigin) ||
+    claim.account !== previous.account ||
+    claim.scope !== previous.enrollment.scope ||
+    !Eq.equals(session, latest)
+  )
+    return yield* changed()
+  if (OfflineClaim.guards.Removed(claim)) {
+    yield* disable(previous.enrollment)
+    return yield* OfflineRefusal.make({ reason: "Removed" })
+  }
+  return yield* activate(
+    Prepared.make(
+      Struct.assign(previous, {
+        session,
+        proof,
+        observed: claim.checkedAt,
+        locked: false
+      })
+    )
+  )
+}).pipe(Effect.withSpan("Offline.recheck"))
