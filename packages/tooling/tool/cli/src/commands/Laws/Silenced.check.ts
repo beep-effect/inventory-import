@@ -67,6 +67,7 @@ export const silencedLeftOut = "packages/foundation/ui-system/ui/src/components/
  * What `laws silenced` finds: nothing, with how many files it read; a refusal and each place; or that git could not
  * list the files.
  *
+ * @see {@link SilencedFinding.Encoded} for the cases tagged `Clean` and `Refused` among others
  * @category models
  */
 export const SilencedFinding = S.TaggedUnion({
@@ -108,6 +109,7 @@ export declare namespace SilencedFinding {
   /**
    * The encoded form accepted by the `SilencedFinding` schema.
    *
+   * @see {@link SilencedFinding} for the schema that checks the cases tagged `Clean` and `Refused` among others
    * @category models
    */
   export type Encoded =

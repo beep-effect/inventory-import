@@ -127,6 +127,7 @@ const isManifest = (file: string): boolean => ManifestFile.is(file)
  * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
  * could not list the files; a file or an exception it could not read; and the hook's refusal.
  *
+ * @see {@link ScriptsFinding.Encoded} for the cases tagged `Clean` and `Refused` among others
  * @category models
  */
 export const ScriptsFinding = S.TaggedUnion({
@@ -162,6 +163,7 @@ export declare namespace ScriptsFinding {
   /**
    * The encoded form accepted by the `ScriptsFinding` schema.
    *
+   * @see {@link ScriptsFinding} for the schema that checks the cases tagged `Clean` and `Refused` among others
    * @category models
    */
   export type Encoded =
@@ -320,6 +322,7 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
  *
  * What Claude Code's `PreToolUse` hook on `Write` reads of its payload: the file about to be written.
  *
+ * @see {@link ScriptsHookInput.Encoded} for the `tool_name` and `tool_input` fields
  * @category models
  */
 export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly brand: unique symbol }>()(
@@ -341,6 +344,7 @@ export declare namespace ScriptsHookInput {
   /**
    * The encoded form accepted by the `ScriptsHookInput` schema, with `tool_name`, `tool_input`, `file_path`.
    *
+   * @see {@link ScriptsHookInput} for the schema that checks the `tool_name` and `tool_input` fields
    * @category models
    */
   export interface Encoded {

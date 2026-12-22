@@ -135,6 +135,7 @@ export const propsTypesSpec: ListedSpec = {
  * What `laws props-types` finds: nothing; a refusal and each place, with its component and fault; a listed file whose
  * number moved; what the ledger says; and a file it could not read.
  *
+ * @see {@link PropsTypesFinding.Encoded} for the cases tagged `Clean` and `At`
  * @category models
  */
 export const PropsTypesFinding = S.TaggedUnion({
@@ -183,6 +184,7 @@ export declare namespace PropsTypesFinding {
   /**
    * The encoded form accepted by the `PropsTypesFinding` schema.
    *
+   * @see {@link PropsTypesFinding} for the schema that checks the cases tagged `Clean` and `At`
    * @category models
    */
   export type Encoded =

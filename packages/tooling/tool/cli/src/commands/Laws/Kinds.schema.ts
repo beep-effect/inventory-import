@@ -49,6 +49,7 @@ import { $I } from "../../internal/identity.ts"
  * A layer: what a package is to the registry. The first four are a context's, as its package's `beep.layer` names
  * them; the rest are the packages outside a context, each by its family (`layerOf`).
  *
+ * @see {@link Layer.Encoded} for the input alternatives including `"contract"` and `"domain"`
  * @category models
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, and the family a package is in
@@ -106,6 +107,7 @@ export declare namespace Layer {
   /**
    * The encoded form accepted by the `Layer` schema.
    *
+   * @see {@link Layer} for the schema that distinguishes the cases including `"contract"` and `"domain"`
    * @category models
    */
   export type Encoded =
@@ -132,6 +134,7 @@ export declare namespace Layer {
  *
  * Identifies the package importing a file from another package for the boundary check.
  *
+ * @see {@link Importer.Encoded} for the input alternatives including `"contract"` and `"domain"`
  * @category models
  */
 // literal-case: the word a package.json writes by hand as `beep.layer`, as Layer keeps it
@@ -145,6 +148,7 @@ export declare namespace Importer {
   /**
    * `Importer` encodes as `"contract"`, `"domain"`, `"host"`, `"local"`, `"web"`, or `"app"`.
    *
+   * @see {@link Importer} for the schema that distinguishes the cases including `"contract"` and `"domain"`
    * @category models
    */
   export type Encoded = "contract" | "domain" | "host" | "local" | "web" | "app"
@@ -158,6 +162,7 @@ export declare namespace Importer {
  * The extension a kind's file takes: `ts`, or `tsx` for a kind whose file draws JSX (a screen, a component). A
  * pattern key's target names it, so one kind has one extension.
  *
+ * @see {@link Extension.Encoded} for the input alternatives `"ts"` and `"tsx"`
  * @category models
  */
 // literal-case: the file extension a path ends with (`.ts`, `.tsx`)
@@ -173,6 +178,7 @@ export declare namespace Extension {
   /**
    * `Extension` encodes as `"ts"` or `"tsx"`.
    *
+   * @see {@link Extension} for the schema that distinguishes the cases `"ts"` and `"tsx"`
    * @category models
    */
   export type Encoded = "ts" | "tsx"
@@ -190,6 +196,7 @@ export declare namespace Extension {
  *
  * decision: 2026-11-29-the-ui-layers-batch-of-kinds
  *
+ * @see {@link UiHolds.Encoded} for the input alternatives including `"Components"` and `"Atoms"`
  * @category models
  */
 export const UiHolds = LiteralKit([
@@ -216,6 +223,7 @@ export declare namespace UiHolds {
   /**
    * The encoded value of `UiHolds`, written out.
    *
+   * @see {@link UiHolds} for the schema that distinguishes the cases including `"Components"` and `"Atoms"`
    * @category models
    */
   export type Encoded =
@@ -254,6 +262,7 @@ const blockKinds = (description: string) =>
  * file (`uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
  * it at none, and no other law reads it.
  *
+ * @see {@link Kind.Encoded} for fields such as `declares` and `heldBy`
  * @category models
  */
 export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
@@ -326,6 +335,7 @@ export declare namespace Kind {
   /**
    * The encoded value of `Kind`, written out.
    *
+   * @see {@link Kind} for the schema that checks fields such as `declares` and `heldBy`
    * @category models
    */
   export interface Encoded {
@@ -922,6 +932,7 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
  * Result.getOrThrow(S.decodeResult(KindKey)("./*.component")) // => "component"
  * ```
  *
+ * @see {@link KindKey.Encoded} for the kind key supplied as a string
  * @category models
  */
 export const KindKey = S.String.check(
@@ -943,6 +954,7 @@ export declare namespace KindKey {
   /**
    * The encoded value of `KindKey`, written out.
    *
+   * @see {@link KindKey} for the schema that checks the kind key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -965,6 +977,7 @@ const specifierEnding = (written: string): O.Option<string> => {
  * and `X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
  * kind.
  *
+ * @see {@link SpecifierKind.Encoded} for the specifier kind supplied as a string
  * @category models
  */
 export const SpecifierKind = S.String.pipe(
@@ -986,6 +999,7 @@ export declare namespace SpecifierKind {
   /**
    * The encoded value of `SpecifierKind`, written out.
    *
+   * @see {@link SpecifierKind} for the schema that checks the specifier kind supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -1068,6 +1082,7 @@ export const isVendored = (source: string): boolean => Str.startsWith("// Vendor
  *
  * What the registry says of one file a layer holds.
  *
+ * @see {@link Placement.Encoded} for the input alternatives including `Held.Encoded` and `NoEnding.Encoded`
  * @category models
  */
 export const Placement = S.TaggedUnion({
@@ -1222,6 +1237,7 @@ export declare namespace Placement {
   /**
    * The encoded form accepted by the `Placement` schema.
    *
+   * @see {@link Placement} for the schema that distinguishes the cases including `Held.Encoded` and `NoEnding.Encoded`
    * @category models
    */
   export type Encoded =
