@@ -21,7 +21,7 @@ import { changedKey } from "@inventory/access-web/Session/Session.data"
 import type { Draft, Enrollment } from "@inventory/catalog-local/Draft"
 import { Command } from "@inventory/catalog-local/Draft"
 
-import { current, selected } from "./Access.rules.ts"
+import { enrollmentRefusal, selected } from "./Access.rules.ts"
 import { disable, resumeCleanup } from "./Cleanup.browser.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import { record, restore } from "./Files.browser.ts"
@@ -343,6 +343,23 @@ export const forgetWorkspace = () => {
  */
 export const enterWorkspace = (page: Window) => openWorkspace(page.navigator.onLine ? "OnlineEntry" : "Local")
 
+const observeIndex = (value: O.Option<string>) => {
+  const latest = O.flatMap(value, OfflineIndex.Text.decodeOption)
+  const same = O.flatMap(latest, selected)
+  if (O.isNone(watching)) {
+    waiting = O.filter(waiting, (pending) =>
+      O.exists(same, (row) => !row.clearing && row.enrollment.scope === pending.scope)
+    )
+    return
+  }
+  const problem = enrollmentRefusal({ saved: same, expected: watching.value })
+  if (O.isSome(problem)) return hide(problem.value)
+  O.map(
+    O.flatMap(same, (row) => row.revision),
+    notice
+  )
+}
+
 /**
  * Recheck on wake, deadline and every change of the browser's signed-in identity.
  *
@@ -374,24 +391,7 @@ export const startPage = (page: Window) => {
   page.addEventListener("storage", (event) => {
     if (event.key === changedKey || P.isNull(event.key)) return changed()
     if (event.key !== indexKey) return
-    const latest = O.flatMap(O.fromNullOr(event.newValue), OfflineIndex.Text.decodeOption)
-    const same = O.flatMap(latest, selected)
-    if (O.isNone(watching)) {
-      waiting = O.filter(waiting, (pending) =>
-        O.exists(same, (row) => !row.clearing && row.enrollment.scope === pending.scope)
-      )
-      return
-    }
-    const expected = watching.value
-    if (O.exists(same, (row) => row.enrollment.grant === expected.grant && row.clearing))
-      return hide(OfflineRefusal.make({ reason: "Cleanup" }))
-    if (O.exists(same, (row) => row.enrollment.grant === expected.grant && row.locked))
-      return hide(OfflineRefusal.make({ reason: "Locked" }))
-    if (!O.exists(latest, (index) => current({ index, expected }))) return changed()
-    O.map(
-      O.flatMap(same, (row) => row.revision),
-      notice
-    )
+    observeIndex(O.fromNullOr(event.newValue))
   })
   page.addEventListener("beforeunload", (event) => {
     if (O.isSome(waiting) || O.exists(workspace(), (state) => state.busy || O.isSome(state.retry)))

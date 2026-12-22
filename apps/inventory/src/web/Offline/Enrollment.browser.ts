@@ -79,10 +79,13 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
  *
  * @category programs
  */
-export const prepare = Effect.fn("Offline.prepare")(function* (
-  member: MemberKey,
-  view: SessionView
-): Effect.fn.Return<{ readonly access: Access; readonly persistent: boolean }, OfflineRefusal> {
+export const prepare = Effect.fn("Offline.prepare")(function* ({
+  member,
+  view
+}: {
+  readonly member: MemberKey
+  readonly view: SessionView
+}): Effect.fn.Return<{ readonly access: Access; readonly persistent: boolean }, OfflineRefusal> {
   yield* rehearsalOrigin
   const session = yield* sessionMarker
   const before = yield* readIndex
@@ -91,7 +94,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* (
   const claim = yield* verifyProof({ proof, pin })
   if (!OfflineClaim.guards.Granted(claim) || claim.role === "viewer") return yield* changed()
   yield* resumeCleanup(O.some(claim.scope))
-  const owner = yield* cleanupOwner(view, claim.account)
+  const owner = yield* cleanupOwner({ email: view.email, account: claim.account })
   const persistent = yield* persistence
   yield* prepareShell
   const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })

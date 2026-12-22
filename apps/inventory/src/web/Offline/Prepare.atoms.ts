@@ -16,4 +16,4 @@ import { prepare } from "./Enrollment.browser.ts"
  *
  * @category programs
  */
-export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare(member, get(sessionView)))
+export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare({ member, view: get(sessionView) }))

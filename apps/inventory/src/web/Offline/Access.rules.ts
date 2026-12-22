@@ -25,17 +25,35 @@ import { Prepared } from "./values/Prepared.value.ts"
 export const selected = (index: OfflineIndex) =>
   A.findFirst(index.entries, (row) => O.contains(index.active, row.enrollment.grant))
 
+const fail = (reason: OfflineRefusal["reason"]) => O.some(OfflineRefusal.make({ reason }))
+
+/**
+ * An index notification can revoke access or announce a revision. It cannot grant access.
+ *
+ * @category getters
+ */
+export const enrollmentRefusal = ({
+  saved,
+  expected
+}: {
+  readonly saved: O.Option<Prepared>
+  readonly expected: Enrollment
+}): O.Option<OfflineRefusal> => {
+  if (O.isNone(saved)) return fail("Changed")
+  const { enrollment, clearing, locked } = saved.value
+  if (enrollment.grant !== expected.grant || enrollment.scope !== expected.scope) return fail("Changed")
+  if (clearing) return fail("Cleanup")
+  if (locked) return fail("Locked")
+  return O.none()
+}
+
 /**
  * A delayed owner must match both the membership and the latest permission check.
  *
  * @category predicates
  */
 export const current = ({ index, expected }: { readonly index: OfflineIndex; readonly expected: Enrollment }) =>
-  O.exists(
-    selected(index),
-    ({ enrollment, locked, clearing }) =>
-      !locked && !clearing && enrollment.grant === expected.grant && enrollment.scope === expected.scope
-  )
+  O.isNone(enrollmentRefusal({ saved: selected(index), expected }))
 
 /**
  * Preserve other memberships when choosing a new proof or recording progress.
@@ -66,8 +84,6 @@ interface AccessCheck {
   readonly now: DateTime.Utc
   readonly write: boolean
 }
-
-const fail = (reason: OfflineRefusal["reason"]) => O.some(OfflineRefusal.make({ reason }))
 
 const changedMembership = ({ row, claim, origin, session }: AccessCheck) =>
   origin !== claim.origin ||

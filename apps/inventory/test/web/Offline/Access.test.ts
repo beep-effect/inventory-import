@@ -17,7 +17,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, current, lock, refusal, selected } from "../../../src/web/Offline/Access.rules.ts"
+import { choose, current, enrollmentRefusal, lock, refusal, selected } from "../../../src/web/Offline/Access.rules.ts"
 import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { verifyProof } from "../../../src/web/Offline/Permission.browser.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
@@ -86,6 +86,18 @@ it("locks on rollback or an ambiguous switch and never grants a viewer a write",
   expect(reason({ claim: OfflineClaim.cases.Removed.make(fields), write: false })).toEqual(O.some("Locked"))
 })
 
+it("distinguishes a temporary lock from cleanup and unrelated storage notifications", () => {
+  const issue = (saved: O.Option<Prepared>) =>
+    O.map(enrollmentRefusal({ saved, expected: enrollment }), (error) => error.reason)
+  expect(issue(O.some(row))).toEqual(O.none())
+  expect(issue(O.none())).toEqual(O.some("Changed"))
+  expect(issue(O.some(lock(row)))).toEqual(O.some("Locked"))
+  const clearing = Prepared.make(Struct.assign(lock(row), { clearing: true }))
+  expect(issue(O.some(clearing))).toEqual(O.some("Cleanup"))
+  const replacement = Enrollment.make({ scope: account, grant: enrollment.grant })
+  expect(issue(O.some(Prepared.make(Struct.assign(clearing, { enrollment: replacement }))))).toEqual(O.some("Changed"))
+})
+
 it("fences an old worker across a scope switch, recheck and pending deletion", () => {
   const index = choose({ index: OfflineIndex.empty, row })
   const other = Enrollment.make({ scope: Str.repeat("c", 64), grant: SecureRandom.uuidV4Unsafe() })
@@ -137,10 +149,10 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const original = { email: AccountEmail.decodeOption("editor@example.com") }
     const other = { email: AccountEmail.decodeOption("other@example.com") }
-    const owner = yield* cleanupOwner(original, account).pipe(Effect.orDie)
-    expect(yield* cleanupOwner(original, account).pipe(Effect.orDie)).toBe(owner)
-    expect(yield* cleanupOwner(other, account).pipe(Effect.orDie)).not.toBe(owner)
-    expect(yield* cleanupOwner(original, scope).pipe(Effect.orDie)).not.toBe(owner)
-    expect(yield* Effect.isFailure(cleanupOwner({ email: O.none() }, account))).toBe(true)
+    const owner = yield* cleanupOwner({ email: original.email, account }).pipe(Effect.orDie)
+    expect(yield* cleanupOwner({ email: original.email, account }).pipe(Effect.orDie)).toBe(owner)
+    expect(yield* cleanupOwner({ email: other.email, account }).pipe(Effect.orDie)).not.toBe(owner)
+    expect(yield* cleanupOwner({ email: original.email, account: scope }).pipe(Effect.orDie)).not.toBe(owner)
+    expect(yield* Effect.isFailure(cleanupOwner({ email: O.none(), account }))).toBe(true)
   })
 )

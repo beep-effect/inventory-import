@@ -110,15 +110,16 @@ const resume = Effect.fn("Offline.cleanup")(function* (
  *
  * @category programs
  */
-export const resumeCleanup = (target: O.Option<string>) =>
-  Effect.gen(function* () {
-    const index = yield* readIndex
-    const scope = O.orElse(target, () => O.map(selected(index), (row) => row.enrollment.scope))
-    const pending = A.filter(index.entries, (row) => row.clearing)
-    const [others, own] = A.partition(pending, (row) => O.isNone(scope) || O.contains(scope, row.enrollment.scope))
-    if (A.isReadonlyArrayNonEmpty(others)) yield* Effect.forkDetach(Effect.result(resume(others)))
-    yield* resume(own)
-  })
+export const resumeCleanup = Effect.fn("Offline.resumeCleanup")(function* (
+  target: O.Option<string>
+): Effect.fn.Return<void, OfflineRefusal> {
+  const index = yield* readIndex
+  const scope = O.orElse(target, () => O.map(selected(index), (row) => row.enrollment.scope))
+  const pending = A.filter(index.entries, (row) => row.clearing)
+  const [others, own] = A.partition(pending, (row) => O.isNone(scope) || O.contains(scope, row.enrollment.scope))
+  if (A.isReadonlyArrayNonEmpty(others)) yield* Effect.forkDetach(Effect.result(resume(others)))
+  yield* resume(own)
+})
 
 const mark = (matches: (row: Prepared) => Effect.Effect<boolean, OfflineRefusal>) =>
   withIndex(
@@ -152,17 +153,23 @@ export const disable = (enrollment: Enrollment) =>
  *
  * @category programs
  */
-export const cleanupOwner = (session: Pick<SessionView, "email">, account: string) =>
-  Effect.gen(function* () {
-    const email = session.email
-    if (O.isNone(email)) return yield* cleanup()
-    const bytes = new TextEncoder().encode(account + "\n" + Redacted.value(email.value))
-    const hash = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: cleanup })
-    return Hex.encode(new Uint8Array(hash))
-  })
+export const cleanupOwner = Effect.fn("Offline.cleanupOwner")(function* ({
+  email,
+  account
+}: {
+  readonly email: SessionView["email"]
+  readonly account: string
+}): Effect.fn.Return<string, OfflineRefusal> {
+  if (O.isNone(email)) return yield* cleanup()
+  const bytes = new TextEncoder().encode(account + "\n" + Redacted.value(email.value))
+  const hash = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: cleanup })
+  return Hex.encode(new Uint8Array(hash))
+})
 
 const ownedBy = (session: SessionView) => (entry: Prepared) =>
-  cleanupOwner(session, entry.account).pipe(Effect.map((owner) => owner === entry.cleanupOwner))
+  cleanupOwner({ email: session.email, account: entry.account }).pipe(
+    Effect.map((owner) => owner === entry.cleanupOwner)
+  )
 
 /**
  * Include switched-away memberships found through the signed account handle.
