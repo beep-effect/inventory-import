@@ -10,10 +10,18 @@ import * as Str from "effect/String"
 
 import type { HookEndpointContext } from "@better-auth/core"
 
-/** Only the endpoint path and enrollment header inform the sign-in policy. */
+/**
+ * The endpoint path and headers that {@link changesSignIn} uses to identify sign-in changes.
+ *
+ * @category models
+ */
 export type SignInRequest = Pick<HookEndpointContext, "path" | "headers">
 
-/** The email-code routes double as proof of identity for authenticator enrollment. */
+/**
+ * Whether the person is using an email code to set up an authenticator.
+ *
+ * @category predicates
+ */
 export const enrollmentRequested = (ctx: SignInRequest) => ctx.headers?.get("x-inventory-authenticator") === "enroll"
 
 const accountChanges = [
@@ -43,7 +51,16 @@ const readsAndSignIn = [
   "/authenticator/settings"
 ]
 
-/** The before hook and the refusal use the same policy, including routes disabled on some stores. */
+/**
+ * Whether the request changes a sign-in method that only the account holder may manage.
+ *
+ * **Details**
+ *
+ * The support guard uses {@link enrollmentRequested} to distinguish authenticator setup
+ * from ordinary sign-in on the shared email-code endpoint.
+ *
+ * @category predicates
+ */
 export const changesSignIn = (request: SignInRequest): boolean => {
   const { path } = request
   if (path === "/sign-in/email-otp") return enrollmentRequested(request)

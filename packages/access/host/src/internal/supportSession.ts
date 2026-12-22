@@ -25,7 +25,11 @@ class Impersonation extends S.Opaque<Impersonation, { readonly brand: unique sym
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 
-/** Whether the session belongs to an operator acting as a person. */
+/**
+ * Whether an operator is signed in as the person receiving support.
+ *
+ * @category predicates
+ */
 export const marked = (session: unknown) =>
   O.match(Impersonation.decodeUnknownOption(session), {
     onNone: () => false,
@@ -41,8 +45,14 @@ const unavailable = () =>
   })
 
 /**
- * Read without refreshing the cookie. Better Auth's getSessionFromCtx converts a failed read
- * to null, but only an absent or expired session may proceed as signed out.
+ * Read the current browser session from the store without refreshing its cookie.
+ *
+ * **Details**
+ *
+ * A missing or expired session counts as signed out. A failed lookup stops the request
+ * because the guard cannot determine whether an operator is acting for the account holder.
+ *
+ * @category programs
  */
 export const activeSession = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
