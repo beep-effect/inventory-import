@@ -16,7 +16,7 @@ import { InfraStage } from "../InfraStage.service.ts"
 import {
   GivenLocalSettings,
   KeptAcrossRestarts,
-  PreviewPort,
+  OfflinePreview,
   ServeProductionBuild,
   inventory,
   stackProviders
@@ -32,12 +32,13 @@ export default Alchemy.Stack(
   "inventory-offline",
   { providers: stackProviders, state: Alchemy.inMemoryState() },
   Effect.gen(function* () {
+    const root = yield* Config.NonEmptyString("INVENTORY_OFFLINE_ROOT")
     const port = yield* Config.Port("INVENTORY_OFFLINE_PORT")
     const origin = Redacted.make(`http://127.0.0.1:${port}`)
     return yield* inventory.pipe(
       Effect.provideService(ServeProductionBuild, true),
       Effect.provideService(KeptAcrossRestarts, false),
-      Effect.provideService(PreviewPort, O.some(port)),
+      Effect.provideService(OfflinePreview, O.some({ root, port })),
       Effect.provideService(GivenLocalSettings, {
         TEST_ACCOUNTS: Redacted.make("true"),
         BETTER_AUTH_URL: origin,

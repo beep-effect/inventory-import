@@ -89,6 +89,28 @@ export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
 })
 
 /**
+ * Publish the summary before atomically replacing the interrupted verdict. Only record.json
+ * establishes completion. A process killed before rename leaves the previous verdict intact.
+ *
+ * @category programs
+ */
+export const publishEvidence = Effect.fn("journey.publishEvidence")(function* ({
+  folder,
+  json,
+  report
+}: {
+  readonly folder: string
+  readonly json: string
+  readonly report: string
+}): Effect.fn.Return<void, JourneyFailed, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const pending = folder + "/record.pending"
+  yield* fs.writeFileString(pending, json).pipe(JourneyFailed.mapError())
+  yield* fs.writeFileString(folder + "/record.txt", report + "\n").pipe(JourneyFailed.mapError())
+  yield* fs.rename(pending, folder + "/record.json").pipe(JourneyFailed.mapError())
+})
+
+/**
  * Register after sign-in so that credentials never appear in a failed sign-in screenshot. The browser
  * scope closes after this finalizer. Failure to capture a page must preserve the original failure.
  *

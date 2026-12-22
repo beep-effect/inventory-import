@@ -81,6 +81,24 @@ const choose = (run: Rehearsal) => (page: Page) =>
 const hasWorkspaces = (expected: number) => (counts: Counts) =>
   counts.enrolled === expected && counts.files === expected && counts.databases === expected
 
+// A blocked IndexedDB delete may outlive the app's four-second deadline. Retry the
+// offline open to finish removing its marker. No retry may expose a private row.
+const finishCleanup = Effect.fn("journey.finishCleanup")(
+  function* (page: Page): Effect.fn.Return<void, Failure> {
+    let index = yield* privateIndex(page)
+    while (A.some(index.entries, (row) => row.clearing)) {
+      yield* step(() => page.reload())
+      yield* hidden(page)(/not prepared|locked|Cleanup/)
+      yield* Effect.sleep("200 millis")
+      index = yield* privateIndex(page)
+    }
+  },
+  Effect.timeoutOrElse({
+    duration: "20 seconds",
+    orElse: () => Effect.fail(JourneyFailed.make({ message: "Cleanup stayed pending after offline restart." }))
+  })
+)
+
 /**
  * A stale login must not erase the file. Sign out explicitly only after seeing the cross-organization warning.
  * Leave one deletion blocked and prove a cold restart can complete it without exposing either draft.
@@ -193,6 +211,7 @@ export const cleanupCases = (run: Rehearsal) =>
     yield* cold(restart)(/not prepared|locked|Cleanup/)
     yield* hidden(restart.page)(/not prepared|locked|Cleanup/)
     yield* picture(restart.page)("50-restart")
+    yield* finishCleanup(restart.page)
     const recovered = yield* privateCounts(restart.page)
     yield* ensure("Cleanup failed to finish or touched an unrelated account.")(
       recovered.clearing === 0 && hasWorkspaces(1)(recovered)

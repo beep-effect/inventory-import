@@ -23,7 +23,7 @@ import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { identity } from "../Build/Identity.command.ts"
-import { beginEvidence } from "./Evidence.task.ts"
+import { beginEvidence, publishEvidence } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { Journey, journeyFailures } from "./Journey.service.ts"
@@ -45,6 +45,34 @@ const upload = "Choose a synthetic CSV"
 const review = "Provisional totals"
 const original = { value: "3845", pending: 1 }
 const edited = { value: "3846", pending: 2 }
+
+// Cloudflare cleans its output relative to the Vite root. Use a unique sibling of the
+// evidence directory at the same depth as apps/inventory so workspace imports still resolve.
+const buildRoot = Effect.gen(function* () {
+  const app = yield* App
+  const fs = yield* FileSystem.FileSystem
+  const root = yield* fs
+    .makeTempDirectoryScoped({
+      directory: app.file("../../.scratch"),
+      prefix: "offline-build-"
+    })
+    .pipe(JourneyFailed.mapError())
+  for (const file of [
+    "src",
+    "public",
+    "index.html",
+    "cloudflare.config.ts",
+    "vite.config.ts",
+    "package.json",
+    "tsconfig.json",
+    "tsconfig.app.json",
+    "tsconfig.worker.json",
+    "tsconfig.node.json"
+  ]) {
+    yield* fs.copy(app.file(file), root + "/" + file).pipe(JourneyFailed.mapError())
+  }
+  return root
+})
 
 const build = Effect.gen(function* () {
   const app = yield* App
@@ -134,9 +162,11 @@ const play = Effect.gen(function* () {
   yield* ensure("The control file no longer starts with the expected SKU heading.")(Str.startsWith("sku,")(csv))
   const manual = Str.replace(/^sku,/, "Bin X7,")(csv)
   yield* fs.writeFileString(renamed, manual).pipe(JourneyFailed.mapError())
-  yield* build
+  const root = yield* buildRoot
+  const rehearsal = App.inFolder(root)
+  yield* build.pipe(Effect.provide(rehearsal))
   yield* mark("Built the local application and checked its sign-in boundary")
-  const { origin, counts } = yield* offlineApp
+  const { origin, counts } = yield* offlineApp.pipe(Effect.provide(rehearsal))
   const run = { origin, folder, mark, clean, renamed }
   const picture = screen(run)
   const open = disconnected(run)
@@ -276,7 +306,7 @@ const play = Effect.gen(function* () {
   const json = Formatter.formatJson(record, { space: 2 })
   const report = A.join(
     [
-      "PASS  Private CSV rehearsal in Chromium " + record.chromium,
+      "Private CSV rehearsal in Chromium " + record.chromium,
       "25 rows matched automatically and manually. SKU came from A, Bin X7.",
       "SHH-9574 reopened at 3846. The interrupted 3999, duplicate key and full origin preserved the last save.",
       "Undo, cold restart, Redo and a new branch kept their ordered actions.",
@@ -295,9 +325,8 @@ const play = Effect.gen(function* () {
     ],
     "\n"
   )
-  yield* fs.writeFileString(folder + "/record.json", json).pipe(JourneyFailed.mapError())
-  yield* fs.writeFileString(folder + "/record.txt", report + "\n").pipe(JourneyFailed.mapError())
-  yield* Console.log(report)
+  yield* publishEvidence({ folder, json, report })
+  yield* Console.log("PASS  " + report)
 })
 
 /**

@@ -84,6 +84,7 @@ export const offlineApp = Effect.gen(function* () {
             PATH: path,
             ALCHEMY_DIR: `${home}/state`,
             ALCHEMY_TELEMETRY_DISABLED: "1",
+            INVENTORY_OFFLINE_ROOT: app.dir,
             INVENTORY_OFFLINE_PORT: `${port}`,
             NO_COLOR: "1"
           }

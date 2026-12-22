@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
-import { beginEvidence } from "../src/commands/Journey/Evidence.task.ts"
+import { beginEvidence, publishEvidence } from "../src/commands/Journey/Evidence.task.ts"
 import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
@@ -182,5 +182,34 @@ it.effect(
     const record = yield* fs.readFileString(`${folder}/record.json`)
     expect(record).toContain("INTERRUPTED")
     expect(record).toContain("Confirmation dialog")
+  }, built(NodeServices.layer))
+)
+
+it.effect(
+  "publishes the offline verdict only after the summary is written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const folder = yield* fs.makeTempDirectoryScoped()
+    yield* beginEvidence(folder)
+    const summary = folder + "/record.txt"
+    const record = folder + "/record.json"
+    const input = { folder, json: '{"verdict":"PASS"}', report: "Private CSV rehearsal" }
+    // A directory in place of the summary forces a failure between staging and publication.
+    yield* fs.remove(summary)
+    yield* fs.makeDirectory(summary)
+    const failed = yield* Effect.isFailure(publishEvidence(input))
+    const previous = yield* fs.readFileString(record)
+    expect(failed).toBe(true)
+    expect(previous).toContain("INTERRUPTED")
+    yield* fs.remove(summary, { recursive: true })
+    yield* publishEvidence(input)
+    const published = yield* fs.readFileString(record)
+    const report = yield* fs.readFileString(summary)
+    expect(published).toBe(input.json)
+    expect(report).toBe(input.report + "\n")
   }, built(NodeServices.layer))
 )
