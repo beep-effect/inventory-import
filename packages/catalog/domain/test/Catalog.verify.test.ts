@@ -69,6 +69,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { ItemCommand } from "../src/Item/commands/ItemCommand.union.ts"
 import { skippedCatalogPolicies } from "./catalogSearch.ts"
+import { catalogStubs, stubNames } from "./catalogStubs.ts"
 import { CatalogHandlersSearched } from "./session.ts"
 import { valuesOf } from "./support.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
@@ -130,7 +131,7 @@ const DEPTH = 3
 const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 
 // A sequence the search found is run on the model it searched: the policies it skips do nothing here.
-const story = Story.make(Catalog, { layer: CatalogHandlersSearched })
+const story = Story.make(Catalog, { layer: CatalogHandlersSearched, stub: catalogStubs })
 const unmatched = fieldColumnsOf([])
 
 // The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying
@@ -292,6 +293,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
         allow: { skipped: skippedCatalogPolicies }
       })
       const said = Verify.render(report)
+      expect(A.difference(report.explored.systems, stubNames), said).toEqual([])
       expect(
         A.sort(
           A.map(report.explored.skipped, (entry) => entry.policy),
