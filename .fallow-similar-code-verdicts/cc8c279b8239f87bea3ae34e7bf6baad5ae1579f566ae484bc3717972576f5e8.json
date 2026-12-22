@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc8c279b8239f87bea3ae34e7bf6baad5ae1579f566ae484bc3717972576f5e8",
+  "review_key": "similar-code:review:v1:80aa17e024040a6d8201ed125a7600fd668d55e252ccc07fe9a1f4a8db872427",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeRoutes registers endpoints with service requirements. makeApp calls it and supplies the concrete layers. Keeping these stages separate lets fixtures provide their own services."
+}

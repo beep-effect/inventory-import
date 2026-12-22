@@ -86,22 +86,52 @@ export const OfflineClaim = S.TaggedUnion({
 export type OfflineClaim = typeof OfflineClaim.Type
 
 export declare namespace OfflineClaim {
+  export type Granted = Extract<OfflineClaim, { readonly _tag: "Granted" }>
+  export namespace Granted {
+    /**
+     * A verified membership with both expiry times in milliseconds.
+     *
+     * @see {@link OfflineClaim} for the signed permission schema
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Granted"
+      readonly account: string
+      readonly scope: string
+      readonly version: 1
+      readonly origin: string
+      readonly checkedAt: number
+      readonly sessionEnds: number
+      readonly deadline: number
+      readonly role: Role.Encoded
+    }
+  }
+
+  export type Removed = Extract<OfflineClaim, { readonly _tag: "Removed" }>
+  export namespace Removed {
+    /**
+     * A confirmed removal of the original membership.
+     *
+     * @see {@link OfflineClaim} for the signed removal schema
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Removed"
+      readonly account: string
+      readonly scope: string
+      readonly version: 1
+      readonly origin: string
+      readonly checkedAt: number
+    }
+  }
+
   /**
    * The signed permission or removal with millisecond timestamps.
    *
    * @see {@link OfflineClaim} for the schema that decodes the timestamps
    * @category models
    */
-  export type Encoded = {
-    readonly version: 1
-    readonly origin: string
-    readonly account: string
-    readonly scope: string
-    readonly checkedAt: number
-  } & (
-    | { readonly _tag: "Removed" }
-    | { readonly _tag: "Granted"; readonly sessionEnds: number; readonly deadline: number; readonly role: Role.Encoded }
-  )
+  export type Encoded = Granted.Encoded | Removed.Encoded
 }
 
 /**

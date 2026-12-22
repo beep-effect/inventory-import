@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3f5b24fa0e9d3ca9d18f3b95dfb5afcdc2f7e96bba80c42b858cf7d84e1c594",
+  "review_key": "similar-code:review:v1:25c344b1b8bf28d650fb7b3f9c473c75561828065b9b96a5465b1d3f7c0f39e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith assembles domain services. makeApp supplies these services along with authentication, database and identity to the HTTP routes. Combining them would join separate layer inputs."
+}

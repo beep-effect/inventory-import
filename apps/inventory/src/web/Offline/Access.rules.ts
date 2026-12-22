@@ -75,12 +75,7 @@ const changedMembership = ({ row, claim, origin, session }: AccessCheck) =>
   row.enrollment.scope !== claim.scope ||
   !Eq.equals(session, row.session)
 
-const grantRefusal = ({
-  row,
-  claim,
-  now,
-  write
-}: AccessCheck & { readonly claim: Extract<OfflineClaim, { readonly _tag: "Granted" }> }) => {
+const grantRefusal = ({ row, claim, now, write }: AccessCheck & { readonly claim: OfflineClaim.Granted }) => {
   if (DateTime.isLessThan(now, row.observed) || DateTime.isLessThan(now, claim.checkedAt)) return fail("Clock")
   if (!DateTime.Equivalence(claim.deadline, cutoff(claim)) || !DateTime.isLessThan(now, claim.deadline))
     return fail("Expired")

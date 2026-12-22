@@ -62,3 +62,22 @@ This run used an integration copy with the journey harness. It predates the fina
 
 [Step 4](../PLAN.md) owns the repeatable command,
 its recorded measurements, request counts and the separate online regression run.
+
+## Review of the first hosted run
+
+[The contract check](https://github.com/beep-effect/inventory-import/actions/runs/50992293121/job/157426598426)
+rejected the intersection used to describe the signed claim on the wire. Each variant now spells out its
+fields. Only a grant carries the role and expiry times. The schema and generated equality test are unchanged.
+
+[The similar code report](https://github.com/beep-effect/inventory-import/actions/runs/50992293121/job/157426598173)
+returned 19 pairs before its discovery limits. Each has a recorded verdict. In particular, reserving a file,
+recording a revision and removing an incomplete file share the enrollment lock but require different checks.
+
+[The audit](https://github.com/beep-effect/inventory-import/pull/2301#issuecomment-7940119446) estimated
+coverage for 15 functions. The browser journey exercises recovery and access transitions. It does not measure
+branch coverage. The two encoded types follow the schema convention. Vite loads the service worker and the
+migration fixture by path, so both remain explicit entry points.
+
+[The URL advisory](https://github.com/beep-effect/inventory-import/pull/2301#issuecomment-7940124161)
+concerns the permission request. The browser derives its origin from the current page only in rehearsal mode
+on 127.0.0.1. It uses a fixed path, requires the same origin and rejects redirects. No file field selects a host.

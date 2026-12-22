@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93effd9ff82536044b2910a2baa983bde9236f8a0e8a7074ab2186ddc0e3a15a",
+  "review_key": "similar-code:review:v1:30b4113770e74208f3e433134b1c3bea151c2174fb7cc13f0b2557acc3fc992b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keepFile reserves a new identity and verifies stored bytes by reading the file back. record updates pending counts and revision only for a matching existing file. Both use update for serialization."
+}
