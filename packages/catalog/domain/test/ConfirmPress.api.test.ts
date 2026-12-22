@@ -301,7 +301,7 @@ describe("preparing a confirm press on the memory host", () => {
       const release = yield* Deferred.make<void>()
       const host = yield* hosted({
         holdGroup: false,
-        beforeWriting: started.pipe(Deferred.succeed(undefined), Effect.andThen(Deferred.await(release)))
+        beforeWriting: Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)))
       })
       const current = reviewForConfirm({ storedItems: confirmStock, out: false })
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
