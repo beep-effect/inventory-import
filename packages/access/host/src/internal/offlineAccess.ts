@@ -19,6 +19,8 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import nacl from "tweetnacl"
+
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
@@ -63,7 +65,7 @@ const unavailable = HttpServerResponse.empty({ status: 503 })
 const utf8 = new TextEncoder()
 
 /**
- * Build one non-exportable signing key for this preview isolate. A new isolate requires a new pin.
+ * Bind the signing key to the local stage and origin so a replacement isolate honors the existing pin.
  *
  * @category constructors
  */
@@ -90,11 +92,12 @@ export const offlineHandler = Effect.fnUntraced(function* (
       ["sign"]
     )
   )
-  const pair = yield* Effect.promise(() => crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]))
-  if (!("publicKey" in pair)) return O.none()
-  const exported = yield* Effect.promise(() => crypto.subtle.exportKey("raw", pair.publicKey))
-  if (!(exported instanceof ArrayBuffer)) return O.none()
-  const publicKey = new Uint8Array(exported)
+  // Separate the Ed25519 seed from both public handle domains. Only the public key leaves the issuer.
+  const seedBytes = yield* Effect.promise(() =>
+    crypto.subtle.sign("HMAC", mac, utf8.encode("offline-import-signing-v1\n" + origin))
+  )
+  const pair = nacl.sign.keyPair.fromSeed(new Uint8Array(seedBytes))
+  const { publicKey } = pair
   const handle = (text: string) =>
     Effect.promise(() =>
       crypto.subtle.sign("HMAC", mac, utf8.encode("offline-import-v1\n" + origin + "\n" + text))
@@ -103,8 +106,7 @@ export const offlineHandler = Effect.fnUntraced(function* (
     claim: OfflineClaim
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, S.SchemaError | HttpBody.HttpBodyError> {
     const payload = yield* OfflineClaim.encodeJson(claim)
-    const signed = yield* Effect.promise(() => crypto.subtle.sign("Ed25519", pair.privateKey, utf8.encode(payload)))
-    const signature = new Uint8Array(signed)
+    const signature = nacl.sign.detached(utf8.encode(payload), pair.secretKey)
     return yield* HttpServerResponse.schemaJson(OfflineAnswer)(OfflineAnswer.make({ payload, signature, publicKey }))
   })
   const accepts = (request: HttpServerRequest.HttpServerRequest) => {

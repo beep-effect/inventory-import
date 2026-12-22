@@ -7,8 +7,10 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
+import * as Hex from "effect/encoding/Hex"
 
 import { fileDatabase } from "@beep/browser/Storage"
 import { browserLocks } from "@beep/browser/Window"
@@ -16,10 +18,10 @@ import { browserLocks } from "@beep/browser/Window"
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import type { Enrollment } from "@inventory/catalog-local/Draft"
 import { holdLock } from "@inventory/client/Locks.browser"
-import { Member } from "@inventory/kernel/Member"
 import { eraseSignedOutFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
+import { selected } from "./Access.rules.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, withIndex } from "./Index.browser.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
@@ -69,19 +71,19 @@ const erase = Effect.fn("Offline.erase")(
       options: { mode: "exclusive" }
     }).pipe(Effect.mapError(cleanup))
     if (!held) return yield* cleanup()
+    // Database deletion can block. Only the per-scope lock may span this wait.
+    const marked = (entry: Prepared) => entry.enrollment.grant === grant && entry.clearing
+    const found = A.findFirst((yield* readIndex).entries, marked)
+    if (O.isNone(found)) return
+    if (O.isSome(found.value.file)) {
+      yield* eraseSignedOutFile(fileScope({ row: found.value, file: found.value.file.value })).pipe(
+        Effect.mapError(cleanup)
+      )
+    }
+    yield* eraseDatabase(scope)
     yield* withIndex(
       Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
-        const found = A.findFirst(
-          index.entries,
-          (candidate) => candidate.enrollment.grant === grant && candidate.clearing
-        )
-        if (O.isNone(found)) return
-        if (O.isSome(found.value.file)) {
-          yield* eraseSignedOutFile(fileScope({ row: found.value, file: found.value.file.value })).pipe(
-            Effect.mapError(cleanup)
-          )
-        }
-        yield* eraseDatabase(scope)
+        if (!A.some(index.entries, marked)) return
         yield* put(
           OfflineIndex.make({
             active: O.filter(index.active, (key) => key !== grant),
@@ -108,23 +110,31 @@ const resume = Effect.fn("Offline.cleanup")(function* (
  *
  * @category programs
  */
-export const resumeCleanup = readIndex.pipe(
-  Effect.flatMap((index) => resume(A.filter(index.entries, (row) => row.clearing)))
-)
+export const resumeCleanup = (target: O.Option<string>) =>
+  Effect.gen(function* () {
+    const index = yield* readIndex
+    const scope = O.orElse(target, () => O.map(selected(index), (row) => row.enrollment.scope))
+    const pending = A.filter(index.entries, (row) => row.clearing)
+    const [others, own] = A.partition(pending, (row) => O.isNone(scope) || O.contains(scope, row.enrollment.scope))
+    if (A.isReadonlyArrayNonEmpty(others)) yield* Effect.forkDetach(Effect.result(resume(others)))
+    yield* resume(own)
+  })
 
-const mark = (matches: (row: Prepared) => boolean) =>
+const mark = (matches: (row: Prepared) => Effect.Effect<boolean, OfflineRefusal>) =>
   withIndex(
     Effect.fnUntraced(function* ({
       index,
       put
     }: IndexChange): Effect.fn.Return<ReadonlyArray<Prepared>, OfflineRefusal> {
+      const targets = yield* Effect.filter(index.entries, matches)
+      if (A.isReadonlyArrayEmpty(targets)) return targets
       const entries = A.map(index.entries, (row) =>
-        matches(row) ? Prepared.make(Struct.assign(row, { clearing: true, locked: true })) : row
+        A.contains(targets, row) ? Prepared.make(Struct.assign(row, { clearing: true, locked: true })) : row
       )
       yield* put(OfflineIndex.make({ active: index.active, entries }))
-      return A.filter(entries, matches)
+      return targets
     })
-  ).pipe(Effect.flatMap(resume))
+  )
 
 /**
  * Only the exact grant the operator disabled or the server revoked may be removed.
@@ -132,25 +142,27 @@ const mark = (matches: (row: Prepared) => boolean) =>
  * @category programs
  */
 export const disable = (enrollment: Enrollment) =>
-  mark((row) => row.enrollment.grant === enrollment.grant && row.enrollment.scope === enrollment.scope)
+  mark((row) =>
+    Effect.succeed(row.enrollment.grant === enrollment.grant && row.enrollment.scope === enrollment.scope)
+  ).pipe(Effect.flatMap(resume))
 
-const accountOf = (session: SessionView) => {
-  const keys = A.appendAll(
-    session.actor.pipe(A.fromOption, A.map(Member.key)),
-    A.flatMap(session.organizations, ({ id, memberId }) =>
-      memberId.pipe(
-        A.fromOption,
-        A.map((member) => Member.key({ organizationId: id, id: member }))
-      )
-    )
-  )
-  return readIndex.pipe(
-    Effect.map((index) => {
-      const own = A.findFirst(index.entries, (entry) => A.contains(keys, entry.member))
-      return A.filter(index.entries, (entry) => O.exists(own, (known) => entry.account === known.account))
-    })
-  )
-}
+/**
+ * Locate this synthetic account even when its last prepared membership is missing from the menu.
+ * The account-specific digest is for cleanup only and never authorizes a read.
+ *
+ * @category programs
+ */
+export const cleanupOwner = (session: Pick<SessionView, "email">, account: string) =>
+  Effect.gen(function* () {
+    const email = session.email
+    if (O.isNone(email)) return yield* cleanup()
+    const bytes = new TextEncoder().encode(account + "\n" + Redacted.value(email.value))
+    const hash = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: cleanup })
+    return Hex.encode(new Uint8Array(hash))
+  })
+
+const ownedBy = (session: SessionView) => (entry: Prepared) =>
+  cleanupOwner(session, entry.account).pipe(Effect.map((owner) => owner === entry.cleanupOwner))
 
 /**
  * Include switched-away memberships found through the signed account handle.
@@ -158,7 +170,8 @@ const accountOf = (session: SessionView) => {
  * @category programs
  */
 export const privateProgress = (session: SessionView) =>
-  accountOf(session).pipe(
+  readIndex.pipe(
+    Effect.flatMap((index) => Effect.filter(index.entries, ownedBy(session))),
     Effect.map((rows) => ({
       files: A.countBy(rows, (row) => O.isSome(row.file)),
       decisions: A.reduce(rows, 0, (count, row) => count + row.pending)
@@ -170,5 +183,5 @@ export const privateProgress = (session: SessionView) =>
  *
  * @category programs
  */
-export const forgetPrivate = (session: SessionView) =>
-  accountOf(session).pipe(Effect.flatMap((rows) => mark((row) => A.some(rows, (own) => own.account === row.account))))
+export const fencePrivate = (session: SessionView) =>
+  mark(ownedBy(session)).pipe(Effect.map((rows) => Effect.isSuccess(resume(rows))))

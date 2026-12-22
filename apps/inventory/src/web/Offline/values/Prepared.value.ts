@@ -28,6 +28,7 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
   S.Struct({
     enrollment: Enrollment,
     account: Enrollment.fields.scope.annotateKey({ description: "Opaque account handle for sign-out" }),
+    cleanupOwner: Enrollment.fields.scope.annotateKey({ description: "Account lookup for sign-out after removal" }),
     member: MemberKey.annotateKey({ description: "The signed-in page that requested preparation" }),
     proof: OfflineAnswer,
     pin: S.Uint8ArrayFromBase64.annotateKey({ description: "Verification key from the explicit preparation" }),
@@ -54,6 +55,7 @@ export declare namespace Prepared {
   export interface Encoded {
     readonly enrollment: Enrollment.Encoded
     readonly account: string
+    readonly cleanupOwner: string
     readonly member: string
     readonly proof: OfflineAnswer.Encoded
     readonly pin: string

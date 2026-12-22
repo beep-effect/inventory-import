@@ -121,10 +121,11 @@ it.effect(
         )
       )
     )
-    const server = yield* Effect.acquireRelease(
+    const newServer = Effect.acquireRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
       (web) => Effect.promise(() => web.dispose())
     )
+    let server = yield* newServer
     const post = Effect.fnUntraced(function* ({
       body,
       extra
@@ -172,6 +173,8 @@ it.effect(
     current = AuthSession.make(
       Struct.assign(session, { expiresAt: DateTime.addDuration(first.claim.checkedAt, "5 minutes") })
     )
+    // Recreate the issuer before each role change. The original browser pin must still verify both answers.
+    server = yield* newServer
     const second = yield* post({ body: recheck }).pipe(Effect.flatMap(verified))
     expect(second.publicKey).toEqual(first.publicKey)
     expect(second.claim).toMatchObject({ role: "viewer", deadline: current.expiresAt, account, scope })
@@ -181,6 +184,7 @@ it.effect(
     current = AuthSession.make(Struct.assign(session, { userId: AuthUserId.make("usr_replacement") }))
     expect((yield* post({ body: recheck })).status).toBe(403)
     current = session
+    server = yield* newServer
     const removed = yield* post({ body: recheck }).pipe(Effect.flatMap(verified))
     expect(removed.publicKey).toEqual(first.publicKey)
     expect(OfflineClaim.guards.Removed(removed.claim)).toBe(true)

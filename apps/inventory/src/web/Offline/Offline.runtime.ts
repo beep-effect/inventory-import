@@ -18,7 +18,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
-import type { Draft } from "@inventory/catalog-local/Draft"
+import type { Draft, Enrollment } from "@inventory/catalog-local/Draft"
 import { Command } from "@inventory/catalog-local/Draft"
 
 import { current, selected } from "./Access.rules.ts"
@@ -71,13 +71,34 @@ const run = (program: Effect.Effect<void>) => {
 }
 
 let live = O.none<Owner>()
+let watching = O.none<Enrollment>()
+// Never put an unsaved command in the locked view or persistent storage.
+let waiting = O.none<{ readonly scope: string; readonly action: Operation }>()
+let notified = O.none<number>()
+let takeover = false
 let generation = 0
 const retire = () => {
   generation++
+  watching = O.none()
+  notified = O.none()
+  takeover = false
   O.map(live, (owner) => owner.close())
   live = O.none()
 }
+const remember = () => {
+  O.map(workspace(), ({ access, retry }) => {
+    waiting = O.map(retry, (action) => ({ scope: access.row.enrollment.scope, action }))
+  })
+}
 const hide = (problem: OfflineRefusal) => {
+  remember()
+  if (
+    problem.reason === "Removed" ||
+    problem.reason === "Changed" ||
+    problem.reason === "Cleanup" ||
+    problem.reason === "Unprepared"
+  )
+    waiting = O.none()
   retire()
   show(View.Locked({ problem }))
 }
@@ -88,7 +109,10 @@ const publish = (input: {
   readonly access: Access
   readonly draft: O.Option<Draft>
   readonly message: O.Option<string>
-}) => show(View.Workspace({ ...input, busy: false, retry: O.none() }))
+}) => {
+  show(View.Workspace({ ...input, busy: false, retry: O.none() }))
+  refresh()
+}
 
 /**
  * Keep a validation refusal beside the file picker without opening any file.
@@ -129,21 +153,31 @@ const read = (input: {
             !Command.guards.Stage(command) &&
             O.exists(draft, (saved) => saved.source.id === command.id && saved.revision === command.revision)
         )
+        waiting = O.none()
         const message = O.map(retry, () => "Not saved. Your last change is still in this tab.")
         show(View.Workspace({ access, draft, message, busy: false, retry }))
+        refresh()
       }
     })
   )
 }
 
 // Re-read through the owner after takeover or a later revision. A notification alone cannot put a row on screen.
-const refresh = (incoming: O.Option<Draft>) => {
+const refresh = (): void => {
   const held = workspace()
   if (O.isNone(held) || held.value.busy || O.isSome(held.value.retry) || O.isNone(live)) return
   const { draft, access } = held.value
-  if (O.exists(incoming, (other) => O.exists(draft, (own) => own.revision >= other.revision))) return
+  const newer = O.exists(notified, (revision) => !O.exists(draft, (own) => own.revision >= revision))
+  notified = O.none()
+  if (!takeover && !newer) return
+  takeover = false
   show(View.Workspace({ ...held.value, busy: true }))
   run(read({ owner: live.value, access, file: O.none(), retry: O.none() }))
+}
+
+const notice = (revision: number) => {
+  if (!O.exists(notified, (seen) => seen >= revision)) notified = O.some(revision)
+  refresh()
 }
 
 /**
@@ -153,7 +187,9 @@ const refresh = (incoming: O.Option<Draft>) => {
  * @category programs
  */
 export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
-  const previous = mode === "Recheck" ? workspace() : O.none()
+  if (mode === "Recheck") remember()
+  // Reopen last save is the explicit discard action on an unlocked workspace.
+  if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
   retire()
   show(View.Opening())
   const token = generation
@@ -161,27 +197,32 @@ export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
     if (generation === token) hide(problem)
   }
   const opening = Effect.gen(function* () {
-    const local = resumeCleanup.pipe(Effect.andThen(authorize({ expected: O.none(), write: false })))
+    const local = resumeCleanup(O.none()).pipe(Effect.andThen(authorize({ expected: O.none(), write: false })))
     const access = yield* mode === "Recheck"
       ? recheck
       : mode === "OnlineEntry"
         ? local.pipe(Effect.andThen(recheck))
         : local
     if (token !== generation) return
+    watching = O.some(access.row.enrollment)
     const owner = yield* connect({
       enrollment: access.row.enrollment,
       denied,
       takeover: () => {
-        if (token === generation) refresh(O.none())
+        if (token !== generation) return
+        takeover = true
+        refresh()
       },
       changed: (draft) => {
-        if (token === generation && O.isSome(draft)) refresh(draft)
+        if (token !== generation || O.isNone(draft)) return
+        notice(draft.value.revision)
       }
     })
     if (token !== generation) return owner.close()
     live = O.some(owner)
-    const retry = O.flatMap(previous, (prior) =>
-      prior.access.row.enrollment.scope === access.row.enrollment.scope ? prior.retry : O.none()
+    const retry = waiting.pipe(
+      O.filter((prior) => prior.scope === access.row.enrollment.scope),
+      O.map((prior) => prior.action)
     )
     yield* read({ owner, access, file: O.none(), retry })
   })
@@ -332,17 +373,29 @@ export const startPage = (page: Window) => {
   }
   page.addEventListener("storage", (event) => {
     if (event.key === changedKey || P.isNull(event.key)) return changed()
-    const held = workspace()
-    if (event.key !== indexKey || O.isNone(held)) return
-    const expected = held.value.access.row.enrollment
+    if (event.key !== indexKey) return
     const latest = O.flatMap(O.fromNullOr(event.newValue), OfflineIndex.Text.decodeOption)
     const same = O.flatMap(latest, selected)
+    if (O.isNone(watching)) {
+      waiting = O.filter(waiting, (pending) =>
+        O.exists(same, (row) => !row.clearing && row.enrollment.scope === pending.scope)
+      )
+      return
+    }
+    const expected = watching.value
+    if (O.exists(same, (row) => row.enrollment.grant === expected.grant && row.clearing))
+      return hide(OfflineRefusal.make({ reason: "Cleanup" }))
     if (O.exists(same, (row) => row.enrollment.grant === expected.grant && row.locked))
       return hide(OfflineRefusal.make({ reason: "Locked" }))
-    if (!O.exists(latest, (index) => current({ index, expected }))) changed()
+    if (!O.exists(latest, (index) => current({ index, expected }))) return changed()
+    O.map(
+      O.flatMap(same, (row) => row.revision),
+      notice
+    )
   })
   page.addEventListener("beforeunload", (event) => {
-    if (O.exists(workspace(), (state) => state.busy || O.isSome(state.retry))) event.preventDefault()
+    if (O.isSome(waiting) || O.exists(workspace(), (state) => state.busy || O.isSome(state.retry)))
+      event.preventDefault()
   })
   page.addEventListener("pagehide", () => {
     retire()

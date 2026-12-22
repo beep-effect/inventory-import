@@ -24,7 +24,8 @@ role, check time, session end and deadline. The earlier of 24 hours and the sess
 The [permission check](../../../apps/inventory/src/web/Offline/Permission.browser.ts) verifies the pinned
 key, the signed bytes and the clock before drawing a row or accepting a change. The signature cannot conceal
 a file from someone who controls the browser profile. A disconnected device learns of a role change only
-when it checks again. A new server key requires fresh preparation.
+when it checks again. A replacement issuer derives the same signing key for the same local secret and origin.
+Changing the secret invalidates the pin and requires fresh preparation.
 
 The [shell](../../../apps/inventory/src/web/Offline/Shell.browser.ts) installs a complete set of
 integrity-checked files before registering the new worker. Earlier rehearsal tabs can keep their version.
@@ -81,3 +82,20 @@ migration fixture by path, so both remain explicit entry points.
 [The URL advisory](https://github.com/beep-effect/inventory-import/pull/2301#issuecomment-7940124161)
 concerns the permission request. The browser derives its origin from the current page only in rehearsal mode
 on 127.0.0.1. It uses a fixed path, requires the same origin and rejects redirects. No file field selects a host.
+
+## Review of recovery and sign-out
+
+[The application review](https://github.com/beep-effect/inventory-import/pull/2301#pullrequestreview-6455175964)
+found that restarting the issuer could prevent a browser from verifying a downgrade or removal. The issuer
+test now recreates the handler before each response. The browser test checks a valid signed removal and
+then changes one bit of its signature while keeping the same key and payload.
+
+Sign-out marks the departing account's files for deletion before changing sessions. It can find a removed
+membership even when the menu no longer lists it. A digest of the synthetic email and account handle
+serves only this lookup. A blocked deletion holds the lock for its own database and leaves the index free
+for other accounts. A failed mark stops sign-out. A failed deletion leaves the files locked for a retry.
+
+A failed reader leaves the saved file in place. A tab that learns of a newer revision during a read
+checks again when the read ends. Redo follows the same Match or Review restriction as the writer.
+After a failed permission check, the tab keeps an unsaved press out of the locked screen. A successful
+check can offer Retry only for the same scope, file and revision. It never sends the press automatically.

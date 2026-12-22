@@ -6,6 +6,7 @@
 
 import * as Atom from "effect/reactivity/Atom"
 
+import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import type { MemberKey } from "@inventory/kernel/Member"
 
 import { prepare } from "./Enrollment.browser.ts"
@@ -15,4 +16,4 @@ import { prepare } from "./Enrollment.browser.ts"
  *
  * @category programs
  */
-export const prepareBrowser = Atom.fn((member: MemberKey) => prepare(member))
+export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare(member, get(sessionView)))

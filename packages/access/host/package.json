@@ -140,7 +140,8 @@
     "dub": "catalog:",
     "effect": "catalog:",
     "pg": "catalog:",
-    "stripe": "catalog:"
+    "stripe": "catalog:",
+    "tweetnacl": "catalog:"
   },
   "devDependencies": {
     "@better-auth/utils": "0.5.3",

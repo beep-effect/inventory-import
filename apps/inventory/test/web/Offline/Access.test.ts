@@ -13,10 +13,12 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { OfflineAnswer, OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { choose, current, lock, refusal, selected } from "../../../src/web/Offline/Access.rules.ts"
+import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { verifyProof } from "../../../src/web/Offline/Permission.browser.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
@@ -32,6 +34,7 @@ const proof = OfflineAnswer.make({ payload: "unsigned", publicKey: new Uint8Arra
 const row = Prepared.make({
   enrollment,
   account,
+  cleanupOwner: scope,
   session,
   member: MemberKey.make("mem_local/org_test"),
   proof,
@@ -109,5 +112,35 @@ it.effect(
       const failed = yield* Effect.isFailure(verifyProof({ pin, proof: answer }))
       expect(failed).toBe(true)
     }
+    const pair = yield* Effect.promise(() => crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]))
+    if (!("publicKey" in pair)) return expect.fail("Expected an Ed25519 key pair")
+    const exported = yield* Effect.promise(() => crypto.subtle.exportKey("raw", pair.publicKey))
+    if (!(exported instanceof ArrayBuffer)) return expect.fail("Expected a raw public key")
+    const pin = new Uint8Array(exported)
+    const signature = new Uint8Array(
+      yield* Effect.promise(() => crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(payload)))
+    )
+    const signed = OfflineAnswer.make({ payload, publicKey: pin, signature })
+    expect(yield* verifyProof({ pin, proof: signed }).pipe(Effect.orDie)).toEqual(
+      OfflineClaim.cases.Removed.make(fields)
+    )
+    const corrupt = new Uint8Array(signature)
+    const bytes = new DataView(corrupt.buffer)
+    bytes.setUint8(0, bytes.getUint8(0) ^ 1)
+    const tampered = OfflineAnswer.make({ payload, publicKey: pin, signature: corrupt })
+    expect(yield* Effect.isFailure(verifyProof({ pin, proof: tampered }))).toBe(true)
+  })
+)
+
+it.effect(
+  "finds a departing account without a membership list and separates another sign-in",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const original = { email: AccountEmail.decodeOption("editor@example.com") }
+    const other = { email: AccountEmail.decodeOption("other@example.com") }
+    const owner = yield* cleanupOwner(original, account).pipe(Effect.orDie)
+    expect(yield* cleanupOwner(original, account).pipe(Effect.orDie)).toBe(owner)
+    expect(yield* cleanupOwner(other, account).pipe(Effect.orDie)).not.toBe(owner)
+    expect(yield* cleanupOwner(original, scope).pipe(Effect.orDie)).not.toBe(owner)
+    expect(yield* Effect.isFailure(cleanupOwner({ email: O.none() }, account))).toBe(true)
   })
 )

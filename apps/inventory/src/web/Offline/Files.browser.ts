@@ -19,7 +19,7 @@ import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import type { Draft, Enrollment } from "@inventory/catalog-local/Draft"
 import { Command, Source } from "@inventory/catalog-local/Draft"
 import { readLocalCsv } from "@inventory/catalog-web/Reading/LocalCsv.rules"
-import { dropFile, loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+import { loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 
 import { choose, current, selected } from "./Access.rules.ts"
 import { fileScope } from "./Cleanup.browser.ts"
@@ -62,7 +62,8 @@ export const record = (input: { readonly expected: Enrollment; readonly draft: D
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       const { draft } = input
       if (!O.contains(row.file, draft.source.id)) return yield* storage()
-      if (O.exists(row.revision, (value) => value > draft.revision)) return yield* busy()
+      // A newer indexed commit already announced a refresh. Never move the marker backwards.
+      if (O.exists(row.revision, (value) => value > draft.revision)) return row
       const next = Prepared.make(
         Struct.assign(row, { pending: draft.pending.length, revision: O.some(draft.revision) })
       )
@@ -108,12 +109,12 @@ const keepFile = (input: { readonly expected: Enrollment; readonly file: File })
     })
   })
 
-const forgetIncomplete = (item: Prepared) =>
+// A reader failure cannot disprove a concurrent Stage commit. Clear only reservations with no Blob.
+const forgetMissing = (item: Prepared) =>
   update({
     expected: item.enrollment,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       if (O.isSome(row.revision) || O.isNone(row.file) || !O.contains(item.file, row.file.value)) return yield* busy()
-      yield* dropFile(fileScope({ row, file: row.file.value })).pipe(Effect.mapError(storage))
       const cleared = Prepared.make(Struct.assign(row, { file: O.none<string>() }))
       yield* keep(cleared)
       return cleared
@@ -157,14 +158,14 @@ const stageIncomplete = Effect.fnUntraced(function* ({
   if (O.isSome(row.revision)) return yield* storage()
   if (!editable) return O.none()
   if (O.isNone(saved)) {
-    yield* forgetIncomplete(row)
+    yield* forgetMissing(row)
     return O.none()
   }
   const pieces = yield* readLocalCsv({
     file: saved.value,
     key: SecureRandom.uuidV4Unsafe(),
     onProgress: (value) => progress(value.rowsRead)
-  }).pipe(Effect.tapError(() => forgetIncomplete(row)))
+  }).pipe(Effect.mapError(storage))
   const source = yield* Source.makeEffect({ id, start: pieces.start, chunks: pieces.chunks }).pipe(
     Effect.mapError(storage)
   )

@@ -15,11 +15,12 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
+import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import type { MemberKey } from "@inventory/kernel/Member"
 
 import { choose, lock, refusal, selected } from "./Access.rules.ts"
-import { disable, resumeCleanup } from "./Cleanup.browser.ts"
+import { cleanupOwner, disable, resumeCleanup } from "./Cleanup.browser.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
 import { proveStorage } from "./Owner.browser.ts"
@@ -79,22 +80,25 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
  * @category programs
  */
 export const prepare = Effect.fn("Offline.prepare")(function* (
-  member: MemberKey
+  member: MemberKey,
+  view: SessionView
 ): Effect.fn.Return<{ readonly access: Access; readonly persistent: boolean }, OfflineRefusal> {
   yield* rehearsalOrigin
-  yield* resumeCleanup
   const session = yield* sessionMarker
   const before = yield* readIndex
   const proof = yield* ask({ member })
   const pin = proof.publicKey
   const claim = yield* verifyProof({ proof, pin })
   if (!OfflineClaim.guards.Granted(claim) || claim.role === "viewer") return yield* changed()
+  yield* resumeCleanup(O.some(claim.scope))
+  const owner = yield* cleanupOwner(view, claim.account)
   const persistent = yield* persistence
   yield* prepareShell
   const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })
   const row = yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
-      if (!Eq.equals(before.active, index.active)) return yield* changed()
+      const retired = O.isNone(index.active) && O.exists(selected(before), (entry) => entry.clearing)
+      if (!retired && !Eq.equals(before.active, index.active)) return yield* changed()
       const stored = A.findFirst(index.entries, (entry) => entry.enrollment.scope === claim.scope)
       if (O.exists(stored, (entry) => entry.clearing || entry.account !== claim.account || entry.member !== member))
         return yield* changed()
@@ -105,6 +109,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* (
         session,
         member,
         account: claim.account,
+        cleanupOwner: owner,
         observed: claim.checkedAt,
         file: O.flatMap(stored, (entry) => entry.file),
         revision: O.flatMap(stored, (entry) => entry.revision),
@@ -127,7 +132,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* (
  * @category programs
  */
 export const recheck = Effect.gen(function* () {
-  yield* resumeCleanup
+  yield* resumeCleanup(O.none())
   const session = yield* sessionMarker
   const previous = yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {

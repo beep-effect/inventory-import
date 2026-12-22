@@ -38,7 +38,7 @@ export function LocalDraft({ draft, busy, retry, editable }: LocalDraftProps) {
   const at = { id: draft.source.id, revision: draft.revision }
   const apply = (change: Change) => send(operation(Command.cases.Apply.make({ ...at, change })))
   const disabled = busy || !editable
-  const redoHere = O.exists(A.head(draft.redo), (next) => draft.reviewing || Change.guards.Match(next.change))
+  const redoHere = O.exists(A.head(draft.redo), (next) => Change.guards.Edit(next.change) === draft.reviewing)
   const history = (
     <>
       <Button

@@ -120,9 +120,24 @@ const askBeforeSignOut = Effect.fnUntraced(function* (input: {
     )
   )
   if (O.isNone(progress)) return
-  const { countUnsentProgress: read, forgetSignOutProgress } = progress.value
+  const { countUnsentProgress: read, fenceSignOut, forgetSignOutProgress } = progress.value
   const unsent = yield* read({ session: view, registry: input.get.registry })
-  const run = (view: SessionView) => input.run(forgetSignOutProgress(view))
+  const run = (departing: SessionView) =>
+    Effect.gen(function* () {
+      const finish = yield* fenceSignOut(departing)
+      if (O.isNone(finish)) {
+        toast.error("Could not lock offline files for removal. You are still signed in. Reload and try again.")
+        return
+      }
+      if (!Eq.equals(departing.email, input.get.registry.get(sessionView).email)) return
+      yield* input.run(
+        Effect.gen(function* () {
+          const erased = yield* finish.value
+          if (!erased) toast.error("Offline files are locked. Cleanup will retry when you reopen offline import.")
+          yield* forgetSignOutProgress(departing)
+        })
+      )
+    })
   if (!Eq.equals(view.email, input.get.registry.get(sessionView).email)) return
   if (warnIfUnavailable(unsent)) return
   if (unsent.files > 0 || unsent.decisions > 0) {

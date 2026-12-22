@@ -135,16 +135,25 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
 })
 
 /**
+ * Persist the departing account’s cleanup request before changing sessions. A missing result stops sign-out.
+ * The returned action runs after the session change and reports whether erasure finished.
+ *
+ * @category programs
+ */
+export const fenceSignOut = (session: SessionView) =>
+  import.meta.env.MODE === "offline-rehearsal" && O.isSome(privateFiles)
+    ? privateFiles.value.pipe(
+        Effect.flatMap((module) => module.fencePrivate(session)),
+        Effect.option
+      )
+    : Effect.succeedSome(Effect.succeed(true))
+
+/**
  * Erases this member's own progress from local storage and IndexedDB.
  *
  * @category programs
  */
 export const forgetSignOutProgress = Effect.fnUntraced(function* (session: SessionView): Effect.fn.Return<void> {
-  if (import.meta.env.MODE === "offline-rehearsal" && O.isSome(privateFiles))
-    yield* privateFiles.value.pipe(
-      Effect.flatMap((module) => module.forgetPrivate(session)),
-      Effect.catch(() => Effect.logWarning("Private CSV cleanup must finish before the next offline session"))
-    )
   const retired = yield* Effect.sync(retireProgressWrites)
   if (O.isNone(retired)) yield* Effect.logWarning("The browser could not retire saved progress in other tabs")
   const scopes = scopesOf(session)
