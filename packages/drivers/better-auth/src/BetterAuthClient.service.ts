@@ -631,7 +631,7 @@ class PasskeyListAnswer extends S.Opaque<PasskeyListAnswer, { readonly brand: un
 }
 
 /**
- * Start Google or Microsoft sign-in in the browser. The server decides whether that provider is configured.
+ * Start social sign-in in the browser. The server decides whether that provider is configured.
  *
  * @category programs
  */
@@ -789,6 +789,7 @@ export interface SettingsCalls {
       readonly newPassword: string
     } & WithHeaders
   ) => ClientReply
+  readonly connectDiscord: (options: WithHeaders) => ClientReply
   readonly listLinkedLogins: (options: WithHeaders) => ClientReply
   readonly listConsentedApps: (options: WithHeaders) => ClientReply
   readonly appName: (options: { readonly clientId: string } & WithHeaders) => ClientReply
@@ -879,6 +880,7 @@ export const makeAccountSettings = <NotLoaded>(load: Effect.Effect<SettingsCalls
           })
         )
       ),
+    connectDiscord: run((client, options) => asked(() => client.connectDiscord(options))),
     listLinkedLogins: run((client, options) =>
       readSettingsReply(SettingsReplies.linkedLogins)(() => client.listLinkedLogins(options)).pipe(
         Effect.map((logins) => A.dedupe(A.getSomes(A.map(logins, ({ providerId }) => socialProvider(providerId)))))

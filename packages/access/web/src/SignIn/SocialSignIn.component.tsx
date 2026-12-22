@@ -1,5 +1,5 @@
 /**
- * {@link SocialSignIn} shows the Google and Microsoft buttons, and the Google prompt, when those providers are configured.
+ * {@link SocialSignIn} shows the configured provider buttons, and the Google prompt, when those providers are configured.
  *
  * @packageDocumentation
  */
@@ -39,8 +39,9 @@ export function SocialSignIn({ features }: SocialSignInProps) {
   const returned = useAtomValue(socialReturn)
   const clientId = O.flatMap(features, (site) => site.googleClientId)
   const microsoft = O.exists(features, (site) => O.contains(site.microsoft, true))
+  const discord = O.exists(features, (site) => site.discord)
   useAtomMount(googleOneTapPrompt(clientId))
-  if (O.isNone(clientId) && !microsoft) return null
+  if (O.isNone(clientId) && !microsoft && !discord) return null
   const problem = result.waiting
     ? O.none()
     : AsyncResult.match(result, {
@@ -94,6 +95,19 @@ export function SocialSignIn({ features }: SocialSignInProps) {
           </svg>
           {words.say(SocialProvider.Enum.microsoft, socialProviderBook)}
           <LastLoginHint method="microsoft" />
+        </Button>
+      ) : null}
+      {discord ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="touch"
+          className="w-full"
+          disabled={result.waiting}
+          onClick={() => start(SocialProvider.Enum.discord)}
+        >
+          {words.say(SocialProvider.Enum.discord, socialProviderBook)}
+          <LastLoginHint method="discord" />
         </Button>
       ) : null}
       {O.isSome(problem) ? (
