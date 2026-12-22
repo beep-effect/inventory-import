@@ -5,6 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -59,11 +60,12 @@ layer(Layer.merge(noticeMailer(O.none()), RuntimeContext.phantom))("disabled del
 const headers: Array<string | undefined> = []
 const http = HttpClient.make((request) =>
   Effect.sync(() => {
-    headers.push(request.headers["idempotency-key"])
-    const response =
-      headers.length === 1
-        ? Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" })
-        : Response.json({ name: "invalid_idempotent_request", message: "Key reused" }, { status: 409 })
+    const key = request.headers["idempotency-key"]
+    const seen = A.contains(headers, key)
+    headers.push(key)
+    const response = !seen
+      ? Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" })
+      : Response.json({ name: "invalid_idempotent_request", message: "Key reused" }, { status: 409 })
     return HttpClientResponse.fromWeb(request, response)
   })
 )
@@ -91,7 +93,18 @@ layer(Layer.merge(configured, RuntimeContext.phantom))("restricted delivery", (i
       const retried = yield* mailer.added({ ...added, to })
       expect(sent).toEqual(accepted)
       expect(retried).toEqual(accepted)
-      expect(headers).toEqual([added.key, added.key])
+      const imports = yield* ImportMailer
+      const correction = {
+        organizationId,
+        to,
+        key: "Import/example/4",
+        notice: ImportNotice.cases.ImportTakenBack.make({ removed: 1, restored: 2, kept: 3, keptReplaced: 4 })
+      }
+      const corrected = yield* imports.send(correction)
+      const repeated = yield* imports.send(correction)
+      expect(corrected).toEqual(accepted)
+      expect(repeated).toEqual(accepted)
+      expect(headers).toEqual([added.key, added.key, correction.key, correction.key])
     })
   )
 })

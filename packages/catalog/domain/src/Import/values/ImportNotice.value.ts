@@ -19,8 +19,18 @@ import { $I } from "../../internal/identity.ts"
  * @category models
  */
 export const ImportNotice = S.TaggedUnion({
-  ImportIn: { created: S.Natural, updated: S.Natural, already: S.Natural, notImported: S.Natural },
-  ImportTakenBack: { removed: S.Natural, restored: S.Natural, kept: S.Natural, keptReplaced: S.Natural }
+  ImportIn: {
+    created: S.Natural.annotateKey({ description: "Rows confirmed as new items" }),
+    updated: S.Natural.annotateKey({ description: "Rows confirmed as replacements" }),
+    already: S.Natural.annotateKey({ description: "Rows already present in the catalog" }),
+    notImported: S.Natural.annotateKey({ description: "Rows left out at confirmation" })
+  },
+  ImportTakenBack: {
+    removed: S.Natural.annotateKey({ description: "Created items marked for removal" }),
+    restored: S.Natural.annotateKey({ description: "Replacements marked to be put back" }),
+    kept: S.Natural.annotateKey({ description: "Created items retained after later edits" }),
+    keptReplaced: S.Natural.annotateKey({ description: "Replacements retained after later edits" })
+  }
 }).pipe(
   $I.annotate("ImportNotice", { description: "The counts recorded when a member confirms or takes back an import" })
 )
@@ -30,12 +40,12 @@ export declare namespace ImportNotice {
    *
    * @category models
    */
-  export type importIn = Extract<ImportNotice, { readonly _tag: "ImportIn" }>
+  export type ImportIn = Extract<ImportNotice, { readonly _tag: "ImportIn" }>
   /** The fields delivered after a confirmation.
    *
    * @category models
    */
-  export namespace importIn {
+  export namespace ImportIn {
     /** The counts the member confirmed.
      *
      * @category models
@@ -52,12 +62,12 @@ export declare namespace ImportNotice {
    *
    * @category models
    */
-  export type importTakenBack = Extract<ImportNotice, { readonly _tag: "ImportTakenBack" }>
+  export type ImportTakenBack = Extract<ImportNotice, { readonly _tag: "ImportTakenBack" }>
   /** The fields delivered after a take-back.
    *
    * @category models
    */
-  export namespace importTakenBack {
+  export namespace ImportTakenBack {
     /** The counts of removed, restored and retained items.
      *
      * @category models
@@ -74,5 +84,5 @@ export declare namespace ImportNotice {
    *
    * @category models
    */
-  export type Encoded = importIn.Encoded | importTakenBack.Encoded
+  export type Encoded = ImportIn.Encoded | ImportTakenBack.Encoded
 }
