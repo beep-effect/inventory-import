@@ -64,6 +64,39 @@ Three more need nothing at all, being tooling of the scratchpad: **tests-40**, *
 - **tests-41** `done`: a fifth template, `served`: `<Name>.model.ts` holds the shelf, the view `ShelfCount`, the outside system `Notifier` (one operation, `tell`), the policy `TellWhenFull`, whose handler passes a key made from the event's stream and number, the model and its Api; `<Name>.test.ts` runs a story with `Notifier` stubbed (`Story.call` with the key, `Story.succeed`, `Story.view`), a story that leaves the call unanswered and must fail naming `Notifier.tell`, and the Api in process on `Domain.InMemory` with a twin of the notifier that records each call. `scratch new` refuses it, as it refuses `verify`, until the prover is installed (`Scratch.test.ts`). The slow test makes all five templates and passes on Node and under the type-checker with every diagnostic on (10 of 10 tests). The flag's description, `docs/commands.md`, `docs/scratchpad.md` and the README name it.
 - **tests-42** `done`: the experiment `context-from-a-package`, from the `verify` template, ended by `scratch:drop` with its line in `scratchpad/LOG.md`. Two copies of one aggregate, whose command names a middleware that provides `CurrentActor`, whose `decide` refuses a viewer, and whose transition `AViewerChangesNothing` yields the actor as `Import.AViewerChangesNothing` does: one imports `CurrentActor` by the package's name (`@inventory/catalog-model/Actor/Actor.context`), the other a copy by a relative path. Both rows were `Proved` in `Prove.report` and `Verify.aggregate` passed on both; with the viewer check taken out of the package copy's `decide`, the row was `Violated` with a viewer as `CurrentActor`, so the prover reads the package's context. The catalog's `Session` is not in its package's exports, so the experiment declared its own middleware; no package changed. Nothing of the app moves: decision 32 stands, and one shared `CurrentActor` would be a new decision of his. The old finding is now out of date at `BRIEF.md:182` and `:1616`, the comment at the top of `packages/catalog/model/src/Actor/Actor.context.ts` and the RequestContext row of `.claude/agents/domain.md`. Correcting them is a documents change of its own, not made here.
 
+## Closed by decision
+
+### Names and group rows in move 3
+
+- **catalog-26** `closed`. [Each line keeps the name written at the time of the act](../../decisions/2026-12-03-a-line-keeps-the-name-written-at-the-act.md).
+  The twelve columns stay in place.
+- **catalog-27** `closed`. [Group rows and patches stay readable](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md).
+  The separate work on an organization's departure remains open.
+
+### People and storage in move 6
+
+- **access-12** `closed`. [The People list is a query](../../explorations/alchemy-domain/decisions/2026-12-15-the-people-list-is-a-query.md). The page reads it again after a change.
+- **access-19** `closed`. [Membership events carry IDs](../../explorations/alchemy-domain/decisions/2026-12-15-the-people-list-is-a-query.md). The query gets names and email addresses
+  from accounts, so there are no sealed member details to store.
+- **access-20** `closed`. [The signed brief excludes links to the ERP vocabulary](../../explorations/alchemy-domain/decisions/2026-12-15-web-39-and-access-20-are-closed.md).
+- **access-21** `closed`. [Decision 21a](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md) assigns founding to an operator through the admin API.
+  A refusal leaves the existing account in place.
+- **web-39** `closed`. [The signed brief excludes a separate live watch of the member's role](../../explorations/alchemy-domain/decisions/2026-12-15-web-39-and-access-20-are-closed.md).
+
+[The decision to keep group rows readable](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md) also rules out sealing, a vault and wrapped keys.
+That closes the following five items.
+
+- **host-28** `closed`. Local development needs no root key for sealing.
+- **host-29** `closed`. Staging and production need no wrapping key in Secrets Store.
+- **host-30** `closed`. There are no subject keys to keep in a separate D1 database.
+- **tests-33** `closed`. No story seals a value or shreds a subject key.
+- **tests-34** `closed`. No API call needs a vault backed by test keys.
+
+### Suggestions in move 8
+
+- **catalog-47** `closed`. [Suggestions stay in D1](../../explorations/alchemy-domain/decisions/2026-12-17-suggestions-stay-in-d1.md) so the import checks and removal can use the
+  same atomic writes as the suggestions they depend on.
+
 ## Current blocker
 
 None for move 1. He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). Move 2 is done and move 3 is open. The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
