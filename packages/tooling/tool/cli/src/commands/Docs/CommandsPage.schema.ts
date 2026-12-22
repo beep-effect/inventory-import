@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One row of a generated table: its two cells, in Markdown.
  *
+ * @see {@link PageRow.Encoded} for the `command` and `does` fields
  * @category models
  */
 export class PageRow extends S.Opaque<PageRow, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace PageRow {
   /**
    * The encoded value of `PageRow`, written out.
    *
+   * @see {@link PageRow} for the schema that checks the `command` and `does` fields
    * @category models
    */
   export interface Encoded {
@@ -48,6 +50,7 @@ export declare namespace PageRow {
  *
  * One section of the page: its heading, the words before its table, and the table, which may have no rows.
  *
+ * @see {@link PageSection.Encoded} for fields such as `heading` and `before`
  * @category models
  */
 export class PageSection extends S.Opaque<PageSection, { readonly brand: unique symbol }>()(
@@ -65,6 +68,7 @@ export declare namespace PageSection {
   /**
    * The encoded value of `PageSection`, written out.
    *
+   * @see {@link PageSection} for the schema that checks fields such as `heading` and `before`
    * @category models
    */
   export interface Encoded {
@@ -83,6 +87,7 @@ export declare namespace PageSection {
  *
  * A `package.json` whose lines the page tables, with the section's words.
  *
+ * @see {@link ScriptsSource.Encoded} for fields such as `folder` and `heading`
  * @category models
  */
 export class ScriptsSource extends S.Opaque<ScriptsSource, { readonly brand: unique symbol }>()(
@@ -102,6 +107,7 @@ export declare namespace ScriptsSource {
   /**
    * The encoded value of `ScriptsSource`, written out.
    *
+   * @see {@link ScriptsSource} for the schema that checks fields such as `folder` and `heading`
    * @category models
    */
   export interface Encoded {
@@ -121,6 +127,7 @@ export declare namespace ScriptsSource {
  * A CLI the page reaches through a `package.json` line: its entry from the root, the names a line may call it by, and
  * its help.
  *
+ * @see {@link LineTarget.Encoded} for fields such as `entry` and `bins`
  * @category models
  */
 export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique symbol }>()(
@@ -137,6 +144,7 @@ export declare namespace LineTarget {
   /**
    * The encoded value of `LineTarget`, written out.
    *
+   * @see {@link LineTarget} for the schema that checks fields such as `entry` and `bins`
    * @category models
    */
   export interface Encoded {
@@ -154,6 +162,7 @@ export declare namespace LineTarget {
  * What the page's part of `docs check` finds: a law whose line runs no command of a CLI, or the page stale, written
  * or current.
  *
+ * @see {@link CommandsPageFinding.Encoded} for the input alternatives including `LawUnresolved.Encoded` and `Stale.Encoded`
  * @category models
  */
 export const CommandsPageFinding = S.TaggedUnion({
@@ -271,6 +280,7 @@ export declare namespace CommandsPageFinding {
   /**
    * The encoded form accepted by the `CommandsPageFinding` schema.
    *
+   * @see {@link CommandsPageFinding} for the schema that distinguishes the cases including `LawUnresolved.Encoded` and `Stale.Encoded`
    * @category models
    */
   export type Encoded = LawUnresolved.Encoded | Stale.Encoded | Written.Encoded | Current.Encoded

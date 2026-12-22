@@ -29,6 +29,7 @@ import { LinkField } from "./DocumentType.schema.ts"
  *
  * A path from the repository's root: never empty, the root itself written `.`.
  *
+ * @see {@link RootPath.Encoded} for the root path supplied as a string
  * @category models
  */
 export const RootPath = S.NonEmptyString.pipe(
@@ -41,6 +42,7 @@ export declare namespace RootPath {
   /**
    * The encoded value of `RootPath`, written out.
    *
+   * @see {@link RootPath} for the schema that checks the root path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -49,6 +51,7 @@ export declare namespace RootPath {
 /**
  * A line of a file, counted from 1 at its top
  *
+ * @see {@link FileLine.Encoded} for the file line supplied as a number
  * @category models
  */
 export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
@@ -61,6 +64,7 @@ export declare namespace FileLine {
   /**
    * The encoded value of `FileLine`, written out.
    *
+   * @see {@link FileLine} for the schema that checks the file line supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -113,6 +117,7 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
  *
  * decision: the-folders-are-joined-where-they-are
  *
+ * @see {@link CorpusFolder.Encoded} for the input alternatives including `"docs"` and `"goals"`
  * @category models
  */
 // literal-case: the names of the repository's document folders
@@ -129,6 +134,7 @@ export declare namespace CorpusFolder {
   /**
    * `CorpusFolder` encodes as `"docs"`, `"goals"`, `"explorations"`, or `"decisions"`.
    *
+   * @see {@link CorpusFolder} for the schema that distinguishes the cases including `"docs"` and `"goals"`
    * @category models
    */
   export type Encoded = "docs" | "goals" | "explorations" | "decisions"
@@ -141,6 +147,7 @@ export declare namespace CorpusFolder {
  *
  * What a frontmatter block holds when YAML reads it as something other than a mapping: nothing, one value, or a list.
  *
+ * @see {@link FrontmatterHolds.Encoded} for the input alternatives including `"Empty"` and `"Scalar"`
  * @category models
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
@@ -160,6 +167,7 @@ export declare namespace FrontmatterHolds {
   /**
    * The encoded value of `FrontmatterHolds`, written out.
    *
+   * @see {@link FrontmatterHolds} for the schema that distinguishes the cases including `"Empty"` and `"Scalar"`
    * @category models
    */
   export type Encoded = "Empty" | "Scalar" | "List"
@@ -174,6 +182,7 @@ export declare namespace FrontmatterHolds {
  * no mapping, or one it cannot read at all (an unclosed block among them). A mapping keeps its values as the parser gave
  * them, for a schema of the document's type to decode, and the line of each top-level key.
  *
+ * @see {@link Frontmatter.Encoded} for the input alternatives including `Absent.Encoded` and `Mapping.Encoded`
  * @category models
  */
 export const Frontmatter = S.TaggedUnion({
@@ -298,6 +307,7 @@ export declare namespace Frontmatter {
   /**
    * The encoded form accepted by the `Frontmatter` schema.
    *
+   * @see {@link Frontmatter} for the schema that distinguishes the cases including `Absent.Encoded` and `Mapping.Encoded`
    * @category models
    */
   export type Encoded = Absent.Encoded | Mapping.Encoded | NotMapping.Encoded | Unparsed.Encoded
@@ -310,6 +320,7 @@ export declare namespace Frontmatter {
  *
  * The body of a document: its text after the frontmatter, and the line of the file it starts on.
  *
+ * @see {@link Body.Encoded} for the `first` and `text` fields
  * @category models
  */
 export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
@@ -325,6 +336,7 @@ export declare namespace Body {
   /**
    * The encoded value of `Body`, written out.
    *
+   * @see {@link Body} for the schema that checks the `first` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -341,6 +353,7 @@ export declare namespace Body {
  * A link as its body writes it: the destination between the parentheses (or the angle brackets of an autolink), and
  * the line it is on.
  *
+ * @see {@link WrittenLink.Encoded} for the `line` and `destination` fields
  * @category models
  */
 export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique symbol }>()(
@@ -354,6 +367,7 @@ export declare namespace WrittenLink {
   /**
    * The encoded value of `WrittenLink`, written out.
    *
+   * @see {@link WrittenLink} for the schema that checks the `line` and `destination` fields
    * @category models
    */
   export interface Encoded {
@@ -371,6 +385,7 @@ export declare namespace WrittenLink {
  * (words underlined with `=` or `-`), its level, its words with any closing run of `#` taken off, and the line it starts
  * on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a section under one, a `log.md` a date for each.
  *
+ * @see {@link WrittenHeading.Encoded} for fields such as `line` and `level`
  * @category models
  */
 export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: unique symbol }>()(
@@ -387,6 +402,7 @@ export declare namespace WrittenHeading {
   /**
    * The encoded value of `WrittenHeading`, written out.
    *
+   * @see {@link WrittenHeading} for the schema that checks fields such as `line` and `level`
    * @category models
    */
   export interface Encoded {
@@ -404,6 +420,7 @@ export declare namespace WrittenHeading {
  * What a body writes outside code: every link, each with the line its destination is on, and every heading of the
  * body's own, each with the line it starts on, both in the order written.
  *
+ * @see {@link ReadBody.Encoded} for the `links` and `headings` fields
  * @category models
  */
 export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol }>()(
@@ -419,6 +436,7 @@ export declare namespace ReadBody {
   /**
    * The encoded value of `ReadBody`, written out.
    *
+   * @see {@link ReadBody} for the schema that checks the `links` and `headings` fields
    * @category models
    */
   export interface Encoded {
@@ -435,6 +453,7 @@ export declare namespace ReadBody {
  * The paths a link may name: every file git would commit and every folder above one, and the documents of the corpus
  * among the files.
  *
+ * @see {@link KnownPaths.Encoded} for the `files` and `documents` fields
  * @category models
  */
 export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique symbol }>()(
@@ -450,6 +469,7 @@ export declare namespace KnownPaths {
   /**
    * The encoded value of `KnownPaths`, written out.
    *
+   * @see {@link KnownPaths} for the schema that checks the `files` and `documents` fields
    * @category models
    */
   export interface Encoded {
@@ -466,6 +486,7 @@ export declare namespace KnownPaths {
  * What a link points at, resolved against the file that holds it: a document of the corpus, another file or folder of
  * the repository, a path where nothing is, or an address outside the repository.
  *
+ * @see {@link LinkTarget.Encoded} for the input alternatives including `Document.Encoded` and `File.Encoded`
  * @category models
  */
 export const LinkTarget = S.TaggedUnion({
@@ -587,6 +608,7 @@ export declare namespace LinkTarget {
   /**
    * The encoded form accepted by the `LinkTarget` schema.
    *
+   * @see {@link LinkTarget} for the schema that distinguishes the cases including `Document.Encoded` and `File.Encoded`
    * @category models
    */
   export type Encoded = Document.Encoded | File.Encoded | Missing.Encoded | External.Encoded
@@ -599,6 +621,7 @@ export declare namespace LinkTarget {
  *
  * A link of a document's body: where it is written, what it says, and what it points at.
  *
+ * @see {@link BodyLink.Encoded} for fields such as `line` and `written`
  * @category models
  */
 export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol }>()(
@@ -617,6 +640,7 @@ export declare namespace BodyLink {
   /**
    * The encoded value of `BodyLink`, written out.
    *
+   * @see {@link BodyLink} for the schema that checks fields such as `line` and `written`
    * @category models
    */
   export interface Encoded {
@@ -634,6 +658,7 @@ export declare namespace BodyLink {
  * One document of the corpus: its path, its folder, its `type` when its frontmatter names one in words, its
  * frontmatter, and the links and headings of its body.
  *
+ * @see {@link Document.Encoded} for fields such as `path` and `folder`
  * @category models
  */
 export class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
@@ -658,6 +683,7 @@ export declare namespace Document {
   /**
    * The encoded value of `Document`, written out.
    *
+   * @see {@link Document} for the schema that checks fields such as `path` and `folder`
    * @category models
    */
   export interface Encoded {
@@ -680,6 +706,7 @@ export declare namespace Document {
  *
  * Each outcome as written.
  *
+ * @see {@link FieldTarget.Encoded} for the input alternatives including `Resolved.Encoded` and `Missing.Encoded`
  * @category models
  */
 export const FieldTarget = S.TaggedUnion({
@@ -812,6 +839,7 @@ export declare namespace FieldTarget {
   /**
    * The encoded form accepted by the `FieldTarget` schema.
    *
+   * @see {@link FieldTarget} for the schema that distinguishes the cases including `Resolved.Encoded` and `Missing.Encoded`
    * @category models
    */
   export type Encoded = Resolved.Encoded | Missing.Encoded | WrongKind.Encoded | Legacy.Encoded | Ambiguous.Encoded
@@ -824,6 +852,7 @@ export declare namespace FieldTarget {
  *
  * A body link between documents or a typed field with its resolution outcome.
  *
+ * @see {@link Edge.Encoded} for the input alternatives `Body.Encoded` and `Field.Encoded`
  * @category models
  */
 export const Edge = S.TaggedUnion({
@@ -904,6 +933,7 @@ export declare namespace Edge {
   /**
    * The encoded form accepted by the `Edge` schema.
    *
+   * @see {@link Edge} for the schema that distinguishes the cases `Body.Encoded` and `Field.Encoded`
    * @category models
    */
   export type Encoded = Body.Encoded | Field.Encoded
@@ -916,6 +946,7 @@ export declare namespace Edge {
  *
  * A document git lists that could not be read (a link to nothing, say, or to a folder): its path and the reason.
  *
+ * @see {@link UnreadDocument.Encoded} for the `path` and `reason` fields
  * @category models
  */
 export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: unique symbol }>()(
@@ -929,6 +960,7 @@ export declare namespace UnreadDocument {
   /**
    * The encoded value of `UnreadDocument`, written out.
    *
+   * @see {@link UnreadDocument} for the schema that checks the `path` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -945,6 +977,7 @@ export declare namespace UnreadDocument {
  * The corpus as a graph: every document by its path, every edge between two of them, and the documents that could not
  * be read. A question of the documents is a function of this value.
  *
+ * @see {@link DocumentGraph.Encoded} for fields such as `documents` and `edges`
  * @category models
  */
 export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: unique symbol }>()(
@@ -961,6 +994,7 @@ export declare namespace DocumentGraph {
   /**
    * The encoded value of `DocumentGraph`, written out.
    *
+   * @see {@link DocumentGraph} for the schema that checks fields such as `documents` and `edges`
    * @category models
    */
   export interface Encoded {

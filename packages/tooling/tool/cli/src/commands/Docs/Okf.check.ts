@@ -68,6 +68,7 @@ export const okfVersion = "0.3"
  *
  * The file names OKF 0.3 reserves at every level of a bundle (§3.1): never a concept, each held to its own rule.
  *
+ * @see {@link ReservedName.Encoded} for the `"index.md" | "log.md"` input
  * @category models
  */
 // literal-case: the file names OKF reserves
@@ -84,6 +85,7 @@ export declare namespace ReservedName {
   /**
    * `ReservedName` encodes as `"index.md"` or `"log.md"`.
    *
+   * @see {@link ReservedName} for the schema that checks the `"index.md" | "log.md"` input
    * @category models
    */
   export type Encoded = "index.md" | "log.md"
@@ -97,6 +99,7 @@ export declare namespace ReservedName {
  * The keys OKF 0.3 defines for a concept and not for a bundle (§4.1, §5, §10): a bundle's root `index.md` may not carry
  * them, since its keys apply to the bundle (§8.1). `title` and `description` are the bundle's too.
  *
+ * @see {@link ConceptKey.Encoded} for the input alternatives including `"type"` and `"resource"`
  * @category models
  */
 // literal-case: OKF's frontmatter keys for a concept
@@ -129,6 +132,7 @@ export declare namespace ConceptKey {
   /**
    * The encoded form accepted by the `ConceptKey` schema.
    *
+   * @see {@link ConceptKey} for the schema that distinguishes the cases including `"type"` and `"resource"`
    * @category models
    */
   export type Encoded =
@@ -156,6 +160,7 @@ export declare namespace ConceptKey {
  *
  * The keys of a bundle's root `index.md` that hold text when they are given (§8.1); `okf_version` is held apart.
  *
+ * @see {@link BundleTextKey.Encoded} for the input alternatives including `"title"` and `"description"`
  * @category models
  */
 // literal-case: OKF's keys of a bundle's index
@@ -169,6 +174,7 @@ export declare namespace BundleTextKey {
   /**
    * `BundleTextKey` encodes as `"title"`, `"description"`, or `"license"`.
    *
+   * @see {@link BundleTextKey} for the schema that distinguishes the cases including `"title"` and `"description"`
    * @category models
    */
   export type Encoded = "title" | "description" | "license"
@@ -182,6 +188,7 @@ export declare namespace BundleTextKey {
  * Why a document names no `type`: its frontmatter has no `type` key, one that is empty or null, or one that is not
  * text.
  *
+ * @see {@link TypeFault.Encoded} for the input alternatives including `"Absent"` and `"Empty"`
  * @category models
  */
 export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
@@ -202,6 +209,7 @@ export declare namespace TypeFault {
   /**
    * The encoded value of `TypeFault`, written out.
    *
+   * @see {@link TypeFault} for the schema that distinguishes the cases including `"Absent"` and `"Empty"`
    * @category models
    */
   export type Encoded = "Absent" | "Empty" | "NotText"
@@ -214,6 +222,7 @@ const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0
 /**
  * How many documents of one folder were held
  *
+ * @see {@link FolderCount.Encoded} for the `folder` and `documents` fields
  * @category models
  */
 export class FolderCount extends S.Opaque<FolderCount, { readonly brand: unique symbol }>()(
@@ -227,6 +236,7 @@ export declare namespace FolderCount {
   /**
    * The encoded value of `FolderCount`, written out.
    *
+   * @see {@link FolderCount} for the schema that checks the `folder` and `documents` fields
    * @category models
    */
   export interface Encoded {
@@ -243,6 +253,7 @@ export declare namespace FolderCount {
  * What `docs check` finds against OKF 0.3: each refusal with its file and line, the bundles whose root declares no
  * version, or that the corpus holds.
  *
+ * @see {@link OkfFinding.Encoded} for the input alternatives including `NoFrontmatter.Encoded` and `NoType.Encoded`
  * @category models
  */
 export const OkfFinding = S.TaggedUnion({
@@ -658,6 +669,7 @@ export declare namespace OkfFinding {
   /**
    * The encoded form accepted by the `OkfFinding` schema.
    *
+   * @see {@link OkfFinding} for the schema that distinguishes the cases including `NoFrontmatter.Encoded` and `NoType.Encoded`
    * @category models
    */
   export type Encoded =

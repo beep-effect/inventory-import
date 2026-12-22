@@ -28,6 +28,7 @@ import { unlistedCase } from "../Laws/internal/listed.ts"
  * How a fence runs: `Run` is type-checked and run, `Check` (```` ```ts check ````) type-checked only, `Broken`
  * (```` ```ts broken ````) neither, since it fails today.
  *
+ * @see {@link FenceMode.Encoded} for the input alternatives including `"Run"` and `"Check"`
  * @category models
  */
 export const FenceMode = LiteralKit(["Run", "Check", "Broken"]).pipe(
@@ -42,6 +43,7 @@ export declare namespace FenceMode {
   /**
    * `FenceMode` encodes as `"Run"`, `"Check"`, or `"Broken"`.
    *
+   * @see {@link FenceMode} for the schema that distinguishes the cases including `"Run"` and `"Check"`
    * @category models
    */
   export type Encoded = "Run" | "Check" | "Broken"
@@ -54,6 +56,7 @@ export declare namespace FenceMode {
  *
  * One `ts` fence of a doc block: where it is, the example's title when it has one, how it runs, and its code.
  *
+ * @see {@link DocFence.Encoded} for fields such as `line` and `title`
  * @category models
  */
 export class DocFence extends S.Opaque<DocFence, { readonly brand: unique symbol }>()(
@@ -75,6 +78,7 @@ export declare namespace DocFence {
   /**
    * The encoded form accepted by the `DocFence` schema.
    *
+   * @see {@link DocFence} for the schema that checks fields such as `line` and `title`
    * @category models
    */
   export interface Encoded {
@@ -93,6 +97,7 @@ export declare namespace DocFence {
  * A fence's code made a module of its own: its text, and the place of each `// =>` line it holds, as
  * `<file>:<line>` from the root, which the fence's test requires to have run.
  *
+ * @see {@link FenceModule.Encoded} for the `text` and `assertions` fields
  * @category models
  */
 export class FenceModule extends S.Opaque<FenceModule, { readonly brand: unique symbol }>()(
@@ -114,6 +119,7 @@ export declare namespace FenceModule {
   /**
    * The encoded form accepted by the `FenceModule` schema, with `text`, `assertions`.
    *
+   * @see {@link FenceModule} for the schema that checks the `text` and `assertions` fields
    * @category models
    */
   export interface Encoded {
@@ -129,6 +135,7 @@ export declare namespace FenceModule {
  *
  * What one run of `docs examples` is asked: whether to write, and the one package to look at, or every package.
  *
+ * @see {@link ExamplesRun.Encoded} for the `write` and `only` fields
  * @category models
  */
 export class ExamplesRun extends S.Opaque<ExamplesRun, { readonly brand: unique symbol }>()(
@@ -148,6 +155,7 @@ export declare namespace ExamplesRun {
   /**
    * The encoded form accepted by the `ExamplesRun` schema, with `write`, `only`.
    *
+   * @see {@link ExamplesRun} for the schema that checks the `write` and `only` fields
    * @category models
    */
   export interface Encoded {
@@ -165,6 +173,7 @@ export declare namespace ExamplesRun {
  * stale or not needed, a fence cannot be made a test as written, a package holds fences its own type-check or tests
  * would not reach, git could not list the files, or the folder asked for holds no package.
  *
+ * @see {@link ExamplesFinding.Encoded} for the cases tagged `Clean` and `Wrote` among others
  * @category models
  */
 export const ExamplesFinding = S.TaggedUnion({
@@ -202,6 +211,7 @@ export declare namespace ExamplesFinding {
   /**
    * The encoded form accepted by the `ExamplesFinding` schema.
    *
+   * @see {@link ExamplesFinding} for the schema that checks the cases tagged `Clean` and `Wrote` among others
    * @category models
    */
   export type Encoded =

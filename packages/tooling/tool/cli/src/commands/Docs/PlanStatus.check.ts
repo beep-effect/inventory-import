@@ -38,6 +38,7 @@ const words = ["todo", "doing", "done", "dropped"] as const
  *
  * Where a step of a plan stands.
  *
+ * @see {@link PlanStatus.Encoded} for the input alternatives including `"todo"` and `"doing"`
  * @category models
  */
 // literal-case: the status words people write in a plan's table
@@ -51,6 +52,7 @@ export declare namespace PlanStatus {
   /**
    * `PlanStatus` encodes as `"todo"`, `"doing"`, `"done"`, or `"dropped"`.
    *
+   * @see {@link PlanStatus} for the schema that distinguishes the cases including `"todo"` and `"doing"`
    * @category models
    */
   export type Encoded = "todo" | "doing" | "done" | "dropped"
@@ -63,6 +65,7 @@ export declare namespace PlanStatus {
  *
  * What `docs check` finds in the plans: a status cell that is more than its word, or that every cell holds.
  *
+ * @see {@link PlanStatusFinding.Encoded} for the input alternatives `NotOneWord.Encoded` and `Held.Encoded`
  * @category models
  */
 export const PlanStatusFinding = S.TaggedUnion({
@@ -150,6 +153,7 @@ export declare namespace PlanStatusFinding {
   /**
    * The encoded form accepted by the `PlanStatusFinding` schema.
    *
+   * @see {@link PlanStatusFinding} for the schema that distinguishes the cases `NotOneWord.Encoded` and `Held.Encoded`
    * @category models
    */
   export type Encoded = NotOneWord.Encoded | Held.Encoded
