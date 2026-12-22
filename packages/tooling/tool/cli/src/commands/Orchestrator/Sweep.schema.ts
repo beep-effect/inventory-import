@@ -36,6 +36,7 @@ import { RouteFinding } from "./Route.schema.ts"
  * cancelled (a "Not held" job of a cancelled hold run among them) and nothing is red; `NoRuns` when no run was made
  * on its head; `WaitingOnThreads` when every run passed and review threads are unresolved; `Green` otherwise.
  *
+ * @see {@link SweepStanding.Encoded} for the accepted sweep standing values
  * @category models
  */
 export const SweepStanding = LiteralKit([
@@ -58,6 +59,7 @@ export declare namespace SweepStanding {
   /**
    * The encoded form accepted by the `SweepStanding` schema.
    *
+   * @see {@link SweepStanding} for the schema that checks the accepted sweep standing values
    * @category models
    */
   export type Encoded = SweepStanding
@@ -70,6 +72,7 @@ export declare namespace SweepStanding {
  *
  * Passed on a success, a skip or a neutral end; cancelled on a cancel or a stale end; red on every other end.
  *
+ * @see {@link SweepRunState.Encoded} for the accepted sweep run state values
  * @category models
  */
 export const SweepRunState = LiteralKit(["Passed", "Red", "Cancelled", "Running"]).pipe(
@@ -84,6 +87,7 @@ export declare namespace SweepRunState {
   /**
    * The encoded form accepted by the `SweepRunState` schema.
    *
+   * @see {@link SweepRunState} for the schema that checks the accepted sweep run state values
    * @category models
    */
   export type Encoded = SweepRunState
@@ -92,6 +96,7 @@ export declare namespace SweepRunState {
 /**
  * Whether GitHub can merge a pull request's head into its base
  *
+ * @see {@link SweepMergeable.Encoded} for the accepted sweep mergeable values
  * @category models
  */
 // literal-case: GitHub's GraphQL `MergeableState`, as its API writes it
@@ -105,6 +110,7 @@ export declare namespace SweepMergeable {
   /**
    * The encoded form accepted by the `SweepMergeable` schema.
    *
+   * @see {@link SweepMergeable} for the schema that checks the accepted sweep mergeable values
    * @category models
    */
   export type Encoded = SweepMergeable
@@ -113,6 +119,7 @@ export declare namespace SweepMergeable {
 /**
  * The commit a pull request merges from
  *
+ * @see {@link SweepHeadRef.Encoded} for the `sha` and `ref` fields
  * @category models
  */
 export class SweepHeadRef extends S.Opaque<SweepHeadRef, { readonly brand: unique symbol }>()(
@@ -126,6 +133,7 @@ export declare namespace SweepHeadRef {
   /**
    * `SweepHeadRef` on the wire.
    *
+   * @see {@link SweepHeadRef} for the schema that checks the `sha` and `ref` fields
    * @category models
    */
   export interface Encoded {
@@ -137,6 +145,7 @@ export declare namespace SweepHeadRef {
 /**
  * A label on a pull request
  *
+ * @see {@link SweepLabel.Encoded} for the `name` field
  * @category models
  */
 export class SweepLabel extends S.Opaque<SweepLabel, { readonly brand: unique symbol }>()(
@@ -149,6 +158,7 @@ export declare namespace SweepLabel {
   /**
    * `SweepLabel` on the wire.
    *
+   * @see {@link SweepLabel} for the schema that checks the `name` field
    * @category models
    */
   export interface Encoded {
@@ -159,6 +169,7 @@ export declare namespace SweepLabel {
 /**
  * An open pull request as GitHub's REST list gives it
  *
+ * @see {@link SweepPull.Encoded} for fields such as `number` and `title`
  * @category models
  */
 export class SweepPull extends S.Opaque<SweepPull, { readonly brand: unique symbol }>()(
@@ -176,6 +187,7 @@ export declare namespace SweepPull {
   /**
    * `SweepPull` on the wire.
    *
+   * @see {@link SweepPull} for the schema that checks fields such as `number` and `title`
    * @category models
    */
   export interface Encoded {
@@ -196,6 +208,7 @@ export declare namespace SweepPull {
  * As `actions/runs?head_sha=<sha>` lists it: `name` is the workflow's, `path` its file, and the run's `status` and
  * `conclusion` are those of its latest attempt.
  *
+ * @see {@link SweepRun.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class SweepRun extends S.Opaque<SweepRun, { readonly brand: unique symbol }>()(
@@ -220,6 +233,7 @@ export declare namespace SweepRun {
   /**
    * `SweepRun` on the wire.
    *
+   * @see {@link SweepRun} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {
@@ -235,6 +249,7 @@ export declare namespace SweepRun {
 /**
  * A page of the workflow runs on a head
  *
+ * @see {@link SweepRunsPage.Encoded} for the `workflow_runs` field
  * @category models
  */
 export class SweepRunsPage extends S.Opaque<SweepRunsPage, { readonly brand: unique symbol }>()(
@@ -247,6 +262,7 @@ export declare namespace SweepRunsPage {
   /**
    * `SweepRunsPage` on the wire.
    *
+   * @see {@link SweepRunsPage} for the schema that checks the `workflow_runs` field
    * @category models
    */
   export interface Encoded {
@@ -257,6 +273,7 @@ export declare namespace SweepRunsPage {
 /**
  * An open pull request's mergeability and its unresolved review threads
  *
+ * @see {@link SweepThreads.Encoded} for fields such as `number` and `mergeable`
  * @category models
  */
 export class SweepThreads extends S.Opaque<SweepThreads, { readonly brand: unique symbol }>()(
@@ -277,6 +294,7 @@ export declare namespace SweepThreads {
   /**
    * `SweepThreads` on the wire.
    *
+   * @see {@link SweepThreads} for the schema that checks fields such as `number` and `mergeable`
    * @category models
    */
   export interface Encoded {
@@ -289,6 +307,7 @@ export declare namespace SweepThreads {
 /**
  * An open pull request with the workflow runs on its head
  *
+ * @see {@link SweepHead.Encoded} for the `pull` and `runs` fields
  * @category models
  */
 export class SweepHead extends S.Opaque<SweepHead, { readonly brand: unique symbol }>()(
@@ -302,6 +321,7 @@ export declare namespace SweepHead {
   /**
    * `SweepHead` on the wire.
    *
+   * @see {@link SweepHead} for the schema that checks the `pull` and `runs` fields
    * @category models
    */
   export interface Encoded {
@@ -315,6 +335,7 @@ const names = (description: string) => S.Array(S.String).pipe(S.annotateKey({ de
 /**
  * One open pull request at a sweep: where it stands, who owns it, and the facts under its standing
  *
+ * @see {@link SweepRow.Encoded} for fields such as `number` and `title`
  * @category models
  */
 export class SweepRow extends S.Opaque<SweepRow, { readonly brand: unique symbol }>()(
@@ -348,6 +369,7 @@ export declare namespace SweepRow {
   /**
    * `SweepRow` on the wire.
    *
+   * @see {@link SweepRow} for the schema that checks fields such as `number` and `title`
    * @category models
    */
   export interface Encoded {
@@ -371,6 +393,7 @@ export declare namespace SweepRow {
 /**
  * A register unit not heard from for longer than its lease
  *
+ * @see {@link SweepStaleUnit.Encoded} for the `unit` and `lapsedAt` fields
  * @category models
  */
 export class SweepStaleUnit extends S.Opaque<SweepStaleUnit, { readonly brand: unique symbol }>()(
@@ -386,6 +409,7 @@ export declare namespace SweepStaleUnit {
   /**
    * `SweepStaleUnit` on the wire.
    *
+   * @see {@link SweepStaleUnit} for the schema that checks the `unit` and `lapsedAt` fields
    * @category models
    */
   export interface Encoded {
@@ -397,6 +421,7 @@ export declare namespace SweepStaleUnit {
 /**
  * The open pull requests that name one goal
  *
+ * @see {@link SweepGoal.Encoded} for the `goal` and `pulls` fields
  * @category models
  */
 export class SweepGoal extends S.Opaque<SweepGoal, { readonly brand: unique symbol }>()(
@@ -410,6 +435,7 @@ export declare namespace SweepGoal {
   /**
    * `SweepGoal` on the wire.
    *
+   * @see {@link SweepGoal} for the schema that checks the `goal` and `pulls` fields
    * @category models
    */
   export interface Encoded {
@@ -421,6 +447,7 @@ export declare namespace SweepGoal {
 /**
  * A shared GitHub read in the sweep
  *
+ * @see {@link SweepSource.Encoded} for the accepted sweep source values
  * @category models
  */
 export const SweepSource = LiteralKit(["Pulls", "Threads", "Push", "Night"]).pipe(
@@ -433,6 +460,7 @@ export declare namespace SweepSource {
   /**
    * The encoded form accepted by the `SweepSource` schema.
    *
+   * @see {@link SweepSource} for the schema that checks the accepted sweep source values
    * @category models
    */
   export type Encoded = SweepSource
@@ -447,6 +475,7 @@ export declare namespace SweepSource {
  * and each row's owner comes from its footer alone. `unreadRuns` counts the red runs whose jobs were not read, since
  * a read can fail and a sweep reads at most a few runs' jobs.
  *
+ * @see {@link OrchestratorSweep.Encoded} for fields such as `at` and `rows`
  * @category models
  */
 export class OrchestratorSweep extends S.Opaque<OrchestratorSweep, { readonly brand: unique symbol }>()(
@@ -478,6 +507,7 @@ export declare namespace OrchestratorSweep {
   /**
    * `OrchestratorSweep` on the wire.
    *
+   * @see {@link OrchestratorSweep} for the schema that checks fields such as `at` and `rows`
    * @category models
    */
   export interface Encoded {

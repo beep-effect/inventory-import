@@ -65,6 +65,7 @@ const sanitised = (raw: string): string => {
  * A title as it may be published: one line, printable, trimmed, its words parted by one plain space, 1 to 80
  * characters.
  *
+ * @see {@link TitleText.Encoded} for the title text supplied as a string
  * @category models
  */
 export const TitleText = S.String.check(
@@ -88,6 +89,7 @@ export declare namespace TitleText {
   /**
    * The encoded form accepted by the `TitleText` schema.
    *
+   * @see {@link TitleText} for the schema that checks the title text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -100,6 +102,7 @@ export declare namespace TitleText {
  *
  * A session's title from any source, sanitised as it is decoded: a title that is empty once cleaned does not decode.
  *
+ * @see {@link Title.Encoded} for the title supplied as a string
  * @category models
  */
 export const Title = S.String.pipe(
@@ -117,6 +120,7 @@ export declare namespace Title {
   /**
    * The encoded form accepted by the `Title` schema.
    *
+   * @see {@link Title} for the schema that checks the title supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -131,6 +135,7 @@ export declare namespace Title {
  * and Codex write them; T3 names a thread an agent made `mcp:launch:<hex>` and a delegated child
  * `thread:delegated-task:<percent-encoded>`. Never a quote, a space or a backtick.
  *
+ * @see {@link SessionKey.Encoded} for the session key supplied as a string
  * @category models
  */
 export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_:%.-]{0,255}$/)).pipe(
@@ -147,6 +152,7 @@ export declare namespace SessionKey {
   /**
    * The encoded form accepted by the `SessionKey` schema.
    *
+   * @see {@link SessionKey} for the schema that checks the session key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -184,6 +190,7 @@ const named = S.makeFilter((text: string) => !Str.Equivalence(text, UNKNOWN), {
  *
  * A model's or an entrypoint's name: a short slug, or `unknown`.
  *
+ * @see {@link Slug.Encoded} for the slug supplied as a string
  * @category models
  */
 export const Slug = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._:()[\]/-]{0,63}$/)).pipe(
@@ -196,6 +203,7 @@ export declare namespace Slug {
   /**
    * The encoded form accepted by the `Slug` schema.
    *
+   * @see {@link Slug} for the schema that checks the slug supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -208,6 +216,7 @@ export declare namespace Slug {
  *
  * A model or an entrypoint the footer knows: a `Slug` other than `unknown`.
  *
+ * @see {@link NamedSlug.Encoded} for the named slug supplied as a string
  * @category models
  */
 export const NamedSlug = Slug.check(named).pipe(
@@ -223,6 +232,7 @@ export declare namespace NamedSlug {
   /**
    * The encoded form accepted by the `NamedSlug` schema.
    *
+   * @see {@link NamedSlug} for the schema that checks the named slug supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -235,6 +245,7 @@ export declare namespace NamedSlug {
  *
  * A model or an entrypoint as the footer writes it: its name, or `unknown`, read as none.
  *
+ * @see {@link KnownSlug.Encoded} for the known slug supplied as a string
  * @category models
  */
 export const KnownSlug = S.String.pipe(
@@ -252,6 +263,7 @@ export declare namespace KnownSlug {
   /**
    * The encoded form accepted by the `KnownSlug` schema.
    *
+   * @see {@link KnownSlug} for the schema that checks the known slug supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -264,6 +276,7 @@ export declare namespace KnownSlug {
  *
  * A branch or a workspace as the footer names it: one printable line.
  *
+ * @see {@link Place.Encoded} for the place supplied as a string
  * @category models
  */
 export const Place = S.String.check(
@@ -277,6 +290,7 @@ export declare namespace Place {
   /**
    * The encoded form accepted by the `Place` schema.
    *
+   * @see {@link Place} for the schema that checks the place supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -289,6 +303,7 @@ export declare namespace Place {
  *
  * A branch or a workspace the footer knows: a `Place` other than `unknown`.
  *
+ * @see {@link NamedPlace.Encoded} for the named place supplied as a string
  * @category models
  */
 export const NamedPlace = Place.check(named).pipe(
@@ -304,6 +319,7 @@ export declare namespace NamedPlace {
   /**
    * The encoded form accepted by the `NamedPlace` schema.
    *
+   * @see {@link NamedPlace} for the schema that checks the named place supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -316,6 +332,7 @@ export declare namespace NamedPlace {
  *
  * A branch or a workspace as the footer writes it: its name, or `unknown`, read as none.
  *
+ * @see {@link KnownPlace.Encoded} for the known place supplied as a string
  * @category models
  */
 export const KnownPlace = S.String.pipe(
@@ -333,6 +350,7 @@ export declare namespace KnownPlace {
   /**
    * The encoded form accepted by the `KnownPlace` schema.
    *
+   * @see {@link KnownPlace} for the schema that checks the known place supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -341,6 +359,7 @@ export declare namespace KnownPlace {
 /**
  * A pull request's number
  *
+ * @see {@link PrNumber.Encoded} for the pr number supplied as a number
  * @category models
  */
 export const PrNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_000_000 })).pipe(
@@ -353,6 +372,7 @@ export declare namespace PrNumber {
   /**
    * The encoded form accepted by the `PrNumber` schema.
    *
+   * @see {@link PrNumber} for the schema that checks the pr number supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -365,6 +385,7 @@ export declare namespace PrNumber {
  *
  * Which tool ran the session: Claude Code, Codex, or one this version does not read.
  *
+ * @see {@link Harness.Encoded} for the input alternatives including `"ClaudeCode"` and `"Codex"`
  * @category models
  */
 export const Harness = LiteralKit(["ClaudeCode", "Codex", "Unknown"]).pipe(
@@ -399,6 +420,7 @@ export declare namespace Harness {
   /**
    * `Harness` encodes as `"ClaudeCode"`, `"Codex"`, or `"Unknown"`.
    *
+   * @see {@link Harness} for the schema that distinguishes the cases including `"ClaudeCode"` and `"Codex"`
    * @category models
    */
   export type Encoded = "ClaudeCode" | "Codex" | "Unknown"
@@ -439,6 +461,7 @@ const HarnessRead = S.Union([
  *
  * A later session can also replace the pull request body.
  *
+ * @see {@link Role.Encoded} for the input alternatives `"Opened"` and `"Pushed"`
  * @category models
  */
 export const Role = LiteralKit(["Opened", "Pushed"]).pipe(
@@ -459,6 +482,7 @@ export declare namespace Role {
   /**
    * `Role` encodes as `"Opened"` or `"Pushed"`.
    *
+   * @see {@link Role} for the schema that distinguishes the cases `"Opened"` and `"Pushed"`
    * @category models
    */
   export type Encoded = "Opened" | "Pushed"
@@ -492,6 +516,7 @@ const RoleRead = S.Union([
  *
  * The folder a packet lives in.
  *
+ * @see {@link PacketRoot.Encoded} for the input alternatives `"goals"` and `"explorations"`
  * @category models
  */
 // literal-case: the names of the goals and explorations folders
@@ -505,6 +530,7 @@ export declare namespace PacketRoot {
   /**
    * `PacketRoot` encodes as `"goals"` or `"explorations"`.
    *
+   * @see {@link PacketRoot} for the schema that distinguishes the cases `"goals"` and `"explorations"`
    * @category models
    */
   export type Encoded = "goals" | "explorations"
@@ -517,6 +543,7 @@ export declare namespace PacketRoot {
  *
  * A packet the branch's diff touches: a goal's folder or an exploration's, as its root and its slug.
  *
+ * @see {@link Packet.Encoded} for the `root` and `slug` fields
  * @category models
  */
 export class Packet extends S.Opaque<Packet, { readonly brand: unique symbol }>()(
@@ -534,6 +561,7 @@ export declare namespace Packet {
   /**
    * The encoded form accepted by the `Packet` schema, with `root`, `slug`.
    *
+   * @see {@link Packet} for the schema that checks the `root` and `slug` fields
    * @category models
    */
   export interface Encoded {
@@ -578,6 +606,7 @@ declare namespace PathHead {
  * packet.slug // => "x"
  * ```
  *
+ * @see {@link PacketFromPath.Encoded} for the packet from path supplied as a string
  * @category models
  */
 export const PacketFromPath = S.String.check(
@@ -606,6 +635,7 @@ export declare namespace PacketFromPath {
   /**
    * The encoded value of `PacketFromPath`, written out.
    *
+   * @see {@link PacketFromPath} for the schema that checks the packet from path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -637,6 +667,7 @@ const sessionFacts = {
  *
  * What detection finds about the session running the command: the owning session, never a sub-agent.
  *
+ * @see {@link SessionFacts.Encoded} for fields such as `threadId` and `sessionId`
  * @category models
  */
 export class SessionFacts extends S.Opaque<SessionFacts, { readonly brand: unique symbol }>()(
@@ -655,6 +686,7 @@ export declare namespace SessionFacts {
   /**
    * The encoded form accepted by the `SessionFacts` schema.
    *
+   * @see {@link SessionFacts} for the schema that checks fields such as `threadId` and `sessionId`
    * @category models
    */
   export interface Encoded {
@@ -675,6 +707,7 @@ export declare namespace SessionFacts {
  *
  * One session's line: the owning session that opened or pushed the pull request, never a sub-agent.
  *
+ * @see {@link Session.Encoded} for fields such as `threadId` and `sessionId`
  * @category models
  */
 export class Session extends S.Opaque<Session, { readonly brand: unique symbol }>()(
@@ -691,6 +724,7 @@ export declare namespace Session {
   /**
    * The encoded form accepted by the `Session` schema.
    *
+   * @see {@link Session} for the schema that checks fields such as `threadId` and `sessionId`
    * @category models
    */
   export interface Encoded {
@@ -713,6 +747,7 @@ export declare namespace Session {
  *
  * The footer's value: what its visible list says, and what its hidden JSON twin holds whole.
  *
+ * @see {@link Footer.Encoded} for fields such as `schemaVersion` and `pr`
  * @category models
  */
 export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>()(
@@ -739,6 +774,7 @@ export declare namespace Footer {
   /**
    * The encoded form accepted by the `Footer` schema.
    *
+   * @see {@link Footer} for the schema that checks fields such as `schemaVersion` and `pr`
    * @category models
    */
   export interface Encoded {

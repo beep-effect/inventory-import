@@ -63,6 +63,7 @@ const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from t
  *
  * What `patches check` finds: every patch in order, or each way one is not.
  *
+ * @see {@link PatchesCheckFinding.Encoded} for the input alternatives including `Held.Encoded` and `BadName.Encoded`
  * @category models
  */
 export const PatchesCheckFinding = S.TaggedUnion({
@@ -614,6 +615,7 @@ export declare namespace PatchesCheckFinding {
   /**
    * The encoded form accepted by the `PatchesCheckFinding` schema.
    *
+   * @see {@link PatchesCheckFinding} for the schema that distinguishes the cases including `Held.Encoded` and `BadName.Encoded`
    * @category models
    */
   export type Encoded =

@@ -12,6 +12,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The T3 CLI could not deliver a message to a thread
  *
+ * @see {@link ThreadSendFailed.Encoded} for the `_tag` and `said` fields
  * @category errors
  */
 export class ThreadSendFailed extends S.TaggedError<ThreadSendFailed, { readonly brand: unique symbol }>(
@@ -30,6 +31,7 @@ export declare namespace ThreadSendFailed {
   /**
    * The encoded failure.
    *
+   * @see {@link ThreadSendFailed} for the schema that checks the `ThreadSendFailed` record
    * @category models
    */
   export interface Encoded {
@@ -41,6 +43,7 @@ export declare namespace ThreadSendFailed {
 /**
  * The T3 CLI could not start a thread, or printed no thread id
  *
+ * @see {@link ThreadStartFailed.Encoded} for the `_tag` and `said` fields
  * @category errors
  */
 export class ThreadStartFailed extends S.TaggedError<ThreadStartFailed, { readonly brand: unique symbol }>(
@@ -57,6 +60,7 @@ export declare namespace ThreadStartFailed {
   /**
    * The encoded failure.
    *
+   * @see {@link ThreadStartFailed} for the schema that checks the `_tag` and `said` fields
    * @category models
    */
   export interface Encoded {

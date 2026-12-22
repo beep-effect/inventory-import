@@ -45,6 +45,7 @@ const jsonOption =
  *
  * A lookup of one source failed: which, and what it said. Detection says it and goes on.
  *
+ * @see {@link LookupFailed.Encoded} for fields such as `_tag` and `lookup`
  * @category errors
  */
 export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: unique symbol }>($I.id("LookupFailed"))(
@@ -68,6 +69,7 @@ export declare namespace LookupFailed {
   /**
    * The encoded form accepted by the `LookupFailed` schema, with `lookup`, `reason`.
    *
+   * @see {@link LookupFailed} for the schema that checks fields such as `_tag` and `lookup`
    * @category models
    */
   export interface Encoded {
@@ -84,6 +86,7 @@ export declare namespace LookupFailed {
  *
  * A T3 thread as `t3 thread show <id> --json --messages 0` prints it: its id, title, parent and model.
  *
+ * @see {@link T3Thread.Encoded} for fields such as `threadId` and `title`
  * @category models
  */
 export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol }>()(
@@ -102,6 +105,7 @@ export declare namespace T3Thread {
   /**
    * The encoded form accepted by the `T3Thread` schema.
    *
+   * @see {@link T3Thread} for the schema that checks fields such as `threadId` and `title`
    * @category models
    */
   export interface Encoded {
@@ -119,6 +123,7 @@ export declare namespace T3Thread {
  *
  * The answer is an envelope whose single `thread` key holds the `T3Thread`. `FromJson` decodes it from the JSON text.
  *
+ * @see {@link T3ThreadShow.Encoded} for the `thread` field
  * @category models
  */
 export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: unique symbol }>()(
@@ -138,6 +143,7 @@ export declare namespace T3ThreadShow {
   /**
    * The encoded form accepted by the `T3ThreadShow` schema, with `thread`.
    *
+   * @see {@link T3ThreadShow} for the schema that checks the `thread` field
    * @category models
    */
   export interface Encoded {
@@ -152,6 +158,7 @@ export declare namespace T3ThreadShow {
  *
  * A live Claude Code session's index file, `~/.claude/sessions/<pid>.json`.
  *
+ * @see {@link ClaudeIndex.Encoded} for fields such as `sessionId` and `name`
  * @category models
  */
 export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique symbol }>()(
@@ -173,6 +180,7 @@ export declare namespace ClaudeIndex {
   /**
    * The encoded form accepted by the `ClaudeIndex` schema, with `sessionId`, `name`, `entrypoint`.
    *
+   * @see {@link ClaudeIndex} for the schema that checks fields such as `sessionId` and `name`
    * @category models
    */
   export interface Encoded {
@@ -189,6 +197,7 @@ export declare namespace ClaudeIndex {
  *
  * A Claude Code session's title sidecar, `~/.claude/projects/<slug>/<session>/custom-title.json`.
  *
+ * @see {@link ClaudeCustomTitle.Encoded} for the `customTitle` field
  * @category models
  */
 export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly brand: unique symbol }>()(
@@ -207,6 +216,7 @@ export declare namespace ClaudeCustomTitle {
   /**
    * The encoded form accepted by the `ClaudeCustomTitle` schema, with `customTitle`.
    *
+   * @see {@link ClaudeCustomTitle} for the schema that checks the `customTitle` field
    * @category models
    */
   export interface Encoded {
@@ -221,6 +231,7 @@ export declare namespace ClaudeCustomTitle {
  *
  * One line of a Claude Code transcript, as far as its model is read.
  *
+ * @see {@link ClaudeTranscriptLine.Encoded} for the `type` and `message` fields
  * @category models
  */
 export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { readonly brand: unique symbol }>()(
@@ -245,6 +256,7 @@ export declare namespace ClaudeTranscriptLine {
   /**
    * The encoded form accepted by the `ClaudeTranscriptLine` schema, with `type`, `message`, `model`.
    *
+   * @see {@link ClaudeTranscriptLine} for the schema that checks the `type` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -261,6 +273,7 @@ export declare namespace ClaudeTranscriptLine {
  * A Codex thread at the root of its spawn chain, as `sqlite3 -json` prints the row: its id, name, model and source.
  * Its `title` and `first_user_message` columns hold the raw prompt; they are not selected, and not read if present.
  *
+ * @see {@link CodexThreadRow.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: unique symbol }>()(
@@ -280,6 +293,7 @@ export declare namespace CodexThreadRow {
   /**
    * The encoded form accepted by the `CodexThreadRow` schema.
    *
+   * @see {@link CodexThreadRow} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {
@@ -297,6 +311,7 @@ export declare namespace CodexThreadRow {
  *
  * One line of `~/.codex/session_index.jsonl`.
  *
+ * @see {@link CodexIndexLine.Encoded} for the `id` and `thread_name` fields
  * @category models
  */
 export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: unique symbol }>()(
@@ -317,6 +332,7 @@ export declare namespace CodexIndexLine {
   /**
    * The encoded form accepted by the `CodexIndexLine` schema, with `id`, `thread_name`.
    *
+   * @see {@link CodexIndexLine} for the schema that checks the `id` and `thread_name` fields
    * @category models
    */
   export interface Encoded {
@@ -332,6 +348,7 @@ export declare namespace CodexIndexLine {
  *
  * A pull request as `gh pr list` and `gh pr view` print it with `--json number,url,body,baseRefName,headRefName`.
  *
+ * @see {@link PullRequest.Encoded} for fields such as `number` and `url`
  * @category models
  */
 export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique symbol }>()(
@@ -356,6 +373,7 @@ export declare namespace PullRequest {
   /**
    * The encoded form accepted by the `PullRequest` schema.
    *
+   * @see {@link PullRequest} for the schema that checks fields such as `number` and `url`
    * @category models
    */
   export interface Encoded {
@@ -375,6 +393,7 @@ export declare namespace PullRequest {
  * As `gh pr list --state open` prints it with `--json number,title,url,body,headRefName`: what `goals done` reads to
  * tell a goal's pull requests from the others.
  *
+ * @see {@link OpenPullRequest.Encoded} for fields such as `number` and `title`
  * @category models
  */
 export class OpenPullRequest extends S.Opaque<OpenPullRequest, { readonly brand: unique symbol }>()(
@@ -393,6 +412,7 @@ export declare namespace OpenPullRequest {
   /**
    * An open pull request, as far as goals done reads it
    *
+   * @see {@link OpenPullRequest} for the schema that checks fields such as `number` and `title`
    * @category models
    */
   export interface Encoded {
