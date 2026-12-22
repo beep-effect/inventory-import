@@ -86,7 +86,7 @@ it.effect("AuditTrail reads a change of role as its newest line, in the reader's
 it.effect(
   "accepts an audit request from before the reader was sent",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const request = yield* S.decodeUnknownEffect(AuditTrail.rpc.payloadSchema)({ input: {} }).pipe(Effect.orDie)
+    const request = yield* S.decodeEffect(AuditTrail.rpc.payloadSchema)({ input: {} }).pipe(Effect.orDie)
     expect(request.input.reader).toEqual(O.none())
   })
 )
