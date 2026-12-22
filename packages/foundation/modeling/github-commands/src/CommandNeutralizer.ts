@@ -86,6 +86,7 @@ export class CommandNeutralizer {
    * lines[1] === "\u200b::error::x" // => true
    * ```
    *
+   * @see {@link CommandNeutralizer.text} for the same lines joined with a line feed
    * @category combinators
    */
   static lines(text: string): ReadonlyArray<string> {
@@ -109,6 +110,7 @@ export class CommandNeutralizer {
    * CommandNeutralizer.text(safe) === safe // => true
    * ```
    *
+   * @see {@link CommandNeutralizer.lines} for the individual lines before joining
    * @category combinators
    */
   static text(text: string): string {
