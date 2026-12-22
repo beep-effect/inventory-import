@@ -116,10 +116,13 @@ interface HistoryHost {
 }
 
 /** The model on a memory host on the test clock, over a member record in which a person can be removed. */
-const historyHost = Effect.fnUntraced(function* (
-  redeliver: boolean,
-  earlier: ReadonlyArray<ImportEvent> = []
-): Effect.fn.Return<HistoryHost, never, Scope.Scope> {
+const historyHost = Effect.fnUntraced(function* ({
+  redeliver,
+  earlier
+}: {
+  readonly redeliver: boolean
+  readonly earlier: ReadonlyArray<ImportEvent>
+}): Effect.fn.Return<HistoryHost, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const record = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
@@ -216,7 +219,7 @@ const historyHost = Effect.fnUntraced(function* (
   return { recordOn, clientAs, remove, life, repeated: Ref.get(repeats) }
 })
 
-const hosted = historyHost(false)
+const hosted = historyHost({ redeliver: false, earlier: [] })
 
 const stagedEvent = ImportStaged.Event.make({
   organizationId: org,
@@ -411,7 +414,7 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
   it.effect(
     "redelivering each press and completion writes each history entry once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
-      const host = yield* historyHost(true)
+      const host = yield* historyHost({ redeliver: true, earlier: [] })
       const reader = yield* host.clientAs(priya)
       yield* host.recordOn(stagedEvent)
       yield* host.recordOn(confirmedAs({ change: 1, plan: firstPlan }))
@@ -457,11 +460,10 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
     "adding history fills an earlier confirmation from the stored events before the next live take-back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
       const pressed = yield* DateTime.now
-      const host = yield* historyHost(false, [
-        stagedEvent,
-        confirmedAs({ change: 1, plan: firstPlan }),
-        writtenAsStated
-      ])
+      const host = yield* historyHost({
+        redeliver: false,
+        earlier: [stagedEvent, confirmedAs({ change: 1, plan: firstPlan }), writtenAsStated]
+      })
       const reader = yield* host.clientAs(priya)
       const filled = yield* entriesFor(reader)
       expect(A.map(filled, kindOf)).toEqual(["confirm pressed", "confirm line"])
@@ -480,7 +482,7 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
   it.effect(
     "reconnecting after the confirm replays the missed take-back once even when the writer redelivers it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
-      const host = yield* historyHost(true)
+      const host = yield* historyHost({ redeliver: true, earlier: [] })
       const { ImportHistory: history } = yield* host.clientAs(priya)
       yield* host.recordOn(stagedEvent, confirmedAs({ change: 1, plan: firstPlan }), writtenAsStated)
       const first = yield* history.watch(importId).pipe(Stream.runHead)
