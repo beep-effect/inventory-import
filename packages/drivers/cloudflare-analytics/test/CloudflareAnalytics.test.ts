@@ -106,7 +106,7 @@ describe("dayOfRequests", () => {
         const analytics = yield* replay((request) =>
           request.operationName === operation
             ? Effect.fail(GraphQLClientError.TransportError.make({ description: "private detail" }))
-            : Effect.succeed({ body: worker })
+            : Effect.succeed({ body: request.operationName === "WorkerDay" ? worker : database })
         )
         const failure = yield* Effect.flip(analytics.dayOfRequests({ day, databaseId: "db" }))
         expect(failure).toBeInstanceOf(AnalyticsUnavailable)
