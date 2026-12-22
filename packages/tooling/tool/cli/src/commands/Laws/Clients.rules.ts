@@ -88,8 +88,9 @@ export const clientFindings: {
           : [refusal(`${client.test} imports neither ${client.package} nor a file that does`)])
     ]
   })
-  const deferred = A.filter(["@distilled.cloud/grafana", "@distilled.cloud/onepassword"], (name) =>
-    A.contains(dependencies, name)
+  const deferred = A.filter(
+    ["@distilled.cloud/grafana", "@distilled.cloud/onepassword"],
+    (name) => A.contains(dependencies, name) && !A.some(outsideClients, (client) => client.package === name)
   )
   const problems = A.appendAll(
     active,
