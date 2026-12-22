@@ -84,6 +84,7 @@ import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWrit
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -538,6 +539,9 @@ test(
       { concurrency: 1 }
     )
     const last = yield* Effect.fromOption(A.last(decided))
+    const streams = A.map(last.commits, (commit) => commit.stream)
+    assertTrue(A.contains(streams, Aggregate.streamOf(Import.ref(staged.id))), "missing the import change")
+    assertTrue(A.contains(streams, Aggregate.streamOf(Row.ref(`${staged.id}/row-18`))), "missing the row change")
     yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
     const reviewed = yield* client.imports.get({ params, query: { row: [] } })
     const press = pressed(reviewed)
@@ -798,13 +802,14 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const outputs = yield* stack
   const url = String(outputs.url)
-  const cookie = yield* signIn(url)
+  const cookie = yield* signInAs(url, O.some("marcus@example-works.test"))
   const headers = { origin: url, cookie }
   const client = yield* HttpApiClient.make(Api, {
     baseUrl: url,
     transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
   })
   const actor = yield* client.identity.me().pipe(Effect.orDie)
+  deepStrictEqual(actor.role, "editor")
   const table = yield* stage(new File([clean], "finish-retry.csv"))
   const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
   yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
@@ -836,9 +841,13 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   )
 }, Effect.scoped)
 
-test("a finished upload can be retried across both Workers after the first answer is lost", retryFinishedUpload(), {
-  timeout: 60_000
-})
+test(
+  "an editor can retry a finished upload across both Workers after the first answer is lost",
+  retryFinishedUpload(),
+  {
+    timeout: 60_000
+  }
+)
 
 test(
   "the model's Worker takes a call as the member whose cookie it is sent with, and refuses one sent with none",
