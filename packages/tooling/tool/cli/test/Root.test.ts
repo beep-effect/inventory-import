@@ -45,7 +45,6 @@ import type { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.servi
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import type { TellGitHub } from "../src/commands/Orchestrator/TellGitHub.service.ts"
 import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
-import { TellQueue } from "../src/commands/Orchestrator/TellQueue.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
@@ -99,7 +98,6 @@ const services = Layer.mergeAll(
   SweepGitHubLive,
   TellGitHubLive,
   ToldRecord.layer,
-  TellQueue.layer,
   ThreadSend.layer,
   ThreadStart.layer
 ).pipe(
@@ -212,7 +210,6 @@ layer(services)("beep, the root command", (it) => {
       | SweepGitHub
       | TellGitHub
       | Terminal.Terminal
-      | TellQueue
       | ThreadSend
       | ThreadStart
       | ToldRecord
@@ -261,7 +258,6 @@ layer(services)("beep, the root command", (it) => {
       | SweepGitHub
       | TellGitHub
       | Terminal.Terminal
-      | TellQueue
       | ThreadSend
       | ThreadStart
       | ToldRecord

@@ -6,21 +6,19 @@ disable-model-invocation: true
 
 # Update dependencies
 
-Invocation authorizes the dated branch, update, verification, push, and merge through the repository's gate. Start in a fresh worktree immediately. Use the workstation's local date. From any checkout of this repository, resolve the dated names and fetch main. Inspect an existing local or remote branch or PR for that name before creating it, including merged PRs whose branch was deleted.
+Invocation authorizes the dated branch, update, verification, push, and merge through the repository's gate. Use the thread's T3 worktree. If it has none, make no edits and call `t3_worktree_handoff` as the last action of the turn. Use the workstation's local date. Resolve the dated names and fetch main. Inspect an existing local or remote branch or PR for that name before creating it, including merged PRs whose branch was deleted.
 
 ```sh
-root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 day=$(date +%m-%d-%y)
 branch="@chore/deps-update-$day"
-tree="$root/.claude/worktrees/deps-update-$day"
-git -C "$root" fetch origin refs/heads/main:refs/remotes/origin/main
-git -C "$root" worktree list --porcelain
+git fetch origin refs/heads/main:refs/remotes/origin/main
+git worktree list --porcelain
 ```
 
-If the dated name already exists, inspect its worktree, local and remote tips, dirty files and PR. Resume the same update where it stopped. Preserve other work. If today's run already merged, report its PR. For a new run, create the worktree and branch together:
+If the dated name already exists, inspect its worktree, local and remote tips, dirty files and PR. Resume the same update where it stopped. Preserve other work. If today's run already merged, report its PR. For a new run, start the branch in this worktree:
 
 ```sh
-git -C "$root" worktree add --no-track -b "$branch" "$tree" origin/main && cd "$tree"
+git switch --no-track -c "$branch" origin/main
 ```
 
 Run subsequent commands from the update worktree. Keep short notes in its ignored `.scratch/` directory with version moves, failing commands, fixes and CI links.
@@ -71,4 +69,4 @@ Stage the generated changes and any compatibility fixes. A commit imported from 
 
 Follow the [publication procedure](../../../docs/publication.md). When instructed to use hosted checks, push with `git push --no-verify -u origin "$branch"`. Open or update one PR into `main` with the before/after versions, upstream commit, verification links, and session provenance. Watch it through merge. On each failure, review thread or conflict, inspect the evidence, fix what applies, push the same branch and wait for the revised head's results. When main moves, inspect the tested base and GitHub merge queue entry first. A queued PR can show as behind main while the queue tests the combined tree. Leave that entry in place and monitor its result. GitHub rejects pushes to queued branches with GH006. For an unqueued PR with a stale tested base under CI-only instructions, integrate main on the branch and let CI test the combined tree.
 
-After the three commands pass, verify the current head, required checks, review threads and tested main. Merge through `bun run beep pr merge <number> --head <sha>` or the harness merge tool after enforcing the same current-main and exact-head checks, confirm GitHub reports **merged**, and record the PR and merge commit. Remove the run's own clean worktree and temporary refs after preserving any requested notes.
+After the three commands pass, verify the current head, required checks, review threads and tested main. Merge only through `bun run beep pr merge <n> --wait --head <sha>`, confirm GitHub reports **merged**, and record the PR and merge commit. Remove the run's temporary refs after preserving any requested notes.

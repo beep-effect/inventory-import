@@ -11,7 +11,6 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -211,14 +210,14 @@ export declare namespace ToldJob {
  *
  * **Details**
  *
- * `Queued` while the tell waits for a later pass to recheck it. `Sent` when T3 took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
+ * `Skipped` when the pull request closed or changed head. `Sent` when the T3 CLI took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
  * the next pass; `Unreachable` when `orchestrator route` found no T3 thread for the pull request, with what it found
  * in words.
  *
  * @category models
  */
 export const TellDelivery = S.TaggedUnion({
-  Queued: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
+  Skipped: { pull: pullKey, threadId: threadKey, jobs: jobsKey, said: saidKey },
   Sent: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
   Drafted: {
     pull: pullKey,
@@ -244,10 +243,11 @@ export declare namespace TellDelivery {
    */
   export type Encoded =
     | {
-        readonly _tag: "Queued"
+        readonly _tag: "Skipped"
         readonly pull: number
         readonly threadId: string
         readonly jobs: ReadonlyArray<number>
+        readonly said: string
       }
     | { readonly _tag: "Sent"; readonly pull: number; readonly threadId: string; readonly jobs: ReadonlyArray<number> }
     | {
@@ -277,7 +277,7 @@ export declare namespace TellDelivery {
  *
  * @category models
  */
-export const ToldOutcome = LiteralKit(["Sent", "Unreachable", "Queued"]).pipe(
+export const ToldOutcome = LiteralKit(["Sent", "Unreachable"]).pipe(
   $I.annotate("ToldOutcome", { description: "How a told job's message ended, as its kept line says it" })
 )
 
@@ -309,11 +309,6 @@ export class ToldEntry extends S.Opaque<ToldEntry, { readonly brand: unique symb
     job: jobKey,
     endedAt: endedKey,
     toldAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the message about it was sent" })),
-    sentTo: S.Array(SessionKey).pipe(
-      S.annotateKey({ description: "Owners already notified while another waits on a question" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
     outcome: ToldOutcome.pipe(S.annotateKey({ description: "Whether it reached a thread or had none to reach" }))
   }).pipe($I.annotate("ToldEntry", { description: "One line of the tell's record: a job told" }))
 ) {
@@ -334,7 +329,6 @@ export declare namespace ToldEntry {
     readonly job: string
     readonly endedAt: string
     readonly toldAt: string
-    readonly sentTo?: ReadonlyArray<string>
     readonly outcome: ToldOutcome.Encoded
   }
 }

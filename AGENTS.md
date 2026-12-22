@@ -1,6 +1,7 @@
 # Agent instructions
 
-**Use the thread's T3 worktree.** If it has none, call `t3_worktree_handoff` as the last action of the turn.
+**Use the thread's T3 worktree.** Leave the primary clone’s branch, index and files untouched unless Benjamin asks.
+If the thread has no worktree, make no edits and call `t3_worktree_handoff` as the last action of the turn.
 Start children that commit or open pull requests with `delegate_task` and `isolation: 'worktree'`. Review and
 research children share the checkout.
 
@@ -32,7 +33,7 @@ and skill ship inside the installed packages: read `node_modules/@ui-sdk/react/d
 component pages a task needs (`node_modules/@ui-sdk/react/docs/components/<name>.md`), and for a component built from
 behaviours `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/`. Never read `dist/*.js`; the
 `.d.ts` files and the docs are the API. For checks you run yourself, use
-T3's watchable preview browser (`preview_*`) and its recording tools. The `qa` agent keeps its own isolated
+T3's watchable preview browser (`preview_*`) and its recording tools when a recording is wanted. The `qa` agent keeps its own isolated
 headless Playwright browser. See [The browser for QA](docs/kit.md#the-browser-for-qa).
 
 A goal run (`/goal` in Claude Code or Codex) is complete only when `bun run beep goals done <slug>` printed

@@ -22,7 +22,7 @@ one you can run yourself, to put open decisions to him as questions.
 
 | When | Skill | Here |
 | --- | --- | --- |
-| Updating dependencies and the vendored Alchemy pin | `/deps-update` | Opens a dated worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
+| Updating dependencies and the vendored Alchemy pin | `/deps-update` | Starts a dated branch in the thread’s T3 worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
 | Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |

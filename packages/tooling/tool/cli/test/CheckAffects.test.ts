@@ -38,7 +38,6 @@ import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
-import { TellQueue } from "../src/commands/Orchestrator/TellQueue.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
@@ -263,7 +262,6 @@ const runRoot = Effect.gen(function* () {
     SweepGitHubLive,
     TellGitHubLive,
     ToldRecord.layer,
-    TellQueue.layer,
     ThreadSend.layer,
     ThreadStart.layer
   ).pipe(

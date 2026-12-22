@@ -15,7 +15,6 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { pipe } from "effect/Function"
-import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -218,13 +217,15 @@ export const toldJobOf = (ask: {
   })
 }
 
+/** Oldest first: a job that ended earlier is told first. */
+const endedFirst = Order.mapInput(DateTime.Order, (job: FailedJob) => job.endedAt)
+
 /** A job as told to one pull request's owner: a job on the head of two pull requests is told to each. */
 const toldKey = (job: { readonly pull: number; readonly jobId: number }): string => `${job.pull}:${job.jobId}`
 
 /**
  * The red jobs to tell: those not in the tell's record for their pull request that ended within the window, oldest
- * first, a hold's left out. A queued job keeps its place beyond the hour, but sorts by its last attempt so
- * unanswered questions cannot take the whole log budget on every pass.
+ * first, a hold's left out.
  *
  * @category getters
  */
@@ -233,10 +234,7 @@ export const newJobs = (ask: {
   readonly told: ReadonlyArray<ToldEntry>
   readonly now: DateTime.Utc
 }): ReadonlyArray<FailedJob> => {
-  const waiting = A.filter(ask.told, (entry) => ToldOutcome.is.Queued(entry.outcome))
-  const done = A.filter(ask.told, (entry) => !ToldOutcome.is.Queued(entry.outcome))
-  const known = HashSet.fromIterable(A.map(done, toldKey))
-  const queued = HashMap.fromIterable(A.map(waiting, (entry) => [toldKey(entry), entry.toldAt] as const))
+  const known = HashSet.fromIterable(A.map(ask.told, toldKey))
   const since = DateTime.subtract(ask.now, { minutes: TELL_WINDOW_MINUTES })
   return A.sort(
     A.filter(
@@ -244,14 +242,9 @@ export const newJobs = (ask: {
       (job) =>
         !HashSet.has(known, toldKey(job)) &&
         !Str.Equivalence(job.file, HOLD_WORKFLOW) &&
-        (HashMap.has(queued, toldKey(job)) || DateTime.isGreaterThanOrEqualTo(job.endedAt, since))
+        DateTime.isGreaterThanOrEqualTo(job.endedAt, since)
     ),
-    Order.mapInput(DateTime.Order, (job: FailedJob) =>
-      queued.pipe(
-        HashMap.get(toldKey(job)),
-        O.getOrElse(() => job.endedAt)
-      )
-    )
+    endedFirst
   )
 }
 
@@ -313,9 +306,11 @@ export const tellMessage = (ask: { readonly pull: PrNumber; readonly jobs: Reado
     "\n\n"
   )
 
-/** Whether a delivery leaves its pull request's jobs for the next pass: a send that failed, or a dry run's draft. */
+/** Whether a delivery leaves its pull request's jobs for the next pass: a failure, a stale target or a dry run. */
 const unfinished = (delivery: TellDelivery): boolean =>
-  TellDelivery.guards.SendFailed(delivery) || TellDelivery.guards.Drafted(delivery)
+  TellDelivery.guards.SendFailed(delivery) ||
+  TellDelivery.guards.Drafted(delivery) ||
+  TellDelivery.guards.Skipped(delivery)
 
 /** The keys of the jobs some deliveries name, each told to the delivery's pull request. */
 const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string> =>
@@ -325,8 +320,8 @@ const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string
 
 /**
  * The tell's record after a pass: the lines kept younger than `TELL_KEEP_HOURS`, and one line for each job of a pull
- * request whose messages reached their threads or that found no thread. A queued job keeps the owners already
- * reached so later passes leave them alone. A failed send alone leaves no new record.
+ * request whose every message reached its thread, or that found no thread. A pull request with any send that failed
+ * has none of its jobs recorded, so the next pass tells them to every one of its threads again.
  *
  * @category constructors
  */
@@ -339,23 +334,8 @@ export const recordAfter = (ask: {
   const since = DateTime.subtract(ask.now, { hours: TELL_KEEP_HOURS })
   const open = HashSet.fromIterable(A.map(A.filter(ask.deliveries, unfinished), (delivery) => delivery.pull))
   const finals = A.filter(ask.deliveries, (delivery) => !HashSet.has(open, delivery.pull))
-  const queued = keysOf(A.filter(ask.deliveries, TellDelivery.guards.Queued))
   const sent = keysOf(A.filter(finals, TellDelivery.guards.Sent))
-  const done = HashSet.union(keysOf(finals), queued)
-  const received = A.filter(ask.deliveries, TellDelivery.guards.Sent)
-  const sentTo = (job: FailedJob) => {
-    const previous = pipe(
-      ask.kept,
-      A.findFirst((entry) => entry.pull === job.pull && entry.jobId === job.jobId),
-      O.flatMap((entry) => entry.sentTo),
-      O.getOrElse(() => A.empty<string>())
-    )
-    const current = A.filter(received, (delivery) => delivery.pull === job.pull && A.contains(delivery.jobs, job.jobId))
-    return A.appendAll(
-      previous,
-      A.map(current, (delivery) => delivery.threadId)
-    )
-  }
+  const done = keysOf(finals)
   const fresh = A.map(
     A.filter(ask.jobs, (job) => HashSet.has(done, toldKey(job))),
     (job) =>
@@ -365,19 +345,11 @@ export const recordAfter = (ask: {
         job: job.job,
         endedAt: job.endedAt,
         toldAt: ask.now,
-        sentTo: HashSet.has(queued, toldKey(job)) ? O.some(sentTo(job)) : O.none(),
-        outcome: HashSet.has(queued, toldKey(job))
-          ? ToldOutcome.Enum.Queued
-          : HashSet.has(sent, toldKey(job))
-            ? ToldOutcome.Enum.Sent
-            : ToldOutcome.Enum.Unreachable
+        outcome: HashSet.has(sent, toldKey(job)) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable
       })
   )
   return A.appendAll(
-    A.filter(
-      ask.kept,
-      (entry) => !HashSet.has(done, toldKey(entry)) && DateTime.isGreaterThanOrEqualTo(entry.toldAt, since)
-    ),
+    A.filter(ask.kept, (entry) => DateTime.isGreaterThanOrEqualTo(entry.toldAt, since)),
     fresh
   )
 }
@@ -388,8 +360,8 @@ const jobWords = (jobs: ReadonlyArray<number>): string => A.join(A.map(jobs, Str
 /** What became of one message, in one line. */
 const deliveryLine = (delivery: TellDelivery): Line =>
   TellDelivery.match(delivery, {
-    Queued: (queued) =>
-      out(`#${queued.pull}: queued jobs ${jobWords(queued.jobs)} for thread ${queued.threadId} until a later pass.`),
+    Skipped: (skip) =>
+      out(`#${skip.pull}: skipped jobs ${jobWords(skip.jobs)} for thread ${skip.threadId}, ${skip.said}.`),
     Sent: (sent) => out(`#${sent.pull}: told thread ${sent.threadId} of jobs ${jobWords(sent.jobs)}.`),
     Drafted: (drafted) =>
       out(
@@ -397,7 +369,7 @@ const deliveryLine = (delivery: TellDelivery): Line =>
       ),
     SendFailed: (failed) =>
       out(
-        `#${failed.pull}: skipped, delivery failed for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}, which the next pass tries again: ${failed.said}`
+        `#${failed.pull}: skipped, could not send the message for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}, which the next pass tries again: ${failed.said}`
       ),
     Unreachable: (none) =>
       out(
@@ -407,7 +379,7 @@ const deliveryLine = (delivery: TellDelivery): Line =>
 
 /**
  * The lines a pass prints: why it read nothing, or when it read, one line per message, and the jobs left for the next
- * pass. A send T3 refused is a skip on standard output, so one owner's thread waiting on a question fails
+ * pass. A send the T3 CLI refused is a skip on standard output, so a failed lookup or send fails
  * neither the pass nor the other pull requests' messages.
  *
  * @category formatting

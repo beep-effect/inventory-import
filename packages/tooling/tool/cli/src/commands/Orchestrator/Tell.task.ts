@@ -7,7 +7,7 @@
  *
  * Must not break: only the machine the role's holder runs on tells, so one red job reaches its owner once however
  * many machines run the timer; this machine's name is the one `ThreadStart` starts threads on. The owner is found by `routeOf`, the rule `orchestrator route` and the sweep use, and
- * reached through T3 MCP after a fresh read of the pull request for each owner. A pass makes one
+ * reached by `ThreadSend`, the send the sweep's delivery uses: there is one way to reach an owner. Each send rechecks the pull request. A pass makes one
  * GraphQL query, reads the quota (no call) and at most `TELL_LOG_READS` logs, and for each log whose refusal names no
  * file, that job's annotations: one more call.
  *
@@ -19,7 +19,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -39,13 +38,13 @@ import {
   tellMessage,
   toldJobOf
 } from "./Tell.rules.ts"
-import type { FailedJob, JobAnnotation, TellPull, ToldEntry, ToldJob } from "./Tell.schema.ts"
+import type { FailedJob, JobAnnotation, TellPull, ToldJob } from "./Tell.schema.ts"
 import { OrchestratorTell, TellDelivery } from "./Tell.schema.ts"
 import { TellGitHub } from "./TellGitHub.service.ts"
-import { TellQueue } from "./TellQueue.service.ts"
+import { ThreadSend } from "./ThreadSend.service.ts"
 import { ThreadStart } from "./ThreadStart.service.ts"
 import { ToldRecord } from "./ToldRecord.service.ts"
-import { ThreadSendFailed } from "./Wake.errors.ts"
+import { ThreadPost } from "./Wake.schema.ts"
 
 /**
  * One job's log read and cut; a log that cannot be read is none, never a failure of the pass: the job is neither told
@@ -64,89 +63,50 @@ const toldJob = Effect.fn("Orchestrator.toldJob")(function* (
   return O.some(toldJobOf({ job, log: log.value, annotations }))
 })
 
-/** T3 cannot recheck GitHub when it drains a queue. Keep blocked jobs in the tell record until a later pass. */
-const postTell = Effect.fn("Orchestrator.postTell")(function* (ask: {
-  readonly pull: number
-  readonly jobs: ReadonlyArray<ToldJob>
-  readonly threadId: string
-  readonly message: string
-}): Effect.fn.Return<O.Option<TellDelivery>, ThreadSendFailed, TellQueue | MergeGitHub | Scope.Scope> {
-  const { pull, threadId } = ask
-  const service = yield* TellQueue
-  const queue = yield* service.connect
-  const entries = yield* queue.list(threadId)
-  const prefix = `Red on #${pull}, told by \`bun run beep orchestrator tell\``
-  yield* Effect.forEach(
-    A.filter(entries, (entry) => Str.startsWith(entry.text, prefix)),
-    (entry) => queue.cancel({ threadId, queuedRunId: entry.queuedRunId }),
-    { concurrency: 1, discard: true }
-  )
-  const waiting = yield* queue.waiting(threadId)
-  const github = yield* MergeGitHub
-  const target = yield* github
-    .target(pull)
-    .pipe(Effect.mapError((error) => ThreadSendFailed.make({ said: error.message })))
-  if (!target.open || !A.every(ask.jobs, (job) => Str.Equivalence(job.job.head, target.head))) return O.none()
-  const fields = { pull, threadId, jobs: A.map(ask.jobs, (job) => job.job.jobId) }
-  if (waiting) return O.some(TellDelivery.cases.Queued.make(fields))
-  const sent = yield* queue.send({ threadId, message: ask.message })
-  return O.some(sent ? TellDelivery.cases.Sent.make(fields) : TellDelivery.cases.Queued.make(fields))
-}, Effect.scoped)
-
 /** The messages about one pull request's new red jobs: one to each thread its route finds, or that none was found. */
 const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
   readonly pull: TellPull
   readonly jobs: ReadonlyArray<ToldJob>
-  readonly kept: ReadonlyArray<ToldEntry>
   readonly record: Result.Result<O.Option<RoleRecord>, string>
   readonly dryRun: boolean
-}): Effect.fn.Return<ReadonlyArray<TellDelivery>, never, TellQueue | MergeGitHub> {
+}): Effect.fn.Return<ReadonlyArray<TellDelivery>, never, ThreadSend | MergeGitHub> {
+  const threads = yield* ThreadSend
   const ids = A.map(ask.jobs, (told) => told.job.jobId)
   const findings = routeOf({ number: ask.pull.number, place: findFooter(ask.pull.body), record: ask.record })
   const reached = reachedThreads(findings)
   if (A.isReadonlyArrayEmpty(reached)) {
     return A.of(TellDelivery.cases.Unreachable.make({ pull: ask.pull.number, jobs: ids, owner: ownerWords(findings) }))
   }
+  const message = tellMessage({ pull: ask.pull.number, jobs: ask.jobs })
   if (ask.dryRun) {
-    const message = tellMessage({ pull: ask.pull.number, jobs: ask.jobs })
     return A.map(reached, (threadId) =>
       TellDelivery.cases.Drafted.make({ pull: ask.pull.number, threadId, jobs: ids, message })
     )
   }
-  const attempts = yield* Effect.forEach(
+  const github = yield* MergeGitHub
+  return yield* Effect.forEach(
     reached,
-    (threadId) => {
-      const sent = (job: ToldJob) =>
-        A.some(
-          ask.kept,
-          (entry) =>
-            entry.pull === ask.pull.number &&
-            entry.jobId === job.job.jobId &&
-            O.exists(entry.sentTo, (threads) => A.contains(threads, threadId))
-        )
-      const remaining = A.filter(ask.jobs, (job) => !sent(job))
-      if (A.isReadonlyArrayEmpty(remaining)) return Effect.succeedNone
-      return postTell({
-        pull: ask.pull.number,
-        threadId,
-        jobs: remaining,
-        message: tellMessage({ pull: ask.pull.number, jobs: remaining })
-      }).pipe(
-        Effect.catch((failed) =>
-          Effect.succeedSome(
-            TellDelivery.cases.SendFailed.make({
-              pull: ask.pull.number,
-              threadId,
-              jobs: A.map(remaining, (job) => job.job.jobId),
-              said: failed.said
-            })
-          )
-        )
+    Effect.fnUntraced(function* (threadId: string) {
+      const fields = { pull: ask.pull.number, threadId, jobs: ids }
+      const target = yield* Effect.result(github.target(fields.pull))
+      if (Result.isFailure(target)) {
+        return TellDelivery.cases.SendFailed.make({ ...fields, said: target.failure.message })
+      }
+      if (!target.success.open) {
+        return TellDelivery.cases.Skipped.make({ ...fields, said: "the pull request closed or merged" })
+      }
+      if (!A.every(ask.jobs, (job) => Str.Equivalence(job.job.head, target.success.head))) {
+        return TellDelivery.cases.Skipped.make({ ...fields, said: "the pull request head changed" })
+      }
+      return yield* threads.steer(ThreadPost.make({ threadId, message })).pipe(
+        Effect.match({
+          onFailure: (failed) => TellDelivery.cases.SendFailed.make({ ...fields, said: failed.said }),
+          onSuccess: () => TellDelivery.cases.Sent.make(fields)
+        })
       )
-    },
+    }),
     { concurrency: 1 }
   )
-  return A.getSomes(attempts)
 })
 
 /**
@@ -161,7 +121,7 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
 }): Effect.fn.Return<
   OrchestratorTell,
   RepoError,
-  TellGitHub | RoleStore | TellQueue | MergeGitHub | ThreadStart | ToldRecord
+  TellGitHub | RoleStore | ThreadSend | MergeGitHub | ThreadStart | ToldRecord
 > {
   const store = yield* RoleStore
   const tip = yield* Effect.result(store.read)
@@ -189,7 +149,6 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
       deliver({
         pull,
         jobs: A.filter(told, (job) => job.job.pull === pull.number),
-        kept,
         record: Result.succeed(current),
         dryRun: ask.dryRun
       }),

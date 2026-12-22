@@ -1,8 +1,9 @@
 # Working in this repo
 
-Standing context for any coding agent here (`AGENTS.md` points to it): what the app is, how we work and the rules
-for an import. The rest of the standing rules live under `docs/`, one file a subject, each linked from "Where the
-rest is" below; read the one a task touches before starting it.
+@AGENTS.md
+
+`AGENTS.md` holds the standing rules. This file describes the app, how we work and the rules for an import.
+Read the pages under `docs/` linked from “Where the rest is” below that your task touches.
 
 ## What this is
 
