@@ -83,6 +83,14 @@ describe("every command and every refusal has a story", () => {
     expect(untold([...Catalog.commands], without).rejections).toEqual(["HistoryEnds"])
   })
 
+  it.each(["DecidedSince", "PutBackSince", "NoLongerThere", "UndoneSince"])(
+    "names the missing refusal when every story of %s is removed",
+    (tag) => {
+      const without = A.map(stories, Str.replaceAll(`Story.rejected(${tag}.make(`, "Story.rejected(Elsewhere("))
+      expect(untold([...Catalog.commands], without).rejections).toEqual([tag])
+    }
+  )
+
   it("names a command and a rejection added to the model with no story", () => {
     const added: ReadonlyArray<Told> = [
       ...Catalog.commands,
