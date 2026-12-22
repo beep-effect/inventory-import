@@ -137,7 +137,7 @@ const beforeWeek = [
   ["The reasoner on the vocabulary", 3],
   ["The model against the review region", 2],
   ["Check, test and build (heaviest modeling)", 1],
-  ["Check, test and build (modeling)", 1],
+  ["Check, test and build (modeling)", 1]
 ] as const
 
 /**
