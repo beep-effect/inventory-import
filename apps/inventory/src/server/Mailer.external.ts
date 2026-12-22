@@ -14,7 +14,45 @@ import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../internal/identity.ts"
 
+/**
+ * The membership change or import counts described in one private notice
+ *
+ * @see {@link Mailer} for the recipient and event key
+ * @category models
+ */
+export const Notice = S.TaggedUnion({
+  Added: { role: Role, by: MemberId },
+  ImportIn: { created: S.Natural, updated: S.Natural, already: S.Natural, notImported: S.Natural },
+  ImportTakenBack: { removed: S.Natural, restored: S.Natural, kept: S.Natural, keptReplaced: S.Natural }
+}).pipe(
+  $I.annotate("Notice", { description: "The membership change or import counts described in one private notice" })
+)
+export type Notice = typeof Notice.Type
+export declare namespace Notice {
+  /** The notice as encoded for delivery.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Added"; readonly role: Role.Encoded; readonly by: MemberId.Encoded }
+    | {
+        readonly _tag: "ImportIn"
+        readonly created: number
+        readonly updated: number
+        readonly already: number
+        readonly notImported: number
+      }
+    | {
+        readonly _tag: "ImportTakenBack"
+        readonly removed: number
+        readonly restored: number
+        readonly kept: number
+        readonly keptReplaced: number
+      }
+}
+
 const delivery = {
+  notice: Notice,
   to: AccountEmail.pipe(S.annotateKey({ description: "The intended recipient's current account address" })),
   organizationId: OrganizationId,
   key: S.NonEmptyString.check(S.isMaxLength(256)).pipe(
@@ -40,15 +78,7 @@ const success = {
 export class Mailer extends Domain.ExternalSystem(
   "Mailer",
   {
-    added: { args: { ...delivery, role: Role, by: MemberId }, success },
-    importIn: {
-      args: { ...delivery, created: S.Natural, updated: S.Natural, already: S.Natural, notImported: S.Natural },
-      success
-    },
-    importTakenBack: {
-      args: { ...delivery, removed: S.Natural, restored: S.Natural, kept: S.Natural, keptReplaced: S.Natural },
-      success
-    }
+    send: { args: delivery, success }
   },
   $I.named("Mailer", { description: "Tell the account holder about an addition, a confirmation or a take-back" })
 ) {}

@@ -19,7 +19,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import { Mailer } from "./Mailer.external.ts"
+import { Mailer, Notice } from "./Mailer.external.ts"
 
 /**
  * Notify an account that an administrator added it to an organization
@@ -60,11 +60,10 @@ export const mailOnAdd = (
         const organizationId = source.id
         const address = yield* addressOf({ organizationId, userId: event.userId }).pipe(storageInBackground)
         if (O.isNone(address)) return
-        yield* mailer.added({
+        yield* mailer.send({
           to: address.value,
           organizationId,
-          role: event.role,
-          by: event.by,
+          notice: Notice.cases.Added.make({ role: event.role, by: event.by }),
           key: `${envelope.stream}/${envelope.seq}`
         })
       })

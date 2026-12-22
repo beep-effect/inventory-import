@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -42,7 +43,7 @@ import { OrganizationId, UserId, MemberId } from "@inventory/kernel/Ids"
 
 import { MailOnAdd, mailOnAdd } from "../../src/server/MailOnAdd.policy.ts"
 import { MailOnConfirm, mailOnConfirm } from "../../src/server/MailOnConfirm.policy.ts"
-import { Mailer } from "../../src/server/Mailer.external.ts"
+import { Mailer, Notice } from "../../src/server/Mailer.external.ts"
 import { noticeMailer } from "../../src/server/Mailer.layer.ts"
 
 class PeopleNotices extends Domain.Model("PeopleNotices", {
@@ -57,7 +58,11 @@ const by = MemberId.make("ana")
 const userId = UserId.make("u-bo")
 const memberId = MemberId.make("bo")
 const organization = Organization.ref(organizationId)
-const added = { organizationId, by, role: "editor", key: `Organization/${organizationId}/2` } as const
+const added = {
+  organizationId,
+  notice: Notice.cases.Added.make({ by, role: "editor" }),
+  key: `Organization/${organizationId}/2`
+} as const
 const accepted = { delivery: "Sent" } as const
 const recipient = AccountEmail.decodeOption("bo@example.test")
 const editor = AccountEmail.decodeOption("ana@example.test")
@@ -96,8 +101,8 @@ const join = [
 it.effect("mails the joined account once, even when an admin repeats the addition", () =>
   members(
     ...join,
-    Story.call(Mailer.added, { ...added, to: O.getOrThrow(recipient) }),
-    Story.succeed(Mailer.added, accepted),
+    Story.call(Mailer.send, { ...added, to: O.getOrThrow(recipient) }),
+    Story.succeed(Mailer.send, accepted),
     Story.when(add),
     Story.then(organization)
   )
@@ -131,8 +136,13 @@ const confirmation = [
   Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by, ...counts }))
 ] as const
 const notice = [
-  Story.call(Mailer.importIn, { organizationId, to: O.getOrThrow(editor), key: `Import/${importId}/2`, ...counts }),
-  Story.succeed(Mailer.importIn, accepted)
+  Story.call(Mailer.send, {
+    organizationId,
+    to: O.getOrThrow(editor),
+    key: `Import/${importId}/2`,
+    notice: Notice.cases.ImportIn.make(counts)
+  }),
+  Story.succeed(Mailer.send, accepted)
 ] as const
 const resolveImport = mailOnConfirm((scope) =>
   Effect.succeed(scope.organizationId === organizationId && scope.memberId === by ? editor : O.none())
@@ -146,13 +156,13 @@ it.effect("mails the confirmation and correction in order with each event's key 
     Story.then(life, ItemsWritten.Event.make(written)),
     Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
     Story.then(life, ImportTakenBack.Event.make({ change: 2, by, since: 0, ...reversed })),
-    Story.call(Mailer.importTakenBack, {
+    Story.call(Mailer.send, {
       organizationId,
       to: O.getOrThrow(editor),
       key: `Import/${importId}/4`,
-      ...reversed
+      notice: Notice.cases.ImportTakenBack.make(reversed)
     }),
-    Story.succeed(Mailer.importTakenBack, accepted)
+    Story.succeed(Mailer.send, accepted)
   )
 )
 it.effect("redelivering the very same trigger gives the sender the same key", () => {
@@ -165,51 +175,55 @@ it.effect("skips an import when the member cannot be resolved in that organizati
   Story.make(ImportNotices, { layer: mailOnConfirm(() => Effect.succeedNone), stub: [Mailer] })(...confirmation)
 )
 
-it.effect("the disabled mailer returns NotSent without a client", () =>
-  Effect.gen(function* () {
-    const mailer = yield* Mailer
-    const to = yield* AccountEmail.decodeEffect("bo@example.test")
-    const response = yield* mailer.added({ ...added, to })
-    expect(response).toEqual({ delivery: "NotSent" })
-  }).pipe(Effect.provide(Layer.merge(noticeMailer(O.none()), RuntimeContext.phantom)))
-)
-
-it.effect(
-  "the distilled client sends the event key and accepts a previously used key",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const headers: Array<string | undefined> = []
-    const http = HttpClient.make((request) =>
-      Effect.sync(() => {
-        headers.push(request.headers["idempotency-key"])
-        const response =
-          headers.length === 1
-            ? Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" })
-            : Response.json({ name: "invalid_idempotent_request", message: "Key reused" }, { status: 409 })
-        return HttpClientResponse.fromWeb(request, response)
-      })
-    )
-    const text = () => ({ subject: "Test", text: "Test notice" })
-    const configured = noticeMailer(
-      O.some({
-        key: Redacted.make("synthetic"),
-        from: "noreply@example.test",
-        allows: (address) => Redacted.value(address) === "bo@example.test",
-        words: { added: text, importIn: text, importTakenBack: text },
-        http
-      })
-    )
-    const to = yield* AccountEmail.decodeEffect("bo@example.test")
-    const outside = yield* AccountEmail.decodeEffect("outside@example.test")
-    yield* Effect.gen(function* () {
+type Delivery = Context.Service.Identifier<typeof Mailer> | RuntimeContext
+layer(Layer.merge(noticeMailer(O.none()), RuntimeContext.phantom))("disabled delivery", (it) => {
+  it.effect(
+    "returns NotSent without a client",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Delivery> {
       const mailer = yield* Mailer
-      const refused = yield* mailer.added({ ...added, to: outside })
+      const to = yield* AccountEmail.decodeEffect("bo@example.test")
+      const response = yield* mailer.send({ ...added, to })
+      expect(response).toEqual({ delivery: "NotSent" })
+    })
+  )
+})
+
+const headers: Array<string | undefined> = []
+const http = HttpClient.make((request) =>
+  Effect.sync(() => {
+    headers.push(request.headers["idempotency-key"])
+    const response =
+      headers.length === 1
+        ? Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" })
+        : Response.json({ name: "invalid_idempotent_request", message: "Key reused" }, { status: 409 })
+    return HttpClientResponse.fromWeb(request, response)
+  })
+)
+const text = () => ({ subject: "Test", text: "Test notice" })
+const configured = noticeMailer(
+  O.some({
+    key: Redacted.make("synthetic"),
+    from: "noreply@example.test",
+    allows: (address) => Redacted.value(address) === "bo@example.test",
+    words: text,
+    http
+  })
+)
+layer(Layer.merge(configured, RuntimeContext.phantom))("restricted delivery", (it) => {
+  it.effect(
+    "the distilled client sends the event key and accepts a previously used key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Delivery> {
+      const to = yield* AccountEmail.decodeEffect("bo@example.test")
+      const outside = yield* AccountEmail.decodeEffect("outside@example.test")
+      const mailer = yield* Mailer
+      const refused = yield* mailer.send({ ...added, to: outside })
       expect(refused).toEqual({ delivery: "NotSent" })
       expect(headers).toEqual([])
-      const sent = yield* mailer.added({ ...added, to })
-      const retried = yield* mailer.added({ ...added, to })
+      const sent = yield* mailer.send({ ...added, to })
+      const retried = yield* mailer.send({ ...added, to })
       expect(sent).toEqual(accepted)
       expect(retried).toEqual(accepted)
       expect(headers).toEqual([added.key, added.key])
-    }).pipe(Effect.provide(Layer.merge(configured, RuntimeContext.phantom)))
-  })
-)
+    })
+  )
+})

@@ -19,12 +19,12 @@ import { Mailer } from "./Mailer.external.ts"
 
 type Operation = Context.Service.Shape<typeof Mailer>
 type Words = { readonly subject: string; readonly text: string }
-type Templates = { readonly [K in keyof Operation]: (notice: Parameters<Operation[K]>[0]) => Words }
+type Template = (notice: Parameters<Operation["send"]>[0]) => Words
 type Sender = {
   readonly key: Redacted.Redacted<string>
   readonly from: string
   readonly allows: (address: AccountEmail) => boolean
-  readonly words: Templates
+  readonly words: Template
   readonly http: HttpClient.HttpClient
 }
 
@@ -44,15 +44,17 @@ export const noticeMailer = (sender: O.Option<Sender>) =>
     Effect.sync((): Operation => {
       if (O.isNone(sender)) {
         const off = () => Effect.succeed({ delivery: "NotSent" as const })
-        return { added: off, importIn: off, importTakenBack: off }
+        return { send: off }
       }
       const { key, from, allows, words, http } = sender.value
       const provider = Context.make(HttpClient.HttpClient, http).pipe(
         Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
         Context.add(Resend.Retry.Retry, { while: () => false })
       )
-      const send = ({ to, key, body }: { readonly to: AccountEmail; readonly key: string; readonly body: Words }) => {
+      const send: Operation["send"] = (request) => {
+        const { to, key } = request
         if (!allows(to)) return Effect.succeed({ delivery: "NotSent" as const })
+        const body = words(request)
         return Resend.createEmail({
           from,
           to: [Redacted.value(to)],
@@ -67,10 +69,6 @@ export const noticeMailer = (sender: O.Option<Sender>) =>
           Effect.as({ delivery: "Sent" as const })
         )
       }
-      return {
-        added: (notice) => send({ ...notice, body: words.added(notice) }),
-        importIn: (notice) => send({ ...notice, body: words.importIn(notice) }),
-        importTakenBack: (notice) => send({ ...notice, body: words.importTakenBack(notice) })
-      }
+      return { send }
     })
   )

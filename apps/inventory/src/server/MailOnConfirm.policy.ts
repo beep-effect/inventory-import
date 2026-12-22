@@ -21,7 +21,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import { Mailer } from "./Mailer.external.ts"
+import { Mailer, Notice } from "./Mailer.external.ts"
 
 /**
  * Send a private notice about a confirmation or its reversal
@@ -76,10 +76,16 @@ export const mailOnConfirm = (
         }
         if (ImportConfirmed.Event.is(event)) {
           const { created, updated, already, notImported } = event
-          yield* mailer.importIn({ ...delivery, created, updated, already, notImported })
+          yield* mailer.send({
+            ...delivery,
+            notice: Notice.cases.ImportIn.make({ created, updated, already, notImported })
+          })
         } else {
           const { removed, restored, kept, keptReplaced } = event
-          yield* mailer.importTakenBack({ ...delivery, removed, restored, kept, keptReplaced })
+          yield* mailer.send({
+            ...delivery,
+            notice: Notice.cases.ImportTakenBack.make({ removed, restored, kept, keptReplaced })
+          })
         }
       })
     })
