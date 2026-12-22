@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  * LibpffErrorReason.is.Timeout("Process") // => false
  * ```
  *
+ * @see {@link LibpffErrorReason.Encoded} for the input alternatives including `"Config"` and `"EngineUnavailable"`
  * @category models
  */
 export const LibpffErrorReason = LiteralKit(["Config", "EngineUnavailable", "OutputLimit", "Process", "Timeout"]).pipe(
@@ -39,6 +40,7 @@ export declare namespace LibpffErrorReason {
   /**
    * Encoded representation of {@link LibpffErrorReason}.
    *
+   * @see {@link LibpffErrorReason} for the schema that distinguishes the cases including `"Config"` and `"EngineUnavailable"`
    * @category models
    */
   export type Encoded = "Config" | "EngineUnavailable" | "OutputLimit" | "Process" | "Timeout"
@@ -55,6 +57,7 @@ export declare namespace LibpffErrorReason {
  * LibpffProcessClassification.is.Corrupt("Corrupt") // => true
  * ```
  *
+ * @see {@link LibpffProcessClassification.Encoded} for the input alternatives including `"Codepage"` and `"Corrupt"`
  * @category models
  */
 export const LibpffProcessClassification = LiteralKit(["Codepage", "Corrupt", "Password"]).pipe(
@@ -69,6 +72,7 @@ export declare namespace LibpffProcessClassification {
   /**
    * Encoded representation of {@link LibpffProcessClassification}.
    *
+   * @see {@link LibpffProcessClassification} for the schema that distinguishes the cases including `"Codepage"` and `"Corrupt"`
    * @category models
    */
   export type Encoded = "Codepage" | "Corrupt" | "Password"
@@ -87,6 +91,7 @@ export declare namespace LibpffProcessClassification {
  * LibpffErrorOptions.make({ exitCode: S.Natural.make(2) }).exitCode // => 2
  * ```
  *
+ * @see {@link LibpffErrorOptions.Encoded} for fields such as `cause` and `exitCode`
  * @category models
  */
 export class LibpffErrorOptions extends S.Opaque<LibpffErrorOptions, { readonly brand: unique symbol }>()(
@@ -111,6 +116,7 @@ export declare namespace LibpffErrorOptions {
   /**
    * Encoded representation of {@link LibpffErrorOptions}.
    *
+   * @see {@link LibpffErrorOptions} for the schema that checks fields such as `cause` and `exitCode`
    * @category models
    */
   export interface Encoded {
@@ -128,6 +134,7 @@ export declare namespace LibpffErrorOptions {
  * The cause, exit code and process classification are each absent unless a sanitized value was available; the error
  * never carries raw process output.
  *
+ * @see {@link LibpffError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class LibpffError extends S.TaggedError<LibpffError, { readonly brand: unique symbol }>($I.id("LibpffError"))(
@@ -225,6 +232,7 @@ export declare namespace LibpffError {
   /**
    * Encoded representation of {@link LibpffError}.
    *
+   * @see {@link LibpffError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

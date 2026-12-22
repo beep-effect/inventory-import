@@ -35,6 +35,7 @@ const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
  *
  * Better Auth's account id: who signed in. A host decodes it into its own id type.
  *
+ * @see {@link AuthUserId.Encoded} for the auth user id supplied as a string
  * @category models
  */
 export const AuthUserId = IdText.pipe(
@@ -48,6 +49,7 @@ export declare namespace AuthUserId {
   /**
    * The account identifier as issued by Better Auth.
    *
+   * @see {@link AuthUserId} for the schema that checks the auth user id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -60,6 +62,7 @@ export declare namespace AuthUserId {
  *
  * Better Auth's organization id: the organization a session last chose.
  *
+ * @see {@link AuthOrganizationId.Encoded} for the auth organization id supplied as a string
  * @category models
  */
 export const AuthOrganizationId = IdText.pipe(
@@ -73,6 +76,7 @@ export declare namespace AuthOrganizationId {
   /**
    * The organization identifier as issued by Better Auth.
    *
+   * @see {@link AuthOrganizationId} for the schema that checks the auth organization id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -81,6 +85,7 @@ export declare namespace AuthOrganizationId {
 /**
  * The email an account signs in with
  *
+ * @see {@link AuthEmail.Encoded} for the auth email supplied as a string
  * @category models
  */
 export const AuthEmail = Email.pipe(
@@ -96,6 +101,7 @@ export declare namespace AuthEmail {
   /**
    * The account email before schema decoding.
    *
+   * @see {@link AuthEmail} for the schema that checks the auth email supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -109,6 +115,7 @@ export declare namespace AuthEmail {
  * What a valid session cookie says: whose it is, which organization they are working in, and when the session ends
  * unless it is renewed first.
  *
+ * @see {@link AuthSession.Encoded} for fields such as `userId` and `email`
  * @category models
  */
 export class AuthSession extends S.Opaque<AuthSession, { readonly brand: unique symbol }>()(
@@ -143,6 +150,7 @@ export declare namespace AuthSession {
   /**
    * The account ID and email, the expiry instant and the optional active organization.
    *
+   * @see {@link AuthSession} for the schema that checks fields such as `userId` and `email`
    * @category models
    */
   export interface Encoded {
@@ -162,6 +170,7 @@ export declare namespace AuthSession {
  * The part of Better Auth's `getSession` answer this driver reads: nobody, or a session and its user. Anything else in
  * it is ignored. Better Auth hands the session's end as a `Date`.
  *
+ * @see {@link AuthSessionAnswer.Encoded} for input fields such as `session` and `userId`
  * @category models
  */
 export const AuthSessionAnswer = S.OptionFromNullOr(
@@ -212,6 +221,7 @@ export declare namespace AuthSessionAnswer {
   /**
    * The SDK answer with a session and its user, or null when nobody is signed in.
    *
+   * @see {@link AuthSessionAnswer} for the schema that checks input fields such as `session` and `userId`
    * @category models
    */
   export type Encoded = {
@@ -241,6 +251,7 @@ export const authSessionOf = (answer: unknown) => AuthSessionAnswer.decodeUnknow
  * The members of a public JWK that verify a signature: its key type and, by type, its curve and point or its
  * modulus and exponent. A private member is never read.
  *
+ * @see {@link PublicSigningJwk.Encoded} for fields such as `kty` and `crv`
  * @category models
  */
 export class PublicSigningJwk extends S.Opaque<PublicSigningJwk, { readonly brand: unique symbol }>()(
@@ -258,6 +269,7 @@ export declare namespace PublicSigningJwk {
   /**
    * The key type and the public members its type has.
    *
+   * @see {@link PublicSigningJwk} for the schema that checks fields such as `kty` and `crv`
    * @category models
    */
   export interface Encoded {
@@ -278,6 +290,7 @@ export declare namespace PublicSigningJwk {
  * One row of the key table, read for what verifies a token: its id, which a token names as its `kid`, its public JWK
  * and, once it is rotated out, when it expires. A row that does not read so verifies nothing.
  *
+ * @see {@link StoredSigningKey.Encoded} for fields such as `id` and `publicKey`
  * @category models
  */
 export class StoredSigningKey extends S.Opaque<StoredSigningKey, { readonly brand: unique symbol }>()(
@@ -297,6 +310,7 @@ export declare namespace StoredSigningKey {
   /**
    * The row's id, its public JWK as JSON text, and its expiry when it has one.
    *
+   * @see {@link StoredSigningKey} for the schema that checks fields such as `id` and `publicKey`
    * @category models
    */
   export interface Encoded {
@@ -316,6 +330,7 @@ const maximumEndpointLength = 200
  * The endpoint a Better Auth request is for, relative to its base path (`/sign-in/email`): the one request detail a
  * span carries. Never its query or body.
  *
+ * @see {@link AuthEndpoint.Encoded} for the auth endpoint supplied as a string
  * @category models
  */
 export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
@@ -331,6 +346,7 @@ export declare namespace AuthEndpoint {
   /**
    * The endpoint text before schema decoding.
    *
+   * @see {@link AuthEndpoint} for the schema that checks the auth endpoint supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -370,6 +386,7 @@ class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique
  * How sessions are signed: with the configured secret, or, in development only, with a random one made for this
  * process.
  *
+ * @see {@link AuthSecret.Encoded} for the input alternatives `Configured.Encoded` and `Ephemeral.Encoded`
  * @category models
  */
 export const AuthSecret = AuthSecretKind.mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret)).pipe(
@@ -395,6 +412,7 @@ export declare namespace AuthSecret {
   /**
    * The tagged signing choice supplied to the driver.
    *
+   * @see {@link AuthSecret} for the schema that distinguishes the cases `Configured.Encoded` and `Ephemeral.Encoded`
    * @category models
    */
   export type Encoded = Configured.Encoded | Ephemeral.Encoded
@@ -467,6 +485,7 @@ const withoutTrailingSlashes = Str.replace(/\/+$/, "")
  *
  * A route's path as Better Auth matches it: without its trailing slashes, so `/api/auth/` and `/api/auth` are one path.
  *
+ * @see {@link RoutePath.Encoded} for the route path supplied as a string
  * @category models
  */
 export const RoutePath = S.String.pipe(
@@ -488,6 +507,7 @@ export declare namespace RoutePath {
   /**
    * The route path text before trailing slashes are removed.
    *
+   * @see {@link RoutePath} for the schema that checks the route path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -511,6 +531,7 @@ const AuthBasePathFromOptions = S.NullishOr(S.String).pipe(
  *
  * The library's resolved options for route tracing.
  *
+ * @see {@link AuthDriverOptions.Encoded} for the `basePath` and `advanced` fields
  * @category models
  */
 export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly brand: unique symbol }>()(
@@ -547,6 +568,7 @@ export declare namespace AuthDriverOptions {
   /**
    * The SDK options for base path and trailing-slash matching.
    *
+   * @see {@link AuthDriverOptions} for the schema that checks the `basePath` and `advanced` fields
    * @category models
    */
   export interface Encoded {

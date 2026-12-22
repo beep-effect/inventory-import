@@ -18,6 +18,7 @@ import { Leave } from "./Leave.value.ts"
  *
  * A key the grid reads while no editor is open: one of the grid's own (`Grid`), F2, or undo (Ctrl+Z or Cmd+Z).
  *
+ * @see {@link EditKey.Encoded} for the input alternatives including `Grid.Encoded` and `F2.Encoded`
  * @category models
  */
 export const EditKey = S.TaggedUnion({
@@ -96,6 +97,7 @@ export declare namespace EditKey {
   /**
    * Encoded form of {@link EditKey}.
    *
+   * @see {@link EditKey} for the schema that distinguishes the cases including `Grid.Encoded` and `F2.Encoded`
    * @category models
    */
   export type Encoded = Grid.Encoded | F2.Encoded | Undo.Encoded
@@ -109,6 +111,7 @@ export declare namespace EditKey {
  * Who is looking at the table: a viewer, given no write service, or an editor, with the ids of the columns that
  * edit.
  *
+ * @see {@link EditAccess.Encoded} for the input alternatives `Viewer.Encoded` and `Editor.Encoded`
  * @category models
  */
 export const EditAccess = S.TaggedUnion({
@@ -169,6 +172,7 @@ export declare namespace EditAccess {
   /**
    * Encoded form of {@link EditAccess}.
    *
+   * @see {@link EditAccess} for the schema that distinguishes the cases `Viewer.Encoded` and `Editor.Encoded`
    * @category models
    */
   export type Encoded = Viewer.Encoded | Editor.Encoded
@@ -182,6 +186,7 @@ export declare namespace EditAccess {
  * What a key does with editing in play: what the grid does with it (`Grid`), open the cell's editor (`Edit`), undo
  * this visit's newest saved edit (`Undo`), or say why the column does not edit (`Explain`).
  *
+ * @see {@link EditIntent.Encoded} for the input alternatives including `Grid.Encoded` and `Edit.Encoded`
  * @category models
  */
 export const EditIntent = S.TaggedUnion({
@@ -285,6 +290,7 @@ export declare namespace EditIntent {
   /**
    * Encoded form of {@link EditIntent}.
    *
+   * @see {@link EditIntent} for the schema that distinguishes the cases including `Grid.Encoded` and `Edit.Encoded`
    * @category models
    */
   export type Encoded = Grid.Encoded | Edit.Encoded | Undo.Encoded | Explain.Encoded
@@ -298,6 +304,7 @@ export declare namespace EditIntent {
  * A key an open editor reads: confirm the draft or the highlighted pick and leave as said (`Confirm`), leave without
  * a pick, keeping the value (`Keep`: Tab with a list open), or abandon (`Abandon`: Escape).
  *
+ * @see {@link EditorKey.Encoded} for the input alternatives including `Confirm.Encoded` and `Keep.Encoded`
  * @category models
  */
 export const EditorKey = S.TaggedUnion({
@@ -377,6 +384,7 @@ export declare namespace EditorKey {
   /**
    * Encoded form of {@link EditorKey}.
    *
+   * @see {@link EditorKey} for the schema that distinguishes the cases including `Confirm.Encoded` and `Keep.Encoded`
    * @category models
    */
   export type Encoded = Confirm.Encoded | Keep.Encoded | Abandon.Encoded

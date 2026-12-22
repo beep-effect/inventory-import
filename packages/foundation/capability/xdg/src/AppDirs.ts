@@ -47,6 +47,7 @@ const quoted = (text: string): string =>
  * error.message // => "AppDirs.layer: `namespace` must not be empty"
  * ```
  *
+ * @see {@link AppDirsNamespaceError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class AppDirsNamespaceError extends S.TaggedError<AppDirsNamespaceError, { readonly brand: unique symbol }>(
@@ -67,6 +68,7 @@ export declare namespace AppDirsNamespaceError {
   /**
    * {@link AppDirsNamespaceError} as it is encoded.
    *
+   * @see {@link AppDirsNamespaceError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -86,6 +88,7 @@ export declare namespace AppDirsNamespaceError {
  * AppDirKind.is.runtime("runtime") // => true
  * ```
  *
+ * @see {@link AppDirKind.Encoded} for the accepted app dir kind values
  * @category models
  */
 // literal-case: each member names a property of ResolvedAppDirs, NativeDirs and AppDirOverrides
@@ -99,6 +102,7 @@ export declare namespace AppDirKind {
   /**
    * {@link AppDirKind} as it is encoded.
    *
+   * @see {@link AppDirKind} for the schema that checks the accepted app dir kind values
    * @category models
    */
   export type Encoded = AppDirKind
@@ -128,6 +132,7 @@ type LadderKind = typeof LadderKind.Type
  * error.message // => "Failed to create the config directory at \"/app/config\""
  * ```
  *
+ * @see {@link AppDirsError.Encoded} for fields such as `_tag` and `directory`
  * @category errors
  */
 export class AppDirsError extends S.TaggedError<AppDirsError, { readonly brand: unique symbol }>($I.id("AppDirsError"))(
@@ -166,6 +171,7 @@ export declare namespace AppDirsError {
   /**
    * {@link AppDirsError} as it is encoded.
    *
+   * @see {@link AppDirsError} for the schema that checks fields such as `_tag` and `directory`
    * @category models
    */
   export interface Encoded {
@@ -196,6 +202,7 @@ export declare namespace AppDirsError {
  * error.message // => "AppDirs.layer: the cache override must be an absolute path, received \"cache\""
  * ```
  *
+ * @see {@link AppDirsOverrideError.Encoded} for fields such as `_tag` and `directory`
  * @category errors
  */
 export class AppDirsOverrideError extends S.TaggedError<AppDirsOverrideError, { readonly brand: unique symbol }>(
@@ -232,6 +239,7 @@ export declare namespace AppDirsOverrideError {
   /**
    * {@link AppDirsOverrideError} as it is encoded.
    *
+   * @see {@link AppDirsOverrideError} for the schema that checks fields such as `_tag` and `directory`
    * @category models
    */
   export interface Encoded {
@@ -270,6 +278,7 @@ export declare namespace AppDirsOverrideError {
  * dirs.configSearchPath // => ["/app/config", "/etc/xdg/myapp"]
  * ```
  *
+ * @see {@link ResolvedAppDirs.Encoded} for fields such as `config` and `data`
  * @category models
  */
 export class ResolvedAppDirs extends S.Opaque<ResolvedAppDirs, { readonly brand: unique symbol }>()(
@@ -296,6 +305,7 @@ export declare namespace ResolvedAppDirs {
   /**
    * {@link ResolvedAppDirs} as it is encoded.
    *
+   * @see {@link ResolvedAppDirs} for the schema that checks fields such as `config` and `data`
    * @category models
    */
   export interface Encoded {
@@ -331,6 +341,7 @@ export declare namespace ResolvedAppDirs {
  * overrides.cache // => O.none()
  * ```
  *
+ * @see {@link AppDirOverrides.Encoded} for fields such as `config` and `data`
  * @category models
  */
 export class AppDirOverrides extends S.Opaque<AppDirOverrides, { readonly brand: unique symbol }>()(
@@ -376,6 +387,7 @@ export declare namespace AppDirOverrides {
   /**
    * {@link AppDirOverrides} as it is encoded.
    *
+   * @see {@link AppDirOverrides} for the schema that checks fields such as `config` and `data`
    * @category models
    */
   export interface Encoded {
@@ -418,6 +430,7 @@ export declare namespace AppDirOverrides {
  * options.fallbackDir // => O.none()
  * ```
  *
+ * @see {@link AppDirsOptions.Encoded} for fields such as `namespace` and `native`
  * @category models
  */
 export class AppDirsOptions extends S.Opaque<AppDirsOptions, { readonly brand: unique symbol }>()(
@@ -458,6 +471,7 @@ export declare namespace AppDirsOptions {
   /**
    * {@link AppDirsOptions} as it is encoded.
    *
+   * @see {@link AppDirsOptions} for the schema that checks fields such as `namespace` and `native`
    * @category models
    */
   export interface Encoded {

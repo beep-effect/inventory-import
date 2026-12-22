@@ -52,6 +52,7 @@ const noReferences: (body: unknown) => ReadonlyArray<AnnotationId> = A.empty
  * S.decodeResult(Mention)({ class: claim }).pipe(Result.getOrThrow).class // => "https://beep-effect.com/ns/office-action/claim"
  * ```
  *
+ * @see {@link Mention.Encoded} for the `class` field
  * @category models
  */
 export class Mention extends S.Opaque<Mention, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace Mention {
   /**
    * Wire shape of a {@link Mention}.
    *
+   * @see {@link Mention} for the schema that checks the `class` field
    * @category models
    */
   export interface Encoded {
@@ -84,6 +86,7 @@ export declare namespace Mention {
  * Chunk.make({ ordinal: 2 }).ordinal // => 2
  * ```
  *
+ * @see {@link Chunk.Encoded} for the `ordinal` field
  * @category models
  */
 export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
@@ -98,6 +101,7 @@ export declare namespace Chunk {
   /**
    * Wire shape of a {@link Chunk}.
    *
+   * @see {@link Chunk} for the schema that checks the `ordinal` field
    * @category models
    */
   export interface Encoded {
@@ -125,6 +129,7 @@ export declare namespace Chunk {
  * relation.predicate // => "https://beep-effect.com/ns/office-action/claim"
  * ```
  *
+ * @see {@link RelationCandidate.Encoded} for fields such as `subject` and `predicate`
  * @category models
  */
 export class RelationCandidate extends S.Opaque<RelationCandidate, { readonly brand: unique symbol }>()(
@@ -144,6 +149,7 @@ export declare namespace RelationCandidate {
   /**
    * Wire shape of a {@link RelationCandidate}.
    *
+   * @see {@link RelationCandidate} for the schema that checks fields such as `subject` and `predicate`
    * @category models
    */
   export interface Encoded {
@@ -175,6 +181,7 @@ const CorefMembers = CanonicalHashSet(AnnotationId)
  * O.isNone(S.decodeOption(CorefCandidate)({ members: [one] })) // => true
  * ```
  *
+ * @see {@link CorefCandidate.Encoded} for the `members` field
  * @category models
  */
 export class CorefCandidate extends S.Opaque<CorefCandidate, { readonly brand: unique symbol }>()(
@@ -190,6 +197,7 @@ export declare namespace CorefCandidate {
   /**
    * Wire shape of a {@link CorefCandidate}: the members ascending.
    *
+   * @see {@link CorefCandidate} for the schema that checks the `members` field
    * @category models
    */
   export interface Encoded {
@@ -210,6 +218,7 @@ export declare namespace CorefCandidate {
  * S.is(Section)({ depth: 7 }) // => false
  * ```
  *
+ * @see {@link Section.Encoded} for the `depth` field
  * @category models
  */
 export class Section extends S.Opaque<Section, { readonly brand: unique symbol }>()(
@@ -226,6 +235,7 @@ export declare namespace Section {
   /**
    * Wire shape of a {@link Section}.
    *
+   * @see {@link Section} for the schema that checks the `depth` field
    * @category models
    */
   export interface Encoded {
@@ -245,6 +255,7 @@ export declare namespace Section {
  * R.size(Paragraph.make({})) // => 0
  * ```
  *
+ * @see {@link Paragraph.Encoded} for the empty paragraph body
  * @category models
  */
 export class Paragraph extends S.Opaque<Paragraph, { readonly brand: unique symbol }>()(
@@ -255,6 +266,7 @@ export declare namespace Paragraph {
   /**
    * Wire shape of a {@link Paragraph}: an empty object.
    *
+   * @see {@link Paragraph} for the schema that checks the empty paragraph body
    * @category models
    */
   export interface Encoded {}
@@ -272,6 +284,7 @@ export declare namespace Paragraph {
  * R.size(Title.make({})) // => 0
  * ```
  *
+ * @see {@link Title.Encoded} for the empty title body
  * @category models
  */
 export class Title extends S.Opaque<Title, { readonly brand: unique symbol }>()(
@@ -282,6 +295,7 @@ export declare namespace Title {
   /**
    * Wire shape of a {@link Title}: an empty object.
    *
+   * @see {@link Title} for the schema that checks the empty title body
    * @category models
    */
   export interface Encoded {}
@@ -302,6 +316,7 @@ export declare namespace Title {
  * "label" in encoded // => false
  * ```
  *
+ * @see {@link Figure.Encoded} for the `label` field
  * @category models
  */
 export class Figure extends S.Opaque<Figure, { readonly brand: unique symbol }>()(
@@ -316,6 +331,7 @@ export declare namespace Figure {
   /**
    * Wire shape of a {@link Figure}: the label key is absent when the figure has none.
    *
+   * @see {@link Figure} for the schema that checks the `label` field
    * @category models
    */
   export interface Encoded {
@@ -335,6 +351,7 @@ export declare namespace Figure {
  * R.size(Sentence.make({})) // => 0
  * ```
  *
+ * @see {@link Sentence.Encoded} for the empty sentence body
  * @category models
  */
 export class Sentence extends S.Opaque<Sentence, { readonly brand: unique symbol }>()(
@@ -345,6 +362,7 @@ export declare namespace Sentence {
   /**
    * Wire shape of a {@link Sentence}: an empty object.
    *
+   * @see {@link Sentence} for the schema that checks the empty sentence body
    * @category models
    */
   export interface Encoded {}
@@ -362,6 +380,7 @@ export declare namespace Sentence {
  * R.size(Word.make({})) // => 0
  * ```
  *
+ * @see {@link Word.Encoded} for the empty word body
  * @category models
  */
 export class Word extends S.Opaque<Word, { readonly brand: unique symbol }>()(
@@ -372,6 +391,7 @@ export declare namespace Word {
   /**
    * Wire shape of a {@link Word}: an empty object.
    *
+   * @see {@link Word} for the schema that checks the empty word body
    * @category models
    */
   export interface Encoded {}
@@ -597,6 +617,7 @@ const ExtractionDocumentParts = makeAnnotationDocument(ExtractionKinds)
  * typeof count // => "function"
  * ```
  *
+ * @see {@link ExtractionDocument.Encoded} for the document containing extraction annotations
  * @category models
  */
 export class ExtractionDocument extends S.Opaque<ExtractionDocument, { readonly brand: unique symbol }>()(
@@ -613,6 +634,7 @@ export declare namespace ExtractionDocument {
   /**
    * The encoded side of an {@link ExtractionDocument}: its tables as Effect hash collections of encoded values.
    *
+   * @see {@link ExtractionDocument} for the schema that checks the document containing extraction annotations
    * @category models
    */
   export interface Encoded extends DocumentEncoded<ExtractionCaseEncoded> {}
@@ -632,6 +654,7 @@ const TextDocumentParts = makeAnnotationDocument(DocumentKinds)
  * typeof capture // => "function"
  * ```
  *
+ * @see {@link TextDocument.Encoded} for the document and its supported text annotations
  * @category models
  */
 export class TextDocument extends S.Opaque<TextDocument, { readonly brand: unique symbol }>()(
@@ -644,6 +667,7 @@ export declare namespace TextDocument {
   /**
    * The encoded side of a {@link TextDocument}: its tables as Effect hash collections of encoded values.
    *
+   * @see {@link TextDocument} for the schema that checks the document and its supported text annotations
    * @category models
    */
   export interface Encoded extends DocumentEncoded<
@@ -672,6 +696,7 @@ const OaDocumentParts = makeAnnotationDocument(OaKinds)
  * typeof anchors // => "function"
  * ```
  *
+ * @see {@link OaDocument.Encoded} for the document containing mention, title or paragraph annotations
  * @category models
  */
 export class OaDocument extends S.Opaque<OaDocument, { readonly brand: unique symbol }>()(
@@ -688,6 +713,7 @@ export declare namespace OaDocument {
   /**
    * The encoded side of an {@link OaDocument}: its tables as Effect hash collections of encoded values.
    *
+   * @see {@link OaDocument} for the schema that checks the document containing mention, title or paragraph annotations
    * @category models
    */
   export interface Encoded extends DocumentEncoded<

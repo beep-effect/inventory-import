@@ -24,6 +24,7 @@ import { $I } from "../internal/identity.ts"
  *
  * What the line under the toolbar says: its sentence, whether Undo follows it, and the notes after.
  *
+ * @see {@link EditLine.Encoded} for fields such as `lead` and `undo`
  * @category models
  */
 export class EditLine extends S.Class<EditLine, { readonly brand: unique symbol }>($I.id("EditLine"))(
@@ -49,6 +50,7 @@ export declare namespace EditLine {
   /**
    * Encoded form of {@link EditLine}.
    *
+   * @see {@link EditLine} for the schema that checks fields such as `lead` and `undo`
    * @category models
    */
   export interface Encoded {

@@ -25,6 +25,7 @@ const Room = S.Finite.check(S.isGreaterThanOrEqualTo(0))
  * One run of lines drawn, from `first` to `last` (both drawn), and the room in pixels between the run before it (or
  * the body's top) and its first line, which a spacer holds.
  *
+ * @see {@link RowSegment.Encoded} for fields such as `first` and `last`
  * @category models
  */
 export class RowSegment extends S.Opaque<RowSegment, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace RowSegment {
   /**
    * Encoded form of {@link RowSegment}.
    *
+   * @see {@link RowSegment} for the schema that checks fields such as `first` and `last`
    * @category models
    */
   export interface Encoded {
@@ -56,6 +58,7 @@ export declare namespace RowSegment {
  * The lines a long body draws: its runs in order (the lines near the view, and the line kept drawn when it lies
  * apart), and the room below the last run. The runs' lines and the rooms add up to the body's whole height.
  *
+ * @see {@link RowWindow.Encoded} for the `segments` and `tail` fields
  * @category models
  */
 export class RowWindow extends S.Opaque<RowWindow, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace RowWindow {
   /**
    * Encoded form of {@link RowWindow}.
    *
+   * @see {@link RowWindow} for the schema that checks the `segments` and `tail` fields
    * @category models
    */
   export interface Encoded {
@@ -86,6 +90,7 @@ export declare namespace RowWindow {
  * (`viewport`), how many lines beyond it to draw on each side (`overscan`), and the line kept drawn wherever the
  * view is (`keep`, the line holding the grid's focus), none when no line is.
  *
+ * @see {@link WindowInput.Encoded} for fields such as `offset` and `viewport`
  * @category models
  */
 export class WindowInput extends S.Opaque<WindowInput, { readonly brand: unique symbol }>()(
@@ -101,6 +106,7 @@ export declare namespace WindowInput {
   /**
    * Encoded form of {@link WindowInput}.
    *
+   * @see {@link WindowInput} for the schema that checks fields such as `offset` and `viewport`
    * @category models
    */
   export interface Encoded {
@@ -118,6 +124,7 @@ export declare namespace WindowInput {
  *
  * The kinds of line a body draws: an item's row and a group's row.
  *
+ * @see {@link BodyLineKind.Encoded} for the input alternatives `"Item"` and `"Group"`
  * @category models
  */
 export const BodyLineKind = LiteralKit(["Item", "Group"]).pipe(
@@ -130,6 +137,7 @@ export declare namespace BodyLineKind {
   /**
    * Encoded form of {@link BodyLineKind}.
    *
+   * @see {@link BodyLineKind} for the schema that distinguishes the cases `"Item"` and `"Group"`
    * @category models
    */
   export type Encoded = "Item" | "Group"
@@ -143,6 +151,7 @@ export declare namespace BodyLineKind {
  * How tall a line of each kind is drawn, in pixels, as measured on screen: an item's row and a group's row. Each is
  * the distance from a row's top to the next row's, so the line between rows is counted once.
  *
+ * @see {@link LinePitch.Encoded} for the `item` and `group` fields
  * @category models
  */
 export class LinePitch extends S.Opaque<LinePitch, { readonly brand: unique symbol }>()(
@@ -156,6 +165,7 @@ export declare namespace LinePitch {
   /**
    * Encoded form of {@link LinePitch}.
    *
+   * @see {@link LinePitch} for the schema that checks the `item` and `group` fields
    * @category models
    */
   export interface Encoded {
@@ -173,6 +183,7 @@ export declare namespace LinePitch {
  * view moved a step: `offset` rounded down, `viewport` rounded up and a step longer, so the rounded span always
  * holds the view.
  *
+ * @see {@link ScrollBand.Encoded} for the `offset` and `viewport` fields
  * @category models
  */
 export class ScrollBand extends S.Opaque<ScrollBand, { readonly brand: unique symbol }>()(
@@ -186,6 +197,7 @@ export declare namespace ScrollBand {
   /**
    * Encoded form of {@link ScrollBand}.
    *
+   * @see {@link ScrollBand} for the schema that checks the `offset` and `viewport` fields
    * @category models
    */
   export interface Encoded {

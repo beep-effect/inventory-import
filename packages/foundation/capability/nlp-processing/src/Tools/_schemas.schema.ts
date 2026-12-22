@@ -35,6 +35,7 @@ const AiEntitySource = LiteralKit(["builtin", "custom"]).pipe(
  * AiPhoneticAlgorithmKit.is.soundex("soundex") // => true
  * ```
  *
+ * @see {@link AiPhoneticAlgorithmKit.Encoded} for the input alternatives `"soundex"` and `"phonetize"`
  * @category models
  */
 // literal-case: the algorithm names an AI tool caller sends, as the phonetic library names them
@@ -50,6 +51,7 @@ export declare namespace AiPhoneticAlgorithmKit {
   /**
    * Encoded representation of {@link AiPhoneticAlgorithmKit}.
    *
+   * @see {@link AiPhoneticAlgorithmKit} for the schema that distinguishes the cases `"soundex"` and `"phonetize"`
    * @category models
    */
   // literal-case: the algorithm names an AI tool caller sends
@@ -67,6 +69,7 @@ export declare namespace AiPhoneticAlgorithmKit {
  * AiPhoneticAlgorithm.is.phonetize("phonetize") // => true
  * ```
  *
+ * @see {@link AiPhoneticAlgorithm.Encoded} for the input alternatives `"soundex"` and `"phonetize"`
  * @category models
  */
 export const AiPhoneticAlgorithm = AiPhoneticAlgorithmKit.pipe(
@@ -79,6 +82,7 @@ export declare namespace AiPhoneticAlgorithm {
   /**
    * Encoded representation of {@link AiPhoneticAlgorithm}.
    *
+   * @see {@link AiPhoneticAlgorithm} for the schema that distinguishes the cases `"soundex"` and `"phonetize"`
    * @category models
    */
   // literal-case: the algorithm names an AI tool caller sends
@@ -111,6 +115,7 @@ export declare namespace AiPhoneticAlgorithm {
  * token.lemma // => "quick"
  * ```
  *
+ * @see {@link AiToken.Encoded} for fields such as `isPunctuation` and `isStopWord`
  * @category models
  */
 export class AiToken extends S.Opaque<AiToken, { readonly brand: unique symbol }>()(
@@ -136,6 +141,7 @@ export declare namespace AiToken {
   /**
    * Encoded representation of {@link AiToken}.
    *
+   * @see {@link AiToken} for the schema that checks fields such as `isPunctuation` and `isStopWord`
    * @category models
    */
   export interface Encoded {
@@ -173,6 +179,7 @@ export declare namespace AiToken {
  * analysis.tokenCount // => 0
  * ```
  *
+ * @see {@link AiAnalysis.Encoded} for fields such as `characterCount` and `sentenceCount`
  * @category models
  */
 export class AiAnalysis extends S.Opaque<AiAnalysis, { readonly brand: unique symbol }>()(
@@ -198,6 +205,7 @@ export declare namespace AiAnalysis {
   /**
    * Encoded representation of {@link AiAnalysis}.
    *
+   * @see {@link AiAnalysis} for the schema that checks fields such as `characterCount` and `sentenceCount`
    * @category models
    */
   export interface Encoded {
@@ -233,6 +241,7 @@ export declare namespace AiAnalysis {
  * sentence.tokenCount // => 3
  * ```
  *
+ * @see {@link AiSentence.Encoded} for fields such as `index` and `span`
  * @category models
  */
 export class AiSentence extends S.Opaque<AiSentence, { readonly brand: unique symbol }>()(
@@ -248,6 +257,7 @@ export declare namespace AiSentence {
   /**
    * Encoded representation of {@link AiSentence}.
    *
+   * @see {@link AiSentence} for the schema that checks fields such as `index` and `span`
    * @category models
    */
   export interface Encoded {
@@ -265,6 +275,7 @@ export declare namespace AiSentence {
  *
  * Higher scores represent stronger keyword relevance within the extraction result returned by `ExtractKeywords`.
  *
+ * @see {@link AiKeyword.Encoded} for the `score` and `term` fields
  * @category models
  */
 export class AiKeyword extends S.Opaque<AiKeyword, { readonly brand: unique symbol }>()(
@@ -278,6 +289,7 @@ export declare namespace AiKeyword {
   /**
    * Encoded representation of {@link AiKeyword}.
    *
+   * @see {@link AiKeyword} for the schema that checks the `score` and `term` fields
    * @category models
    */
   export interface Encoded {
@@ -294,6 +306,7 @@ export declare namespace AiKeyword {
  * The counts are intended for routing and sizing decisions, such as deciding whether a text should be chunked before
  * retrieval or summarization.
  *
+ * @see {@link AiDocumentStats.Encoded} for fields such as `avgSentenceLength` and `charCount`
  * @category models
  */
 export class AiDocumentStats extends S.Opaque<AiDocumentStats, { readonly brand: unique symbol }>()(
@@ -311,6 +324,7 @@ export declare namespace AiDocumentStats {
   /**
    * Encoded representation of {@link AiDocumentStats}.
    *
+   * @see {@link AiDocumentStats} for the schema that checks fields such as `avgSentenceLength` and `charCount`
    * @category models
    */
   export interface Encoded {
@@ -329,6 +343,7 @@ export declare namespace AiDocumentStats {
  * Chunk boundaries are expressed in sentence indexes so callers can preserve document order and avoid slicing
  * through a sentence.
  *
+ * @see {@link AiSentenceChunk.Encoded} for fields such as `charCount` and `endSentenceIndex`
  * @category models
  */
 export class AiSentenceChunk extends S.Opaque<AiSentenceChunk, { readonly brand: unique symbol }>()(
@@ -345,6 +360,7 @@ export declare namespace AiSentenceChunk {
   /**
    * Encoded representation of {@link AiSentenceChunk}.
    *
+   * @see {@link AiSentenceChunk} for the schema that checks fields such as `charCount` and `endSentenceIndex`
    * @category models
    */
   export interface Encoded {
@@ -364,6 +380,7 @@ export declare namespace AiSentenceChunk {
  * The `index` points back to the caller-provided candidate array and `score` ranks the candidate relative to the
  * query.
  *
+ * @see {@link AiRankedText.Encoded} for the `index` and `score` fields
  * @category models
  */
 export class AiRankedText extends S.Opaque<AiRankedText, { readonly brand: unique symbol }>()(
@@ -377,6 +394,7 @@ export declare namespace AiRankedText {
   /**
    * Encoded representation of {@link AiRankedText}.
    *
+   * @see {@link AiRankedText} for the schema that checks the `index` and `score` fields
    * @category models
    */
   export interface Encoded {
@@ -410,6 +428,7 @@ export declare namespace AiRankedText {
  * entity.type // => "EMAIL"
  * ```
  *
+ * @see {@link AiEntity.Encoded} for fields such as `endTokenIndex` and `source`
  * @category models
  */
 export class AiEntity extends S.Opaque<AiEntity, { readonly brand: unique symbol }>()(
@@ -433,6 +452,7 @@ export declare namespace AiEntity {
   /**
    * Encoded representation of {@link AiEntity}.
    *
+   * @see {@link AiEntity} for the schema that checks fields such as `endTokenIndex` and `source`
    * @category models
    */
   export interface Encoded {
@@ -453,6 +473,7 @@ export declare namespace AiEntity {
  *
  * Use this model for entries returned by the `NGrams` tool in bag, edge, or set modes.
  *
+ * @see {@link AiNGram.Encoded} for the `count` and `value` fields
  * @category models
  */
 export class AiNGram extends S.Opaque<AiNGram, { readonly brand: unique symbol }>()(
@@ -466,6 +487,7 @@ export declare namespace AiNGram {
   /**
    * Encoded representation of {@link AiNGram}.
    *
+   * @see {@link AiNGram} for the schema that checks the `count` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -482,6 +504,7 @@ export declare namespace AiNGram {
  * The code arrays show which phonetic keys were generated for each side and which keys contributed to the overlap
  * score.
  *
+ * @see {@link AiPhoneticMatch.Encoded} for fields such as `algorithm` and `leftCodes`
  * @category models
  */
 export class AiPhoneticMatch extends S.Opaque<AiPhoneticMatch, { readonly brand: unique symbol }>()(
@@ -502,6 +525,7 @@ export declare namespace AiPhoneticMatch {
   /**
    * Encoded representation of {@link AiPhoneticMatch}.
    *
+   * @see {@link AiPhoneticMatch} for the schema that checks fields such as `algorithm` and `leftCodes`
    * @category models
    */
   export interface Encoded {
@@ -536,6 +560,7 @@ export declare namespace AiPhoneticMatch {
  * failure.retryable // => false
  * ```
  *
+ * @see {@link AiToolError.Encoded} for fields such as `message` and `operation`
  * @category models
  */
 export class AiToolError extends S.Opaque<AiToolError, { readonly brand: unique symbol }>()(
@@ -558,6 +583,7 @@ export declare namespace AiToolError {
   /**
    * Encoded representation of {@link AiToolError}.
    *
+   * @see {@link AiToolError} for the schema that checks fields such as `message` and `operation`
    * @category models
    */
   export interface Encoded {
@@ -576,6 +602,7 @@ export declare namespace AiToolError {
  *
  * The values reflect the configuration actually used by the corpus after defaults and caller overrides are applied.
  *
+ * @see {@link AiCorpusConfig.Encoded} for fields such as `b` and `k`
  * @category models
  */
 export class AiCorpusConfig extends S.Opaque<AiCorpusConfig, { readonly brand: unique symbol }>()(
@@ -591,6 +618,7 @@ export declare namespace AiCorpusConfig {
   /**
    * Encoded representation of {@link AiCorpusConfig}.
    *
+   * @see {@link AiCorpusConfig} for the schema that checks fields such as `b` and `k`
    * @category models
    */
   export interface Encoded {
@@ -609,6 +637,7 @@ export declare namespace AiCorpusConfig {
  * Returned by corpus creation and useful for confirming the stable corpus id, resolved BM25 config, current document
  * count, and vocabulary size.
  *
+ * @see {@link AiCorpusSummary.Encoded} for fields such as `config` and `corpusId`
  * @category models
  */
 export class AiCorpusSummary extends S.Opaque<AiCorpusSummary, { readonly brand: unique symbol }>()(
@@ -629,6 +658,7 @@ export declare namespace AiCorpusSummary {
   /**
    * Encoded representation of {@link AiCorpusSummary}.
    *
+   * @see {@link AiCorpusSummary} for the schema that checks fields such as `config` and `corpusId`
    * @category models
    */
   export interface Encoded {
@@ -647,6 +677,7 @@ export declare namespace AiCorpusSummary {
  *
  * The optional `text` field is present only when the query requested source text inclusion.
  *
+ * @see {@link AiCorpusRankedDocument.Encoded} for fields such as `id` and `index`
  * @category models
  */
 export class AiCorpusRankedDocument extends S.Opaque<AiCorpusRankedDocument, { readonly brand: unique symbol }>()(
@@ -664,6 +695,7 @@ export declare namespace AiCorpusRankedDocument {
   /**
    * Encoded representation of {@link AiCorpusRankedDocument}.
    *
+   * @see {@link AiCorpusRankedDocument} for the schema that checks fields such as `id` and `index`
    * @category models
    */
   export interface Encoded {
@@ -681,6 +713,7 @@ export declare namespace AiCorpusRankedDocument {
  *
  * IDF entries help explain why specific terms influence retrieval scores.
  *
+ * @see {@link AiCorpusIdf.Encoded} for the `idf` and `term` fields
  * @category models
  */
 export class AiCorpusIdf extends S.Opaque<AiCorpusIdf, { readonly brand: unique symbol }>()(
@@ -694,6 +727,7 @@ export declare namespace AiCorpusIdf {
   /**
    * Encoded representation of {@link AiCorpusIdf}.
    *
+   * @see {@link AiCorpusIdf} for the schema that checks the `idf` and `term` fields
    * @category models
    */
   export interface Encoded {
@@ -709,6 +743,7 @@ export declare namespace AiCorpusIdf {
  *
  * Rows correspond to learned documents and columns correspond to vocabulary terms in the matrix payload.
  *
+ * @see {@link AiCorpusMatrixShape.Encoded} for the `cols` and `rows` fields
  * @category models
  */
 export class AiCorpusMatrixShape extends S.Opaque<AiCorpusMatrixShape, { readonly brand: unique symbol }>()(
@@ -722,6 +757,7 @@ export declare namespace AiCorpusMatrixShape {
   /**
    * Encoded representation of {@link AiCorpusMatrixShape}.
    *
+   * @see {@link AiCorpusMatrixShape} for the schema that checks the `cols` and `rows` fields
    * @category models
    */
   export interface Encoded {
@@ -738,6 +774,7 @@ export declare namespace AiCorpusMatrixShape {
  * Use this model for corpus inspection responses that may include vocabulary, IDF values, and the optional
  * document-term matrix.
  *
+ * @see {@link AiCorpusStats.Encoded} for fields such as `averageDocumentLength` and `corpusId`
  * @category models
  */
 export class AiCorpusStats extends S.Opaque<AiCorpusStats, { readonly brand: unique symbol }>()(
@@ -765,6 +802,7 @@ export declare namespace AiCorpusStats {
   /**
    * Encoded representation of {@link AiCorpusStats}.
    *
+   * @see {@link AiCorpusStats} for the schema that checks fields such as `averageDocumentLength` and `corpusId`
    * @category models
    */
   export interface Encoded {

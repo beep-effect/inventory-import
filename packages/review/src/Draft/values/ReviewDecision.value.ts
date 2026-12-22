@@ -27,6 +27,7 @@ import { RowPlace, isKept, isLeftOut, open } from "./RowPlace.value.ts"
  *
  * `ReviewDecision` as it is stored.
  *
+ * @see {@link ReviewDecision.Encoded} for fields such as `place` and `accepted`
  * @category models
  */
 export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: unique symbol }>()(
@@ -68,6 +69,7 @@ export declare namespace ReviewDecision {
   /**
    * The encoded form accepted by the `ReviewDecision` schema.
    *
+   * @see {@link ReviewDecision} for the schema that checks fields such as `place` and `accepted`
    * @category models
    */
   export interface Encoded {

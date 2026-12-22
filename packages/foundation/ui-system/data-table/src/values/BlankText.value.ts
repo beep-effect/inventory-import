@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A box left blank.
  *
+ * @see {@link BlankText.Encoded} for the blank text supplied as a string
  * @category models
  */
 export const BlankText = S.String.check(S.isPattern(/^\s*$/u)).pipe(
@@ -27,6 +28,7 @@ export declare namespace BlankText {
   /**
    * `BlankText` encoded: the text as typed.
    *
+   * @see {@link BlankText} for the schema that checks the blank text supplied as a string
    * @category models
    */
   export type Encoded = string

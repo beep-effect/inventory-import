@@ -22,6 +22,7 @@ import { Confidence } from "./Confidence.value.ts"
 /**
  * Where an imported value came from: a fix's source, or the person
  *
+ * @see {@link ChangeSource.Encoded} for the input alternatives including `"Rule"` and `"Model"`
  * @category models
  */
 export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace ChangeSource {
   /**
    * The encoded value of `ChangeSource`, written out.
    *
+   * @see {@link ChangeSource} for the schema that distinguishes the cases including `"Rule"` and `"Model"`
    * @category models
    */
   export type Encoded = "Rule" | "Model" | "Unknown" | "Person"
@@ -45,6 +47,7 @@ export declare namespace ChangeSource {
  *
  * Who put a changed value in force: the person, or a rule by itself.
  *
+ * @see {@link ChangeDecider.Encoded} for the input alternatives `"Person"` and `"Rule"`
  * @category models
  */
 export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
@@ -56,6 +59,7 @@ export declare namespace ChangeDecider {
   /**
    * The encoded value of `ChangeDecider`, written out.
    *
+   * @see {@link ChangeDecider} for the schema that distinguishes the cases `"Person"` and `"Rule"`
    * @category models
    */
   export type Encoded = "Person" | "Rule"
@@ -64,6 +68,7 @@ export declare namespace ChangeDecider {
 /**
  * How a changed value came into force
  *
+ * @see {@link ChangeHow.Encoded} for the input alternatives including `"AcceptedProposal"` and `"Typed"`
  * @category models
  */
 export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule"]).pipe(
@@ -75,6 +80,7 @@ export declare namespace ChangeHow {
   /**
    * The encoded value of `ChangeHow`, written out.
    *
+   * @see {@link ChangeHow} for the schema that distinguishes the cases including `"AcceptedProposal"` and `"Typed"`
    * @category models
    */
   export type Encoded = "AcceptedProposal" | "Typed" | "AppliedByRule"
@@ -115,6 +121,7 @@ const byPerson = ChangeDecider.pick(["Person"]).pipe(S.annotateKey({ description
  * rule. `basis` and `confidence` are the fix's `why.basis` and `confidence`, under the names the agent-decisions
  * standard uses. `changeHowWords` gives the sentence a person reads for each `how`.
  *
+ * @see {@link ImportChange.Encoded} for the input alternatives including `Typed.Encoded` and `Accepted.Encoded`
  * @category models
  */
 export const ImportChange = ChangeHow.toTaggedUnion("how")({
@@ -167,6 +174,7 @@ export declare namespace ImportChange {
   /**
    * The encoded form accepted by the `ImportChange` schema.
    *
+   * @see {@link ImportChange} for the schema that distinguishes the cases including `Typed.Encoded` and `Accepted.Encoded`
    * @category models
    */
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded

@@ -29,6 +29,7 @@ import { DocumentId } from "./Document.schema.ts"
  * SimilarityMethod.is.BowCosine("BowCosine") // => true
  * ```
  *
+ * @see {@link SimilarityMethod.Encoded} for the input alternatives including `"VectorCosine"` and `"SetTversky"`
  * @category models
  */
 export const SimilarityMethod = LiteralKit(["VectorCosine", "SetTversky", "BowCosine"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace SimilarityMethod {
   /**
    * Encoded representation of {@link SimilarityMethod}.
    *
+   * @see {@link SimilarityMethod} for the schema that distinguishes the cases including `"VectorCosine"` and `"SetTversky"`
    * @category models
    */
   export type Encoded = "VectorCosine" | "SetTversky" | "BowCosine"
@@ -61,6 +63,7 @@ export declare namespace SimilarityMethod {
  * params.alpha // => 0.5
  * ```
  *
+ * @see {@link TverskyParams.Encoded} for the `alpha` and `beta` fields
  * @category models
  */
 export class TverskyParams extends S.Opaque<TverskyParams, { readonly brand: unique symbol }>()(
@@ -78,6 +81,7 @@ export declare namespace TverskyParams {
   /**
    * Encoded representation of {@link TverskyParams}.
    *
+   * @see {@link TverskyParams} for the schema that checks the `alpha` and `beta` fields
    * @category models
    */
   export interface Encoded {
@@ -99,6 +103,7 @@ export declare namespace TverskyParams {
  * termSet.terms.length // => 2
  * ```
  *
+ * @see {@link DocumentTermSet.Encoded} for the `documentId` and `terms` fields
  * @category models
  */
 export class DocumentTermSet extends S.Opaque<DocumentTermSet, { readonly brand: unique symbol }>()(
@@ -116,6 +121,7 @@ export declare namespace DocumentTermSet {
   /**
    * Encoded representation of {@link DocumentTermSet}.
    *
+   * @see {@link DocumentTermSet} for the schema that checks the `documentId` and `terms` fields
    * @category models
    */
   export interface Encoded {
@@ -143,6 +149,7 @@ export declare namespace DocumentTermSet {
  * score.score // => 0.8
  * ```
  *
+ * @see {@link SimilarityScore.Encoded} for fields such as `document1Id` and `document2Id`
  * @category models
  */
 export class SimilarityScore extends S.Opaque<SimilarityScore, { readonly brand: unique symbol }>()(
@@ -167,6 +174,7 @@ export declare namespace SimilarityScore {
   /**
    * Encoded representation of {@link SimilarityScore}.
    *
+   * @see {@link SimilarityScore} for the schema that checks fields such as `document1Id` and `document2Id`
    * @category models
    */
   export interface Encoded {

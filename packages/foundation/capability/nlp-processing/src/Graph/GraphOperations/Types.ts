@@ -49,6 +49,7 @@ export const MAX_PARALLEL_CONCURRENCY = 64
  * // => "Parallel"
  * ```
  *
+ * @see {@link ExecutionStrategy.Encoded} for the input alternatives including `Sequential.Encoded` and `Parallel.Encoded`
  * @category models
  */
 export const ExecutionStrategy = S.TaggedUnion({
@@ -160,6 +161,7 @@ export declare namespace ExecutionStrategy {
   /**
    * Encoded representation of {@link ExecutionStrategy}.
    *
+   * @see {@link ExecutionStrategy} for the schema that distinguishes the cases including `Sequential.Encoded` and `Parallel.Encoded`
    * @category models
    */
   export type Encoded = Sequential.Encoded | Parallel.Encoded | Batch.Encoded | Streaming.Encoded
@@ -177,6 +179,7 @@ export declare namespace ExecutionStrategy {
  * // => 0
  * ```
  *
+ * @see {@link ExecutionMetrics.Encoded} for fields such as `cacheHits` and `cacheMisses`
  * @category models
  */
 export class ExecutionMetrics extends S.Opaque<ExecutionMetrics, { readonly brand: unique symbol }>()(
@@ -222,6 +225,7 @@ export declare namespace ExecutionMetrics {
   /**
    * Encoded representation of {@link ExecutionMetrics}.
    *
+   * @see {@link ExecutionMetrics} for the schema that checks fields such as `cacheHits` and `cacheMisses`
    * @category models
    */
   export interface Encoded {
@@ -246,6 +250,7 @@ export declare namespace ExecutionMetrics {
  * // => true
  * ```
  *
+ * @see {@link Complexity.Encoded} for the four growth rates from constant through quadratic
  * @category models
  */
 // literal-case: big-O notation is the standard spelling of a complexity class
@@ -259,6 +264,7 @@ export declare namespace Complexity {
   /**
    * Encoded representation of {@link Complexity}.
    *
+   * @see {@link Complexity} for the schema that checks the four growth rates from constant through quadratic
    * @category models
    */
   export type Encoded = "O(1)" | "O(n)" | "O(n log n)" | "O(n^2)"
@@ -285,6 +291,7 @@ const costFields = {
  * // => "O(1)"
  * ```
  *
+ * @see {@link ConstantOperationCost.Encoded} for fields such as `complexity` and `estimatedTime`
  * @category models
  */
 export class ConstantOperationCost extends S.Opaque<ConstantOperationCost, { readonly brand: unique symbol }>()(
@@ -303,6 +310,7 @@ export declare namespace ConstantOperationCost {
   /**
    * Encoded representation of {@link ConstantOperationCost}.
    *
+   * @see {@link ConstantOperationCost} for the schema that checks fields such as `complexity` and `estimatedTime`
    * @category models
    */
   export interface Encoded {
@@ -326,6 +334,7 @@ export declare namespace ConstantOperationCost {
  * // => "O(n)"
  * ```
  *
+ * @see {@link LinearOperationCost.Encoded} for fields such as `complexity` and `estimatedTime`
  * @category models
  */
 export class LinearOperationCost extends S.Opaque<LinearOperationCost, { readonly brand: unique symbol }>()(
@@ -344,6 +353,7 @@ export declare namespace LinearOperationCost {
   /**
    * Encoded representation of {@link LinearOperationCost}.
    *
+   * @see {@link LinearOperationCost} for the schema that checks fields such as `complexity` and `estimatedTime`
    * @category models
    */
   export interface Encoded {
@@ -367,6 +377,7 @@ export declare namespace LinearOperationCost {
  * // => "O(n log n)"
  * ```
  *
+ * @see {@link LinearithmicOperationCost.Encoded} for fields such as `complexity` and `estimatedTime`
  * @category models
  */
 export class LinearithmicOperationCost extends S.Opaque<LinearithmicOperationCost, { readonly brand: unique symbol }>()(
@@ -385,6 +396,7 @@ export declare namespace LinearithmicOperationCost {
   /**
    * Encoded representation of {@link LinearithmicOperationCost}.
    *
+   * @see {@link LinearithmicOperationCost} for the schema that checks fields such as `complexity` and `estimatedTime`
    * @category models
    */
   export interface Encoded {
@@ -408,6 +420,7 @@ export declare namespace LinearithmicOperationCost {
  * // => "O(n^2)"
  * ```
  *
+ * @see {@link QuadraticOperationCost.Encoded} for fields such as `complexity` and `estimatedTime`
  * @category models
  */
 export class QuadraticOperationCost extends S.Opaque<QuadraticOperationCost, { readonly brand: unique symbol }>()(
@@ -426,6 +439,7 @@ export declare namespace QuadraticOperationCost {
   /**
    * Encoded representation of {@link QuadraticOperationCost}.
    *
+   * @see {@link QuadraticOperationCost} for the schema that checks fields such as `complexity` and `estimatedTime`
    * @category models
    */
   export interface Encoded {
@@ -455,6 +469,7 @@ export declare namespace QuadraticOperationCost {
  * // => 6
  * ```
  *
+ * @see {@link OperationCost.Encoded} for the input alternatives including `ConstantOperationCost.Encoded` and `LinearOperationCost.Encoded`
  * @category models
  */
 export const OperationCost = S.Union([
@@ -498,6 +513,7 @@ export declare namespace OperationCost {
   /**
    * Encoded representation of {@link OperationCost}.
    *
+   * @see {@link OperationCost} for the schema that distinguishes the cases including `ConstantOperationCost.Encoded` and `LinearOperationCost.Encoded`
    * @category models
    */
   export type Encoded =
@@ -519,6 +535,7 @@ export declare namespace OperationCost {
  * // => true
  * ```
  *
+ * @see {@link ValidationResult.Encoded} for fields such as `errors` and `valid`
  * @category models
  */
 export class ValidationResult extends S.Opaque<ValidationResult, { readonly brand: unique symbol }>()(
@@ -616,6 +633,7 @@ export declare namespace ValidationResult {
   /**
    * Encoded representation of {@link ValidationResult}.
    *
+   * @see {@link ValidationResult} for the schema that checks fields such as `errors` and `valid`
    * @category models
    */
   export interface Encoded {
@@ -637,6 +655,7 @@ export declare namespace ValidationResult {
  * // => "Transformation"
  * ```
  *
+ * @see {@link OperationCategory.Encoded} for the input alternatives including `"Transformation"` and `"Expansion"`
  * @category models
  */
 export const OperationCategory = LiteralKit([
@@ -654,6 +673,7 @@ export declare namespace OperationCategory {
   /**
    * Encoded representation of {@link OperationCategory}.
    *
+   * @see {@link OperationCategory} for the schema that distinguishes the cases including `"Transformation"` and `"Expansion"`
    * @category models
    */
   export type Encoded = "Transformation" | "Expansion" | "Aggregation" | "Filtering" | "Composition" | "Llm"
@@ -675,6 +695,7 @@ export declare namespace OperationCategory {
  * // => "Sequential"
  * ```
  *
+ * @see {@link ExecutionOptions.Encoded} for fields such as `cache` and `strategy`
  * @category models
  */
 export class ExecutionOptions extends S.Opaque<ExecutionOptions, { readonly brand: unique symbol }>()(
@@ -756,6 +777,7 @@ export declare namespace ExecutionOptions {
   /**
    * Encoded representation of {@link ExecutionOptions}.
    *
+   * @see {@link ExecutionOptions} for the schema that checks fields such as `cache` and `strategy`
    * @category models
    */
   export interface Encoded {
@@ -778,6 +800,7 @@ export declare namespace ExecutionOptions {
  * // => "exec-1"
  * ```
  *
+ * @see {@link ExecutionId.Encoded} for the execution id supplied as a string
  * @category models
  */
 export const ExecutionId = S.String.pipe(
@@ -791,6 +814,7 @@ export declare namespace ExecutionId {
   /**
    * Encoded representation of {@link ExecutionId}.
    *
+   * @see {@link ExecutionId} for the schema that checks the execution id supplied as a string
    * @category models
    */
   export type Encoded = string

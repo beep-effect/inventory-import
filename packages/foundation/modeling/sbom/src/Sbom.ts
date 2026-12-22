@@ -54,6 +54,7 @@ import { $I } from "./internal/identity.ts"
  * input.root.name // => "app"
  * ```
  *
+ * @see {@link SbomInput.Encoded} for fields such as `root` and `components`
  * @category models
  */
 export class SbomInput extends S.Opaque<SbomInput, { readonly brand: unique symbol }>()(
@@ -84,6 +85,7 @@ export declare namespace SbomInput {
   /**
    * `SbomInput` as it is encoded.
    *
+   * @see {@link SbomInput} for the schema that checks fields such as `root` and `components`
    * @category models
    */
   export interface Encoded {
@@ -123,6 +125,7 @@ export declare namespace SbomInput {
  * options.space // => 0
  * ```
  *
+ * @see {@link SbomJsonOptions.Encoded} for the `space` field
  * @category models
  */
 export class SbomJsonOptions extends S.Opaque<SbomJsonOptions, { readonly brand: unique symbol }>()(
@@ -145,6 +148,7 @@ export declare namespace SbomJsonOptions {
   /**
    * `SbomJsonOptions` as it is encoded.
    *
+   * @see {@link SbomJsonOptions} for the schema that checks the `space` field
    * @category models
    */
   export interface Encoded {
@@ -169,6 +173,7 @@ export declare namespace SbomJsonOptions {
  * error.message // => "Failed to write the SBOM to bom.json"
  * ```
  *
+ * @see {@link SbomWriteError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class SbomWriteError extends S.TaggedError<SbomWriteError, { readonly brand: unique symbol }>(
@@ -213,6 +218,7 @@ export declare namespace SbomWriteError {
   /**
    * `SbomWriteError` as it is encoded.
    *
+   * @see {@link SbomWriteError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {

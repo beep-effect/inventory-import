@@ -36,6 +36,7 @@ import type { Token } from "./Token.ts"
  * TokenizationError.make({ cause: "backend offline", operation: "tokenize" }).operation // => "tokenize"
  * ```
  *
+ * @see {@link TokenizationError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class TokenizationError extends S.TaggedError<TokenizationError, { readonly brand: unique symbol }>(
@@ -60,6 +61,7 @@ export declare namespace TokenizationError {
   /**
    * Encoded representation of {@link TokenizationError}.
    *
+   * @see {@link TokenizationError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

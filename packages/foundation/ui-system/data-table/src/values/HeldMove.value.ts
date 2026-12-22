@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  * What the held row does when focus leaves it: goes, the table no longer holding it; leaves the table's query; moves
  * into another group (named); or moves in the order.
  *
+ * @see {@link HeldMove.Encoded} for the cases tagged `Removed` and `Leaves` among others
  * @category models
  */
 export const HeldMove = S.TaggedUnion({
@@ -33,6 +34,7 @@ export declare namespace HeldMove {
   /**
    * Encoded form of {@link HeldMove}.
    *
+   * @see {@link HeldMove} for the schema that checks the cases tagged `Removed` and `Leaves` among others
    * @category models
    */
   export type Encoded =

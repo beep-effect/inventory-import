@@ -29,6 +29,7 @@ import { DocumentId } from "./Document.schema.ts"
  * PositiveNumber.is(0) // => false
  * ```
  *
+ * @see {@link PositiveNumber.Encoded} for the positive number supplied as a number
  * @category models
  */
 export const PositiveNumber = S.Finite.check(
@@ -44,6 +45,7 @@ export declare namespace PositiveNumber {
   /**
    * Encoded representation of {@link PositiveNumber}.
    *
+   * @see {@link PositiveNumber} for the schema that checks the positive number supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -60,6 +62,7 @@ export declare namespace PositiveNumber {
  * BM25Norm.is.l2("l2") // => true
  * ```
  *
+ * @see {@link BM25Norm.Encoded} for the input alternatives including `"none"` and `"l1"`
  * @category models
  */
 // literal-case: the norm options of the wink-nlp BM25 vectorizer, which its configuration takes unchanged
@@ -75,6 +78,7 @@ export declare namespace BM25Norm {
   /**
    * Encoded representation of {@link BM25Norm}.
    *
+   * @see {@link BM25Norm} for the schema that distinguishes the cases including `"none"` and `"l1"`
    * @category models
    */
   // literal-case: the norm options of the wink-nlp BM25 vectorizer
@@ -99,6 +103,7 @@ export declare namespace BM25Norm {
  * config.norm // => "l2"
  * ```
  *
+ * @see {@link BM25Config.Encoded} for fields such as `b` and `k`
  * @category models
  */
 export class BM25Config extends S.Opaque<BM25Config, { readonly brand: unique symbol }>()(
@@ -118,6 +123,7 @@ export declare namespace BM25Config {
   /**
    * Encoded representation of {@link BM25Config}.
    *
+   * @see {@link BM25Config} for the schema that checks fields such as `b` and `k`
    * @category models
    */
   export interface Encoded {
@@ -161,6 +167,7 @@ export const DefaultBM25Config: BM25Config = BM25Config.make({
  * vector.vector // => [0.4]
  * ```
  *
+ * @see {@link DocumentVector.Encoded} for fields such as `documentId` and `terms`
  * @category models
  */
 export class DocumentVector extends S.Opaque<DocumentVector, { readonly brand: unique symbol }>()(
@@ -179,6 +186,7 @@ export declare namespace DocumentVector {
   /**
    * Encoded representation of {@link DocumentVector}.
    *
+   * @see {@link DocumentVector} for the schema that checks fields such as `documentId` and `terms`
    * @category models
    */
   export interface Encoded {
@@ -201,6 +209,7 @@ export declare namespace DocumentVector {
  * bag.bow["ada"] // => 2
  * ```
  *
+ * @see {@link BagOfWords.Encoded} for the `bow` and `documentId` fields
  * @category models
  */
 export class BagOfWords extends S.Opaque<BagOfWords, { readonly brand: unique symbol }>()(
@@ -218,6 +227,7 @@ export declare namespace BagOfWords {
   /**
    * Encoded representation of {@link BagOfWords}.
    *
+   * @see {@link BagOfWords} for the schema that checks the `bow` and `documentId` fields
    * @category models
    */
   export interface Encoded {
@@ -238,6 +248,7 @@ export declare namespace BagOfWords {
  * entry.term // => "ada"
  * ```
  *
+ * @see {@link TermFrequency.Encoded} for the `frequency` and `term` fields
  * @category models
  */
 export class TermFrequency extends S.Opaque<TermFrequency, { readonly brand: unique symbol }>()(
@@ -255,6 +266,7 @@ export declare namespace TermFrequency {
   /**
    * Encoded representation of {@link TermFrequency}.
    *
+   * @see {@link TermFrequency} for the schema that checks the `frequency` and `term` fields
    * @category models
    */
   export interface Encoded {

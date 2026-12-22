@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * `RowPlaceKind` as it is stored.
  *
+ * @see {@link RowPlaceKind.Encoded} for the input alternatives including `"Open"` and `"Kept"`
  * @category models
  */
 export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace RowPlaceKind {
   /**
    * `RowPlaceKind` encodes as `"Open"`, `"Kept"`, or `"LeftOut"`.
    *
+   * @see {@link RowPlaceKind} for the schema that distinguishes the cases including `"Open"` and `"Kept"`
    * @category models
    */
   export type Encoded = "Open" | "Kept" | "LeftOut"
@@ -66,6 +68,7 @@ class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
  *
  * Each case of `RowPlace`, and `RowPlace` as it is stored.
  *
+ * @see {@link RowPlace.Encoded} for the input alternatives including `Open.Encoded` and `Kept.Encoded`
  * @category models
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, LeftOut)).pipe(
@@ -96,6 +99,7 @@ export declare namespace RowPlace {
   /**
    * The encoded form accepted by the `RowPlace` schema.
    *
+   * @see {@link RowPlace} for the schema that distinguishes the cases including `Open.Encoded` and `Kept.Encoded`
    * @category models
    */
   export type Encoded = Open.Encoded | Kept.Encoded | LeftOut.Encoded

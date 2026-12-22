@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The outcome of one Review decision.
  *
+ * @see {@link ReviewActionNotice.Encoded} for input field `_tag`
  * @category models
  */
 export const ReviewActionNotice = S.Union([
@@ -40,6 +41,7 @@ export declare namespace ReviewActionNotice {
   /**
    * A Review action's message tag and its plain parameters.
    *
+   * @see {@link ReviewActionNotice} for the schema that checks input field `_tag`
    * @category models
    */
   export type Encoded = Extract<
@@ -62,6 +64,7 @@ export declare namespace ReviewActionNotice {
 /**
  * A typed outcome when the saved step includes one.
  *
+ * @see {@link reviewActionNoticeField.Encoded} for the `ReviewActionNotice.Encoded` input for reviewActionNoticeField
  * @category models
  */
 export const reviewActionNoticeField = ReviewActionNotice.pipe(
@@ -77,6 +80,7 @@ export declare namespace reviewActionNoticeField {
   /**
    * The saved message case and its parameters when present.
    *
+   * @see {@link reviewActionNoticeField} for the schema that checks the `ReviewActionNotice.Encoded` input for reviewActionNoticeField
    * @category models
    */
   export type Encoded = ReviewActionNotice.Encoded

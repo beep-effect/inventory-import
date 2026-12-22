@@ -64,6 +64,7 @@ const groupFromFix: {
  *
  * Build a group from its fix with `FixGroup.fromFix`.
  *
+ * @see {@link FixGroup.Encoded} for fields such as `id` and `kind`
  * @category models
  */
 export const FixGroup = FixGroupData.pipe(
@@ -88,6 +89,7 @@ export declare namespace FixGroup {
   /**
    * `FixGroup` as it is encoded.
    *
+   * @see {@link FixGroup} for the schema that checks fields such as `id` and `kind`
    * @category models
    */
   export interface Encoded {

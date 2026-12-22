@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * `RowKey` as it is stored.
  *
+ * @see {@link RowKey.Encoded} for the row key supplied as a string
  * @category models
  */
 export const RowKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -29,6 +30,7 @@ export declare namespace RowKey {
   /**
    * The encoded form accepted by the `RowKey` schema.
    *
+   * @see {@link RowKey} for the schema that checks the row key supplied as a string
    * @category models
    */
   export type Encoded = string

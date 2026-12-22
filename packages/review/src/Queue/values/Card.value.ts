@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The card on screen: what names its decision, and whether it has just taken another card's place.
  *
+ * @see {@link Card.Encoded} for the `key` and `moved` fields
  * @category models
  */
 export class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace Card {
   /**
    * `Card` as it is encoded.
    *
+   * @see {@link Card} for the schema that checks the `key` and `moved` fields
    * @category models
    */
   export interface Encoded {

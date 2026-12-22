@@ -29,6 +29,7 @@ import { $I } from "./internal/identity.ts"
  * // => "Hit"
  * ```
  *
+ * @see {@link NlpCacheResult.Encoded} for the input alternatives `"Hit"` and `"Miss"`
  * @category models
  */
 export const NlpCacheResult = LiteralKit(["Hit", "Miss"]).pipe(
@@ -41,6 +42,7 @@ export declare namespace NlpCacheResult {
   /**
    * The cache result as it is written on a span.
    *
+   * @see {@link NlpCacheResult} for the schema that distinguishes the cases `"Hit"` and `"Miss"`
    * @category models
    */
   export type Encoded = "Hit" | "Miss"

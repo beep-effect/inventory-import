@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A count the table says.
  *
+ * @see {@link Counted.Encoded} for the cases tagged `Items` and `Width` among others
  * @category models
  */
 export const Counted = S.TaggedUnion({
@@ -31,6 +32,7 @@ export declare namespace Counted {
   /**
    * The encoded form accepted by the `Counted` schema.
    *
+   * @see {@link Counted} for the schema that checks the cases tagged `Items` and `Width` among others
    * @category models
    */
   export type Encoded =

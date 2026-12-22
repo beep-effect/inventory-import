@@ -35,6 +35,7 @@ const DescribedOutcome = S.Union([Succeed, Fail]).pipe(S.toTaggedUnion("_tag"))
 /**
  * One law operation: the event it traces and how it ends.
  *
+ * @see {@link OperationDescriptor.Encoded} for the `event` and `outcome` fields
  * @category models
  */
 export class OperationDescriptor extends S.Opaque<OperationDescriptor, { readonly brand: unique symbol }>()(
@@ -47,6 +48,7 @@ export declare namespace OperationDescriptor {
   /**
    * `OperationDescriptor` as it is encoded.
    *
+   * @see {@link OperationDescriptor} for the schema that checks the `event` and `outcome` fields
    * @category models
    */
   export interface Encoded {
@@ -60,6 +62,7 @@ export declare namespace OperationDescriptor {
 /**
  * Two law operations that trace different events.
  *
+ * @see {@link DistinctPair.Encoded} for the two operation descriptors
  * @category models
  */
 export const DistinctPair = S.Tuple([OperationDescriptor, OperationDescriptor]).check(
@@ -72,6 +75,7 @@ export declare namespace DistinctPair {
   /**
    * `DistinctPair` as it is encoded.
    *
+   * @see {@link DistinctPair} for the schema that checks the two operation descriptors
    * @category models
    */
   export type Encoded = readonly [OperationDescriptor.Encoded, OperationDescriptor.Encoded]
@@ -80,6 +84,7 @@ export declare namespace DistinctPair {
 /**
  * The typed failure of a law operation.
  *
+ * @see {@link OperationFailure.Encoded} for the `_tag` and `code` fields
  * @category models
  */
 export class OperationFailure extends S.Opaque<OperationFailure, { readonly brand: unique symbol }>()(
@@ -92,6 +97,7 @@ export declare namespace OperationFailure {
   /**
    * `OperationFailure` as it is encoded.
    *
+   * @see {@link OperationFailure} for the schema that checks the `_tag` and `code` fields
    * @category models
    */
   export interface Encoded {
@@ -103,6 +109,7 @@ export declare namespace OperationFailure {
 /**
  * The inputs a law runs on.
  *
+ * @see {@link SmallInput.Encoded} for the small input supplied as a number
  * @category models
  */
 export const SmallInput = SmallInt
@@ -113,6 +120,7 @@ export declare namespace SmallInput {
   /**
    * `SmallInput` as it is encoded.
    *
+   * @see {@link SmallInput} for the schema that checks the small input supplied as a number
    * @category models
    */
   export type Encoded = number

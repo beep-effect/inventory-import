@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  *
  * What the table of value types (`ValueTypes`) or a kit could not take. A table of value types, and every kit, is tested to have none.
  *
+ * @see {@link ValueTypeProblem.Encoded} for the input alternatives including `Unidentified.Encoded` and `DuplicateIdentity.Encoded`
  * @category models
  */
 export const ValueTypeProblem = S.TaggedUnion({
@@ -117,6 +118,7 @@ export declare namespace ValueTypeProblem {
   /**
    * `ValueTypeProblem` on the wire.
    *
+   * @see {@link ValueTypeProblem} for the schema that distinguishes the cases including `Unidentified.Encoded` and `DuplicateIdentity.Encoded`
    * @category models
    */
   export type Encoded = Unidentified.Encoded | DuplicateIdentity.Encoded | OffersOutsidePolicy.Encoded

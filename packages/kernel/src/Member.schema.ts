@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Each component is an id of 1 to 64 letters, digits, underscores or hyphens. Use `Member.key` to make the key from a member and `sameMemberKey` to compare optional keys.
  *
+ * @see {@link MemberKey.Encoded} for the member key supplied as a string
  * @category models
  */
 export const MemberKey = S.String.check(
@@ -46,6 +47,7 @@ export declare namespace MemberKey {
   /**
    * The plain-text key, formed as the member id followed by the organization id with a slash between them.
    *
+   * @see {@link MemberKey} for the schema that checks the member key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -58,6 +60,7 @@ export declare namespace MemberKey {
  *
  * Use this shape in storage that represents absence with empty text. The decoder reads an `Option` so callers can handle absence with `O.match`.
  *
+ * @see {@link MemberKeyOrEmpty.Encoded} for the member key or empty supplied as a string
  * @category models
  */
 export const MemberKeyOrEmpty = MemberKey.pipe(
@@ -71,6 +74,7 @@ export declare namespace MemberKeyOrEmpty {
   /**
    * The member key as plain text. An empty string means nobody is signed in.
    *
+   * @see {@link MemberKeyOrEmpty} for the schema that checks the member key or empty supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -136,6 +140,7 @@ export const sameMemberKey: {
  * Member.allows({ role: "editor" }, "editor") // => true
  * ```
  *
+ * @see {@link Member.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>()(
@@ -241,6 +246,7 @@ export declare namespace Member {
   /**
    * The person, role and organization information carried across the session boundary.
    *
+   * @see {@link Member} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {

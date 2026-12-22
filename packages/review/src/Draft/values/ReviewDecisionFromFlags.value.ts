@@ -24,6 +24,7 @@ import { ReviewDecision } from "./ReviewDecision.value.ts"
  * Decoding reads `DecisionFlags` into a `ReviewDecision`. Encoding fails with a typed error when the flags refuse the
  * decision.
  *
+ * @see {@link ReviewDecisionFromFlags.Encoded} for the `DecisionFlags.Encoded` input for ReviewDecisionFromFlags
  * @category models
  */
 export const ReviewDecisionFromFlags = DecisionFlags.pipe(
@@ -49,6 +50,7 @@ export declare namespace ReviewDecisionFromFlags {
   /**
    * The encoded form accepted by the `ReviewDecisionFromFlags` schema.
    *
+   * @see {@link ReviewDecisionFromFlags} for the schema that checks the `DecisionFlags.Encoded` input for ReviewDecisionFromFlags
    * @category models
    */
   export type Encoded = DecisionFlags.Encoded

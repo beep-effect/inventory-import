@@ -55,6 +55,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(AnnotationId)(id) // => true
  * ```
  *
+ * @see {@link AnnotationId.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const AnnotationId = ContentHash.pipe(
@@ -67,7 +68,11 @@ export const AnnotationId = ContentHash.pipe(
 export type AnnotationId = typeof AnnotationId.Type
 
 export declare namespace AnnotationId {
-  /** Serialized SHA-256 identifier. @category models */
+  /**
+   * Serialized SHA-256 identifier. @category models
+   *
+   * @see {@link AnnotationId} for the schema that checks the digest string with its `sha256:` prefix
+   */
   export type Encoded = `sha256:${string}`
 }
 
@@ -99,6 +104,7 @@ export declare namespace AnnotationId {
  * S.is(RunEntityId)(run) // => true
  * ```
  *
+ * @see {@link RunEntityId.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const RunEntityId = ContentHash.pipe(
@@ -111,7 +117,11 @@ export const RunEntityId = ContentHash.pipe(
 export type RunEntityId = typeof RunEntityId.Type
 
 export declare namespace RunEntityId {
-  /** Serialized SHA-256 identifier. @category models */
+  /**
+   * Serialized SHA-256 identifier. @category models
+   *
+   * @see {@link RunEntityId} for the schema that checks the digest string with its `sha256:` prefix
+   */
   export type Encoded = `sha256:${string}`
 }
 
@@ -136,6 +146,7 @@ export declare namespace RunEntityId {
  * targets.pipe(Result.flatMap(S.encodeResult(AnnotationTargets)), Result.getOrThrow) // => [a, b]
  * ```
  *
+ * @see {@link AnnotationTargets.Encoded} for the list of occurrence identifiers
  * @category models
  */
 export const AnnotationTargets = CanonicalHashSet(OccurrenceId)
@@ -153,7 +164,11 @@ export const AnnotationTargets = CanonicalHashSet(OccurrenceId)
 export type AnnotationTargets = typeof AnnotationTargets.Type
 
 export declare namespace AnnotationTargets {
-  /** Occurrence identifiers in canonical order. @category models */
+  /**
+   * Occurrence identifiers in canonical order. @category models
+   *
+   * @see {@link AnnotationTargets} for the schema that checks the list of occurrence identifiers
+   */
   export type Encoded = ReadonlyArray<OccurrenceId.Encoded>
 }
 

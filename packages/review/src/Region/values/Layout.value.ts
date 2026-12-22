@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Which review layout the available width selects.
  *
+ * @see {@link Layout.Encoded} for the input alternatives including `"Wide"` and `"Medium"`
  * @category models
  */
 export const Layout = LiteralKit(["Wide", "Medium", "Narrow"]).pipe(
@@ -28,6 +29,7 @@ export declare namespace Layout {
   /**
    * The encoded value of `Layout`, written out.
    *
+   * @see {@link Layout} for the schema that distinguishes the cases including `"Wide"` and `"Medium"`
    * @category models
    */
   export type Encoded = "Wide" | "Medium" | "Narrow"

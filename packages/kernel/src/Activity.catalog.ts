@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The assignment or removal of a file column in a recorded match.
  *
+ * @see {@link MatchPart.Encoded} for the cases tagged `Assigned` and `Cleared`
  * @category models
  */
 export const MatchPart = S.TaggedUnion({
@@ -37,6 +38,7 @@ export const MatchPart = S.TaggedUnion({
  *
  * The number of earlier decisions a column match reversed, grouped by decision kind.
  *
+ * @see {@link MatchCount.Encoded} for the cases tagged `Accept` and `Stored` among others
  * @category models
  */
 export const MatchCount = S.TaggedUnion({
@@ -139,6 +141,7 @@ const downloadFields = {
  *
  * Facts stored with an audit event so each reader can see its details in their own language.
  *
+ * @see {@link ActivityFact.Encoded} for the cases tagged `Matched` and `MatchedWithTakeBacks` among others
  * @category models
  */
 export const ActivityFact = S.TaggedUnion({
@@ -179,6 +182,7 @@ export declare namespace MatchPart {
   /**
    * The file and field information carried by a recorded column assignment or removal.
    *
+   * @see {@link MatchPart} for the schema that checks the cases tagged `Assigned` and `Cleared`
    * @category models
    */
   export type Encoded =
@@ -197,6 +201,7 @@ export declare namespace MatchCount {
   /**
    * The decision kind and count written when a match reverses earlier decisions.
    *
+   * @see {@link MatchCount} for the schema that checks the cases tagged `Accept` and `Stored` among others
    * @category models
    */
   export type Encoded =
@@ -210,6 +215,7 @@ export declare namespace ActivityFact {
   /**
    * The tagged audit event and its recorded parameters before decoding.
    *
+   * @see {@link ActivityFact} for the schema that checks the cases tagged `Matched` and `MatchedWithTakeBacks` among others
    * @category models
    */
   export type Encoded =
@@ -284,6 +290,7 @@ export declare namespace ActivityFact {
 /**
  * The facts recorded for a browser-prepared or server-issued CSV
  *
+ * @see {@link DownloadFact.Encoded} for the `Downloaded` record
  * @category models
  */
 export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
@@ -298,6 +305,7 @@ export declare namespace DownloadFact {
   /**
    * The two CSV receipt variants as stored.
    *
+   * @see {@link DownloadFact} for the schema that checks the `Downloaded` record
    * @category models
    */
   export type Encoded = Extract<ActivityFact.Encoded, { readonly _tag: "Downloaded" | "ReviewDownload" }>

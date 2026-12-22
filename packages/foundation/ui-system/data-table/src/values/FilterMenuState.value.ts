@@ -21,6 +21,7 @@ import { $I } from "../internal/identity.ts"
  * The key one row of the filter menu is told apart by while it is dragged or edited, made as today's `generateId`
  * makes a filter's id.
  *
+ * @see {@link RowKey.Encoded} for the row key supplied as a string
  * @category models
  */
 export const RowKey = S.NonEmptyString.pipe(
@@ -33,6 +34,7 @@ export declare namespace RowKey {
   /**
    * Encoded form of {@link RowKey}.
    *
+   * @see {@link RowKey} for the schema that checks the row key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -49,6 +51,7 @@ const key = RowKey.annotateKey({ description: "The row's key." })
  * comparison and value), or `Pending`, a field and a comparison whose value is not complete yet ("Name contains"
  * with nothing typed), which the query does not hold.
  *
+ * @see {@link FilterMenuRow.Encoded} for the cases tagged `Applied` and `Pending`
  * @category models
  */
 export const FilterMenuRow = S.TaggedUnion({
@@ -86,6 +89,7 @@ export declare namespace FilterMenuRow {
   /**
    * Encoded form of {@link FilterMenuRow}.
    *
+   * @see {@link FilterMenuRow} for the schema that checks the cases tagged `Applied` and `Pending`
    * @category models
    */
   export type Encoded =
@@ -115,6 +119,7 @@ export type RowDraft = Omit<FilterMenuRow.Pending, "_tag" | "key">
  * What the filter menu shows and writes: its rows, the join between them and how many rows it has made (the next
  * row's key).
  *
+ * @see {@link FilterMenuState.Encoded} for fields such as `rows` and `join`
  * @category models
  */
 export class FilterMenuState extends S.Opaque<FilterMenuState, { readonly brand: unique symbol }>()(
@@ -129,6 +134,7 @@ export declare namespace FilterMenuState {
   /**
    * Encoded form of {@link FilterMenuState}.
    *
+   * @see {@link FilterMenuState} for the schema that checks fields such as `rows` and `join`
    * @category models
    */
   export interface Encoded {

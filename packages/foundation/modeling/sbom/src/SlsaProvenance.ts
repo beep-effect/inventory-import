@@ -95,6 +95,7 @@ export const GITHUB_BUILD_TYPE = "https://actions.github.io/buildtypes/workflow/
  * definition.externalParameters.workflow.path // => ".github/workflows/release.yml"
  * ```
  *
+ * @see {@link SlsaBuildDefinition.Encoded} for fields such as `buildType` and `externalParameters`
  * @category models
  */
 export class SlsaBuildDefinition extends S.Opaque<SlsaBuildDefinition, { readonly brand: unique symbol }>()(
@@ -168,6 +169,7 @@ export declare namespace SlsaBuildDefinition {
   /**
    * `SlsaBuildDefinition` as it is encoded.
    *
+   * @see {@link SlsaBuildDefinition} for the schema that checks fields such as `buildType` and `externalParameters`
    * @category models
    */
   export interface Encoded {
@@ -209,6 +211,7 @@ export declare namespace SlsaBuildDefinition {
  * details.metadata.invocationId // => "https://github.com/acme/app/actions/runs/3/attempts/1"
  * ```
  *
+ * @see {@link SlsaRunDetails.Encoded} for the `builder` and `metadata` fields
  * @category models
  */
 export class SlsaRunDetails extends S.Opaque<SlsaRunDetails, { readonly brand: unique symbol }>()(
@@ -243,6 +246,7 @@ export declare namespace SlsaRunDetails {
   /**
    * `SlsaRunDetails` as it is encoded.
    *
+   * @see {@link SlsaRunDetails} for the schema that checks the `builder` and `metadata` fields
    * @category models
    */
   export interface Encoded {
@@ -292,6 +296,7 @@ export declare namespace SlsaRunDetails {
  * claims.repository // => "acme/app"
  * ```
  *
+ * @see {@link GitHubWorkflowProvenance.Encoded} for fields such as `serverUrl` and `repository`
  * @category models
  */
 export class GitHubWorkflowProvenance extends S.Opaque<GitHubWorkflowProvenance, { readonly brand: unique symbol }>()(
@@ -348,6 +353,7 @@ export declare namespace GitHubWorkflowProvenance {
   /**
    * `GitHubWorkflowProvenance` as it is encoded.
    *
+   * @see {@link GitHubWorkflowProvenance} for the schema that checks fields such as `serverUrl` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -394,6 +400,7 @@ const workflowPathOf = (input: GitHubWorkflowProvenance.Encoded): string =>
  * provenance.buildDefinition.externalParameters.workflow.path // => ".github/workflows/release.yml"
  * ```
  *
+ * @see {@link SlsaProvenance.Encoded} for the `buildDefinition` and `runDetails` fields
  * @category models
  */
 export class SlsaProvenance extends S.Opaque<SlsaProvenance, { readonly brand: unique symbol }>()(
@@ -518,6 +525,7 @@ export declare namespace SlsaProvenance {
   /**
    * `SlsaProvenance` as it is encoded.
    *
+   * @see {@link SlsaProvenance} for the schema that checks the `buildDefinition` and `runDetails` fields
    * @category models
    */
   export interface Encoded {

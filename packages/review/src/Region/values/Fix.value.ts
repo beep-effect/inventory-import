@@ -17,6 +17,7 @@ import { Why } from "./Why.value.ts"
 /**
  * A change to one cell, prepared by a rule or a model. A lossless fix is applied unless the caller holds rule fixes back as proposals; every other fix waits for an accept.
  *
+ * @see {@link Fix.Encoded} for fields such as `column` and `to`
  * @category models
  */
 export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
@@ -87,6 +88,7 @@ export declare namespace Fix {
   /**
    * `Fix` as it is encoded.
    *
+   * @see {@link Fix} for the schema that checks fields such as `column` and `to`
    * @category models
    */
   export interface Encoded {
