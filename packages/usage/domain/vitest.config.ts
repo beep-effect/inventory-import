@@ -16,7 +16,10 @@ export default defineConfig({
     // Verify compares rewrite classes by identity. Use the same Node module cache as Alchemy's source loader.
     projects: A.map(modelProjects(["prove", "verify"]), (project) =>
       project.test?.name === "verify"
-        ? { ...project, test: { ...project.test, server: { deps: { external: [/\/packages\/usage\/domain\/src\//] } } } }
+        ? {
+            ...project,
+            test: { ...project.test, server: { deps: { external: [/\/packages\/usage\/domain\/src\//] } } }
+          }
         : project
     )
   }
