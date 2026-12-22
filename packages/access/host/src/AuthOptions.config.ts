@@ -554,7 +554,7 @@ type ProviderUserInfo = Parameters<NonNullable<NonNullable<BetterAuthOptions["us
 const discordProfileRefusal = (
   { user, source }: ProviderUserInfo,
   admits: (email: unknown) => boolean
-): O.Option<{ error: string }> => {
+): O.Option<{ readonly error: string }> => {
   if (source.oauth?.providerId !== "discord") return O.none()
   if (user.emailVerified !== true) return O.some({ error: "discord_email_unverified" })
   if (source.action === "create-user" && !admits(user.email)) return O.some({ error: "signup_disabled" })
@@ -619,7 +619,7 @@ export const authRules = (input: AuthRulesInput) => {
             validateUserInfo: Effect.fn("Auth.validateUserInfo")(function* (
               info: ProviderUserInfo,
               ctx: GenericEndpointContext
-            ): Effect.fn.Return<void | { error: string }, APIError> {
+            ): Effect.fn.Return<void | { readonly error: string }, APIError> {
               const profile = discordProfileRefusal(info, admits)
               if (O.isSome(profile)) return profile.value
               if (info.source.action !== "link-account" || info.source.method !== "oauth") return

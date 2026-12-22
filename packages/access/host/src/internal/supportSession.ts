@@ -86,7 +86,7 @@ export const activeSession = Effect.fnUntraced(function* (
 export const supportLinkRefusal = Effect.fn("Auth.supportLinkRefusal")(function* (
   ctx: GenericEndpointContext,
   link: O.Option<{ readonly userId: string }>
-): Effect.fn.Return<O.Option<{ error: string }>, APIError> {
+): Effect.fn.Return<O.Option<{ readonly error: string }>, APIError> {
   if (O.isNone(link)) return O.none()
   const current = yield* activeSession(ctx)
   return O.exists(current, ({ session }) => marked(session))
