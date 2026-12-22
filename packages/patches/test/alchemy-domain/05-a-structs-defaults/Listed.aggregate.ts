@@ -12,7 +12,11 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 /**
- * The marks a meter holds, none to begin with.
+ * The marks recorded by the meter and the starting steps
+ *
+ * **Details**
+ *
+ * The meter starts with no marks.
  *
  * @see {@link Marks.Encoded} for the input fields `marks` and `steps`
  */

@@ -48,7 +48,11 @@ const defaultOrdering = Effect.succeed(false)
 const noParts = Effect.succeed(A.empty<Part>())
 
 /**
- * Workbook fixture inputs with absent XML parts represented as Options after decoding.
+ * Hand-built workbook XML parts and archive ordering
+ *
+ * **Details**
+ *
+ * Missing XML parts decode to optional values.
  *
  * @see {@link Recipe.Encoded} for the input fields `sheets` and `name`
  */
@@ -182,7 +186,11 @@ export const workbook = (recipe: RecipeInput): Effect.Effect<Uint8Array, S.Schem
   Effect.flatMap(partsOf(recipe), archive)
 
 /**
- * The XML fragments that surround the rows in a fixture worksheet.
+ * Worksheet XML and its surroundings
+ *
+ * **Details**
+ *
+ * The XML fragments surround the rows in the fixture worksheet.
  *
  * @see {@link SheetWrapper.Encoded} for the input fields `rows` and `before`
  */

@@ -62,7 +62,11 @@ export declare namespace FacetName {
 }
 
 /**
- * The XSD datatypes an Effect Schema is read as, and `rdfs:Literal` for one OWL has no datatype for.
+ * The XSD datatype an Effect Schema is read as.
+ *
+ * **Details**
+ *
+ * Use `rdfs:Literal` when OWL has no corresponding datatype.
  *
  * @see {@link XsdDatatype.Encoded} for the datatype name with its `xsd:` prefix
  * @category schemas
@@ -90,7 +94,11 @@ export declare namespace XsdDatatype {
 }
 
 /**
- * A value OWL can write as a literal: a string, a number or a boolean.
+ * A value OWL can write as a literal.
+ *
+ * **Details**
+ *
+ * A literal can hold a string, number or boolean.
  *
  * @see {@link Primitive.Encoded} for the `string | number | boolean` input
  * @category schemas

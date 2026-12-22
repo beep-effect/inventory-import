@@ -38,7 +38,11 @@ import { $I } from "./internal/identity.ts"
 export type Row = R.ReadonlyRecord<string, unknown>
 
 /**
- * An openCypher query and the parameters it names. Every value a query uses is a parameter, never its text.
+ * An openCypher query and the parameters it names.
+ *
+ * **Details**
+ *
+ * Every value a query uses is a parameter, never its text.
  *
  * @see {@link Query.Encoded} for the `statement` and `parameters` fields
  * @category models

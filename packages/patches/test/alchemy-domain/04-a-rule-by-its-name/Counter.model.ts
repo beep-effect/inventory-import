@@ -13,7 +13,7 @@ export class Incremented extends Domain.Event("Incremented", {}) {}
 export class Increment extends Domain.Command("Increment", { input: { counterId: S.String }, events: [Incremented] }) {}
 
 /**
- * The count held by a counter.
+ * The count held by a counter
  *
  * @see {@link CounterState.Encoded} for the input field `count`
  */

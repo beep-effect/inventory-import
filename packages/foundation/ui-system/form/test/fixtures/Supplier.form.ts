@@ -116,7 +116,11 @@ const Closure = S.Option(ClosedDate).pipe(
 )
 
 /**
- * The supplier as sent, with the closure date governed by its standing.
+ * A supplier and its standing as sent from the form
+ *
+ * **Details**
+ *
+ * The standing determines whether the closure date is required.
  *
  * @see {@link Supplier.Encoded} for the active, inactive and closed supplier records
  */
@@ -147,8 +151,12 @@ class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique s
 ) {}
 
 /**
- * The supplier form's fields read into the supplier that is sent. Its encoded side is what the form holds: the text
- * of each box and the choices as they are.
+ * The supplier form from draft text and choices to a submitted supplier
+ *
+ * **Details**
+ *
+ * The supplier form's fields read into the supplier that is sent. Its encoded side is what the form holds:
+ * the text of each box and the choices as they are.
  *
  * @see {@link SupplierForm.Encoded} for the input fields `revision` and `name`
  */

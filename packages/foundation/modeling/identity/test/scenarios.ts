@@ -20,7 +20,7 @@ import { $I } from "./probe.ts"
 // 1. An S.Opaque class over a struct, the repository's dominant form.
 
 /**
- * A shelf of the store and what is on it.
+ * A shelf of the store and what is on it
  *
  * @see {@link Shelf.Encoded} for the input fields `code` and `holds`
  * @category models
@@ -51,7 +51,7 @@ export declare namespace Shelf {
 // 2. An S.Class and a subclass by `.extend`; the record carries no name.
 
 /**
- * A count someone made of one shelf.
+ * A count someone made of one shelf
  *
  * @see {@link Count.Encoded} for the input fields `shelf` and `counted`
  * @category models
@@ -111,7 +111,7 @@ export declare namespace CheckedCount {
 // 3. An S.TaggedError with one field: the tag is the class's name, the identifier ends with it.
 
 /**
- * The shelf named in a count is not in the store.
+ * The shelf named in a count is not in the store
  *
  * @see {@link ShelfMissing.Encoded} for the `ShelfMissing` record
  * @category errors
@@ -169,7 +169,11 @@ export class StoreOnly extends HttpApiMiddleware.Service<StoreOnly>()($I.id("Sto
 // 5. Schemas that are not classes.
 
 /**
- * A shelf code as printed: three capitals, a hyphen and digits.
+ * A shelf code
+ *
+ * **Details**
+ *
+ * as printed: three capitals, a hyphen and digits.
  *
  * @see {@link ShelfCode.Encoded} for the shelf code supplied as a string
  * @category schemas
@@ -201,7 +205,7 @@ class Stocked extends S.Opaque<Stocked, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * What is on a shelf: nothing, or a number of items.
+ * What is on a shelf: nothing, or a number of items
  *
  * @see {@link Stock.Encoded} for the cases tagged `Empty` and `Stocked`
  * @category schemas
@@ -226,8 +230,12 @@ export declare namespace Stock {
 }
 
 /**
- * A place of the store and the places inside it: a recursive class. Its base expression is Effect's own `S.Class`
- * with a plain record; the field keeps Effect's `S.annotateKey`.
+ * A place of the store and the places inside it
+ *
+ * **Details**
+ *
+ * The recursive class uses Effect’s `S.Class` with a plain record. The field keeps its `S.annotateKey`
+ * annotation.
  *
  * @see {@link Place.Encoded} for the input fields `name` and `inside`
  * @category models
@@ -265,8 +273,11 @@ export interface ThreadNode {
 }
 
 /**
- * A note and the notes that answer it: a recursive schema that is not a class, annotated data-first, so nothing is
- * inferred through the pipe from the schema's own declared type.
+ * A note and the notes that answer it
+ *
+ * **Details**
+ *
+ * The recursive schema uses a data-first annotation so inference does not depend on its own declared type.
  *
  * @see {@link Thread.Encoded} for the input fields `text` and `replies`
  * @category schemas
@@ -320,7 +331,11 @@ export const notNegative = S.makeFilter((n: number) => n >= 0, {
 export const shelfCodeForm = S.isPattern(/^[A-Z]{3}-\d+$/, { description: "Three capitals, a hyphen and digits" })
 
 /**
- * A count as entered: a whole number, checked.
+ * A count as entered
+ *
+ * **Details**
+ *
+ * The schema checks that the count is a whole number.
  *
  * @see {@link Counted.Encoded} for the counted supplied as a number
  * @category schemas

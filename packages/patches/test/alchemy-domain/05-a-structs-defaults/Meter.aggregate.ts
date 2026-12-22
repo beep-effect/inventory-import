@@ -14,7 +14,7 @@ import * as Domain from "@alchemy.run/domain"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
- * Where a meter is: a room, and the floor it is on.
+ * The room and floor where the meter is installed
  *
  * @see {@link Place.Encoded} for the input fields `room` and `floor`
  */
@@ -44,7 +44,7 @@ const MeterStatus = LiteralKit(["Idle", "Running"]).annotate({
 })
 
 /**
- * A meter that was never started.
+ * A meter that was never started
  *
  * @see {@link Idle.Encoded} for the input field `status`
  */
@@ -65,6 +65,10 @@ export declare namespace Idle {
 }
 
 /**
+ * A running meter and its readings
+ *
+ * **Details**
+ *
  * A meter that runs: what it reads, in which unit, and how many steps it was started with.
  *
  * @see {@link Running.Encoded} for the input fields `status` and `reading`
@@ -114,7 +118,7 @@ export declare namespace Running {
 }
 
 /**
- * A meter, idle or running.
+ * An idle or running meter
  *
  * @see {@link MeterState.Encoded} for the `Idle.Encoded | Running.Encoded` input
  */

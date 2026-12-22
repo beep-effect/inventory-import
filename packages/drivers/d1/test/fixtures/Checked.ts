@@ -32,7 +32,11 @@ export const checked = sqliteTable(
 )
 
 /**
- * A row of `checked`, decoded.
+ * A row of the fixture table with named checks
+ *
+ * **Details**
+ *
+ * The fixture reads these rows from `checked`.
  *
  * @see {@link Checked.Encoded} for the input fields `id` and `body`
  */
@@ -66,6 +70,10 @@ export declare namespace Checked {
 }
 
 /**
+ * A row to write that the table's checks may refuse
+ *
+ * **Details**
+ *
  * What a test writes into `checked`: any text and any number, so a write can reach the table's checks.
  *
  * @see {@link CheckedInput.Encoded} for the input fields `id` and `body`

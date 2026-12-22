@@ -11,7 +11,11 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 /**
- * A whole number as `Schema.isInt` means it: `Number.isSafeInteger`.
+ * A safe integer
+ *
+ * **Details**
+ *
+ * The fixture checks `Number.isSafeInteger`.
  *
  * @see {@link Whole.Encoded} for the whole supplied as a number
  */
@@ -30,7 +34,7 @@ export declare namespace Whole {
 }
 
 /**
- * A pair whose second part may be `undefined` and must still be written.
+ * A pair whose required second part may be undefined
  *
  * @see {@link Pair.Encoded} for the input fields `first` and `second`
  */
@@ -57,7 +61,7 @@ export declare namespace Pair {
 }
 
 /**
- * A pair whose second part may be left out.
+ * A pair whose second part may be omitted
  *
  * @see {@link OptionalPair.Encoded} for the input fields `first` and `second`
  */
@@ -82,7 +86,7 @@ export declare namespace OptionalPair {
 }
 
 /**
- * Anything at all.
+ * Anything at all
  *
  * @see {@link Whatever.Encoded} for the `void` input
  */
@@ -113,7 +117,11 @@ export class NotCopied extends Domain.Rejection("Copied", { of: S.String }) {}
 export class NotMarked extends Domain.Rejection("NotMarked", {}) {}
 
 /**
- * The events of a mark, told by their `_tag`.
+ * An event of a mark
+ *
+ * **Details**
+ *
+ * The `_tag` field distinguishes the events.
  *
  * @see {@link MarkEvent.Encoded} for the cases tagged `Marked` and `Copied`
  */

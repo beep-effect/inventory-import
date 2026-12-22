@@ -71,7 +71,11 @@ export const columns: Array<TableField> = [
 const detail = (message: string): string => (Str.isNonEmpty(message) ? ` (${message})` : "")
 
 /**
- * How an ontology's lake in BigQuery is declared. A location or a clean-up left out is the resource's own default.
+ * How an ontology's lake in BigQuery is declared.
+ *
+ * **Details**
+ *
+ * A location or a clean-up left out is the resource's own default.
  *
  * @see {@link DataLakeOptions.Encoded} for fields such as `location` and `iceberg`
  * @category models
@@ -449,7 +453,11 @@ export const SpannerStore: {
 )
 
 /**
- * How an ontology is published to a Dataplex glossary. A setting left out is the resource's own default.
+ * How an ontology is published to a Dataplex glossary.
+ *
+ * **Details**
+ *
+ * A setting left out is the resource's own default.
  *
  * @see {@link GlossaryOptions.Encoded} for the `description` and `location` fields
  * @category models

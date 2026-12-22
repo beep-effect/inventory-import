@@ -55,8 +55,12 @@ export declare namespace StoreError {
 }
 
 /**
- * The expression describes individuals without naming any, so its members cannot be listed: a datatype or a
- * complement on its own. Intersect it with a class that can be.
+ * The expression describes individuals without naming any, so its members cannot be listed.
+ *
+ * **Details**
+ *
+ * A datatype or complement alone does not identify individuals. Intersect the expression with a class whose
+ * members can be listed.
  *
  * @see {@link NotListable.Encoded} for the `_tag` field
  * @category errors

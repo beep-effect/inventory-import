@@ -23,7 +23,11 @@ export class Noted extends Domain.Event("Noted", {}) {}
 export class Closed extends Domain.Event("Closed", { by: S.String }) {}
 
 /**
- * Every event of a ticket, told by its `_tag`.
+ * An event recorded on a ticket
+ *
+ * **Details**
+ *
+ * The `_tag` field distinguishes the events.
  *
  * @see {@link TicketEvent.Encoded} for the cases tagged `Opened` and `Noted` among others
  */
@@ -75,7 +79,11 @@ export class Close extends Domain.Command("Close", {
 }) {}
 
 /**
- * Who closed a ticket: a name, never the empty text.
+ * A nonempty name
+ *
+ * **Details**
+ *
+ * The name identifies the person who closed the ticket.
  *
  * @see {@link Name.Encoded} for the name supplied as a string
  */
@@ -94,7 +102,11 @@ export declare namespace Name {
 }
 
 /**
- * Every command of a ticket, told by its `_tag`.
+ * A command sent to a ticket
+ *
+ * **Details**
+ *
+ * The `_tag` field identifies the command.
  *
  * @see {@link TicketCommand.Encoded} for the cases tagged `Open` and `Note` among others
  */
@@ -126,6 +138,10 @@ const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
   .pipe(S.annotateKey({ description: "The number of notes added to the ticket" }))
 
 /**
+ * A new, open, or closed ticket
+ *
+ * **Details**
+ *
  * What a ticket is: new, open under a title of at most 20 characters with at most 3 notes, or closed.
  *
  * @see {@link TicketState.Encoded} for the `New.Encoded | Open.Encoded | Closed.Encoded` input

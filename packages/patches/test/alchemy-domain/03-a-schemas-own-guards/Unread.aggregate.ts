@@ -14,6 +14,10 @@ import * as Domain from "@alchemy.run/domain"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * A numeric union with an integer check on the union itself
+ *
+ * **Details**
+ *
  * A whole number, said as a check on a union: a check the prover applies to a number only, not to a union.
  *
  * @see {@link WholeOrOne.Encoded} for the whole or one supplied as a number
@@ -37,7 +41,12 @@ export declare namespace WholeOrOne {
 const Size = LiteralKit([1, 2]).annotate({ identifier: "Size", description: "The numeric size discriminator" })
 
 /**
- * A union told by a number. The library finds a case by the text the number turns into; the prover reads text only.
+ * A held value with a numeric size discriminator
+ *
+ * **Details**
+ *
+ * A union told by a number. The library finds a case by the text the number turns into; the prover reads
+ * text only.
  *
  * @see {@link Sized.Encoded} for the `One.Encoded | Two.Encoded` input
  */
@@ -69,6 +78,10 @@ export declare namespace Sized {
 }
 
 /**
+ * The largest number below one
+ *
+ * **Details**
+ *
  * The largest number below one. A division JavaScript rounds can be it where the exact quotient is not.
  *
  * @see {@link JustBelowOne.Encoded} for the `0.9999999999999999` input
@@ -91,6 +104,10 @@ export declare namespace JustBelowOne {
 }
 
 /**
+ * A struct with no required keys
+ *
+ * **Details**
+ *
  * A struct with no key: it allows a list, as it allows everything but `null` and `undefined`.
  *
  * @see {@link Anything.Encoded} for the input shape with no required keys

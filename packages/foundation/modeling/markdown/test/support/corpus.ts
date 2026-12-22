@@ -22,7 +22,7 @@ const readConformanceJson = (relative: string): string =>
   utf8Decoder.decode(Effect.runSync(BeepFileSystem.readFileSync(`${fixtureFolderRoot}${relative}`)))
 
 /**
- * A single spec conformance example.
+ * A single CommonMark or GFM conformance example.
  *
  * @see {@link SpecExample.Encoded} for fields such as `example` and `html`
  * @category models

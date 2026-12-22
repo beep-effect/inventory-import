@@ -23,7 +23,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * Units, one with a quote in it and one written to break out of its quotes.
+ * A unit the fixture table knows, two of them awkward to quote
  *
  * @see {@link Unit.Encoded} for the permitted unit literals, including quoted text
  */
@@ -47,7 +47,7 @@ export declare namespace Unit {
 }
 
 /**
- * A count from 0 to 1000.
+ * A count from 0 to 1000
  *
  * @see {@link Count.Encoded} for the count supplied as a number
  */
@@ -73,7 +73,11 @@ export declare namespace Count {
 }
 
 /**
- * A position from 1, or none: stored in a column named `order`, a word of SQL.
+ * A position from 1, or none
+ *
+ * **Details**
+ *
+ * The column name `order` must be quoted in SQL.
  *
  * @see {@link Position.Encoded} for the `number | null` input
  */
@@ -96,7 +100,7 @@ export declare namespace Position {
 }
 
 /**
- * A ratio above one half and up to two and a half.
+ * A ratio above 0.5, at most 2.5
  *
  * @see {@link Ratio.Encoded} for the ratio supplied as a number
  */
@@ -122,7 +126,7 @@ export declare namespace Ratio {
 }
 
 /**
- * A label of two to five code units.
+ * A label of 2 to 5 UTF-16 code units
  *
  * @see {@link Label.Encoded} for the label supplied as a string
  */
@@ -148,14 +152,18 @@ export declare namespace Label {
 }
 
 /**
- * A flag, stored as 0 or 1.
+ * A flag stored as 0 or 1
  *
  * @see {@link Flag.Encoded} for the `0 | 1` input
  */
 export const Flag = S.BooleanFromBit.pipe($I.annotate("HelpedFlag", { description: "A flag stored as 0 or 1" }))
 
 /**
- * Literals with quotes, in a column whose name has a double quote in it.
+ * Literals with single quotes in them
+ *
+ * **Details**
+ *
+ * The column name also contains a double quote.
  *
  * @see {@link Quoted.Encoded} for the two strings containing single quotes
  */
@@ -193,7 +201,11 @@ export declare namespace Flag {
 }
 
 /**
- * A whole number from -1000 to 1000, for a REAL column: stored as a real, still whole.
+ * A whole number from -1000 to 1000
+ *
+ * **Details**
+ *
+ * The REAL column stores the value as a real number while the schema requires an integer.
  *
  * @see {@link Whole.Encoded} for the whole supplied as a number
  */
@@ -219,7 +231,11 @@ export declare namespace Whole {
 }
 
 /**
- * A list of a text and a number: the number 1 is in it, the text "1" is not.
+ * The text a or the number 1
+ *
+ * **Details**
+ *
+ * The number 1 is allowed. The string "1" is excluded.
  *
  * @see {@link Mixed.Encoded} for the string and numeric alternatives
  */
@@ -243,8 +259,12 @@ export declare namespace Mixed {
 }
 
 /**
- * Whole numbers beyond JavaScript's safe integers: 2^62 within SQLite's 64-bit integers, which JavaScript writes with
- * its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
+ * 1e21, -2^63, 2^62 or 2
+ *
+ * **Details**
+ *
+ * Whole numbers beyond JavaScript's safe integers: 2^62 within SQLite's 64-bit integers, which JavaScript
+ * writes with its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
  *
  * @see {@link Huge.Encoded} for the large numeric literals
  */
@@ -267,7 +287,11 @@ export declare namespace Huge {
 }
 
 /**
- * A number from 2^62: an end JavaScript writes with its last digits rounded.
+ * A number of at least 2^62
+ *
+ * **Details**
+ *
+ * JavaScript rounds the last digits when printing the lower bound.
  *
  * @see {@link Far.Encoded} for the far supplied as a number
  */

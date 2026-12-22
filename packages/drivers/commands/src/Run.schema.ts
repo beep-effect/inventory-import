@@ -367,8 +367,8 @@ const policyOf = (options: RunOptions.Encoded | undefined): Effect.Effect<RunPol
  *
  * **Details**
  *
- * `stdout` and `stderr` are redacted. A non-zero `exitCode` is not an error at this level; read {@link
- * CommandOutput.succeeded}.
+ * `stdout` and `stderr` are redacted. The command can return a nonzero `exitCode`.
+ * Read {@link CommandOutput.succeeded} to see whether it succeeded.
  *
  * **Example** (Read a completed run)
  *

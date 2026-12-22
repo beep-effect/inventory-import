@@ -57,8 +57,12 @@ import { $I } from "./internal/identity.ts"
 import { JsonText } from "./internal/text.ts"
 
 /**
- * What a row of the lake says. `assert` gives a property a value; `retract` takes a value back, or every value when it
- * names none. `declare` and `undeclare` say an individual is, or is no longer, of a named class. `event` is an event of
+ * What a row of the lake says.
+ *
+ * **Details**
+ *
+ * `assert` gives a property a value; `retract` takes a value back, or every value when it names none.
+ * `declare` and `undeclare` say an individual is, or is no longer, of a named class. `event` is an event of
  * the model as it was recorded.
  *
  * @see {@link Op.Encoded} for the `"assert" | "retract" | "declare" | "undeclare" | "event"` input
@@ -87,8 +91,12 @@ export declare namespace Op {
 }
 
 /**
- * One statement about one individual, as a row of the lake's table. The value is in the one column of its type; the
- * others are null. An event's `term` is its tag, and `text` its fields as JSON.
+ * One statement about one individual, as a row of the lake's table.
+ *
+ * **Details**
+ *
+ * The value is in the one column of its type; the others are null. An event's `term` is its tag, and `text`
+ * its fields as JSON.
  *
  * @see {@link Row.Encoded} for fields such as `term` and `subject`
  * @category models
@@ -184,7 +192,7 @@ export interface Recording {
 }
 
 /**
- * A projection whose events a lake keeps, as an option of a lake is given it.
+ * A projection whose events a lake keeps as they were recorded.
  *
  * @see {@link Recorded.Encoded} for the `Recording` input
  * @category schemas
@@ -211,8 +219,12 @@ export declare namespace Recorded {
 }
 
 /**
- * The table of statements: the lake's own, which its setup makes, or one the engine that reads the lake names as more
- * than its name, a table of another catalog or schema written as the engine's SQL writes it, which is taken to exist.
+ * The table of statements a lake reads and writes.
+ *
+ * **Details**
+ *
+ * Setup creates the lake’s own table. A table supplied by another catalog or schema must already exist. Use
+ * the qualified SQL name that the engine expects.
  *
  * @see {@link Relation.Encoded} for the cases tagged `Own` and `Given`
  * @category schemas

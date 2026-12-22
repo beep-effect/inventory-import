@@ -45,7 +45,11 @@ export const PropertyTypeId = "~alchemy/Ontology/Property"
 export const TermTypeId = "~alchemy/Ontology/Term"
 
 /**
- * What a named class or property carries for people and tools: what it means, and its own IRI.
+ * What a named class or property carries for people and tools.
+ *
+ * **Details**
+ *
+ * The annotations give the meaning of the term and its own IRI.
  *
  * @see {@link Annotations.Encoded} for the `description` and `iri` fields
  * @category models
@@ -142,7 +146,7 @@ export declare namespace Characteristic {
 }
 
 /**
- * The kinds of thing of `@alchemy.run/domain` this module reads by their shape.
+ * The kinds of thing of @alchemy.run/domain this module reads by shape.
  *
  * @see {@link DomainKind.Encoded} for the `"Aggregate" | "View"` input
  * @category schemas

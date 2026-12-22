@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 /**
- * The count held by a tally.
+ * The count held by a tally
  *
  * @see {@link TallyState.Encoded} for the input field `count`
  */

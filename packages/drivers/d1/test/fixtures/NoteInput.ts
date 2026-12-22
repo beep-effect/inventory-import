@@ -11,7 +11,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * The nonempty identifier of a fixture note.
+ * The nonempty identifier of a fixture note
  *
  * @see {@link NoteId.Encoded} for the note id supplied as a string
  */
@@ -43,7 +43,7 @@ const Body = S.String.check(S.isMaxLength(200)).pipe(
 )
 
 /**
- * The input fields for a fixture note insert.
+ * A note to insert from the JSON input
  *
  * @see {@link NoteInput.Encoded} for the input fields `id` and `body`
  */
@@ -68,7 +68,7 @@ export declare namespace NoteInput {
 }
 
 /**
- * The notes a batch statement writes from JSON.
+ * The notes a batch statement writes from JSON
  *
  * @see {@link JsonBatchRequest.Encoded} for the input field `notes`
  */

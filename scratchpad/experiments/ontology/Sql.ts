@@ -47,8 +47,11 @@ import { JsonText } from "./internal/text.ts"
 export { Dialect } from "./SqlCompile.ts"
 
 /**
- * The ontology cannot be kept in this database: its client speaks a dialect there is no compiler for, or two of its
- * terms would share a table.
+ * The ontology cannot be kept in this database.
+ *
+ * **Details**
+ *
+ * The client may use an unsupported dialect, or two terms may map to the same table.
  *
  * @see {@link NotCompilable.Encoded} for the `_tag` and `message` fields
  * @category errors

@@ -42,9 +42,12 @@ export declare namespace JsonText {
 }
 
 /**
- * A name as a data catalog takes it: in lowercase, with each character other than a letter, a digit or `_` written
- * as `_`. AWS's S3 Tables namespaces, Cloudflare's R2 Data Catalog namespaces and Unity Catalog's schemas all take
- * names this way.
+ * A name as a data catalog takes it: lowercase letters, digits and underscores.
+ *
+ * **Details**
+ *
+ * Replace every character outside that set with an underscore. The same rule applies to S3 Tables
+ * namespaces, R2 Data Catalog namespaces and Unity Catalog schemas.
  *
  * @see {@link CatalogName.Encoded} for the catalog name supplied as a string
  * @category schemas

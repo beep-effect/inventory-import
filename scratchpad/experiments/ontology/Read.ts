@@ -23,8 +23,11 @@ import type { Ontology, StoreKey } from "./Vocabulary.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The caller may not read this: the individual is outside what the kind's `readable` rule gives them, or the kind has
- * no rule.
+ * The caller may not read this individual, or the kind has no reading rule.
+ *
+ * **Details**
+ *
+ * When a `readable` rule exists, it excludes this individual for the current caller.
  *
  * @see {@link NotReadable.Encoded} for the `_tag` and `kind` fields
  * @category errors

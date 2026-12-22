@@ -10,7 +10,7 @@ import { $I } from "../../src/internal/identity.ts"
 import { NoteId, NoteInput } from "./NoteInput.ts"
 
 /**
- * A note read from the test database.
+ * A note read from the test database
  *
  * @see {@link Note.Encoded} for the input fields `id` and `body`
  */
@@ -40,7 +40,7 @@ export declare namespace Note {
 }
 
 /**
- * The identifier of one fixture note.
+ * The identifier of one fixture note
  *
  * @see {@link NoteKey.Encoded} for the input field `id`
  */

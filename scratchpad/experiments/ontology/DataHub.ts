@@ -93,8 +93,12 @@ export declare namespace DataHubServer {
 }
 
 /**
- * What a publish left in DataHub: the term group's urn, each term's urn by the term's name, and the urns of the terms
- * it deleted.
+ * What a publish left in DataHub's business glossary.
+ *
+ * **Details**
+ *
+ * The result includes the term group’s URN, each published term’s URN by name and the URNs of deleted
+ * terms.
  *
  * @see {@link Glossary.Encoded} for fields such as `group` and `terms`
  * @category models

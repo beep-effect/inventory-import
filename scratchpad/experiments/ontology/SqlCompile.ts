@@ -44,9 +44,13 @@ import { $I } from "./internal/identity.ts"
 import { JsonText } from "./internal/text.ts"
 
 /**
- * The SQL dialects an ontology compiles to. `postgres`, `mysql` and `sqlite` keep tables that are updated in place.
- * The rest read a table that is only appended to: `trino` is what Athena, Trino and Presto speak, and `clickhouse`,
- * `bigquery`, `redshift` and `snowflake` are those warehouses' own. `spanner` is Cloud Spanner's GoogleSQL.
+ * A SQL dialect an ontology compiles to.
+ *
+ * **Details**
+ *
+ * `postgres`, `mysql` and `sqlite` keep tables that are updated in place. The rest read a table that is
+ * only appended to: `trino` is what Athena, Trino and Presto speak, and `clickhouse`, `bigquery`,
+ * `redshift` and `snowflake` are those warehouses' own. `spanner` is Cloud Spanner's GoogleSQL.
  *
  * @see {@link Dialect.Encoded} for the `"postgres" | "mysql" | "sqlite" | "trino" | "clickhouse" | "bigquery" | "redshift" | "snowflake" | "spanner"` input
  * @category schemas
@@ -91,7 +95,11 @@ export declare namespace Dialect {
 }
 
 /**
- * How a value is kept in a column. `json` is any other value, as JSON text.
+ * How a value is kept in a column.
+ *
+ * **Details**
+ *
+ * `json` is any other value, as JSON text.
  *
  * @see {@link ValueType.Encoded} for the `"integer" | "decimal" | "string" | "boolean" | "json"` input
  * @category schemas
@@ -207,7 +215,11 @@ export declare namespace PairTable {
 }
 
 /**
- * A query, and what in it SQL could not state. A query with problems must not be run.
+ * A query, and what in it SQL could not state.
+ *
+ * **Details**
+ *
+ * A query with problems must not be run.
  *
  * @see {@link Query.Encoded} for the `sql` and `problems` fields
  * @category models
@@ -287,7 +299,11 @@ export declare namespace Unviewable {
 }
 
 /**
- * How a named property is kept: a column of its domain's row, or a table of pairs.
+ * How a named property is kept.
+ *
+ * **Details**
+ *
+ * A property can occupy a column in its domain’s row or a separate table of pairs.
  *
  * @see {@link Storage.Encoded} for the cases tagged `Column` and `Pairs`
  * @category schemas
@@ -328,7 +344,11 @@ export declare namespace Storage {
 }
 
 /**
- * Where the individuals said to be of a named class are kept: its kind's table, or a table of its own.
+ * Where the individuals said to be of a named class are kept.
+ *
+ * **Details**
+ *
+ * Declarations can share the kind’s table or use a table of their own.
  *
  * @see {@link DeclaredIn.Encoded} for the cases tagged `Kind` and `Declared`
  * @category schemas
@@ -405,7 +425,11 @@ export interface Compiled {
 }
 
 /**
- * A term's name as a SQL name: `HeldBy` is `held_by`.
+ * A term's name as a SQL name, words joined by underscores in lowercase.
+ *
+ * **Details**
+ *
+ * For example, `HeldBy` becomes `held_by`.
  *
  * @see {@link SqlName.Encoded} for the sql name supplied as a string
  * @category schemas

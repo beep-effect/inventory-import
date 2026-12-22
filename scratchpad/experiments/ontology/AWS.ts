@@ -256,7 +256,11 @@ export const Writer = <E = never, R = never>(
   )
 
 /**
- * How an ontology is published to a business glossary. A setting left out is the resource's own default.
+ * How an ontology is published to a business glossary.
+ *
+ * **Details**
+ *
+ * A setting left out is the resource's own default.
  *
  * @see {@link GlossaryOptions.Encoded} for the `description` field
  * @category models

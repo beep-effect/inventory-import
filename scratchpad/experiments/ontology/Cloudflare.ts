@@ -33,7 +33,11 @@ import { $I } from "./internal/identity.ts"
 import { namespaceOf } from "./internal/text.ts"
 
 /**
- * How an ontology's lake on Cloudflare is declared. A setting left out is the resource's own default.
+ * How an ontology's lake on Cloudflare is declared.
+ *
+ * **Details**
+ *
+ * A setting left out is the resource's own default.
  *
  * @see {@link DataLakeOptions.Encoded} for fields such as `token` and `interval`
  * @category models

@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 /**
- * A code of capital letters.
+ * A code of capital letters
  *
  * @see {@link Capitals.Encoded} for the capitals supplied as a string
  */

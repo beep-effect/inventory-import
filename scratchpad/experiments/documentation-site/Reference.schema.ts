@@ -12,7 +12,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = Identity.make("@inventory/scratchpad")
 
 /**
- * The sections a block's prose is split into.
+ * The prose of an API's documentation block
+ *
+ * **Details**
+ *
+ * The fields separate the summary, usage guidance, details and warnings.
  *
  * @see {@link Description.Encoded} for the input fields `short` and `whenToUse`
  */
@@ -40,7 +44,7 @@ export declare namespace Description {
 }
 
 /**
- * One titled example.
+ * One titled example of an API call
  *
  * @see {@link Example.Encoded} for the input fields `title` and `body`
  */
@@ -64,7 +68,7 @@ export declare namespace Example {
 }
 
 /**
- * Where the receiver sits in an overload.
+ * Where the receiver sits in an overload
  *
  * @see {@link OverloadForm.Encoded} for the `"DataFirst" | "DataLast"` input
  */
@@ -83,7 +87,7 @@ export declare namespace OverloadForm {
 }
 
 /**
- * One overload's signature, prose and example.
+ * One overload's signature, prose and example
  *
  * @see {@link Overload.Encoded} for the input fields `form` and `signature`
  */
@@ -111,7 +115,7 @@ export declare namespace Overload {
 }
 
 /**
- * Why a link did not resolve.
+ * Why a documentation link did not resolve
  *
  * @see {@link UnresolvedReason.Encoded} for the `"NotFound" | "Ambiguous"` input
  */
@@ -130,7 +134,7 @@ export declare namespace UnresolvedReason {
 }
 
 /**
- * Where a `@see` link went.
+ * Where a documentation link went
  *
  * @see {@link Resolution.Encoded} for the `Resolved.Encoded | Unresolved.Encoded` input
  */
@@ -166,7 +170,7 @@ export declare namespace Resolution {
 }
 
 /**
- * One `@see` tag with its links.
+ * One documentation see tag with its links
  *
  * @see {@link SeeTag.Encoded} for the input fields `text` and `links`
  */
@@ -194,7 +198,7 @@ export declare namespace SeeTag {
 }
 
 /**
- * The stability label provided by the API's documentation.
+ * The API's documented stability
  *
  * @see {@link Stability.Encoded} for the `"Stable" | "Experimental" | "Unstable"` input
  */
@@ -213,7 +217,7 @@ export declare namespace Stability {
 }
 
 /**
- * One public API.
+ * One public API and its documentation
  *
  * @see {@link Api.Encoded} for the input fields `id` and `kind`
  */
@@ -267,7 +271,7 @@ export declare namespace Api {
 }
 
 /**
- * One module and its APIs.
+ * One module and its APIs
  *
  * @see {@link Module.Encoded} for the input fields `moduleName` and `short`
  */
@@ -291,7 +295,7 @@ export declare namespace Module {
 }
 
 /**
- * One package's model.
+ * The reference for one package
  *
  * @see {@link Reference.Encoded} for the input fields `package` and `commit`
  */
@@ -315,7 +319,11 @@ export declare namespace Reference {
 }
 
 /**
- * The package shown in the sidebar and the API shown on the page.
+ * The package and API shown on a reference page
+ *
+ * **Details**
+ *
+ * The sidebar shows the package and the main panel shows the selected API.
  *
  * @see {@link PageProps.Encoded} for the input fields `reference` and `moduleName`
  */

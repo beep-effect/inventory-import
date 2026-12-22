@@ -11,7 +11,11 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 /**
- * A reading, with where it starts worked out when asked.
+ * The meter reading and the starting steps
+ *
+ * **Details**
+ *
+ * The starting value is computed on demand.
  *
  * @see {@link Reading.Encoded} for the input fields `reading` and `steps`
  */
@@ -56,7 +60,7 @@ export class ClockedMeter extends Domain.Aggregate("ClockedMeter", {
 }) {}
 
 /**
- * A meter enclosure with a reading nested inside it.
+ * A meter enclosure with its reading
  *
  * @see {@link Enclosure.Encoded} for the input field `meter`
  */

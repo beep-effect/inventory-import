@@ -29,7 +29,11 @@ import { PageProps } from "./Reference.schema.ts"
 const $I = Identity.make("@inventory/scratchpad")
 
 /**
- * What the page holds: only the theme. Everything else is its props, the model's data.
+ * The page's color theme
+ *
+ * **Details**
+ *
+ * The reference data comes from the page props.
  *
  * @see {@link PageModel.Encoded} for the input field `dark`
  */

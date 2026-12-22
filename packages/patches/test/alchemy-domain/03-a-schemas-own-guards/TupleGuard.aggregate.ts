@@ -7,7 +7,7 @@ import * as Domain from "@alchemy.run/domain"
 import { Marked, NotMarked } from "./Exact.aggregate.ts"
 
 /**
- * Two integers, in order.
+ * A tuple of two integers
  *
  * @see {@link IntegerTuple.Encoded} for the pair of numeric inputs
  */

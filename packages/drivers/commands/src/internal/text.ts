@@ -28,7 +28,7 @@ import { $I } from "./identity.ts"
  * // => true
  * ```
  *
- * @see {@link LowerCaseText.Encoded} for the lower case text supplied as a string
+ * @see {@link LowerCaseText.Encoded} for the input string before conversion to lower case
  * @category models
  */
 export const LowerCaseText = S.String.pipe(
@@ -43,7 +43,7 @@ export declare namespace LowerCaseText {
   /**
    * {@link LowerCaseText} as it is encoded.
    *
-   * @see {@link LowerCaseText} for the schema that checks the lower case text supplied as a string
+   * @see {@link LowerCaseText} for the schema that converts the input to lower case on decode
    * @category models
    */
   export type Encoded = string
