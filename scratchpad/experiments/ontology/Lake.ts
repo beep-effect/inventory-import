@@ -210,7 +210,7 @@ export type Recorded = typeof Recorded.Type
 
 export declare namespace Recorded {
   /**
-   * A recording projection, as it is encoded: itself.
+   * The original {@link Recording} passes through unchanged.
    *
    * @see {@link Recorded} for the schema that checks the `Recording` input
    * @category models

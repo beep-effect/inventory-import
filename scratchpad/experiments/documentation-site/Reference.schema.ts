@@ -325,7 +325,7 @@ export declare namespace Reference {
  *
  * The sidebar shows the package and the main panel shows the selected API.
  *
- * @see {@link PageProps.Encoded} for the input fields `reference` and `moduleName`
+ * @see {@link PageProps.Encoded} for the `reference`, `moduleName` and `apiName` fields
  */
 export class PageProps extends S.Opaque<PageProps, { readonly brand: unique symbol }>()(
   S.Struct({ reference: Reference, moduleName: S.String, apiName: S.String }).pipe(
@@ -336,7 +336,7 @@ export declare namespace PageProps {
   /**
    * The input representation of `PageProps`.
    *
-   * @see {@link PageProps} for the schema that checks the input fields `reference` and `moduleName`
+   * @see {@link PageProps} for the schema that checks the `reference`, `moduleName` and `apiName` fields
    * @category models
    */
   export interface Encoded {

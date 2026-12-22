@@ -810,6 +810,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
  * ```
  *
  * @see {@link YamlSeq.Encoded} for fields such as `_tag` and `items`
+ * @see {@link CollectionStyle} for the available presentations of a sequence
  * @see {@link YamlNode} for the node types allowed in the sequence
  * @category models
  */

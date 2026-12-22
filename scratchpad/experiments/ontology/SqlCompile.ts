@@ -431,7 +431,7 @@ export interface Compiled {
  *
  * For example, `HeldBy` becomes `held_by`.
  *
- * @see {@link SqlName.Encoded} for the sql name supplied as a string
+ * @see {@link SqlName.Encoded} for the original term name before conversion
  * @category schemas
  */
 export const SqlName = S.String.pipe(
@@ -457,7 +457,7 @@ export declare namespace SqlName {
   /**
    * A term's name, as it is encoded.
    *
-   * @see {@link SqlName} for the schema that checks the sql name supplied as a string
+   * @see {@link SqlName} for how to convert the term name into a lowercase SQL name with underscores
    * @category models
    */
   export type Encoded = string

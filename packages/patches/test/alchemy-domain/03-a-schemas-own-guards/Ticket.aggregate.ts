@@ -142,7 +142,8 @@ const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
  *
  * **Details**
  *
- * What a ticket is: new, open under a title of at most 20 characters with at most 3 notes, or closed.
+ * A new ticket has only a status. {@link TicketState.Open} and {@link TicketState.Closed} share two
+ * private field schemas. `Title` allows at most 20 characters and `Notes` allows a count from 0 to 3.
  *
  * @see {@link TicketState.Encoded} for the new, open and closed ticket records
  */

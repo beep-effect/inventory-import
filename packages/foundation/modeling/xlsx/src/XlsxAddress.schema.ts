@@ -45,6 +45,7 @@ export const MAX_ROW = 1_048_576
  * A 0-based column of a worksheet, `A` being 0 and `XFD` 16,383.
  *
  * @see {@link XlsxColumn.Encoded} for the xlsx column supplied as a number
+ * @see {@link XlsxColumnFromLetters} for how column letters map to the zero-based index
  * @category models
  */
 export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COLUMN })).pipe(

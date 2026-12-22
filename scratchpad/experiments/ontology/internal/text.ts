@@ -74,7 +74,7 @@ export declare namespace CatalogName {
   /**
    * The name as given, before the catalog's rule is applied.
    *
-   * @see {@link CatalogName} for the schema that checks the catalog name supplied as a string
+   * @see {@link CatalogName} for how the codec lowercases a name and replaces unsupported characters with underscores
    * @category models
    */
   export type Encoded = string

@@ -68,7 +68,7 @@ export declare namespace FacetName {
  *
  * Use `rdfs:Literal` when OWL has no corresponding datatype.
  *
- * @see {@link XsdDatatype.Encoded} for the datatype name with its `xsd:` prefix
+ * @see {@link XsdDatatype.Encoded} for an `xsd:` name or `rdfs:Literal`
  * @category schemas
  */
 // literal-case: XSD's and RDF Schema's own datatype names, as OWL writes them
@@ -87,7 +87,7 @@ export declare namespace XsdDatatype {
   /**
    * A datatype as it is encoded.
    *
-   * @see {@link XsdDatatype} for the schema that checks the datatype name with its `xsd:` prefix
+   * @see {@link XsdDatatype} for the schema that checks an `xsd:` name or `rdfs:Literal`
    * @category models
    */
   export type Encoded = "xsd:integer" | "xsd:decimal" | "xsd:string" | "xsd:boolean" | "rdfs:Literal"
