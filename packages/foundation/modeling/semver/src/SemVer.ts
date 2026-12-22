@@ -1362,6 +1362,7 @@ export declare namespace SemVer {
  * ```
  *
  * @see {@link SemVerBumpComponent.Encoded} for the input alternatives including `"major"` and `"minor"`
+ * @see {@link SemVerBumpOverflowError} for the error that identifies the overflowing component
  * @category models
  */
 // literal-case: the version components as SemVer and node-semver name them
@@ -1392,6 +1393,7 @@ export declare namespace SemVerBumpComponent {
  * ```
  *
  * @see {@link SemVerBumpOverflowError.Encoded} for fields such as `_tag` and `component`
+ * @see {@link SemVerBumpComponent} for the version components that can overflow
  * @category errors
  */
 export class SemVerBumpOverflowError extends S.TaggedError<SemVerBumpOverflowError, { readonly brand: unique symbol }>(

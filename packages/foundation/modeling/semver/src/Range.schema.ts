@@ -134,7 +134,7 @@ const pickSatisfying =
  *
  * Supports node-semver syntax — hyphen ranges (`1.0.0 - 2.0.0`), X-ranges
  * (`1.x`, `*`), tilde (`~1.2.3`), caret (`^1.2.3`) and `||` unions — which
- * parsing desugars into primitive comparators and normalizes.
+ * {@link Range.FromString} reduces to normalized sets of {@link Comparator} values.
  *
  * **Example** (Test a version against a caret range)
  *

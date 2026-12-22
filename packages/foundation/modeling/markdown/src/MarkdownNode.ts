@@ -1612,7 +1612,7 @@ export declare namespace RowContent {
   /**
    * The encoded form accepted by {@link RowContent}.
    *
-   * @see {@link RowContent} for the schema that checks cell in a table row
+   * @see {@link RowContent} for the schema that checks a cell in a table row
    * @category models
    */
   export type Encoded = RowContentEncoded
@@ -1624,6 +1624,7 @@ type RowContentShape = TableCell
  * TableRow — one row of a Table: the labels of the columns if it is the table's first row, a data row otherwise.
  *
  * @see {@link TableRow.Encoded} for the `tableRow` record with `children` and `position`
+ * @see {@link TableCell} for the cells held in `children`
  * @see {@link Table} for the table whose first row supplies the column labels
  * @category models
  
@@ -1684,7 +1685,7 @@ export declare namespace TableContent {
   /**
    * The encoded form accepted by {@link TableContent}.
    *
-   * @see {@link TableContent} for the schema that checks row in a table
+   * @see {@link TableContent} for the schema that checks a row in a table
    * @category models
    */
   export type Encoded = TableContentEncoded
@@ -1816,7 +1817,7 @@ export declare namespace ListContent {
   /**
    * The encoded form accepted by {@link ListContent}.
    *
-   * @see {@link ListContent} for the schema that checks item in a list
+   * @see {@link ListContent} for the schema that checks an item in a list
    * @category models
    */
   export type Encoded = ListContentEncoded
@@ -2006,6 +2007,7 @@ export declare namespace MdxJsxExpressionAttribute {
  * The union of every node that may appear in a JSX element's `attributes` array. A real `Schema.Union`, as documented on `RowContent`.
  *
  * @see {@link MdxJsxAttributeContent.Encoded} for the alternatives defined by `MdxJsxAttributeContentEncoded`
+ * @see {@link RowContent} for the same union pattern applied to a single kind of node
  * @see {@link MdxJsxExpressionAttribute} for a spread expression in place of a named attribute
  * @see {@link MdxJsxAttribute} for a named attribute
  * @category models
@@ -2402,7 +2404,7 @@ export declare namespace FrontmatterContent {
   /**
    * The encoded form accepted by {@link FrontmatterContent}.
    *
-   * @see {@link FrontmatterContent} for the schema that checks frontmatter record
+   * @see {@link FrontmatterContent} for the schema that checks a frontmatter record
    * @category models
    */
   export type Encoded = FrontmatterContentEncoded

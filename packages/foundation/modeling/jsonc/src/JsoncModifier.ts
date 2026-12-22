@@ -224,7 +224,7 @@ export declare namespace JsoncPlacementFailure {
  *
  * **Details**
  *
- * Raised when `JsoncModifier.modifyWithFormatting` cannot place its edit: a delete under a missing parent, or an
+ * Raised when {@link JsoncModifier.modifyWithFormatting} cannot place its edit: a delete under a missing parent, or an
  * index past the end of its container.
  *
  * **Example** (Read the rendered message)

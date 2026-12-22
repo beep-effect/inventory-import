@@ -793,7 +793,7 @@ const DependencySpecifierBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedStr
  *
  * **Details**
  *
- * Carries protocol taxonomy statics (`protocolOf` and predicates), workspace projection (`resolveWorkspace`), and
+ * `protocolOf` returns a {@link DependencyProtocol}. The schema also provides `resolveWorkspace` and
  * the {@link DependencySpecifier.FromString} codec into {@link ClassifiedSpecifier}.
  *
  * **Example** (Classify and project dependency specifiers)

@@ -138,6 +138,7 @@ const algorithmOf = (value: string): O.Option<IntegrityAlgorithm> => {
  * ```
  *
  * @see {@link InvalidIntegrityHashError.Encoded} for the `_tag` and `input` fields
+ * @see {@link IntegrityHash} for the accepted SRI, corepack and Yarn formats
  * @category errors
  */
 export class InvalidIntegrityHashError extends S.TaggedError<
@@ -238,6 +239,8 @@ const IntegrityHashBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedString<ty
  * ```
  *
  * @see {@link IntegrityHash.Encoded} for the integrity hash supplied as a string
+ * @see {@link CorepackIntegrityHash} for the restriction to corepack strings
+ * @see {@link SriIntegrityHash} for the restriction to SRI strings
  * @category models
  */
 export class IntegrityHash extends IntegrityHashBase {
@@ -598,6 +601,7 @@ const corepackFromSri = S.String.pipe(
  * ```
  *
  * @see {@link InvalidSriIntegrityHashError.Encoded} for the `_tag` and `input` fields
+ * @see {@link CorepackIntegrityHash} for the SRI conversion that can raise this error
  * @category errors
  */
 export class InvalidSriIntegrityHashError extends S.TaggedError<
@@ -663,7 +667,7 @@ const CorepackIntegrityHashBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedS
  *
  * **Details**
  *
- * Carries the SRI bridge (`FromSri` and `fromSri`) converting npm's `sha512-<base64>` form into corepack's
+ * Carries the SRI bridge ({@link CorepackIntegrityHash.FromSri} and {@link CorepackIntegrityHash.fromSri}) converting npm's `sha512-<base64>` form into corepack's
  * `sha512.<hex>` form.
  *
  * **Example** (Accept corepack hashes and reject SRI hashes)

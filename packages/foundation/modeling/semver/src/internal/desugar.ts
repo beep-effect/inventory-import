@@ -28,6 +28,7 @@ import { ComparatorParts, VersionParts, versionConstructor } from "./order.ts"
  * ```
  *
  * @see {@link PartialParts.Encoded} for fields such as `major` and `minor`
+ * @see {@link VersionParts} for the shared prerelease and build fields
  * @category models
  */
 export class PartialParts extends S.Opaque<PartialParts, { readonly brand: unique symbol }>()(

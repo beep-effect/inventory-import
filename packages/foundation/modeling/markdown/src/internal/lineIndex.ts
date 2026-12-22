@@ -45,7 +45,7 @@ export class InvalidLineTableError extends S.TaggedError<InvalidLineTableError, 
 
 export declare namespace InvalidLineTableError {
   /**
-   * The encoded form accepted by `InvalidLineTableError`.
+   * The encoded form accepted by {@link InvalidLineTableError}.
    *
    * @see {@link InvalidLineTableError} for the schema that checks the `_tag` and `message` fields
    * @category models

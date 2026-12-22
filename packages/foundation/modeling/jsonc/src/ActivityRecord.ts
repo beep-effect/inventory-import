@@ -103,6 +103,7 @@ export declare namespace ActivityOutcome {
  * ```
  *
  * @see {@link ActivityRecord.Encoded} for fields such as `id` and `start`
+ * @see {@link verifyActivityRecord} for how to check that the id matches the recorded start
  * @category models
  */
 export class ActivityRecord extends S.Opaque<ActivityRecord, { readonly brand: unique symbol }>()(

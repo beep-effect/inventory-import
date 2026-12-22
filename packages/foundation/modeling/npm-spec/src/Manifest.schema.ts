@@ -36,6 +36,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link ManifestDecodeError.Encoded} for the `_tag` and `cause` fields
+ * @see {@link Manifest} for the fields the decoder validates
  * @category errors
  */
 export class ManifestDecodeError extends S.TaggedError<ManifestDecodeError, { readonly brand: unique symbol }>(

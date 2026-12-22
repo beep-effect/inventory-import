@@ -197,6 +197,8 @@ const SimpleLicenseNode = S.Union([LicenseNode, LicenseRefNode]).pipe(
  * ```
  *
  * @see {@link WithExceptionNode.Encoded} for fields such as `_tag` and `license`
+ * @see {@link LicenseRefNode} for a license reference with an optional document qualifier
+ * @see {@link LicenseNode} for a license identifier with an optional plus sign
  * @category models
  */
 export class WithExceptionNode extends S.Class<

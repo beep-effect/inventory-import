@@ -127,6 +127,8 @@ export declare namespace InvalidComparatorError {
  * ```
  *
  * @see {@link Comparator.Encoded} for the `operator` and `version` fields
+ * @see {@link ComparatorOperator} for the available comparison operators
+ * @see {@link Comparator.FromString} for the codec for a single constraint written as text
  * @category models
  */
 export class Comparator extends S.Class<
