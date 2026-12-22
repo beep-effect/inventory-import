@@ -59,15 +59,18 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         createdAt: line.createdAt
       }
       const write = suggestionsWrite(pass)
-      expect(yield* store.store(write)).toEqual([suggestion])
+      const firstWrite = yield* store.store(write)
+      expect(firstWrite).toEqual([suggestion])
       // The second attempt inserts nothing. SuggestionPass.keep counts its ids from the readback on both runs.
-      expect(yield* store.list(draft, editor.organizationId)).toEqual([suggestion])
-      expect(yield* store.store(write)).toEqual([])
-      expect(yield* store.list(draft, editor.organizationId)).toEqual([suggestion])
+      const firstList = yield* store.list(draft, editor.organizationId)
+      expect(firstList).toEqual([suggestion])
+      const retry = yield* store.store(write)
+      expect(retry).toEqual([])
+      const listedAgain = yield* store.list(draft, editor.organizationId)
+      expect(listedAgain).toEqual([suggestion])
       const collision = suggestionsWrite({ ...pass, fileName: "another.csv" })
-      expect(yield* store.store(collision).pipe(Effect.flip, Effect.orDie)).toEqual(
-        StorageUnavailable.make({ during: "Write" })
-      )
+      const refused = yield* store.store(collision).pipe(Effect.flip, Effect.orDie)
+      expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
       const lines = yield* sql`SELECT actorId, agent, action FROM activity
         WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
       expect(lines).toEqual([{ actorId: editor.id, agent: "Suggestions", action: "SuggestionsByModel" }])
