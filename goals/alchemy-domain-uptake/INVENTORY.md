@@ -3041,10 +3041,11 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 - **Done**. The [December 10 audit](history/2026-12-10-moves-3-and-4-read-again.md) lists this check as done.
   The [fold harness](../../packages/catalog/web/test/support/reviewModelFold.ts) checks each receipt against the
-  review, compares the entries after the checkpoint with the full stream and folds them into the saved decisions.
+  review. It checks that the tail has the same sequence numbers as the full stream after the checkpoint and
+  that folding the tail gives the saved decisions.
   [ImportPredict](../../packages/catalog/domain/test/ImportPredict.property.test.ts) compares refusals, events and
   positions with the memory host. [StoryCoverage](../../packages/catalog/domain/test/StoryCoverage.test.ts) flags
-  a missing read step and tests that removing the review query makes that check fail.
+  a read whose step appears in no story file. Its control replaces the review query name in the story text.
 
 - **Block**: Stream, Story, Predict, View, Query, Projection, Api clients
 - **Where**: `packages/catalog/web/test/ReviewModelFold.fold.test.ts:196`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:359`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:461`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:1947`, `packages/catalog/web/package.json:42`, `packages/catalog/model/test/Review.story.test.ts`, `packages/catalog/model/src/Catalog.model.ts:161`
