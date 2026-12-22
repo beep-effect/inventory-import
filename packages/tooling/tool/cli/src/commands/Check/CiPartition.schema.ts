@@ -30,6 +30,7 @@ const jsonListOf = <Item extends S.Constraint>(item: Item) =>
 /**
  * One partition of CI, as a run's matrix and the plan command name it
  *
+ * @see {@link PartitionId.Encoded} for the input alternatives including `"rest-longest"` and `"cli-tests-second"`
  * @category models
  */
 // literal-case: typed on the command line (`beep ci plan --verify <partition>`) and read in the workflow's matrix
@@ -76,6 +77,7 @@ export declare namespace PartitionId {
   /**
    * `PartitionId` as it is written.
    *
+   * @see {@link PartitionId} for the schema that distinguishes the cases including `"rest-longest"` and `"cli-tests-second"`
    * @category models
    */
   export type Encoded =
@@ -116,6 +118,7 @@ export declare namespace PartitionId {
  * requires; `Itself` is a job whose own name the rule requires, with no other name waiting for it ("Fallow similar code
  * review"); `Neither` is a partition no required name waits for.
  *
+ * @see {@link RequiredName.Encoded} for the input alternatives including `"Check"` and `"Proofs"`
  * @category models
  */
 export const RequiredName = LiteralKit(["Check", "Proofs", "Itself", "Neither"]).pipe(
@@ -128,6 +131,7 @@ export declare namespace RequiredName {
   /**
    * `RequiredName` as it is written.
    *
+   * @see {@link RequiredName} for the schema that distinguishes the cases including `"Check"` and `"Proofs"`
    * @category models
    */
   export type Encoded = "Check" | "Proofs" | "Itself" | "Neither"
@@ -145,6 +149,7 @@ const folderPrefixes = (description: string) => S.Array(S.NonEmptyString).pipe(S
  * `folders` except `except`; `AllBut` is every other workspace, leaving out `packages` and any workspace beneath
  * `folders`.
  *
+ * @see {@link PackageSelection.Encoded} for the input alternatives including `All.Encoded` and `Named.Encoded`
  * @category models
  */
 export const PackageSelection = S.TaggedUnion({
@@ -257,6 +262,7 @@ export declare namespace PackageSelection {
   /**
    * The encoded form accepted by the `PackageSelection` schema.
    *
+   * @see {@link PackageSelection} for the schema that distinguishes the cases including `All.Encoded` and `Named.Encoded`
    * @category models
    */
   export type Encoded = All.Encoded | Named.Encoded | Under.Encoded | AllBut.Encoded
@@ -270,6 +276,7 @@ export declare namespace PackageSelection {
  * `SLOW_SHARD` is `<index>/<count>` for the whole turbo run, and only the named package's task reads it: that task
  * runs one part of its files, every other task of the run runs whole.
  *
+ * @see {@link SlowShard.Encoded} for fields such as `index` and `count`
  * @category models
  */
 export class SlowShard extends S.Opaque<SlowShard, { readonly brand: unique symbol }>()(
@@ -285,6 +292,7 @@ export declare namespace SlowShard {
   /**
    * The encoded value of `SlowShard`, written out.
    *
+   * @see {@link SlowShard} for the schema that checks fields such as `index` and `count`
    * @category models
    */
   export interface Encoded {
@@ -305,6 +313,7 @@ export declare namespace SlowShard {
  * job; `DataGrid` types on the grid and `UiVerification` checks kit and Result controls in Chrome; `JavaFromPin` sets up Java and the reasoner's jar from its pin and
  * keeps the jar.
  *
+ * @see {@link PartitionExtra.Encoded} for the input alternatives including `"Ripgrep"` and `"StaticReference"`
  * @category models
  */
 export const PartitionExtra = LiteralKit([
@@ -322,6 +331,7 @@ export declare namespace PartitionExtra {
   /**
    * `PartitionExtra` as it is written.
    *
+   * @see {@link PartitionExtra} for the schema that distinguishes the cases including `"Ripgrep"` and `"StaticReference"`
    * @category models
    */
   export type Encoded = "Ripgrep" | "StaticReference" | "StartupCpu" | "DataGrid" | "UiVerification" | "JavaFromPin"
@@ -336,6 +346,7 @@ export declare namespace PartitionExtra {
  * bans' ledgers again against the last passing push; `Documentation` is `check laws --shard documentation`, with the
  * documentation ledgers again.
  *
+ * @see {@link LawsShard.Encoded} for the input alternatives `"Root"` and `"Documentation"`
  * @category models
  */
 export const LawsShard = LiteralKit(["Root", "Documentation"]).pipe(
@@ -348,6 +359,7 @@ export declare namespace LawsShard {
   /**
    * `LawsShard` as it is written.
    *
+   * @see {@link LawsShard} for the schema that distinguishes the cases `"Root"` and `"Documentation"`
    * @category models
    */
   export type Encoded = "Root" | "Documentation"
@@ -365,6 +377,7 @@ const lawNames = S.Array(S.NonEmptyString).pipe(
  * `Named` is the laws it lists, each as turbo runs it; `Rest` is every law of the half that no other partition of the
  * table names, so a law added to the repository lands in it. A runner runs them with `check laws --part <id>`.
  *
+ * @see {@link LawSelection.Encoded} for the input alternatives `Named.Encoded` and `Rest.Encoded`
  * @category models
  */
 export const LawSelection = S.TaggedUnion({
@@ -421,6 +434,7 @@ export declare namespace LawSelection {
   /**
    * The encoded form accepted by the `LawSelection` schema.
    *
+   * @see {@link LawSelection} for the schema that distinguishes the cases `Named.Encoded` and `Rest.Encoded`
    * @category models
    */
   export type Encoded = Named.Encoded | Rest.Encoded
@@ -436,6 +450,7 @@ export declare namespace LawSelection {
  * `Username` changes a sign-in username and checks both sign-in methods; `BrowserHandoff` redeems a browser handoff
  * and refuses its reuse. `ImportSeries` checks repeated uploads and take-back on one disposable site.
  *
+ * @see {@link Journey.Encoded} for the input alternatives including `"TwoReviewers"` and `"ApiReference"`
  * @category models
  */
 export const Journey = LiteralKit([
@@ -453,6 +468,7 @@ export declare namespace Journey {
   /**
    * `Journey` as it is written.
    *
+   * @see {@link Journey} for the schema that distinguishes the cases including `"TwoReviewers"` and `"ApiReference"`
    * @category models
    */
   export type Encoded =
@@ -474,6 +490,7 @@ const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The st
  * `preview` is the pull request's preview deploy, `audit` the Fallow audit and `similar-code-review` the Fallow similar
  * code review, each a job of `ci.yml` that starts when the plan lists it. Each runs its own steps.
  *
+ * @see {@link StartedJob.Encoded} for the input alternatives including `"preview"` and `"audit"`
  * @category models
  */
 // literal-case: the job ids of the workflows, which their expressions name
@@ -495,6 +512,7 @@ export declare namespace StartedJob {
   /**
    * `StartedJob` as it is written.
    *
+   * @see {@link StartedJob} for the schema that distinguishes the cases including `"preview"` and `"audit"`
    * @category models
    */
   export type Encoded = "preview" | "audit" | "similar-code-review"
@@ -511,6 +529,7 @@ export declare namespace StartedJob {
  * own steps, which the plan starts or leaves out and no matrix holds. Each of the first two carries the steps it runs
  * beside its main one.
  *
+ * @see {@link PartitionWork.Encoded} for the input alternatives including `Packages.Encoded` and `Turbo.Encoded`
  * @category models
  */
 export const PartitionWork = S.TaggedUnion({
@@ -651,6 +670,7 @@ export declare namespace PartitionWork {
   /**
    * The encoded form accepted by the `PartitionWork` schema.
    *
+   * @see {@link PartitionWork} for the schema that distinguishes the cases including `Packages.Encoded` and `Turbo.Encoded`
    * @category models
    */
   export type Encoded = Packages.Encoded | Turbo.Encoded | Laws.Encoded | Journeys.Encoded | Started.Encoded
@@ -664,6 +684,7 @@ export declare namespace PartitionWork {
  * `Full` sets nothing; `ShortWhileNoCache` sets `PROPERTY_RUNS=short` on a pull request while no turbo cache is
  * shared.
  *
+ * @see {@link PropertyRuns.Encoded} for the input alternatives `"Full"` and `"ShortWhileNoCache"`
  * @category models
  */
 export const PropertyRuns = LiteralKit(["Full", "ShortWhileNoCache"]).pipe(
@@ -676,6 +697,7 @@ export declare namespace PropertyRuns {
   /**
    * `PropertyRuns` as it is written.
    *
+   * @see {@link PropertyRuns} for the schema that distinguishes the cases `"Full"` and `"ShortWhileNoCache"`
    * @category models
    */
   export type Encoded = "Full" | "ShortWhileNoCache"
@@ -695,6 +717,7 @@ const width = (description: string) =>
  * after a failure (`--continue`); the property runs on a pull request; whether it reads the workflow runs (the
  * ledgers' base); and the name its turbo times are kept under, none where it keeps none.
  *
+ * @see {@link RunnerSettings.Encoded} for fields such as `timeoutMinutes` and `concurrency`
  * @category models
  */
 export class RunnerSettings extends S.Opaque<RunnerSettings, { readonly brand: unique symbol }>()(
@@ -723,6 +746,7 @@ export declare namespace RunnerSettings {
   /**
    * The encoded value of `RunnerSettings`, written out.
    *
+   * @see {@link RunnerSettings} for the schema that checks fields such as `timeoutMinutes` and `concurrency`
    * @category models
    */
   export interface Encoded {
@@ -749,6 +773,7 @@ export declare namespace RunnerSettings {
  * pull request and on a merge group's whole change, and a push runs it: the similar code review's, the one row a
  * merge group reads its change for, until a merge group's selection reads it for every row.
  *
+ * @see {@link PartitionReach.Encoded} for the input alternatives including `Every.Encoded` and `Profiled.Encoded`
  * @category models
  */
 export const PartitionReach = S.TaggedUnion({
@@ -851,6 +876,7 @@ export declare namespace PartitionReach {
   /**
    * The encoded form accepted by the `PartitionReach` schema.
    *
+   * @see {@link PartitionReach} for the schema that distinguishes the cases including `Every.Encoded` and `Profiled.Encoded`
    * @category models
    */
   export type Encoded = Every.Encoded | Profiled.Encoded | PullRequests.Encoded | GroupChange.Encoded
@@ -864,6 +890,7 @@ export declare namespace PartitionReach {
  * `name` is the job's name in the checks list. `weight` is its work in seconds, which packing reads; `alone` is the
  * recorded reason it keeps a runner to itself, none where it may share one.
  *
+ * @see {@link Partition.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class Partition extends S.Opaque<Partition, { readonly brand: unique symbol }>()(
@@ -887,6 +914,7 @@ export declare namespace Partition {
   /**
    * The encoded value of `Partition`, written out.
    *
+   * @see {@link Partition} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {
@@ -910,6 +938,7 @@ export declare namespace Partition {
  * it, `workflow_dispatch` when a person asks for it again (`gh workflow run ci.yml --ref main`). Every event but a pull
  * request allocates every partition, but those that start on a pull request alone.
  *
+ * @see {@link PlanEvent.Encoded} for the input alternatives including `"pull_request"` and `"merge_group"`
  * @category models
  */
 // literal-case: GitHub's event names, as `GITHUB_EVENT_NAME` gives them
@@ -925,6 +954,7 @@ export declare namespace PlanEvent {
   /**
    * `PlanEvent` as GitHub writes it.
    *
+   * @see {@link PlanEvent} for the schema that distinguishes the cases including `"pull_request"` and `"merge_group"`
    * @category models
    */
   export type Encoded = "pull_request" | "merge_group" | "push" | "schedule" | "workflow_dispatch"
@@ -939,6 +969,7 @@ export declare namespace PlanEvent {
  * rule says no changed file reaches it, in the profile's own sentence; `PullRequestsOnly`: the event is not a pull
  * request, and the partition starts on a pull request alone.
  *
+ * @see {@link LeftOutReason.Encoded} for the input alternatives including `DocumentsOnly.Encoded` and `NotReached.Encoded`
  * @category models
  */
 export const LeftOutReason = S.TaggedUnion({
@@ -1038,6 +1069,7 @@ export declare namespace LeftOutReason {
   /**
    * The encoded form accepted by the `LeftOutReason` schema.
    *
+   * @see {@link LeftOutReason} for the schema that distinguishes the cases including `DocumentsOnly.Encoded` and `NotReached.Encoded`
    * @category models
    */
   export type Encoded = DocumentsOnly.Encoded | NotReached.Encoded | PullRequestsOnly.Encoded
@@ -1046,6 +1078,7 @@ export declare namespace LeftOutReason {
 /**
  * A partition a run allocates, and why
  *
+ * @see {@link Allocation.Encoded} for fields such as `partition` and `why`
  * @category models
  */
 export class Allocation extends S.Opaque<Allocation, { readonly brand: unique symbol }>()(
@@ -1067,6 +1100,7 @@ export declare namespace Allocation {
   /**
    * The encoded value of `Allocation`, written out.
    *
+   * @see {@link Allocation} for the schema that checks fields such as `partition` and `why`
    * @category models
    */
   export interface Encoded {
@@ -1079,6 +1113,7 @@ export declare namespace Allocation {
 /**
  * A partition a run leaves out, and why
  *
+ * @see {@link LeftOut.Encoded} for the `partition` and `reason` fields
  * @category models
  */
 export class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
@@ -1091,6 +1126,7 @@ export declare namespace LeftOut {
   /**
    * The encoded value of `LeftOut`, written out.
    *
+   * @see {@link LeftOut} for the schema that checks the `partition` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -1106,6 +1142,7 @@ export declare namespace LeftOut {
  *
  * Every partition of the table is in exactly one of the two lists, in the table's order.
  *
+ * @see {@link CiPlan.Encoded} for fields such as `event` and `allocated`
  * @category models
  */
 export class CiPlan extends S.Opaque<CiPlan, { readonly brand: unique symbol }>()(
@@ -1131,6 +1168,7 @@ export declare namespace CiPlan {
   /**
    * The encoded value of `CiPlan`, written out.
    *
+   * @see {@link CiPlan} for the schema that checks fields such as `event` and `allocated`
    * @category models
    */
   export interface Encoded {
@@ -1149,6 +1187,7 @@ export declare namespace CiPlan {
  * the same event and change, allocates a partition the published plan does not; `LeftOutTask`: the plan allocates
  * the partition with fewer tasks than the derived plan gives it.
  *
+ * @see {@link PlanGap.Encoded} for the input alternatives including `NotHeld.Encoded` and `LeftOutWithWork.Encoded`
  * @category models
  */
 export const PlanGap = S.TaggedUnion({
@@ -1250,6 +1289,7 @@ export declare namespace PlanGap {
   /**
    * The encoded form accepted by the `PlanGap` schema.
    *
+   * @see {@link PlanGap} for the schema that distinguishes the cases including `NotHeld.Encoded` and `LeftOutWithWork.Encoded`
    * @category models
    */
   export type Encoded = NotHeld.Encoded | LeftOutWithWork.Encoded | LeftOutTask.Encoded
@@ -1258,6 +1298,7 @@ export declare namespace PlanGap {
 /**
  * Partitions packed onto one runner, and their weight together
  *
+ * @see {@link PartitionBin.Encoded} for the `partitions` and `weight` fields
  * @category models
  */
 export class PartitionBin extends S.Opaque<PartitionBin, { readonly brand: unique symbol }>()(
@@ -1273,6 +1314,7 @@ export declare namespace PartitionBin {
   /**
    * The encoded value of `PartitionBin`, written out.
    *
+   * @see {@link PartitionBin} for the schema that checks the `partitions` and `weight` fields
    * @category models
    */
   export interface Encoded {
@@ -1291,6 +1333,7 @@ export declare namespace PartitionBin {
  * `reason` runs the partitions no required name waits for. Partitions are packed onto runners within one job only, so
  * a job's result is never shared by two required names.
  *
+ * @see {@link MatrixJob.Encoded} for the input alternatives including `"laws"` and `"parts"`
  * @category models
  */
 // literal-case: the job ids of `ci.yml`, which its expressions name
@@ -1310,6 +1353,7 @@ export declare namespace MatrixJob {
   /**
    * `MatrixJob` as it is written.
    *
+   * @see {@link MatrixJob} for the schema that distinguishes the cases including `"laws"` and `"parts"`
    * @category models
    */
   export type Encoded = "laws" | "parts" | "model" | "reason"
@@ -1324,6 +1368,7 @@ export declare namespace MatrixJob {
  * A row of one partition carries that partition's name, timeout and artifact, as the job had them before the plan; a
  * row of several, packed by weight, names them all, joined by " + ", and adds their timeouts.
  *
+ * @see {@link MatrixRow.Encoded} for fields such as `partitions` and `name`
  * @category models
  */
 export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symbol }>()(
@@ -1374,6 +1419,7 @@ export declare namespace MatrixRow {
   /**
    * The encoded value of `MatrixRow`, written out.
    *
+   * @see {@link MatrixRow} for the schema that checks fields such as `partitions` and `name`
    * @category models
    */
   export interface Encoded {

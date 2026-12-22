@@ -41,6 +41,7 @@ const Pid = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * One process as `/proc/<pid>/stat` says it: the fields a meter and a reaper read. `name` is the text between the
  * first `(` and the last `)`, since a command's name may hold both and spaces too.
  *
+ * @see {@link ProcStat.Encoded} for fields such as `pid` and `name`
  * @category models
  */
 export class ProcStat extends S.Opaque<ProcStat, { readonly brand: unique symbol }>()(
@@ -71,6 +72,7 @@ export declare namespace ProcStat {
   /**
    * `ProcStat` as it is written.
    *
+   * @see {@link ProcStat} for the schema that checks fields such as `pid` and `name`
    * @category models
    */
   export interface Encoded {
@@ -135,6 +137,7 @@ export const procStatOf = (text: string): O.Option<ProcStat> =>
  *
  * A process's memory as `/proc/<pid>/status` says it, in KiB. A kernel thread has no `Rss` lines and reads as zeros.
  *
+ * @see {@link ProcMemory.Encoded} for fields such as `anonKib` and `residentKib`
  * @category models
  */
 export class ProcMemory extends S.Opaque<ProcMemory, { readonly brand: unique symbol }>()(
@@ -153,6 +156,7 @@ export declare namespace ProcMemory {
   /**
    * `ProcMemory` as it is written.
    *
+   * @see {@link ProcMemory} for the schema that checks fields such as `anonKib` and `residentKib`
    * @category models
    */
   export interface Encoded {
@@ -193,6 +197,7 @@ export const procMemoryOf = (text: string): ProcMemory => {
  *
  * One reading of the host from `/proc/meminfo`, `/proc/loadavg` and `/proc/pressure/memory`.
  *
+ * @see {@link HostSample.Encoded} for fields such as `totalKib` and `availableKib`
  * @category models
  */
 export class HostSample extends S.Opaque<HostSample, { readonly brand: unique symbol }>()(
@@ -217,6 +222,7 @@ export declare namespace HostSample {
   /**
    * `HostSample` as it is written.
    *
+   * @see {@link HostSample} for the schema that checks fields such as `totalKib` and `availableKib`
    * @category models
    */
   export interface Encoded {
@@ -237,6 +243,7 @@ export declare namespace HostSample {
  * Three lines of `/proc/meminfo`: `MemTotal`, `MemAvailable` (the kernel's estimate of what can be given without
  * swapping) and `SwapFree`. A check run waits on `MemAvailable` alone and says `SwapFree` beside it.
  *
+ * @see {@link HostMemory.Encoded} for fields such as `totalKib` and `availableKib`
  * @category models
  */
 export class HostMemory extends S.Opaque<HostMemory, { readonly brand: unique symbol }>()(
@@ -253,6 +260,7 @@ export declare namespace HostMemory {
   /**
    * `HostMemory` as it is written.
    *
+   * @see {@link HostMemory} for the schema that checks fields such as `totalKib` and `availableKib`
    * @category models
    */
   export interface Encoded {
@@ -383,6 +391,7 @@ export const treeOf = (input: {
 /**
  * One process, told apart from a later one with its pid by its start in clock ticks after boot
  *
+ * @see {@link ProcessIdentity.Encoded} for the `pid` and `startTicks` fields
  * @category models
  */
 export class ProcessIdentity extends S.Opaque<ProcessIdentity, { readonly brand: unique symbol }>()(
@@ -404,6 +413,7 @@ export declare namespace ProcessIdentity {
   /**
    * `ProcessIdentity` as it is written.
    *
+   * @see {@link ProcessIdentity} for the schema that checks the `pid` and `startTicks` fields
    * @category models
    */
   export interface Encoded {
@@ -415,6 +425,7 @@ export declare namespace ProcessIdentity {
 /**
  * Whether a process still runs: Live, Dead (proved gone), or Unknown (not proved either way)
  *
+ * @see {@link ProcessState.Encoded} for the input alternatives including `"Live"` and `"Dead"`
  * @category models
  */
 export const ProcessState = LiteralKit(["Live", "Dead", "Unknown"]).pipe(
@@ -429,6 +440,7 @@ export declare namespace ProcessState {
   /**
    * `ProcessState` as it is written.
    *
+   * @see {@link ProcessState} for the schema that distinguishes the cases including `"Live"` and `"Dead"`
    * @category models
    */
   export type Encoded = "Live" | "Dead" | "Unknown"
@@ -437,6 +449,7 @@ export declare namespace ProcessState {
 /**
  * A signal one process sends another: SIGINT, SIGTERM or SIGKILL
  *
+ * @see {@link ProcessSignal.Encoded} for the input alternatives including `"SIGINT"` and `"SIGTERM"`
  * @category models
  */
 // literal-case: POSIX signal names, as kill(2) reads them
@@ -450,6 +463,7 @@ export declare namespace ProcessSignal {
   /**
    * `ProcessSignal` as it is written.
    *
+   * @see {@link ProcessSignal} for the schema that distinguishes the cases including `"SIGINT"` and `"SIGTERM"`
    * @category models
    */
   export type Encoded = "SIGINT" | "SIGTERM" | "SIGKILL"
@@ -458,6 +472,7 @@ export declare namespace ProcessSignal {
 /**
  * The signal a child's normal interruption gets: SIGINT for turbo, SIGTERM for a step
  *
+ * @see {@link StopSignal.Encoded} for the input alternatives `"SIGINT"` and `"SIGTERM"`
  * @category models
  */
 // literal-case: POSIX signal names, as kill(2) reads them
@@ -473,6 +488,7 @@ export declare namespace StopSignal {
   /**
    * `StopSignal` as it is written.
    *
+   * @see {@link StopSignal} for the schema that distinguishes the cases `"SIGINT"` and `"SIGTERM"`
    * @category models
    */
   export type Encoded = "SIGINT" | "SIGTERM"
@@ -588,6 +604,7 @@ export const groupWitnessOf = (input: {
  *
  * A new boot draws a new `boot_id`, so a process stamped with another boot's tag has ended, whatever its pid says now.
  *
+ * @see {@link BootTag.Encoded} for the boot tag supplied as a string
  * @category models
  */
 export const BootTag = S.String.check(S.isPattern(/^[0-9a-f]{8}$/)).pipe(
@@ -605,6 +622,7 @@ export declare namespace BootTag {
   /**
    * `BootTag` as it is written.
    *
+   * @see {@link BootTag} for the schema that checks the boot tag supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -687,6 +705,7 @@ export const hangupIgnoredOf = (status: string): boolean =>
  *
  * One line of `/proc/self/mountinfo`: its mount point (field 5, its octal escapes read) and the type after the `-`.
  *
+ * @see {@link MountEntry.Encoded} for the `mountPoint` and `fileSystem` fields
  * @category models
  */
 export class MountEntry extends S.Opaque<MountEntry, { readonly brand: unique symbol }>()(
@@ -704,6 +723,7 @@ export declare namespace MountEntry {
   /**
    * `MountEntry` as it is written.
    *
+   * @see {@link MountEntry} for the schema that checks the `mountPoint` and `fileSystem` fields
    * @category models
    */
   export interface Encoded {

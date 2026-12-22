@@ -30,6 +30,7 @@ const repository = S.String.pipe(S.annotateKey({ description: "The repository, <
  * Code when any path is not a document; documents when every path is one and the list is whole; unread otherwise, and
  * for a run no one pull request could be found for.
  *
+ * @see {@link PullChangeClass.Encoded} for the input alternatives including `"Code"` and `"Documents"`
  * @category models
  */
 export const PullChangeClass = LiteralKit(["Code", "Documents", "Unread"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace PullChangeClass {
   /**
    * `PullChangeClass` on the wire.
    *
+   * @see {@link PullChangeClass} for the schema that distinguishes the cases including `"Code"` and `"Documents"`
    * @category models
    */
   export type Encoded = "Code" | "Documents" | "Unread"
@@ -52,6 +54,7 @@ export declare namespace PullChangeClass {
 /**
  * The pull requests of a repository updated since an instant
  *
+ * @see {@link PullsQuery.Encoded} for the `repository` and `since` fields
  * @category models
  */
 export class PullsQuery extends S.Opaque<PullsQuery, { readonly brand: unique symbol }>()(
@@ -65,6 +68,7 @@ export declare namespace PullsQuery {
   /**
    * `PullsQuery` on the wire.
    *
+   * @see {@link PullsQuery} for the schema that checks the `repository` and `since` fields
    * @category models
    */
   export interface Encoded {
@@ -101,6 +105,7 @@ const closing = {
  * fewer than `fileCount`: the paths stop at the first hundred unless those were all documents. `fileCount` is none
  * when GitHub gave no file list.
  *
+ * @see {@link PullRequestRead.Encoded} for fields such as `number` and `headRefName`
  * @category models
  */
 export class PullRequestRead extends S.Opaque<PullRequestRead, { readonly brand: unique symbol }>()(
@@ -118,6 +123,7 @@ export declare namespace PullRequestRead {
   /**
    * `PullRequestRead` on the wire.
    *
+   * @see {@link PullRequestRead} for the schema that checks fields such as `number` and `headRefName`
    * @category models
    */
   export interface Encoded {
@@ -134,6 +140,7 @@ export declare namespace PullRequestRead {
 /**
  * Where a GraphQL connection's next page starts
  *
+ * @see {@link PageInfo.Encoded} for the `hasNextPage` and `endCursor` fields
  * @category models
  */
 export class PageInfo extends S.Opaque<PageInfo, { readonly brand: unique symbol }>()(
@@ -150,6 +157,7 @@ export declare namespace PageInfo {
   /**
    * `PageInfo` on the wire.
    *
+   * @see {@link PageInfo} for the schema that checks the `hasNextPage` and `endCursor` fields
    * @category models
    */
   export interface Encoded {
@@ -161,6 +169,7 @@ export declare namespace PageInfo {
 /**
  * A changed file of a pull request
  *
+ * @see {@link ChangedFile.Encoded} for the `path` field
  * @category models
  */
 export class ChangedFile extends S.Opaque<ChangedFile, { readonly brand: unique symbol }>()(
@@ -173,6 +182,7 @@ export declare namespace ChangedFile {
   /**
    * `ChangedFile` on the wire.
    *
+   * @see {@link ChangedFile} for the schema that checks the `path` field
    * @category models
    */
   export interface Encoded {
@@ -183,6 +193,7 @@ export declare namespace ChangedFile {
 /**
  * A page of a pull request's changed files
  *
+ * @see {@link FilesPage.Encoded} for fields such as `totalCount` and `pageInfo`
  * @category models
  */
 export class FilesPage extends S.Opaque<FilesPage, { readonly brand: unique symbol }>()(
@@ -197,6 +208,7 @@ export declare namespace FilesPage {
   /**
    * `FilesPage` on the wire.
    *
+   * @see {@link FilesPage} for the schema that checks fields such as `totalCount` and `pageInfo`
    * @category models
    */
   export interface Encoded {
@@ -209,6 +221,7 @@ export declare namespace FilesPage {
 /**
  * A pull request as GitHub's GraphQL API lists it
  *
+ * @see {@link PullRequestNode.Encoded} for fields such as `number` and `headRefName`
  * @category models
  */
 export class PullRequestNode extends S.Opaque<PullRequestNode, { readonly brand: unique symbol }>()(
@@ -226,6 +239,7 @@ export declare namespace PullRequestNode {
   /**
    * `PullRequestNode` on the wire.
    *
+   * @see {@link PullRequestNode} for the schema that checks fields such as `number` and `headRefName`
    * @category models
    */
   export interface Encoded {
@@ -248,6 +262,7 @@ const answered = <const Fields extends S.Struct.Fields>(asked: Fields) =>
 /**
  * A page of a repository's pull requests, as the GraphQL answer holds it
  *
+ * @see {@link PullsAnswer.Encoded} for the `data` field
  * @category models
  */
 export class PullsAnswer extends S.Opaque<PullsAnswer, { readonly brand: unique symbol }>()(
@@ -269,6 +284,7 @@ export declare namespace PullsAnswer {
   /**
    * `PullsAnswer` on the wire.
    *
+   * @see {@link PullsAnswer} for the schema that checks the `data` field
    * @category models
    */
   export interface Encoded {
@@ -286,6 +302,7 @@ export declare namespace PullsAnswer {
 /**
  * A further page of one pull request's files, as the GraphQL answer holds it
  *
+ * @see {@link FilesAnswer.Encoded} for the `data` field
  * @category models
  */
 export class FilesAnswer extends S.Opaque<FilesAnswer, { readonly brand: unique symbol }>()(
@@ -308,6 +325,7 @@ export declare namespace FilesAnswer {
   /**
    * `FilesAnswer` on the wire.
    *
+   * @see {@link FilesAnswer} for the schema that checks the `data` field
    * @category models
    */
   export interface Encoded {
@@ -323,6 +341,7 @@ const ratio = (description: string) => S.Finite.check(S.isGreaterThanOrEqualTo(0
 /**
  * Runs and billed job-minutes, each over the pull requests merged
  *
+ * @see {@link PerMerged.Encoded} for fields such as `runs` and `cancelled`
  * @category models
  */
 export class PerMerged extends S.Opaque<PerMerged, { readonly brand: unique symbol }>()(
@@ -338,6 +357,7 @@ export declare namespace PerMerged {
   /**
    * `PerMerged` on the wire.
    *
+   * @see {@link PerMerged} for the schema that checks fields such as `runs` and `cancelled`
    * @category models
    */
   export interface Encoded {
@@ -356,6 +376,7 @@ export declare namespace PerMerged {
  * A job's billed minutes are its length rounded up to a whole minute, when it started, ended and was not skipped.
  * `perMerged` divides each count by the pull requests merged in the window, none when none merged.
  *
+ * @see {@link RunCost.Encoded} for fields such as `runs` and `cancelled`
  * @category models
  */
 export class RunCost extends S.Opaque<RunCost, { readonly brand: unique symbol }>()(
@@ -374,6 +395,7 @@ export declare namespace RunCost {
   /**
    * `RunCost` on the wire.
    *
+   * @see {@link RunCost} for the schema that checks fields such as `runs` and `cancelled`
    * @category models
    */
   export interface Encoded {
@@ -388,6 +410,7 @@ export declare namespace RunCost {
 /**
  * One event's runs and billed job-minutes
  *
+ * @see {@link EventCost.Encoded} for the `event` and `cost` fields
  * @category models
  */
 export class EventCost extends S.Opaque<EventCost, { readonly brand: unique symbol }>()(
@@ -401,6 +424,7 @@ export declare namespace EventCost {
   /**
    * `EventCost` on the wire.
    *
+   * @see {@link EventCost} for the schema that checks the `event` and `cost` fields
    * @category models
    */
   export interface Encoded {
@@ -416,6 +440,7 @@ export declare namespace EventCost {
  *
  * Two nearest-rank percentiles of some times, none when none was measured; whole milliseconds or `null` in JSON.
  *
+ * @see {@link Spread90.Encoded} for the `p50` and `p90` fields
  * @category models
  */
 export class Spread90 extends S.Opaque<Spread90, { readonly brand: unique symbol }>()(
@@ -429,6 +454,7 @@ export declare namespace Spread90 {
   /**
    * `Spread90` on the wire: milliseconds, or `null` for none measured.
    *
+   * @see {@link Spread90} for the schema that checks the `p50` and `p90` fields
    * @category models
    */
   export interface Encoded {
@@ -446,6 +472,7 @@ export declare namespace Spread90 {
  * `answered` counts the runs in which both concluded success or failure, `green` those in which both concluded
  * success, each with its own spread.
  *
+ * @see {@link GateTimes.Encoded} for fields such as `runs` and `answered`
  * @category models
  */
 export class GateTimes extends S.Opaque<GateTimes, { readonly brand: unique symbol }>()(
@@ -462,6 +489,7 @@ export declare namespace GateTimes {
   /**
    * `GateTimes` on the wire.
    *
+   * @see {@link GateTimes} for the schema that checks fields such as `runs` and `answered`
    * @category models
    */
   export interface Encoded {
@@ -476,6 +504,7 @@ export declare namespace GateTimes {
 /**
  * The time to both required gates for one class of change
  *
+ * @see {@link ClassGates.Encoded} for the `changeClass` and `gates` fields
  * @category models
  */
 export class ClassGates extends S.Opaque<ClassGates, { readonly brand: unique symbol }>()(
@@ -489,6 +518,7 @@ export declare namespace ClassGates {
   /**
    * `ClassGates` on the wire.
    *
+   * @see {@link ClassGates} for the schema that checks the `changeClass` and `gates` fields
    * @category models
    */
   export interface Encoded {
@@ -506,6 +536,7 @@ export declare namespace ClassGates {
  * attempts not read, the pull requests merged, each event's runs and billed job-minutes with their ratios over the
  * merged, and the time from a push to both required gates for each class of change.
  *
+ * @see {@link PullsCensus.Encoded} for fields such as `span` and `runsRead`
  * @category models
  */
 export class PullsCensus extends S.Opaque<PullsCensus, { readonly brand: unique symbol }>()(
@@ -528,6 +559,7 @@ export declare namespace PullsCensus {
   /**
    * `PullsCensus` on the wire, as `--json` prints it.
    *
+   * @see {@link PullsCensus} for the schema that checks fields such as `span` and `runsRead`
    * @category models
    */
   export interface Encoded {
@@ -553,6 +585,7 @@ export declare namespace PullsCensus {
  * The census is none while the read left runs for the next census: a table of part of the runs would read as the
  * whole, and the pull requests are not read until every run is.
  *
+ * @see {@link PullsCensusTake.Encoded} for the `census` and `read` fields
  * @category models
  */
 export class PullsCensusTake extends S.Opaque<PullsCensusTake, { readonly brand: unique symbol }>()(
@@ -570,6 +603,7 @@ export declare namespace PullsCensusTake {
   /**
    * `PullsCensusTake` on the wire.
    *
+   * @see {@link PullsCensusTake} for the schema that checks the `census` and `read` fields
    * @category models
    */
   export interface Encoded {

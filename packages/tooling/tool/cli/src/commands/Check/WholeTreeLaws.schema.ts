@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  * what it reads: any file of the tree, git's own index, or what is installed can change its answer. Its reason is in
  * `wholeTreeReasons`.
  *
+ * @see {@link WholeTreeLaw.Encoded} for the checks that run over the entire tree
  * @category models
  */
 // literal-case: the names of turbo tasks, as the tooling package's turbo.json keys them
@@ -39,6 +40,7 @@ export declare namespace WholeTreeLaw {
   /**
    * `WholeTreeLaw` as it is written: a task's name in its `turbo.json`.
    *
+   * @see {@link WholeTreeLaw} for the schema that checks the checks that run over the entire tree
    * @category models
    */
   export type Encoded =

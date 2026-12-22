@@ -28,6 +28,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The census counts these three; a run of any other event is counted apart.
  *
+ * @see {@link CiEvent.Encoded} for the input alternatives including `"pull_request"` and `"merge_group"`
  * @category models
  */
 // literal-case: GitHub's event names, as its API writes them
@@ -41,6 +42,7 @@ export declare namespace CiEvent {
   /**
    * `CiEvent` as GitHub writes it.
    *
+   * @see {@link CiEvent} for the schema that distinguishes the cases including `"pull_request"` and `"merge_group"`
    * @category models
    */
   export type Encoded = "pull_request" | "merge_group" | "push"
@@ -49,6 +51,7 @@ export declare namespace CiEvent {
 /**
  * How a run or a job of GitHub Actions ended
  *
+ * @see {@link Conclusion.Encoded} for the input alternatives including `"success"` and `"failure"`
  * @category models
  */
 // literal-case: GitHub's conclusions, as its API writes them
@@ -70,6 +73,7 @@ export declare namespace Conclusion {
   /**
    * `Conclusion` as GitHub writes it.
    *
+   * @see {@link Conclusion} for the schema that distinguishes the cases including `"success"` and `"failure"`
    * @category models
    */
   export type Encoded =
@@ -97,6 +101,7 @@ const conclusion = Conclusion.pipe(
  * A run as `actions/workflows/ci.yml/runs` lists it. `run_attempt` is above 1 for a run started again; the listing
  * shows its latest attempt.
  *
+ * @see {@link WorkflowRun.Encoded} for fields such as `id` and `event`
  * @category models
  */
 export class WorkflowRun extends S.Opaque<WorkflowRun, { readonly brand: unique symbol }>()(
@@ -119,6 +124,7 @@ export declare namespace WorkflowRun {
   /**
    * `WorkflowRun` on the wire.
    *
+   * @see {@link WorkflowRun} for the schema that checks fields such as `id` and `event`
    * @category models
    */
   export interface Encoded {
@@ -139,6 +145,7 @@ export declare namespace WorkflowRun {
  * A job as `actions/runs/<id>/jobs` lists it: made when its run reached it, started when a runner took it, completed
  * when it ended.
  *
+ * @see {@link WorkflowJob.Encoded} for fields such as `name` and `conclusion`
  * @category models
  */
 export class WorkflowJob extends S.Opaque<WorkflowJob, { readonly brand: unique symbol }>()(
@@ -161,6 +168,7 @@ export declare namespace WorkflowJob {
   /**
    * `WorkflowJob` on the wire.
    *
+   * @see {@link WorkflowJob} for the schema that checks fields such as `name` and `conclusion`
    * @category models
    */
   export interface Encoded {
@@ -175,6 +183,7 @@ export declare namespace WorkflowJob {
 /**
  * A page of the run listing
  *
+ * @see {@link RunsPage.Encoded} for the `total_count` and `workflow_runs` fields
  * @category models
  */
 export class RunsPage extends S.Opaque<RunsPage, { readonly brand: unique symbol }>()(
@@ -195,6 +204,7 @@ export declare namespace RunsPage {
   /**
    * `RunsPage` on the wire.
    *
+   * @see {@link RunsPage} for the schema that checks the `total_count` and `workflow_runs` fields
    * @category models
    */
   export interface Encoded {
@@ -206,6 +216,7 @@ export declare namespace RunsPage {
 /**
  * A page of a run's jobs
  *
+ * @see {@link JobsPage.Encoded} for the `jobs` field
  * @category models
  */
 export class JobsPage extends S.Opaque<JobsPage, { readonly brand: unique symbol }>()(
@@ -223,6 +234,7 @@ export declare namespace JobsPage {
   /**
    * `JobsPage` on the wire.
    *
+   * @see {@link JobsPage} for the schema that checks the `jobs` field
    * @category models
    */
   export interface Encoded {
@@ -237,6 +249,7 @@ export declare namespace JobsPage {
  *
  * The window of runs the census reads, by when each was made, both ends counted, to the second.
  *
+ * @see {@link CensusSpan.Encoded} for the `since` and `until` fields
  * @category models
  */
 export class CensusSpan extends S.Opaque<CensusSpan, { readonly brand: unique symbol }>()(
@@ -250,6 +263,7 @@ export declare namespace CensusSpan {
   /**
    * `CensusSpan` on the wire: two ISO 8601 instants.
    *
+   * @see {@link CensusSpan} for the schema that checks the `since` and `until` fields
    * @category models
    */
   export interface Encoded {
@@ -261,6 +275,7 @@ export declare namespace CensusSpan {
 /**
  * The runs one listing gave for a window
  *
+ * @see {@link SpanListing.Encoded} for fields such as `span` and `total`
  * @category models
  */
 export class SpanListing extends S.Opaque<SpanListing, { readonly brand: unique symbol }>()(
@@ -277,6 +292,7 @@ export declare namespace SpanListing {
   /**
    * `SpanListing` on the wire.
    *
+   * @see {@link SpanListing} for the schema that checks fields such as `span` and `total`
    * @category models
    */
   export interface Encoded {
@@ -289,6 +305,7 @@ export declare namespace SpanListing {
 /**
  * A run with its jobs
  *
+ * @see {@link RunRead.Encoded} for the `run` and `jobs` fields
  * @category models
  */
 export class RunRead extends S.Opaque<RunRead, { readonly brand: unique symbol }>()(
@@ -302,6 +319,7 @@ export declare namespace RunRead {
   /**
    * `RunRead` on the wire.
    *
+   * @see {@link RunRead} for the schema that checks the `run` and `jobs` fields
    * @category models
    */
   export interface Encoded {
@@ -344,6 +362,7 @@ export const percentileKey = (description: string) =>
  *
  * Two nearest-rank percentiles of some times, none when none was measured; whole milliseconds or `null` in JSON.
  *
+ * @see {@link Spread.Encoded} for the `p50` and `p95` fields
  * @category models
  */
 export class Spread extends S.Opaque<Spread, { readonly brand: unique symbol }>()(
@@ -357,6 +376,7 @@ export declare namespace Spread {
   /**
    * `Spread` on the wire: milliseconds, or `null` for none measured.
    *
+   * @see {@link Spread} for the schema that checks the `p50` and `p95` fields
    * @category models
    */
   export interface Encoded {
@@ -368,6 +388,7 @@ export declare namespace Spread {
 /**
  * How an event's runs ended
  *
+ * @see {@link EventTally.Encoded} for fields such as `event` and `completed`
  * @category models
  */
 export class EventTally extends S.Opaque<EventTally, { readonly brand: unique symbol }>()(
@@ -385,6 +406,7 @@ export declare namespace EventTally {
   /**
    * `EventTally` on the wire.
    *
+   * @see {@link EventTally} for the schema that checks fields such as `event` and `completed`
    * @category models
    */
   export interface Encoded {
@@ -406,6 +428,7 @@ export declare namespace EventTally {
  * `completed_at` less its `started_at`. Both are measured over the jobs that were neither cancelled nor skipped and
  * have both times; the others are counted in `leftOut`.
  *
+ * @see {@link JobTally.Encoded} for fields such as `event` and `name`
  * @category models
  */
 export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol }>()(
@@ -423,6 +446,7 @@ export declare namespace JobTally {
   /**
    * `JobTally` on the wire.
    *
+   * @see {@link JobTally} for the schema that checks fields such as `event` and `name`
    * @category models
    */
   export interface Encoded {
@@ -443,6 +467,7 @@ export declare namespace JobTally {
  * From the run's `created_at` to the job's `completed_at`, over the runs in which the job concluded success or
  * failure; a run in which it did not (cancelled, skipped, absent) is counted in `unanswered`.
  *
+ * @see {@link AnswerTally.Encoded} for fields such as `event` and `name`
  * @category models
  */
 export class AnswerTally extends S.Opaque<AnswerTally, { readonly brand: unique symbol }>()(
@@ -459,6 +484,7 @@ export declare namespace AnswerTally {
   /**
    * `AnswerTally` on the wire.
    *
+   * @see {@link AnswerTally} for the schema that checks fields such as `event` and `name`
    * @category models
    */
   export interface Encoded {
@@ -473,6 +499,7 @@ export declare namespace AnswerTally {
 /**
  * How main's pushes ended
  *
+ * @see {@link MainTally.Encoded} for the `runs` and `failed` fields
  * @category models
  */
 export class MainTally extends S.Opaque<MainTally, { readonly brand: unique symbol }>()(
@@ -486,6 +513,7 @@ export declare namespace MainTally {
   /**
    * `MainTally` on the wire.
    *
+   * @see {@link MainTally} for the schema that checks the `runs` and `failed` fields
    * @category models
    */
   export interface Encoded {
@@ -502,6 +530,7 @@ export declare namespace MainTally {
  * What `ci census` found in a window of `ci.yml` runs: how many it read, the reruns and other events left out, each
  * event's runs, main's pushes, each required name's answer and each job's wait and work. First attempts only.
  *
+ * @see {@link Census.Encoded} for fields such as `span` and `runsRead`
  * @category models
  */
 export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>()(
@@ -528,6 +557,7 @@ export declare namespace Census {
   /**
    * `Census` on the wire, as `--json` prints it.
    *
+   * @see {@link Census} for the schema that checks fields such as `span` and `runsRead`
    * @category models
    */
   export interface Encoded {
