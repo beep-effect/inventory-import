@@ -160,7 +160,9 @@ export class SeedOperator extends S.Opaque<SeedOperator, { readonly brand: uniqu
     email: Email.pipe(S.annotateKey({ description: "The stage's named operator address" })),
     password: SeedSecret.pipe(S.annotateKey({ description: "The stage's operator password" }))
   }).pipe($I.annotate("SeedOperator", { description: "Credentials of the stage's named operator" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace SeedOperator {
   /**
    * The configured address and password before decoding.

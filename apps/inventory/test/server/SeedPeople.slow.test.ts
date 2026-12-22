@@ -101,7 +101,7 @@ layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => 
       never,
       TestFetch | HttpClient.HttpClient | Effect.Services<typeof snapshot>
     > {
-      const operator = yield* S.decodeEffect(SeedOperator)({
+      const operator = yield* SeedOperator.decodeEffect({
         email: operatorEmail,
         password: testAccountPassword
       }).pipe(Effect.orDie)

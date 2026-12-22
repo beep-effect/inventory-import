@@ -82,7 +82,7 @@ const danaNorth = { ...dana, memberId: "mem_dana_northline", role: "viewer" } as
 const prairieRoster = [dana, marcus, priya]
 const northlineRoster = [elena, tom, danaNorth]
 
-const operator = S.decodeEffect(SeedOperator)({
+const operator = SeedOperator.decodeEffect({
   email: "operator@example.invalid",
   password: "stub-operator-password"
 }).pipe(Effect.orDie)

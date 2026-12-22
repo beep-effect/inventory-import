@@ -56,8 +56,7 @@ import * as Aggregate from "@alchemy.run/domain/Aggregate"
 import * as Test from "@alchemy.run/test/Vitest"
 import * as State from "alchemy/State"
 
-import { GivenLocalSettings } from "@beep/infra/Inventory"
-import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
+import InventoryDev, { localStackState, withSeedOperator } from "@beep/infra/InventoryDev"
 import { FileType } from "@beep/schema/FileType"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
@@ -65,7 +64,6 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -149,12 +147,7 @@ const filesUnder = Effect.fnUntraced(function* (
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
 const seedEmail = "priya@example-works.test"
-const stack = beforeAll(
-  deploy(InventoryDev).pipe(
-    Effect.provideService(GivenLocalSettings, { AUTH_OPERATOR_EMAILS: Redacted.make(seedEmail) })
-  ),
-  { timeout: 240_000 }
-)
+const stack = beforeAll(deploy(InventoryDev).pipe(withSeedOperator(seedEmail)), { timeout: 240_000 })
 
 afterAll(
   Effect.gen(function* () {
@@ -217,6 +210,14 @@ class ReadyMember extends S.Opaque<ReadyMember, { readonly brand: unique symbol 
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(ReadyMember)
 }
 
+/** Use the accounts and password offered by the disposable site to a signed-out visitor. */
+const testAccountsAt = (url: string) =>
+  HttpClient.get(`${url}/api/v1/identity/session`).pipe(
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Offer.decodeUnknownEffect),
+    Effect.map((offer) => offer.features.testAccounts)
+  )
+
 /**
  * A test account signed in on the site over HTTP, as the sign-in page does: the first the page offers, or the one with
  * `email`; the `cookie` header the browser sends back from then on.
@@ -250,11 +251,7 @@ const signInAs: {
     HttpClient.HttpClient
   > {
     const http = yield* HttpClient.HttpClient
-    // Signed out, the page offers the test accounts and their password (a personal stage's are the repository's).
-    const signedOut = yield* http.get(`${url}/api/v1/identity/session`)
-    const signedOutBody = yield* signedOut.json
-    const offer = yield* Offer.decodeUnknownEffect(signedOutBody)
-    const accounts = offer.features.testAccounts.accounts
+    const { accounts, password } = yield* testAccountsAt(url)
     const account = yield* email.pipe(
       O.match({
         onNone: () => A.head(accounts),
@@ -265,7 +262,7 @@ const signInAs: {
     const signedIn = yield* http.execute(
       HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
         HttpClientRequest.setHeader("origin", url),
-        HttpClientRequest.bodyJsonUnsafe({ email: account.email, password: offer.features.testAccounts.password })
+        HttpClientRequest.bodyJsonUnsafe({ email: account.email, password })
       )
     )
     return yield* Headers.get(signedIn.headers, "set-cookie").pipe(
@@ -976,7 +973,8 @@ test(
     const url = String((yield* stack).url)
     // Existing test memberships start in D1. The site's seed founds each organization in the model and
     // adopts its existing ids. Only the operator signs the founding. Elena acts under her own cookie.
-    const operator = yield* S.decodeEffect(SeedOperator)({ email: seedEmail, password: testAccountPassword })
+    const { password } = yield* testAccountsAt(url)
+    const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
     yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
     const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
     const admin = yield* memberOf(url, cookie)
