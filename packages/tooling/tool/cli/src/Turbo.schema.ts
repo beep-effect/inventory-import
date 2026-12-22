@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * A task a `turbo.json` key names.
  *
  * @see {@link TurboTask.Encoded} for the input alternatives including `Root.Encoded` and `InPackage.Encoded`
+ * @see {@link TurboTaskKey} for how to read a task key in `turbo.json`
  * @category models
  */
 export const TurboTask = S.TaggedUnion({
@@ -137,6 +138,7 @@ const taskOf = (key: string): TurboTask => {
  * A `turbo.json` task key read into the task it names. Every key names one, so it always decodes.
  *
  * @see {@link TurboTaskKey.Encoded} for the turbo task key supplied as a string
+ * @see {@link TurboTask} for the task decoded from the key
  * @category models
  */
 export const TurboTaskKey = S.String.pipe(
@@ -162,7 +164,7 @@ export declare namespace TurboTaskKey {
   /**
    * The encoded value of `TurboTaskKey`, written out.
    *
-   * @see {@link TurboTaskKey} for the schema that checks the turbo task key supplied as a string
+   * @see {@link TurboTaskKey} for how each key is decoded into a task
    * @category models
    */
   export type Encoded = string
@@ -283,6 +285,8 @@ export declare namespace TurboGlob {
  * An input of a turbo task.
  *
  * @see {@link TurboInput.Encoded} for the input alternatives `Reads.Encoded` and `TakesOut.Encoded`
+ * @see {@link TurboInputText} for how a leading `!` changes the meaning of the pattern
+ * @see {@link TurboGlob} for the file pattern carried by both cases
  * @category models
  */
 export const TurboInput = S.TaggedUnion({
@@ -367,6 +371,7 @@ const globOf = (glob: string): TurboGlob =>
  * decodes.
  *
  * @see {@link TurboInputText.Encoded} for the turbo input text supplied as a string
+ * @see {@link TurboInput} for the decoded effect of the pattern
  * @category models
  */
 export const TurboInputText = S.String.pipe(
@@ -396,7 +401,7 @@ export declare namespace TurboInputText {
   /**
    * The encoded value of `TurboInputText`, written out.
    *
-   * @see {@link TurboInputText} for the schema that checks the turbo input text supplied as a string
+   * @see {@link TurboInputText} for how each string becomes an inclusion or exclusion
    * @category models
    */
   export type Encoded = string

@@ -80,6 +80,9 @@ export declare namespace ShownDigest {
  * What a press names, as the server read it with the import: the last change its stored rows had reached, and the
  * digest of what a confirm would do now. A screen sends both back with Confirm, and `seen` with Take back and Remove.
  *
+ * {@link SeenChange} identifies the last change and {@link ShownDigest} captures the preview.
+ * {@link TakeBackRequest} and {@link RemoveRequest} send only the change back from this pair.
+ *
  * @see {@link PressPicture.Encoded} for the `seen` and `shown` fields
  * @category models
  */
@@ -161,6 +164,7 @@ export declare namespace DownloadRequest {
  * Receipt metadata for a browser-generated Review CSV
  *
  * @see {@link ReviewDownloadRequest.Encoded} for fields such as `locale` and `catalogHash`
+ * @see {@link DownloadRequest} for the shared command id and revision
  * @category models
  */
 export class ReviewDownloadRequest extends S.Opaque<ReviewDownloadRequest, { readonly brand: unique symbol }>()(
@@ -181,6 +185,7 @@ export declare namespace ReviewDownloadRequest {
    * The revision, display language, catalog edition, digest and row count sent by the browser.
    *
    * @see {@link ReviewDownloadRequest} for the schema that checks fields such as `locale` and `catalogHash`
+   * @see {@link DownloadRequest.Encoded} for the inherited command id and revision fields
    * @category models
    */
   export interface Encoded extends DownloadRequest.Encoded {
@@ -199,6 +204,7 @@ export declare namespace ReviewDownloadRequest {
  * A take-back: the last change the Result step had received, and the press's own id.
  *
  * @see {@link TakeBackRequest.Encoded} for the `commandId` and `seen` fields
+ * @see {@link SeenChange} for the last change received by the screen
  * @category models
  */
 export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand: unique symbol }>()(
@@ -235,6 +241,7 @@ export declare namespace TakeBackRequest {
  * A removal: the last change the screen had received, and the press's own id.
  *
  * @see {@link RemoveRequest.Encoded} for the `commandId` and `seen` fields
+ * @see {@link SeenChange} for the last change received by the screen
  * @category models
  */
 export class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(

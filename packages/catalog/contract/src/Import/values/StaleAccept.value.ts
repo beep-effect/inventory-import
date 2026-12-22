@@ -26,6 +26,7 @@ import { TakenBackKind } from "./TakenBackKind.value.ts"
  * matched again. Stored answers from before `kind` existed decode as accepts.
  *
  * @see {@link StaleAccept.Encoded} for fields such as `rowId` and `field`
+ * @see {@link TakenBackKind} for the decisions that can be taken back
  * @category models
  */
 export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique symbol }>()(

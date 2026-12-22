@@ -24,6 +24,7 @@ import { ConfirmId } from "../../values/ConfirmId.id.ts"
  * The four counts a confirm's line of the history carries, wherever the line is read from.
  *
  * @see {@link ConfirmCounts.Encoded} for fields such as `created` and `updated`
+ * @see {@link ImportEvent} for the history entry that carries these counts
  * @category models
  */
 export class ConfirmCounts extends S.Opaque<ConfirmCounts, { readonly brand: unique symbol }>()(

@@ -108,6 +108,8 @@ export declare namespace PullRequestNumber {
  * The pinned source manifest records the library's commit, the pull request it is the head of when it is not a commit
  * of `main` (left out of the file otherwise), the day it was pinned, and every file kept.
  *
+ * {@link PullRequestNumber} identifies the pull request. {@link PinnedPackage} describes a package kept at this revision.
+ *
  * @see {@link Pin.Encoded} for fields such as `commit` and `pullRequest`
  * @category models
  */
@@ -298,6 +300,7 @@ export declare namespace ProxyVerdict {
  * Records what the proxy did and which host or plain HTTP target the request named.
  *
  * @see {@link ProxyAsked.Encoded} for the `verdict` and `host` fields
+ * @see {@link ProxyVerdict} for the possible outcomes of the proxy request
  * @category models
  */
 export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique symbol }>($I.id("ProxyAsked"))(
@@ -331,7 +334,7 @@ export declare namespace ProxyAsked {
  * The part of an installed package's manifest the install without the registry reads: its version, and the notice a
  * kept file's manifest carries.
  *
- * @see {@link InstalledManifest.Encoded} for the `version` field
+ * @see {@link InstalledManifest.Encoded} for the `version` and `"//"` notice fields
  * @category models
  */
 export class InstalledManifest extends S.Class<InstalledManifest, { readonly brand: unique symbol }>(
@@ -348,7 +351,7 @@ export declare namespace InstalledManifest {
   /**
    * `InstalledManifest` as it is written.
    *
-   * @see {@link InstalledManifest} for the schema that checks the `version` field
+   * @see {@link InstalledManifest} for the schema that checks the `version` and `"//"` notice fields
    * @category models
    */
   export interface Encoded {
@@ -365,6 +368,7 @@ export declare namespace InstalledManifest {
  * A file the registry serves: the package, and the SHA-256 of its bytes, which its address names.
  *
  * @see {@link RegistryFile.Encoded} for the `package` and `sha256` fields
+ * @see {@link RegistryAddress} for how a registry address names this package and digest
  * @category models
  */
 export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: unique symbol }>()(
@@ -412,6 +416,7 @@ const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/
  * ```
  *
  * @see {@link RegistryAddress.Encoded} for the registry address supplied as a string
+ * @see {@link RegistryFile} for the package and digest decoded from the address
  * @category models
  */
 export const RegistryAddress = S.String.pipe(

@@ -34,6 +34,7 @@ export const chunkRows = 500
  * The two things cancelling an upload can come to.
  *
  * @see {@link UploadDiscardKind.Encoded} for the input alternatives `"Discarded"` and `"NothingToDiscard"`
+ * @see {@link UploadDiscard} for the cases identified by these tags
  * @category models
  */
 export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).pipe(

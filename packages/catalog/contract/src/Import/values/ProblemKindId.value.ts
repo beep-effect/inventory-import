@@ -44,7 +44,7 @@ export const problemKinds = [
  *
  * **Details**
  *
- * The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API.
+ * The id of one kind of problem ({@link problemKinds}): what a row's problem is filed under on the screen and in the API.
  *
  * @see {@link ProblemKindId.Encoded} for the input alternatives including `"Missing"` and `"Column"`
  * @category models

@@ -111,6 +111,7 @@ const LineNumber = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * file twice.
  *
  * @see {@link Drift.Encoded} for fields such as `file` and `line`
+ * @see {@link RepoFile} for the path that identifies the file to repair
  * @category models
  */
 export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.id("Drift"))(

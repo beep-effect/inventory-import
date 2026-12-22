@@ -159,6 +159,8 @@ export declare namespace Singleton {
  * Every name `--family` takes: the offered families, the singletons and `app`, so each refused one is refused with
  * its own sentence and a name that is none of them by the flag itself, with the allowed values.
  *
+ * {@link Family} lists the package families and {@link Singleton} lists names for individual packages.
+ *
  * @see {@link FamilyName.Encoded} for the input alternatives including `Family.Encoded` and `Singleton.Encoded`
  * @category models
  */
@@ -180,7 +182,7 @@ export declare namespace FamilyName {
   /**
    * The encoded form accepted by the `FamilyName` schema.
    *
-   * @see {@link FamilyName} for the schema that distinguishes the cases including `Family.Encoded` and `Singleton.Encoded`
+   * @see {@link FamilyName} for the schema that distinguishes the cases including {@link Family.Encoded} and {@link Singleton.Encoded}
    * @category models
    */
   export type Encoded = Family.Encoded | Singleton.Encoded | "app"
@@ -194,6 +196,7 @@ export declare namespace FamilyName {
  * The four layers of a context, as a context package's `beep.layer` names them.
  *
  * @see {@link ContextLayer.Encoded} for the input alternatives including `"contract"` and `"domain"`
+ * @see {@link BeepBlock} for where a context package declares its layer
  * @category models
  */
 // literal-case: the beep.layer words people write in each package.json, the context folder names too
@@ -245,6 +248,8 @@ const names = S.Record(S.String, S.Unknown)
  * **Details**
  *
  * The `beep` block of a workspace's `package.json`: what kind of package it is, for the boundaries rule.
+ *
+ * The layer names come from {@link ContextLayer} for contexts and {@link UiSystemLayer} for UI packages.
  *
  * @see {@link BeepBlock.Encoded} for fields such as `family` and `context`
  * @category models
@@ -306,6 +311,7 @@ export declare namespace BeepBlock {
  * The parts of a `package.json` the rules read. Everything else in the file is ignored.
  *
  * @see {@link Manifest.Encoded} for fields such as `beep` and `name`
+ * @see {@link BeepBlock} for the repository metadata in the `beep` field
  * @category models
  */
 export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I.id("Manifest"))(

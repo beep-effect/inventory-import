@@ -163,6 +163,7 @@ export declare namespace SuggestionFallback {
  * Who provided suggestions for an import.
  *
  * @see {@link SuggestionAnswer.Encoded} for the input alternatives `AnsweredBy.Model.Encoded` and `Rules.Encoded`
+ * @see {@link SuggestionFallback} for why the rules supplied the answer
  * @category models
  */
 export const SuggestionAnswer = S.Union([

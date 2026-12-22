@@ -89,6 +89,7 @@ export declare namespace NpmDist {
  * One version of a package as npm lists it, the part read.
  *
  * @see {@link NpmVersion.Encoded} for the `dist` field
+ * @see {@link NpmDist} for the distribution data in `dist`
  * @category models
  */
 export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique symbol }>($I.id("NpmVersion"))(
@@ -115,7 +116,8 @@ export declare namespace NpmVersion {
  *
  * A package as npm's registry answers for it (its packument), the part read: its tags and versions.
  *
- * @see {@link NpmPackument.Encoded} for the `versions` field
+ * @see {@link NpmPackument.Encoded} for the `dist-tags` and `versions` fields
+ * @see {@link NpmVersion} for the record stored for each version
  * @category models
  */
 export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique symbol }>($I.id("NpmPackument"))(
@@ -138,7 +140,7 @@ export declare namespace NpmPackument {
   /**
    * `NpmPackument` as it is written.
    *
-   * @see {@link NpmPackument} for the schema that checks the `versions` field
+   * @see {@link NpmPackument} for the schema that checks the `dist-tags` and `versions` fields
    * @category models
    */
   export interface Encoded {
@@ -212,6 +214,8 @@ export declare namespace BlockMissing {
  * **Details**
  *
  * One block a release does not hold, and the name it stops at.
+ *
+ * {@link AlchemyBlock} identifies the block and {@link BlockMissing} describes what the release lacks.
  *
  * @see {@link CeilingGap.Encoded} for fields such as `block` and `missing`
  * @category models

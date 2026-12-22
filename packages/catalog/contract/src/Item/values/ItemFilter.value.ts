@@ -30,6 +30,8 @@ const FilterText = S.String.check(S.isMaxLength(maxFilterText))
  * (two entries, either of which may be empty for an open end). A filter whose operator does not suit its column is
  * ignored, never an error: the table can hold a half-typed filter.
  *
+ * {@link ItemFilterColumn} selects the field. {@link FilterOperator} selects the comparison.
+ *
  * @see {@link ItemFilter.Encoded} for fields such as `id` and `value`
  * @category models
  */

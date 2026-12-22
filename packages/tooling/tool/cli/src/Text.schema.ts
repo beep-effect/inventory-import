@@ -343,6 +343,7 @@ const partsOf = (path: string): RepoPathParts.Encoded => {
  * A repository path decoded into its parts; encoded, the path as written.
  *
  * @see {@link RepoPath.Encoded} for the repo path supplied as a string
+ * @see {@link RepoPathParts} for the components decoded from the path
  * @category models
  */
 export const RepoPath = S.String.pipe(
@@ -592,6 +593,7 @@ export declare namespace InsideCheckout {
  * folder, with every file under it, or one file.
  *
  * @see {@link PathCover.Encoded} for the input alternatives `Folder.Encoded` and `File.Encoded`
+ * @see {@link CoverPath} for how the written path distinguishes a folder from a file
  * @category models
  */
 export const PathCover = S.TaggedUnion({
@@ -679,6 +681,7 @@ export declare namespace PathCover {
  * ```
  *
  * @see {@link CoverPath.Encoded} for the cover path supplied as a string
+ * @see {@link PathCover} for the decoded file or folder
  * @category models
  */
 export const CoverPath = S.String.pipe(

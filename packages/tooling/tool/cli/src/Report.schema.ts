@@ -50,6 +50,7 @@ export declare namespace Stream {
  * One printed line (it may hold line breaks: it is one call to print).
  *
  * @see {@link Line.Encoded} for the `to` and `text` fields
+ * @see {@link Stream} for the destinations available for `to`
  * @category models
  */
 export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id("Line"))(

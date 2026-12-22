@@ -23,6 +23,8 @@ import { RowKey } from "./RowKey.value.ts"
  *
  * Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews.
  *
+ * Each {@link RowKey} maps to the {@link RowDecision} for that row.
+ *
  * @see {@link SavedDecisions.Encoded} for the decisions indexed by row
  * @category models
  */

@@ -49,6 +49,7 @@ export declare namespace CellExcerpt {
  * A cell value retained in full or as an excerpt for later explanation.
  *
  * @see {@link CaseText.Encoded} for the input alternatives `string` and `CellExcerpt.Encoded`
+ * @see {@link CellExcerpt} for the structured alternative to a plain string
  * @category models
  */
 export const CaseText = S.Union([S.String, CellExcerpt]).pipe(

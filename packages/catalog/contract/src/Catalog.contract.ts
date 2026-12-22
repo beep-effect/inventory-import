@@ -328,11 +328,11 @@ const DigitsNumber = S.String.check(
 ).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))
 
 /**
- * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none
+ * {@link ItemQuery} as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none
  *
  * **Details**
  *
- * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
+ * {@link ItemQuery} as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
  * JSON text, the way the data table kit writes them into a query string
  * (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and`).
  *

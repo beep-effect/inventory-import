@@ -107,6 +107,8 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  *
  * One value that differs from the file, and how it came to stand.
  *
+ * {@link ChangeHow} records how the value came to stand. {@link ChangeSource} identifies who was behind it.
+ *
  * @see {@link Change.Encoded} for input fields such as `how` and `field`
  * @category models
  */
@@ -207,6 +209,7 @@ export const changeHowWords = {
  * The English action labels persisted before PascalCase storage.
  *
  * @see {@link ChangeHowWords.Encoded} for the words assigned to each change method
+ * @see {@link ChangeHow} for the current names for the stored methods
  * @category models
  */
 export const ChangeHowWords = S.Literals([
@@ -359,6 +362,7 @@ const persistedBasis = S.Union([ProposalEvidence, legacyBasis]).pipe(
  * A change decoded from its stored JSON representation.
  *
  * @see {@link StoredJsonChange.Encoded} for input fields such as `how` and `field`
+ * @see {@link Change} for the record decoded from the stored JSON
  * @category models
  */
 export const StoredJsonChange = S.Union([

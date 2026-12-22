@@ -86,6 +86,7 @@ const hitOf = (line: string): O.Option<GrepHit.Encoded> =>
  * The hits of `git grep -n`, a line that is no hit dropped; encoded, each hit's file and line as git begins its line.
  *
  * @see {@link GrepHits.Encoded} for the grep hits supplied as a string
+ * @see {@link GrepHit} for the fields of each decoded result
  * @category models
  */
 export const GrepHits = S.String.pipe(
@@ -164,6 +165,7 @@ const pullMergeOf = (line: string): O.Option<PullMerge.Encoded> =>
  * start of its log line.
  *
  * @see {@link PullMerges.Encoded} for the pull merges supplied as a string
+ * @see {@link PullMerge} for the fields of each decoded result
  * @category models
  */
 export const PullMerges = S.String.pipe(
@@ -254,6 +256,7 @@ const mergeOfTwoOf = (line: string): O.Option<MergeOfTwo.Encoded> => {
  * each as its log line.
  *
  * @see {@link MergeLines.Encoded} for the merge lines supplied as a string
+ * @see {@link MergeOfTwo} for the fields of each decoded result
  * @category models
  */
 export const MergeLines = S.String.pipe(
@@ -328,6 +331,7 @@ const commitSubjectOf = (line: string): O.Option<CommitSubject.Encoded> => {
  * The commits of a log written `--format=%H%x09%s`, each split at its first tab; encoded, each as its log line.
  *
  * @see {@link CommitSubjects.Encoded} for the commit subjects supplied as a string
+ * @see {@link CommitSubject} for the fields of each decoded result
  * @category models
  */
 export const CommitSubjects = S.String.pipe(
@@ -402,6 +406,7 @@ const remoteRefOf = (line: string): O.Option<RemoteRef.Encoded> => {
  * The refs `git ls-remote` names, a line without a commit and a name dropped; encoded, each as its tab-separated line.
  *
  * @see {@link RemoteRefs.Encoded} for the remote refs supplied as a string
+ * @see {@link RemoteRef} for the fields of each decoded result
  * @category models
  */
 export const RemoteRefs = S.String.pipe(
@@ -498,6 +503,7 @@ const statusEntriesOf = (text: string): ReadonlyArray<StatusEntry.Encoded> => {
  * its entry, never as a path of its own. Encoded, each entry as git writes it.
  *
  * @see {@link StatusEntries.Encoded} for the status entries supplied as a string
+ * @see {@link StatusEntry} for the fields of each decoded result
  * @category models
  */
 export const StatusEntries = S.String.pipe(
@@ -621,6 +627,7 @@ const renamesOf = (text: string): ReadonlyArray<Rename.Encoded> => {
  * The renames in `git diff --name-status -M -z`, every other record walked over. Encoded, each as git writes a rename.
  *
  * @see {@link Renames.Encoded} for the renames supplied as a string
+ * @see {@link Rename} for the fields of each decoded result
  * @category models
  */
 export const Renames = S.String.pipe(
@@ -702,6 +709,7 @@ const rawChangeOf = ([meta, path]: ReadonlyArray<string>): O.Option<RawChange.En
  * (with the object names zeroed, which nothing reads).
  *
  * @see {@link RawChanges.Encoded} for the raw changes supplied as a string
+ * @see {@link RawChange} for the fields of each decoded result
  * @category models
  */
 export const RawChanges = S.String.pipe(

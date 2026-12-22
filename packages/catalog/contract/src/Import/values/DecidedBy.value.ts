@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  * Who settled a row that was not imported: a person left it out, or nobody had settled it yet.
  *
  * @see {@link DecidedByKind.Encoded} for the input alternatives `"Person"` and `"Nobody"`
+ * @see {@link DecidedBy} for the cases these tags distinguish
  * @category models
  */
 export const DecidedByKind = LiteralKit(["Person", "Nobody"]).pipe(

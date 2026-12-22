@@ -117,6 +117,7 @@ export declare namespace RelativeSpecifier {
  * A runtime's built-in module: `node:fs`, `cloudflare:workers`.
  *
  * @see {@link BuiltinSpecifier.Encoded} for fields such as `kind` and `written`
+ * @see {@link BuiltinScheme} for the supported runtime prefixes
  * @category models
  */
 export class BuiltinSpecifier extends S.Opaque<BuiltinSpecifier, { readonly brand: unique symbol }>()(
@@ -253,6 +254,7 @@ export declare namespace AbsoluteSpecifier {
  * A module specifier's kinds, each with its parts.
  *
  * @see {@link ModuleSpecifierParts.Encoded} for the input alternatives including `RelativeSpecifier.Encoded` and `BuiltinSpecifier.Encoded`
+ * @see {@link ModuleSpecifierKind} for the tags that distinguish the decoded cases
  * @category models
  */
 export const ModuleSpecifierParts = ModuleSpecifierKind.mapMembers(() =>
@@ -320,6 +322,7 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
  * anything else. Encoded, the text as written.
  *
  * @see {@link ModuleSpecifier.Encoded} for the module specifier supplied as a string
+ * @see {@link ModuleSpecifierParts} for the cases produced by decoding the text
  * @category models
  */
 export const ModuleSpecifier = S.String.pipe(
@@ -339,7 +342,7 @@ export declare namespace ModuleSpecifier {
   /**
    * The encoded value of `ModuleSpecifier`, written out.
    *
-   * @see {@link ModuleSpecifier} for the schema that checks the module specifier supplied as a string
+   * @see {@link ModuleSpecifier} for how to classify the written specifier and extract its parts
    * @category models
    */
   export type Encoded = string
@@ -743,6 +746,7 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
  * disk, an address, or anything else. Encoded, the text as written.
  *
  * @see {@link DependencySpec.Encoded} for the dependency spec supplied as a string
+ * @see {@link DependencySpecParts} for the decoded dependency fields
  * @category models
  */
 export const DependencySpec = S.String.pipe(

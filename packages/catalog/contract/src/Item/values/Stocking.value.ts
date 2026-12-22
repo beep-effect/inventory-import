@@ -23,6 +23,7 @@ import { IsoDate } from "./IsoDate.value.ts"
  * The three ways an item stands in the stock list.
  *
  * @see {@link StockingKind.Encoded} for the input alternatives including `"Active"` and `"Inactive"`
+ * @see {@link Stocking} for the stocking states these tags distinguish
  * @category models
  */
 export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).pipe(

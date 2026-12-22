@@ -289,11 +289,11 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
  *
  * **Details**
  *
- * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
+ * The codec reads and writes the flags a draft has always held ({@link RowDecisionFlags}), so an older saved decision still reads.
  *
  *
  *
- * @see {@link RowDecision.Encoded} for the `RowDecisionFlags.Encoded` input for RowDecision
+ * @see {@link RowDecision.Encoded} for the saved flags defined by {@link RowDecisionFlags.Encoded}
  * @category models
  */
 export const RowDecision = RowDecisionFlags.pipe(
@@ -327,7 +327,7 @@ export declare namespace RowDecision {
   /**
    * `RowDecision` on the wire.
    *
-   * @see {@link RowDecision} for the schema that checks the `RowDecisionFlags.Encoded` input for RowDecision
+   * @see {@link RowDecision} for the schema that checks the saved flags defined by {@link RowDecisionFlags.Encoded}
    * @category models
    */
   export type Encoded = RowDecisionFlags.Encoded
