@@ -66,6 +66,7 @@ const sanitised = (raw: string): string => {
  * characters.
  *
  * @see {@link TitleText.Encoded} for the title text supplied as a string
+ * @see {@link Title} for how raw session titles become printable text
  * @category models
  */
 export const TitleText = S.String.check(
@@ -103,6 +104,7 @@ export declare namespace TitleText {
  * A session's title from any source, sanitised as it is decoded: a title that is empty once cleaned does not decode.
  *
  * @see {@link Title.Encoded} for the title supplied as a string
+ * @see {@link TitleText} for the constraints on the resulting line
  * @category models
  */
 export const Title = S.String.pipe(
@@ -120,7 +122,7 @@ export declare namespace Title {
   /**
    * The encoded form accepted by the `Title` schema.
    *
-   * @see {@link Title} for the schema that checks the title supplied as a string
+   * @see {@link Title} for how the schema turns a string into one printable line
    * @category models
    */
   export type Encoded = string
@@ -214,7 +216,7 @@ export declare namespace Slug {
  *
  * **Details**
  *
- * A model or an entrypoint the footer knows: a `Slug` other than `unknown`.
+ * A model or an entrypoint the footer knows: a {@link Slug} other than `unknown`.
  *
  * @see {@link NamedSlug.Encoded} for the named slug supplied as a string
  * @category models
@@ -246,6 +248,7 @@ export declare namespace NamedSlug {
  * A model or an entrypoint as the footer writes it: its name, or `unknown`, read as none.
  *
  * @see {@link KnownSlug.Encoded} for the known slug supplied as a string
+ * @see {@link NamedSlug} for the value returned when the name is known
  * @category models
  */
 export const KnownSlug = S.String.pipe(
@@ -263,7 +266,7 @@ export declare namespace KnownSlug {
   /**
    * The encoded form accepted by the `KnownSlug` schema.
    *
-   * @see {@link KnownSlug} for the schema that checks the known slug supplied as a string
+   * @see {@link KnownSlug} for how the schema reads `unknown` as none and other names as optional values
    * @category models
    */
   export type Encoded = string
@@ -301,7 +304,7 @@ export declare namespace Place {
  *
  * **Details**
  *
- * A branch or a workspace the footer knows: a `Place` other than `unknown`.
+ * A branch or a workspace the footer knows: a {@link Place} other than `unknown`.
  *
  * @see {@link NamedPlace.Encoded} for the named place supplied as a string
  * @category models
@@ -333,6 +336,7 @@ export declare namespace NamedPlace {
  * A branch or a workspace as the footer writes it: its name, or `unknown`, read as none.
  *
  * @see {@link KnownPlace.Encoded} for the known place supplied as a string
+ * @see {@link NamedPlace} for the value returned when the name is known
  * @category models
  */
 export const KnownPlace = S.String.pipe(
@@ -350,7 +354,7 @@ export declare namespace KnownPlace {
   /**
    * The encoded form accepted by the `KnownPlace` schema.
    *
-   * @see {@link KnownPlace} for the schema that checks the known place supplied as a string
+   * @see {@link KnownPlace} for how the schema reads `unknown` as none and other names as optional values
    * @category models
    */
   export type Encoded = string
@@ -606,7 +610,8 @@ declare namespace PathHead {
  * packet.slug // => "x"
  * ```
  *
- * @see {@link PacketFromPath.Encoded} for the packet from path supplied as a string
+ * @see {@link PacketFromPath.Encoded} for the file path before decoding
+ * @see {@link Packet} for the packet identified by the path
  * @category models
  */
 export const PacketFromPath = S.String.check(
@@ -635,7 +640,7 @@ export declare namespace PacketFromPath {
   /**
    * The encoded value of `PacketFromPath`, written out.
    *
-   * @see {@link PacketFromPath} for the schema that checks the packet from path supplied as a string
+   * @see {@link PacketFromPath} for how the schema identifies a packet from a file path
    * @category models
    */
   export type Encoded = string

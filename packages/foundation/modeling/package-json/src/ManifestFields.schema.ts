@@ -273,6 +273,7 @@ export declare namespace OverrideValue {
  * ```
  *
  * @see {@link OverridesField.Encoded} for the map of package selectors to override values
+ * @see {@link OverrideValue} for the replacements allowed for each selector
  * @category models
  */
 export const OverridesField = S.Record(S.String, OverrideValue).pipe(
@@ -409,6 +410,7 @@ export declare namespace WorkspacesConfig {
  * ```
  *
  * @see {@link WorkspacesField.Encoded} for the list of workspace patterns or configuration object
+ * @see {@link WorkspacesConfig} for the object form of the workspace settings
  * @category models
  */
 export const WorkspacesField = listOrConfig(WorkspacesConfig).pipe(

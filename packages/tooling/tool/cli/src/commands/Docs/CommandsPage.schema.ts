@@ -129,6 +129,7 @@ export declare namespace ScriptsSource {
  * its help.
  *
  * @see {@link LineTarget.Encoded} for fields such as `entry` and `bins`
+ * @see {@link HelpTree} for the command hierarchy displayed by help
  * @category models
  */
 export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique symbol }>()(

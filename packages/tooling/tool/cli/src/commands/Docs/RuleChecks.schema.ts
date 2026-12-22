@@ -55,6 +55,7 @@ export declare namespace StandardLine {
  * `Check:` or `Judged:` outside a code block, and its last line that is not blank.
  *
  * @see {@link NumberedRule.Encoded} for fields such as `id` and `line`
+ * @see {@link StandardLine} for the location of the rule in a standard
  * @category models
  */
 export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: unique symbol }>()(
@@ -206,6 +207,8 @@ export declare namespace KnownCommands {
  * its last line, with one of neither form, with a `Check:` that names no command there is, or every rule held.
  *
  * @see {@link RuleChecksFinding.Encoded} for the input alternatives including `Missing.Encoded` and `Several.Encoded`
+ * @see {@link KnownCommands} for the commands a rule may cite
+ * @see {@link RuleClosing} for the closing line the check expects
  * @category models
  */
 export const RuleChecksFinding = S.TaggedUnion({

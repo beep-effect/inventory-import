@@ -75,6 +75,7 @@ const EMPTY_EDGE_NAMES: ReadonlyArray<string> = []
  * ```
  *
  * @see {@link ResolvedPackage.Encoded} for fields such as `name` and `version`
+ * @see {@link IntegrityHash} for the integrity value for the resolved package
  * @category models
  */
 export class ResolvedPackage extends S.Class<ResolvedPackage, { readonly brand: unique symbol }>(

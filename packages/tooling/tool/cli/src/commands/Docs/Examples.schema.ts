@@ -57,6 +57,7 @@ export declare namespace FenceMode {
  * One `ts` fence of a doc block: where it is, the example's title when it has one, how it runs, and its code.
  *
  * @see {@link DocFence.Encoded} for fields such as `line` and `title`
+ * @see {@link FenceMode} for how an example is checked
  * @category models
  */
 export class DocFence extends S.Opaque<DocFence, { readonly brand: unique symbol }>()(

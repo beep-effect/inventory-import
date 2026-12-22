@@ -347,6 +347,7 @@ export declare namespace OperationInventory {
  * Extra curated operation specification declared in a `CurationsFile`
  *
  * @see {@link CuratedExtraOperation.Encoded} for fields such as `operationId` and `resource`
+ * @see {@link CurationsFile} for the file containing the extra operations
  * @category models
  */
 export class CuratedExtraOperation extends S.Opaque<CuratedExtraOperation, { readonly brand: unique symbol }>()(

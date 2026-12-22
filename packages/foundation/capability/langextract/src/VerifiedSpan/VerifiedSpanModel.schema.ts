@@ -233,7 +233,7 @@ export declare namespace VerifiedSpanAttemptFailureReason {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptFailureReason}.
    *
-   * @see {@link VerifiedSpanAttemptFailureReason} for the schema that distinguishes the cases {@link VerifiedSpanErrorReason.Encoded} and {@link VerifiedTextAnchorErrorReason.Encoded}
+   * @see {@link VerifiedSpanAttemptFailureReason} for the schema that combines the literals of {@link VerifiedSpanErrorReason.Encoded} and {@link VerifiedTextAnchorErrorReason.Encoded}
    * @category models
    */
   export type Encoded = VerifiedSpanErrorReason.Encoded | VerifiedTextAnchorErrorReason.Encoded
@@ -829,7 +829,7 @@ export declare namespace BeginVerifiedSpanHistoryInput {
  * ```
  *
  * @see {@link ContinueVerifiedSpanHistoryInput.Encoded} for the inherited run fields
- * @see {@link VerifiedSpanHistory} for the history that supplies the inherited run fields
+ * @see {@link VerifiedSpanHistory} for the history that supplies the matter, expected source, mode and predecessor
  * @category models
  */
 export class ContinueVerifiedSpanHistoryInput extends S.Opaque<

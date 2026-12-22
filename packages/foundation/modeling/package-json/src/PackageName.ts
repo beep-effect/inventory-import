@@ -33,6 +33,7 @@ import { fieldValueStatics } from "./internal/wire.ts"
  * ```
  *
  * @see {@link InvalidPackageNameError.Encoded} for the `_tag` and `input` fields
+ * @see {@link PackageName} for the rules for a valid package name
  * @category errors
  */
 export class InvalidPackageNameError extends S.TaggedError<InvalidPackageNameError, { readonly brand: unique symbol }>(

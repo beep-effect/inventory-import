@@ -103,6 +103,7 @@ export declare namespace PnpmCatalogPin {
  * ```
  *
  * @see {@link PnpmCatalogs.Encoded} for dependency pins grouped by catalog and package
+ * @see {@link PnpmCatalogPin} for the pin recorded for a package in a catalog
  * @category models
  */
 export const PnpmCatalogs = S.Record(S.String, S.Record(S.String, S.Union([S.String, PnpmCatalogPin]))).pipe(
@@ -254,6 +255,8 @@ export declare namespace PnpmExtension {
  * ```
  *
  * @see {@link LockfileExtension.Encoded} for the input alternatives `PnpmExtension.Encoded` and `BunExtension.Encoded`
+ * @see {@link BunExtension} for the metadata kept for Bun
+ * @see {@link PnpmExtension} for the metadata kept for pnpm
  * @category models
  */
 export const LockfileExtension = S.Union([PnpmExtension, BunExtension]).pipe(

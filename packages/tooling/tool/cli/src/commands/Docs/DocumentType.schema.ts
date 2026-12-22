@@ -923,7 +923,7 @@ const termText = DocumentText.check(S.isPattern(/\S/)).pipe(S.annotate({ expecte
  *
  * A word with its definition and the heading under which the glossary prints it.
  *
- * @see {@link TermFrontmatter.Encoded} for the `Term` record with `title` and `description`
+ * @see {@link TermFrontmatter.Encoded} for the title and the optional description and vocabulary fields
  * @category models
  */
 export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand: unique symbol }>()(
@@ -975,7 +975,7 @@ export declare namespace TermFrontmatter {
   /**
    * The encoded value of TermFrontmatter.
    *
-   * @see {@link TermFrontmatter} for the schema that checks the `Term` record with `title` and `description`
+   * @see {@link TermFrontmatter} for how the schema requires exactly one of `description` and `vocabulary`
    * @category models
    */
   export interface Encoded {

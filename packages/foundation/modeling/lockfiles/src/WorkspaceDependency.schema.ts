@@ -36,6 +36,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link WorkspaceDependency.Encoded} for fields such as `from` and `to`
+ * @see {@link DependencyField} for the manifest section that introduced the dependency
  * @category models
  */
 export class WorkspaceDependency extends S.Class<WorkspaceDependency, { readonly brand: unique symbol }>(

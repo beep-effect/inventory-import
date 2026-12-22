@@ -44,7 +44,7 @@ const invalid: {
  * **Details**
  *
  * Models the `<name>@<version>[+<integrity>]` triple in its `package.json` field form. Shares
- * `SemVer.PinnableVersionString` and `CorepackIntegrityHash` with `@beep/npm-spec`'s `PackageManagerPin`, while
+ * {@link SemVer.PinnableVersionString} and {@link CorepackIntegrityHash} with `@beep/npm-spec`'s `PackageManagerPin`, while
  * accepting any lowercase manager name so real published manifests remain representable.
  *
  * **Example** (Construct a package manager pin without integrity)

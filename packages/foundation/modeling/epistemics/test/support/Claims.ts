@@ -42,7 +42,9 @@ type CoreEncoded = (typeof Claims.ClaimCore)["Encoded"]
 /**
  * The synthetic owner's branded immutable core.
  *
- * @see {@link Core.Encoded} for the input type before branding
+ * @see {@link Core.Encoded} for the encoded form of this fixture record
+ * @see {@link makeClaimCore} for how the factory defines the fields of a claim
+ * @see {@link Claims} for the fixture schemas, including the wrapped `ClaimCore`
  * @category models
  */
 export class Core extends S.Opaque<Core, { readonly brand: unique symbol }>()(Claims.ClaimCore) {}

@@ -20,7 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * The names the root `package.json` keeps: the closed list `scripts:check` holds, every other command reached as
  * `bun run beep <group> <command>`.
  *
- * @see {@link KeptScript.Encoded} for the script names retained during synchronization
+ * @see {@link KeptScript.Encoded} for the literal script names the root package.json keeps
  * @category models
  */
 // literal-case: script names in package.json, typed on the command line
@@ -51,7 +51,7 @@ export declare namespace KeptScript {
   /**
    * The encoded form accepted by the `KeptScript` schema.
    *
-   * @see {@link KeptScript} for the schema that checks the script names retained during synchronization
+   * @see {@link KeptScript} for how the schema checks script names in the root package.json
    * @category models
    */
   export type Encoded =

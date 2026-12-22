@@ -393,6 +393,7 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
  * A key of `patchedDependencies`, taken apart: the package, and the resolution its patches apply to.
  *
  * @see {@link PatchTarget.Encoded} for the `package` and `appliesTo` fields
+ * @see {@link PatchKey} for how the target is written as a key
  * @category models
  */
 export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique symbol }>()(
@@ -451,6 +452,7 @@ export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.p
  * ```
  *
  * @see {@link PatchKey.Encoded} for the patch key supplied as a string
+ * @see {@link PatchTarget} for the package and version decoded from the key
  * @category models
  */
 export const PatchKey = S.String.pipe(

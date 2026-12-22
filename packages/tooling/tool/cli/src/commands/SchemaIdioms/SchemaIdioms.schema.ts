@@ -105,6 +105,7 @@ export declare namespace SchemaIndexCodec {
  * `kind` is always `"Check"`, which sets a check apart in a `SchemaIndexEntry`.
  *
  * @see {@link SchemaIndexCheck.Encoded} for fields such as `kind` and `name`
+ * @see {@link SchemaIndexEntry} for the entry being checked
  * @category models
  */
 export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly brand: unique symbol }>()(
@@ -381,6 +382,7 @@ export declare namespace SchemaIndexSlice {
  * The topics accepted by the lookup command.
  *
  * @see {@link SchemaIdiomsLookupTopic.Encoded} for the input alternatives including `"string"` and `"number"`
+ * @see {@link SchemaWireType} for the available wire types
  * @category models
  */
 // literal-case: typed on the command line (`beep schema-idioms lookup <topic>`)

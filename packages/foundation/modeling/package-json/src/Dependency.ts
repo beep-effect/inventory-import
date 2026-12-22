@@ -30,6 +30,8 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link Dependency.Encoded} for fields such as `name` and `specifier`
+ * @see {@link DependencySpecifier} for the accepted forms of a dependency request
+ * @see {@link DependencyKind} for the section that declares a dependency
  * @category models
  */
 export class Dependency extends S.Class<Dependency, { readonly brand: unique symbol }>($I.id("Dependency"))(

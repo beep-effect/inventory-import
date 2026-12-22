@@ -52,6 +52,8 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link ImporterDependency.Encoded} for fields such as `name` and `specifier`
+ * @see {@link DependencyField} for the manifest section containing the dependency
+ * @see {@link DependencySpecifier} for the syntax accepted for a dependency
  * @category models
  */
 export class ImporterDependency extends S.Opaque<ImporterDependency, { readonly brand: unique symbol }>()(

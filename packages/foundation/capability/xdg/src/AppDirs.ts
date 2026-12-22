@@ -203,6 +203,7 @@ export declare namespace AppDirsError {
  * ```
  *
  * @see {@link AppDirsOverrideError.Encoded} for fields such as `_tag` and `directory`
+ * @see {@link AppDirOverrides} for where the caller sets the rejected path
  * @see {@link AppDirsNamespaceError} for failures specific to the namespace
  * @category errors
  */

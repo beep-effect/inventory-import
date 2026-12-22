@@ -278,7 +278,7 @@ export declare namespace BracketStringToPatternElement {
  * S.decodeEffect(PatternElementsFromString)(["[ADJ]", "[|the]"]).pipe(Effect.runSync).length // => 2
  * ```
  *
- * @see {@link PatternElementsFromString.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for PatternElementsFromString
+ * @see {@link PatternElementsFromString.Encoded} for the nonempty list of bracketed strings before parsing
  * @see {@link BracketStringToPatternElement} for how the parser reads each element
  * @category models
  */

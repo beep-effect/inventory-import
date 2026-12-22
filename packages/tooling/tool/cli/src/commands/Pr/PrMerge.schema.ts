@@ -333,6 +333,7 @@ export declare namespace MergeTarget {
  * Everything the gate weighs for one pull request at one moment.
  *
  * @see {@link MergeInput.Encoded} for fields such as `number` and `head`
+ * @see {@link MergeVerdict} for the decisions the gate can return
  * @category models
  */
 export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique symbol }>()(
@@ -438,6 +439,7 @@ class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
  * The gate's answer for one pull request at one moment.
  *
  * @see {@link MergeVerdict.Encoded} for the input alternatives including `Merge.Encoded` and `Wait.Encoded`
+ * @see {@link MergeInput} for the pull request facts the gate considers
  * @category models
  */
 export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Queue, Refuse)).pipe(

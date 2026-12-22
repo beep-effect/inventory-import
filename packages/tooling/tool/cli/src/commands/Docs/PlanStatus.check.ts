@@ -66,6 +66,7 @@ export declare namespace PlanStatus {
  * What `docs check` finds in the plans: a status cell that is more than its word, or that every cell holds.
  *
  * @see {@link PlanStatusFinding.Encoded} for the input alternatives `NotOneWord.Encoded` and `Held.Encoded`
+ * @see {@link PlanStatus} for the rule the status must satisfy
  * @category models
  */
 export const PlanStatusFinding = S.TaggedUnion({

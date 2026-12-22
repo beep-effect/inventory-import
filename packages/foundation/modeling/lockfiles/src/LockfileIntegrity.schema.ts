@@ -40,6 +40,7 @@ import { DEP_TYPES, isWorkspaceSpecifier } from "./internal/shared.ts"
  * ```
  *
  * @see {@link WorkspaceManifest.Encoded} for fields such as `name` and `dependencies`
+ * @see {@link LockfileIntegrity} for the result of comparing the manifests with the lockfile
  * @category models
  */
 export class WorkspaceManifest extends S.Opaque<WorkspaceManifest, { readonly brand: unique symbol }>()(
@@ -203,6 +204,7 @@ const unsatisfiedRows = (input: {
  * ```
  *
  * @see {@link LockfileIntegrity.Encoded} for fields such as `valid` and `missingWorkspaces`
+ * @see {@link WorkspaceManifest} for the declared dependencies used in the comparison
  * @category models
  */
 export class LockfileIntegrity extends S.Opaque<LockfileIntegrity, { readonly brand: unique symbol }>()(

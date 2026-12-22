@@ -35,6 +35,7 @@ import { fieldValueStatics } from "./internal/wire.ts"
  * ```
  *
  * @see {@link InvalidSpdxLicenseError.Encoded} for the `_tag` and `input` fields
+ * @see {@link SpdxLicense} for the schema that validates the license
  * @category errors
  */
 export class InvalidSpdxLicenseError extends S.TaggedError<InvalidSpdxLicenseError, { readonly brand: unique symbol }>(

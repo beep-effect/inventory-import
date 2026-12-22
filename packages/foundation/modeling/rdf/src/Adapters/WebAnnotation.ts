@@ -385,6 +385,7 @@ export declare namespace WebAnnotation {
  * ```
  *
  * @see {@link WebAnnotationAnchorRefusal.Encoded} for the input alternatives including `"SplitBoundary"` and `"OutOfRange"`
+ * @see {@link WebAnnotationAnchorRefused} for the error that carries this reason
  * @category models
  */
 export const WebAnnotationAnchorRefusal = LiteralKit([

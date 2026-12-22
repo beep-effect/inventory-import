@@ -148,6 +148,7 @@ export declare namespace CorpusFolder {
  * What a frontmatter block holds when YAML reads it as something other than a mapping: nothing, one value, or a list.
  *
  * @see {@link FrontmatterHolds.Encoded} for the input alternatives including `"Empty"` and `"Scalar"`
+ * @see {@link Frontmatter} for how the reader reports a block that is not a mapping
  * @category models
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
@@ -183,6 +184,8 @@ export declare namespace FrontmatterHolds {
  * them, for a schema of the document's type to decode, and the line of each top-level key.
  *
  * @see {@link Frontmatter.Encoded} for the input alternatives including `Absent.Encoded` and `Mapping.Encoded`
+ * @see {@link FileLine} for the line numbers recorded for top-level keys
+ * @see {@link FrontmatterHolds} for what YAML can contain instead of a mapping
  * @category models
  */
 export const Frontmatter = S.TaggedUnion({

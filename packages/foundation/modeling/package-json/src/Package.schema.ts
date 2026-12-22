@@ -114,6 +114,7 @@ export declare namespace DependencyMapField {
  * ```
  *
  * @see {@link StringMapField.Encoded} for the mapping from string keys to string values
+ * @see {@link BinField} for how the package maps executable names to paths
  * @category models
  */
 export const StringMapField = S.Record(S.String, S.String).pipe(
@@ -147,7 +148,8 @@ export declare namespace StringMapField {
  * BinField.is("./cli.js") // => true
  * ```
  *
- * @see {@link BinField.Encoded} for the input alternatives `string` and `StringMapField.Encoded`
+ * @see {@link BinField.Encoded} for the input alternatives `string` and {@link StringMapField.Encoded}
+ * @see {@link StringMapField} for the object form for multiple executables
  * @category models
  */
 export const BinField = S.Union([S.String, StringMapField]).pipe(
@@ -163,7 +165,7 @@ export declare namespace BinField {
   /**
    * `BinField` as it is encoded.
    *
-   * @see {@link BinField} for the schema that distinguishes the cases `string` and `StringMapField.Encoded`
+   * @see {@link BinField} for the schema that distinguishes the cases `string` and {@link StringMapField.Encoded}
    * @category models
    */
   export type Encoded = string | StringMapField.Encoded
@@ -465,6 +467,7 @@ export declare namespace PackageIndent {
  * ```
  *
  * @see {@link PackageFormatOptions.Encoded} for fields such as `indent` and `newline`
+ * @see {@link Package} for how to write the manifest with `toJsonString`
  * @category models
  */
 export class PackageFormatOptions extends S.Opaque<PackageFormatOptions, { readonly brand: unique symbol }>()(

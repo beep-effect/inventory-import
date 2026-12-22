@@ -129,6 +129,7 @@ export declare namespace EffectInstalledModule {
  * One row of the Effect module index: an installed module, the needs it answers, and the `@beep/*` workspace package that is the repo's chosen home for that need, when one is.
  *
  * @see {@link EffectModuleEntry.Encoded} for fields such as `specifier` and `packageName`
+ * @see {@link EffectNeed} for the needs assigned to a module
  * @category models
  */
 export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly brand: unique symbol }>()(
@@ -202,6 +203,8 @@ export declare namespace EffectModuleExclusion {
  * Every installed Effect module the index lists, sorted by specifier, the modules it excludes, and the effect version they came from.
  *
  * @see {@link EffectModuleIndex.Encoded} for fields such as `effectVersion` and `modules`
+ * @see {@link EffectModuleExclusion} for why a module can be omitted
+ * @see {@link EffectModuleEntry} for the fields of a listed module
  * @category models
  */
 export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly brand: unique symbol }>()(
@@ -235,6 +238,7 @@ export declare namespace EffectModuleIndex {
  * Every public leaf module of the installed effect package and one entry per installed `@effect/*` catalog package, sorted by specifier, before any need is assigned.
  *
  * @see {@link EffectInstalledModules.Encoded} for the `effectVersion` and `modules` fields
+ * @see {@link EffectInstalledModule} for the details recorded for each installed module
  * @category models
  */
 export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { readonly brand: unique symbol }>()(
@@ -266,6 +270,8 @@ export declare namespace EffectInstalledModules {
  * The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the `@beep/*` overlay of a listed module.
  *
  * @see {@link EffectModuleTables.Encoded} for fields such as `needs` and `exclusions`
+ * @see {@link EffectInstalledModules} for the installed modules the tables must cover
+ * @see {@link EffectModuleIndex} for the index built from the tables
  * @category models
  */
 export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly brand: unique symbol }>()(
@@ -407,6 +413,7 @@ export declare namespace EffectPackageManifest {
  * An exports-map key with one `*`, taken apart: what comes before the star and what after.
  *
  * @see {@link ExportPatternParts.Encoded} for the `base` and `trailer` fields
+ * @see {@link ExportPattern} for how the schema splits an export key
  * @category models
  */
 export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly brand: unique symbol }>()(
@@ -457,6 +464,7 @@ const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
  * ```
  *
  * @see {@link ExportPattern.Encoded} for the export pattern supplied as a string
+ * @see {@link ExportPatternParts} for the parts returned by the decoder
  * @category models
  */
 export const ExportPattern = S.String.check(
@@ -495,6 +503,8 @@ const tableSpecifier = S.String.pipe(S.annotateKey({ description: "The import sp
  * needs or exclusion key that is not installed, or an overlay key the index does not list.
  *
  * @see {@link TableProblem.Encoded} for the input alternatives including `Unplaced.Encoded` and `Doubled.Encoded`
+ * @see {@link EffectInstalledModules} for the set of modules used for comparison
+ * @see {@link EffectModuleTables} for the tables being checked
  * @category models
  */
 export const TableProblem = S.TaggedUnion({

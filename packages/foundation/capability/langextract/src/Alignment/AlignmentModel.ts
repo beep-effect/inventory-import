@@ -556,7 +556,7 @@ export declare namespace GroundedExtractionFromCandidate {
  * program.pipe(Effect.runSync, A.length) // => 1
  * ```
  *
- * @see {@link GroundedExtractionsFromCandidates.Encoded} for the list of extraction candidates
+ * @see {@link GroundedExtractionsFromCandidates.Encoded} for the list of {@link ExtractionCandidate.Encoded} inputs
  * @see {@link GroundedExtraction} for the result for each candidate
  * @category models
  */

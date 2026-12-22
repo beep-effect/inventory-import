@@ -1019,6 +1019,7 @@ const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated t
  * paragraph under it) does not decode.
  *
  * @see {@link EndedLogLine.Encoded} for the ended log line supplied as a string
+ * @see {@link Ended} for the experiment record decoded from the log line
  * @category models
  */
 export const EndedLogLine = S.String.pipe(

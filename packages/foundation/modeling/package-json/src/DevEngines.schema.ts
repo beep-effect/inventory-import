@@ -138,6 +138,7 @@ export declare namespace DevEngine {
  * ```
  *
  * @see {@link DevEngineOrArray.Encoded} for a single development engine or a list of engines
+ * @see {@link DevEngine} for the requirements for a single engine
  * @category models
  */
 export const DevEngineOrArray = singleOrArray(DevEngine).pipe(
@@ -172,6 +173,7 @@ export declare namespace DevEngineOrArray {
  * ```
  *
  * @see {@link DevEnginesSchema.Encoded} for fields such as `packageManager` and `runtime`
+ * @see {@link DevEngineOrArray} for how to specify one or more engines
  * @category models
  */
 export class DevEnginesSchema extends S.Opaque<DevEnginesSchema, { readonly brand: unique symbol }>()(

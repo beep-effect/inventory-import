@@ -81,6 +81,7 @@ export declare namespace TypeCount {
  * that is no YAML mapping, and a link whose target is not there.
  *
  * @see {@link GraphFinding.Encoded} for the input alternatives including `Counted.Encoded` and `Unparsed.Encoded`
+ * @see {@link TypeCount} for the count reported for each type
  * @category models
  */
 export const GraphFinding = S.TaggedUnion({

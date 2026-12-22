@@ -124,6 +124,7 @@ export declare namespace T3Thread {
  * The answer is an envelope whose single `thread` key holds the `T3Thread`. `FromJson` decodes it from the JSON text.
  *
  * @see {@link T3ThreadShow.Encoded} for the `thread` field
+ * @see {@link T3Thread} for the thread returned in the response
  * @category models
  */
 export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: unique symbol }>()(
