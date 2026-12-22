@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
@@ -58,6 +59,7 @@ import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -97,8 +99,14 @@ type Hosted = {
   readonly commits: () => number
 }
 
-/** A manual memory host, optionally holding just the draft writes from the group's own stream. */
-const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
+/** A manual memory host. A test may pause group projection or the item writer's read of the accepted plan. */
+const hosted = Effect.fnUntraced(function* ({
+  holdGroup,
+  beforeWriting
+}: {
+  readonly holdGroup: boolean
+  readonly beforeWriting: Effect.Effect<void>
+}): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
   const memory = InMemory.make({ manual: true })
   const store = yield* Layer.build(draftRowsMemory)
   const plans = yield* importResultsMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory), Layer.build)
@@ -162,13 +170,26 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       )
     })
   )
+  // The server prepares and replays against the original store below. Only the model waits to read it.
+  const storedPlans = Context.get(plans, ConfirmPlanStore)
+  const modelPlans = Context.add(
+    plans,
+    ConfirmPlanStore,
+    ConfirmPlanStore.of({
+      stage: storedPlans.stage,
+      get: Effect.fn("ConfirmPlanStore.get")((key) => beforeWriting.pipe(Effect.andThen(storedPlans.get(key)))),
+      expired: storedPlans.expired,
+      keepAccepted: storedPlans.keepAccepted,
+      removeExpired: storedPlans.removeExpired
+    })
+  )
   const model = yield* Layer.build(
     Catalog.layer(handlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(suggestionPassTwins),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
-      Layer.provide(Layer.succeedContext(plans)),
+      Layer.provide(Layer.succeedContext(modelPlans)),
       Layer.provide(draftStoreLayer)
     )
   )
@@ -211,7 +232,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   yield* memory.control.drain
   return {
     drafts,
-    plans: Context.get(plans, ConfirmPlanStore),
+    plans: storedPlans,
     itemRows: Context.get(rows, ItemRowStore),
     items: Context.get(itemContext, CatalogApi.Client),
     itemSent,
@@ -260,6 +281,7 @@ const prepare: {
 
 type PrepareFailure = S.SchemaError | Effect.Error<Prepared>
 type ConfirmEffect = ReturnType<Hosted["server"]["ConfirmImport"]>
+type SnapshotFailure = Effect.Error<ReturnType<Hosted["member"]["ImportStatus"]["snapshot"]>>
 type HistoryFailure = Effect.Error<ReturnType<Hosted["member"]["ImportStatus"]["list"]>>
 type GroupFailure = Effect.Error<ReturnType<Hosted["member"]["DecideGroup"]>>
 type ReviewFailure = Effect.Error<ReturnType<Hosted["member"]["ImportReview"]>>
@@ -272,10 +294,15 @@ describe("preparing a confirm press on the memory host", () => {
     "the server accepts the prepared command with the review's four counts and replays its receipt",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      PrepareFailure | Effect.Error<ConfirmEffect> | HistoryFailure | NoPlan,
+      PrepareFailure | Effect.Error<ConfirmEffect> | HistoryFailure | SnapshotFailure | NoPlan,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const started = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const host = yield* hosted({
+        holdGroup: false,
+        beforeWriting: Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)))
+      })
       const current = reviewForConfirm({ storedItems: confirmStock, out: false })
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
       const command = yield* prepare({ ...press(host), shown }, host)
@@ -310,8 +337,36 @@ describe("preparing a confirm press on the memory host", () => {
       const repeated = yield* host.server.ConfirmImport(replay, { commandId })
       expect(repeated).toEqual(receipt)
       expect(host.commits()).toBe(before + 1)
-      yield* host.drain
+      const writing = yield* Effect.forkScoped(host.drain)
+      yield* Deferred.await(started)
+      const during = yield* host.member.ImportStatus.snapshot(importId, { atLeast: receipt }).pipe(
+        Effect.ensuring(Deferred.succeed(release, undefined))
+      )
+      expect(during.state).toMatchObject({ status: "Imported", confirmedAt: 2, writtenAt: 0 })
+      yield* Fiber.join(writing)
+      // A manual drain can finish while the saga waits for ItemRows. Advance the same test clock as
+      // CreateItems.test.ts and deliver the follow-up through the platform before reading the result.
+      // The confirm receipt alone only fences the earlier ImportConfirmed event.
+      const settled = yield* host.drain.pipe(
+        Effect.andThen(TestClock.adjust("100 millis")),
+        Effect.andThen(host.member.ImportStatus.snapshot(importId, { atLeast: receipt })),
+        Effect.repeat({ until: ({ state }) => ImportState.guards.Imported(state) && state.writtenAt === 2, times: 5 })
+      )
+      // The bolt predates the model, so its planned replacement has no version. The writer skips it.
+      expect(settled.state).toMatchObject({
+        status: "Imported",
+        confirmedAt: 2,
+        writtenAt: 2,
+        created: 1,
+        updated: 0,
+        already: 1,
+        notImported: 2
+      })
       const history = yield* host.member.ImportStatus.list(importId)
+      const writes = A.filter(history.entries, (entry) => ItemsWritten.Event.is(entry.event))
+      expect(A.map(writes, (entry) => entry.event)).toMatchObject([
+        { plan: commandId, created: 1, updated: 0, skipped: [{ row: "row-3", why: "ChangedSince" }] }
+      ])
       expect(
         A.map(
           A.filter(history.entries, (entry) => ImportConfirmed.Event.is(entry.event)),
@@ -328,7 +383,7 @@ describe("preparing a confirm press on the memory host", () => {
       PrepareFailure | ReviewFailure | Effect.Error<ConfirmEffect>,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const read = yield* host.member.ImportReview({ importId })
       // The digest a screen would have made of the same rows, by the plan's own functions.
       const current = reviewForConfirm({ storedItems: confirmStock, out: false })
@@ -351,7 +406,7 @@ describe("preparing a confirm press on the memory host", () => {
       PrepareFailure | ReviewFailure | GroupFailure | Effect.Error<ConfirmEffect> | Effect.Success<ConfirmEffect>,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const behind = yield* host.member.ImportReview({ importId })
       yield* host.member.DecideGroup({
         importId,
@@ -394,7 +449,7 @@ describe("preparing a confirm press on the memory host", () => {
       PrepareFailure | NoPlan | Effect.Error<ItemCreate> | Effect.Error<ItemReplace>,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const bolt = yield* Effect.fromOption(A.findFirst(confirmStock, (item) => item.id === boltId))
       const sku = skuKey(bolt)
       const instance = itemKeyOf({ organizationId: ana.organizationId, sku })
@@ -458,7 +513,7 @@ describe("preparing a confirm press on the memory host", () => {
       PrepareFailure | NoPlan | Effect.Error<ConfirmEffect> | Effect.Error<ItemCreate> | Effect.Success<Prepared>,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const bolt = yield* Effect.fromOption(A.findFirst(confirmStock, (item) => item.id === boltId))
       const sku = skuKey(bolt)
       const instance = itemKeyOf({ organizationId: ana.organizationId, sku })
@@ -510,7 +565,7 @@ describe("preparing a confirm press on the memory host", () => {
       PrepareFailure | Effect.Success<ConfirmEffect>,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const before = host.commits()
       // The screen's picture is one change behind, and its digest differs from the new plan's.
       const command = yield* prepare({ ...press(host), seen: 0 }, host)
@@ -529,7 +584,7 @@ describe("preparing a confirm press on the memory host", () => {
   it.effect(
     "the bound expires with no plan when the draft's place is one change behind",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | Effect.Success<Prepared>, Scope.Scope> {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const read: DraftStoreShape["read"] = (id) =>
         Effect.map(host.drafts.read(id), (written) =>
           DraftRead.make(Struct.assign(written, { place: DraftPlace.make({ change: 0, standing: "Open" }) }))
@@ -556,7 +611,7 @@ describe("preparing a confirm press on the memory host", () => {
   it.effect(
     "a group count does not release the plan until the group's rows are written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | GroupFailure | NoPlan, Scope.Scope> {
-      const host = yield* hosted(true)
+      const host = yield* hosted({ holdGroup: true, beforeWriting: Effect.void })
       yield* host.member.DecideGroup({
         importId,
         step: "leave-out-two",
@@ -601,7 +656,7 @@ describe("preparing a confirm press on the memory host", () => {
   it.effect(
     "planAt names the rows read even when the place has advanced since the wait",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure, Scope.Scope> {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const reads = yield* Ref.make(0)
       const read: DraftStoreShape["read"] = Effect.fn("Test.readDraft")(function* (importId): Effect.fn.Return<
         DraftRead,
@@ -626,7 +681,7 @@ describe("preparing a confirm press on the memory host", () => {
       PrepareFailure | NoPlan | Effect.Success<Prepared>,
       Scope.Scope
     > {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const input = press(host)
       yield* prepare(input, host)
       const key = { organizationId: input.organizationId, commandId: input.commandId }
@@ -643,7 +698,7 @@ describe("preparing a confirm press on the memory host", () => {
   it.effect(
     "staging the same command id twice keeps the first plan and returns it to both callers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | NoPlan, Scope.Scope> {
-      const host = yield* hosted(false)
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       yield* prepare(press(host), host)
       const staged = yield* Effect.flatMap(
         host.plans.get({ organizationId: "org_prairie", commandId }),
