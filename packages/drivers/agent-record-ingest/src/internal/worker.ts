@@ -86,6 +86,8 @@ const handlerFor = memoize(app)
  * Cloudflare calls `fetch` to handle incoming requests and `scheduled` to check for quiet harnesses at the scheduled
  * time.
  *
+ * @see {@link IngestBindings} for the fetch handler
+ * @see {@link QuietBindings} for the scheduled handler
  * @category constants
  */
 export default {
