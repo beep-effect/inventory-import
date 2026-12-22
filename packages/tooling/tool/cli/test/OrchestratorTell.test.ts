@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -20,6 +21,7 @@ import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
@@ -52,12 +54,13 @@ import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts
 import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
-import type { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
+import { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeTarget } from "../src/commands/Pr/PrMerge.schema.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import buildLog from "./fixtures/TellBuildLog.fixture.json" with { type: "json" }
 import fallowLog from "./fixtures/TellFallowLog.fixture.json" with { type: "json" }
+import { inTree } from "./support/tree.ts"
 
 const now = DateTime.makeUnsafe("2026-12-10T12:00:00Z")
 
@@ -552,5 +555,49 @@ describe("orchestrator tell", () => {
       expect(A.map(written, (entry) => [entry.jobId, entry.outcome])).toStrictEqual([[7, "Unreachable"]])
       expect(A.some(tellLines(pass), (line) => Str.includes("no T3 thread to tell")(line.text))).toBe(true)
     }, Effect.scoped)
+  )
+})
+
+describe("the tell's T3 CLI", () => {
+  it.effect("only sends after it reads zero pending requests from the owner", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+case "$*" in
+  "thread send --help") echo "--steer" ;;
+  "thread show owner --messages 0 --json") cat state ;;
+  "thread send owner - --steer") cat > sent ;;
+  *) exit 2 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3"])
+        const steer = Effect.gen(function* () {
+          const service = yield* ThreadSend
+          yield* service.steer(ThreadPost.make({ threadId: "owner", message: "red job" }))
+        }).pipe(
+          Effect.provide(ThreadSend.layer),
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+          )
+        )
+        const state = repo.join(repo.root, "state")
+        const sent = repo.join(repo.root, "sent")
+        yield* repo.write(state, '{"thread":{"pendingRequestCount":1}}')
+        expect((yield* Effect.flip(steer)).said).toContain("waiting for the operator")
+        expect(yield* repo.exists(sent)).toBe(false)
+        for (const response of ['{"thread":{}}', "invalid"]) {
+          yield* repo.write(state, response)
+          expect((yield* Effect.flip(steer)).said).toContain("no valid pending request count")
+          expect(yield* repo.exists(sent)).toBe(false)
+        }
+        yield* repo.write(state, '{"thread":{"pendingRequestCount":0}}')
+        yield* steer
+        expect(yield* repo.text(sent)).toBe("red job")
+      })
+    )
   )
 })
