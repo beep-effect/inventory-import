@@ -10,8 +10,13 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { Story } from "@alchemy.run/domain/Story"
+
+import * as English from "@beep/locale/English"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
 
 import { Access } from "@inventory/access-domain/Access.model"
 import { CurrentActor } from "@inventory/access-domain/Actor/Actor.context"
@@ -62,9 +67,45 @@ it.effect("AuditTrail reads a change of role as its newest line, in the reader's
       Organization.ref(prairie),
       RoleChangeCounted.Event.make({ memberId: bo.memberId, from: "editor", to: "admin", by: ana.memberId })
     ),
-    Story.query(AuditTrail, {}, (trail) => {
+    Story.query(AuditTrail, { reader: O.none() }, (trail) => {
       expect(A.head(trail).pipe(O.map((line) => line.action))).toEqual(O.some("ChangedRole"))
       expect(A.every(trail, (line) => line.organizationId === prairie)).toBe(true)
-    })
+      expect(A.head(trail).pipe(O.map((line) => line.actionLabel))).toEqual(O.some("Changed a role"))
+    }),
+    Story.query(
+      AuditTrail,
+      { reader: O.some(Reader.make({ tag: readerTags.spanish, zone: English.formatters.reader.zone })) },
+      (trail) => {
+        expect(A.head(trail).pipe(O.map((line) => line.actionLabel))).toEqual(O.some("Cambió un rol"))
+      }
+    )
   )
 )
+
+it("accepts an audit request from before the reader was sent", () => {
+  const decode = S.decodeUnknownSync(AuditTrail.rpc.payloadSchema)
+  expect(decode({ input: {} }).input.reader).toEqual(O.none())
+})
+
+it.effect("AuditTrail keeps the newest 500 lines after 501 role changes and a later change elsewhere", () => {
+  const changes = A.makeBy(501, (i) =>
+    RoleChangeCounted.Event.make({
+      memberId: bo.memberId,
+      by: ana.memberId,
+      from: i % 2 === 0 ? "editor" : "admin",
+      to: i % 2 === 0 ? "admin" : "editor"
+    })
+  )
+  return story(
+    ...prairieHistory,
+    Story.given(Organization.ref(prairie), ...changes),
+    ...harborHistory,
+    Story.provide(CurrentActor, sessionOf({ who: ana, role: "admin" })),
+    Story.query(AuditTrail, { reader: O.none() }, (trail) => {
+      expect(trail).toHaveLength(500)
+      expect(A.every(trail, (line) => line.organizationId === prairie && line.action === "ChangedRole")).toBe(true)
+      expect(A.head(trail).pipe(O.map((line) => line.detail))).toEqual(O.some("u-bo: editor to admin"))
+      expect(A.last(trail).pipe(O.map((line) => line.detail))).toEqual(O.some("u-bo: admin to editor"))
+    })
+  )
+})
