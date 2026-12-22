@@ -335,6 +335,28 @@ const purchasingPreview = Effect.gen(function* () {
   return O.contains(branch, "feat/demo-invitations")
 })
 
+/** Only these site settings can also go to the local model Worker. */
+const sharedLocalSettings = ({
+  local,
+  kept,
+  localSettings
+}: {
+  readonly local: boolean
+  readonly kept: boolean
+  readonly localSettings: R.ReadonlyRecord<string, Redacted.Redacted<string>>
+}) => {
+  // The stack test supplies its operator through GivenLocalSettings. Only the disposable local stack
+  // shares this setting with the model Worker. It is absent from the settings read from .dev.vars.
+  const testOperators = local && !kept ? R.get(localSettings, "AUTH_OPERATOR_EMAILS") : O.none()
+  const localCollector = local
+    ? O.map(R.get(localSettings, "OTEL_EXPORTER_OTLP_ENDPOINT"), (endpoint) => ({
+        endpoint,
+        ...O.getSomesStruct({ headers: R.get(localSettings, "OTEL_EXPORTER_OTLP_HEADERS") })
+      }))
+    : O.none()
+  return { localCollector, testOperators }
+}
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -347,15 +369,7 @@ const workerSettings = Effect.gen(function* () {
   const previewBuild = local && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
-  // The stack test supplies its operator through GivenLocalSettings. Only the disposable local stack
-  // shares this setting with the model Worker. It is absent from the settings read from .dev.vars.
-  const testOperators = local && !kept ? R.get(localSettings, "AUTH_OPERATOR_EMAILS") : O.none()
-  const localCollector = local
-    ? O.map(R.get(localSettings, "OTEL_EXPORTER_OTLP_ENDPOINT"), (endpoint) => ({
-        endpoint,
-        ...O.getSomesStruct({ headers: R.get(localSettings, "OTEL_EXPORTER_OTLP_HEADERS") })
-      }))
-    : O.none()
+  const { localCollector, testOperators } = sharedLocalSettings({ local, kept, localSettings })
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept
