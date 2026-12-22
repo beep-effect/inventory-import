@@ -868,15 +868,38 @@ export declare namespace AccessEmails {
   export type Encoded = string
 }
 
-/** Only the site on production and a pull request preview can offer Discord sign-in (D61). */
-const discordSource = S.Struct({
-  from: S.tag("Environment"),
-  // literal-case: environment variable names passed by the deploy job
-  id: S.tag("DISCORD_CLIENT_ID"),
-  // literal-case: environment variable names passed by the deploy job
-  secret: S.tag("DISCORD_CLIENT_SECRET")
-}).pipe(
-  (source) => source.pipe(S.withConstructorDefault(Effect.sync(() => source.make({})))),
+/**
+ * The two environment variables a production or preview site reads together for Discord sign-in.
+ *
+ * @category models
+ */
+export class DiscordSource extends S.Opaque<DiscordSource, { readonly brand: unique symbol }>()(
+  S.Struct({
+    from: S.tag("Environment"),
+    // literal-case: the id variable read at deploy
+    id: S.tag("DISCORD_CLIENT_ID").pipe(S.annotateKey({ description: "The Discord application id variable" })),
+    // literal-case: the secret variable read at deploy
+    secret: S.tag("DISCORD_CLIENT_SECRET").pipe(S.annotateKey({ description: "The Discord client secret variable" }))
+  }).pipe($I.annotate("DiscordSource", { description: "The Discord application settings the site reads at deploy" }))
+) {}
+
+export declare namespace DiscordSource {
+  /**
+   * The deployment variable names for this stage's Discord application.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly from: "Environment"
+    // literal-case: the id variable read at deploy
+    readonly id: "DISCORD_CLIENT_ID"
+    // literal-case: the secret variable read at deploy
+    readonly secret: "DISCORD_CLIENT_SECRET"
+  }
+}
+
+const discordSource = DiscordSource.pipe(
+  S.withConstructorDefault(Effect.sync(() => DiscordSource.make({}))),
   S.annotateKey({ description: "The Discord client id and secret, read together at deploy" })
 )
 
@@ -975,13 +998,7 @@ export declare namespace ProductionPlan {
       readonly zone: "beep-effect.com"
     }
     readonly seeds: readonly []
-    readonly discord: {
-      readonly from: "Environment"
-      // literal-case: the id variable read at deploy
-      readonly id: "DISCORD_CLIENT_ID"
-      // literal-case: the secret variable read at deploy
-      readonly secret: "DISCORD_CLIENT_SECRET"
-    }
+    readonly discord: DiscordSource.Encoded
     // literal-case: an environment variable name the deploy reads
     readonly modelKey: { readonly from: "Environment"; readonly variable: "OPENROUTER_API_KEY" }
     // literal-case: an environment variable name the deploy reads
@@ -1173,7 +1190,7 @@ export declare namespace PreviewPlan {
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
     readonly scoreKey: NotGiven.Encoded
-    readonly discord: ProductionPlan.Encoded["discord"]
+    readonly discord: DiscordSource.Encoded
     readonly channelToken: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     // literal-case: an environment variable name the deploy reads

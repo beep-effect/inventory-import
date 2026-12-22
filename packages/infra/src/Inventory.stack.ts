@@ -562,7 +562,7 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
-  const discord = plan.discord.from === "Environment" ? yield* discordOf(plan.discord) : O.none()
+  const discord = yield* discordOf(plan.discord)
   const discordEnv = O.match(discord, {
     onNone: () => ({}),
     onSome: ({ id, secret }) => ({ DISCORD_CLIENT_ID: id, DISCORD_CLIENT_SECRET: secret })

@@ -98,8 +98,16 @@ const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"
 const cloudflareAccountName = "CLOUDFLARE_ACCOUNT_ID"
 
 // Each protected environment gets its own application. Never fall back to production for a preview.
-const productionDiscord = { id: "PRODUCTION_DISCORD_CLIENT_ID", secret: "PRODUCTION_DISCORD_CLIENT_SECRET" }
-const previewDiscord = { id: "PREVIEW_DISCORD_CLIENT_ID", secret: "PREVIEW_DISCORD_CLIENT_SECRET" }
+const productionDiscord = {
+  from: "Environment" as const,
+  id: "PRODUCTION_DISCORD_CLIENT_ID",
+  secret: "PRODUCTION_DISCORD_CLIENT_SECRET"
+}
+const previewDiscord = {
+  from: "Environment" as const,
+  id: "PREVIEW_DISCORD_CLIENT_ID",
+  secret: "PREVIEW_DISCORD_CLIENT_SECRET"
+}
 
 const seedOperatorPasswordVariable = "SEED_OPERATOR_PASSWORD"
 const previewAgentClientIdVariable = "PREVIEW_AGENT_CLIENT_ID"
@@ -267,29 +275,33 @@ export const github = Effect.gen(function* () {
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
   }).pipe(Alchemy.RemovalPolicy.retain())
 
+  const applications = [
+    ["Production", production, productionDiscord],
+    ["Preview", preview, previewDiscord]
+  ] as const
   yield* Effect.forEach(
-    [
-      ["Production", production, productionDiscord],
-      ["Preview", preview, previewDiscord]
-    ] as const,
-    ([scope, environment, names]) =>
-      Effect.gen(function* () {
-        const discord = yield* discordOf(names)
-        if (O.isSome(discord)) {
-          yield* GitHub.Variable(`${scope}DiscordClientId`, {
-            ...repository,
-            environment,
-            name: prod.discord.id,
-            value: discord.value.id
-          })
-          yield* GitHub.Secret(`${scope}DiscordClientSecret`, {
-            ...repository,
-            environment,
-            name: prod.discord.secret,
-            value: discord.value.secret
-          })
-        }
-      }),
+    applications,
+    Effect.fnUntraced(function* ([scope, environment, names]: (typeof applications)[number]): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      GitHub.Providers
+    > {
+      const discord = yield* discordOf(names)
+      if (O.isSome(discord)) {
+        yield* GitHub.Variable(`${scope}DiscordClientId`, {
+          ...repository,
+          environment,
+          name: prod.discord.id,
+          value: discord.value.id
+        })
+        yield* GitHub.Secret(`${scope}DiscordClientSecret`, {
+          ...repository,
+          environment,
+          name: prod.discord.secret,
+          value: discord.value.secret
+        })
+      }
+    }),
     { concurrency: 1, discard: true }
   )
 
