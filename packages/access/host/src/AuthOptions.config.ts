@@ -549,23 +549,32 @@ const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" 
 
 type ProviderUserInfo = Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]
 
+type Admission = (email: unknown) => boolean
+type ProviderRefusal = { readonly error: string }
+type LinkTarget = O.Option<{ readonly userId: string }>
+
 // Check the profile before looking up the browser session. Check the link target only
 // after support has been ruled out, so an operator always receives the support refusal.
-const discordProfileRefusal = (
-  { user, source }: ProviderUserInfo,
-  admits: (email: unknown) => boolean
-): O.Option<{ readonly error: string }> => {
+const discordProfileRefusal: {
+  (admits: Admission): (info: ProviderUserInfo) => O.Option<ProviderRefusal>
+  (info: ProviderUserInfo, admits: Admission): O.Option<ProviderRefusal>
+} = dual(2, (info: ProviderUserInfo, admits: Admission): O.Option<ProviderRefusal> => {
+  const { user, source } = info
   if (source.oauth?.providerId !== "discord") return O.none()
   if (user.emailVerified !== true) return O.some({ error: "discord_email_unverified" })
   if (source.action === "create-user" && !admits(user.email)) return O.some({ error: "signup_disabled" })
   return O.none()
-}
+})
 
-const discordLinkRefusal = ({ user, source }: ProviderUserInfo, link: O.Option<{ readonly userId: string }>) => {
+const discordLinkRefusal: {
+  (link: LinkTarget): (info: ProviderUserInfo) => void | ProviderRefusal
+  (info: ProviderUserInfo, link: LinkTarget): void | ProviderRefusal
+} = dual(2, (info: ProviderUserInfo, link: LinkTarget): void | ProviderRefusal => {
+  const { user, source } = info
   if (source.oauth?.providerId !== "discord") return
   if (!O.exists(link, (target) => target.userId === user.id)) return { error: "discord_link_required" }
   return
-}
+})
 
 /**
  * Builds the shared settings from {@link AuthRulesInput}, omitting absent third-party options.

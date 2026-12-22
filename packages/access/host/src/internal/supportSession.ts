@@ -6,6 +6,7 @@
 
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -73,6 +74,9 @@ export const activeSession = Effect.fnUntraced(function* (
   return current
 })
 
+type LinkTarget = O.Option<{ readonly userId: string }>
+type LinkRefusal = O.Option<{ readonly error: string }>
+
 /**
  * Refuse an explicit provider link when the browser is in a support session.
  *
@@ -83,13 +87,50 @@ export const activeSession = Effect.fnUntraced(function* (
  *
  * @category programs
  */
-export const supportLinkRefusal = Effect.fn("Auth.supportLinkRefusal")(function* (
-  ctx: GenericEndpointContext,
-  link: O.Option<{ readonly userId: string }>
-): Effect.fn.Return<O.Option<{ readonly error: string }>, APIError> {
-  if (O.isNone(link)) return O.none()
-  const current = yield* activeSession(ctx)
-  return O.exists(current, ({ session }) => marked(session))
-    ? O.some({ error: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
-    : O.none()
-})
+export const supportLinkRefusal: {
+  /**
+   * Data-last, with the link target ready for the browser context.
+   *
+   * **Example** (Preparing a check for a provider link)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { supportLinkRefusal } from "./supportSession.ts"
+   *
+   * const checkBrowser = supportLinkRefusal(O.some({ userId: "user_ada" }))
+   * typeof checkBrowser
+   * // => "function"
+   * ```
+   */
+  (link: LinkTarget): (ctx: GenericEndpointContext) => Effect.Effect<LinkRefusal, APIError>
+  /**
+   * Data-first, with the browser context and the callback's optional target.
+   *
+   * **Example** (Checking whether an ordinary sign-in is refused)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import type { GenericEndpointContext } from "@better-auth/core"
+   * import { supportLinkRefusal } from "./supportSession.ts"
+   *
+   * const refused = (ctx: GenericEndpointContext) =>
+   *   supportLinkRefusal(ctx, O.none()).pipe(Effect.map(O.isSome))
+   * typeof refused
+   * // => "function"
+   * ```
+   */
+  (ctx: GenericEndpointContext, link: LinkTarget): Effect.Effect<LinkRefusal, APIError>
+} = dual(
+  2,
+  Effect.fn("Auth.supportLinkRefusal")(function* (
+    ctx: GenericEndpointContext,
+    link: LinkTarget
+  ): Effect.fn.Return<LinkRefusal, APIError> {
+    if (O.isNone(link)) return O.none()
+    const current = yield* activeSession(ctx)
+    return O.exists(current, ({ session }) => marked(session))
+      ? O.some({ error: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+      : O.none()
+  })
+)
