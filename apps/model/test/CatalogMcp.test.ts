@@ -9,7 +9,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
 import * as HttpEffect from "effect/http/HttpEffect"
-import * as TestClock from "effect/testing/TestClock"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { JsonValue } from "@beep/schema/Wire"
 
@@ -18,12 +19,13 @@ import { catalogMcpRequest, modelsWorker } from "@inventory/model-app/Models"
 
 import { seedItemsOnCron } from "../src/ItemSeed.host.ts"
 import { ana, hal } from "./support/binding.ts"
-import { Hosted, bolt } from "./support/catalog.ts"
+import { bolt, hostedOn } from "./support/catalog.ts"
 
 it.effect(
   "lists only the two read-only Items queries",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const services = yield* Layer.build(Hosted).pipe(Effect.orDie)
+    const memory = InMemory.make()
+    const services = yield* memory.layer.pipe(hostedOn, Layer.build, Effect.orDie)
     const source = yield* bolt
     yield* seedItemsOnCron().pipe(
       Effect.provideService(
@@ -36,7 +38,8 @@ it.effect(
       ),
       Effect.provideContext(services)
     )
-    yield* TestClock.adjust("200 millis")
+    // The seed commits the item before the background delivery writes its ItemRows projection.
+    yield* Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
     const worker = yield* modelsWorker.pipe(Effect.provideContext(services))
     const handler = HttpEffect.toWebHandler(worker.fetch)
     const page = "CatalogMemberApi_ItemsPage_ask"

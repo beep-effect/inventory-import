@@ -511,6 +511,11 @@ every input, including whether the sender saw the decision being replaced. The o
 
 ### catalog-31: An edit of one item is the command EditItem on the item, refused by name when someone changed it meanwhile
 
+The [item stories](../../packages/catalog/domain/test/Item.story.test.ts) check an accepted edit,
+a replay and a stale version. The [mutation list](../../packages/catalog/domain/mutants/mutants.json)
+targets the version, no-op and write checks and all five fields of ItemEdited. The newly added entries
+have no trial results yet.
+
 - **Block**: Command, Rejection, Event, Aggregate, Invariant, transition, Middleware, RequestContext, Annotations, Predict, Story, Prove
 - **Where**: `packages/catalog/contract/src/Catalog.contract.ts:293-315`, `packages/catalog/contract/src/Catalog.contract.ts:343`, `packages/catalog/contract/src/Item/Item.read.ts:331`, `packages/catalog/contract/src/Item/Item.read.ts:354`, `packages/catalog/model/src/Item/Items.handler.ts:42-68`, `packages/catalog/model/src/Item/ItemStore.port.ts:15-22`, `packages/catalog/model/src/Item/ItemStore.port.ts:51-54`, `packages/catalog/model/src/Catalog.memory.ts:919-930`, `packages/catalog/model/src/Catalog.memory.ts:1744-1798`, `packages/catalog/host/src/ItemStore.adapter.ts:134-143`, `packages/catalog/host/src/ItemStore.adapter.ts:486-558`, `packages/catalog/web/src/ItemEditor.screen.tsx:231`, `packages/catalog/web/src/ItemEditor.screen.tsx:242-267`, `packages/catalog/model/test/Endpoints.test.ts:117`
 - **Today**: `PUT /items/:id` takes `ItemEdit` (ten plain values and the `revision` the person saw; no SKU, tags, dimensions or vendors); the handler asks for the editor role, then `ItemStore.edit` writes the item and its audit line in one D1 batch guarded in SQL by `revision = edit.revision AND something differs`; an empty answer is read back as an `EditOutcome` (Edited, Same, Changed, Missing) that the handler turns into `ItemChanged { reason, item }` (409) or `ItemNotFound` (404). The same eleven-column comparison is written three times: SQL `editable`, the adapter's `same`, the twin's `sameAsEdit`; the screen sends it through `optimisticWrite`.
@@ -646,6 +651,7 @@ every input, including whether the sender saw the decision being replaced. The o
 
 ### catalog-40: Asking for suggestions becomes a recorded ask, a policy that starts a pass, and a saga that takes a call, asks and stores
 
+- **In progress, December 21**. The D1 case in `Suggestions.slow.test.ts` sends the same pass write twice and reads back its one stored suggestion and one activity line. A different fact under the same activity id must fail the batch. `SuggestionDeadline.story.test.ts` reads the completed run before and after a repeated start. The search still skips `SuggestOnAsk`.
 - **Block**: Command, Policy, Saga, Workflow engine, ExternalSystem, Story
 - **Where**: `packages/catalog/contract/src/Catalog.contract.ts:156-160`, `packages/catalog/contract/src/Import/Import.read.ts:507`, `packages/catalog/contract/src/Suggestion/Suggestion.read.ts:117`, `packages/catalog/contract/src/Answer/AnsweredBy.read.ts:17`, `packages/catalog/model/src/Import/Imports.handler.ts:194`, `packages/catalog/model/src/Import/Imports.handler.ts:834-850`, `packages/catalog/model/src/Import/Import.aggregate.ts:79-83`, `packages/catalog/model/src/Import/Import.aggregate.ts:213-222`, `packages/catalog/model/src/Import/Import.aggregate.ts:318`, `packages/catalog/model/src/Import/Import.aggregate.ts:566-571`, `packages/catalog/model/src/Import/Import.aggregate.ts:652`, `packages/catalog/model/src/Catalog.ports.ts:16`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:40`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:75-134`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:141-184`, `packages/catalog/model/src/Suggestion/SuggestionStore.port.ts:13-21`, `packages/catalog/model/src/Suggestion/SuggestionStore.port.ts:36`, `packages/catalog/model/src/Answer/ModelAllowance.external.ts:63-67`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:120`, `packages/catalog/host/src/SuggestionStore.adapter.ts:66-109`, `packages/catalog/host/src/ImportStore.adapter.ts:652-657`, `apps/inventory/migrations/0001_init.sql:202-223`
 - **Today**: `POST /imports/:id/suggest` runs the whole pass inside one request: review the import, take one call from the allowance only when a model is on, ask the model (or the rules), pass every answer through `guard`, mint an id per suggestion and one for the audit line with `SecureRandom` (`Suggestions.handler.ts:157`, `:160`), and store them with the line 'Asked for suggestions' in one D1 batch, each insert guarded by the import being open and `ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING`; it answers `SuggestOutcome { made, suggestions, answeredBy, lines }`. A request tried again takes a second call (the take has no key). `RecordSuggestion` and `SuggestionRecorded { by }` (`by` is the member's id) exist in the model and only count.
@@ -691,6 +697,10 @@ every input, including whether the sender saw the decision being replaced. The o
 
 ### catalog-43: An import's history of confirms and take-backs as a stream, built for imports confirmed before it existed
 
+The [history stories](../../packages/catalog/domain/test/Review.story.test.ts) cover a single take-back
+of two confirms. The [stream test](../../packages/catalog/domain/test/ImportHistory.test.ts) checks who
+can list and peek at the history. The deployment over earlier records remains unverified.
+
 - **Block**: Stream, Projection, Backfill, Event, Story
 - **Where**: `packages/catalog/contract/src/Import/Import.read.ts:303-332`, `packages/catalog/contract/src/Import/Import.read.ts:486-488`, `packages/catalog/model/src/Import/ImportStore.port.ts:597-601`, `packages/catalog/model/src/Import/Imports.handler.ts:427`, `packages/catalog/model/src/Import/Import.aggregate.ts:86-90`, `packages/catalog/model/src/Import/Import.aggregate.ts:97-101`, `packages/catalog/model/src/Import/Import.aggregate.ts:104-108`, `packages/catalog/host/src/ImportStore.adapter.ts:164-179`, `packages/catalog/host/src/ImportStore.adapter.ts:293`, `packages/catalog/host/src/ImportStore.adapter.ts:1559-1595`, `packages/catalog/host/src/ImportStore.adapter.ts:1716`, `packages/catalog/web/src/ResultStep.screen.tsx:121`, `packages/catalog/web/src/ResultStep.screen.tsx:200`, `packages/catalog/web/src/ResultStep.screen.tsx:232`, `packages/catalog/web/src/ResultStep.screen.tsx:414-419`
 - **Today**: `ImportView.history` is an array of the contract's own tagged union `ImportEvent` (`Confirmed`, `TakenBack`), rebuilt from `importBatch` rows on every read: one Confirmed a row, and one TakenBack for the first confirm of each take-back, its numbers summed over the confirms that take-back reversed, each with the person's name as stored at the time. It shares its name with the model's union of event classes in `Import.aggregate.ts`, and is read once with the import and never pushed.
@@ -706,6 +716,7 @@ every input, including whether the sender saw the decision being replaced. The o
 
 ### catalog-44: The table assistant's one model call is asked through a declared operation too
 
+- **Implementation**: The catalog now asks only `ViewReader` for table changes and `Suggester` and `SuggesterStatus` for import suggestions. Each adapter fixes its own answer schema. `ViewReader.adapters.test.ts` exercises malformed replies on the scripted reader and OpenRouter. `Endpoints.test.ts` checks the reason the person receives when the rules answer. `AssistantTools.test.ts` carries the scripted reader through the private binding. A search of app and package source finds no `Answerer` import. Hosted checks pending.
 - **Closed in part**: 2026-12-15, by [the table assistant's view call is a port of its own](../../explorations/alchemy-domain/decisions/2026-12-15-the-assistants-view-call-is-a-port-of-its-own.md). The view's call is the `ViewReader` port (`packages/catalog/domain/src/Assistant/ViewReader.port.ts`), a `Context.Service` and no `Domain.ExternalSystem`: its `status`, and one `read` of the request's table, columns, search box and words answering a `ViewReading` (the `ViewCommand` with the provider, model and fallback that gave it) or failing `AiUnavailable`. The question and what the model is told are `viewQuestion`'s (`ViewQuestion.rules.ts`); the twin over the `Answerer` port is `ViewReaderViaAnswerer` (`ViewReader.memory.ts`), and the host's adapter `ViewReaderOpenRouter` (`packages/catalog/host/src/ViewReader.adapter.ts`), beside `Suggester`'s. `answerView` asks the model only through `ViewReader`, with no `RuntimeContext`, and the rules still answer with the reason when no model can be asked, the answer does not fit or the day's calls are used (`Assistant.slow.test.ts` for no key and AI turned off, `Endpoints.test.ts` for a busy model, an answer that does not fit and the used allowance, `ViewReader.adapters.test.ts` for the port). What stays open: retiring `Answerer`, which `SuggesterViaAnswerer`, `ViewReaderViaAnswerer` and the catalog's memory twins still import.
 - **Block**: ExternalSystem
 - **Where**: `packages/catalog/model/src/Assistant/Assistant.handler.ts:74`, `packages/catalog/model/src/Assistant/Assistant.handler.ts:84`, `packages/catalog/model/src/Assistant/Assistant.handler.ts:93-103`, `packages/catalog/model/src/Assistant/Assistant.handler.ts:104`, `packages/catalog/model/src/Answer/Answerer.external.ts:60`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:113`
@@ -844,6 +855,7 @@ every input, including whether the sender saw the decision being replaced. The o
 
 ### access-05: The record keeps naming the agent and the person's name once the model takes the act
 
+- **In progress, December 21**. The D1 check in `packages/catalog/host/test/Suggestions.slow.test.ts` now builds the pass write with `suggestionsWrite`. It checks the persisted actor and Suggestions agent even after the store step is repeated. The [December 15 decision](../../explorations/alchemy-domain/decisions/2026-12-15-the-suggestion-pass-names-its-agent-inside-the-model.md) puts the agent inside the model.
 - **Block**: RequestContext, Event, Projection, Saga, Rejection
 - **Where**: `packages/catalog/host/src/internal/auditLine.ts:11-41`, `packages/catalog/host/src/ImportStore.adapter.ts:197`, `packages/catalog/host/src/ImportStore.adapter.ts:1322-1334`, `packages/catalog/host/src/AssistantLog.adapter.ts:11-23`, `packages/catalog/model/src/Actor/Actor.context.ts:18-22`, `apps/inventory/migrations/0001_init.sql:84-99`, `packages/kernel/src/Agent.context.ts:20`, `packages/kernel/src/Agent.context.ts:27`, `packages/kernel/src/AgentRun.schema.ts:20`, `packages/kernel/src/Actor.context.ts:41-46`, `packages/kernel/src/Activity.schema.ts:48-52`, `packages/kernel/src/Activity.schema.ts:68`, `packages/catalog/model/src/Import/Import.aggregate.ts:79-83`, `packages/catalog/model/src/Import/Import.aggregate.ts:566-571`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:40`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:113`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:171-178`, `packages/catalog/model/src/Assistant/Assistant.handler.ts:53`, `node_modules/@alchemy.run/domain/src/RequestContext.ts:93-100`
 - **Today**: Every catalog write puts a row in `activity` in its own batch with `actorId`, `actorName` (the name as it was then) and, for server code inside `asAgent(run)` (`CurrentAgent`, a plain `Context.Service`; `requireRole` also checks the run's `maxRole`, with a sentence of its own), `agent`; the suggestion's line reads "Asked for suggestions" with the file, the count and who answered. The model's `Actor` holds only `organizationId`, `memberId` and `role` and its events carry `by` alone, so `SuggestionRecorded { by }` does not say the "Suggestions" agent did it, and no `decide` knows an agent's cap.
@@ -1042,7 +1054,9 @@ every input, including whether the sender saw the decision being replaced. The o
 - **For the person**: The organization always keeps an admin, held in one place instead of in a rule and again in SQL. Must not lose: a person is added by the email they signed up with whatever its case, a second press does not add twice, and the People page's sentences do not change.
 - **Checked**: Opened every file named: the lines hold (PeopleStore.port.ts:128, MemberDirectory.port.ts:62, AuditTrailStore.port.ts:35, Access.memory.ts:56, both model tests at :23, the three slow tests). Four things were wrong. (1) The handler does not check the last-admin rule: `keepsAnAdmin` (LastAdmin.rules.ts:30) is called by the twin (PeopleStore.port.ts:210, 234) and restated in the adapter's SQL (PeopleStore.adapter.ts:67-69, 95, 110, 117); People.handler.ts:113-120 and 134-141 only word the store's answer. (2) `AMemberWhoIsInIsCounted` was checked, not proved, in trial 10 (research/07-review-decisions-trial.md:6888-6898, 6946; the brief's Relation row says "checked"); what was proved is the organization's invariant `AlwaysKeepsAnAdmin` and each decision's own rules. The finding called the relation proved, which breaks his split "proofs / tests, said plainly". (3) `Prove.decisionReport` takes the decision's class and its `source` (Prove.ts:590-593), not a command. (4) `MemberDirectory.memory` cannot simply go: Session.test.ts:23-63 tests which organization a signed-in person acts in, a read of rows the session keeps reading (decision 20: `MemberRows` writes the rows the session reads; decision 31 keeps `GET /identity/session` HTTP), not a member decision. Also added: the claim's key must hold the organization (Dana is in both, support.ts:38, 43), and a product point the finding decided quietly: today a second add with the same role is the same add and answers the person (People.handler.ts:73-79, People.slow.test.ts:58-61), while the brief's row says one of two admins is refused.
 
-### access-17: The seeded organizations and people are written as the model's facts, not as SQL rows
+### access-17: The seeded organizations and people are written as the model's facts, not as SQL rows _(in progress)_
+
+- **December 21**. The seed replay test sends the CLI requests to the local sign-in app. The memory host writes MemberRows to its D1 database. The test compares both runs, checks Dana’s admin session and reads Elena’s three people. This does not establish a hosted run. The original proposal follows.
 
 - **Block**: Decision, Api clients, Story
 - **Where**: `apps/inventory/seeds/organizations.sql:5-14`, `apps/inventory/cli/src/commands/Db/Migrate.command.ts`, `apps/inventory/cli/src/commands/Db/Accounts.command.ts`, `packages/access/host/src/TestAccounts.config.ts:22-61`, `packages/infra/src/Inventory.stack.ts:78-81`, `packages/infra/src/StagePlan.rules.ts:101`, `apps/inventory/test/server/support/app.ts:62-64`, `apps/inventory/test/server/support/app.ts:95`, `apps/inventory/test/server/support/app.ts:396-400`, `packages/access/host/src/SessionIdentity.adapter.ts:118`, `packages/access/domain/test/support.ts:38-60`, `packages/access/domain/src/Access.memory.ts:56`
@@ -1152,7 +1166,9 @@ every input, including whether the sender saw the decision being replaced. The o
 - **Fails without it**: A story per refusal (`Story.rejected(LastAdmin.make({}))` for the only admin demoted and removed; `PersonNotFound` for a member removed twice and for another organization's member), and the existing test that every refusal has its sentence in `sayError`, asserting the two sentences read as they do today.
 - **For the person**: "Sam Okafor is already in Example Works (test) as an editor." and "Nobody has signed up with nobody@example.test yet." read the same, beside the email typed. No sentence changes without his decision.
 
-### access-24: The test accounts' seed keeps only Better Auth's rows: the membership lines of `accounts.sql` become the model's facts _(not verified)_
+### access-24: The test accounts' seed keeps only Better Auth's rows: the membership lines of `accounts.sql` become the model's facts _(in progress)_
+
+- **December 21**. The replay test checks all six stored memberships across five accounts, including Dana as a viewer in Northline. The current seed adopts stored rows as the December 15 decisions specify. The SQL membership statements remain in place and this item stays open. The original proposal follows.
 
 - **Block**: Decision, Api clients, Projection
 - **Where**: `apps/inventory/seeds/accounts.sql:3`, `apps/inventory/seeds/accounts.sql:5`, `apps/inventory/seeds/accounts.sql:6`, `apps/inventory/cli/src/commands/Db/Accounts.command.ts`, `apps/inventory/cli/src/commands/Db/Migrate.command.ts`, `packages/access/host/src/TestAccounts.config.ts:3`
@@ -1816,6 +1832,10 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### web-27: The screen follows a confirm or a take-back it started, from the import's status, instead of waiting on one request
 
+[ConfirmPress](../../packages/catalog/domain/test/ConfirmPress.api.test.ts) pauses the item writer at its
+first plan read. The member asks for the status with the server's receipt before and after the release.
+The same command ID returns the same receipt. Reloading the screen during the write is still to check.
+
 - **Block**: View, Saga, Query, Api clients
 - **Where**: `packages/catalog/web/src/ReviewDraft.atoms.ts:363`, `packages/catalog/web/src/ReviewDraft.atoms.ts:377`, `packages/catalog/web/src/ReviewDraft.atoms.ts:389`, `packages/catalog/web/src/Imports.atoms.ts:240`, `packages/catalog/web/src/Imports.atoms.ts:272`, `packages/catalog/web/src/ResultStep.screen.tsx:190`, `packages/catalog/web/src/ResultStep.screen.tsx:192`
 - **Today**: The confirm is one request the draft machine sends (`call(api.imports.commit)` in the `Confirm` effect, ReviewDraft.atoms.ts:377): its answer is the whole `ImportView` with the result, put in place by `putConfirmed`. The take-back is `catalogApi.ask` (`takeBackImport`, Imports.atoms.ts:240), pressed from the Result step, and its button waits on that one answer. When a confirm's answer is lost the machine sends nothing more and asks for the import again, whose picture says what was written; both are one D1 batch, so there is nothing in between to show.
@@ -1830,6 +1850,10 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Checked**: Opened every file. The take-back is `catalogApi.ask` but at packages/catalog/web/src/Imports.atoms.ts:240-252, not in the two files named; the confirm is not `catalogApi.ask`: it is the draft machine's `Confirm` effect calling `call(api.imports.commit)` at ReviewDraft.atoms.ts:377, and a lost answer is already recovered today by asking for the import again (ReviewDraft.atoms.ts:389-392), so 'loses the answer' was overstated. Library: Api.ts has no saga (0 mentions), View.watch exists (View.ts:358), `atLeast` on view reads (Api.ts:140-258), `commandId` per call (Api.ts:1118). 'A count going up' cannot come from the import's own events folded into ImportStatus: the brief gives the import one event when the items are written (`ItemsWritten`, BRIEF 1050-1054, 'names proposed', 'not run'), and the count is 'from what is stored' (decision 5's answer, decision 17's 'the Result step counts up'), i.e. the query of web#27. 'A take-back in progress' is a new sentence, and what makes a take-back wait is 'not written' (BRIEF 1389-1396, 1429-1431): moved to blockedBy. Decisions 5, 17, 19, 31 are answered as cited; the row 'Saga' says move 4 while 'Order of moves' puts Item, its saga and ItemRows in move 3: move 3 kept.
 
 ### web-28: The Result step's numbers are read with the confirm's receipt
+
+[ImportResultCounts](../../packages/catalog/domain/test/ImportResultCounts.test.ts) compares the read
+with and without the receipt while each batch waits. The earlier states are NotConfirmed and Writing.
+The [fresh import](history/2026-12-21-move-3-readback.md) records the settled Result and D1 counts.
 
 - **Block**: Query, Projection, Api clients
 - **Where**: `packages/catalog/web/src/ResultStep.screen.tsx:149`, `packages/catalog/web/src/ResultStep.screen.tsx:152`, `packages/catalog/web/src/ResultStep.screen.tsx:205`, `packages/catalog/web/src/ResultStep.screen.tsx:230`, `packages/catalog/web/src/Imports.atoms.ts:31`, `packages/catalog/web/src/Imports.atoms.ts:272`, `packages/catalog/web/src/ReviewDraft.atoms.ts:377`
@@ -1936,6 +1960,11 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### web-35: The Result step's history lines come from the import's history stream
 
+[Result](../../packages/catalog/web/src/Result/ResultStep.atoms.ts) lists history again on each stream
+update. The [stories](../../packages/catalog/domain/test/Review.story.test.ts) check the order and totals
+and the [member API test](../../packages/catalog/domain/test/ImportHistory.test.ts) checks access across
+organizations. The test on a stage with an earlier confirm remains open.
+
 - **Block**: Stream, Projection, Backfill, Api clients
 - **Where**: `packages/catalog/web/src/ResultStep.screen.tsx:122-127`, `packages/catalog/web/src/ResultStep.screen.tsx:200`, `packages/catalog/web/src/ResultStep.screen.tsx:232`, `packages/catalog/web/src/ResultStep.screen.tsx:414-423`, `packages/catalog/web/src/ReviewDraft.atoms.ts:410`, `packages/catalog/model/src/Import/Imports.handler.ts:427`, `packages/catalog/host/src/ImportStore.adapter.ts:1559-1593`, `packages/catalog/contract/src/Import/Import.read.ts:303-331`
 - **Today**: `eventLine` words each `Confirmed` and `TakenBack` of `view.history`, which the server builds from `importBatch` rows with every `GET /imports/:id`: who by name, when, and numbers read from what the confirm and the take-back stored, one take-back of several confirms as one line. The same list gives the take-back's toast and whether a take-back was the last thing done.
@@ -1966,6 +1995,7 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### web-37: The Activity page's Events list (the audit trail) read as a query of the Access model
 
+- **In progress, December 21**. The Events tab now asks the member's `AuditTrail` query with the current reader. In the local app as Dana, Events 2 showed two rows after importing 155 items. Switching to Spanish changed the same two lines and switching back restored them. `AccessQueries.story.test.ts` covers the 500-line limit, wording and tenant. `AccessApi.test.ts` checks a missing session, another organization and a receipt. `NewestFirst.slow.test.ts` reads D1. The site route still serves `AuthTrialAccounts.command.ts` and `AuthTrialOperators.command.ts`. Retiring it awaits those callers and their tests.
 - **Block**: Query, Api clients, Middleware, Annotations
 - **Where**: `apps/inventory/src/web/Activity/ActivityPage.screen.tsx:46-48`, `apps/inventory/src/web/Activity/ActivityPage.screen.tsx:52-58`, `apps/inventory/src/web/Activity/ActivityPage.screen.tsx:69-71`, `packages/access/web/src/AuditEvents/AuditEvents.atoms.ts`, `packages/access/contract/src/Activity/AuditTrail.read.ts:17-19`, `packages/access/contract/src/Access.contract.ts:130-142`, `packages/access/domain/src/Activity/Activity.handler.ts:15-19`, `packages/access/host/src/AuditTrailStore.adapter.ts:36`, `apps/inventory/src/server/App.handlers.ts:56-63`
 - **Today**: `auditEvents` (AuditEvents.atoms.ts) reads `GET /api/v1/activity` once: the organization's newest 500 audit lines in one array, not paged (`AuditTrail`, `LIMIT 500`), searched, sorted and filtered in the browser by `ListTable`. The Events tab shows that array's length, the page opens on Events when Decisions is empty and Events is not, and the read is asked again only when a write says `accessKeys.activity` changed.
@@ -2444,6 +2474,10 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Checked**: Opened all three files: lines and 'today' hold (Catalog.ports.ts:16-32, Catalog.handlers.ts:11-18, Catalog.memory.ts:1906-1917). Model.layer takes one Layer of handlers (Model.ts:637-640, HandledBy at 480-495), so the Catalog.layer(Layer.mergeAll(...)) shape is right. Changed: (1) open decisions 42 (what answers the Items page), 43 and 44 (how suggestions start, calls per pass) were missing from blockedBy although the item registers ItemsPage, ItemFacets, SuggestOnAsk and SuggestionPass; (2) `ItemsBySku` and `CallAllowance` are not names in the brief (it says 'every item by SKU' and has the take go through Usage's TakeCall from move 2), so ModelAllowance leaves the port list at move 2, not 4 or 5; (3) Item and ItemRows land at move 3 under the order of moves, the queries at 4, the suggestions at 5; (4) added the files the item must change and did not name: test/Ports.test.ts (the test of handlersOf) and the host's CatalogTest.test-layer.ts, which builds on catalogMemory; (5) a missing handler Layer is a type error at Catalog.layer, a wrong registration a DefinitionError at build: said both; (6) what replaces handlersOf's check for a handler Layer is the boundaries law only, stated as a loss to accept, not hidden; (7) SuggestionStore and AssistantLog twins stay (suggestions unchanged until move 8, /assistant/view stays HTTP), so Catalog.memory.ts shrinks and does not go.
 
 ### host-25: `ImportHistory`, added at move 5, is filled from the events recorded since move 3 by the deploy's backfill
+
+[ImportHistory](../../packages/catalog/domain/test/ImportHistory.test.ts) reruns each accepted batch
+through the platform after its first appends have flushed. Four repeated inputs must leave four entries,
+one press and one completion each for Confirm and Take back. This does not establish a deployment backfill.
 
 - **Block**: Backfill, Projection, Stream
 - **Where**: `packages/catalog/contract/src/Import/Import.read.ts:303-331`, `packages/catalog/contract/src/Import/Import.read.ts:486`, `packages/catalog/host/src/ImportStore.adapter.ts:293-300`, `packages/catalog/web/src/ResultStep.screen.tsx:414-419`, `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`, `packages/catalog/model/src/Import/Import.aggregate.ts:104`, `packages/infra/src/Inventory.stack.ts:219-233`, `packages/infra/src/InventoryDev.stack.ts:25-29`, `.github/workflows/deploy.yml:81`
@@ -3258,6 +3292,11 @@ Original proposal before the operator-only decision:
 
 ### tests-28: The item editor's tests on the real model in memory, in place of a stand-in server
 
+The [editor test](../../packages/catalog/web/test/Items/ItemEditor.test.ts) sends both saves to the
+memory host before the table refreshes. It then sends the first values under a new command ID on
+the original version. Only the stale press should return ItemChanged with the second save's version.
+The [live check](history/2026-12-20-move-4-live.md) records the two saves.
+
 - **Block**: Host in memory, Api clients, Middleware, Projection, Query
 - **Where**: `packages/catalog/web/test/ItemEditor.test.ts:122-146`, `packages/catalog/web/test/ItemEditor.test.ts:150`, `packages/catalog/web/test/ItemEditor.test.ts:239-330`, `packages/catalog/web/test/ItemEditor.test.ts:332`, `packages/catalog/web/test/ItemEditor.test.ts:437`, `packages/catalog/web/test/ItemColumns.test.ts:47`, `packages/catalog/web/test/support/catalog.ts:42-70`, `packages/catalog/web/test/support/catalog.ts:65`, `packages/catalog/web/test/support/catalog.ts:83-110`
 - **Today**: `catalogClientWith` builds a fake `HttpApiClient` under an `unsafeAssert`, and each test writes its own `items.edit` and `items.page`: answers held back with `Deferred` (:122-146), fixed answers, and in one test (:239-330) a hand-kept `server.stored` with the revision rule written again in the test. That test's rule (a second save goes out on the revision the first answered with) is checked against the test's own copy of the server's rule.
@@ -3486,6 +3525,14 @@ Original proposal before the operator-only decision:
 
 ## Blocks with no use here
 
+### Usage after the December 21 inventory
+
+For ops-01, [ForgetAllowance](../../packages/usage/domain/src/Allowance/ForgetAllowance.rewrite.ts) uses
+`Domain.Rewrite` for [an organization's departure](../../explorations/alchemy-domain/decisions/2026-12-15-an-organization-that-leaves-takes-everything-of-its-own.md).
+The [allowance story](../../packages/usage/domain/test/Allowance.story.test.ts) runs the rewrite in memory and
+checks both organizations' views. The story runner handles the receipt. Neither Usage API exposes the rewrite.
+The operator command and the rest of the departure work remain open.
+
 ### Package at 6f7c0aa on December 21
 
 The original surveys below describe individual folders at the time of each sweep. This comparison covers
@@ -3541,7 +3588,7 @@ It does not prove that a migration, backfill or workflow ran.
 | EffectCluster, Rivet, Workerd | [Usage stays on Durable Objects](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md). The Worker uses Cloudflare's layer. No separate workerd pool or Rivet control plane runs here ([decision 57](../../explorations/alchemy-domain/BRIEF.md)). |
 | Cli, Http | The [operator command](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-command-posts-to-the-existing-founding-route.md) and [document](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-document-describes-the-site-founding-route.md) use the site route. A generated model client would bypass founding preparation. |
 | Mention | The MCP layer registers catalog reads through Ai. There is no `AI.Process` consuming mentions. |
-| Rewrite, Compaction | Decisions 38 and 39 retain recorded events. Take-back records a new fact. The roll-up proposed in catalog-48 would remove history. |
+| Rewrite, Compaction | At this revision, take-back recorded a new fact and no departure rewrite existed. See the Usage change above. The roll-up proposed in catalog-48 would remove history. |
 | Vault, VaultError, VaultLive, KeyStore, HostKeyStore, MemoryKeyStore, SqlKeyStore, KeyWrap, NoKeyWrap, RootKeyWrap | [Group rows stay unsealed](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md). No subject vault needs a key store, including Cloudflare's D1KeyStore, or a wrapper such as SecretKeyWrap. |
 | AWS, GCP | Neither provider hosts the models. Their key stores, KMS wrappers and receipt key implementations have no deployment here. The Worker supplies SecretReceiptKey in `apps/model/src/ModelServices.layer.ts`. |
 | Backfill, FanOut, CatchUp, TwoPhase | Cloudflare's host manages migrations and backfills, including its DomainClass, Migration, Router, Providers and Version modules. The Worker sets the backfill timeout in `ModelRuntime.host.ts`. The library coordinates fan-out, cursors and cross-instance commits. |
@@ -3562,7 +3609,7 @@ These are the remaining 26, grouped by the feature they belong to.
 | ReceiptKeyError, DefaultConsistency | Receipt key construction belongs to the supplied layer. No separate application handler interprets key errors. The application leaves the library's consistency default in place. |
 | AlreadyExecuted, AlreadyCancelled, NotScheduled, UnexpectedVersion, ImportOutOfOrder | These are Aggregate failures. The app uses its own domain rejections for decisions and has no recovery branch keyed to these library error classes. It does not import old event logs. |
 | OrderBy | The Items query owns sorting in its input. See the original OrderBy finding below. |
-| CompactionLossy, CompactionReceipt, InvariantBroken, RewriteReceipt | No compaction or rewrite runs, so no code consumes their receipts or handles their failures. |
+| CompactionLossy, CompactionReceipt, InvariantBroken, RewriteReceipt | No application code consumes these receipts or handles these failures. The library handles the receipt in the Usage story. |
 | Sealed, DestroyedKey, ShredOptions, SubjectShredded, VaultTest, sealedInTest | No sealed field needs a shred operation or test vault. |
 
 The wildcard also exposes 17 nested modules beyond the six directory entry points.

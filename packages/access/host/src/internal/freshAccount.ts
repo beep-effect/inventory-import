@@ -87,6 +87,7 @@ const activeAccountRoutes = HashSet.fromIterable<string>([
   "/list-sessions",
   "/revoke-session",
   "/list-accounts",
+  "/link-social",
   "/oauth2/get-consents",
   "/oauth2/public-client",
   "/oauth2/delete-consent",

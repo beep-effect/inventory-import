@@ -97,30 +97,20 @@ const groupAt = (input: { readonly matched: O.Option<RegExpMatchArray>; readonly
     return value === undefined || Str.isEmpty(value) ? O.none() : O.some(value)
   })
 
-/**
- * The refusing steps of a workflow file's text, in the order it names them, each name once.
- *
- * @category converting
- */
-export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> => {
+/** Keep every occurrence so a shared step name cannot hide a later job. */
+const refusingSteps = (workflow: string): ReadonlyArray<WorkflowCheck> => {
   const lines = Str.split("\n")(workflow)
   const found: Array<WorkflowCheck> = []
-  let seen = HashSet.empty<string>()
   let inJobs = false
   let job = ""
   let stepName = O.none<string>()
   let body: Array<string> = []
   let open = false
 
-  const remember = (input: { readonly check: string; readonly jobName: string }): void => {
-    if (HashSet.has(seen, input.check)) return
-    seen = HashSet.add(seen, input.check)
-    found.push({ check: input.check, job: input.jobName })
-  }
   const close = (): void => {
     if (!open) return
     const named = isRefusing(body) ? O.orElse(stepName, () => writtenName(job)) : O.none()
-    if (O.isSome(named)) remember({ check: named.value, jobName: job })
+    if (O.isSome(named)) found.push({ check: named.value, job })
     open = false
     stepName = O.none()
     body = []
@@ -168,6 +158,14 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
 }
 
 /**
+ * The refusing steps of a workflow file's text, in the order it names them, each name once.
+ *
+ * @category converting
+ */
+export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =>
+  A.dedupeWith(refusingSteps(workflow), (left, right) => left.check === right.check)
+
+/**
  * The jobs whose name is written in the file and that hold a refusing step.
  *
  * **Details**
@@ -177,7 +175,7 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
  * @category converting
  */
 export const staticLateJobs = (workflow: string): ReadonlyArray<string> =>
-  A.dedupe(A.flatMap(refusingChecks(workflow), (one) => O.toArray(writtenName(one.job))))
+  A.dedupe(A.flatMap(refusingSteps(workflow), (one) => O.toArray(writtenName(one.job))))
 
 /**
  * The `law:` names a hook source runs, in the order it names them, each once.

@@ -38,7 +38,6 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -138,7 +137,7 @@ describe("a madeOn key that names no row of the confirm", () => {
         | DraftMoved
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
       > {
         const { imports, view, params } = yield* seeded(reviewed)
         // It sets no row (its decisions were saved before it), so no key of its `madeOn` is read, even one ahead.

@@ -14,24 +14,23 @@ import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as React from "react"
 import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import { readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
+import { State } from "@inventory/catalog-domain/Import/Import.state"
+import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
+import { followRemovalOf, readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
-import {
-  followRemovalOf,
-  importTableOf,
-  importViewOf,
-  importViewShownOf
-} from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importPageViewOf, importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importMatching, openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { resultAnswerOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { answersAfter, settle } from "@inventory/client/TestWorld"
@@ -39,8 +38,10 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { emptyTable } from "../support/catalog.ts"
 import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { modelWorld } from "../support/modelWorld.ts"
 import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
+import type { ResultModel } from "../support/resultModel.ts"
 import { noModelRecord } from "../support/resultModel.ts"
 import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
@@ -80,9 +81,13 @@ type PageWorld = {
 
 /** A page on one import, whose reads answer as the test says. */
 const pageStart = Effect.succeed(viewAt({ id, revision: 4, fileName: "items.csv", result: O.none() }))
-const world = Effect.fnUntraced(function* (
-  first: Effect.Effect<ImportView, Refusal>
-): Effect.fn.Return<PageWorld, never, Scope.Scope> {
+const pageWith = Effect.fnUntraced(function* ({
+  first,
+  client
+}: {
+  readonly first: Effect.Effect<ImportView, Refusal>
+  readonly client: ResultModel["client"]
+}): Effect.fn.Return<PageWorld, never, Scope.Scope> {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const server = MutableRef.make<PageAnswer>({
     answer: first,
@@ -102,14 +107,18 @@ const world = Effect.fnUntraced(function* (
     },
     signedIn: O.some(session.signedIn),
     asked: O.some(session.asked),
-    // The model has no record of the import: the Result step keeps the result today's read stored.
-    model: O.some((yield* noModelRecord).client)
+    model: O.some(client),
+    watchedOn: O.some(client)
   })
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
-  registry.mount(importViewShownOf(id))
+  registry.mount(importPageViewOf(id))
   registry.mount(importTableOf(id))
   return { registry, server }
 })
+
+// A legacy import has no model record. A refused watch must leave its stored result alone.
+const world = (first: Effect.Effect<ImportView, Refusal>) =>
+  Effect.flatMap(noModelRecord, ({ client }) => pageWith({ first, client }))
 
 // The stand-in takes 2 ms per request. A transient failure can send one more request.
 const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Effect.andThen(settle))
@@ -235,6 +244,81 @@ describe("the import page", () => {
       yield* readsAnswer
       const html = yield* drawn(t.registry)
       expect(says(html)).toEqual([couldNot])
+    })
+  )
+
+  it.effect(
+    "a second page learns of a removal from the status watch without another import request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const owner = yield* Effect.fromOption(memberOf({ ...memberStart, id: "mem_ana", account: "Ana" }))
+      const reader = yield* Effect.fromOption(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
+      const model = yield* modelWorld({ importId: id, table: emptyTable, owner, members: [owner, reader] })
+      const client = yield* model.memberAs(reader)
+      const card = yield* pageStart
+      const commands: Array<string> = []
+      const sender = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {
+          imports: {
+            open: () =>
+              Effect.sync(() => OpenImports.make({ views: A.isReadonlyArrayEmpty(commands) ? [card] : [], older: 0 })),
+            remove: ({ params, payload }) =>
+              model.server
+                .RemoveImport({ importId: params.id, seen: payload.seen }, { commandId: payload.commandId })
+                .pipe(
+                  Effect.map(() => {
+                    commands.push(payload.commandId)
+                  })
+                )
+          }
+        }
+      })
+      sender.mount(openImports)
+      const remove = removeImportOf(id)
+      sender.mount(remove)
+      const page = yield* pageWith({ first: pageStart, client })
+      page.registry.mount(followRemovalOf(id))
+      page.registry.mount(readAgainWhenBackOf(id))
+      yield* readsAnswer
+      const before = yield* drawn(page.registry)
+      expect(says(before)).toEqual(["THE REVIEW"])
+      const breadcrumb = () =>
+        page.registry.get(importPageViewOf(id)).pipe(
+          AsyncResult.value,
+          O.map((view) => view.fileName)
+        )
+      expect(breadcrumb()).toEqual(O.some("items.csv"))
+      const reads = page.server.current.reads
+
+      const initial = yield* AtomRegistry.getResult(page.registry, importMatching.shown(id))
+      expect(State.guards.Open(initial.state)).toBe(true)
+      const listed = yield* AtomRegistry.getResult(sender, openImports)
+      expect(listed.views).toEqual([card])
+      // The sender is on Upload. Leave the other registry's Review address in place when its screen is drawn.
+      const reviewAddress = window.location.search
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          window.location.search = ""
+          sender.set(remove, card)
+        }),
+        () => AtomRegistry.getResult(sender, remove, { suspendOnWaiting: true }),
+        () =>
+          Effect.sync(() => {
+            window.location.search = reviewAddress
+          })
+      )
+      yield* model.drain
+      yield* readsAnswer
+      const after = yield* drawn(page.registry)
+      expect(says(after)).toEqual([gone])
+      expect(breadcrumb()).toEqual(O.none())
+      expect(page.server.current.reads).toBe(reads)
+      const remaining = yield* AtomRegistry.getResult(sender, openImports)
+      expect(remaining.views).toEqual([])
+      const entries = yield* client.ImportStatus.list(id, { atLeast: [] })
+      expect(commands).toHaveLength(1)
+      const removals = A.filter(entries.entries, ({ event }) => ImportRemoved.Event.is(event))
+      expect(A.map(removals, ({ envelope }) => envelope.commandId)).toEqual(commands)
     })
   )
 

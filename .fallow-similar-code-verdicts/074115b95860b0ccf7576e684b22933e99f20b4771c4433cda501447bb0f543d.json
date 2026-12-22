@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:074115b95860b0ccf7576e684b22933e99f20b4771c4433cda501447bb0f543d",
+  "review_key": "similar-code:review:v1:38fae5ace48a098582552fb9acacc7e6f3426a15a1360f175c2ee3a8c9bb126a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saveRole selects the HTTP write or changeOnModel for the organization. On the model path changeOnModel presses the atom built by modelRole, which supplies the command id across retries and requests eventual consistency. Combining them would tie the HTTP path to the model client and remove the per-press atom boundary."
+}

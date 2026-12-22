@@ -1,27 +1,31 @@
 /**
  * Asking the model, as the catalog's features do: one call through the one retry policy, its answer decoded through a
- * schema, and who answered said in the contract's words. `AnswererOpenRouter` is the catalog's `Answerer` on it.
+ * schema, and who answered said in the contract's words.
  * The one thing a reader must not break: model requests use the driver's retry policy through `OpenRouter`.
  *
  * @packageDocumentation
  */
 
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelAnswered, ModelPrompt, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+import type { ModelAvailability } from "@inventory/catalog-domain/values/ModelAvailability.value"
 import { ownValue } from "@inventory/kernel/Invariant"
 
+import { aiSettings } from "./AiSettings.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
@@ -161,34 +165,68 @@ export const askModel: {
 )
 
 /**
- * `Answerer` on the app's model service: OpenRouter, through the driver's one retry policy.
+ * The availability both catalog operations report before taking an allowance.
+ *
+ * @category converting
+ */
+export const modelAvailability = (status: ModelStatus): ModelAvailability =>
+  ModelStatus.match(status, {
+    On: () => "On" as const,
+    Off: ({ why }) => OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "Off" as const })
+  })
+
+/**
+ * Ask a domain question through the same prompt validation, retry policy and span as `askModel`.
+ *
+ * @category programs
+ */
+export const askQuestion = <Sc extends AnswerSchema>(input: {
+  readonly router: OpenRouter["Service"]
+  readonly question: ModelQuestion
+  readonly schema: Sc
+}): Effect.Effect<AiAnswer<Sc["Type"]>, AiUnavailable> =>
+  requestAnswer({
+    router: input.router,
+    name: input.question.name,
+    prompt: ModelPrompt.makeEffect(input.question).pipe(
+      ownValue(`askQuestion: the question "${input.question.name}" did not read as the model's prompt`)
+    ),
+    schema: input.schema
+  })
+
+/**
+ * Build the same provider and retry policy for both Workers. Only the development site can show provider text.
  *
  * @category layers
  */
-export const AnswererOpenRouter = Layer.effect(
-  Answerer,
-  Effect.gen(function* () {
-    const openRouter = yield* OpenRouter
-    const status: AnswererShape["status"] = ModelStatus.match(openRouter.status, {
-      On: () => "On" as const,
-      Off: ({ why }) => OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "Off" as const })
+export const configuredRouter = (input: {
+  readonly settings: Config.Success<typeof aiSettings>
+  readonly providerText: boolean
+}): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
+  OpenRouter.layer(
+    OpenRouterSettings.make({
+      enabled: input.settings.enabled,
+      model: input.settings.model,
+      fallbackModels: input.settings.fallbackModels,
+      providerText: input.providerText,
+      apiKey: input.settings.openRouterKey
+    }),
+    ModelPolicy.default
+  )
+
+/**
+ * Use the operation's no-key layer when the Worker has no model. With a model, keep provider text private.
+ *
+ * @category layers
+ */
+export const withModelSettings = <R>(input: {
+  readonly off: Layer.Layer<R>
+  readonly live: Layer.Layer<R, never, OpenRouter>
+}): Layer.Layer<R, Config.ConfigError, HttpClient.HttpClient> =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const settings = yield* Config.option(aiSettings)
+      if (O.isNone(settings)) return input.off
+      return input.live.pipe(Layer.provide(configuredRouter({ settings: settings.value, providerText: false })))
     })
-    const ask: AnswererShape["ask"] = dual(
-      2,
-      Effect.fnUntraced(function* <Sc extends AnswerSchema>(
-        self: ModelQuestion,
-        schema: Sc
-      ): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
-        return yield* requestAnswer({
-          router: openRouter,
-          name: self.name,
-          prompt: ModelPrompt.makeEffect(self).pipe(
-            ownValue(`Answerer.ask: the question "${self.name}" did not read as the model's prompt`)
-          ),
-          schema
-        })
-      })
-    )
-    return Answerer.of({ status, ask })
-  })
-)
+  )

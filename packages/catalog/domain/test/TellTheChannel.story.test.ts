@@ -8,7 +8,6 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
@@ -34,6 +33,7 @@ import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionL
 
 import { TellTheChannel, TellTheChannelLive } from "../src/Import/TellTheChannel.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { runWithRetries } from "./policyRun.ts"
 
 class ChannelStory extends Domain.Model("ChannelStory", {
   aggregates: [Import],
@@ -131,7 +131,7 @@ it.effect(
       ...confirmNotice,
       Story.fail(TeamChannel.post, TeamChannelUnavailable.make({})),
       Story.then(life)
-    ).pipe(Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))), Effect.flip, Effect.orDie)
+    ).pipe(runWithRetries, Effect.flip, Effect.orDie)
     expect(failure.reason).toContain("the team channel did not take the notice")
     expect(failure.events[`Import/${importId}`]).toEqual(["ImportStaged", "ImportConfirmed"])
   })

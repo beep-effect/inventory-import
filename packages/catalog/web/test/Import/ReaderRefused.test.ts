@@ -25,6 +25,7 @@ import { followItemsLeaving } from "@inventory/catalog-web/Items/ItemsArrival.at
 import { memberKey } from "@inventory/client/Member.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
 
 import {
   importNo,
@@ -204,17 +205,28 @@ const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 describe("a removed person's page that follows an import's status", () => {
-  it.effect(
-    "asks who is signed in once when the watch is refused, and leaves when nobody is",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  it.effect.each([
+    { who: "nobody", next: O.none<Member>() },
+    { who: "another person", next: memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }) },
+    {
+      who: "Dana in an organization chosen in another tab",
+      next: memberOf({ account: "mem_dana", id: "mem_dana_northline", organization: "org_northline" })
+    }
+  ])(
+    "asks once on refusal and leaves without reopening the watch when the session names $who",
+    Effect.fnUntraced(function* ({ next }): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* removedWhileFollowing()
+      const first = t.registry.get(memberKey)
       t.follow()
       yield* settle
-      expect(MutableRef.get(t.opened)).toBeGreaterThan(0)
+      const opened = MutableRef.get(t.opened)
+      expect(opened).toBeGreaterThan(0)
       expect([t.session.times(), t.session.left.times]).toEqual([1, 0])
-      yield* t.session.answer(O.none())
+      yield* t.session.answer(next)
       yield* settle
       expect([t.session.times(), t.session.left.times]).toEqual([1, 1])
+      expect(t.registry.get(memberKey)).toEqual(first)
+      expect(MutableRef.get(t.opened)).toBe(opened)
     })
   )
 

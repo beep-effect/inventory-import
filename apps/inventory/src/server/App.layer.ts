@@ -256,7 +256,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     base,
     reach,
     gateway,
-    HostedViewReader.pipe(Layer.provide(Layer.merge(reach, catalog))),
+    HostedViewReader.pipe(Layer.provide(Layer.merge(reach, base))),
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
     // An organization the access model holds as founded has its people acts sent to the model.

@@ -1,9 +1,8 @@
 /**
  * What the catalog model's `Suggester` and `SuggesterStatus` promise a suggestion pass, held by every adapter of them
- * (tests-31): the twin with no key and the scripted twin, the adapter over the `Answerer` port on each of the port's
- * twins, and the OpenRouter adapter on the driver's scripted model, or on the driver's real client over a provider
- * that returns a completion or HTTP 500.
- * Whether a model can be asked is said before a call is taken; an answer is a `SuggestAnswer`
+ * (tests-31). The twin with no key, the scripted twin and the OpenRouter adapter all run these checks.
+ * OpenRouter uses both the driver’s scripted model and its real client over a provider that returns a completion
+ * or HTTP 500. Each adapter reports availability before a call and returns a `SuggestAnswer`
  * with the model that gave it; and a model that cannot answer (busy, or down with a server error), or whose answer does
  * not fit, is the declared `AiUnavailable`, never a defect, so the pass answers by the rules. A bad answer may be tried
  * again, on every adapter alike. What it does not hold:
@@ -23,14 +22,13 @@ import * as Str from "effect/String"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/ScriptedAnswer.value"
 import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { SuggesterOff, suggesterScripted } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { CatalogTest } from "@inventory/catalog-host/CatalogTest"
-import { SuggesterViaAnswerer } from "@inventory/catalog-host/Suggester"
 
 /** One adapter of `Suggester` and `SuggesterStatus`, by the name a failing test prints. */
 interface Adapter {
@@ -69,17 +67,12 @@ const down = ScriptedAnswer.cases.Trouble.make({ trouble: "Down", retryable: tru
 
 const withNoModel: ReadonlyArray<Adapter> = [
   { name: "the twin with no key", layer: SuggesterOff },
-  { name: "the Answerer port's twin with no model", layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.off)) },
   { name: "OpenRouter with no key", layer: CatalogTest.suggesterNoKey }
 ]
 
-/** The two scripted twins, the catalog's own and the `Answerer` port's, each giving `scripted` to the question. */
+/** The suggestion operation's scripted reply. */
 const twinsGiving = (scripted: ScriptedAnswer): ReadonlyArray<Adapter> => [
-  { name: "the scripted twin", layer: suggesterScripted(scriptedWith(scripted)) },
-  {
-    name: "the Answerer port's scripted twin",
-    layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(scripted))))
-  }
+  { name: "the scripted twin", layer: suggesterScripted(scriptedWith(scripted)) }
 ]
 
 const answering: ReadonlyArray<Adapter> = [

@@ -23,7 +23,7 @@ import { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { AiUnavailable, modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { answeredByRules } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { answeredByRules } from "@inventory/catalog-domain/Answer/ModelAnswer.rules"
 import type { AiAnswer } from "@inventory/catalog-host/Model"
 import { askModel } from "@inventory/catalog-host/Model"
 

@@ -18,7 +18,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -42,13 +44,13 @@ import type {
   AlreadyImported,
   DecisionsInConfirm,
   DraftBusy,
-  DraftMoved,
   ImportKept,
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
@@ -60,6 +62,7 @@ import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { PurchasingSample } from "@inventory/catalog-host/PurchasingSample"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -615,6 +618,43 @@ layer(TypedApp)("an import confirmed, taken back and confirmed again", (it) => {
 })
 
 layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
+  it.effect(
+    "a removal sent from the old card after a column match leaves the import open and names the stale file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof upload>> | S.SchemaError | FileProblem,
+      TestApiNeeds<"imports"> | Models | Scope.Scope
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const marcus = as("mem_marcus")
+      const table = yield* stage(new File([clean], "older-card.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
+      const params = { id: staged.id }
+      const payload = removeOf(staged)
+      const member = yield* (yield* Models).catalogMember
+      const headers = R.singleton(actingAsHeader, "mem_marcus")
+      // Clear the automatic matches on another page. Wait for that change before pressing the older card.
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([]))
+      const changed = yield* member
+        .MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0 }, { headers })
+        .pipe(Effect.orDie)
+      yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: changed.commits }).pipe(Effect.orDie)
+      const refused = yield* client.imports.remove({ params, payload }).pipe(marcus, Effect.result)
+      const current = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus, Effect.orDie)
+      expect(refused).toEqual(
+        Result.fail(
+          DraftMoved.make({
+            detail: ReviewFailure.cases.MovedRemove.make({ fileName: staged.fileName }),
+            revision: current.revision
+          })
+        )
+      )
+      expect(current.status).toBe("Open")
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(events, (event) => event.tag)).toEqual(["ImportStaged", "ColumnMatched"])
+    })
+  )
+
   it.effect(
     "records ImportRemoved by the person who pressed it, and the import is gone",
     Effect.fnUntraced(function* (): Effect.fn.Return<

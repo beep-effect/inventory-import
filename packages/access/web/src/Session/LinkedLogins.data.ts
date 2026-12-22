@@ -9,4 +9,4 @@
  *
  * @category constants
  */
-export const providerWords = { google: "Google", microsoft: "Microsoft" } as const
+export const providerWords = { google: "Google", microsoft: "Microsoft", discord: "Discord" } as const

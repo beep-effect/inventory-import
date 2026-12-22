@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b8d5322e40a37c437c0872b86c9a97da2023864bdc8dfcddfbda2c94b77d2e32",
+  "review_key": "similar-code:review:v1:dd979a94895e8a55d2f7dcdffe548edd13bdb457a97aad9a9e7d925849529ed9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both worldOn fixtures mount the removal atom. RemoveImport scripts pending and refused requests, counts list and table reads and drops a card on success or ImportNotFound. RemoveImportAddress always accepts removal and keeps the list fixed so each assertion isolates which URL the browser leaves. Sharing that server would lose the recovery behavior the first suite exercises."
+}

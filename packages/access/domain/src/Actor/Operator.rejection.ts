@@ -6,8 +6,11 @@
 
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
@@ -34,4 +37,12 @@ export class NotAnOperator extends Domain.Rejection(
    * the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+
+  /** Decode the wire value carried by a rejected admin call. */
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+
+  /** Read the refusal printed as JSON by the generated admin command. */
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+  )
 }
