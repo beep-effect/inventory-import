@@ -135,10 +135,16 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
 })
 
 describe("the access model on the model's Worker", () => {
-  it.live(
-    "the domain CLI exposes only founding and prints the admin middleware's refusal as JSON",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const bearer = "Bearer refused-test-operator"
+  it.live.each([
+    { scenario: "no credential", sent: Headers.empty },
+    { scenario: "a refused bearer", sent: Headers.fromInput({ authorization: "Bearer refused-test-operator" }) }
+  ])(
+    "the domain CLI exposes only founding and prints the refusal as JSON with $scenario",
+    Effect.fnUntraced(function* ({
+      sent
+    }: {
+      readonly sent: Headers.Headers
+    }): Effect.fn.Return<void, never, Scope.Scope> {
       const sessions = Layer.effect(
         SessionLookup,
         Effect.gen(function* () {
@@ -146,7 +152,7 @@ describe("the access model on the model's Worker", () => {
           return SessionLookup.of({
             ...lookup,
             operatorOf: (headers) => {
-              assertSome(Headers.get(headers, "authorization"), bearer)
+              expect(Headers.get(headers, "authorization")).toEqual(Headers.get(sent, "authorization"))
               return lookup.operatorOf(headers)
             }
           })
@@ -156,7 +162,7 @@ describe("the access model on the model's Worker", () => {
       const cli = toCli(AccessAdminApi, {
         name: "admin",
         expose: ["FoundOrganization"],
-        headers: { authorization: bearer }
+        headers: sent
       })
       expect(A.flatMap(cli.subcommands, ({ commands }) => A.map(commands, (command) => command.name))).toEqual([
         "found-organization"

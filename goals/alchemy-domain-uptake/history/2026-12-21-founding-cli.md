@@ -9,9 +9,10 @@ description: The generated CLI reaches the admin middleware in memory. The opera
 The [model test](../../../apps/model/test/AccessApi.test.ts) builds an admin command
 from [AccessAdminApi](../../../packages/access/domain/src/AccessAdmin.api.ts) with
 `toCli`. Its only exposed call is `FoundOrganization`. The test reads the help
-output, checks the registered subcommands and sends a synthetic bearer over
-`Domain.protocolInProcess`. The Worker's admin middleware calls the test session
-lookup. The lookup checks which bearer arrived and finds no operator.
+output, checks the registered subcommands and calls the command over
+`Domain.protocolInProcess` twice, once without a credential and once with a
+synthetic bearer. The Worker's admin middleware calls the test session lookup.
+The lookup checks the authorization header in each case and finds no operator.
 
 The two assertions cover different parts of the refusal. The command fails with
 `CallRejected` for `FoundOrganization`. The library prints the rejection inside
