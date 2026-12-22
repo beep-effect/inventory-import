@@ -14,6 +14,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
+import { onTestFinished } from "vitest"
 
 import type { LoginMethod } from "@beep/better-auth/ClientSchema"
 
@@ -31,17 +32,10 @@ const draw = ({
   readonly last: O.Option<LoginMethod>
 }) => {
   const registry = AtomRegistry.make({ initialValues: [[previousLogin, last]] })
-  try {
-    return ReactDOMServer.renderToStaticMarkup(
-      React.createElement(
-        RegistryContext.Provider,
-        { value: registry },
-        React.createElement(SocialSignIn, { features })
-      )
-    )
-  } finally {
-    registry.dispose()
-  }
+  onTestFinished(() => registry.dispose())
+  return ReactDOMServer.renderToStaticMarkup(
+    React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(SocialSignIn, { features }))
+  )
 }
 
 describe("social provider returns", () => {

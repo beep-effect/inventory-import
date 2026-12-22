@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "Both tests wrap a component in RegistryContext.Provider. AuthenticatorSettings.open returns a live DOM container so clicks and form submissions can update it until afterEach unmounts the root. SocialSignIn.draw seeds the previous login, renders an HTML string and disposes the registry in finally. That immediate cleanup would break the authenticator test before its first interaction."
+  "rationale": "Both tests wrap a component in RegistryContext.Provider. AuthenticatorSettings.open returns a live DOM container so clicks and form submissions can update it until afterEach unmounts the root. SocialSignIn.draw seeds the previous login, uses onTestFinished to dispose of the registry and returns static HTML. A static render cannot handle the authenticator interactions, and mounting a live root would change what the sign-in test measures."
 }
