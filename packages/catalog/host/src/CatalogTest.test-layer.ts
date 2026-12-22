@@ -19,7 +19,6 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 
 import { SuggesterOpenRouter } from "./Suggester.adapter.ts"
@@ -48,12 +47,10 @@ const suggesterOver = (replies: ReadonlyArray<ScriptedReply>) =>
  * @category constants
  */
 export const CatalogTest = {
-  /** Every port in memory. Pass `answerer` for a scripted model, `calls` for what is left of the day's allowance. */
+  /** Every port in memory. Pass `reader` for a scripted model, `calls` for what is left of the day's allowance. */
   memory: catalogMemory,
   /** The twins' shared state: what a test reads to see what a handler stored. */
   state: CatalogMemoryRef,
-  /** A scripted model for `memory({ answerer })`. */
-  scripted: Answerer.scripted,
   /** The model `suggesterAnswering` names as the one that answered. */
   suggesterModel: scriptedModel,
   /** `Suggester` over the OpenRouter adapter, its model sending `text` as its whole reply to every try. */

@@ -91,7 +91,6 @@ import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
 import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
-import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
@@ -373,8 +372,7 @@ const InMemoryStorage = Layer.mergeAll(
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   KnowledgeOverModel,
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
-  AnswererOpenRouter,
-  HostedViewReader.pipe(Layer.provide(AnswererOpenRouter)),
+  HostedViewReader,
   ModelAllowanceViaUsage
 )
 

@@ -9,7 +9,6 @@
 import { answerView, assistantEndpoints } from "./Assistant/Assistant.handler.ts"
 import { handlersOf } from "./Catalog.ports.ts"
 import { importsEndpoints } from "./Import/Imports.handler.ts"
-import { propose } from "./Suggestion/Suggestions.handler.ts"
 
 /**
  * The catalog context's handlers, by name.
@@ -19,6 +18,5 @@ import { propose } from "./Suggestion/Suggestions.handler.ts"
 export const catalogHandlers = handlersOf({
   importsEndpoints,
   assistantEndpoints,
-  answerView,
-  propose
+  answerView
 })

@@ -29,6 +29,7 @@ import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -52,14 +53,16 @@ import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.val
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
-import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { ModelAllowance, memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import type { ModelAnswered } from "@inventory/catalog-domain/Answer/ModelAnswer.rules"
 import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/ScriptedAnswer.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { readerFor, viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
+import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import {
   CatalogMemoryRef,
   catalogMemory,
@@ -209,7 +212,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
@@ -233,13 +236,7 @@ describe("an import, over the twins", () => {
         | AcceptsTakenBack
         | DraftMoved
         | StorageUnavailable,
-        | SecureRandom.SecureRandom
-        | ImportStore
-        | ItemStore
-        | SuggestionStore
-        | ModelAllowance
-        | Answerer
-        | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const open = yield* imports.open().pipe(as(marcus))
@@ -334,13 +331,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable,
-        | SecureRandom.SecureRandom
-        | ImportStore
-        | ItemStore
-        | SuggestionStore
-        | ModelAllowance
-        | Answerer
-        | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const lists = yield* ImportStore
@@ -591,7 +582,6 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       | ImportStore
       | SuggestionStore
       | ModelAllowance
-      | Answerer
       | CatalogMemoryRef
       | InstrumentedImports
     > {
@@ -692,28 +682,21 @@ const wideRequest = (prompt: string) => ({
 const sortChanges = [{ kind: "Sort", column: "name", direction: "Desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
-const Counting = Layer.sync(Answerer, () => {
-  const status: AnswererShape["status"] = "On"
-  const ask: AnswererShape["ask"] = dual(
-    2,
-    Effect.fnUntraced(function* <Sc extends AnswerSchema>(
-      self: ModelQuestion,
-      schema: Sc
-    ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
-      yield* Ref.update(asked, Num.increment)
-      expect(self.prompt).toBe(
-        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
-      )
-      yield* Effect.annotateCurrentSpan("ai.question", self.name)
-      const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
-      const answered: ModelAnswered<Sc["Type"]> = {
-        value,
-        answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
-      }
-      return answered
-    })
-  )
-  return Answerer.of({ status, ask })
+const Counting = Layer.sync(ViewReader, () => {
+  const ask = Effect.fnUntraced(function* (self: ModelQuestion): Effect.fn.Return<ModelAnswered<ViewCommand>> {
+    yield* Ref.update(asked, Num.increment)
+    expect(self.prompt).toBe(
+      'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+    )
+    yield* Effect.annotateCurrentSpan("ai.question", self.name)
+    const value = yield* S.decodeUnknownEffect(ViewCommand)(sortByName).pipe(Effect.orDie)
+    const answered: ModelAnswered<ViewCommand> = {
+      value,
+      answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
+    }
+    return answered
+  })
+  return readerFor({ status: "On", ask })
 })
 
 layer(App)("stock-only edits", (it) => {
@@ -994,7 +977,7 @@ describe("the table assistant, over the twins", () => {
     layer(
       withCrypto(
         catalogMemoryWith({
-          answerer: Answerer.scripted({ model: "twin/model", answers: [failing.script] }),
+          reader: viewReaderScripted({ model: "twin/model", answers: [failing.script] }),
           calls: 1
         })
       )
@@ -1031,7 +1014,7 @@ describe("the table assistant, over the twins", () => {
   layer(
     withCrypto(
       catalogMemoryWith({
-        answerer: Answerer.scripted({
+        reader: viewReaderScripted({
           model: "twin/model",
           answers: [
             ScriptedAnswer.cases.Answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
@@ -1067,7 +1050,7 @@ describe("the table assistant, over the twins", () => {
   layer(
     withCrypto(
       Layer.merge(
-        catalogMemoryWith({ answerer: Answerer.scripted({ model: "twin/model", answers: [] }), calls: 40 }),
+        catalogMemoryWith({ reader: viewReaderScripted({ model: "twin/model", answers: [] }), calls: 40 }),
         Layer.sync(ModelAllowance, () => {
           const take: ModelAllowanceShape["take"] = Effect.fn("ModelAllowance.take")(() =>
             Effect.succeed(AllowanceAnswer.cases.Uncounted.make({ reason: uncountedWords }))
@@ -1096,7 +1079,7 @@ describe("the table assistant, over the twins", () => {
     )
   })
 
-  layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
+  layer(withCrypto(catalogMemoryWith({ reader: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1125,7 +1108,7 @@ describe("the table assistant, over the twins", () => {
     )
   })
 
-  layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("a table too large for the model", (it) => {
+  layer(withCrypto(catalogMemoryWith({ reader: Counting, calls: 1 })))("a table too large for the model", (it) => {
     it.effect(
       "the rules answer at once and the day's one call is still there for the next request",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1175,7 +1158,6 @@ describe("a confirm another write overtakes after the handler checked its revisi
         | ItemStore
         | SuggestionStore
         | ModelAllowance
-        | Answerer
         | CatalogMemoryRef
         | InstrumentedImports
       > {
@@ -1235,7 +1217,7 @@ describe("a revision the draft has not reached", () => {
         | ImportNotFound
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
