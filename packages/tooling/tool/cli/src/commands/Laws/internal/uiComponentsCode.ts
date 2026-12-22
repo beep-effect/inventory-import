@@ -372,10 +372,9 @@ const isFunction = (node: Node): boolean =>
 
 /** Whether a function's body writes JSX: an element or a fragment anywhere in it. */
 const drawsJsx = (fn: Node): boolean =>
-  O.match(child(fn, "body"), {
-    onNone: () => false,
-    onSome: (body) => A.some(nodesOf(body), (node) => node.type === "JSXElement" || node.type === "JSXFragment")
-  })
+  O.exists(child(fn, "body"), (body) =>
+    A.some(nodesOf(body), (node) => node.type === "JSXElement" || node.type === "JSXFragment")
+  )
 
 /**
  * The names a module draws as JSX elements, `<Name … />` and `<Name>`, each once: a member (`<Menu.Item>`) or a

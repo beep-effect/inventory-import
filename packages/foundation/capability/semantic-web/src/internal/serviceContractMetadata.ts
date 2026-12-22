@@ -17,6 +17,7 @@ import { makeSemanticSchemaMetadata } from "@beep/rdf/SemanticSchemaMetadata"
  *
  * Validation runs when a schema is declared: a payload the metadata schema refuses fails the module's import.
  *
+ * @see {@link makeSemanticSchemaMetadata} for the validation that runs when the module loads
  * @category constructors
  */
 export const serviceContractMetadata =

@@ -5,7 +5,7 @@
     // The proofs of the four people decisions (`Founding`, `AddingMember`, `ChangingRole`, `RemovingMember`). A proof
     // reads the model's own blocks named by their endings: every file ending `.aggregate.ts`, `.decision.ts`,
     // `.command.ts`, `.event.ts`, `.state.ts`, `.transition.ts`, `.union.ts`, `.rejection.ts`, `.context.ts`,
-    // `.middleware.ts` or `.value.ts`, with the names and the evolve helper in `src/internal`.
+    // `.middleware.ts`, `.schema.ts` or `.value.ts`, with the names and the evolve helper in `src/internal`.
     // `bun run beep laws model-inputs` walks the relative imports of each aggregate and decision, and of every code
     // file of the package these inputs read (the proofs, their support, `vitest.config.ts`), and fails on a file no
     // input here reads. A proof also reads the kernel and the access contract the blocks import from, how the code is
@@ -31,6 +31,7 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.context.ts",
         "src/**/*.middleware.ts",
+        "src/**/*.schema.ts",
         "src/**/*.value.ts",
         "test/**/*.prove.test.ts",
         "test/proving.ts",
@@ -78,7 +79,7 @@
         "src/**/*.{model,rules,api,middleware,context,value}.ts",
         "src/**/*.{projection,port,memory}.ts",
         "src/**/*.ports.ts",
-        "src/**/*.{query,view}.ts",
+        "src/**/*.{query,view,stream,policy,saga,external,rewrite,compaction,schema}.ts",
         "test/**/*.verify.test.ts",
         "test/people.ts",
         "test/**/*.lock.json",

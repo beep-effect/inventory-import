@@ -41,6 +41,7 @@ export declare namespace SignUpOffer {
 }
 
 const defaultSignUp = Effect.succeed(SignUpOffer.Enum.Closed)
+const discordOff = Effect.succeed(false)
 const selfServiceCreation = Effect.succeed(true)
 
 /**
@@ -90,6 +91,11 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.annotateKey({ description: "The public Google client id, when Google sign-in and One Tap are configured." }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    discord: S.Boolean.pipe(
+      S.annotateKey({ description: "The site has both settings for Discord sign-in." }),
+      S.withConstructorDefault(discordOff),
+      S.withDecodingDefaultTypeKey(discordOff)
     ),
     microsoft: S.Boolean.pipe(
       S.annotateKey({ description: "Microsoft sign-in is configured." }),
@@ -148,6 +154,7 @@ export declare namespace SignInFeatures {
     readonly profileVerification?: boolean
     readonly demoLinks?: boolean
     readonly googleClientId?: string
+    readonly discord?: boolean
     readonly microsoft?: boolean
     readonly sso?: boolean
     readonly linkedAccounts?: boolean

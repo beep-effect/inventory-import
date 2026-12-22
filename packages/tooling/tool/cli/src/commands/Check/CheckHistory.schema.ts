@@ -67,7 +67,7 @@ const pushOf = (run: HistoryRun): O.Option<string> =>
 /** Whether two runs are one run, or a push and its steps, which run inside one another and are no load on it. */
 const sameWork = (pair: { readonly run: HistoryRun; readonly other: HistoryRun }): boolean =>
   startedOf(pair.run).id === startedOf(pair.other).id ||
-  O.match(pushOf(pair.run), { onNone: () => false, onSome: (push) => O.contains(pushOf(pair.other), push) })
+  O.exists(pushOf(pair.run), (push) => O.contains(pushOf(pair.other), push))
 
 /** When a run's time ends: its `Ended` line; now while it goes; its start for one cut off, whose end is unknown. */
 const finishOf = (input: { readonly run: HistoryRun; readonly now: DateTime.Utc }): number =>

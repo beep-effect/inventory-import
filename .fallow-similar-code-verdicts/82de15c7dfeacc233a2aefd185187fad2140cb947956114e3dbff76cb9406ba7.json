@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82de15c7dfeacc233a2aefd185187fad2140cb947956114e3dbff76cb9406ba7",
+  "review_key": "similar-code:review:v1:e8a3ee6704bddd3c72e98f889c6887b840af68306d17d39b33afc428dace13fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EditableRowAnswers picks which answers a grid row offers and renders OtherRowAnswers when the caller has its own answer. OtherRowAnswers draws the main answer with the others in a popover. Caller and callee."
+}

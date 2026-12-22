@@ -27,10 +27,7 @@ const isBetweenMoments = S.makeIsBetween({ order: DateTime.Order })
 
 /** The text is the one this schema writes for its moment: UTC, milliseconds, `Z`, nothing else. */
 const isWrittenForm = (text: string): boolean =>
-  O.match(DateTime.make(text), {
-    onNone: () => false,
-    onSome: (moment) => moment.pipe(DateTime.toUtc, DateTime.formatIso) === text
-  })
+  O.exists(DateTime.make(text), (moment) => moment.pipe(DateTime.toUtc, DateTime.formatIso) === text)
 
 const WrittenText = S.String.check(
   S.makeFilter(isWrittenForm, {

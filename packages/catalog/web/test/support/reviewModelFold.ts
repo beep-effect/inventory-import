@@ -955,7 +955,7 @@ export const modelSide = (input: {
         heldBack("UndoRowStep", "GroupedSince")
         return
       }
-      const then = O.match(R.get(stale.own, row), { onNone: A.empty, onSome: identity })
+      const then = O.getOrElse(R.get(stale.own, row), A.empty)
       const mineThen = O.exists(A.last(then), (top) => top.level.change === undo && top.level.by === actor.memberId)
       if (!mineThen) return
       const staleUndo = R.get(stale.undone, row)

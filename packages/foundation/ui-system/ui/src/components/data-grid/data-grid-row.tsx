@@ -9,7 +9,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -221,21 +221,9 @@ const selectRowState: {
       editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
       cellSelectionKey:
         !isRowSelected && getHasKeys(state.rowSelection) ? "" : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
-      searchMatchColumns: table.getSearchMatchesByRowId().pipe(
-        MutableHashMap.get(rowId),
-        O.match({
-          onNone: () => null,
-          onSome: identity
-        })
-      ),
+      searchMatchColumns: table.getSearchMatchesByRowId().pipe(MutableHashMap.get(rowId), O.getOrNull),
       activeSearchColumnId: activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
-      presenceColumns: table.getCellPresenceByRowId().pipe(
-        MutableHashMap.get(rowId),
-        O.match({
-          onNone: () => null,
-          onSome: identity
-        })
-      ),
+      presenceColumns: table.getCellPresenceByRowId().pipe(MutableHashMap.get(rowId), O.getOrNull),
       isRowSelected
     }
   }
@@ -352,11 +340,7 @@ function DataGridRowContent<TData extends RowData>({
             isSelected={isCellSelected}
             isSearchMatch={isSearchMatch}
             isActiveSearchMatch={isActiveSearchMatch}
-            presence={
-              presenceColumns === null
-                ? null
-                : presenceColumns.pipe(HashMap.get(columnId), O.match({ onNone: () => null, onSome: identity }))
-            }
+            presence={presenceColumns === null ? null : presenceColumns.pipe(HashMap.get(columnId), O.getOrNull)}
             readOnly={HashSet.has(readOnlyColumnIds, columnId)}
             pinned={pinned}
             pinnedOffset={pinnedOffset}

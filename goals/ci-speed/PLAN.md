@@ -51,7 +51,9 @@ start time. The middle pair was 377 and 383 s. Three runs exceeded 420 s individ
 The cold proofs finished in 74 s on [run 47079543810](https://github.com/beep-effect/inventory-import/actions/runs/47079543810).
 The engineering standard records the CI workload. The historical requirement for a green full check at every
 commit remains unmet: three November 29 main pushes failed, as recorded under “The acceptance boxes” below.
-The goal closes with that exception recorded.
+The [December 21 decision](decisions/2026-12-21-retain-the-failed-runs-and-check-current-main.md)
+accepts that historical gap only. The [full result](#full-check-on-december-21) and
+[workload comparison](#december-21-workload-comparison) cover the remaining requirements.
 
 | CI run | Longest job | Seconds |
 | --- | --- | ---: |
@@ -200,9 +202,21 @@ Not ticked:
   730, 597, 688 and 624 s from the run's start to its last job's end, so the median is 617 s (656 s without the
   documents-only run 46332292453). The longest job alone has a median of 599 s over the same ten, so most of the
   extra time is in the jobs, not the queue. 361 s was #27's ten on 2026-11-27, and steps 9 and 12 are not done.
-- `check:full` at every commit: several pull requests and three pushes to main (46320677060, 46323152642,
-  46324101561) were red on 2026-11-29. `docs/standards/engineering.md` ("The check on CI") already says what CI
-  carries.
+- Several pull requests and three pushes to main failed on November 29. On December 21 I checked
+  [#238 at `8f5f1b0699`](https://github.com/beep-effect/inventory-import/actions/runs/46320677060),
+  [#233 at `b29f31a626`](https://github.com/beep-effect/inventory-import/actions/runs/46323152642)
+  and [#230 at `e10d449efb`](https://github.com/beep-effect/inventory-import/actions/runs/46324101561).
+  Each push had one attempt. Both the check, test and build step and the comparison of the bans' ledgers
+  failed in the job covering all but the two longest suites. These records leave the original requirement
+  for a green `check:full` at every commit unmet.
+- The [engineering standard](../../docs/standards/engineering.md) describes the workload.
+  At `96f2ceebec` the seven package groups in
+  [the partition table](../../packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts)
+  matched all seven `check packages --part` commands in
+  [the reusable workflow](../../.github/workflows/fleet-ci.yml).
+  At `a04ec2c364` the same seven groups matched the standard. Each package command used
+  `--continue` and `--concurrency=2`. The [documentation law list](../../packages/tooling/tool/cli/src/commands/Laws/DocLaw.data.ts)
+  adds categories and annotation leads to the five checks in `docChecks`, making seven ledgers.
 
 Moved to [ci-cache](../ci-cache/SPEC.md) with step 9 ("By hand" 2 and 3):
 
@@ -879,3 +893,27 @@ hosted run.
 - 2026-11-26: main's forced run covers the check job's tasks and not the proofs. His answer named tests, slow tests
   and the build; type-check and lint are forced with them because they are seconds. Forcing the proofs on every
   push would put 8 to 11 minutes back on main, and the nightly already forces them.
+
+## December 21 workload comparison
+
+The [Google Workspace merge](https://github.com/beep-effect/inventory-import/actions/runs/50899052925)
+and the [routing merge](https://github.com/beep-effect/inventory-import/actions/runs/50915680766)
+both passed CI. Between `a04ec2c364` and `9392768b38` neither merge changed the CI workflows
+or partition table. I checked the seven package commands in the reusable workflow against
+the updated engineering standard at `9392768b38`. Each still sets concurrency to two
+and continues after a failure. A push runs the jobs selected by its plan.
+
+## Full check on December 21
+
+The workstation ran both commands on main at `a04ec2c364`. The standard check passed
+920 of 920 tasks. The full retry exited zero with 949 of 949 successful, including
+915 cache hits (Turbo summary `3Nnytvt4qazHZIXxn73pTEm8t8N`).
+
+I compared that revision with `5c20c12e84`. The [Workspace comments](https://github.com/beep-effect/inventory-import/pull/2229)
+and [model routing](https://github.com/beep-effect/inventory-import/pull/2232) passed their main checks.
+[PR #2230](https://github.com/beep-effect/inventory-import/pull/2230) passed its checks and added
+a cleanup before Turbo starts. Its regression test checks that a deleted example is gone
+when the child starts. The task list and partitions stayed the same. I therefore count
+the earlier pass for that workload, with the cleanup covered separately by the CLI test.
+The workstation run predates the cleanup. [Main CI](https://github.com/beep-effect/inventory-import/actions/runs/50925955065)
+has its own result for the combined tree.

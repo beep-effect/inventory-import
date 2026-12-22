@@ -417,15 +417,12 @@ const splitMessage = (
 /** Whether `body` ends with a trailer paragraph separated from the subject by at least one blank line. */
 const endsWithTrailerBlock = (body: ReadonlyArray<string>): boolean => {
   const lastBlank = A.findLastIndex(body, (line) => Str.isEmpty(Str.trim(line)))
-  return O.match(lastBlank, {
-    onNone: () => false,
-    onSome: (index) => {
-      const lastParagraph = A.drop(body, index + 1)
-      return (
-        A.isReadonlyArrayNonEmpty(lastParagraph) &&
-        A.every(lastParagraph, (line) => isTrailerLine(line) || Str.startsWith(" ")(line) || Str.startsWith("\t")(line))
-      )
-    }
+  return O.exists(lastBlank, (index) => {
+    const lastParagraph = A.drop(body, index + 1)
+    return (
+      A.isReadonlyArrayNonEmpty(lastParagraph) &&
+      A.every(lastParagraph, (line) => isTrailerLine(line) || Str.startsWith(" ")(line) || Str.startsWith("\t")(line))
+    )
   })
 }
 

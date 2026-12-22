@@ -90,7 +90,9 @@ Three things carry it, in this order of return:
       its first job's start to its last job's end, which also holds the time jobs wait for a runner (Benjamin,
       2026-12-03:
       [decision](../../explorations/ideal-architecture/decisions/2026-12-03-ci-speed-the-420-s-box-measures-the-longest-job.md)).
-- [ ] `bun run check:full` passes at every commit, and `docs/standards/engineering.md` says what CI now carries.
+- [x] `bun run check:full` passes on current main and `docs/standards/engineering.md` describes the current CI workload.
+      The [December 21 decision](decisions/2026-12-21-retain-the-failed-runs-and-check-current-main.md)
+      accepts only the documented gap in the original every-commit requirement. [Current workload and full check](PLAN.md#full-check-on-december-21).
 
 ## Decisions
 

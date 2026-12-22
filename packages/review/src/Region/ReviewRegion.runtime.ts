@@ -567,10 +567,7 @@ export const makeRegion: {
       () => []
     )
   )
-  const keptUnticked = O.match(O.fromUndefinedOr(input.unticked), {
-    onNone: () => Atom.make<UntickedRows>({}),
-    onSome: identity
-  })
+  const keptUnticked = O.getOrElse(O.fromUndefinedOr(input.unticked), () => Atom.make<UntickedRows>({}))
   const unticked = Atom.readable((get): UntickedRows => {
     const before = get(keptUnticked)
     if (R.isEmptyReadonlyRecord(before)) return before
@@ -598,7 +595,7 @@ export const makeRegion: {
     const group = A.findFirst(registry.get(allWaiting), (group) => A.contains(group.rowIds, rowId))
     O.map(group, ({ id }) => {
       const before = registry.get(unticked)
-      const rows = O.match(R.get(before, id), { onNone: A.empty<string>, onSome: identity })
+      const rows = O.getOrElse(R.get(before, id), A.empty<string>)
       const next = A.contains(rows, rowId) ? A.filter(rows, (row) => row !== rowId) : A.append(rows, rowId)
       registry.set(keptUnticked, A.isReadonlyArrayEmpty(next) ? R.remove(before, id) : R.set(before, id, next))
     })

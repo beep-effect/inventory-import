@@ -193,6 +193,10 @@
     },
     "clients:check": {
       "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/packages/drivers/cloudflare-analytics/src/CloudflareAnalytics.service.ts",
+        "$TURBO_ROOT$/packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/commands/Auth/AuthTrialEmailCode.command.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/commands/Auth/AuthTrialInbox.command.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/commands/Telemetry/Telemetry.command.ts",
@@ -770,12 +774,14 @@
       ],
       "outputs": []
     },
-    // A refusing step of ci.yml is a late check or an edit-stage law (`beep laws late-checks`). ci.yml sits outside
-    // src, so the task names it: a change there must not replay a stale answer.
+    // The late list covers the caller, reusable workflow and every matrix partition.
     "late-checks:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "$TURBO_ROOT$/.github/workflows/ci.yml",
         "$TURBO_ROOT$/.github/workflows/fleet-ci.yml",
+        "src/commands/Check/CiPartitions.data.ts",
+        "src/commands/Check/LawsByFile.schema.ts",
         "src/commands/Check/LateChecks.data.ts",
         "src/commands/Hook/EditStage.data.ts",
         "src/commands/Hook/EditHook.task.ts",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3bc3901fcd11aa790d6ad19fc4f3f9f52eac74d6ea215126ea8537d85a5b945e",
+  "review_key": "similar-code:review:v1:bc8eb3bfd0130dfe0fa2fd301162ebf2262c5208c4ccfe42be094c4b34ba65c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowCardAnswers stacks a queue card's touch-sized buttons, with a Reject of the proposed fix. OtherRowAnswers draws a grid row's main answer and puts the other answers in one popover that closes on a press."
+}

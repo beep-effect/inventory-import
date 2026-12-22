@@ -67,10 +67,7 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
     )
   }
   const error = O.filter(propertyOf("error")(event), P.isError)
-  const defect = O.match(error, {
-    onNone: () => ({ message: located(message.value) }),
-    onSome: identity
-  })
+  const defect = O.getOrElse(error, () => ({ message: located(message.value) }))
   return ReadMessage.Crashed({
     message: stoppedSentence(fileName),
     cause: Cause.die(defect).pipe(ReaderCause.encodeOption, O.match({ onNone: () => [], onSome: identity }))

@@ -10,10 +10,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -21,6 +22,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
@@ -40,11 +42,13 @@ import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejec
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
-import type { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import { ItemValues } from "@inventory/catalog-domain/Item/values/ItemValues.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ItemRows } from "../src/Item/ItemRows.projection.ts"
+import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
@@ -202,7 +206,7 @@ describe("The Items page's queries through the member Api", () => {
       | NotSignedIn
       | NotPermitted
       | ItemNotFound
-      | ItemChanged
+      | EditItem.ItemChanged
       | StorageUnavailable
       | CommandIdReused
       | RpcClientError.RpcClientError,
@@ -247,7 +251,7 @@ describe("The Items page's queries through the member Api", () => {
       | NotSignedIn
       | NotPermitted
       | ItemNotFound
-      | ItemChanged
+      | EditItem.ItemChanged
       | StorageUnavailable
       | CommandIdReused
       | RpcClientError.RpcClientError,
@@ -321,3 +325,47 @@ describe("The Items page's queries through the member Api", () => {
     }, Effect.scoped)
   )
 })
+
+it.effect.prop(
+  "Item predicts the memory host's edit, identical retry and conflicting stale edit",
+  { edit: ItemValues },
+  Effect.fnUntraced(function* ({ edit }): Effect.fn.Return<void, ConsistencyTimeout | S.SchemaError, Scope.Scope> {
+    const model = yield* hosted()
+    const items = Context.get(model, Item)
+    const target = { organizationId: ana.organizationId, sku: "BLT-0042" }
+    const ref = Item.ref(itemKeyOf(target))
+    const values = yield* ItemValues.FromJson.encodeEffect(edit)
+    const context = Context.make(CurrentActor, ana)
+    // The fixture wrote one creation. Each press has a fresh id and still names that original version.
+    let version = 1
+    for (const press of [
+      { commandId: "edit", aisle: "A-12" },
+      { commandId: "retry", aisle: "A-12" },
+      { commandId: "stale", aisle: "B-13" }
+    ]) {
+      const before = yield* items.get(ref)
+      const command = EditItem.Command.make({ ...target, values, expect: "confirm-q/2/0", aisle: press.aisle })
+      const now = yield* DateTime.now
+      const prediction = Item.predict(before, command, { version, commandId: press.commandId, now, context })
+      const sent = yield* items
+        .send(command, { commandId: press.commandId })
+        .pipe(Effect.provideContext(context), Effect.result)
+      const after = yield* items.get(ref)
+      if (press.commandId === "stale") {
+        assertTrue("rejection" in prediction)
+        assertTrue(EditItem.ItemChanged.is(prediction.rejection))
+        assertFailure(sent, prediction.rejection)
+        expect(after).toEqual(before)
+      } else {
+        assertTrue("events" in prediction)
+        const receipt = yield* Effect.fromResult(sent).pipe(Effect.orDie)
+        expect(prediction.events).toHaveLength(press.commandId === "edit" ? 1 : 0)
+        expect(receipt.events).toEqual(prediction.events)
+        expect(receipt.version).toBe(version + prediction.events.length)
+        expect(after).toEqual(prediction.state)
+        version = receipt.version
+      }
+    }
+  }, Effect.scoped),
+  { arbitrary: { runs: 60 } }
+)

@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -55,10 +54,7 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
   readonly readPlace: Effect.Effect<Change, PlaceE>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<void, ConfirmStillSaving | E | PlaceE, R> {
-  const timeout = O.match(O.fromUndefinedOr(input.timeout), {
-    onNone: () => Duration.seconds(10),
-    onSome: identity
-  })
+  const timeout = O.getOrElse(O.fromUndefinedOr(input.timeout), () => Duration.seconds(10))
   const last = yield* input.readLastChange
   yield* Effect.repeat(input.readPlace, {
     schedule: Schedule.spaced(Duration.millis(25)),

@@ -343,7 +343,7 @@
     {
       "path": "src/internal/StructPath.ts",
       "sourceSha256": "7acd5299a9beb2c906631597f355c7d8ad0fc915757f20b2981536ac0e952e5f",
-      "sha256": "2c90bc9455b19c1f7331671ff0679a379d563860e040dc987cf52f4187f8c9ae",
+      "sha256": "c99764bc585bfbd245f8990cfbf54429d7b3557287f9cee918c095649dffba1e",
       "rewrites": [],
       "patches": [
         {
@@ -357,6 +357,10 @@
         {
           "change": "  $I.annoteSchema(\"PathInput\", {\n ->   $I.annotate(\"PathInput\", {\n",
           "reason": "Use the package composer for this module’s schema and service names."
+        },
+        {
+          "change": "  return O.match(pathLookupToOption(lookup), {\n    onNone: () => undefined,\n    onSome: (value) => value,\n  }); ->   return O.getOrUndefined(pathLookupToOption(lookup));",
+          "reason": "The Effect language service refuses an Option.match whose handlers only unwrap the value where Option.getOrUndefined says the same (optionMatchToCombinator, @effect/tsgo 0.79.0). Unnecessary once beep-effect's StructPath.ts calls getOrUndefined itself."
         }
       ]
     },

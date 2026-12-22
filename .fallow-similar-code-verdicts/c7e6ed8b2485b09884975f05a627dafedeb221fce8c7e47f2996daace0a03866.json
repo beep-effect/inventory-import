@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7e6ed8b2485b09884975f05a627dafedeb221fce8c7e47f2996daace0a03866",
+  "review_key": "similar-code:review:v1:c91c328b8252a322dc5f3c256199c6400ad6b339b24644ee1b1c88a841841eba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableSortItem edits a TanStack ColumnSort (desc true or false) and looks its label up in a map. The data-table package's DataTableSortItem edits a sort key with a direction, is handed its label, skips every editable target and draws the field list its menus share."
+}

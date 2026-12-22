@@ -654,6 +654,11 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
     path: "LICENSE",
     kinds: ["Laws"],
     why: "repository license checked by root format laws"
+  }),
+  setting({
+    path: "skills-lock.json",
+    kinds: ["Laws"],
+    why: "source, commit and hash of the vendored skills, checked by root format laws"
   })
 ]
 
