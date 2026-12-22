@@ -1,3 +1,5 @@
+import * as A from "effect/Array"
+
 import { defineConfig } from "vitest/config"
 
 import { limits, modelProjects } from "../../../vitest.shared.ts"
@@ -11,6 +13,11 @@ export default defineConfig({
   test: {
     ...limits,
     fsModuleCachePath: "node_modules/.vitest-cache",
-    projects: [...modelProjects(["prove", "verify"])]
+    // Verify compares rewrite classes by identity. Use the same Node module cache as Alchemy's source loader.
+    projects: A.map(modelProjects(["prove", "verify"]), (project) =>
+      project.test?.name === "verify"
+        ? { ...project, test: { ...project.test, server: { deps: { external: [/\/packages\/usage\/domain\/src\//] } } } }
+        : project
+    )
   }
 })
