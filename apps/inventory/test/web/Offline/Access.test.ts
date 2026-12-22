@@ -129,30 +129,35 @@ it.effect(
     const exported = yield* Effect.promise(() => crypto.subtle.exportKey("raw", pair.publicKey))
     if (!(exported instanceof ArrayBuffer)) return expect.fail("Expected a raw public key")
     const pin = new Uint8Array(exported)
-    const signature = new Uint8Array(
-      yield* Effect.promise(() => crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(payload)))
+    const raw = yield* Effect.promise(() =>
+      crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(payload))
     )
+    const signature = new Uint8Array(raw)
     const signed = OfflineAnswer.make({ payload, publicKey: pin, signature })
-    expect(yield* verifyProof({ pin, proof: signed }).pipe(Effect.orDie)).toEqual(
-      OfflineClaim.cases.Removed.make(fields)
-    )
+    const verified = yield* verifyProof({ pin, proof: signed }).pipe(Effect.orDie)
+    expect(verified).toEqual(OfflineClaim.cases.Removed.make(fields))
     const corrupt = new Uint8Array(signature)
     const bytes = new DataView(corrupt.buffer)
     bytes.setUint8(0, bytes.getUint8(0) ^ 1)
     const tampered = OfflineAnswer.make({ payload, publicKey: pin, signature: corrupt })
-    expect(yield* Effect.isFailure(verifyProof({ pin, proof: tampered }))).toBe(true)
+    const rejected = yield* Effect.isFailure(verifyProof({ pin, proof: tampered }))
+    expect(rejected).toBe(true)
   })
 )
 
 it.effect(
   "finds a departing account without a membership list and separates another sign-in",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const original = { email: AccountEmail.decodeOption("editor@example.com") }
-    const other = { email: AccountEmail.decodeOption("other@example.com") }
-    const owner = yield* cleanupOwner({ email: original.email, account }).pipe(Effect.orDie)
-    expect(yield* cleanupOwner({ email: original.email, account }).pipe(Effect.orDie)).toBe(owner)
-    expect(yield* cleanupOwner({ email: other.email, account }).pipe(Effect.orDie)).not.toBe(owner)
-    expect(yield* cleanupOwner({ email: original.email, account: scope }).pipe(Effect.orDie)).not.toBe(owner)
-    expect(yield* Effect.isFailure(cleanupOwner({ email: O.none(), account }))).toBe(true)
+    const email = AccountEmail.decodeOption("editor@example.com")
+    const other = AccountEmail.decodeOption("other@example.com")
+    const owner = yield* cleanupOwner({ email, account }).pipe(Effect.orDie)
+    const repeated = yield* cleanupOwner({ email, account }).pipe(Effect.orDie)
+    const another = yield* cleanupOwner({ email: other, account }).pipe(Effect.orDie)
+    const differentHandle = yield* cleanupOwner({ email, account: scope }).pipe(Effect.orDie)
+    const missing = yield* Effect.isFailure(cleanupOwner({ email: O.none(), account }))
+    expect(repeated).toBe(owner)
+    expect(another).not.toBe(owner)
+    expect(differentHandle).not.toBe(owner)
+    expect(missing).toBe(true)
   })
 )

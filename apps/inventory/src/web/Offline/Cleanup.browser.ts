@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
@@ -15,6 +16,7 @@ import * as Hex from "effect/encoding/Hex"
 import { fileDatabase } from "@beep/browser/Storage"
 import { browserLocks } from "@beep/browser/Window"
 
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import type { Enrollment } from "@inventory/catalog-local/Draft"
 import { holdLock } from "@inventory/client/Locks.browser"
@@ -116,8 +118,11 @@ export const resumeCleanup = Effect.fn("Offline.resumeCleanup")(function* (
   const index = yield* readIndex
   const scope = O.orElse(target, () => O.map(selected(index), (row) => row.enrollment.scope))
   const pending = A.filter(index.entries, (row) => row.clearing)
-  const [others, own] = A.partition(pending, (row) => O.isNone(scope) || O.contains(scope, row.enrollment.scope))
-  if (A.isReadonlyArrayNonEmpty(others)) yield* Effect.forkDetach(Effect.result(resume(others)))
+  const [own, others] = A.partition(
+    pending,
+    Filter.fromPredicate((row: Prepared) => O.isNone(scope) || O.contains(scope, row.enrollment.scope))
+  )
+  if (A.isReadonlyArrayNonEmpty(others)) yield* resume(others).pipe(Effect.result, Effect.forkDetach)
   yield* resume(own)
 })
 
@@ -157,7 +162,7 @@ export const cleanupOwner = Effect.fn("Offline.cleanupOwner")(function* ({
   email,
   account
 }: {
-  readonly email: SessionView["email"]
+  readonly email: O.Option<AccountEmail>
   readonly account: string
 }): Effect.fn.Return<string, OfflineRefusal> {
   if (O.isNone(email)) return yield* cleanup()

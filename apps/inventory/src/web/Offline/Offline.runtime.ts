@@ -354,9 +354,9 @@ const observeIndex = (value: O.Option<string>) => {
   }
   const problem = enrollmentRefusal({ saved: same, expected: watching.value })
   if (O.isSome(problem)) return hide(problem.value)
-  O.map(
-    O.flatMap(same, (row) => row.revision),
-    notice
+  same.pipe(
+    O.flatMap((row) => row.revision),
+    O.map(notice)
   )
 }
 
