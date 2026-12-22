@@ -45,7 +45,7 @@ export declare namespace RelativeRange {
  *
  * **Details**
  *
- * One column of days or instants kept within a relative range: the rows whose value falls on one of its days.
+ * One column of days or instants kept within a {@link RelativeRange}: the rows whose value falls on one of its days.
  *
  * @see {@link WithinRange.Encoded} for the `property` and `range` fields
  * @category models

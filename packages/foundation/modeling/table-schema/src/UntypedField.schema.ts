@@ -427,7 +427,7 @@ export declare namespace UntypedReason {
  *
  * **Details**
  *
- * A field the adapter refused: its path from the row (`["vendors", "[]", "unitCost"]`, an array element is `[]`) and why.
+ * A field the adapter refused: its path from the row (`["vendors", "[]", "unitCost"]`, an array element is `[]`) and the {@link UntypedReason} that explains why.
  *
  * @see {@link UntypedField.Encoded} for the `path` and `reason` fields
  * @category models

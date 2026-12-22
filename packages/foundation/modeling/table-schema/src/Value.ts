@@ -467,7 +467,8 @@ export declare namespace DecimalText {
  *
  * Encoding writes every digit and never switches to exponent notation, and it
  * keeps the scale it was given, so `"12.50"` survives a round trip as written.
- * Decoding also accepts a JSON number; encoding always emits the string.
+ * Decoding also accepts a JSON number. Encoding always emits the string.
+ * Use {@link DecimalText} when the input must preserve the written digits.
  *
  * **Example** (Keep trailing zeros and large magnitudes exact)
  *
@@ -558,7 +559,7 @@ export declare namespace StringValue {
  *
  * **Details**
  *
- * Value of a `date` property: a calendar day, the same `YYYY-MM-DD` string on both sides.
+ * Value of a `date` property: a {@link CalendarDay}, the same `YYYY-MM-DD` string on both sides.
  *
  * **Example** (Decode a leap day and refuse one that never happened)
  *

@@ -58,7 +58,7 @@ export const annotateOptionalColumn =
  *
  * **Details**
  *
- * A field's default column settings. The name is the field's and the label is its key title. A column read from an annotation reads: whether a value may be changed in its cell is said by a table's definition, never by the row.
+ * A field's default column settings. The name is the field's and the label is its key title. The table's {@link ColumnDefinition} determines whether a value can be edited in its cell.
  *
  * @see {@link ColumnAnnotation.Encoded} for fields such as `drawing` and `parameters`
  * @category models

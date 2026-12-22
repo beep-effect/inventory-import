@@ -103,7 +103,7 @@ export declare namespace DerivationName {
  *
  * **Details**
  *
- * By the kit's match for its type, by a registered cell, or by one format rule. Never two: a cell and a format together cannot be written, in the builder or in JSON.
+ * By the kit's match for its type, by a registered cell ({@link CellName}), or by one {@link ValueFormat} rule. Never two: a cell and a format together cannot be written, in the builder or in JSON.
  *
  * @see {@link ColumnDrawing.Encoded} for the input alternatives including `ByType.Encoded` and `Cell.Encoded`
  * @category models
@@ -200,7 +200,7 @@ export declare namespace ColumnDrawing {
  *
  * **Details**
  *
- * Filter inputs, metrics and groupings. Nothing is taken away when not said, so a column offers what its value type or data type offers; a removal can only narrow, never add.
+ * The column may exclude a {@link FilterInput}, a {@link PropertyMetricKind} or a {@link GroupByKind}. Nothing is taken away when not said, so a column offers what its value type or data type offers; a removal can only narrow, never add.
  *
  * @see {@link OfferRemovals.Encoded} for fields such as `filters` and `metrics`
  * @category models
@@ -244,7 +244,7 @@ export declare namespace OfferRemovals {
  *
  * **Details**
  *
- * `ColumnLayout`'s width, place in the steps-aside queue and pin (the same fields, so their checks and words have one home), whether its heading is a plain label (Format and Group by only, no sort and no Hide), the filter's kind where it is not the column's own, and whether its menus list its values with counts. Whether the heading's menu sits at the end is not said here: it follows the column's alignment.
+ * {@link ColumnLayout} supplies the width, place in the steps-aside queue and pin (the same fields, so their checks and words have one home), whether its heading is a plain label (Format and Group by only, no sort and no Hide), the filter's {@link ConditionKind} where it is not the column's own, and whether its menus list its values with counts. Whether the heading's menu sits at the end is not said here: it follows the column's alignment.
  *
  * @see {@link ColumnOpening.Encoded} for fields such as `width` and `stepsAside`
  * @category models
@@ -296,7 +296,7 @@ export declare namespace ColumnOpening {
  *
  * **Details**
  *
- * The property it shows, its heading (none: the field's own display name), whether its value may be changed in its cell (always said: an authority is never a default), how it draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away from its type's offers, and how it opens.
+ * The property it shows, its heading (none: the field's own display name), and how it opens ({@link ColumnOpening}). {@link ColumnAccess} must explicitly allow or deny edits. {@link ColumnDrawing} defaults to the property's type. {@link FormatParameters} governs the Format menu, and {@link OfferRemovals} narrows the choices.
  *
  * @see {@link ColumnDefinition.Encoded} for fields such as `property` and `label`
  * @category models
@@ -360,7 +360,7 @@ export declare namespace ColumnDefinition {
  *
  * **Details**
  *
- * A property a table adds to its row, computed from the row: the name it is a property under, and the registered derivation that computes it. Its data type and presence are the registration's.
+ * A property a table adds to its row, computed from the row: the name it is a property under, and the {@link DerivationName} that identifies the registered computation. Its data type and presence are the registration's.
  *
  * @see {@link DerivedProperty.Encoded} for the `property` and `derivation` fields
  * @category models
@@ -527,7 +527,7 @@ const alwaysShownDoesNotStepAside = S.makeFilter(
  *
  * **Details**
  *
- * A table's definition: the row it is for, where its state is kept (in a component's own atoms when not said), the properties it derives, its columns in display order (each property once, no two at one place in the steps-aside queue), and how it opens (every name it says a column).
+ * A table's definition: the row it is for, where its state is kept ({@link TableKeep} defaults to the component's own atoms), the properties it derives ({@link DerivedProperty}), its columns in display order ({@link ColumnDefinition}) and its initial settings ({@link TableOpening}). Each property occurs once, each place in the steps-aside queue belongs to one column, and every opening setting names an existing column.
  *
  * @see {@link TableDefinition.Encoded} for fields such as `objectType` and `keep`
  * @category models

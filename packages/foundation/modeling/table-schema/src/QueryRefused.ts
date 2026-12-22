@@ -28,7 +28,8 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * 21.5 for a whole number, "4.5x" for a decimal, a day that never happened.
+ * Examples include 21.5 for a whole number, "4.5x" for a decimal and a day that never happened.
+ * A value in the wrong family produces a different {@link Refusal}, an {@link OperandMismatch}.
  *
  * @see {@link OperandUnreadable.Encoded} for the `OperandUnreadable` record with `property` and `operator`
  * @category models
@@ -80,7 +81,7 @@ const RefusalKind = LiteralKit([
  *
  * **Details**
  *
- * One reason a query was refused: a violation of the port's filter, ordering, metrics or groupings policy, or an operand the property's data type cannot read.
+ * One reason a query was refused: a violation of the port's filter, ordering, metrics or groupings policy, or an {@link OperandUnreadable} value. {@link QueryRefused} carries all the reasons.
  *
  * @see {@link Refusal.Encoded} for the input alternatives including `MetricNotAllowed.Encoded` and `GroupingNotAllowed.Encoded`
  * @category models
@@ -130,7 +131,7 @@ export declare namespace Refusal {
  *
  * **Details**
  *
- * ; nothing of it is skipped silently.
+ * Each {@link Refusal} explains one problem. The source reports them all.
  *
  * @see {@link QueryRefused.Encoded} for the `_tag` and `reasons` fields
  * @category errors

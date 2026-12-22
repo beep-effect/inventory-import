@@ -46,7 +46,7 @@ export declare namespace SearchText {
  *
  * **Details**
  *
- * A table's query: which rows (the port's filter tree), in what order (the port's sort keys, most significant first) and the words of the search box. Grouping, totals and a page come with the slices that build them.
+ * A table's query: which rows ({@link ObjectFilter}), in what order ({@link PropertyOrdering}, most significant key first) and the words of the search box ({@link SearchText}). Grouping, totals and a page come with the slices that build them.
  *
  * **Example** (Start from the empty query)
  *

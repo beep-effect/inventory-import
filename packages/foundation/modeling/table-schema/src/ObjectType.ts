@@ -106,7 +106,7 @@ const objectTypeSeedFields = {
  *
  * A kind of object: its names, its declared properties, which of them identifies and which names an object, and their metadata.
  *
- * `primaryKey` and `titleProperty` are keys of `properties`, and the primary key's type tag is a primary key kind.
+ * `primaryKey` and `titleProperty` are keys of `properties`, and the primary key's type tag belongs to {@link PrimaryKeyKind}.
  *
  * **Gotchas**
  *

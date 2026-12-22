@@ -282,8 +282,8 @@ export declare namespace ValueTypeStruct {
  *
  * The base type a value type constrains: 12 scalars, 5 composites that nest freely and a reference.
  *
- * Eleven scalar tags are the kernel's shared records. The decimal, the five
- * composites and the reference are declared here because their payloads
+ * Eleven scalar tags are the kernel's shared records. The decimal ({@link ValueTypeDecimal}), the five
+ * composites (including {@link ValueTypeArray} and {@link ValueTypeStruct}) and the reference are declared here because their payloads
  * belong to this universe alone. Every child type is optional on the wire, so
  * every child is an `Option` here.
  *
@@ -358,6 +358,8 @@ export declare namespace ValueTypeFieldType {
 /**
  * The kinds of rule a value type can place on its base type.
  *
+ * Each kind tags one member of {@link ValueTypeConstraint}.
+ *
  * **Example** (List the constraint kinds in wire order)
  *
  * ```ts
@@ -393,8 +395,8 @@ export declare namespace ValueTypeConstraintKind {
  *
  * **Details**
  *
- * The wire brands the keys as property API names even though they name the
- * fields of the struct being constrained; the brand is kept as the wire has it.
+ * The wire uses {@link PropertyApiName} for each field of the constrained struct
+ * and {@link ValueTypeApiName} for the value type that field must satisfy.
  *
  * @see {@link StructConstraint.Encoded} for the `Struct` record with `properties`
  * @category models
@@ -464,7 +466,7 @@ export declare namespace RegexConstraint {
  *
  * **Details**
  *
- * Bounds how many elements a list holds, whether they repeat, and what each element must satisfy.
+ * Bounds how many elements a list holds, whether they repeat, and which {@link ValueTypeConstraint} each element must satisfy.
  *
  * @see {@link ArrayConstraint.Encoded} for the `Array` record with `minimumSize` and `maximumSize`
  * @category models
@@ -617,7 +619,7 @@ export declare namespace LengthConstraint {
  * **Details**
  *
  * The wire types the bounds as `any`. They are scalars of the value type's
- * base type, held here as the wire scalar that carries them (text, number or
+ * base type, held here as the {@link ScalarValue} that carries them (text, number or
  * boolean): a bound on a 64-bit integer, a decimal, a date or an instant is the
  * text it travels as. The wire calls this record `RangesConstraint`, although
  * it holds one range.
@@ -722,7 +724,7 @@ export declare namespace ValueRangeConstraint {
  * **Details**
  *
  * The wire allows a `null` entry, which means that having no value is itself
- * an allowed option. Here that entry is `None`, so the scalar options stay
+ * an allowed option. Here that entry is `None`, so the {@link ScalarValue} options stay
  * free of a null case.
  *
  * @see {@link EnumConstraint.Encoded} for the `Enum` record with `options`
@@ -794,7 +796,7 @@ export declare namespace ValueTypeConstraint {
  *
  * **Details**
  *
- * A value type as the ontology exposes it: a named, versioned base type together with its constraints.
+ * A value type as the ontology exposes it: a named, versioned {@link ValueTypeFieldType} with a {@link ValueTypeConstraint} for each rule.
  *
  * A property opts in by naming the value type (`valueTypeApiName`); the
  * ontology metadata then lists this record under the same API name. Every

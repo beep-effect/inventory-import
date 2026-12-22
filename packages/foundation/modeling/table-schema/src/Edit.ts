@@ -339,8 +339,8 @@ export declare namespace CellAt {
 }
 
 /**
- * One edit asked for: the cell, its value before and after, and the revision its editor opened on, which is the
- * revision the save is sent at.
+ * A requested change to the cell identified by {@link CellAt}. The two {@link EditValue} fields record what the
+ * editor displayed and what the person confirmed. The save uses the revision the editor opened on.
  *
  * @see {@link CellEdit.Encoded} for fields such as `before` and `after`
  * @category models
@@ -369,7 +369,7 @@ export declare namespace CellEdit {
 }
 
 /**
- * An edit the source stored: the revision it was sent at (`revision`) and the revision its save wrote (`saved`).
+ * A {@link CellEdit} the source stored, with the revision it was sent at (`revision`) and the revision its save wrote (`saved`).
  *
  * @see {@link SavedEdit.Encoded} for the `saved` field
  * @category models

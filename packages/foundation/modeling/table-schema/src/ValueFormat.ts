@@ -167,7 +167,7 @@ export declare namespace PropertyOrConstant {
  *
  * **Details**
  *
- * Every digit count is a whole number.
+ * Every digit count is a whole number. Apply {@link IntlDigitBounds} to check the ranges the formatter accepts.
  *
  * **Example** (Encode only the settings that are set)
  *
@@ -337,7 +337,7 @@ const BaseFormatOptions = NumberFormatOptions.pipe(
  *
  * **Details**
  *
- * Either side may be absent, and either may be read from a sibling property.
+ * Either side may be absent. Each {@link PropertyOrConstant} can supply fixed text or read a sibling property.
  * The wire calls the trailing side `postfix`.
  *
  * **Example** (Decorate a number with a trailing label)
@@ -710,7 +710,7 @@ export declare namespace NumberFormatCustomUnit {
  * **Details**
  *
  * The wire nests the two sides under a key also called `affix`; the domain
- * calls that record `decoration` so the case does not read `affix.affix`.
+ * calls that {@link Affix} record `decoration` so the case does not read `affix.affix`.
  *
  * @see {@link NumberFormatAffix.Encoded} for the `Affix` record with `baseFormatOptions` and `decoration`
  * @category models
@@ -1166,7 +1166,7 @@ export declare namespace NumberValueFormat {
  *
  * **Details**
  *
- * Rule that prints an instant with a {@link DatetimeFormat} in a chosen time zone.
+ * Rule that prints an instant with a {@link DatetimeFormat} in the zone selected by {@link DatetimeTimezone}.
  *
  * @see {@link TimestampValueFormat.Encoded} for the `Timestamp` record with `format` and `displayTimezone`
  * @category models
@@ -1265,6 +1265,8 @@ export declare namespace BooleanValueFormat {
 
 /**
  * Rule that prints a string holding a platform identifier as the thing it identifies.
+ *
+ * The {@link KnownType} specifies the kind of identifier.
  *
  * @see {@link KnownTypeValueFormat.Encoded} for the `KnownType` record with `knownType`
  * @category models

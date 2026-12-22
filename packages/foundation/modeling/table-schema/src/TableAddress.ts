@@ -86,7 +86,7 @@ export declare namespace AddressEntry {
  *
  * **Details**
  *
- * The keys a table's query writes besides one key a filtered column (today's `sort`, `joinOperator`, `search`; a whole tree in `where`; the relative ranges in `within`). A column may not be named as one of them.
+ * The keys a table's query writes besides one key a filtered column (today's `sort`, `joinOperator`, `search`; a whole tree in `where`; the relative ranges in `within`). A column name cannot use these keys or those reserved by {@link ViewKey}.
  *
  * @see {@link QueryKey.Encoded} for the input alternatives including `"sort"` and `"search"`
  * @category models
@@ -113,7 +113,7 @@ export declare namespace QueryKey {
  *
  * **Details**
  *
- * The keys a table's view writes: besides what is hidden, held, formatted, totalled and grouped, the columns' order (`order`) and widths (`width`), each written only where the view differs from the one the table opened with. A column may not be named as one of them either: its filter would be read as the view.
+ * The keys a table's view writes: besides what is hidden, held, formatted, totalled and grouped, the columns' order (`order`) and widths (`width`), each written only where the view differs from the one the table opened with. As with {@link QueryKey}, a column name cannot use these keys. Its filter would be read as the view.
  *
  * @see {@link ViewKey.Encoded} for the input alternatives including `"format"` and `"group"`
  * @category models

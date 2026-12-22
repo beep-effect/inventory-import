@@ -155,6 +155,7 @@ export declare namespace StructFieldType {
 
 /**
  * Property type of a record with named, individually typed fields.
+ * Each {@link StructFieldType} has a distinct API name.
  *
  * @see {@link StructType.Encoded} for the `Struct` record with `fields`
  * @category models
@@ -203,7 +204,7 @@ export declare namespace StructType {
  *
  * **Details**
  *
- * Everything a property of an object type can hold: scalar types, arrays and structs.
+ * A property holds a scalar or a composite value. {@link ArrayType} and {@link StructType} describe the nested types.
  *
  * **Example** (Describe a property type with one exhaustive match)
  *
@@ -508,7 +509,7 @@ export declare namespace PrimaryKeyProperty {
  *
  * **Details**
  *
- * Addresses a property, a struct field, or a role (title, primary key) in filters, ordering, selection and aggregation.
+ * Filters, ordering, selection and aggregation address a property by name ({@link PropertyByName}), by field ({@link StructFieldOfProperty}) or by role ({@link TitleProperty} or {@link PrimaryKeyProperty}).
  *
  * **Example** (Address a struct field and the title)
  *

@@ -48,7 +48,7 @@ export declare namespace ColumnPin {
  *
  * **Details**
  *
- * The ones held at the start, the ones held nowhere, the ones held at the end, or, for a column the table's definition holds, none (it stays where it is).
+ * The {@link ColumnPin} positions group columns held at the start, nowhere or at the end, or, for a column the table's definition holds, none (it stays where it is).
  *
  * @see {@link ColumnRun.Encoded} for the input alternatives including `"None"` and `"End"`
  * @category models
@@ -107,7 +107,7 @@ export declare namespace ColumnWidth {
  *
  * **Details**
  *
- * Hidden or shown, pinned or not, its width (none: the column takes the room the others leave, as a held list's column with no width does today), the format chosen for it (none: Default, the column's own drawing), and the calculation chosen under it in the totals row (none: nothing chosen).
+ * Hidden or shown, pinned or not ({@link ColumnPin}), its {@link ColumnWidth} (none: the column takes the room the others leave, as a held list's column with no width does today), the {@link FormatChoiceId} chosen for it (none: Default, the column's own drawing), and the {@link Calculation} chosen under it in the totals row (none: nothing chosen).
  *
  * @see {@link ColumnView.Encoded} for fields such as `property` and `hidden`
  * @category models
@@ -180,7 +180,7 @@ const groupedOnce = S.makeFilter((names: ReadonlyArray<PropertyApiName>) => A.de
  *
  * **Details**
  *
- * , each property at most once, whether the coverage line under the headings is on and whether each heading shows its column's type icon (each off when not said, so the table first reads as today's), the columns its rows are grouped by, outermost first (none when not said), and the groups that are closed (all open when not said).
+ * Each {@link ColumnView} names a different property. Coverage and column type icons default to off. Grouping columns run from outermost to innermost. Each closed group has a {@link GroupPath}. By default the table has no grouping columns and all groups are open.
  *
  * @see {@link TableView.Encoded} for fields such as `columns` and `coverage`
  * @category models
@@ -238,7 +238,7 @@ export declare namespace TableView {
  *
  * **Details**
  *
- * Its width (none takes the room the others leave) and, for a column that may step aside when the page is short of room, its place in that queue (lowest steps aside first); a column with no place always shows; and where it is held when the table scrolls sideways (a held list pins its first column at the start and its end columns at the end). Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
+ * Its {@link ColumnWidth} (none takes the room the others leave) and, for a column that may step aside when the page is short of room, its place in that queue (lowest steps aside first); a column with no place always shows; and where its {@link ColumnPin} holds it when the table scrolls sideways (a held list pins its first column at the start and its end columns at the end). Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
  *
  * @see {@link ColumnLayout.Encoded} for fields such as `property` and `width`
  * @category models

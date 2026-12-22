@@ -25,7 +25,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * The kinds of value a formatting rule can print.
+ * {@link NumberFormatKind} lists the numeric rules. {@link KnownType} identifies the platform identifiers a text rule can display.
  *
  * A rule only applies to a property of the matching kind: `number` to every
  * numeric property, `timestamp` to instants, `date` to calendar dates,
@@ -67,7 +67,7 @@ export declare namespace ValueFormatKind {
  *
  * **Details**
  *
- * The ways a number can be printed.
+ * Numeric rules can specify a {@link NumberScale}, {@link NumberRatio} or {@link CurrencyStyle}. Duration rules pair a {@link DurationInputUnit} with a {@link DurationPrecision}.
  *
  * **Example** (Pick the number formats that carry a unit)
  *

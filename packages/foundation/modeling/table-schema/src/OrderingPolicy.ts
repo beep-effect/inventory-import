@@ -86,7 +86,8 @@ export declare namespace UnknownSortProperty {
 }
 
 /**
- * A sort keys on a property whose type has no order: a list or a group of fields.
+ * A sort uses a list or a group of fields as its key.
+ * {@link orderable} records which property types support sorting.
  *
  * @see {@link NotOrderable.Encoded} for the `NotOrderable` record with `property` and `propertyType`
  * @category models
@@ -119,6 +120,7 @@ export declare namespace NotOrderable {
 
 /**
  * One way an ordering can disagree with the object type it is meant for.
+ * {@link checkOrdering} returns the violations it finds in a requested sort.
  *
  * @see {@link OrderingViolation.Encoded} for the input alternatives `UnknownSortProperty.Encoded` and `NotOrderable.Encoded`
  * @category models

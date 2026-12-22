@@ -125,7 +125,7 @@ export declare namespace PropertyOperator {
 }
 
 /**
- * Operators that compare a property with one value: the four orderings and equality.
+ * The {@link FilterOperator} cases for comparing a property with one value cover four orderings and equality.
  *
  * **Example** (List the comparison operators)
  *
@@ -157,7 +157,7 @@ export declare namespace ComparisonOperator {
 }
 
 /**
- * Operators that test membership or presence: one of a list, null or not, array contains.
+ * The {@link FilterOperator} cases for list membership, null checks and array containment.
  *
  * **Example** (List the membership operators)
  *
@@ -189,7 +189,7 @@ export declare namespace MembershipOperator {
 }
 
 /**
- * Operators that match a text property against a piece of text, ignoring case and accents.
+ * The {@link FilterOperator} cases for matching text ignore case and accents.
  *
  * **Example** (List the text operators)
  *
@@ -221,7 +221,7 @@ export declare namespace TextOperator {
 }
 
 /**
- * Operators that combine filters rather than test a property.
+ * The {@link FilterOperator} cases that combine or negate filters.
  *
  * **Example** (List the logical operators)
  *
@@ -347,6 +347,7 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
 
 /**
  * The forms a comparison operand takes on the wire, one per JSON scalar.
+ * {@link operandFamily} identifies the family of a {@link ScalarValue}.
  *
  * **Example** (List the operand families)
  *
@@ -563,7 +564,7 @@ export declare namespace OperandMismatch {
  * An `and` or an `or` combines no filters at all.
  *
  * The platform accepts it: an empty `and` matches every object and an empty
- * `or` matches none. It is reported because it is almost always the result of
+ * `or` matches none. {@link checkFilter} reports this because it usually means
  * building a filter from an empty list by mistake.
  *
  * @see {@link EmptyCombinator.Encoded} for the `EmptyCombinator` record with `operator`

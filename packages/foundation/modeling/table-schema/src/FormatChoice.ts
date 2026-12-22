@@ -19,7 +19,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id; the rule is looked up in the column's catalogue when drawing, so a view never holds a rule its column does not offer.
+ * "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id; the renderer looks up the rule among the column's {@link FormatChoice} entries, so a view never holds a rule its column does not offer.
  *
  * @see {@link FormatChoiceId.Encoded} for the format choice id supplied as a string
  * @category models
@@ -154,7 +154,7 @@ export declare namespace FormatParameters {
  *
  * **Details**
  *
- * Its id, its words, and the port's rule it prints by.
+ * A {@link FormatChoiceId}, the words shown for the choice and the {@link ValueFormat} used to print the value.
  *
  * @see {@link FormatChoice.Encoded} for fields such as `id` and `words`
  * @category models

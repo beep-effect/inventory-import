@@ -21,8 +21,8 @@ import { $I } from "./internal/identity.ts"
  * Opaque cursor naming where the next page starts.
  *
  * A token is only meaningful to the endpoint that issued it and only for the
- * same query. Send none on the first request, then copy the previous
- * response's token verbatim.
+ * same query. Omit the token from the first {@link PageRequest}, then copy the token
+ * from the previous {@link Page} verbatim.
  *
  * **Example** (Brand a page token)
  *
@@ -62,7 +62,7 @@ export declare namespace PageToken {
  *
  * **Details**
  *
- * The size is a request, not a promise: read the page token, not the number
+ * The size is a request, not a promise: read the {@link PageToken}, not the number
  * of items returned, to learn whether more pages exist.
  *
  * A page size is an integer of at least one.
@@ -179,8 +179,8 @@ export declare namespace TotalCount {
  *
  * **Details**
  *
- * Both are optional: without a size the endpoint picks its default, and without
- * a token it starts from the first page. The list requests of the library are
+ * Without a {@link PageSize} the endpoint picks its default. Without a
+ * {@link PageToken} it starts from the first page. The list requests of the library are
  * built from these fields and do not declare their own: the object load request
  * and the read options take both, the link load request takes the token only.
  *

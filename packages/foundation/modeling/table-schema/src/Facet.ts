@@ -279,7 +279,7 @@ export declare namespace Facet {
  *
  * **Details**
  *
- * The values, and whether "Not set" is ticked.
+ * Each selected {@link ScalarValue} uses the same encoding as a condition. A separate flag records whether "Not set" is ticked.
  *
  * @see {@link FacetChoice.Encoded} for the `values` and `blank` fields
  * @category models

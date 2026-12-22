@@ -175,7 +175,7 @@ export declare namespace GroupByKind {
  *
  * **Details**
  *
- * The name under which a metric's value comes back in each result row.
+ * Each {@link MetricResult} in an {@link AggregationRow} carries this name.
  *
  * @see {@link MetricName.Encoded} for the metric name supplied as a string
  * @category models
@@ -461,7 +461,7 @@ export declare namespace FilledAggregation {
  *
  * **Details**
  *
- * A fraction from 0 to 1: which percentile a metric takes (0.5 is the median).
+ * A fraction from 0 to 1: which percentile a {@link PercentileAggregation} takes (0.5 is the median).
  *
  * @see {@link PercentileFraction.Encoded} for the percentile fraction supplied as a number
  * @category models
@@ -826,7 +826,7 @@ export declare namespace AggregateRequest {
  *
  * **Details**
  *
- * The value of one metric in one result row.
+ * The {@link MetricName} identifies this value within an {@link AggregationRow}.
  *
  * The value is absent when there was nothing to compute it from, for example
  * the minimum of an empty group. Its type depends on the metric and on the
@@ -1029,7 +1029,7 @@ export declare namespace MetricKey {
  *
  * **Details**
  *
- * The metrics computed from one property in one result row, each present only when the row carried it.
+ * One optional field per {@link PropertyMetricKind}, present when the row carried that metric for the property.
  *
  * @see {@link PropertyMetricValues.Encoded} for fields such as `Sum` and `Avg`
  * @category models
