@@ -536,6 +536,9 @@ export declare namespace PercentileAggregation {
 /**
  * One metric to compute over each group of objects.
  *
+ * The `type` tag selects a metric from {@link AggregationKind}. An {@link AggregateRequest} lists
+ * the metrics to compute in its `aggregations` field.
+ *
  * @see {@link Aggregation.Encoded} for the input alternatives including `CountAggregation.Encoded` and `SumAggregation.Encoded`
  * @category models
  */

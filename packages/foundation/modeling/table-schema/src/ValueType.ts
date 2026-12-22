@@ -276,16 +276,14 @@ export declare namespace ValueTypeStruct {
 }
 
 /**
- * The base type a value type constrains: scalars, composites that nest freely and a reference.
+ * The scalar, array or struct that a value type constrains.
  *
  * **Details**
  *
- * The base type a value type constrains: 12 scalars, 5 composites that nest freely and a reference.
- *
- * Eleven scalar tags are the kernel's shared records. The decimal ({@link ValueTypeDecimal}), the five
- * composites (including {@link ValueTypeArray} and {@link ValueTypeStruct}) and the reference are declared here because their payloads
- * belong to this universe alone. Every child type is optional on the wire, so
- * every child is an `Option` here.
+ * {@link ValueTypeKind} lists the thirteen `type` tags. Ten scalar cases use the kernel's shared records.
+ * {@link ValueTypeDecimal} supplies the eleventh scalar. The two composite cases can nest recursively.
+ * A {@link ValueTypeArray} may omit its element type, and each field of a {@link ValueTypeStruct}
+ * may omit its field type. Both optional types decode to `Option` values.
  *
  * **Example** (Tell composite base types from scalar ones)
  *

@@ -216,7 +216,8 @@ export declare namespace FormatInput {
  *
  * **Details**
  *
- * Why a rule could not print a value.
+ * When {@link formatValue} fails, the `reason` field of {@link FormatRefused} explains what went wrong
+ * and `text` identifies the offending input.
  *
  * @see {@link FormatRefusedReason.Encoded} for the input alternatives including `"NotItsValue"` and `"NotACurrencyCode"`
  * @category models

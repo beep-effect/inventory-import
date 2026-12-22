@@ -747,9 +747,9 @@ export declare namespace NumberFormatAffix {
  *
  * **Details**
  *
- * The wire calls the {@link DurationInputUnit} of the stored number `baseValue`; the domain calls
- * it `inputUnit`, because it is a unit and not a value. This format takes no
- * {@link NumberFormatOptions}.
+ * The `inputUnit` field gives the {@link DurationInputUnit} of the stored number.
+ * {@link DurationFormatStyle} controls the layout and {@link DurationPrecision} sets the finest
+ * unit shown. Omit `precision` to use the platform default. This format takes no {@link NumberFormatOptions}.
  *
  * @see {@link NumberFormatDuration.Encoded} for the `Duration` record with `formatStyle` and `precision`
  * @category models
@@ -1303,8 +1303,9 @@ export declare namespace KnownTypeValueFormat {
  *
  * **Details**
  *
- * A rule is pure display metadata: it never changes the stored value, and it
- * only says how a single value of the matching {@link ValueFormatKind} is printed.
+ * A rule prints one value without changing the stored data. Its {@link ValueFormatKind} selects
+ * {@link NumberValueFormat}, {@link TimestampValueFormat}, {@link DateValueFormat},
+ * {@link BooleanValueFormat} or {@link KnownTypeValueFormat}.
  *
  * **Example** (Decode a formatting rule)
  *

@@ -360,7 +360,7 @@ const suspendedObjectFilter = S.suspend(
 )
 
 /**
- * Matches objects that satisfy every listed filter.
+ * Matches objects that satisfy every listed {@link ObjectFilter}.
  *
  * @see {@link And.Encoded} for the `And` record with `filters`
  * @category models

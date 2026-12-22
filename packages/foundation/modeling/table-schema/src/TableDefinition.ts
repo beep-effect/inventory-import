@@ -244,7 +244,11 @@ export declare namespace OfferRemovals {
  *
  * **Details**
  *
- * {@link ColumnLayout} supplies the width, place in the steps-aside queue and pin (the same fields, so their checks and words have one home), whether its heading is a plain label (Format and Group by only, no sort and no Hide), the filter's {@link ConditionKind} where it is not the column's own, and whether its menus list its values with counts. Whether the heading's menu sits at the end is not said here: it follows the column's alignment.
+ * {@link ColumnLayout} supplies the width, position in the steps-aside queue and pin.
+ * A plain heading offers only Format and Group by. It omits sorting and Hide.
+ * The optional `filterKind` selects a {@link ConditionKind} when the filter differs from the column's own.
+ * The `listed` setting controls whether menus show values with counts. Column alignment determines
+ * whether the heading menu sits at the end.
  *
  * @see {@link ColumnOpening.Encoded} for fields such as `width` and `stepsAside`
  * @category models
