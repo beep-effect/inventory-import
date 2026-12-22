@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c89534dee48108920f6f536967fc7a2622d08a6bfca4e0df2a17a410e72dbd96",
+  "review_key": "similar-code:review:v1:1bf1f4306bf6b0db7a128a49979c658f0f861e215ca34cd5101d8ce049e01b9d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith builds the site handlers around a supplied model binding and session lookup. modelsOn hosts the model contexts and their storage on the model Worker. The Worker also serves these models independently of the site handlers."
+}

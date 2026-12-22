@@ -13,21 +13,18 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestionPlace } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
-import type { ModelAnswered } from "../Answer/Answerer.port.ts"
-import { ScriptedAnswer } from "../Answer/Answerer.port.ts"
 import { CallAllowance } from "../Answer/CallAllowance.external.ts"
+import { scriptedAsk } from "../Answer/ScriptedAnswer.memory.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
+import type { ScriptedAnswer } from "../Answer/values/ScriptedAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
 import type { TeamChannel } from "../Import/TeamChannel.external.ts"
@@ -86,23 +83,7 @@ export const suggesterScripted = (input: {
     SuggesterStatus.toLayer(Effect.succeed({ status: () => Effect.succeed({ availability: "On" as const }) })),
     Suggester.toLayer(
       Effect.gen(function* () {
-        const left = yield* Ref.make(input.answers)
-        const suggest = Effect.fnUntraced(function* (): Effect.fn.Return<ModelAnswered<SuggestAnswer>, AiUnavailable> {
-          const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
-          const next = yield* Effect.fromOption(A.head(script)).pipe(
-            Effect.mapError(() => aiUnavailable({ kind: "Down", retryable: true }))
-          )
-          if (ScriptedAnswer.guards.Trouble(next)) {
-            return yield* aiUnavailable({ kind: next.trouble, retryable: next.retryable })
-          }
-          const value = yield* S.decodeUnknownEffect(SuggestAnswer)(next.value).pipe(
-            Effect.mapError(() => aiUnavailable({ kind: "BadAnswer", retryable: true }))
-          )
-          return {
-            value,
-            answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: input.model, fallback: false })
-          }
-        })
+        const suggest = yield* scriptedAsk({ model: input.model, answers: input.answers, schema: SuggestAnswer })
         return { suggest }
       })
     )

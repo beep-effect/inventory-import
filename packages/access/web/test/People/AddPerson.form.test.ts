@@ -34,7 +34,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
-import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
 import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
@@ -59,7 +59,7 @@ import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { addPersonForm, emailMissing, roleRefused } from "../../src/People/AddPerson.form.ts"
-import { accessRegistry, mount } from "../Fixtures.ts"
+import { accessRegistry, auditModel, mount } from "../Fixtures.ts"
 
 // The form toasts through the kit and the client's `Toast.browser.ts` through ui-sdk's own: both get the same stub,
 // whose `success` this test reads.
@@ -369,7 +369,15 @@ const answeringAs = (writer: PeopleWritePath) =>
     const readsRefreshed = yield* Deferred.make<void>()
     const refreshed: Array<string> = []
     const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
-    const activityBody = yield* S.encodeEffect(S.toCodecJson(AuditTrail))([addedSam]).pipe(Effect.orDie)
+    const model = auditModel(
+      Effect.fnUntraced(function* (): Effect.fn.Return<AuditTrail> {
+        routes.push("AuditTrail")
+        if (A.filter(routes, (route) => route === "AuditTrail").length === 1) return []
+        refreshed.push("AuditTrail")
+        if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
+        return [addedSam]
+      })
+    )
     const network = HttpClient.make(
       Effect.fnUntraced(function* (
         request: HttpClientRequest.HttpClientRequest,
@@ -384,10 +392,7 @@ const answeringAs = (writer: PeopleWritePath) =>
           if (A.filter(routes, (seen) => seen === route).length === 2) {
             refreshed.push(route)
             if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
-            return HttpClientResponse.fromWeb(
-              request,
-              Response.json(url.pathname === "/api/v1/people" ? peopleBody : activityBody)
-            )
+            return HttpClientResponse.fromWeb(request, Response.json(peopleBody))
           }
           return HttpClientResponse.fromWeb(request, Response.json([]))
         }
@@ -397,7 +402,7 @@ const answeringAs = (writer: PeopleWritePath) =>
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
+    const registry = yield* accessRegistry({ network, model, initialValues: [] })
     yield* AtomRegistry.mount(registry, addOpen)
     yield* AtomRegistry.mount(registry, refreshAfterAdd)
     registry.set(addOpen, true)
@@ -549,7 +554,7 @@ describe("Save, through the people endpoint", () => {
       expect(peopleAfter).toEqual([sam])
       expect(activityAfter).toEqual([addedSam])
       expect(A.filter(routes, (route) => route === "GET /api/v1/people")).toHaveLength(2)
-      expect(A.filter(routes, (route) => route === "GET /api/v1/activity")).toHaveLength(2)
+      expect(A.filter(routes, (route) => route === "AuditTrail")).toHaveLength(2)
     })
   )
 })

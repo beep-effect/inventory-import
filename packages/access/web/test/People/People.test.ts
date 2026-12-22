@@ -30,6 +30,7 @@ import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
 
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -85,7 +86,7 @@ import * as Dialogs from "@inventory/ui/components/dialog"
 import { Select } from "@inventory/ui/components/select"
 
 import { isOnlyAdmin } from "../../src/People/People.rules.ts"
-import { accessRegistry, mount } from "../Fixtures.ts"
+import { accessRegistry, auditModel, mount } from "../Fixtures.ts"
 
 // A refusal is toasted by the client's `Toast.browser.ts`, which reaches ui-sdk's toast itself; the Add dialog's own
 // toast comes through the kit. Both get the same stub, whose `error` and `info` this test reads.
@@ -310,10 +311,11 @@ it.effect.each(["role", "removal"] as const)(
           Effect.map(() => projected.people)
         )
       })
+    const audit = vi.fn(emptyAuditTrail)
     const model = AccessMemberApi.Client.of({
       ChangeRole: changeRoleCall,
       RemoveMember: removeMemberCall,
-      AuditTrail: emptyAuditTrail,
+      AuditTrail: audit,
       People: readPeople
     })
     const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
@@ -338,7 +340,7 @@ it.effect.each(["role", "removal"] as const)(
     expect(info).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("The list will show the change in a moment."))
     expect(waits).toEqual([receipt.commits, receipt.commits])
     expect(commandIds).toEqual([expect.stringMatching(/^[\da-f-]{36}$/i)])
-    expect(A.filter(requests, (route) => route === "GET /api/v1/activity")).toHaveLength(1)
+    expect(audit).toHaveBeenCalledTimes(1)
     projected.people = [dana, reconciledSam]
     yield* Deferred.succeed(caughtUp, undefined)
     if (operation === "role") yield* AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true })
@@ -348,7 +350,7 @@ it.effect.each(["role", "removal"] as const)(
       { person: dana, saving: false },
       { person: reconciledSam, saving: false }
     ])
-    expect(A.filter(requests, (route) => route === "GET /api/v1/activity")).toHaveLength(2)
+    expect(audit).toHaveBeenCalledTimes(2)
     expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual([])
   })
 )
@@ -643,7 +645,7 @@ it.effect.each(cases)(
         request: HttpClientRequest.HttpClientRequest,
         url: URL
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
-        // The path of a read; a write is none of the three reads below.
+        // The path of a read; a write is neither of the two reads below.
         const read = request.method === "GET" ? url.pathname : ""
         if (read === "/api/v1/people/write-path") {
           return HttpClientResponse.fromWeb(request, Response.json(PeopleWritePath.cases.Stored.make({})))
@@ -652,11 +654,6 @@ it.effect.each(cases)(
           reads.people += 1
           const json = yield* Person.Collection.JsonValue.encodeEffect(stored.list).pipe(Effect.orDie)
           return HttpClientResponse.fromWeb(request, Response.json(json))
-        }
-        if (read === "/api/v1/activity") {
-          activity.count += 1
-          if (activity.count === 2) yield* Deferred.succeed(refreshedActivity, undefined)
-          return HttpClientResponse.fromWeb(request, Response.json([]))
         }
         const payload =
           request.body instanceof HttpBody.Uint8Array
@@ -670,7 +667,14 @@ it.effect.each(cases)(
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
+    const model = auditModel(
+      Effect.fnUntraced(function* (): Effect.fn.Return<AuditTrail> {
+        activity.count += 1
+        if (activity.count === 2) yield* Deferred.succeed(refreshedActivity, undefined)
+        return []
+      })
+    )
+    const registry = yield* accessRegistry({ network, model, initialValues: [] })
     yield* AtomRegistry.mount(registry, setRole)
     yield* AtomRegistry.mount(registry, remove)
     yield* AtomRegistry.mount(registry, peopleRows)

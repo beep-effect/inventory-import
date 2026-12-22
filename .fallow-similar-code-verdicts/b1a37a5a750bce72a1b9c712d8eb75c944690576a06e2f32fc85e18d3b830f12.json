@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:b1a37a5a750bce72a1b9c712d8eb75c944690576a06e2f32fc85e18d3b830f12",
-  "review_key": "similar-code:review:v1:23012215c5775586f9e82623c4b2244605a7aa2308172f7afa163b624ed8a9c7",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "modelRole builds the command atom that sends a ChangeRole to the access model with a stable command id; saveRole chooses between that model write and the stored HTTP write by the organization's write path. One is the transport, the other the choice of transport, and they share only the role change they carry."
-}

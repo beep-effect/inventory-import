@@ -1,5 +1,5 @@
 /**
- * On the signed-out page, {@link signInWithSocial} starts Google or Microsoft sign-in and
+ * On the signed-out page, {@link signInWithSocial} starts social sign-in and
  * {@link googleOneTapPrompt} shows Google One Tap when configured. When the callback returns,
  * {@link socialReturn} reads any provider error from the page address.
  *
@@ -35,7 +35,7 @@ export const googleOneTapPrompt = (clientId: O.Option<string>) =>
   O.match(clientId, { onNone: () => idlePrompt, onSome: (id) => promptOf(id) })
 
 /**
- * Send the person to the provider through {@link signInSocial}. The server links only an existing verified account.
+ * Send the person to the provider through {@link signInSocial}. The server checks the address and account policy.
  *
  * @category programs
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:844b70920958231e445deceb470fddea861dc23b7cc1f6946db58a4ad3067dea",
+  "review_key": "similar-code:review:v1:8f44549429838b6ae87409af4c61ee897d0dabab8413db00101bb6a6cf7990ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "configuredRouter already shares construction and retry policy. withModelSettings provides a router to an operation, falls back to its off layer when settings are absent, preserves configuration errors and hides provider text. modelLayer supplies the router itself, requires settings, dies on configuration errors and permits provider text in development."
+}

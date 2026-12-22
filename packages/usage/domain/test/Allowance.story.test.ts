@@ -28,12 +28,21 @@ import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { Closed, Counting, Fresh, dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
+import {
+  AllowanceDays,
+  AllowanceDaysState,
+  ClosedDay,
+  DaysToClose,
+  DaysToCloseState,
+  OpenDay
+} from "@inventory/usage-domain/Allowance/AllowanceDays.view"
 import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
+import { ForgetAllowance } from "../src/Allowance/ForgetAllowance.rewrite.ts"
 import { ReadsAnyone, ana, hal, vic } from "./session.ts"
 
 const story = Story.make(Usage, { layer: ReadsAnyone })
@@ -290,4 +299,48 @@ it.effect(
       Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: midnight, taken: 1 }))
     )
   })
+)
+
+it.effect("forgetting Prairie clears its open and closed days and leaves Harbor in the daily job", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.clock(morning),
+    ...calls({ by: ana, n: 2, day: thursday, purpose: "View" }),
+    Story.clock("2026-11-27T09:00:00.000Z"),
+    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
+    Story.then(
+      prairie,
+      DayClosed.Event.make({ organizationId: ana.organizationId, day: thursday, calls: 2 }),
+      CallTaken.Event.make({ organizationId: ana.organizationId, day: friday, by: ana.memberId, purpose: "View" })
+    ),
+    Story.view(
+      AllowanceDays,
+      prairie,
+      AllowanceDaysState.make({ days: [ClosedDay.make({ day: thursday, calls: 2 })] })
+    ),
+    Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: friday, taken: 1 })),
+    Story.provide(CurrentActor, hal),
+    ...calls({ by: hal, n: 2, day: friday, purpose: "View" }),
+    Story.view(
+      DaysToClose,
+      "All",
+      DaysToCloseState.make({
+        open: [
+          OpenDay.make({ organizationId: ana.organizationId, day: friday }),
+          OpenDay.make({ organizationId: hal.organizationId, day: friday })
+        ]
+      })
+    ),
+    Story.rewrite(prairie, ForgetAllowance.make({})),
+    Story.state(prairie, Fresh.make({})),
+    Story.view(AllowanceDays, prairie, Story.none),
+    Story.view(AllowanceToday, prairie, Story.none),
+    Story.state(harbor, Counting.make({ organizationId: hal.organizationId, day: friday, taken: 2 })),
+    Story.view(AllowanceToday, harbor, AllowanceTodayState.make({ day: friday, taken: 2 })),
+    Story.view(
+      DaysToClose,
+      "All",
+      DaysToCloseState.make({ open: [OpenDay.make({ organizationId: hal.organizationId, day: friday })] })
+    )
+  )
 )

@@ -899,6 +899,30 @@ const drawOn = (registry: AtomRegistry.AtomRegistry) => (screen: React.ReactNode
 const signInFeatures = (signUp: SignUpOffer) =>
   SignInFeatures.make({ signUp, pwnedPasswordCheck: false, testAccounts: O.none() })
 
+it.effect(
+  "offers one outline Discord sign-in only when enabled, alongside one filled submit",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const registry = yield* makeRegistry()
+    const draw = (features: O.Option<SignInFeatures>) => drawOn(registry)(React.createElement(SignIn, { features }))
+    const offer = (discord: boolean) =>
+      O.some(
+        SignInFeatures.make({
+          discord,
+          signUp: SignUpOffer.Enum.Closed,
+          pwnedPasswordCheck: false,
+          testAccounts: O.none()
+        })
+      )
+    expect(draw(O.none())).not.toContain("Sign in with Discord")
+    expect(draw(offer(false))).not.toContain("Sign in with Discord")
+    const markup = draw(offer(true))
+    expect(Str.split(markup, "Sign in with Discord")).toHaveLength(2)
+    expect(markup).toMatch(/<button[^>]*data-variant="outline"[^>]*>Sign in with Discord/)
+    expect(Str.split(markup, 'data-variant="default"')).toHaveLength(2)
+    expect(markup).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*data-variant="default")/)
+  })
+)
+
 it.effect.each([
   { offer: "Unknown", features: O.none<SignInFeatures>() },
   { offer: SignUpOffer.Enum.Closed, features: O.some(signInFeatures(SignUpOffer.Enum.Closed)) },

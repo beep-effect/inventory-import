@@ -31,7 +31,7 @@
     "./ConfirmPlanStoreD1": "./src/ConfirmPlanStore.adapter.ts",
     "./HeldItemsD1": "./src/HeldItems.adapter.ts",
     "./ItemStoreD1": "./src/ItemStore.adapter.ts",
-    "./Model": "./src/Answerer.adapter.ts",
+    "./Model": "./src/Model.adapter.ts",
     "./AiSettings": "./src/AiSettings.config.ts",
     "./Suggester": "./src/Suggester.adapter.ts",
     "./Decider": "./src/Decider.adapter.ts",

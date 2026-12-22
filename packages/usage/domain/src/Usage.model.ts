@@ -15,6 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 import { Allowance } from "./Allowance/Allowance.aggregate.ts"
 import { AllowanceDays, DaysToClose } from "./Allowance/AllowanceDays.view.ts"
 import { AllowanceToday } from "./Allowance/AllowanceToday.view.ts"
+import { ForgetAllowance } from "./Allowance/ForgetAllowance.rewrite.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -30,6 +31,7 @@ export class Usage extends Domain.Model(
   "Usage",
   {
     aggregates: [Allowance],
+    rewrites: [ForgetAllowance],
     views: [AllowanceToday, AllowanceDays, DaysToClose],
     sometimes: {
       ACallCanBeTaken: (all) => A.some(all.Allowance, (allowance) => A.isReadonlyArrayNonEmpty(allowance.events))

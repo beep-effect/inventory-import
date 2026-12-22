@@ -40,7 +40,12 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
   const sso = O.exists(features, (site) => O.contains(site.sso, true))
   const grouped = O.exists(
     features,
-    (site) => O.contains(site.passkey, true) || O.isSome(site.googleClientId) || O.contains(site.microsoft, true) || sso
+    (site) =>
+      O.contains(site.passkey, true) ||
+      O.isSome(site.googleClientId) ||
+      O.contains(site.microsoft, true) ||
+      site.discord ||
+      sso
   )
   const links: ReadonlyArray<Exclude<SignInView, "Password" | "WorkAccount" | "SecondFactor">> = emailCode
     ? ["ResetPassword", "EmailCode", "VerifyAddress", "Handoff"]

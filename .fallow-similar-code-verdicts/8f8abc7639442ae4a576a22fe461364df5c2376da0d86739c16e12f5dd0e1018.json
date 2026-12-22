@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f8abc7639442ae4a576a22fe461364df5c2376da0d86739c16e12f5dd0e1018",
+  "review_key": "similar-code:review:v1:7d7d20a456d98c9e94c3e3c1d4079a7e74967470abac28dd8397343142eea6b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.story and ItemQueries use recordOf to seed a whole stored item, including the SKU and any supplied vendors. They use valuesOf for edit commands that address the item separately and omit SKU, tags, dimensions and vendors. Both already build the common fields with recordFields. Substituting either encoding for the other would change which fields the edit tests exercise."
+}

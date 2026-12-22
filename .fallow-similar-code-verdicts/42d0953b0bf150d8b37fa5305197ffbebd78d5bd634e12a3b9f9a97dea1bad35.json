@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42d0953b0bf150d8b37fa5305197ffbebd78d5bd634e12a3b9f9a97dea1bad35",
+  "review_key": "similar-code:review:v1:053aece02faef4a8ff3db608c28006d0f6dac633d7a3b4bb457d16ddb0d6d411",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp calls servicesWith to supply shared application services to the HTTP routes. makeApp also builds the database, authentication and observability layers. The shared options are the arguments of that call."
+}

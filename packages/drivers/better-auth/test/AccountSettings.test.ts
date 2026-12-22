@@ -87,6 +87,26 @@ describe("account settings", () => {
   )
 
   it.effect(
+    "binds the Discord link request to the displayed account and returns to Security",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused | FreshSignInNeeded> {
+      const requestFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ redirect: false }))
+      yield* makeClient(requestFetch).connectDiscord.pipe(bound)
+      expect(requestFetch).toHaveBeenCalledTimes(1)
+      const [call] = requestFetch.mock.calls
+      assertDefined(call)
+      const request = new Request(...call)
+      expect(new URL(request.url).pathname).toBe("/api/auth/link-social")
+      expect(request.headers.get(accountHeader)).toBe(originalUser)
+      const body = yield* Effect.promise(() => request.json())
+      expect(body).toEqual({
+        provider: "discord",
+        callbackURL: "/settings/security",
+        errorCallbackURL: "/settings/security?link=discord"
+      })
+    })
+  )
+
+  it.effect(
     "shows only the linked social providers and keeps each consent separately revocable",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused | FreshSignInNeeded> {
       const requestFetch = vi.fn<typeof fetch>()
@@ -95,6 +115,7 @@ describe("account settings", () => {
           Response.json([
             { providerId: "google" },
             { providerId: "credential" },
+            { providerId: "discord" },
             { providerId: "microsoft" },
             { providerId: "google" }
           ])
@@ -110,7 +131,7 @@ describe("account settings", () => {
         .mockResolvedValueOnce(new Response(null, { status: 204 }))
       const client = makeClient(requestFetch)
       const linked = yield* client.listLinkedLogins.pipe(bound)
-      expect(linked).toEqual(["google", "microsoft"])
+      expect(linked).toEqual(["google", "discord", "microsoft"])
       const [first, second] = yield* client.listConsentedApps.pipe(bound)
       assertDefined(first)
       assertDefined(second)

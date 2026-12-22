@@ -14,11 +14,11 @@ import * as Layer from "effect/Layer"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
 import { aiSettings } from "@inventory/catalog-host/AiSettings"
+import { configuredRouter } from "@inventory/catalog-host/Model"
 
 import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
 
@@ -35,21 +35,11 @@ import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
 export const modelLayer = (options: {
   readonly production: boolean
 }): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
-  Layer.unwrap(
-    Effect.gen(function* () {
-      const settings = yield* aiSettings
-      return OpenRouter.layer(
-        OpenRouterSettings.make({
-          enabled: settings.enabled,
-          model: settings.model,
-          fallbackModels: settings.fallbackModels,
-          providerText: !options.production,
-          apiKey: settings.openRouterKey
-        }),
-        ModelPolicy.default
-      )
-    })
-  ).pipe(Layer.orDie)
+  aiSettings.pipe(
+    Effect.map((settings) => configuredRouter({ settings, providerText: !options.production })),
+    Layer.unwrap,
+    Layer.orDie
+  )
 
 /**
  * The model the Worker uses: `modelLayer` over `fetch`.

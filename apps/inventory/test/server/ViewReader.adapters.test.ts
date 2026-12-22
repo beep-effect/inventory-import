@@ -1,6 +1,6 @@
 /**
- * What the table assistant's `ViewReader` promises `answerView`, held by every adapter of it: the adapter over the
- * `Answerer` port on each of the port's twins, and the OpenRouter adapter on the driver's scripted model. Whether a
+ * What the table assistant's `ViewReader` promises `answerView`, held by every adapter of it: the no-key
+ * and scripted readers, and the OpenRouter adapter on the driver's scripted model. Whether a
  * model can be asked is said before a call is taken; a request is read as a `ViewCommand` with the model that gave
  * it; and a model that cannot answer, or whose answer does not fit, is the declared `AiUnavailable`, never a defect,
  * so the assistant answers by the rules. What it does not hold: how many times a real provider is tried (the driver's own
@@ -25,8 +25,8 @@ import { AiUnavailable, modelSentences } from "@inventory/catalog-contract/Answe
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
-import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import { ViewReaderViaAnswerer } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
+import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/ScriptedAnswer.value"
+import { ViewReaderOff, viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
 import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogTest } from "@inventory/catalog-host/CatalogTest"
 import { ViewReaderOpenRouter } from "@inventory/catalog-host/ViewReader"
@@ -63,9 +63,9 @@ const request = ViewRequest.make({
   searchable: false
 })
 
-/** `ViewReader` over the `Answerer` port's twin answering one question with `scripted`. */
+/** `ViewReader` in memory answering one question with `scripted`. */
 const overScripted = (scripted: ScriptedAnswer) =>
-  ViewReaderViaAnswerer.pipe(Layer.provide(Answerer.scripted({ model: "scripted/twin", answers: A.of(scripted) })))
+  viewReaderScripted({ model: "scripted/twin", answers: A.of(scripted) })
 
 /** `ViewReaderOpenRouter` over the driver's scripted model sending `text` to every try, with no wait between tries. */
 const overOpenRouter = (text: string) =>
@@ -80,7 +80,7 @@ const overOpenRouter = (text: string) =>
   )
 
 const withNoModel: ReadonlyArray<Adapter> = [
-  { name: "the Answerer port's twin with no model", layer: ViewReaderViaAnswerer.pipe(Layer.provide(Answerer.off)) },
+  { name: "the reader's twin with no model", layer: ViewReaderOff },
   {
     name: "OpenRouter with no key",
     layer: ViewReaderOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", CatalogTest.suggesterModel)))
@@ -88,17 +88,17 @@ const withNoModel: ReadonlyArray<Adapter> = [
 ]
 
 const answering: ReadonlyArray<Adapter> = [
-  { name: "the Answerer port's scripted twin", layer: overScripted(ScriptedAnswer.cases.Answer.make({ value: fits })) },
+  { name: "the reader's scripted twin", layer: overScripted(ScriptedAnswer.cases.Answer.make({ value: fits })) },
   { name: "OpenRouter", layer: overOpenRouter(fitsText) }
 ]
 
 const answeringUnfit: ReadonlyArray<Adapter> = [
   {
-    name: "the Answerer port's scripted twin",
+    name: "the reader's scripted twin",
     layer: overScripted(ScriptedAnswer.cases.Answer.make({ value: unfit }))
   },
   {
-    name: "the Answerer port's scripted twin scripted with a bad answer not to be tried again",
+    name: "the reader's scripted twin scripted with a bad answer not to be tried again",
     layer: overScripted(ScriptedAnswer.cases.Trouble.make({ trouble: "BadAnswer", retryable: false }))
   },
   { name: "OpenRouter", layer: overOpenRouter(unfitText) }
@@ -164,7 +164,7 @@ for (const adapter of answeringUnfit) {
 }
 
 layer(overScripted(ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true })))(
-  "ViewReader with a model that is busy: the Answerer port's scripted twin",
+  "ViewReader with a model that is busy: the reader's scripted twin",
   (it) => {
     it.effect(
       "fails, typed, as busy, to be tried again",

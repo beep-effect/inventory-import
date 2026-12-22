@@ -32,8 +32,8 @@ import { UsernameReads, Usernames } from "@inventory/access-domain/Username/User
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { viewReader } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -52,8 +52,7 @@ import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/Decider
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { AnswererFromSettings } from "@inventory/catalog-host/Suggester"
-import { serveAssistant } from "@inventory/catalog-host/ViewReader"
+import { ViewReaderFromSettings, serveAssistant } from "@inventory/catalog-host/ViewReader"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
@@ -141,7 +140,7 @@ export interface HostedModelsShape {
   /** Read-only tools hosted on this catalog with their own viewer-capped session. */
   readonly assistant: Effect.Success<typeof assistantTools.toolkit>
   /** The model Worker's provider, used only after the site has counted the request. */
-  readonly answerer: Answerer["Service"]
+  readonly reader: ViewReader["Service"]
   readonly sessions: SessionLookup["Service"]
   /** The private username registry for this deployment. */
   readonly usernames: Context.Context<Layer.Success<typeof usernameModel> | Domain.ReceiptKey>
@@ -241,8 +240,8 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
         assistantTools.toolkit,
         toolContext
       )
-      const model = yield* Layer.build(AnswererFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie))
-      const answerer: HostedModelsShape["answerer"] = Context.get(model, Answerer)
+      const model = yield* Layer.build(ViewReaderFromSettings.pipe(Layer.provide(FetchHttpClient.layer), Layer.orDie))
+      const reader: HostedModelsShape["reader"] = Context.get(model, ViewReader)
       const usernamesBuilt = yield* Layer.build(usernameModel).pipe(Effect.provideContext(shared))
       const usernames: HostedModelsShape["usernames"] = Context.merge(usernamesBuilt, receipts)
       const accessBuilt = yield* Layer.build(accessModel).pipe(Effect.provideContext(shared))
@@ -267,7 +266,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
       return HostedModels.of({
         assistant,
-        answerer,
+        reader,
         sessions,
         usage,
         catalogMcp,
@@ -290,7 +289,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
 export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
-    assistant: serveAssistant({ toolkit: models.assistant, answerer: models.answerer, sessions: models.sessions }),
+    assistant: serveAssistant({ toolkit: models.assistant, reader: models.reader, sessions: models.sessions }),
     catalogMcp: models.catalogMcp,
     usernameServer: yield* Effect.provideContext(UsernameServerApi, models.usernames),
     usage: yield* Effect.provideContext(usageServed, models.usage),

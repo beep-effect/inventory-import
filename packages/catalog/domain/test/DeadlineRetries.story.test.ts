@@ -15,7 +15,6 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
@@ -40,6 +39,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { SuggestionDeadline, SuggestionDeadlineLive } from "../src/Suggestion/SuggestionDeadline.policy.ts"
 import { UploadDeadline, UploadDeadlineLive } from "../src/Upload/UploadDeadline.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { runWithRetries } from "./policyRun.ts"
 
 class UploadSchedule extends Domain.Model("UploadSchedule", { aggregates: [Upload], policies: [UploadDeadline] }) {}
 class PassSchedule extends Domain.Model("PassSchedule", { aggregates: [Import], policies: [SuggestionDeadline] }) {}
@@ -47,10 +47,6 @@ class PassSchedule extends Domain.Model("PassSchedule", { aggregates: [Import], 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const organizationId = "org_prairie"
 const ana = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-
-// Advance retry delays while the story runs. Story.advance controls the durable deadline separately.
-const runWithRetries = (story: Effect.Effect<void, StoryFailure>) =>
-  story.pipe(Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))))
 
 const failTwice = (attempts: Ref.Ref<ReadonlyArray<string>>) => (commandId: string) =>
   Ref.updateAndGet(attempts, A.append(commandId)).pipe(
