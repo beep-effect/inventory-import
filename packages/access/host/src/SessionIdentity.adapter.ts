@@ -168,6 +168,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
               build.passkey === true ? O.map(settings.publicUrl, (site) => site.protocol === "https:") : O.none(),
             ...methods,
             googleClientId: O.map(providers.google, ({ clientId }) => clientId),
+            discord: O.isSome(providers.discord),
             microsoft: O.map(providers.microsoft, () => true),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })

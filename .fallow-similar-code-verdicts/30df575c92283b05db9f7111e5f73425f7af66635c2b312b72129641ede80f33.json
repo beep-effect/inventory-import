@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30df575c92283b05db9f7111e5f73425f7af66635c2b312b72129641ede80f33",
+  "review_key": "similar-code:review:v1:744d6725f499505723c99df635a957f9cf1d86304371fcd3768e8c256e90cdcb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The SSO stub serves discovery and userinfo for a configurable issuer. The social stub dispatches Discord profile, Google certificate and Microsoft token URLs. Sharing their route tables would make each fixture accept requests outside its provider."
+}

@@ -1189,6 +1189,8 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### access-27: Sign in with Discord: Better Auth's Discord provider behind two settings, offered only when both are set, and an unverified Discord email makes no account _(not verified)_
 
+- **December 21 server checks**. On the branch from `513771a642`, six cases in `Sessions.test.ts` first failed on the missing flag. All 12 session tests then passed, including both blank settings and either setting alone. The 97 contract tests cover an older response and the enabled flag. All 138 fast host tests and 11 tests in `SocialSignIn.slow.test.ts` passed. The latter used Better Auth's Discord provider with local token and profile responses. An unverified address and a verified address refused by the sign-up rule created no account. An admitted address created an account without membership. Matching a password account by email left both rows unchanged. With registration closed, a signed-in user could connect a verified Discord profile and sign in again as the same user with the same membership. The unverified profile could not connect. Browser and stage checks still need evidence.
+
 - **Block**: Better Auth with Alchemy, Unique values
 - **Where**: `packages/access/host/src/internal/authOptions.ts:40`, `packages/access/host/src/internal/authOptions.ts:101`, `packages/access/host/src/internal/authOptions.ts:144`, `packages/access/host/src/internal/authOptions.ts:149`, `packages/access/host/src/internal/authOptions.ts:156`, `packages/access/host/src/Auth.config.ts:69`, `packages/access/host/src/SignIn.route.ts:50`, `packages/access/contract/src/Session/SessionState.read.ts:112`, `packages/access/host/src/SessionIdentity.adapter.ts:126`, `packages/access/model/src/People/People.handler.ts:64`, `packages/access/host/src/PeopleStore.adapter.ts:133`, `apps/inventory/.dev.vars.example:39`, `docs/auth.md:181`
 - **Today**: `authOptions` declares `emailAndPassword` only: no `socialProviders` key and no `account` key exist, `authSettings` reads six sign-in variables and none for Discord, and `SignInFeatures` carries `testAccounts`, `pwnedPasswordCheck` and `signUp`. Every way of making an account passes the one hook `databaseHooks.user.create.before`, which refuses by `SIGN_UP` with a `HookRefused` that has a message and no code; a person becomes a member only when an admin adds them by the account's email (`accountByEmail`).
@@ -2885,7 +2887,9 @@ credentials gets a 404 and starts no founding. The original proposal follows.
 - **Fails without it**: The law's own test: a fixture file named `Thing.view.ts` that declares a policy is refused with the line to write, and the tree as renamed passes; `bun run check` runs it.
 - **For the person**: Nothing on screen changes. What must not be lost: the proofs still read `CurrentActor` (the path counts the proof tests print stay as they were), and no payload schema changes shape when its file is renamed.
 
-### tests-07: The proofs, the search and the mutants are run again when a view, a policy, a saga, a projection, a query, a stream, an Api or a middleware of the model changes _(not verified)_
+### tests-07: The proofs, the search and the mutants are run again when a view, a policy, a saga, a projection, a query, a stream, an Api or a middleware of the model changes
+
+- **[Verified December 21](history/2026-12-21-model-inputs.md)**. Turbo included the required file kinds in all four domains after the Access input fix. Changing one Access file at a time invalidated the expected task hashes.
 
 - **Block**: Project layout, Verify, Lock file, View, Policy, Saga
 - **Where**: `packages/catalog/model/turbo.json:22-39`, `packages/catalog/model/turbo.json:47-65`, `packages/catalog/model/turbo.json:72-93`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/layout.md:14-37`
