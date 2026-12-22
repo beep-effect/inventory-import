@@ -154,7 +154,7 @@ export declare namespace JsonLdTermDefinition {
  * Result.isSuccess(context) // => true
  * ```
  *
- * @see {@link JsonLdContext.Encoded} for the `terms` field
+ * @see {@link JsonLdContext.Encoded} for the terms and optional `@base` and `@vocab` settings
  * @category models
  */
 export class JsonLdContext extends S.Opaque<JsonLdContext, { readonly brand: unique symbol }>()(
@@ -183,7 +183,7 @@ export declare namespace JsonLdContext {
   /**
    * Wire shape of a {@link JsonLdContext}.
    *
-   * @see {@link JsonLdContext} for the schema that checks the `terms` field
+   * @see {@link JsonLdContext} for how the schema checks the terms and optional `@base` and `@vocab` settings
    * @category models
    */
   export interface Encoded {
@@ -375,7 +375,7 @@ export declare namespace JsonLdReferenceValue {
  * Result.isSuccess(value) // => true
  * ```
  *
- * @see {@link JsonLdLiteralValue.Encoded} for the `@value` literal and optional type information
+ * @see {@link JsonLdLiteralValue.Encoded} for the `@value` and optional `@language` and `@type` fields
  * @category models
  */
 export class JsonLdLiteralValue extends S.Opaque<JsonLdLiteralValue, { readonly brand: unique symbol }>()(
@@ -423,7 +423,7 @@ export declare namespace JsonLdLiteralValue {
   /**
    * Wire shape of a {@link JsonLdLiteralValue}.
    *
-   * @see {@link JsonLdLiteralValue} for the schema that checks the `@value` literal and optional type information
+   * @see {@link JsonLdLiteralValue} for how the schema checks the `@value` and optional `@language` and `@type` fields
    * @category models
    */
   export interface Encoded {
@@ -491,7 +491,7 @@ export declare namespace JsonLdPropertyValue {
  * Result.isSuccess(node) // => true
  * ```
  *
- * @see {@link JsonLdNodeObject.Encoded} for the `properties` field
+ * @see {@link JsonLdNodeObject.Encoded} for the properties and optional `@id` and `@type` fields
  * @category models
  */
 export class JsonLdNodeObject extends S.Opaque<JsonLdNodeObject, { readonly brand: unique symbol }>()(
@@ -520,7 +520,7 @@ export declare namespace JsonLdNodeObject {
   /**
    * Wire shape of a {@link JsonLdNodeObject}.
    *
-   * @see {@link JsonLdNodeObject} for the schema that checks the `properties` field
+   * @see {@link JsonLdNodeObject} for how the schema checks the properties and optional `@id` and `@type` fields
    * @category models
    */
   export interface Encoded {

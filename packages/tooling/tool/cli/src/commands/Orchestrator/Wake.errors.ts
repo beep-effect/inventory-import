@@ -31,7 +31,7 @@ export declare namespace ThreadSendFailed {
   /**
    * The encoded failure.
    *
-   * @see {@link ThreadSendFailed} for the schema that checks the `ThreadSendFailed` record
+   * @see {@link ThreadSendFailed} for how the schema checks the `_tag` and `said` fields
    * @category models
    */
   export interface Encoded {

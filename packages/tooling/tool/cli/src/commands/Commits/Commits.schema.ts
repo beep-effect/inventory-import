@@ -401,7 +401,7 @@ const goalStepOf = (text: string): GoalStep.Encoded =>
  * ```
  *
  * @see {@link Advances.Encoded} for the advances supplied as a string
- * @see {@link GoalStep} for the goal and step named by each entry
+ * @see {@link GoalStep} for the goal and optional step decoded from the trailer
  * @category models
  */
 export const Advances = S.String.pipe(

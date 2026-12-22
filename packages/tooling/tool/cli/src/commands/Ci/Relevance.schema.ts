@@ -769,6 +769,7 @@ export declare namespace KeptSummary {
  * turbo runs the run was stopped in; their time is counted from a summary where one was kept.
  *
  * @see {@link LocalRunRelevance.Encoded} for fields such as `id` and `kind`
+ * @see {@link Causes} for the minutes attributed to each cause
  * @see {@link LocalPaths} for how much of the changed path list was retained
  * @category models
  */

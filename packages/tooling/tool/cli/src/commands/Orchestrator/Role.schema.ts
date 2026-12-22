@@ -124,6 +124,7 @@ export declare namespace Taken {
  * The session that holds the role, and the machine it runs on
  *
  * @see {@link RoleHolder.Encoded} for the `session` and `machine` fields
+ * @see {@link MachineName} for the rules for naming the host
  * @category models
  */
 export class RoleHolder extends S.Opaque<RoleHolder, { readonly brand: unique symbol }>()(
@@ -272,6 +273,7 @@ export declare namespace RegisterState {
  * web address, host address or token, since the record is public.
  *
  * @see {@link RegisterText.Encoded} for the register text supplied as a string
+ * @see {@link RegisterUnit} for how a unit records its responsibilities and dependencies
  * @category models
  */
 export const RegisterText = S.String.check(
@@ -357,6 +359,7 @@ export declare namespace RegisterUnit {
  * one.
  *
  * @see {@link RoleRecord.Encoded} for fields such as `version` and `generation`
+ * @see {@link RegisterUnit} for the entries that move with the role
  * @category models
  */
 export class RoleRecord extends S.Opaque<RoleRecord, { readonly brand: unique symbol }>()(
@@ -417,6 +420,7 @@ export declare namespace RoleRecord {
  * both winning.
  *
  * @see {@link RoleTip.Encoded} for the `commit` and `record` fields
+ * @see {@link RoleRecord} for the record stored at this commit
  * @category models
  */
 export class RoleTip extends S.Opaque<RoleTip, { readonly brand: unique symbol }>()(

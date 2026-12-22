@@ -605,6 +605,7 @@ export declare namespace LiteralForm {
  * ```
  *
  * @see {@link LiteralFormRefused.Encoded} for fields such as `_tag` and `value`
+ * @see {@link Literal.fromParts} for the constructor that reports this error
  * @category errors
  */
 export class LiteralFormRefused extends S.TaggedError<LiteralFormRefused, { readonly brand: unique symbol }>(
@@ -649,6 +650,7 @@ export declare namespace LiteralFormRefused {
  * ```
  *
  * @see {@link LiteralParts.Encoded} for fields such as `value` and `datatype`
+ * @see {@link Literal.fromParts} for how to build a literal from these fields
  * @category models
  */
 export class LiteralParts extends S.Opaque<LiteralParts, { readonly brand: unique symbol }>()(
@@ -736,6 +738,12 @@ const noLanguage = constant(O.none<LanguageTag>())
  * ```
  *
  * @see {@link Literal.Encoded} for fields such as `termType` and `value`
+ * @see {@link Literal.languageOf} for how to read the language
+ * @see {@link Literal.datatypeOf} for how to read the datatype
+ * @see {@link LiteralFormRefused} for invalid combinations of language and datatype
+ * @see {@link Literal.fromParts} for how to construct a literal from separate fields
+ * @see {@link LiteralParts} for the fields supplied to the constructor
+ * @see {@link LiteralForm} for the allowed combinations of datatype and language
  * @category models
  */
 export class Literal extends S.Opaque<Literal, { readonly brand: unique symbol }>()(
@@ -1445,6 +1453,8 @@ export const makeLiteral = (value: string): Literal =>
  * ```
  *
  * @see {@link MakeQuadOptions.Encoded} for the `object` and `graph` fields
+ * @see {@link MakeQuadOptionsInput} for the inputs before the options are decoded
+ * @see {@link makeQuad} for how to construct a quad with these options
  * @category models
  */
 export class MakeQuadOptions extends S.Opaque<MakeQuadOptions, { readonly brand: unique symbol }>()(
@@ -1486,6 +1496,8 @@ export declare namespace MakeQuadOptions {
  * ```
  *
  * @see {@link MakeQuadOptionsInput.Encoded} for the `object` and `graph` fields
+ * @see {@link MakeQuadOptions} for the decoded options
+ * @see {@link makeQuad} for how a caller supplies the options
  * @category models
  */
 export class MakeQuadOptionsInput extends S.Opaque<MakeQuadOptionsInput, { readonly brand: unique symbol }>()(

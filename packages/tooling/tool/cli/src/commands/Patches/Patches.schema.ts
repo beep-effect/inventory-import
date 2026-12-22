@@ -305,6 +305,7 @@ const patchReadOf = (text: string): PatchRead => {
  * A patch file's text read as its header and the paths it touches. Only read: a patch is written by hand.
  *
  * @see {@link PatchText.Encoded} for the patch text supplied as a string
+ * @see {@link PatchHeader} for the header read from the text
  * @category models
  */
 export const PatchText = S.String.pipe(

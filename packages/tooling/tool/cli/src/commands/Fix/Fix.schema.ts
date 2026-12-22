@@ -78,6 +78,7 @@ const draftFields = {
  * as a short clause, what is written. A fix never names its own law: the runner adds the `check` of the law it ran.
  *
  * @see {@link RewriteDraft.Encoded} for fields such as `at` and `what`
+ * @see {@link Rewrite} for the full rewrite after the law is attached
  * @category models
  */
 export class RewriteDraft extends S.Opaque<RewriteDraft, { readonly brand: unique symbol }>()(
@@ -110,6 +111,7 @@ export declare namespace RewriteDraft {
  * (`dual:check`).
  *
  * @see {@link Rewrite.Encoded} for fields such as `law` and `at`
+ * @see {@link RewriteDraft} for the proposed change before the law is attached
  * @category models
  */
 export class Rewrite extends S.Opaque<Rewrite, { readonly brand: unique symbol }>()(

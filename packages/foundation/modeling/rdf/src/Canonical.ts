@@ -149,6 +149,7 @@ export declare namespace CanonicalNQuads {
  * ```
  *
  * @see {@link DatasetDigest.Encoded} for the digest string with its `sha256:` prefix
+ * @see {@link CanonicalNQuads} for the canonical text used to compute the digest
  * @category models
  */
 export const DatasetDigest = ContentHash.pipe(

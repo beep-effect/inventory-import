@@ -745,7 +745,7 @@ export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; r
  * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
  *
  * @see {@link DecisionFrontmatter.Encoded} for the `Decision` record with `title` and `date`
- * @see {@link Decision} for the full record built from the header and file
+ * @see {@link Decision} for the listing that takes its title, date and state from the header
  * @category models
  */
 export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
@@ -1103,7 +1103,7 @@ export declare namespace LegacyKey {
  * in that file is checked as every value is.
  *
  * @see {@link LegacyValue.Encoded} for fields such as `file` and `key`
- * @see {@link LegacyKey} for the obsolete keys a reader recognizes
+ * @see {@link LegacyKey} for the keys whose values may be retained after the freeze
  * @category models
  */
 export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique symbol }>()(
@@ -1326,8 +1326,8 @@ export declare namespace DecisionsFinding {
  *
  * @see {@link SupersessionEnds.Encoded} for fields such as `linked` and `unread`
  * @see {@link SupersessionEnd} for the decision at either end of the relationship
- * @see {@link DecisionsFinding} for the findings reported for unreadable decisions
- * @see {@link Linked} for the references the reader could follow
+ * @see {@link DecisionsFinding} for errors in link lists and the names of their entries
+ * @see {@link Linked} for the decision files read for their links
  * @category models
  */
 export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly brand: unique symbol }>()(

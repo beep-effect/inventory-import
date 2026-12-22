@@ -814,6 +814,7 @@ export const verdictWords: (verdict: Verdict) => string = Verdict.match({
  * fails a run until it is named here.
  *
  * @see {@link FailingVerdict.Encoded} for the input alternatives including `"Weaker"` and `"Undecided"`
+ * @see {@link Verdict} for the complete set of verdicts
  * @category models
  */
 export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
@@ -839,6 +840,7 @@ export declare namespace FailingVerdict {
  * The class a trial prints as, one for each case of `Trial`.
  *
  * @see {@link TrialClass.Encoded} for the input alternatives including `"Rule"` and `"Proof"`
+ * @see {@link Trial} for the trial that carries this classification
  * @category models
  */
 export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.literals]).pipe(

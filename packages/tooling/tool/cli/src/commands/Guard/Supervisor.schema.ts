@@ -39,6 +39,7 @@ const SupervisorGrace = GuardOrder.fields.grace
  * The CLI sends this request when it starts the supervisor.
  *
  * @see {@link SupervisorOrder.Encoded} for fields such as `owner` and `launcher`
+ * @see {@link GuardOrder} for the order passed to the guard
  * @category models
  */
 export class SupervisorOrder extends S.Opaque<SupervisorOrder, { readonly brand: unique symbol }>()(

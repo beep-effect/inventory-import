@@ -110,6 +110,8 @@ const HookToolName = LiteralKit(["Edit", "Write"])
  * Nothing else is accepted: a `MultiEdit` or any other tool does not decode.
  *
  * @see {@link IdiomHookInput.Encoded} for the input alternatives `IdiomEditHookInput.Encoded` and `IdiomWriteHookInput.Encoded`
+ * @see {@link IdiomWriteHookInput} for the fields sent for a write
+ * @see {@link IdiomEditHookInput} for the fields sent for an edit
  * @category models
  */
 export const IdiomHookInput = HookToolName.mapMembers(() =>
@@ -232,6 +234,7 @@ export declare namespace IdiomScanSource {
  * what the digest is taken of, so its encoding is the state's compatibility.
  *
  * @see {@link IdiomHintKey.Encoded} for the nonempty sequence of key parts
+ * @see {@link IdiomSeenHints} for the collection used to suppress repeated hints
  * @category models
  */
 export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One part of the key" }))).pipe(
@@ -266,6 +269,7 @@ const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
  * read, and any other entry is dropped.
  *
  * @see {@link IdiomSeenHints.Encoded} for the list of previously seen hints
+ * @see {@link IdiomHintKey} for the parts of each stored key
  * @category models
  */
 export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(

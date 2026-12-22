@@ -126,6 +126,7 @@ export declare namespace ObjectRef {
  * ```
  *
  * @see {@link ProvDateTimeEncoded.Encoded} for the prov date time encoded supplied as a string
+ * @see {@link ProvDateTime} for how the codec decodes the timestamp
  * @category models
  */
 export const ProvDateTimeEncoded = S.String.check(provDateTimeChecks).pipe(
@@ -178,6 +179,7 @@ export declare namespace ProvDateTimeEncoded {
  * ```
  *
  * @see {@link ProvDateTime.Encoded} for the prov date time supplied as a string
+ * @see {@link ProvDateTimeEncoded} for the timestamp syntax with a four-digit year
  * @category models
  */
 export const ProvDateTime = ProvDateTimeEncoded.pipe(
@@ -783,6 +785,8 @@ const relationMetadata = (options: {
  * ```
  *
  * @see {@link Usage.Encoded} for fields such as `provType` and `activity`
+ * @see {@link Entity} for the entity used by the activity
+ * @see {@link Activity} for the activity that used the entity
  * @category models
  */
 export class Usage extends S.Opaque<Usage, { readonly brand: unique symbol }>()(
@@ -837,6 +841,8 @@ export declare namespace Usage {
  * ```
  *
  * @see {@link Generation.Encoded} for fields such as `provType` and `entity`
+ * @see {@link Activity} for the activity that produced the entity
+ * @see {@link Entity} for the entity produced
  * @category models
  */
 export class Generation extends S.Opaque<Generation, { readonly brand: unique symbol }>()(
@@ -892,6 +898,9 @@ export declare namespace Generation {
  * ```
  *
  * @see {@link Association.Encoded} for fields such as `provType` and `activity`
+ * @see {@link Plan} for the plan followed by the agent
+ * @see {@link Agent} for the agent responsible for the activity
+ * @see {@link Activity} for the activity assigned to the agent
  * @category models
  */
 export class Association extends S.Opaque<Association, { readonly brand: unique symbol }>()(
@@ -946,6 +955,8 @@ export declare namespace Association {
  * ```
  *
  * @see {@link Attribution.Encoded} for fields such as `provType` and `entity`
+ * @see {@link Agent} for the agent credited for the entity
+ * @see {@link Entity} for the entity attributed to the agent
  * @category models
  */
 export class Attribution extends S.Opaque<Attribution, { readonly brand: unique symbol }>()(

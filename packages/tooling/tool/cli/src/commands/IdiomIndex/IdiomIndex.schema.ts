@@ -129,6 +129,7 @@ export declare namespace IdiomIndexDriftChange {
  * One difference between a committed index folder and what its generator produces.
  *
  * @see {@link IdiomIndexDrift.Encoded} for the `file` and `change` fields
+ * @see {@link IdiomIndexDriftChange} for the ways an index can differ
  * @category models
  */
 export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand: unique symbol }>()(

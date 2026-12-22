@@ -229,6 +229,7 @@ const fixLeft = {
  * fixing ended other than `Settled` and the file was formatted only.
  *
  * @see {@link EditDone.Encoded} for fields such as `fileBytes` and `written`
+ * @see {@link FixStageEnd} for the outcome of the fix stage
  * @category models
  */
 export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol }>()(

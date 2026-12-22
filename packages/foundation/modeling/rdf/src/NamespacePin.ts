@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link PinnedSource.Encoded} for the `location` and `revision` fields
+ * @see {@link SpecificationRevision} for the revision pinned for a source
  * @category models
  */
 export class PinnedSource extends S.Opaque<PinnedSource, { readonly brand: unique symbol }>()(

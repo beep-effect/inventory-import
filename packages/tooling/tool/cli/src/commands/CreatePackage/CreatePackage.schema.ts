@@ -198,8 +198,9 @@ export declare namespace PackageDescription {
  * What the command is asked: its flags, the family, layer and kind each from its closed list, before anything is checked against the family.
  *
  * @see {@link PackageRequest.Encoded} for fields such as `name` and `family`
+ * @see {@link FamilyName} for the available package families
  * @see {@link FoundationKind} for the kinds of foundation package
- * @see {@link LayerName} for the layer names available within a context
+ * @see {@link LayerName} for the layer names for context and UI packages
  * @category models
  */
 export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: unique symbol }>()(
@@ -576,6 +577,8 @@ export declare namespace BeepMeta {
  * A new package's `package.json`, its keys in the order its siblings write them.
  *
  * @see {@link PackageJson.Encoded} for the package fields including `name`, `version` and `type`
+ * @see {@link BeepMeta} for the fields under `beep`
+ * @see {@link PackageJsonText} for the formatted manifest written to disk
  * @category models
  */
 export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
@@ -609,7 +612,7 @@ export declare namespace PackageJson {
   /**
    * The encoded value of `PackageJson`, written out.
    *
-   * @see {@link PackageJson} for how the schema checks a package with `type` set to `module`
+   * @see {@link PackageJson} for the schema that checks the entire package manifest
    * @category models
    */
   export interface Encoded {

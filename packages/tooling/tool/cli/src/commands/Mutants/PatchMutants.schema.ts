@@ -162,6 +162,7 @@ export declare namespace PatchRunResult {
  * What a run of the patches' mutants says, one line each, in the order it says them.
  *
  * @see {@link PatchMutantsFinding.Encoded} for the cases tagged `Listed` and `Unknown` among others
+ * @see {@link PatchRunResult} for the result retained after a baseline failure
  * @category models
  */
 export const PatchMutantsFinding = S.TaggedUnion({
