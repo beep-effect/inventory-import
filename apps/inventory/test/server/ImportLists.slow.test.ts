@@ -93,9 +93,8 @@ const changesStored = Effect.fn("test.changesStored")(function* (
 // Capture the original commits on the way back to the handler. The HTTP response carries only the view.
 // Each press below consumes its own receipt before the next organization can confirm.
 const confirmation = MutableRef.make<ReadonlyArray<Query.AtLeast>>([])
-const recording = Layer.effect(
-  Models,
-  Effect.map(Models, (real) => {
+const recording = Models.pipe(
+  Effect.map((real) => {
     const catalogServer: ModelsShape["catalogServer"] = Effect.map(real.catalogServer, (client) =>
       Struct.assign(client, {
         ConfirmImport: flow(
@@ -105,8 +104,10 @@ const recording = Layer.effect(
       })
     )
     return Models.of(Struct.assign(real, { catalogServer }))
-  })
-).pipe(Layer.provide(ModelsInMemory))
+  }),
+  Layer.effect(Models),
+  Layer.provide(ModelsInMemory)
+)
 
 /** What `memberId` is answered by `PastImports` and `ImportChanges`, asked of the catalog's model as the screens ask. */
 const listsAs = Effect.fn("test.listsAs")(function* (input: {
