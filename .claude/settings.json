@@ -64,7 +64,9 @@
     "better-auth",
     "fallow",
     "traits",
-    "firecrawl"
+    "firecrawl",
+    "ui-skills",
+    "paper"
   ],
   "hooks": {
     "PreToolUse": [
