@@ -43,6 +43,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Random from "effect/Random"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -100,6 +101,12 @@ export interface HostBudgetShape {
 
 /** How long a run's file counts when its process is still alive: no check runs this long. */
 const runLifetime = Duration.hours(2)
+
+/** The birth time of a live run whose file could not be read: it may hold a slot, so it counts ahead of every other. */
+const unreadBorn = 0
+
+/** How many readings in a row a waiting run may miss, five seconds apart, before it starts on shared widths. */
+const missedLimit = 12
 
 /** The host's memory from the `meminfo` of the `/proc` at `procRoot`, read anew each time; none where it cannot be. */
 const memoryAt = Effect.fn("HostBudget.memory")(function* (
@@ -240,9 +247,19 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       }): Effect.fn.Return<O.Option<HostRun.Registration>> {
         const file = path.join(input.folder, input.name)
         const pid = O.flatMap(A.head(Str.split("-")(input.name)), S.decodeOption(S.NumberFromString.check(S.isInt())))
-        const info = yield* Effect.option(fs.stat(file))
-        if (O.isNone(info) || O.isNone(info.value.mtime)) return O.none()
-        const modified = info.value.mtime.value.getTime()
+        const read = yield* fs.stat(file).pipe(
+          Effect.asSome,
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+          Effect.result
+        )
+        if (Result.isFailure(read)) {
+          const gone = O.isNone(pid) || pid.value <= 0
+          return gone || !(yield* alive(pid.value)) ? O.none() : O.some({ name: input.name, born: unreadBorn })
+        }
+        if (O.isNone(read.success)) return O.none()
+        const info = read.success.value
+        if (O.isNone(info.mtime)) return O.none()
+        const modified = info.mtime.value.getTime()
         if (
           RunFileName.is(input.name) &&
           input.now - modified < Duration.toMillis(runLifetime) &&
@@ -250,7 +267,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           pid.value > 0 &&
           (yield* alive(pid.value))
         ) {
-          const born = O.match(info.value.birthtime, {
+          const born = O.match(info.birthtime, {
             onNone: () => modified,
             onSome: (date) => date.getTime() || modified
           })
@@ -260,13 +277,15 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         return O.none()
       })
 
+      /** The live runs of `folder`, or none when it could not be listed. */
       const liveRuns = Effect.fnUntraced(function* (
         folder: string
-      ): Effect.fn.Return<ReadonlyArray<HostRun.Registration>> {
-        const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
+      ): Effect.fn.Return<O.Option<ReadonlyArray<HostRun.Registration>>> {
+        const names = yield* Effect.option(fs.readDirectory(folder))
+        if (O.isNone(names)) return O.none()
         const now = yield* Clock.currentTimeMillis
-        const entries = yield* Effect.forEach(names, (name) => going({ folder, name, now }), { concurrency: 1 })
-        return A.getSomes(entries)
+        const entries = yield* Effect.forEach(names.value, (name) => going({ folder, name, now }), { concurrency: 1 })
+        return O.some(A.getSomes(entries))
       })
 
       /** The folder of the host's run files, under `$HOME`; none without a home. */
@@ -350,7 +369,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           const file = path.join(folder, inherited.value.name)
           const slot = yield* setVariable(hostVariables.slot)
           return HostRun.make({
-            runs: Math.max(1, (yield* liveRuns(folder)).length),
+            runs: Math.max(1, O.getOrElse(yield* liveRuns(folder), () => []).length),
             file: O.some(file),
             admitted: O.contains(slot, file)
           })
@@ -364,13 +383,23 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         const slots = O.flatMap(budget, HostBudgetFile.slots)
         const limit = Duration.toMillis(Duration.hours(1))
         let nextNotice = 0
+        let missed = 0
+        let runs = 1
         while (true) {
-          const live = yield* liveRuns(folder)
-          const runs = Math.max(1, live.length)
+          const listed = yield* liveRuns(folder)
+          const live = O.getOrElse(listed, () => [])
           const own = A.findFirst(live, (entry) => entry.name === name)
+          // A run that cannot see the queue, or its own place in it, takes no slot on that reading.
+          const unread = O.isNone(listed) || O.exists(own, (entry) => entry.born === unreadBorn)
+          missed = unread ? missed + 1 : 0
+          if (O.isSome(listed)) runs = Math.max(1, live.length)
           const elapsed = (yield* Clock.currentTimeMillis) - started
           const waited = Duration.format(Duration.millis(elapsed))
-          if (O.isNone(slots) || O.isNone(own)) {
+          if (O.isSome(slots) && unread && missed < missedLimit && elapsed < limit) {
+            yield* Effect.sleep(Duration.millis(Math.min(5000, limit - elapsed)))
+            continue
+          }
+          if (O.isNone(slots) || O.isNone(own) || unread) {
             if (nextNotice > 0)
               yield* Console.log(`Host registry unavailable. Starting after ${waited} with shared widths.`)
             return HostRun.make({ runs, file })
@@ -399,7 +428,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         const where = yield* countedIn(parent)
         if (O.isNone(where)) return 0
         const own = `${Process.pid}-`
-        const live = yield* liveRuns(where.value)
+        const live = O.getOrElse(yield* liveRuns(where.value), () => [])
         return A.filter(
           live,
           ({ name }) => !Str.startsWith(own)(name) && !O.exists(parent, (named) => named.name === name)

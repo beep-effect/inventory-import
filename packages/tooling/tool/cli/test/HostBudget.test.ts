@@ -21,7 +21,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import type { PlatformError } from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -514,6 +514,66 @@ describe("host slots", () => {
       expect(run.admitted).toBe(true)
     })
   )
+
+  /** Returns once the waiting run sleeps until its next reading, five seconds on; its refresh sleeps for longer. */
+  const untilNextReading = TestClock.testClockWith((clock) =>
+    Effect.gen(function* () {
+      while (true) {
+        const { sleeps, timestamp } = clock.stateUnsafe()
+        if (A.some(sleeps, ([due]) => due === timestamp + 5000)) return
+        yield* Effect.yieldNow
+      }
+    })
+  )
+
+  for (const hidden of ["the holder's file", "its own file", "the runs folder"] as const) {
+    it.effect(`takes no slot while ${hidden} cannot be read`, () =>
+      inTree(
+        busyHost,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const folder = repo.join(repo.root, ".cache/beep/host-runs")
+          const unread = yield* Ref.make(true)
+          const refused = PlatformError.badArgument({ module: "FileSystem", method: "read" })
+          const isHidden = (file: string) =>
+            hidden === "the holder's file"
+              ? file === repo.join(folder, firstRun)
+              : hidden === "its own file" && Str.startsWith(repo.join(folder, `${process.pid}-`))(file)
+          const flaky = FileSystem.make({
+            ...fs,
+            stat: (file) =>
+              unread.pipe(
+                Ref.get,
+                Effect.flatMap((now) => (now && isHidden(file) ? Effect.fail(refused) : fs.stat(file)))
+              ),
+            readDirectory: (at, options) =>
+              unread.pipe(
+                Ref.get,
+                Effect.flatMap((now) =>
+                  now && hidden === "the runs folder" ? Effect.fail(refused) : fs.readDirectory(at, options)
+                )
+              )
+          })
+          const built = yield* Layer.build(HostBudget.layer).pipe(Effect.provideService(FileSystem.FileSystem, flaky))
+          const waiting = yield* Effect.scoped(Context.get(built, HostBudget).joined).pipe(
+            Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root })),
+            Effect.forkChild
+          )
+          for (const _ of A.range(1, 4)) {
+            yield* untilNextReading
+            yield* TestClock.adjust("5 seconds")
+          }
+          yield* untilNextReading
+          expect(waiting.pollUnsafe()).toBeUndefined()
+          yield* Ref.set(unread, false)
+          yield* fs.remove(repo.join(folder, firstRun))
+          yield* TestClock.adjust("5 seconds")
+          expect((yield* Fiber.join(waiting)).admitted).toBe(true)
+        })
+      )
+    )
+  }
 
   for (const end of ["release", "timeout", "interrupt"] as const) {
     it.effect(`waits behind the earlier live file until ${end} and cleans up`, () =>
@@ -1116,7 +1176,7 @@ describe("the check runner's widths", () => {
     "counts check laws once, and splits its part between its two turbo runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      RepoError | CheckRunFailed | Config.ConfigError | PlatformError
+      RepoError | CheckRunFailed | Config.ConfigError | PlatformError.PlatformError
     > {
       const joins = yield* Ref.make(0)
       const written = yield* inTree(
