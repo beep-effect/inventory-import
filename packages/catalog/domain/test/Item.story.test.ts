@@ -324,6 +324,22 @@ it.effect("a member of another organization is answered as for an item that is n
   )
 )
 
+it.effect("an edit of a legacy item with two preferred vendors returns the intact record", () => {
+  const preferred = { vendorName: "Acme", vendorSku: null, unitCost: "4.1", leadTimeDays: null, isPreferred: true }
+  const fields = recordOf({
+    ...firstValues,
+    sku: prairie.sku,
+    vendors: [preferred, { ...preferred, vendorName: "Second" }]
+  })
+  return story(
+    Story.given(bolt, ItemCreated.Event.make({ ...created(ana), fields })),
+    Story.provide(CurrentActor, dana),
+    Story.when(edit, firstPress),
+    Story.rejected(ItemChanged.make({ fields, aisle: "", version: "v1" })),
+    Story.then(bolt)
+  )
+})
+
 it.effect("an item that was never created is not replaced, and its restore and its removal answer Kept", () =>
   story(
     Story.provide(CurrentActor, ana),

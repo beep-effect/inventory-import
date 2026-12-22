@@ -289,6 +289,7 @@ const recordFields = (input: {
   readonly name: string
   readonly unitCost: string
   readonly quantityOnHand: number
+  readonly vendors?: ItemFields.Encoded["vendors"]
 }): ItemFields.Encoded => ({
   sku: input.sku,
   name: input.name,
@@ -303,7 +304,7 @@ const recordFields = (input: {
   tags: [],
   firstReceivedOn: null,
   dimensions: null,
-  vendors: []
+  vendors: input.vendors ?? []
 })
 
 /** A complete stored record, including the fields an edit cannot send. */
