@@ -31,7 +31,12 @@ addEventListener("fetch", (event) => {
   ) {
     // respondWith must be called before the listener returns. Never fall through to a network read on a miss.
     const cached = Effect.promise(() => caches.match(request, { cacheName: location.pathname })).pipe(
-      Effect.map((response) => O.getOrElse(O.fromUndefinedOr(response), () => Response.error()))
+      Effect.flatMap((response) =>
+        O.match(O.fromUndefinedOr(response), {
+          onNone: () => Effect.sync(() => Response.error()),
+          onSome: Effect.succeed
+        })
+      )
     )
     event.respondWith(pageRuntime().runPromise(cached))
   }
