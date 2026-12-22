@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
  * The outcome of one Review decision.
  *
  * @see {@link ReviewActionNotice.Encoded} for the nine kinds of notice identified by `_tag`
+ * @see {@link RegionControl} for the fields of each notice in the full set of controls
  * @category models
  */
 export const ReviewActionNotice = S.Union([

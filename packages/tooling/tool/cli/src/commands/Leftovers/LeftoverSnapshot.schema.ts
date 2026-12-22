@@ -273,6 +273,7 @@ export declare namespace SeenFolder {
  * folder without a tracked file.
  *
  * @see {@link LeftoverSnapshot.Encoded} for fields such as `now` and `uptimeSeconds`
+ * @see {@link SeenWorktree} for the details recorded for each worktree
  * @see {@link SeenFolder} for the details collected for each folder
  * @category models
  */

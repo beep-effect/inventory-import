@@ -26,6 +26,7 @@ import { RowPlace, isKept, isLeftOut, open } from "./RowPlace.value.ts"
  * typed by column. Built with `ReviewDecision.make`; every part but none starts empty.
  *
  * @see {@link ReviewDecision.Encoded} for fields such as `place` and `accepted`
+ * @see {@link RowPlace} for the possible states of a row
  * @category models
  */
 export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: unique symbol }>()(
