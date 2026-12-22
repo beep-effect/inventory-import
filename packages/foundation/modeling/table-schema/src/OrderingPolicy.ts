@@ -120,7 +120,7 @@ export declare namespace NotOrderable {
 
 /**
  * One way an ordering can disagree with the object type it is meant for.
- * {@link checkOrdering} returns the violations it finds in a requested sort.
+ * {@link checkOrdering} reports an unknown key ({@link UnknownSortProperty}) or a property whose type has no order ({@link NotOrderable}).
  *
  * @see {@link OrderingViolation.Encoded} for the input alternatives `UnknownSortProperty.Encoded` and `NotOrderable.Encoded`
  * @category models

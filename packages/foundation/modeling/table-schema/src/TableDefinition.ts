@@ -399,7 +399,7 @@ const eachSortPropertyOnce = S.makeFilter(
  *
  * **Details**
  *
- * The rows' opening order, toolbar controls and always-shown columns. Each is empty when omitted.
+ * The rows' opening order (a sequence of {@link PropertyOrdering} keys), toolbar controls and always-shown columns. Each is empty when omitted.
  *
  * @see {@link TableOpening.Encoded} for fields such as `order` and `quickFacets`
  * @category models
@@ -589,7 +589,8 @@ const dataType = PropertyTypeKind.pipe(S.annotateKey({ description: "The column'
  *
  * **Details**
  *
- * or its kit. Every problem names what it is about, so a person can act on it, and is a schema so it can be shown and kept beside what it refused.
+ * A {@link TableDefinition} can also disagree with its kit. A rejected format carries a {@link FormatViolation}.
+ * Each problem names its subject and can be stored beside the rejected definition.
  *
  * @see {@link DefinitionProblem.Encoded} for the input alternatives including `NotADefinition.Encoded` and `ForAnotherRow.Encoded`
  * @category models
@@ -1123,7 +1124,7 @@ export declare namespace DefinitionProblem {
  *
  * **Details**
  *
- * The column is made and the thing is said. A column named as one of the address's own keys ("sort", "group") is the one case today.
+ * A {@link DefinitionProblem} prevents construction. A note lets the column be built and records a warning. A column named as one of the address's own keys ("sort", "group") is the one case today.
  *
  * @see {@link DefinitionNote.Encoded} for the `NameIsAKey.Encoded` input for DefinitionNote
  * @category models

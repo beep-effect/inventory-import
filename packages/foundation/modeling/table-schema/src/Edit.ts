@@ -307,7 +307,7 @@ export declare namespace Revision {
 }
 
 /**
- * One cell: a row by its key, and a property.
+ * One cell identified by a row's {@link RecordKey} and a {@link PropertyApiName}.
  *
  * @see {@link CellAt.Encoded} for the `row` and `property` fields
  * @category models
@@ -340,7 +340,7 @@ export declare namespace CellAt {
 
 /**
  * A requested change to the cell identified by {@link CellAt}. The two {@link EditValue} fields record what the
- * editor displayed and what the person confirmed. The save uses the revision the editor opened on.
+ * editor displayed and what the person confirmed. The save uses the {@link Revision} the editor opened on.
  *
  * @see {@link CellEdit.Encoded} for fields such as `before` and `after`
  * @category models
@@ -369,7 +369,7 @@ export declare namespace CellEdit {
 }
 
 /**
- * A {@link CellEdit} the source stored, with the revision it was sent at (`revision`) and the revision its save wrote (`saved`).
+ * A {@link CellEdit} the source stored, with the {@link Revision} it was sent at (`revision`) and the revision its save wrote (`saved`).
  *
  * @see {@link SavedEdit.Encoded} for the `saved` field
  * @category models
@@ -434,7 +434,7 @@ export declare namespace EditProblem {
  *
  * **Details**
  *
- * This visit's saved edits, newest first; the revision this visit last wrote to each row; and the rows with a save or an undo of this visit on its way. Held in memory for the page's life, never in the address or in browser storage.
+ * This visit's {@link SavedEdit} entries, newest first, the {@link Revision} last written to each row, and the rows with a save or an undo of this visit on its way. Held in memory for the page's life, never in the address or in browser storage.
  *
  * @see {@link EditLog.Encoded} for fields such as `edits` and `wrote`
  * @category models
@@ -475,7 +475,7 @@ export declare namespace EditLog {
  *
  * **Details**
  *
- * What this visit sent to the source: a save of an edit, or an undo of its newest saved edit.
+ * What this visit sent to the source: a save of a {@link CellEdit}, or an undo of its newest {@link SavedEdit}.
  *
  * @see {@link SentEdit.Encoded} for the input alternatives `Save.Encoded` and `Undo.Encoded`
  * @category models
@@ -542,11 +542,11 @@ export declare namespace SentEdit {
 }
 
 /**
- * What the line says of the log after an answer.
+ * What the line says about the {@link EditLog} after an answer.
  *
  * **Details**
  *
- * The row's earlier edits can no longer be undone (someone wrote in between), a saved edit cannot be undone (the value it replaced was not one its column can hold), or an undo was refused.
+ * The row's earlier edits can no longer be undone (someone wrote in between), a {@link SavedEdit} cannot be undone (the value it replaced was not one its column can hold), or an undo was refused.
  *
  * @see {@link LogNote.Encoded} for the input alternatives including `EarlierDropped.Encoded` and `CannotUndo.Encoded`
  * @category models

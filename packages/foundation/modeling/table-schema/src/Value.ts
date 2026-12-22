@@ -559,7 +559,7 @@ export declare namespace StringValue {
  *
  * **Details**
  *
- * Value of a `date` property: a {@link CalendarDay}, the same `YYYY-MM-DD` string on both sides.
+ * The `CalendarDay` schema from `@beep/schema/LocalDate` checks the date. Both sides use the same `YYYY-MM-DD` string.
  *
  * **Example** (Decode a leap day and refuse one that never happened)
  *

@@ -106,7 +106,7 @@ export declare namespace PropertyLookup {
  *
  * **Details**
  *
- * A piece of text a formatting rule needs: fixed, or read from a sibling property of the same object.
+ * A formatting rule takes fixed text from {@link StringConstant} or reads a sibling property through {@link PropertyLookup}.
  *
  * This is what makes a rule data-driven per object: the currency code of an
  * amount, the unit of a measurement, the affixes around a number and the time
@@ -460,6 +460,8 @@ export declare namespace TimecodeDuration {
 /**
  * How the parts of a duration are laid out when it is printed.
  *
+ * {@link HumanReadableDuration} labels each part with its unit. {@link TimecodeDuration} uses a clock display.
+ *
  * **Example** (Encode a duration style)
  *
  * ```ts
@@ -744,7 +746,7 @@ export declare namespace NumberFormatAffix {
  *
  * **Details**
  *
- * The wire calls the unit of the stored number `baseValue`; the domain calls
+ * The wire calls the {@link DurationInputUnit} of the stored number `baseValue`; the domain calls
  * it `inputUnit`, because it is a unit and not a value. This format takes no
  * {@link NumberFormatOptions}.
  *
@@ -787,7 +789,7 @@ export declare namespace NumberFormatDuration {
  *
  * **Details**
  *
- * , such as 1500 as "1.5K".
+ * The {@link NumberScale} for thousands prints 1500 as "1.5K".
  *
  * @see {@link NumberFormatScale.Encoded} for the `Scale` record with `scaleType` and `baseFormatOptions`
  * @category models
@@ -823,7 +825,7 @@ export declare namespace NumberFormatScale {
  *
  * **Details**
  *
- * Fraction multiplied up and printed as a proportion, such as 0.15 as "15%".
+ * The {@link NumberRatio} sets the proportion, such as 0.15 as "15%".
  *
  * @see {@link NumberFormatRatio.Encoded} for the `Ratio` record with `ratioType` and `baseFormatOptions`
  * @category models
@@ -859,7 +861,7 @@ export declare namespace NumberFormatRatio {
  *
  * **Details**
  *
- * How a number is printed: plain, as a label, with a unit, between text, as a duration, scaled or as a ratio.
+ * A rule prints a number plain, with a unit, between text, scaled or as a ratio. {@link NumberFormatOptions} controls digits. {@link NumberFormatFixedValues} substitutes labels and {@link NumberFormatDuration} prints elapsed time.
  *
  * Seven of the nine cases carry {@link NumberFormatOptions}; `fixedValues` and
  * `duration` replace the number entirely and do not. `baseFormatOptions`
@@ -966,7 +968,7 @@ export declare namespace DatetimeStringFormat {
  *
  * **Details**
  *
- * The wire keeps the preset under a key called `format`, inside a value that
+ * The wire keeps the {@link DatetimePreset} under a key called `format`, inside a value that
  * is itself the `format` of its rule; the domain calls it `preset`.
  *
  * @see {@link DatetimeLocalizedFormat.Encoded} for the `LocalizedFormat` record with `preset`
@@ -1026,7 +1028,7 @@ export declare namespace DatetimeFormat {
 const DatetimeTimezoneKind = LiteralKit(["Static", "User"])
 
 /**
- * One fixed time zone for every viewer, given as text or read from a sibling property.
+ * One fixed time zone for every viewer. A {@link PropertyOrConstant} supplies the zone as text or reads it from a sibling property.
  *
  * @see {@link StaticTimezone.Encoded} for the `Static` record with `zoneId`
  * @category models
@@ -1301,7 +1303,7 @@ export declare namespace KnownTypeValueFormat {
  * **Details**
  *
  * A rule is pure display metadata: it never changes the stored value, and it
- * only says how a single value of the matching kind is printed.
+ * only says how a single value of the matching {@link ValueFormatKind} is printed.
  *
  * **Example** (Decode a formatting rule)
  *

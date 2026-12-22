@@ -28,7 +28,7 @@ import { $I } from "./internal/identity.ts"
  * {@link NumberFormatKind} lists the numeric rules. {@link KnownType} identifies the platform identifiers a text rule can display.
  *
  * A rule only applies to a property of the matching kind: `number` to every
- * numeric property, `timestamp` to instants, `date` to calendar dates,
+ * numeric property, `timestamp` to instants, `date` to calendar dates (see {@link DatetimePreset} for their display choices),
  * `boolean` to booleans and `knownType` to values that hold a platform
  * identifier.
  *
@@ -128,7 +128,7 @@ export declare namespace NumberFormatKind {
  *
  * **Details**
  *
- * How the magnitude of a number is written.
+ * How the magnitude of a number is written. {@link CurrencyStyle} controls the abbreviation of currency amounts.
  *
  * For 1234: `standard` prints "1,234", `scientific` and `engineering` print
  * "1.234E3" (engineering keeps the exponent a multiple of three) and `compact`
@@ -351,7 +351,7 @@ export declare namespace NumberRatio {
  *
  * **Details**
  *
- * Finest unit a printed duration may show.
+ * Finest unit a printed duration may show. {@link DurationInputUnit} specifies the stored unit.
  *
  * **Example** (Decode a duration precision)
  *
@@ -387,6 +387,7 @@ export declare namespace DurationPrecision {
 
 /**
  * Unit the stored number of a duration property is counted in.
+ * {@link DurationPrecision} selects the finest unit to display.
  *
  * **Example** (Convert a stored duration to milliseconds)
  *

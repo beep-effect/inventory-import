@@ -46,7 +46,7 @@ export declare namespace SearchText {
  *
  * **Details**
  *
- * A table's query: which rows ({@link ObjectFilter}), in what order ({@link PropertyOrdering}, most significant key first) and the words of the search box ({@link SearchText}). Grouping, totals and a page come with the slices that build them.
+ * A table's query: which rows ({@link ObjectFilter}), in what order ({@link PropertyOrdering}, most significant key first) and the words of the search box ({@link SearchText}). A {@link WithinRange} restricts a column to a relative span of days. Grouping, totals and a page come with the slices that build them.
  *
  * **Example** (Start from the empty query)
  *

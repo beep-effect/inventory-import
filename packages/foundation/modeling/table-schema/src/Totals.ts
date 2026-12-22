@@ -295,7 +295,7 @@ export declare namespace ColumnTotal {
  *
  * **Details**
  *
- * How many of the rows a query leaves hold a value in one column.
+ * For each column named for coverage in a {@link SummaryRequest}, the {@link TableSummary} counts the matching rows that hold a value.
  *
  * @see {@link ColumnCoverage.Encoded} for the `property` and `filled` fields
  * @category models

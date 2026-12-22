@@ -83,7 +83,7 @@ export declare namespace GroupPath {
  *
  * **Details**
  *
- * The column, and the sibling whose text is its unit (none where its own format reads no unit), so a group's {@link GroupedValue} records one value in one unit.
+ * A {@link PropertyApiName} identifies the grouping column and another names the sibling that supplies its unit, when needed. Each {@link GroupedValue} records one value in one unit.
  *
  * @see {@link GroupLevel.Encoded} for the `property` and `unit` fields
  * @category models

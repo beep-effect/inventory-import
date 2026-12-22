@@ -72,7 +72,7 @@ export declare namespace FlagWords {
  *
  * **Details**
  *
- * A rule whose parameter is not declared is not offered: nothing a person types can make a unit or a currency the data does not hold (PF2).
+ * The menu omits a {@link FormatChoice} when its {@link ValueFormat} needs an undeclared parameter: nothing a person types can make a unit or a currency the data does not hold (PF2).
  *
  * @see {@link FormatParameters.Encoded} for fields such as `currency` and `unit`
  * @category models

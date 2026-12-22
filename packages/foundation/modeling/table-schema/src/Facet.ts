@@ -180,7 +180,7 @@ export declare namespace FacetValue {
  *
  * **Details**
  *
- * What a source counted for one column in response to a {@link FacetRequest}. Each {@link FacetValue} pairs a value with its count. `Values`: the declared codes (listed even at 0) and the values found, in the order of the words shown, each with its count; `blank` the rows with no value (the "Not set" entry's count); `held` the held rows with no value whatever the query (the entry is offered only when some are); `distinct` how many values were found; `truncated` whether the limit cut the list. A list's facet counts each element, so one row counts under several values. `Bounds`: the lowest and highest value of the column's own (none when every row is blank), and the blank rows.
+ * What a source counted for one column in response to a {@link FacetRequest}. Each {@link FacetValue} pairs a value with its count. `Values`: the declared codes (listed even at 0) and the values found, in the order of the words shown, each with its count; `blank` the rows with no value (the "Not set" entry's count); `held` the held rows with no value whatever the query (the entry is offered only when some are); `distinct` how many values were found; `truncated` whether the {@link FacetLimit} cut the list. A list's facet counts each element, so one row counts under several values. `Bounds`: the lowest and highest value of the column's own (none when every row is blank), and the blank rows.
  *
  * @see {@link Facet.Encoded} for the input alternatives `Values.Encoded` and `Bounds.Encoded`
  * @category models

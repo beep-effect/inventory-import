@@ -116,7 +116,7 @@ export declare namespace PageSize {
  * so a count beyond the exact range of a JSON number loses no digit, and
  * encodes back to a decimal string.
  *
- * A total count is never negative.
+ * A total count is never negative. A {@link Page} can omit it when the source supplies no total.
  *
  * **Example** (Decode a total count)
  *

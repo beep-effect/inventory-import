@@ -88,7 +88,7 @@ const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(
 // -----------------------------------------------------------------------------
 
 /**
- * Property type of a homogeneous list.
+ * Property type of a homogeneous list. Every element shares one {@link PropertyType}.
  *
  * @see {@link ArrayType.Encoded} for the `Array` record with `elementType` and `elementValueTypeApiName`
  * @category models
@@ -119,7 +119,7 @@ export declare namespace ArrayType {
 }
 
 /**
- * One named field of a struct property.
+ * One named field of a struct property. Its {@link PropertyType} describes the value and {@link Presence} says when it can be absent.
  *
  * @see {@link StructFieldType.Encoded} for fields such as `apiName` and `dataType`
  * @category models
@@ -326,7 +326,7 @@ export declare namespace PropertyLabel {
  * **Details**
  *
  * The property's own API name is the key under which the object type stores
- * this record, so it is not repeated here.
+ * this record, so it is not repeated here. {@link PropertyType} describes the value, {@link Presence} says when it can be absent, and {@link ValueFormat} controls its display.
  *
  * **Example** (Declare a property with only what matters)
  *

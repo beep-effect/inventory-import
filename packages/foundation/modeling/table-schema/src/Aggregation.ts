@@ -58,7 +58,7 @@ export declare namespace OrderDirection {
  *
  * **Details**
  *
- * Every metric an aggregation can compute, by its wire tag.
+ * Every metric an {@link Aggregation} can compute, by its wire tag.
  *
  * **Example** (Separate the metrics that read a property)
  *
@@ -143,7 +143,7 @@ export declare namespace PropertyMetricKind {
  *
  * **Details**
  *
- * Every way to divide objects into groups before aggregating, by its wire tag.
+ * Each tag identifies how {@link GroupBy} divides objects before aggregation.
  *
  * @see {@link GroupByKind.Encoded} for the `"Exact"` input for GroupByKind
  * @category models
@@ -860,6 +860,7 @@ export declare namespace MetricResult {
 
 /**
  * One row of an aggregation result: a group of objects and the metrics computed over it.
+ * Each {@link GroupKey} names a grouping property. Each {@link MetricResult} records a named metric.
  *
  * @see {@link AggregationRow.Encoded} for the `group` and `metrics` fields
  * @category models
@@ -931,6 +932,7 @@ const MetricKeyKind = LiteralKit(["Count", "Property"])
 
 /**
  * Identifies the object count among a row's metrics.
+ * The other {@link MetricKey} case, {@link PropertyMetricKey}, identifies a metric on one property.
  *
  * @see {@link CountKey.Encoded} for the `Count` type tag
  * @category models
@@ -1072,7 +1074,7 @@ export declare namespace PropertyMetricValues {
  *
  * **Details**
  *
- * An {@link AggregationRow}'s metrics, regrouped from a flat list of {@link MetricResult} values into a lookup by property and metric.
+ * An {@link AggregationRow}'s metrics, regrouped from a flat list of {@link MetricResult} values into a lookup with one {@link PropertyMetricValues} record per property.
  *
  * @see {@link MetricLookup.Encoded} for fields such as `properties` and `aliased`
  * @category models

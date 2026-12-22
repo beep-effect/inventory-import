@@ -533,7 +533,8 @@ export declare namespace PropertyFilter {
 }
 
 /**
- * A predicate over the objects of one type: property tests combined with and, or and not.
+ * A predicate over the objects of one type.
+ * Combine {@link PropertyFilter} tests with {@link And}, {@link Or} and {@link Not}.
  *
  * @see {@link ObjectFilter.Encoded} for the input alternatives including `PropertyFilter.Encoded` and `And.Encoded`
  * @category models

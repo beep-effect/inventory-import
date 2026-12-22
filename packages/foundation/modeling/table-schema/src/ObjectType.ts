@@ -113,7 +113,7 @@ const objectTypeSeedFields = {
  * Because those checks span fields, the schema is a class with a generator
  * link (random fields would almost never agree with each other). Values are
  * therefore instances: build them with `ObjectType.make` or by decoding, not
- * as bare object literals. A key of `properties` that is not a property name
+ * as bare object literals. A key of `properties` that fails {@link PropertyApiName}
  * (the empty string) is dropped on decode instead of failing it, as in every
  * record keyed by a name.
  *

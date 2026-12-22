@@ -123,7 +123,7 @@ const field = S.String.annotateKey({ description: "The field named by the proble
  *
  * **Details**
  *
- * A reason an annotated row could not supply a default table.
+ * A missing or invalid {@link TableAnnotation} can prevent the row from supplying a default table.
  *
  * @see {@link AnnotationProblem.Encoded} for the refusal tags and the field or issue each can carry
  * @category models

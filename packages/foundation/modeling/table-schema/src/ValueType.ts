@@ -179,7 +179,7 @@ export declare namespace ValueTypeDecimal {
 }
 
 /**
- * Base type of a homogeneous list.
+ * Base type of a homogeneous list. Every element has the same {@link ValueTypeFieldType}.
  *
  * @see {@link ValueTypeArray.Encoded} for the `Array` record with `elementType`
  * @category models
@@ -208,7 +208,7 @@ export declare namespace ValueTypeArray {
 }
 
 /**
- * One field of a struct base type: a name and the base type of its value.
+ * One field of a struct base type pairs a {@link StructFieldName} with its {@link ValueTypeFieldType}.
  *
  * @see {@link ValueTypeStructField.Encoded} for the `name` and `fieldType` fields
  * @category models
@@ -244,7 +244,7 @@ export declare namespace ValueTypeStructField {
 }
 
 /**
- * Base type of a record with named, individually typed fields.
+ * Base type of a record with one {@link ValueTypeStructField} per named field.
  *
  * @see {@link ValueTypeStruct.Encoded} for the `Struct` record with `fields`
  * @category models
@@ -756,6 +756,8 @@ export declare namespace EnumConstraint {
 
 /**
  * A rule a value type places on values of its base type.
+ * The {@link ValueTypeConstraintKind} selects a rule for fields ({@link StructConstraint}), patterns ({@link RegexConstraint}),
+ * lists ({@link ArrayConstraint}), lengths ({@link LengthConstraint}), bounds ({@link ValueRangeConstraint}) or choices ({@link EnumConstraint}).
  *
  * @see {@link ValueTypeConstraint.Encoded} for the input alternatives including `StructConstraint.Encoded` and `RegexConstraint.Encoded`
  * @category models
