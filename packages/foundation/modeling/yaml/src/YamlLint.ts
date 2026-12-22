@@ -384,7 +384,7 @@ export declare namespace StyleVoteTally {
  * ```
  *
  * @see {@link StyleFloorTally.Encoded} for fields such as `rule` and `dimension`
- * @see {@link StyleFloor} for a single lower bound observed by a lint rule
+ * @see {@link StyleObservation} for the rule result that carries a measured `StyleFloor`
  * @see {@link StyleEvidence.combine} for how merging retains the largest observed floor
  * @category models
  */
