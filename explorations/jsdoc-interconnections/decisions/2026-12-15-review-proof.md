@@ -11,6 +11,8 @@ options:
   - "Run the full ten-role quality panel per package"
 recommended: "Review every block, independently verify edits and omissions"
 answer: "Review every block, independently verify edits and omissions"
+superseded_by:
+  - "explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits#reading blocks the sweep does not change"
 ---
 
 # What proof closes a package review?
