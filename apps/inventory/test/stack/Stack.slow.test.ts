@@ -904,8 +904,10 @@ test(
   { timeout: 60_000 }
 )
 
+type StagingClient = Effect.Success<ReturnType<typeof CatalogServerApi.clientHttp>>
+
 /** Stage an import and leave the member watching it, with no further writes to that import. */
-const quietCatalogWatch = ({
+const quietCatalogWatch = Effect.fnUntraced(function* ({
   url,
   cookie,
   importId
@@ -913,37 +915,47 @@ const quietCatalogWatch = ({
   readonly url: string
   readonly cookie: string
   readonly importId: ImportId
-}) =>
-  Effect.gen(function* () {
-    const model = yield* modelWorkerUrl
-    const member = yield* memberOf(url, cookie)
-    const columns = yield* ColumnsText.encodeEffect(
-      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
-    )
-    const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
-    yield* server.BeginUpload(
-      { uploadId: importId, rows: 3, pieces: 1 },
-      { headers: R.singleton("cookie", cookie), consistency: "strong" }
-    )
-    yield* server.StageImport(
-      { importId, fileName: "watch-catalog.csv", rows: 3, columns },
-      { headers: R.singleton("cookie", cookie), consistency: "strong" }
-    )
+}): Effect.fn.Return<
+  {
+    readonly delivered: Queue.Queue<boolean>
+    readonly watching: Fiber.Fiber<unknown>
+    readonly member: Ready["actor"]
+  },
+  | Effect.Error<typeof modelWorkerUrl>
+  | HttpClientError.HttpClientError
+  | S.SchemaError
+  | Effect.Error<ReturnType<StagingClient["BeginUpload" | "StageImport"]>>,
+  Effect.Services<typeof modelWorkerUrl> | HttpClient.HttpClient | Scope.Scope
+> {
+  const model = yield* modelWorkerUrl
+  const member = yield* memberOf(url, cookie)
+  const columns = yield* ColumnsText.encodeEffect(
+    fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
+  )
+  const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
+  yield* server.BeginUpload(
+    { uploadId: importId, rows: 3, pieces: 1 },
+    { headers: R.singleton("cookie", cookie), consistency: "strong" }
+  )
+  yield* server.StageImport(
+    { importId, fileName: "watch-catalog.csv", rows: 3, columns },
+    { headers: R.singleton("cookie", cookie), consistency: "strong" }
+  )
 
-    const sockets = yield* socketsWith({ cookie, origin: url })
-    const reader = yield* CatalogMemberApi.clientWebSocket(`${url}/api/model/catalog/member/${member.id}`).pipe(
-      Effect.provideService(Socket.WebSocketConstructor, sockets)
-    )
-    const delivered = yield* Queue.unbounded<boolean>()
-    const watching = yield* reader.ImportStatus.watch(importId).pipe(
-      Stream.runForEach(({ state }) => Queue.offer(delivered, state?.status === "Open")),
-      answerOf,
-      Effect.forkScoped
-    )
-    const opened = yield* Queue.take(delivered)
-    deepStrictEqual(opened, true)
-    return { delivered, watching, member }
-  })
+  const sockets = yield* socketsWith({ cookie, origin: url })
+  const reader = yield* CatalogMemberApi.clientWebSocket(`${url}/api/model/catalog/member/${member.id}`).pipe(
+    Effect.provideService(Socket.WebSocketConstructor, sockets)
+  )
+  const delivered = yield* Queue.unbounded<boolean>()
+  const watching = yield* reader.ImportStatus.watch(importId).pipe(
+    Stream.runForEach(({ state }) => Queue.offer(delivered, state?.status === "Open")),
+    answerOf,
+    Effect.forkScoped
+  )
+  const opened = yield* Queue.take(delivered)
+  deepStrictEqual(opened, true)
+  return { delivered, watching, member }
+})
 
 test(
   "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
@@ -965,7 +977,8 @@ test(
     )
     deepStrictEqual(signedOut.status, 200)
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-    deepStrictEqual(yield* Queue.size(delivered), 0)
+    const further = yield* Queue.size(delivered)
+    deepStrictEqual(further, 0)
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
@@ -1083,7 +1096,8 @@ test(
     )
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
     assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
-    deepStrictEqual(yield* Queue.size(delivered), 0)
+    const further = yield* Queue.size(delivered)
+    deepStrictEqual(further, 0)
   }).pipe(Effect.scoped),
   { timeout: 150_000 }
 )
