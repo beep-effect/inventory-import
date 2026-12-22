@@ -10,6 +10,8 @@ options:
   - "Snapshots plus release review"
 recommended: "Required CI comparison against explicit supported baselines"
 answer: "Required CI comparison against explicit supported baselines"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-21-caller-tests-run-on-a-pull-request-only-when-the-app-is-reached#the caller tests on a pull request that does not reach the app"
 ---
 
 # Refuse breaking changes with a required CI comparison against supported baselines

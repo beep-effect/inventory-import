@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7fbcc15ebdef806f58dc262197eee851bf0a46c5a44c31ea7ea1c327b877786d",
+  "review_key": "similar-code:review:v1:2cfed3edc8eadc5a6e3799c9b2c8a6ce4bcdcfb0b4c4b6f6a2e369de8c1191b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The social fixture uses a D1 memory adapter with Google One Tap and a registration switch. The SSO fixture uses Postgres semantics, a unique verification store, issuer trust and a named account predicate."
+}

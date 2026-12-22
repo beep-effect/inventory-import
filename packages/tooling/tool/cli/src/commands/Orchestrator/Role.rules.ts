@@ -56,7 +56,7 @@ const idOf = (ids: SessionIds): O.Option<string> => O.orElse(ids.threadId, () =>
 
 /** Whether two sessions' ids name the same session; one with no id is the same as nobody. */
 const sameIds = (pair: { readonly one: SessionIds; readonly other: SessionIds }): boolean =>
-  O.match(idOf(pair.one), { onNone: () => false, onSome: (key) => O.contains(idOf(pair.other), key) })
+  O.exists(idOf(pair.one), (key) => O.contains(idOf(pair.other), key))
 
 /** What names a holder's session. */
 const keyOf = (holder: RoleHolder): O.Option<string> => idOf(holder.session)
@@ -67,7 +67,7 @@ const keyOf = (holder: RoleHolder): O.Option<string> => idOf(holder.session)
  * @category predicates
  */
 export const sameSession = (pair: { readonly one: RoleHolder; readonly other: RoleHolder }): boolean =>
-  O.match(keyOf(pair.one), { onNone: () => false, onSome: (key) => O.contains(keyOf(pair.other), key) })
+  O.exists(keyOf(pair.one), (key) => O.contains(keyOf(pair.other), key))
 
 /**
  * Whether a session can hold the role at all: it has a thread id or a session id.
@@ -338,10 +338,7 @@ const sessionWords = (session: SessionNamed): string => {
  * @category predicates
  */
 export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: SessionNamed }): boolean =>
-  O.match(ask.footer, {
-    onNone: () => false,
-    onSome: (footer) => A.some(footer.sessions, (session) => sameIds({ one: ask.me, other: session }))
-  })
+  O.exists(ask.footer, (footer) => A.some(footer.sessions, (session) => sameIds({ one: ask.me, other: session })))
 
 /**
  * How a session that opened or pushed a pull request without stamping it becomes its owner: a pull request opened with

@@ -162,12 +162,12 @@ export const makeList = <Row extends RowData>(input: ListInput<Row>) => {
     const col = createColumnHelper<DataTableFeatures, Row>()
     const first = columns[0]?.id
     return A.map(columns, (column): ColumnDef<DataTableFeatures, Row, unknown> => {
-      const size = O.match(column.width, { onNone: () => room, onSome: (width) => width })
+      const size = O.getOrElse(column.width, () => room)
       const valueCell = O.match(column.value, {
         onNone: () => (_row: Row) => null,
         onSome: (value) => (row: Row) => String(value(row))
       })
-      const show = O.match(column.cell, { onNone: () => valueCell, onSome: (cell) => cell })
+      const show = O.getOrElse(column.cell, () => valueCell)
       const value = column.value
       if (O.isNone(value)) {
         return col.display({

@@ -315,7 +315,7 @@ const ruleMatches = (input: { readonly rule: TaskInputRule; readonly dir: string
   TaskInputScope.match(input.rule.scope, {
     Root: () => globFits(input.rule.glob)(input.path),
     Default: () => O.isSome(pathInsideDir(input)),
-    Package: () => O.match(pathInsideDir(input), { onNone: () => false, onSome: globFits(input.rule.glob) })
+    Package: () => O.exists(pathInsideDir(input), globFits(input.rule.glob))
   })
 
 /**

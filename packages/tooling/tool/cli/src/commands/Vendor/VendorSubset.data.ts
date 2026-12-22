@@ -844,6 +844,17 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
     reason: "As the patch above."
   },
   {
+    pkg: "@beep/utils",
+    file: "src/internal/StructPath.ts",
+    from: `  return O.match(pathLookupToOption(lookup), {
+    onNone: () => undefined,
+    onSome: (value) => value,
+  });`,
+    to: "  return O.getOrUndefined(pathLookupToOption(lookup));",
+    reason:
+      "The Effect language service refuses an Option.match whose handlers only unwrap the value where Option.getOrUndefined says the same (optionMatchToCombinator, @effect/tsgo 0.79.0). Unnecessary once beep-effect's StructPath.ts calls getOrUndefined itself."
+  },
+  {
     pkg: "@beep/schema",
     file: "src/FileExtension.ts",
     from: `${statement} { application, audio, image, misc, text, video } from "@beep/data/MimeTypes";`,

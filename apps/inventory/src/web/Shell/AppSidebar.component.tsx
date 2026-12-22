@@ -198,9 +198,7 @@ function UserMenuWho({ name, email }: UserMenuWhoProps) {
   return (
     <>
       <Avatar aria-hidden="true">
-        <AvatarFallback>
-          {O.match(Initials.decodeOption(name), { onNone: () => null, onSome: (initials) => initials })}
-        </AvatarFallback>
+        <AvatarFallback>{O.getOrElse(Initials.decodeOption(name), () => null)}</AvatarFallback>
       </Avatar>
       <span className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{name}</span>

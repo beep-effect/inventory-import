@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f4344492809eac1714dd359e48efb56aee92657c0abaf6e401e1aff346a22c8",
+  "review_key": "similar-code:review:v1:c42bf9d80d982ca279622c14b88d8328ebafea842b0f82dc94bb1f22350c5185",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sourceHasFlowAtRoot tells whether the first content line opens a flow collection. sourceHasFlowWithIsolatedColon scans the text inside flow brackets for a colon standing on its own. They answer different questions about the same source."
+}

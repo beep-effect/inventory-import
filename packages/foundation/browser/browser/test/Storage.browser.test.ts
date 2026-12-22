@@ -18,8 +18,7 @@ const storageThat = (refuse: { readonly reads?: boolean; readonly writes?: boole
   const kept: Record<string, string> = R.empty<string, string>()
   const refused = (): never => throwInTest(new DOMException("The quota has been exceeded.", "QuotaExceededError"))
   return {
-    getItem: (key: string) =>
-      refuse.reads === true ? refused() : O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
+    getItem: (key: string) => (refuse.reads === true ? refused() : O.getOrElse(R.get(kept, key), () => null)),
     setItem: (key: string, value: string) => {
       if (refuse.writes === true) refused()
       kept[key] = value
@@ -28,10 +27,7 @@ const storageThat = (refuse: { readonly reads?: boolean; readonly writes?: boole
       if (refuse.writes === true) refused()
       delete kept[key]
     },
-    key: (index: number) =>
-      refuse.reads === true
-        ? refused()
-        : O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
+    key: (index: number) => (refuse.reads === true ? refused() : O.getOrElse(A.get(R.keys(kept), index), () => null)),
     get length() {
       return refuse.reads === true ? refused() : R.size(kept)
     },

@@ -77,6 +77,11 @@ Each item: **Block** is the library's; **Where** the lines it changes; **Today**
 
 ### catalog-03: Every refusal of the review's model has its words on the screen, and a status for the operator's document
 
+[ModelRefusals](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts) checks the words for browser
+calls against the declared rejections. The [operator document](../../apps/inventory/test/server/Security.test.ts)
+covers the site's one founding command. Its two declared rejections have statuses 403 and 409.
+The test also rejects an unexpected 422, which a partial match on the other responses would allow.
+
 - **Block**: Rejection, Annotations, HTTP and OpenAPI
 - **Where**: `packages/catalog/contract/src/Import/Import.rejection.ts:12-143`, `packages/catalog/contract/src/internal/Described.ts:35`, `packages/catalog/model/src/Import/Import.aggregate.ts:118-186`, `packages/catalog/model/src/Review/Deciding.decision.ts:47-97`, `packages/catalog/model/src/Review/DecidingGroup.decision.ts:28`, `packages/catalog/model/src/Review/Undoing.decision.ts:40-62`, `packages/catalog/model/src/Import/Imports.handler.ts:482`, `packages/catalog/model/src/Import/Imports.handler.ts:650-679`, `packages/client/src/SayError.rules.ts:46-64`, `packages/client/src/SayError.rules.ts:149-154`, `packages/client/src/SayError.rules.ts:217-222`, `packages/client/package.json:29`, `packages/kernel/src/Actor.context.ts:33-41`, `packages/kernel/src/AccessError.errors.ts:33-43`, `packages/catalog/contract/src/Catalog.contract.ts:149-235`, `apps/inventory/src/api/v1/Api.contract.ts:12`
 - **Today**: The contract's nine import errors are `Schema.TaggedError`s that each carry `reason`, a sentence the server writes for the person, and an `httpApiStatus`; `sayError` shows that sentence (`reasonOf`). The model's 24 rejections (13 in `Import.aggregate.ts`, 6 in `Deciding`, 1 in `DecidingGroup`, 4 in `Undoing`) carry a `description` only: no `reason`, so `sayError` would answer "Something went wrong" / "Try again, and reload the page if it keeps happening.", and no status, so over `toHttpApi` each would answer 422 (`node_modules/@alchemy.run/domain/src/Http.ts:93`, `:406-409`).
@@ -483,6 +488,13 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-30: The rule for a save that waited (`Waited.rules.ts`) leaves with the save of a delta: what it judged is the four rejections the decisions already give _(not verified)_
 
+The [Review stories](../../packages/catalog/domain/test/Review.story.test.ts) map the old WaitedRows cases
+to individual commands. Two presses in separate tabs can leave one row held and another recorded. A clear
+must name the decision it replaces. [Story coverage](../../packages/catalog/domain/test/StoryCoverage.test.ts)
+removes each of the four refusal names in turn and checks which one goes missing.
+[Deciding](../../packages/catalog/domain/test/Deciding.prove.test.ts) checks the transition rules for
+every input, including whether the sender saw the decision being replaced. The original proposal follows.
+
 - **Block**: Decision, Rejection, Story, Prove
 - **Where**: `packages/catalog/model/src/Import/Waited.rules.ts:31`, `packages/catalog/model/src/Import/Waited.rules.ts:39`, `packages/catalog/model/src/Import/Waited.rules.ts:337`, `packages/catalog/model/src/Import/Imports.handler.ts:356`, `packages/catalog/model/src/Import/Imports.handler.ts:861`, `packages/catalog/model/src/Review/Deciding.decision.ts:47`, `packages/catalog/model/src/Review/Deciding.decision.ts:56`, `packages/catalog/model/src/Review/Deciding.decision.ts:62`, `packages/catalog/model/src/Review/Deciding.decision.ts:72`, `packages/catalog/model/test/WaitedRows.test.ts:114`, `packages/catalog/model/test/WaitedRows.property.test.ts:158`, `apps/inventory/test/server/WaitedRows.slow.test.ts:118`, `packages/catalog/web/test/support/draftWorld.ts:409`
 - **Today**: `decidedSince` (385 lines) judges each row a save names in `over` against what is stored, who decided and last saved it, and what each match recorded it took, and the handler writes the other rows; a row not named in `over` is not checked at all. Three test files (about 2,000 lines, twins and D1) and the draft world's copy of the rule hold it.
@@ -724,17 +736,17 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 ### catalog-46: A notice to the team's channel when an import is in or taken back
 
 - **Block**: Policy, ExternalSystem
-- **Where**: `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`
-- **Today**: Nothing outside the app is told of an import; a search of the source for a channel, a webhook or Discord finds none, and no Discord client is installed.
-- **Becomes**: `packages/catalog/model/src/Import/TeamChannel.external.ts`: `Domain.ExternalSystem("TeamChannel", { post: { args: { organizationId: S.String, text: S.String, key: S.String }, success: { id: S.String } } })`, its adapter on `@distilled.cloud/discord` (`createMessage({ channel_id, content })`, operations from `@distilled.cloud/discord/discord`) in a new driver in the host; with no token on a stage an "off" adapter posts nothing. `TellTheChannel.policy.ts` (the brief's name; the concept page calls it `AnnounceImport`): `Domain.Policy("TellTheChannel", { from: Import, on: [ImportConfirmed, ImportTakenBack] })`, the take-back in its `on` so the channel is told of the reversal too. Its handler has no actor; `key` is `${envelope.stream}/${envelope.seq}`. The event names the person by member id, so a name in the text needs a lookup port.
+- **Where**: [TellTheChannel](../../packages/catalog/domain/src/Import/TellTheChannel.policy.ts), [the Discord adapter](../../packages/catalog/host/src/TeamChannel.adapter.ts) and [the D1 setting](../../packages/catalog/host/src/TeamChannelSetting.adapter.ts).
+- **Today**: Confirm and take-back send the member’s display name and counts. The notice omits the filename. The event stream and sequence identify the delivery. The adapter derives a stable nonce and sends `enforce_nonce` with it.
+- **Becomes**: The policy asks `TeamChannel.post` once per delivery. The Discord client handles transport retries. If the call still fails, the policy reports failure to the host. A later delivery uses the same key.
 - **Kind**: a capability the app does not have
 - **The brief**: Move 8; rows "Policy" (`TellTheChannel`), "External system" (`TeamChannel`), "Distilled clients" (decisions 52, 53)
 - **Move**: 8
-- **Blocked by**: open decision 52 (what a notice contains: its text is a sentence people read, so no text is written before it); open decision 53 (which channel: its recommended answer, one per organization set by its admin, also needs a place that holds the channel and a way for an admin to set it, neither named in the brief and both his); the brief's note under decision 17 on which numbers a notice carries; `@distilled.cloud/discord` is not in the pin (package.json:102-109), so the pin is widened first (decision 1); a retried post may post twice: the library does not deduplicate an outside call, and Discord's `nonce` with `enforce_nonce` is not verified (research/concepts/distilled-clients.md); move 8 not opened; the brief is not signed
+- **Blocked by**: [Decisions 52 and 53](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md) settled the text and the organization setting. Live delivery requires a configured bot and channel.
 - **Size**: M
 - **Fails without it**: A story: a confirm records one asserted `Story.call(TeamChannel.post, ...)` and a take-back a second, each with its own event's key, and the text holding exactly what decision 52 allows once answered (an unasserted call fails the story). The adapter's own test on its test layer: the "off" adapter posts nothing, and a post carries the key.
 - **For the person**: The team sees imports happen without opening the app. They must not lose: nothing of the file beyond what decision 52 allows leaves the app.
-- **Checked**: Opened Import.aggregate.ts:86 and :97; a search of packages and apps for discord, webhook, mailer finds no channel code, so 'today' holds. Policy and ExternalSystem shapes checked in Policy.ts:204 and ExternalSystem.ts:211-215, :332. Brief rows Policy (`TellTheChannel`, move 8), External system (`TeamChannel`, move 8) and Distilled clients (decisions 52, 53, both open) are as cited. Changed: (1) failsWithout asserted 'the counts and the person's name', which is decision 52's recommended answer, not an answer: made conditional; (2) decision 53's recommended answer (one channel per organization, set by its admin) needs somewhere to hold the channel and a way for an admin to set it, which the finding did not name; (3) the event carries `by` as a member id, so a name needs a lookup port; (4) a retried post: the library does not deduplicate an outside call, and Discord's `nonce` with `enforce_nonce` is 'not verified' in research/concepts/distilled-clients.md, so the `key` argument's effect is unproven; (5) `@distilled.cloud/discord` is not in the pin (package.json:102-109), said as a pin to widen; (6) the concept page calls the policy `AnnounceImport` and posts `{ text }`: the brief's name `TellTheChannel` is kept and said. Size raised to M: an external system, its adapter in a new driver, a policy and the channel's setting.
+- **Checked**: [The December 21 tests](history/2026-12-21-channel-delivery.md) cover the notice, a refused delivery, the nonce and the setting. Discord was not contacted.
 
 ### catalog-47: One import's suggestions are kept in an object of their own with a Drizzle table, behind SuggestionStore; the `importSuggestion` table goes _(not verified)_
 
@@ -1183,6 +1195,8 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 - **Checked**: Checked PeopleStore.adapter.ts:54 (findUser reads `user.email`), Person.read.ts:41, Vault.ts:147-158 (`open(sealed, value)` gives an Option, None once shredded), Story.ts:657 (`shred`, stories run with VaultTest), index.ts:377-398. The API is right, but the finding was wrong in four places. (1) It calls `Mailer.send`, an operation access#22 does not declare (`reset`, `added`). (2) `MailOnConfirm` is a policy of the Catalog model, while the sealed address would be a field of the Access model's member events: the handler has no `member.email` to open unless the event that triggers it carries the sealed value or it reads Access, which the finding does not say. (3) 'Never mailed again, by construction' is false as written: the address also lives plain in Better Auth's `user` table in D1 (`PeopleStore.adapter.ts:40-42`, :54), which a shred does not reach (domain.md, Vault: plain copies in other stores are not reached), and the reset mail is sent by Better Auth from that row. (4) Size S is not honest: two policies in two models, a Vault Layer with a key store and key wrap on the host. Blocked-by kept and extended; not dropped, since being blocked is no reason.
 
 ### access-27: Sign in with Discord: Better Auth's Discord provider behind two settings, offered only when both are set, and an unverified Discord email makes no account _(not verified)_
+
+- **December 21 server checks**. On the branch from `513771a642`, six cases in `Sessions.test.ts` first failed on the missing flag. All 12 session tests then passed, including both blank settings and either setting alone. The 97 contract tests cover an older response and the enabled flag. All 138 fast host tests and 11 tests in `SocialSignIn.slow.test.ts` passed. The latter used Better Auth's Discord provider with local token and profile responses. An unverified address and a verified address refused by the sign-up rule created no account. An admitted address created an account without membership. Matching a password account by email left both rows unchanged. With registration closed, a signed-in user could connect a verified Discord profile and sign in again as the same user with the same membership. The unverified profile could not connect. Browser and stage checks still need evidence.
 
 - **Block**: Better Auth with Alchemy, Unique values
 - **Where**: `packages/access/host/src/internal/authOptions.ts:40`, `packages/access/host/src/internal/authOptions.ts:101`, `packages/access/host/src/internal/authOptions.ts:144`, `packages/access/host/src/internal/authOptions.ts:149`, `packages/access/host/src/internal/authOptions.ts:156`, `packages/access/host/src/Auth.config.ts:69`, `packages/access/host/src/SignIn.route.ts:50`, `packages/access/contract/src/Session/SessionState.read.ts:112`, `packages/access/host/src/SessionIdentity.adapter.ts:126`, `packages/access/model/src/People/People.handler.ts:64`, `packages/access/host/src/PeopleStore.adapter.ts:133`, `apps/inventory/.dev.vars.example:39`, `docs/auth.md:181`
@@ -2220,7 +2234,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The test that builds each model's whole Layer in memory (existing tests item) with these `lazy` lists and passes, and one case that names a view keyed by a string schema and reads the `DefinitionError`'s reason `LazyViewNeedsOneSource`.
 - **For the person**: A deploy that adds a status view does not hold the release for up to 30 minutes. The first open of an old import reads its history then, and must show the same status as a filled view would.
 
-### host-12: Each model's Layer says it takes over no earlier object class: nothing was hosted before it _(not verified)_
+### host-12: Each model's Layer says it takes over no earlier object class: nothing was hosted before it
+
+- **[Verified December 21](history/2026-12-21-model-class-names.md)**. Five models declined legacy data. The in-memory staging plan gave no Durable Object binding a former name.
 
 - **Block**: Model, Host on Durable Objects
 - **Where**: `node_modules/@alchemy.run/domain/src/Model.ts:445`, `node_modules/@alchemy.run/domain/src/Cloudflare/index.ts:265`, `node_modules/@alchemy.run/domain/src/Cloudflare/index.ts:311`, `packages/infra/src/Inventory.stack.ts:184`
@@ -2402,6 +2418,12 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Size**: S
 - **Fails without it**: A story per policy with a stubbed step that fails twice and then answers: the command is recorded once, and for a policy that asks an external system the story's `Story.fail` shows one call per redelivery, not four.
 - **For the person**: A hiccup after a press mends itself in under a second instead of waiting for the next redelivery; a model call is never taken from the day's 40 several times for one ask.
+- **Checked on December 21** — [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts)
+  covers the starts of the item writer, the take-back and the suggestion pass. With retries disabled on
+  `SuggestOnAsk`, the new story failed on the first attempt. With the policy restored, one press recorded one
+  event and the third attempt started one pass under the import ID and sequence 2. All ten tests in that file
+  and `SuggestionDeadline.story.test.ts` passed. This leaves the deadline scheduling failures and external
+  delivery retries unverified.
 
 ### host-24: The catalog's handler registry and its six ports give way to the model's Layer (the items', the suggestions' and the assistant's part)
 
@@ -2651,6 +2673,12 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### ops-05: The operator's document: `toHttpApi` over AdminApi beside the `/api/v1` document
 
+The [December 17 decision](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-document-describes-the-site-founding-route.md)
+keeps the site's existing founding route. [Security](../../apps/inventory/test/server/Security.test.ts)
+checks the single described POST, credentials and refusal statuses in the served document.
+[ModelRoute](../../apps/inventory/test/server/ModelRoute.test.ts) checks that a caller without operator
+credentials gets a 404 and starts no founding. The original proposal follows.
+
 - **Block**: HTTP and OpenAPI, Api, Annotations
 - **Where**: `apps/inventory/src/api/v1/Api.contract.ts:25`, `apps/inventory/src/api/v1/Api.contract.ts:28`, `apps/inventory/src/api/v1/Api.contract.ts:118`, `apps/inventory/src/api/v1/Document.rules.ts:13`, `apps/inventory/src/api/v1/Document.rules.ts:20`, `apps/inventory/src/api/v1/Document.rules.ts:205`, `apps/inventory/src/server/App.layer.ts:50-67`, `apps/inventory/src/server/App.layer.ts:81-92`, `apps/inventory/test/server/Docs.test.ts:37-85`, `apps/inventory/test/server/Document.property.test.ts:98-125`
 - **Today**: The Worker serves one OpenAPI document, of the hand-written `/api/v1` contract, corrected by `describeDocument` (component names, impossible responses, the session cookie as a scheme), and a Scalar reference page in development only. There is no operator surface and no document of one; once the screens call the model's Api (decision 31) the calls that moved are in no document either.
@@ -2694,7 +2722,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: Gains: their own assistant can read their organization's items within their role. Must not lose: no tool confirms, takes back, edits or changes a role; a model proposes and never writes; nobody outside the organization reads its items.
 - **Checked**: App.layer.ts:81-88 mounts exactly what is listed and no MCP route; Catalog.model.ts:161 is `CatalogApi`. `toMcp` is as written (Ai.ts:224, doc 196-222; `McpServer.toolkit` with the toolkit's layer), `McpServer.layerHttp` takes `name`, `version`, `path`, `protocols` (effect/src/ai/McpServer.ts:2828-2835) and `McpProtocol.v2025_11_25` exists (McpProtocol.ts:220); `@alchemy.run/ai` is not installed. Move 9, the row and decisions 50 and 51 (both open) are right. Corrected blockedBy: "a client is authenticated as any other caller" hides two things nobody has decided: an MCP client has no browser session, so what credential it sends is new (51 asks who, not how), and the model's Worker has no route from outside but `MemberApi` through the site, which applies `SameOrigin` (decision 31), so a route for an outside client is hosting. Also the queries rest on open decision 42. Imports written per the repository's law.
 
-### ops-08: The operator's check that the telemetry stack is up asks Docker through a typed client, not a shell-out in a Node script _(not verified)_
+### ops-08: Check the telemetry stack for this checkout
+
+- **[Verified December 21](history/2026-12-21-telemetry-probes.md)**. The command asks the Docker service for the running Compose service and its published ports. Only the running service and two successful health checks produce “Telemetry is up.” The original proposal follows.
 
 - **Block**: Distilled clients (the brief's row; not a block of @alchemy.run/domain)
 - **Where**: `apps/inventory/scripts/telemetry.mjs:6`, `apps/inventory/scripts/telemetry.mjs:15-22`, `apps/inventory/scripts/telemetry.mjs:33-51`, `apps/inventory/package.json:26-27`, `node_modules/@alchemy.run/docker/src/Docker.ts:51-54`, `node_modules/@alchemy.run/docker/src/Docker.ts:161`
@@ -2708,7 +2738,22 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: A test of the command on a stand-in `Docker` Layer that asserts `status` answers "up" only when the container `inventory-telemetry` is running and both addresses answer, and "not up" with Docker's own words when the service fails; and the repository test of clients (the next item) which fails while nothing imports the Docker client.
 - **For the person**: The operator gets the same three commands with a status that says what is wrong in words. Must not lose: `bun run dev` never starts the stack, the app runs the same without Docker, and "`docker` was not found" stays a sentence, not a stack trace.
 
-### ops-09: The day's requests and rows written, read from Cloudflare's analytics by a driver over `effect/graphql`, for an admin's panel and the command line _(not verified)_
+### ops-09: The operator reads daily Worker and D1 totals through the analytics CLI
+
+[Benjamin restricted account totals to the operator](../../explorations/alchemy-domain/decisions/2026-12-17-worker-analytics-are-the-operators-alone.md).
+That decision replaces the proposed panel, organization API and story below. On December 21
+at `fd11af8f56`, the only application caller was the [analytics command](../../apps/inventory/cli/src/commands/Analytics/Analytics.command.ts).
+`bun run beep app analytics day --help` listed the UTC day, Worker and database flags.
+
+The [driver tests](../../packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts)
+replay synthetic responses through Effect's GraphQL client. They refused fractional requests
+and writes, and returned `AnalyticsUnavailable` when either query lost its connection.
+Accepting fractional D1 writes at the query boundary and including private detail in the
+error message each broke its respective test. After restoring the driver, all ten tests,
+type checking and lint passed. These tests make no live account read.
+
+Original proposal before the operator-only decision:
+
 
 - **Block**: GraphQL (the brief's row; not a block of @alchemy.run/domain), ExternalSystem, Query, Api, CLI
 - **Where**: `apps/inventory/src/server/Observability.layer.ts:26-33`, `packages/infra/src/Inventory.stack.ts:160-167`, `packages/infra/src/Inventory.stack.ts:102-129`, `node_modules/effect/src/graphql/GraphQLClient.ts:1-14`, `node_modules/effect/package.json:53`, `node_modules/@alchemy.run/domain/src/ExternalSystem.ts:347`, `node_modules/@alchemy.run/domain/src/Query.ts:106-107`
@@ -2874,7 +2919,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The law's own test: a fixture file named `Thing.view.ts` that declares a policy is refused with the line to write, and the tree as renamed passes; `bun run check` runs it.
 - **For the person**: Nothing on screen changes. What must not be lost: the proofs still read `CurrentActor` (the path counts the proof tests print stay as they were), and no payload schema changes shape when its file is renamed.
 
-### tests-07: The proofs, the search and the mutants are run again when a view, a policy, a saga, a projection, a query, a stream, an Api or a middleware of the model changes _(not verified)_
+### tests-07: The proofs, the search and the mutants are run again when a view, a policy, a saga, a projection, a query, a stream, an Api or a middleware of the model changes
+
+- **[Verified December 21](history/2026-12-21-model-inputs.md)**. Turbo included the required file kinds in all four domains after the Access input fix. Changing one Access file at a time invalidated the expected task hashes.
 
 - **Block**: Project layout, Verify, Lock file, View, Policy, Saga
 - **Where**: `packages/catalog/model/turbo.json:22-39`, `packages/catalog/model/turbo.json:47-65`, `packages/catalog/model/turbo.json:72-93`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/layout.md:14-37`
@@ -3024,6 +3071,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### tests-17: The Review step's test server goes: the draft's and the catalog screens' tests drive the real model in memory
 
+- **Done**. The [December 21 queue run](history/2026-12-21-import-receipts.md) passed all 36 tests,
+  including the [randomized orderings](history/2026-12-10-web-19-queue-property.md) on the catalog in memory.
+
 - **Block**: Host in memory, Story, Api clients, Decision, Stream, Query, Middleware
 - **Where**: `packages/catalog/web/test/support/draftWorld.ts:1-5`, `packages/catalog/web/test/support/draftWorld.ts:58-96`, `packages/catalog/web/test/support/draftWorld.ts:1524`, `packages/catalog/web/test/Draft.state.test.ts:1`, `packages/catalog/web/test/DraftServer.test.ts:19-26`, `packages/catalog/web/test/DraftLines.test.ts:1`, `packages/catalog/web/test/DraftPicks.test.ts:1`, `packages/catalog/web/test/KeptRows.test.ts:1`, `packages/catalog/web/test/TabRows.test.ts:1`, `packages/catalog/web/test/SessionAsked.test.ts:1`, `packages/catalog/web/test/ConfirmDraft.test.ts:1`, `packages/catalog/web/test/support/catalog.ts:26`, `packages/catalog/web/test/support/catalog.ts:41-43`, `packages/tooling/tool/cli/ledgers/unsafe-asserts.json:5`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:359`, `packages/catalog/web/test/ReviewModelFold.fold.test.ts:1947`, `packages/catalog/model/src/Catalog.model.ts:161`
 - **Today**: `support/draftWorld.ts` (1,858 lines) is a hand-written server and network for the draft machine, with its own `Command` union and `holds` check: it writes a waiting row only over what it names, drops parts made before a rematch and refuses a closed import; only `Draft.state.test.ts` (73 cases) plays it, in random orderings. `DraftLines`, `DraftPicks`, `KeptRows`, `TabRows`, `SessionAsked` and `ConfirmDraft` drive `step` or the wired atoms with the server's answers written by hand, and `DraftServer.test.ts` runs the real handler over the in-memory twins. `support/catalog.ts`'s `catalogClientWith(endpoints)` stands in for the HTTP client endpoint by endpoint for eighteen test files and claims its type with `unsafeAssert`, so a screen test passes on whatever the stand-in answers. Only the fold's property test runs the model itself (`Story.make(Catalog)`).
@@ -3165,6 +3215,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### tests-26: The page's session test holds a model's command and a pushed read to what it holds an HTTP write to: never sent as somebody else, asked once, said in words _(not verified)_
 
+- **Done**. The [December 21 session run](history/2026-12-21-review-queue-session.md) checked the saved
+  command ID after an organization switch and the local Worker's watch after sign-out.
+
 - **Checks added**: `test/web/Shell/session.test.ts` drives a real `DecideRow` from the page's member client against
   the memory host. It checks that the decision waits for the pressing member, asks the session once on refusal,
   and says it was unsent after an organization switch. A refused Catalog watch asks once and leaves after
@@ -3232,6 +3285,7 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### tests-30: Stories for reactions: outside calls answered by the story, the clock moved by it, each saga read to its end; the scripted model and the allowance twin go
 
+- **In progress, December 21**. `StoryCoverage.test.ts` reads the model's policies and sagas and now checks every stub in `catalogStubs.ts` against a story call. Removing the suggestion calls must name the missing system even when its status calls remain. Verify gets the same stubs. Its replay layer no longer supplies fallback adapters for them. The four skipped policies in `catalogSearch.ts` still rely on their own stories.
 - **Block**: Story, Verify, Host in memory, ExternalSystem, Workflow engine, Deadline, Policy, Saga
 - **Where**: `packages/catalog/model/test/Catalog.verify.test.ts:69`, `packages/catalog/host/src/CatalogTest.test-layer.ts:14`, `packages/catalog/model/src/Answer/Answerer.external.ts:72-86`, `packages/catalog/model/src/Answer/Answerer.external.ts:93-125`, `packages/catalog/model/src/Answer/ModelAllowance.external.ts:70-83`, `packages/catalog/model/src/Catalog.memory.ts:1816-1875`, `packages/catalog/model/src/Catalog.memory.ts:1891-1917`, `packages/catalog/model/test/Endpoints.test.ts:282-396`, `apps/inventory/test/server/AbandonedUploads.slow.test.ts:1`
 - **Today**: Verify is given `Story.make(Catalog)` with no `stub`, and no model here declares a policy, saga or external system. Model answers are faked by hand-written twins (`Answerer.off`, `Answerer.scripted` playing a list of answers, `ModelAllowance.memory(left)` counting down, handed out as `CatalogTest.scripted` and `catalogMemoryWith`), and the hour's cut-off of an abandoned upload is held by a slow test on D1.
@@ -3245,7 +3299,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: Nothing they see. It is what keeps, when the code changes, whatever he answers on how many calls a pass takes and which mails are sent, and the hour after which an unfinished upload ends. The split is said plainly: stories show each pass is taken, the search tries the orders; none of this is proved.
 - **Checked**: Opened every file. Corrected lines: `Story.make(Catalog)` is Catalog.verify.test.ts:69, not :67; `scripted` is CatalogTest.test-layer.ts:14; ModelAllowance.external.ts has 84 lines, so :212 does not exist (removed); the twins are Answerer.external.ts:72-86 (`off`) and :93-125 (`scripted`), ModelAllowance.external.ts:70-83. Confirmed by search that no Policy, Saga, ExternalSystem, View, Query or Projection is declared in any package. Story steps exist (Story.ts:2157-2190; clock :648, advance :651, signal :666, start :678, saga :689; stub at :1006); the memory host brings the workflow engine (InMemory.ts:516, :2179). Wrong claim about Verify: the search tries every answer a system may give, each event delivered twice and each step run twice (Verify.ts:8-12), but the replay on the real model skips every sequence that needs an event delivered twice, a step run twice or a late schedule and counts it as `unrun` (Verify.ts:366, 689-692). `stub` must hold the systems the model calls (Verify.ts:49-53). A model's definition lists its policies and sagas, not its external systems, so the coverage test takes the systems from the story's `stub` list. `CallAllowance` is not a name of the brief: its External system row is `Suggester`, `Decider`, `Mailer`, `TeamChannel`, `CatalogueHistory` (moves 5, 8, 8, 8, 10), and how a saga of `Catalog` takes a call from `Usage`'s `Allowance` (`TakeCall`, move 2) is not written there. Missed open decisions: 43 and 44 (what starts a pass, calls per pass), 48 and 49 (mails), 52 and 53 (the channel), 56 (workflows). forPerson named 'one call per press' and 'one mail per import' as held: both are those open decisions. The removals are not all at move 5: the table assistant stays `POST /assistant/view` (decision 31) and its test runs on `catalogMemoryWith({ answerer, calls })` (Endpoints.test.ts:344), and Catalog.memory.ts is used by five more test files and the app's test support.
 
-### tests-31: One suite of the model service's promises, run against every adapter of it: OpenRouter over a scripted reply, the no-key one and the scripted fake _(not verified)_
+### tests-31: One suite of the model service's promises, run against every adapter of it: OpenRouter over a scripted reply, the no-key one and the scripted fake
+
+- **Verified** in the [December 21 HTTP checks](history/2026-12-21-suggestion-http.md#tests-31).
 
 - **Block**: ExternalSystem
 - **Where**: `packages/catalog/model/src/Answer/Answerer.external.ts:72-125`, `packages/catalog/host/src/Answerer.adapter.ts:63-83`, `packages/drivers/openrouter/src/OpenRouter.test-layer.ts:43-147`, `apps/inventory/test/server/Suggestions.test.ts:137-179`, `node_modules/@alchemy.run/domain/src/ExternalSystem.ts:171-204`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/testing.md:110-128`
@@ -3259,7 +3315,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The suite itself: the same four cases pass for each adapter, and a fake changed to answer `down` where OpenRouter's adapter answers `badAnswer` fails by adapter name.
 - **For the person**: When no model can answer, the screen says the same true thing (no key, the model is down, the answer was unusable) whether in a test or live. What must not be lost: the rules still answer and say that they did.
 
-### tests-32: A story of the suggestion pass that calls the real OpenRouter adapter over a canned reply, and asserts what it was sent and what came back _(not verified)_
+### tests-32: A story of the suggestion pass that calls the real OpenRouter adapter over a canned reply, and asserts what it was sent and what came back
+
+- **Verified** in the [December 21 HTTP checks](history/2026-12-21-suggestion-http.md#tests-32).
 
 - **Block**: Story, ExternalSystem, Saga
 - **Where**: `packages/catalog/host/src/Answerer.adapter.ts:38-83`, `packages/drivers/openrouter/src/OpenRouter.test-layer.ts:134-147`, `apps/inventory/test/server/Suggestions.test.ts:172-179`, `node_modules/@alchemy.run/domain/src/Story.ts:609-647`, `node_modules/@alchemy.run/domain/src/Story.ts:1006`, `node_modules/@alchemy.run/domain/src/Story.ts:1206`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/testing.md:95-108`
@@ -3358,7 +3416,7 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Kind**: a capability the app does not have
 - **The brief**: Moves 8 and 9; the row "Distilled clients" of "Every single thing"
 - **Move**: 9
-- **Blocked by**: the brief is not signed. The list is complete only after: `@distilled.cloud/resend` and a Discord client are added to the kept files (a re-pin he asks for; decisions 48, 49, 52, 53 open, move 8); and a new decision by Benjamin on what an operator's script reads from Grafana and from 1Password's events (see blocksWithNoUseHere). GitHub and Docker can be listed today
+- **December 21**: [Benjamin deferred Grafana and 1Password Events](../../explorations/alchemy-domain/decisions/2026-12-21-defer-grafana-and-events.md). The six active clients include Cloudflare Analytics and the 1Password deployment provider. Neither fills a deferred slot. On the branch from `fd11af8f56`, adding `@distilled.cloud/grafana` to root development dependencies and, separately, `@distilled.cloud/onepassword` to the inventory app's dependencies made `bun run beep laws clients` exit 1 and name the package each time. After restoring both manifests the command found all six clients. All 13 Clients and Clients.property tests passed, including the missing Docker caller and test.
 - **Size**: S
 - **Fails without it**: The law itself: it asserts that every client in the list is imported by the file named for it and has a test, and a fixture run asserts that removing the one import of the Docker client makes it fail and name the client.
 - **For the person**: Nothing on screen. For Benjamin: a client installed and never used, or used with no test, is named at `bun run check` instead of found at a deploy.

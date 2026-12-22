@@ -75,10 +75,7 @@ const extractFaultArray = (faultObj: R.ReadonlyRecord<string, unknown>): Readonl
   if (A.isArray(rawErrors.value)) {
     return A.getSomes(A.map(rawErrors.value, decodeFaultItem))
   }
-  return O.match(decodeFaultItem(rawErrors.value), {
-    onNone: () => [],
-    onSome: (item) => [item]
-  })
+  return O.toArray(decodeFaultItem(rawErrors.value))
 }
 
 /**

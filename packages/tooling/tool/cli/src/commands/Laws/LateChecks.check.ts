@@ -4,6 +4,7 @@
  *
  * **Details**
  *
+ * Installation guards, supported read trials and plan verification also refuse.
  * A step refuses when its `run` calls `beep check`, `beep laws`, `beep commits check`, `beep app journey`,
  * `beep app build`, `beep infra plan-check`, `beep ci fallow-tests`, `beep ci similar-code`, `beep ci security`,
  * `turbo run`, `grid:keys`, `two-reviewers` or `test:reference`, or when the step uses `fallow-rs/fallow`. An unnamed
@@ -28,13 +29,14 @@ import type { Repo } from "../../Repo.service.ts"
 import { Repo as RepoService } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { lateCheckNames } from "../Check/LateChecks.data.ts"
+import { partitions } from "../Check/CiPartitions.data.ts"
+import { lateCheckNames, lateChecks } from "../Check/LateChecks.data.ts"
 import { ByFileLaw } from "../Check/LawsByFile.schema.ts"
 import { editStageLaws } from "../Hook/EditStage.data.ts"
 
 /** A step's command refuses. `similar-code` also matches `similar-code-scan`. */
 const refusingRun =
-  /\b(?:beep check|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
+  /\b(?:git diff --exit-code|git ls-files --error-unmatch|bun run (?:--cwd \S+ )?test|beep check|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:plan|fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
 
 /** The Fallow audit refuses through the Action, and that step has no name. */
 const refusingUses = /uses:\s*fallow-rs\/fallow\b/
@@ -175,11 +177,7 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
  * @category converting
  */
 export const staticLateJobs = (workflow: string): ReadonlyArray<string> =>
-  A.dedupe(
-    A.flatMap(refusingChecks(workflow), (one) =>
-      O.match(writtenName(one.job), { onNone: () => [], onSome: (job) => [job] })
-    )
-  )
+  A.dedupe(A.flatMap(refusingChecks(workflow), (one) => O.toArray(writtenName(one.job))))
 
 /**
  * The `law:` names a hook source runs, in the order it names them, each once.
@@ -438,13 +436,23 @@ const absent = (input: {
  */
 export const lateCheckFindings = (input: {
   readonly workflow: string
+  readonly jobs: ReadonlyArray<string>
   readonly listed: ReadonlyArray<string>
   readonly editStage: ReadonlyArray<string>
   readonly hookSource: string
 }): ReadonlyArray<LateChecksFinding> => {
   const found = A.map(refusingChecks(input.workflow), (one) => one.check)
   const allowed = HashSet.fromIterable(A.appendAll(input.listed, input.editStage))
-  const unlisted = A.map(absent({ from: found, held: allowed }), (check) =>
+  const missingJobs = absent({
+    from: input.jobs,
+    held: HashSet.fromIterable(
+      A.appendAll(
+        A.map(lateChecks, (row) => row.check),
+        input.editStage
+      )
+    )
+  })
+  const unlisted = A.map(A.dedupe(A.appendAll(missingJobs, absent({ from: found, held: allowed }))), (check) =>
     LateChecksFinding.cases.Unlisted.make({ check })
   )
   const unknown = A.map(absent({ from: input.listed, held: HashSet.fromIterable(found) }), (check) =>
@@ -479,7 +487,15 @@ export const judgeLateChecks = Effect.fn("LateChecks.judgeLateChecks")(function*
   Repo
 > {
   const repo = yield* RepoService
-  const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
+  const caller = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+  const fleet = yield* repo.text(repo.join(repo.root, workflowFile))
+  const workflow = `${caller}\n${fleet}`
+  const jobs = A.dedupe(
+    A.appendAll(
+      staticLateJobs(workflow),
+      A.map(partitions, (part) => part.name)
+    )
+  )
   const hookSource = yield* repo.text(repo.join(repo.root, hookFile))
-  return lateCheckFindings({ workflow, listed: lateCheckNames, editStage: editStageLaws, hookSource })
+  return lateCheckFindings({ workflow, jobs, listed: lateCheckNames, editStage: editStageLaws, hookSource })
 })

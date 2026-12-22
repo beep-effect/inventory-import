@@ -10,7 +10,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -62,7 +61,7 @@ const ownId = Effect.fn("Tab.ownId")(function* (input: {
 // The atom scope holds the lock until the registry closes. Page services supply the browser logger.
 const ownedTab = Atom.make(
   Effect.gen(function* () {
-    const first = O.match(keptId(), { onSome: identity, onNone: newId })
+    const first = O.getOrElse(keptId(), newId)
     const available = browserLocks()
     if (O.isNone(available)) return first
     const page = yield* pageRuntime().contextEffect

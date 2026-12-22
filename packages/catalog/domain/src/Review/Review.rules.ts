@@ -1651,7 +1651,7 @@ export const recheckRow = (input: {
     if (O.isNone(known)) return O.none()
     // A field the screen's row has no value for reads as an empty cell.
     const values = ofEachField((field) => {
-      const text = O.match(R.get(row.values, field), { onNone: () => emptyText, onSome: identity })
+      const text = O.getOrElse(R.get(row.values, field), () => emptyText)
       return text === known.value.file[field] ? text : canonical(field, text)
     })
     // One row's rivals, walked once for this one check.

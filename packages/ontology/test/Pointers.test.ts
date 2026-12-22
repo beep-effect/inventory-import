@@ -334,8 +334,8 @@ const inspect = Effect.fn("inspect")(function* (
   const decoded = yield* decodeVocabulary(vocabulary)
   const enrolment = yield* decodeEnrolment(enrolmentFile)
   const { enrolled: schemas, variants: modelVariants, ...metadata } = overrides
-  const schemaTable = O.match(O.fromUndefinedOr(schemas), { onNone: () => enrolled, onSome: identity })
-  const variantTable = O.match(O.fromUndefinedOr(modelVariants), { onNone: () => variants, onSome: identity })
+  const schemaTable = O.getOrElse(O.fromUndefinedOr(schemas), () => enrolled)
+  const variantTable = O.getOrElse(O.fromUndefinedOr(modelVariants), () => variants)
   return pointerFindings(
     PointerInput.make({
       vocabulary: decoded,

@@ -302,10 +302,7 @@ export const queuePressOnReview = (input: {
         groups: A.map(read.groups, ({ change, parts }) => ReviewFold.GroupUnit.make({ change, parts, undoneAt: 0 }))
       })
       const covered = ReviewFold.coveredIn(instances, row)
-      const shown = O.match(ReviewFold.foldRow(instances, row), {
-        onNone: () => RowDecision.empty,
-        onSome: (value) => value
-      })
+      const shown = O.getOrElse(ReviewFold.foldRow(instances, row), () => RowDecision.empty)
       return queueReviewPress({
         ...at,
         saw: O.match(own, { onNone: () => 0, onSome: ({ change }) => change }),
