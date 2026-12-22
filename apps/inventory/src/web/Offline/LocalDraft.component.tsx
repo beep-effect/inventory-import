@@ -43,7 +43,7 @@ export function LocalDraft({ draft, busy, retry, editable }: LocalDraftProps) {
     <>
       <Button
         variant="outline"
-        disabled={disabled || draft.pending.length === 0}
+        disabled={disabled || A.isReadonlyArrayEmpty(draft.pending)}
         onClick={() => send(operation(Command.cases.Undo.make(at)))}
       >
         Undo

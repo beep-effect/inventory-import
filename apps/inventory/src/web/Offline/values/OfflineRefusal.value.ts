@@ -10,7 +10,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 
-const Reason = LiteralKit([
+const OfflineReason = LiteralKit([
   "Unprepared",
   "Locked",
   "Expired",
@@ -37,10 +37,14 @@ const Reason = LiteralKit([
  */
 export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly brand: unique symbol }>(
   $I.id("OfflineRefusal")
-)("OfflineRefusal", { reason: Reason }, { description: "The local CSV workspace could not complete this operation" }) {
+)(
+  "OfflineRefusal",
+  { reason: OfflineReason },
+  { description: "The local CSV workspace could not complete this operation" }
+) {
   static readonly because = (reason: OfflineRefusal["reason"]) => () => this.make({ reason })
   static readonly explain = (problem: OfflineRefusal) =>
-    Reason.match(problem.reason, {
+    OfflineReason.match(problem.reason, {
       Unprepared: () => "This browser is not prepared. Sign in online and choose Prepare this browser.",
       Locked: () => "Your draft is locked. Check access online to open it again.",
       Expired: () => "Offline access ended. Your work is still here. Check access online.",
