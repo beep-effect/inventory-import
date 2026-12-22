@@ -10,10 +10,12 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { fixCompanions } from "../src/commands/Docs/DocFix.rules.ts"
 import { sweepLinks } from "../src/commands/Docs/DocSweep.task.ts"
 import { inGitTree, json } from "./support/tree.ts"
 
@@ -181,4 +183,89 @@ it.effect("requests only the current IDs from both readers when the full source 
       expect(result[0]).toContain("27 items, reader calls 4, 0 open")
     })
   )
+})
+
+it.effect("reads only edited blocks, including deletion-only edits and new files, on both passes", () =>
+  inGitTree(
+    {
+      ...tree,
+      [file]: "/**\n * Start.\n * Delete this line.\n */\nconst first = 1\n" + source,
+      [target]: "/** Unchanged. */ export const value = 1"
+    },
+    Effect.gen(function* () {
+      const services = yield* Layer.build(DocExtractorLive)
+      const seen = yield* Ref.make(A.empty<string>())
+      const run = sweepLinks({
+        asked,
+        changedBlocks: true,
+        review: (batch) =>
+          Ref.update(seen, A.appendAll(A.map(batch.items, (item) => item.text))).pipe(Effect.as(answer("Keep")(batch)))
+      }).pipe(Effect.provideContext(services))
+      expect((yield* run)[0]).toContain("0 items, reader calls 0")
+      yield* commit({ path: file, text: "/**\n * Start.\n */\nconst first = 1\n" + source })
+      yield* commit({ path: target, text: "/** Unchanged. */ export const value = 2" })
+      yield* commit({ path: "packages/review/test/More.test.ts", text: "/** Added. */\nconst more = 3" })
+      expect((yield* run)[0]).toContain("2 items, reader calls 4")
+      expect(yield* Ref.get(seen)).toEqual([
+        "/** Added. */",
+        "/** Added. */",
+        "/**\n * Start.\n */",
+        "/**\n * Start.\n */"
+      ])
+      expect((yield* run)[0]).toContain("reader calls 0")
+      yield* Ref.set(seen, [])
+      yield* commit({ path: target, text: "/** Changed. */\nexport const value = 2" })
+      expect((yield* run)[0]).toContain("3 items, reader calls 2")
+      expect(yield* Ref.get(seen)).toEqual(["/** Changed. */", "/** Changed. */"])
+    })
+  )
+)
+
+it("writes only reciprocal links to a unique encoded declaration", () => {
+  const schema = "RootDeclaration:Value:Review.Sort"
+  const encoded = "NamespaceDeclaration:Type:Review.Sort.Encoded"
+  const doc = "/**\n * A sort.\n *\n * @category models\n */"
+  const declaration = "export const Sort = 1"
+  const prefix = doc + "\n" + declaration + "\nexport declare namespace Sort {\n"
+  const input = 'export type Encoded = "Asc" | "Desc"'
+  const start = prefix.length + doc.length + 1
+  const text = prefix + doc + "\n" + input + "\n}"
+  const value = {
+    id: schema,
+    range: [doc.length + 1, doc.length + 1 + declaration.length] as const,
+    expected: [encoded],
+    missing: [encoded]
+  }
+  const wire = {
+    id: encoded,
+    range: [start, start + input.length] as const,
+    expected: [schema],
+    missing: [schema]
+  }
+  const fix = (exports: Parameters<typeof fixCompanions>[0]["exports"]) =>
+    Result.getOrThrow(
+      fixCompanions({
+        file: "Review.ts",
+        moduleName: "Review",
+        source: text,
+        exports,
+        blocks: [
+          { start: 0, end: doc.length, ids: [schema] },
+          { start: prefix.length, end: prefix.length + doc.length, ids: [encoded] }
+        ]
+      })
+    )
+  const edited = fix([value, wire])
+  expect(edited.places).toBe(2)
+  expect(edited.text).toContain("@see {@link Sort.Encoded} for")
+  expect(edited.text).toContain("@see {@link Sort} for the schema")
+  expect(edited.text).toContain('"Asc"')
+  expect(fix([value, wire, wire])).toEqual({ text, places: 0 })
+  expect(fix([{ ...value, expected: [encoded, "other"] }, wire])).toEqual({ text, places: 0 })
+  expect(
+    fix([
+      { ...value, missing: [] },
+      { ...wire, missing: [] }
+    ])
+  ).toEqual({ text, places: 0 })
 })

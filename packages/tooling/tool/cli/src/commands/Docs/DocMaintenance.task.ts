@@ -6,7 +6,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -15,7 +17,9 @@ import { out } from "../../Report.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { DocFixInput } from "./DocFix.rules.ts"
-import { fixSource } from "./DocFix.rules.ts"
+import { fixCompanions, fixSource } from "./DocFix.rules.ts"
+import { reviewInventory } from "./DocInventory.task.ts"
+import { reviewSource } from "./DocLoopReview.task.ts"
 
 /**
  * Selects packages by name or by folder relative to the calling process.
@@ -125,4 +129,40 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
     yield* repo.write(path, next)
   }
   return A.map(plans, (plan) => plan.line)
+})
+
+/**
+ * Preview unambiguous local schema links in one package. Recheck source bytes before each write.
+ *
+ * @category programs
+ */
+export const fixDocLinks = Effect.fn("Docs.fixLinks")(function* (input: {
+  readonly asked: string
+  readonly write: boolean
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const { report, sources } = yield* reviewInventory(O.some(input.asked))
+  const lines = A.empty<Line>()
+  const plans = A.empty<{ readonly file: string; readonly source: string; readonly text: string }>()
+  for (const entry of report.files) {
+    const missing = A.flatMap(entry.exports, (api) => api.missing)
+    if (A.isReadonlyArrayEmpty(missing)) continue
+    const source = sources[entry.file]
+    if (source === undefined) return yield* RepoError.make({ path: entry.file, message: "No source for link edits" })
+    const result = fixCompanions({ ...entry, source })
+    if (Result.isFailure(result)) return yield* RepoError.make({ path: entry.file, message: result.failure })
+    const { places, text } = result.success
+    lines.push(
+      out(
+        `${entry.file}  ${places} links ${input.write ? "written" : "proposed"}, ${missing.length - places} left for manual editing`
+      )
+    )
+    if (input.write && places > 0) plans.push({ file: entry.file, source, text })
+  }
+  for (const plan of plans) {
+    if ((yield* reviewSource(plan.file)) !== plan.source)
+      return yield* RepoError.make({ path: plan.file, message: "Source changed since link inventory" })
+    yield* repo.write(repo.join(repo.root, plan.file), plan.text)
+  }
+  return A.isReadonlyArrayEmpty(lines) ? [out(`${input.asked}  no missing companion links`)] : lines
 })

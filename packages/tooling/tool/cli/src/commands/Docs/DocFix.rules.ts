@@ -424,3 +424,139 @@ export const fixSource = (input: DocFixInput) => {
     text = Str.slice(0, edit.start)(text) + edit.text + Str.slice(edit.end)(text)
   return { text, places: edits.length, leftTwins, removedTwins, problem: O.none<string>() }
 }
+
+interface CompanionSite {
+  readonly id: string
+  readonly range: DocRange
+  readonly expected: ReadonlyArray<string>
+  readonly missing: ReadonlyArray<string>
+}
+
+const single = <T>(values: ReadonlyArray<T>) => (values.length === 1 ? A.head(values) : O.none<T>())
+
+const examplesOf = (terms: ReadonlyArray<string>) =>
+  A.join(
+    A.map(A.take(terms, 2), (term) => "`" + term + "`"),
+    " and "
+  )
+
+// Copy only names and simple type syntax. A computed property or prose in a literal is not link text.
+const encodedPurpose = (node: ts.Node, name: string, toInput: boolean): O.Option<string> => {
+  const purpose = (what: string) => O.some(toInput ? what : "the schema that checks " + what)
+  if (ts.isInterfaceDeclaration(node)) {
+    const fields = A.flatMap(A.fromIterable(node.members), (member) =>
+      ts.isPropertySignature(member) && ts.isIdentifier(member.name) ? [member.name.text] : []
+    )
+    if (A.isReadonlyArrayEmpty(fields)) return O.none()
+    const names = examplesOf(fields)
+    const tag = A.findFirst(
+      A.fromIterable(node.members),
+      (member) => ts.isPropertySignature(member) && ts.isIdentifier(member.name) && member.name.text === "type"
+    )
+    if (
+      O.isSome(tag) &&
+      ts.isPropertySignature(tag.value) &&
+      tag.value.type !== undefined &&
+      ts.isLiteralTypeNode(tag.value.type) &&
+      ts.isStringLiteral(tag.value.type.literal) &&
+      /^[a-zA-Z0-9_-]+$/.test(tag.value.type.literal.text)
+    ) {
+      const label = "`" + tag.value.type.literal.text + "`"
+      const details = A.filter(fields, (field) => field !== "type")
+      return purpose(
+        "the " + label + (A.isReadonlyArrayEmpty(details) ? " type tag" : " record with " + examplesOf(details))
+      )
+    }
+    return purpose(
+      fields.length > 2 ? "fields such as " + names : "the " + names + (fields.length === 1 ? " field" : " fields")
+    )
+  }
+  if (!ts.isTypeAliasDeclaration(node)) return O.none()
+  const type = node.type
+  if (ts.isUnionTypeNode(type)) {
+    const cases = A.map(A.fromIterable(type.types), (part) => part.getText())
+    if (!A.every(cases, (part) => /^(?:"[A-Za-z0-9_-]+"|[A-Za-z_$][\w$]*(?:\.[\w$]+)*)$/.test(part))) return O.none()
+    const names = examplesOf(cases)
+    return O.some(
+      (toInput ? "the input alternatives" : "the schema that distinguishes the cases") +
+        (cases.length === 2 ? " " : " including ") +
+        names
+    )
+  }
+  const value = type.getText()
+  if (value === "string" || value === "number") {
+    const subject = Str.toLowerCase(Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2")(name))
+    return purpose("the " + subject + " supplied as a " + value)
+  }
+  if (
+    /^(?:"[A-Za-z0-9_-]+"|[A-Za-z_$][\w$]*\.Encoded|readonly \[string, (?:string|\.\.\.ReadonlyArray<string>)\])$/.test(
+      value
+    )
+  )
+    return purpose("the `" + value + "` input for " + name)
+  return O.none()
+}
+
+/**
+ * Add purpose-bearing tags only for a unique reciprocal schema pair in the same module.
+ * A shared block or an unfamiliar encoded shape stays available for manual editing.
+ *
+ * @category converting
+ */
+export const fixCompanions = (input: {
+  readonly source: string
+  readonly file: string
+  readonly moduleName: string
+  readonly exports: ReadonlyArray<CompanionSite>
+  readonly blocks: ReadonlyArray<{ readonly start: number; readonly end: number; readonly ids: ReadonlyArray<string> }>
+}) => {
+  const { source, file, moduleName, blocks } = input
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+  const host = hostsIn(parsed)
+  const byId = A.groupBy(input.exports, (api) => api.id)
+  const edits = A.empty<Edit>()
+  const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
+  const prefix = moduleName + "."
+  const local = (id: string) => {
+    const qualified = Str.replace(/^[^:]+:[^:]+:/, "")(id)
+    return Str.startsWith(prefix)(qualified) ? Str.slice(prefix.length)(qualified) : ""
+  }
+  for (const api of input.exports) {
+    const destination = single(api.missing)
+    if (
+      O.isNone(destination) ||
+      api.expected.length !== 1 ||
+      api.expected[0] !== destination.value ||
+      (byId[api.id] ?? []).length !== 1
+    )
+      continue
+    const target = single(byId[destination.value] ?? [])
+    if (O.isNone(target) || target.value.expected.length !== 1 || target.value.expected[0] !== api.id) continue
+    const to = local(destination.value)
+    const from = local(api.id)
+    const toInput = to === from + ".Encoded"
+    const name = toInput ? from : to
+    if (!/^[A-Za-z_$][\w$]*$/.test(name) || (!toInput && from !== to + ".Encoded")) continue
+    if (A.countBy(input.exports, (other) => local(other.id) === to) !== 1) continue
+    const site = single(A.filter(blocks, (block) => A.contains(block.ids, api.id)))
+    if (O.isNone(site) || site.value.ids.length !== 1) continue
+    const encoded = host(toInput ? target.value.range : api.range)
+    if (O.isNone(encoded)) continue
+    const purpose = encodedPurpose(encoded.value, name, toInput)
+    if (O.isNone(purpose)) continue
+    const { start, end } = site.value
+    const raw = Str.slice(start, end)(source)
+    const category = /^([ \t]*\* )@category [a-zA-Z-]+\r?$/m.exec(raw)
+    if (
+      !category ||
+      A.some(fenceStretches(raw), ([left, right]) => left <= category.index && category.index < right) ||
+      !Str.startsWith("/**")(raw) ||
+      !Str.endsWith("*/")(raw) ||
+      Str.includes("@see {@link " + to + "}")(raw)
+    )
+      continue
+    const line = (category[1] ?? "") + "@see {@link " + to + "} for " + purpose.value
+    edits.push({ start, end, text: Str.slice(0, category.index)(raw) + line + nl + Str.slice(category.index)(raw) })
+  }
+  return Result.map(appliedEdits({ source, edits }), (text) => ({ text, places: edits.length }))
+}

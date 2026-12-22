@@ -160,6 +160,7 @@ interface Batch extends ReturnType<typeof companionInventory> {
   readonly files: ReadonlyArray<
     Omit<Reading, "sourceFile"> & {
       readonly owner: string
+      readonly source: string
       readonly affected: boolean
       readonly imports: ReadonlyArray<string>
     }
@@ -212,6 +213,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
     files: A.map(read, ({ sourceFile, ...entry }) => ({
       ...entry,
+      source: group.review ? sourceFile.text : "",
       imports: group.review
         ? A.map(dependencies(checker)(sourceFile), ({ target }) => repo.relative(target, repo.root))
         : [],
@@ -398,6 +400,7 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
   {
     readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
     readonly selected: Population["selected"]
+    readonly sources: R.ReadonlyRecord<string, string>
     readonly imports: R.ReadonlyRecord<string, ReadonlyArray<string>>
   },
   RepoError,
@@ -417,7 +420,11 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
     A.flatMap(batches, (batch) => batch.files),
     (entry) => [entry.file, entry.imports]
   )
-  return { report: { ...report, excluded }, selected, imports }
+  const sources = R.fromIterableWith(
+    A.flatMap(batches, (batch) => batch.files),
+    (entry) => [entry.file, entry.source]
+  )
+  return { report: { ...report, excluded }, selected, imports, sources }
 })
 
 /**
