@@ -56,10 +56,16 @@ import * as Aggregate from "@alchemy.run/domain/Aggregate"
 import * as Test from "@alchemy.run/test/Vitest"
 import * as State from "alchemy/State"
 
+import { GivenLocalSettings } from "@beep/infra/Inventory"
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 import { FileType } from "@beep/schema/FileType"
 
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -95,6 +101,8 @@ import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/comma
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
+import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -140,7 +148,13 @@ const filesUnder = Effect.fnUntraced(function* (
 
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
-const stack = beforeAll(deploy(InventoryDev), { timeout: 240_000 })
+const seedEmail = "priya@example-works.test"
+const stack = beforeAll(
+  deploy(InventoryDev).pipe(
+    Effect.provideService(GivenLocalSettings, { AUTH_OPERATOR_EMAILS: Redacted.make(seedEmail) })
+  ),
+  { timeout: 240_000 }
+)
 
 afterAll(
   Effect.gen(function* () {
@@ -953,5 +967,41 @@ test(
     // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
     deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
   }).pipe(saidPerCall, Effect.scoped),
+  { timeout: 120_000 }
+)
+
+test(
+  "Access refuses a role change without a cookie and shows the admin's change on the model Worker at its receipt",
+  Effect.gen(function* () {
+    const url = String((yield* stack).url)
+    // Existing test memberships start in D1. The site's seed founds each organization in the model and
+    // adopts its existing ids. Only the operator signs the founding. Elena acts under her own cookie.
+    const operator = yield* S.decodeEffect(SeedOperator)({ email: seedEmail, password: testAccountPassword })
+    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
+    const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const admin = yield* memberOf(url, cookie)
+    const page = { origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
+    const headers = { ...page, cookie }
+    const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
+    const command = ChangeRole.Command.make({
+      organizationId: admin.organizationId,
+      memberId: MemberId.make("mem_tom"),
+      by: admin.id,
+      role: "viewer"
+    })
+    const refused = yield* throughSite.ChangeRole(command, { headers: page }).pipe(answerOf)
+    deepStrictEqual(refused, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+    const targetRole = (people: ReadonlyArray<Person>) =>
+      A.findFirst(people, (person) => (person.memberId === command.memberId ? O.some(person.role) : O.none()))
+    const beforeChange = yield* throughSite.People({}, { headers })
+    deepStrictEqual(targetRole(beforeChange), O.some("editor"))
+
+    const receipt = yield* throughSite.ChangeRole(command, { headers })
+    assertTrue(A.isReadonlyArrayNonEmpty(receipt.commits), "expected a role change receipt")
+    // Read at the other end of MODEL. A site using its own memory host cannot supply a receipt for this Worker.
+    const onWorker = yield* AccessMemberApi.clientHttp(`${yield* modelWorkerUrl}${HostedModel.memberPath("access")}`)
+    const people = yield* onWorker.People({}, { headers, atLeast: receipt.commits })
+    deepStrictEqual(targetRole(people), O.some("viewer"))
+  }).pipe(Effect.scoped),
   { timeout: 120_000 }
 )
