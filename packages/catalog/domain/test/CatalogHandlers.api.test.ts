@@ -31,11 +31,11 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
-import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
