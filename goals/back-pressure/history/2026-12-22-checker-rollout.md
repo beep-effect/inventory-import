@@ -19,6 +19,12 @@ through [#2283](https://github.com/beep-effect/inventory-import/pull/2283) with
 The cancellation counts come from the orchestrator's report. Git history establishes
 the merges but cannot establish why the runs stopped.
 
+I checked the two push runs on main at the final merge, `e2a0188f7c`.
+[CI run 50960767085](https://github.com/beep-effect/inventory-import/actions/runs/50960767085)
+and [Fallow run 50960767016](https://github.com/beep-effect/inventory-import/actions/runs/50960767016)
+both succeeded. Their checks passed on the combined revision. Those results leave
+the cancelled intermediate runs unjudged and do not establish queue performance.
+
 Disclose the bypass and all four cancellation counts in any reading that overlaps
 the drain or its aftermath. Keep cancellations separate from passes and failures.
 Preserve their observed cost and identify missing outcomes. Do not treat these
