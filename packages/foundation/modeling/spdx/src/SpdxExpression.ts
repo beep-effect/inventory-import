@@ -52,6 +52,7 @@ const serializeCanonical: (node: InstanceOrEncodedNode) => string = Match.type<I
  * node.toString() // => "GPL-2.0+"
  * ```
  *
+ * @see {@link LicenseNode.Encoded} for fields such as `_tag` and `id`
  * @category models
  */
 export class LicenseNode extends S.Class<
@@ -94,6 +95,7 @@ export declare namespace LicenseNode {
   /**
    * Encoded license identifier and its optional later-version marker.
    *
+   * @see {@link LicenseNode} for the schema that checks fields such as `_tag` and `id`
    * @category models
    */
   export interface Encoded {
@@ -115,6 +117,7 @@ export declare namespace LicenseNode {
  * node.toString() // => "DocumentRef-acme:LicenseRef-custom"
  * ```
  *
+ * @see {@link LicenseRefNode.Encoded} for fields such as `_tag` and `documentRef`
  * @category models
  */
 export class LicenseRefNode extends S.Class<
@@ -161,6 +164,7 @@ export declare namespace LicenseRefNode {
   /**
    * Encoded custom license reference, optionally scoped to an external document.
    *
+   * @see {@link LicenseRefNode} for the schema that checks fields such as `_tag` and `documentRef`
    * @category models
    */
   export interface Encoded {
@@ -192,6 +196,7 @@ const SimpleLicenseNode = S.Union([LicenseNode, LicenseRefNode]).pipe(
  * node.toString() // => "GPL-2.0 WITH Bison-exception-2.2"
  * ```
  *
+ * @see {@link WithExceptionNode.Encoded} for fields such as `_tag` and `license`
  * @category models
  */
 export class WithExceptionNode extends S.Class<
@@ -247,6 +252,7 @@ export declare namespace WithExceptionNode {
   /**
    * `WithExceptionNode` as it is encoded.
    *
+   * @see {@link WithExceptionNode} for the schema that checks fields such as `_tag` and `license`
    * @category models
    */
   export interface Encoded {
@@ -277,6 +283,7 @@ const binaryOperands = {
  * node.toString() // => "(MIT AND Apache-2.0)"
  * ```
  *
+ * @see {@link AndNode.Encoded} for fields such as `_tag` and `left`
  * @category models
  */
 export class AndNode extends S.Class<
@@ -313,6 +320,7 @@ export declare namespace AndNode {
   /**
    * `AndNode` as it is encoded.
    *
+   * @see {@link AndNode} for the schema that checks fields such as `_tag` and `left`
    * @category models
    */
   export interface Encoded {
@@ -337,6 +345,7 @@ export declare namespace AndNode {
  * node.toString() // => "(MIT OR Apache-2.0)"
  * ```
  *
+ * @see {@link OrNode.Encoded} for fields such as `_tag` and `left`
  * @category models
  */
 export class OrNode extends S.Class<
@@ -373,6 +382,7 @@ export declare namespace OrNode {
   /**
    * `OrNode` as it is encoded.
    *
+   * @see {@link OrNode} for the schema that checks fields such as `_tag` and `left`
    * @category models
    */
   export interface Encoded {

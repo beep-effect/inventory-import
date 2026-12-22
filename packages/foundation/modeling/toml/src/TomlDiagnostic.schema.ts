@@ -38,6 +38,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(TomlLexErrorCode)("UnterminatedString") // => true
  * ```
  *
+ * @see {@link TomlLexErrorCode.Encoded} for the input alternatives including `"InvalidUtf8"` and `"UnterminatedString"`
  * @category models
  */
 export const TomlLexErrorCode = LiteralKit(TOML_LEX_ERROR_CODES).pipe(
@@ -49,6 +50,7 @@ export declare namespace TomlLexErrorCode {
   /**
    * `TomlLexErrorCode` as it is encoded.
    *
+   * @see {@link TomlLexErrorCode} for the schema that distinguishes the cases including `"InvalidUtf8"` and `"UnterminatedString"`
    * @category models
    */
   export type Encoded =
@@ -74,6 +76,7 @@ export declare namespace TomlLexErrorCode {
  * S.is(TomlParseErrorCode)("ExpectedEquals") // => true
  * ```
  *
+ * @see {@link TomlParseErrorCode.Encoded} for the input alternatives including `"ExpectedKey"` and `"ExpectedEquals"`
  * @category models
  */
 export const TomlParseErrorCode = LiteralKit(TOML_PARSE_ERROR_CODES).pipe(
@@ -85,6 +88,7 @@ export declare namespace TomlParseErrorCode {
   /**
    * `TomlParseErrorCode` as it is encoded.
    *
+   * @see {@link TomlParseErrorCode} for the schema that distinguishes the cases including `"ExpectedKey"` and `"ExpectedEquals"`
    * @category models
    */
   export type Encoded =
@@ -114,6 +118,7 @@ export declare namespace TomlParseErrorCode {
  * S.is(TomlSemanticErrorCode)("DuplicateKey") // => true
  * ```
  *
+ * @see {@link TomlSemanticErrorCode.Encoded} for the input alternatives including `"DuplicateKey"` and `"TableRedefined"`
  * @category models
  */
 export const TomlSemanticErrorCode = LiteralKit(TOML_SEMANTIC_ERROR_CODES).pipe(
@@ -127,6 +132,7 @@ export declare namespace TomlSemanticErrorCode {
   /**
    * `TomlSemanticErrorCode` as it is encoded.
    *
+   * @see {@link TomlSemanticErrorCode} for the schema that distinguishes the cases including `"DuplicateKey"` and `"TableRedefined"`
    * @category models
    */
   export type Encoded =
@@ -149,6 +155,7 @@ export declare namespace TomlSemanticErrorCode {
  * S.is(TomlStringifyErrorCode)("UnsupportedValue") // => true
  * ```
  *
+ * @see {@link TomlStringifyErrorCode.Encoded} for the input alternatives including `"CircularReference"` and `"UnsupportedValue"`
  * @category models
  */
 export const TomlStringifyErrorCode = LiteralKit(TOML_STRINGIFY_ERROR_CODES).pipe(
@@ -160,6 +167,7 @@ export declare namespace TomlStringifyErrorCode {
   /**
    * `TomlStringifyErrorCode` as it is encoded.
    *
+   * @see {@link TomlStringifyErrorCode} for the schema that distinguishes the cases including `"CircularReference"` and `"UnsupportedValue"`
    * @category models
    */
   export type Encoded = "CircularReference" | "UnsupportedValue" | "IntegerOutOfRange" | "NestingDepthExceeded"
@@ -177,6 +185,7 @@ export declare namespace TomlStringifyErrorCode {
  * S.is(TomlErrorCode)("DuplicateKey") // => true
  * ```
  *
+ * @see {@link TomlErrorCode.Encoded} for the input alternatives including `"InvalidUtf8"` and `"UnterminatedString"`
  * @category models
  */
 export const TomlErrorCode = S.Union([
@@ -196,6 +205,7 @@ export declare namespace TomlErrorCode {
   /**
    * `TomlErrorCode` as it is encoded.
    *
+   * @see {@link TomlErrorCode} for the schema that distinguishes the cases including `"InvalidUtf8"` and `"UnterminatedString"`
    * @category models
    */
   export type Encoded =
@@ -250,6 +260,7 @@ export declare namespace TomlErrorCode {
  * diagnostic.code // => "ExpectedKey"
  * ```
  *
+ * @see {@link TomlDiagnostic.Encoded} for fields such as `code` and `message`
  * @category models
  */
 export class TomlDiagnostic extends S.Opaque<TomlDiagnostic, { readonly brand: unique symbol }>()(
@@ -383,6 +394,7 @@ export declare namespace TomlDiagnostic {
   /**
    * `TomlDiagnostic` as it is encoded.
    *
+   * @see {@link TomlDiagnostic} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {

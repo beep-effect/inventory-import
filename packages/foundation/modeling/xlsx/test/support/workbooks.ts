@@ -47,7 +47,11 @@ const defaultNamespace = Effect.succeed(main)
 const defaultOrdering = Effect.succeed(false)
 const noParts = Effect.succeed(A.empty<Part>())
 
-/** Workbook fixture inputs with absent XML parts represented as Options after decoding. */
+/**
+ * Workbook fixture inputs with absent XML parts represented as Options after decoding.
+ *
+ * @see {@link Recipe.Encoded} for the input fields `sheets` and `name`
+ */
 export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>()(
   S.Struct({
     sheets: S.Array(
@@ -94,6 +98,12 @@ export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>(
 
 /** `Recipe` on the wire: the explicit fixture inputs before decoding. */
 export declare namespace Recipe {
+  /**
+   * The input representation of `Recipe`.
+   *
+   * @see {@link Recipe} for the schema that checks the input fields `sheets` and `name`
+   * @category models
+   */
   export interface Encoded {
     readonly sheets: ReadonlyArray<{
       readonly name: string
@@ -171,7 +181,11 @@ export const partsOf = (input: RecipeInput): Effect.Effect<ReadonlyArray<Part>, 
 export const workbook = (recipe: RecipeInput): Effect.Effect<Uint8Array, S.SchemaError> =>
   Effect.flatMap(partsOf(recipe), archive)
 
-/** The XML fragments that surround the rows in a fixture worksheet. */
+/**
+ * The XML fragments that surround the rows in a fixture worksheet.
+ *
+ * @see {@link SheetWrapper.Encoded} for the input fields `rows` and `before`
+ */
 export class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: unique symbol }>()(
   S.Struct({
     rows: S.String.annotateKey({ description: "Rows as worksheet XML" }),
@@ -192,6 +206,12 @@ export class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: uniqu
 
 /** The worksheet wrapper fields as supplied to the fixture. */
 export declare namespace SheetWrapper {
+  /**
+   * The input representation of `SheetWrapper`.
+   *
+   * @see {@link SheetWrapper} for the schema that checks the input fields `rows` and `before`
+   * @category models
+   */
   export interface Encoded {
     readonly rows: string
     readonly before?: string

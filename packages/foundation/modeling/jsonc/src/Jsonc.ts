@@ -64,6 +64,7 @@ import { SyntaxKind, createScanner } from "./internal/scanner.ts"
  * JsoncParseErrorCode.is.CommaExpected("CommaExpected") // => true
  * ```
  *
+ * @see {@link JsoncParseErrorCode.Encoded} for the input alternatives including `"NestingDepthExceeded"` and `"UnexpectedEndOfComment"`
  * @category models
  */
 export const JsoncParseErrorCode = LiteralKit(ParseCode.literals).pipe(
@@ -77,6 +78,7 @@ export declare namespace JsoncParseErrorCode {
   /**
    * `JsoncParseErrorCode` as it is encoded.
    *
+   * @see {@link JsoncParseErrorCode} for the schema that distinguishes the cases including `"NestingDepthExceeded"` and `"UnexpectedEndOfComment"`
    * @category models
    */
   export type Encoded =
@@ -122,6 +124,7 @@ export declare namespace JsoncParseErrorCode {
  * detail.character // => 7
  * ```
  *
+ * @see {@link JsoncParseErrorDetail.Encoded} for fields such as `code` and `offset`
  * @category models
  */
 export class JsoncParseErrorDetail extends S.Opaque<JsoncParseErrorDetail, { readonly brand: unique symbol }>()(
@@ -141,6 +144,7 @@ export declare namespace JsoncParseErrorDetail {
   /**
    * `JsoncParseErrorDetail` as it is encoded.
    *
+   * @see {@link JsoncParseErrorDetail} for the schema that checks fields such as `code` and `offset`
    * @category models
    */
   export interface Encoded {
@@ -193,6 +197,7 @@ export declare namespace JsoncParseErrorDetail {
  * result.pipe(Result.flip, Result.getOrThrow).message // => "JSONC parse failed with 1 error: ValueExpected at 1:8"
  * ```
  *
+ * @see {@link JsoncParseError.Encoded} for fields such as `_tag` and `errors`
  * @category errors
  */
 export class JsoncParseError extends S.TaggedError<JsoncParseError, { readonly brand: unique symbol }>(
@@ -237,6 +242,7 @@ export declare namespace JsoncParseError {
   /**
    * `JsoncParseError` as it is encoded.
    *
+   * @see {@link JsoncParseError} for the schema that checks fields such as `_tag` and `errors`
    * @category models
    */
   export interface Encoded {
@@ -297,6 +303,7 @@ export declare namespace JsoncParseError {
  * Result.isFailure(Jsonc.parseResult("1 // note", strict)) // => true
  * ```
  *
+ * @see {@link JsoncParseOptions.Encoded} for fields such as `disallowComments` and `allowTrailingComma`
  * @category models
  */
 export class JsoncParseOptions extends S.Opaque<JsoncParseOptions, { readonly brand: unique symbol }>()(
@@ -323,6 +330,7 @@ export declare namespace JsoncParseOptions {
   /**
    * `JsoncParseOptions` as it is encoded.
    *
+   * @see {@link JsoncParseOptions} for the schema that checks fields such as `disallowComments` and `allowTrailingComma`
    * @category models
    */
   export interface Encoded {
@@ -355,6 +363,7 @@ export declare namespace JsoncParseOptions {
  * JsoncStringifyErrorCode.is.BigIntValue("BigIntValue") // => true
  * ```
  *
+ * @see {@link JsoncStringifyErrorCode.Encoded} for the input alternatives including `"BigIntValue"` and `"CircularReference"`
  * @category models
  */
 export const JsoncStringifyErrorCode = LiteralKit([
@@ -373,6 +382,7 @@ export declare namespace JsoncStringifyErrorCode {
   /**
    * `JsoncStringifyErrorCode` as it is encoded.
    *
+   * @see {@link JsoncStringifyErrorCode} for the schema that distinguishes the cases including `"BigIntValue"` and `"CircularReference"`
    * @category models
    */
   export type Encoded = "BigIntValue" | "CircularReference" | "TopLevelUnrepresentable" | "SerializationFailed"
@@ -403,6 +413,7 @@ export declare namespace JsoncStringifyErrorCode {
  * Result.getOrThrow(Jsonc.stringifyResultWith({ a: [1] }, compact)) // => '{"a":[1]}'
  * ```
  *
+ * @see {@link JsoncStringifyOptions.Encoded} for the `tabSize` and `insertSpaces` fields
  * @category models
  */
 export class JsoncStringifyOptions extends S.Opaque<JsoncStringifyOptions, { readonly brand: unique symbol }>()(
@@ -422,6 +433,7 @@ export declare namespace JsoncStringifyOptions {
   /**
    * `JsoncStringifyOptions` as it is encoded.
    *
+   * @see {@link JsoncStringifyOptions} for the schema that checks the `tabSize` and `insertSpaces` fields
    * @category models
    */
   export interface Encoded {
@@ -455,6 +467,7 @@ export declare namespace JsoncStringifyOptions {
  * result.pipe(Result.flip, Result.getOrThrow).code // => "BigIntValue"
  * ```
  *
+ * @see {@link JsoncStringifyError.Encoded} for fields such as `_tag` and `code`
  * @category errors
  */
 export class JsoncStringifyError extends S.TaggedError<JsoncStringifyError, { readonly brand: unique symbol }>(
@@ -493,6 +506,7 @@ export declare namespace JsoncStringifyError {
   /**
    * `JsoncStringifyError` as it is encoded.
    *
+   * @see {@link JsoncStringifyError} for the schema that checks fields such as `_tag` and `code`
    * @category models
    */
   export interface Encoded {

@@ -44,6 +44,7 @@ export const MAX_ROW = 1_048_576
  *
  * A 0-based column of a worksheet, `A` being 0 and `XFD` 16,383.
  *
+ * @see {@link XlsxColumn.Encoded} for the xlsx column supplied as a number
  * @category models
  */
 export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COLUMN })).pipe(
@@ -59,6 +60,7 @@ export declare namespace XlsxColumn {
   /**
    * `XlsxColumn` on the wire.
    *
+   * @see {@link XlsxColumn} for the schema that checks the xlsx column supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -71,6 +73,7 @@ export declare namespace XlsxColumn {
  *
  * A row of a worksheet as Excel numbers it, from 1.
  *
+ * @see {@link XlsxRowNumber.Encoded} for the xlsx row number supplied as a number
  * @category models
  */
 export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_ROW })).pipe(
@@ -86,6 +89,7 @@ export declare namespace XlsxRowNumber {
   /**
    * `XlsxRowNumber` on the wire.
    *
+   * @see {@link XlsxRowNumber} for the schema that checks the xlsx row number supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -159,6 +163,7 @@ const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase)
  * A column from the letters Excel shows for it, such as `AB`; lower case is accepted, and it encodes back to its
  * uppercase letters.
  *
+ * @see {@link XlsxColumnFromLetters.Encoded} for the xlsx column from letters supplied as a string
  * @category models
  */
 export const XlsxColumnFromLetters = ColumnLetters.pipe(
@@ -175,6 +180,7 @@ export declare namespace XlsxColumnFromLetters {
   /**
    * `XlsxColumnFromLetters` on the wire.
    *
+   * @see {@link XlsxColumnFromLetters} for the schema that checks the xlsx column from letters supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -198,6 +204,7 @@ const rangePattern = /^([^:]+)(?::([^:]+))?$/
  * O.map(XlsxAddress.parse("$B$7"), XlsxAddress.format) // => O.some("B7")
  * ```
  *
+ * @see {@link XlsxAddress.Encoded} for the `column` and `row` fields
  * @category models
  */
 export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique symbol }>()(
@@ -218,6 +225,7 @@ export declare namespace XlsxAddress {
   /**
    * `XlsxAddress` on the wire.
    *
+   * @see {@link XlsxAddress} for the schema that checks the `column` and `row` fields
    * @category models
    */
   export interface Encoded {
@@ -245,6 +253,7 @@ const addressOfReference = SchemaGetter.transformEffect<XlsxAddress.Encoded, str
  *
  * A cell's address from the reference Excel writes, such as `B7` or `$B$7`; it encodes back to `B7`.
  *
+ * @see {@link XlsxAddressFromReference.Encoded} for the xlsx address from reference supplied as a string
  * @category models
  */
 export const XlsxAddressFromReference = S.String.pipe(
@@ -261,6 +270,7 @@ export declare namespace XlsxAddressFromReference {
   /**
    * `XlsxAddressFromReference` on the wire.
    *
+   * @see {@link XlsxAddressFromReference} for the schema that checks the xlsx address from reference supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -284,6 +294,7 @@ export declare namespace XlsxAddressFromReference {
  * O.map(XlsxRange.parse("B2"), XlsxRange.format) // => O.some("B2:B2")
  * ```
  *
+ * @see {@link XlsxRange.Encoded} for the `first` and `last` fields
  * @category models
  */
 export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symbol }>()(
@@ -358,6 +369,7 @@ export declare namespace XlsxRange {
   /**
    * `XlsxRange` on the wire.
    *
+   * @see {@link XlsxRange} for the schema that checks the `first` and `last` fields
    * @category models
    */
   export interface Encoded {
@@ -386,6 +398,7 @@ const rangeOfReference = SchemaGetter.transformEffect<XlsxRange.Encoded, string>
  * A range from the reference Excel writes, such as `A1:C3` or `B2`, ordered; it encodes back to `A1:C3`, top-left
  * corner first.
  *
+ * @see {@link XlsxRangeFromReference.Encoded} for the xlsx range from reference supplied as a string
  * @category models
  */
 export const XlsxRangeFromReference = S.String.pipe(
@@ -402,6 +415,7 @@ export declare namespace XlsxRangeFromReference {
   /**
    * `XlsxRangeFromReference` on the wire.
    *
+   * @see {@link XlsxRangeFromReference} for the schema that checks the xlsx range from reference supplied as a string
    * @category models
    */
   export type Encoded = string

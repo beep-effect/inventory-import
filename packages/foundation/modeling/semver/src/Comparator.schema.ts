@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
  * error.message // => "Invalid comparator: \"bad\" at position 0"
  * ```
  *
+ * @see {@link InvalidComparatorError.Encoded} for fields such as `input` and `_tag`
  * @category errors
  */
 export class InvalidComparatorError extends S.TaggedError<
@@ -90,6 +91,7 @@ export declare namespace InvalidComparatorError {
   /**
    * `InvalidComparatorError` as it is encoded.
    *
+   * @see {@link InvalidComparatorError} for the schema that checks fields such as `input` and `_tag`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +126,7 @@ export declare namespace InvalidComparatorError {
  * Effect.runSync(program) // => true
  * ```
  *
+ * @see {@link Comparator.Encoded} for the `operator` and `version` fields
  * @category models
  */
 export class Comparator extends S.Class<
@@ -325,6 +328,7 @@ export declare namespace Comparator {
   /**
    * `Comparator` as it is encoded.
    *
+   * @see {@link Comparator} for the schema that checks the `operator` and `version` fields
    * @category models
    */
   export interface Encoded {

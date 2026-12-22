@@ -7,7 +7,11 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-/** The count held by a tally. */
+/**
+ * The count held by a tally.
+ *
+ * @see {@link TallyState.Encoded} for the input field `count`
+ */
 export class TallyState extends S.Opaque<TallyState, { readonly brand: unique symbol }>()(
   S.Struct({
     count: S.Int.pipe(S.annotateKey({ description: "The current count" }), S.withConstructorDefault(Effect.succeed(0)))
@@ -15,6 +19,12 @@ export class TallyState extends S.Opaque<TallyState, { readonly brand: unique sy
 ) {}
 /** `TallyState` on the wire. */
 export declare namespace TallyState {
+  /**
+   * The input representation of `TallyState`.
+   *
+   * @see {@link TallyState} for the schema that checks the input field `count`
+   * @category models
+   */
   export interface Encoded {
     readonly count: number
   }

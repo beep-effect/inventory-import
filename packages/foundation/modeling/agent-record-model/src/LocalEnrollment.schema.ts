@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  * One enrolled repository and the folders it is cloned in on this machine; a session started in a clone or in a
  * folder under it (a worktree) belongs to it.
  *
+ * @see {@link EnrolledRepository.Encoded} for the `repository` and `clones` fields
  * @category models
  */
 export class EnrolledRepository extends S.Opaque<EnrolledRepository, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace EnrolledRepository {
   /**
    * The repository name and its local clone folders as stored in the machine's enrollment file.
    *
+   * @see {@link EnrolledRepository} for the schema that checks the `repository` and `clones` fields
    * @category models
    */
   export interface Encoded {
@@ -49,6 +51,7 @@ export declare namespace EnrolledRepository {
 /**
  * The machine's enrollment, as its file holds it
  *
+ * @see {@link LocalEnrollment.Encoded} for fields such as `worker` and `person`
  * @category models
  */
 export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand: unique symbol }>()(
@@ -85,6 +88,7 @@ export declare namespace LocalEnrollment {
   /**
    * The machine's enrollment file data, including local clone folders and the optional ingest Worker origin.
    *
+   * @see {@link LocalEnrollment} for the schema that checks fields such as `worker` and `person`
    * @category models
    */
   export interface Encoded {

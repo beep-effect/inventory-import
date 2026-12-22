@@ -29,6 +29,7 @@ const CaptureKind = LiteralKit(["AppendOnly", "Rewritten", "SqliteChanges"]).pip
  *
  * A file the harness only ever appends to, captured by byte offset: a session transcript.
  *
+ * @see {@link AppendOnly.Encoded} for the `kind` field
  * @category models
  */
 export class AppendOnly extends S.Opaque<AppendOnly, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace AppendOnly {
   /**
    * `AppendOnly` on the wire.
    *
+   * @see {@link AppendOnly} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -55,6 +57,7 @@ export declare namespace AppendOnly {
  *
  * A file the harness rewrites whole, captured whole when its hash changes: a workflow's state file.
  *
+ * @see {@link Rewritten.Encoded} for the `kind` field
  * @category models
  */
 export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symbol }>()(
@@ -67,6 +70,7 @@ export declare namespace Rewritten {
   /**
    * `Rewritten` on the wire.
    *
+   * @see {@link Rewritten} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -81,6 +85,7 @@ export declare namespace Rewritten {
  *
  * A SQLite store, captured by the rows whose change column moved past the last capture.
  *
+ * @see {@link SqliteChanges.Encoded} for fields such as `kind` and `table`
  * @category models
  */
 export class SqliteChanges extends S.Opaque<SqliteChanges, { readonly brand: unique symbol }>()(
@@ -95,6 +100,7 @@ export declare namespace SqliteChanges {
   /**
    * `SqliteChanges` on the wire.
    *
+   * @see {@link SqliteChanges} for the schema that checks fields such as `kind` and `table`
    * @category models
    */
   export interface Encoded {
@@ -111,6 +117,7 @@ export declare namespace SqliteChanges {
  *
  * How a source's store is captured, declared by the source.
  *
+ * @see {@link CaptureMethod.Encoded} for the input alternatives including `AppendOnly.Encoded` and `Rewritten.Encoded`
  * @category models
  */
 export const CaptureMethod = CaptureKind.mapMembers(() => Tuple.make(AppendOnly, Rewritten, SqliteChanges)).pipe(
@@ -122,6 +129,7 @@ export declare namespace CaptureMethod {
   /**
    * The encoded form accepted by the `CaptureMethod` schema.
    *
+   * @see {@link CaptureMethod} for the schema that distinguishes the cases including `AppendOnly.Encoded` and `Rewritten.Encoded`
    * @category models
    */
   export type Encoded = AppendOnly.Encoded | Rewritten.Encoded | SqliteChanges.Encoded
@@ -134,6 +142,7 @@ export declare namespace CaptureMethod {
  *
  * A source: one harness's store on one machine, for one enrolled repository, and how it is captured.
  *
+ * @see {@link Source.Encoded} for fields such as `harness` and `repository`
  * @category models
  */
 export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>()(
@@ -149,6 +158,7 @@ export declare namespace Source {
   /**
    * `Source` on the wire.
    *
+   * @see {@link Source} for the schema that checks fields such as `harness` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -170,6 +180,7 @@ const CursorKind = LiteralKit(["Bytes", "Whole", "Changes"]).pipe(
  *
  * The bytes from one offset up to another of an append-only file.
  *
+ * @see {@link ByteRange.Encoded} for fields such as `kind` and `from`
  * @category models
  */
 export class ByteRange extends S.Opaque<ByteRange, { readonly brand: unique symbol }>()(
@@ -184,6 +195,7 @@ export declare namespace ByteRange {
   /**
    * `ByteRange` on the wire.
    *
+   * @see {@link ByteRange} for the schema that checks fields such as `kind` and `from`
    * @category models
    */
   export interface Encoded {
@@ -196,6 +208,7 @@ export declare namespace ByteRange {
 /**
  * A file captured whole
  *
+ * @see {@link WholeFile.Encoded} for the `kind` field
  * @category models
  */
 export class WholeFile extends S.Opaque<WholeFile, { readonly brand: unique symbol }>()(
@@ -208,6 +221,7 @@ export declare namespace WholeFile {
   /**
    * `WholeFile` on the wire.
    *
+   * @see {@link WholeFile} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -222,6 +236,7 @@ export declare namespace WholeFile {
  *
  * The rows of a SQLite store whose change column lies past one value up to another.
  *
+ * @see {@link ChangeRange.Encoded} for fields such as `kind` and `after`
  * @category models
  */
 export class ChangeRange extends S.Opaque<ChangeRange, { readonly brand: unique symbol }>()(
@@ -236,6 +251,7 @@ export declare namespace ChangeRange {
   /**
    * `ChangeRange` on the wire.
    *
+   * @see {@link ChangeRange} for the schema that checks fields such as `kind` and `after`
    * @category models
    */
   export interface Encoded {
@@ -248,6 +264,7 @@ export declare namespace ChangeRange {
 /**
  * Which part of a source's file a segment holds
  *
+ * @see {@link Cursor.Encoded} for the input alternatives including `ByteRange.Encoded` and `WholeFile.Encoded`
  * @category models
  */
 export const Cursor = CursorKind.mapMembers(() => Tuple.make(ByteRange, WholeFile, ChangeRange)).pipe(
@@ -259,6 +276,7 @@ export declare namespace Cursor {
   /**
    * The encoded form accepted by the `Cursor` schema.
    *
+   * @see {@link Cursor} for the schema that distinguishes the cases including `ByteRange.Encoded` and `WholeFile.Encoded`
    * @category models
    */
   export type Encoded = ByteRange.Encoded | WholeFile.Encoded | ChangeRange.Encoded
@@ -271,6 +289,7 @@ export declare namespace Cursor {
  *
  * A captured segment: the harness's own bytes of one file, after redaction, named by their hash.
  *
+ * @see {@link Segment.Encoded} for fields such as `source` and `writer`
  * @category models
  */
 export class Segment extends S.Opaque<Segment, { readonly brand: unique symbol }>()(
@@ -292,6 +311,7 @@ export declare namespace Segment {
   /**
    * `Segment` on the wire.
    *
+   * @see {@link Segment} for the schema that checks fields such as `source` and `writer`
    * @category models
    */
   export interface Encoded {
@@ -313,6 +333,7 @@ export declare namespace Segment {
  * The kinds of secret the redactor replaces, each its own typed placeholder: a known format, a high-entropy string,
  * or a value the machine holds as a secret.
  *
+ * @see {@link SecretKind.Encoded} for the accepted secret kind values
  * @category models
  */
 export const SecretKind = LiteralKit([
@@ -332,6 +353,7 @@ export declare namespace SecretKind {
   /**
    * The encoded form accepted by the `SecretKind` schema.
    *
+   * @see {@link SecretKind} for the schema that checks the accepted secret kind values
    * @category models
    */
   export type Encoded = SecretKind
@@ -372,6 +394,7 @@ const StoredSecretKind = S.Union([SecretKind, EarlierSecretKind])
  *
  * How many secrets of one kind the redactor replaced.
  *
+ * @see {@link RedactionCount.Encoded} for the `kind` and `count` fields
  * @category models
  */
 export class RedactionCount extends S.Opaque<RedactionCount, { readonly brand: unique symbol }>()(
@@ -385,6 +408,7 @@ export declare namespace RedactionCount {
   /**
    * `RedactionCount` on the wire.
    *
+   * @see {@link RedactionCount} for the schema that checks the `kind` and `count` fields
    * @category models
    */
   export interface Encoded {
@@ -400,6 +424,7 @@ export declare namespace RedactionCount {
  *
  * A manifest for one upload: its segments and how many secrets of each kind were replaced in them.
  *
+ * @see {@link Manifest.Encoded} for fields such as `writer` and `createdAt`
  * @category models
  */
 export class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol }>()(
@@ -427,6 +452,7 @@ export declare namespace Manifest {
   /**
    * `Manifest` on the wire.
    *
+   * @see {@link Manifest} for the schema that checks fields such as `writer` and `createdAt`
    * @category models
    */
   export interface Encoded {
@@ -448,6 +474,7 @@ const CoverageKind = LiteralKit(["Covered", "Idle", "Unparsed", "Absent"]).pipe(
  *
  * The run captured new bytes from the source.
  *
+ * @see {@link Covered.Encoded} for fields such as `kind` and `segments`
  * @category models
  */
 export class Covered extends S.Opaque<Covered, { readonly brand: unique symbol }>()(
@@ -462,6 +489,7 @@ export declare namespace Covered {
   /**
    * `Covered` on the wire.
    *
+   * @see {@link Covered} for the schema that checks fields such as `kind` and `segments`
    * @category models
    */
   export interface Encoded {
@@ -478,6 +506,7 @@ export declare namespace Covered {
  *
  * The source was read and held nothing new: silence that was looked at, not assumed.
  *
+ * @see {@link Idle.Encoded} for the `kind` field
  * @category models
  */
 export class Idle extends S.Opaque<Idle, { readonly brand: unique symbol }>()(
@@ -490,6 +519,7 @@ export declare namespace Idle {
   /**
    * `Idle` on the wire.
    *
+   * @see {@link Idle} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -504,6 +534,7 @@ export declare namespace Idle {
  *
  * The source was there and could not be read, with the reason in words.
  *
+ * @see {@link Unparsed.Encoded} for the `kind` and `reason` fields
  * @category models
  */
 export class Unparsed extends S.Opaque<Unparsed, { readonly brand: unique symbol }>()(
@@ -517,6 +548,7 @@ export declare namespace Unparsed {
   /**
    * `Unparsed` on the wire.
    *
+   * @see {@link Unparsed} for the schema that checks the `kind` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -528,6 +560,7 @@ export declare namespace Unparsed {
 /**
  * The source was not on the machine
  *
+ * @see {@link Absent.Encoded} for the `kind` field
  * @category models
  */
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
@@ -540,6 +573,7 @@ export declare namespace Absent {
   /**
    * `Absent` on the wire.
    *
+   * @see {@link Absent} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -550,6 +584,7 @@ export declare namespace Absent {
 /**
  * What one run found at one source
  *
+ * @see {@link Coverage.Encoded} for the input alternatives including `Covered.Encoded` and `Idle.Encoded`
  * @category models
  */
 export const Coverage = CoverageKind.mapMembers(() => Tuple.make(Covered, Idle, Unparsed, Absent)).pipe(
@@ -561,6 +596,7 @@ export declare namespace Coverage {
   /**
    * The encoded form accepted by the `Coverage` schema.
    *
+   * @see {@link Coverage} for the schema that distinguishes the cases including `Covered.Encoded` and `Idle.Encoded`
    * @category models
    */
   export type Encoded = Covered.Encoded | Idle.Encoded | Unparsed.Encoded | Absent.Encoded
@@ -574,6 +610,7 @@ export declare namespace Coverage {
  * A receipt: what one collector run found at one source. Every run writes one for every source, so silence is never
  * read as zero.
  *
+ * @see {@link Receipt.Encoded} for fields such as `source` and `writer`
  * @category models
  */
 export class Receipt extends S.Opaque<Receipt, { readonly brand: unique symbol }>()(
@@ -594,6 +631,7 @@ export declare namespace Receipt {
   /**
    * `Receipt` on the wire.
    *
+   * @see {@link Receipt} for the schema that checks fields such as `source` and `writer`
    * @category models
    */
   export interface Encoded {
@@ -615,6 +653,7 @@ const ErasedKind = LiteralKit(["Session", "Secret"]).pipe(
  *
  * The authenticated person and machine stamped on an evidence object key.
  *
+ * @see {@link EvidenceSender.Encoded} for the `person` and `machine` fields
  * @category models
  */
 export class EvidenceSender extends S.Opaque<EvidenceSender, { readonly brand: unique symbol }>()(
@@ -631,6 +670,7 @@ export declare namespace EvidenceSender {
   /**
    * The person and machine names recorded for an evidence sender in stored data.
    *
+   * @see {@link EvidenceSender} for the schema that checks the `person` and `machine` fields
    * @category models
    */
   export interface Encoded {
@@ -646,6 +686,7 @@ export declare namespace EvidenceSender {
  *
  * A whole session, named by its harness and the harness's own id.
  *
+ * @see {@link ErasedSession.Encoded} for fields such as `kind` and `harness`
  * @category models
  */
 export class ErasedSession extends S.Opaque<ErasedSession, { readonly brand: unique symbol }>()(
@@ -663,6 +704,7 @@ export declare namespace ErasedSession {
   /**
    * `ErasedSession` on the wire.
    *
+   * @see {@link ErasedSession} for the schema that checks fields such as `kind` and `harness`
    * @category models
    */
   export interface Encoded {
@@ -680,6 +722,7 @@ export declare namespace ErasedSession {
  *
  * A secret, named by its fingerprint and never by its value.
  *
+ * @see {@link ErasedSecret.Encoded} for the `kind` and `fingerprint` fields
  * @category models
  */
 export class ErasedSecret extends S.Opaque<ErasedSecret, { readonly brand: unique symbol }>()(
@@ -693,6 +736,7 @@ export declare namespace ErasedSecret {
   /**
    * `ErasedSecret` on the wire.
    *
+   * @see {@link ErasedSecret} for the schema that checks the `kind` and `fingerprint` fields
    * @category models
    */
   export interface Encoded {
@@ -704,6 +748,7 @@ export declare namespace ErasedSecret {
 /**
  * What an erase removed
  *
+ * @see {@link Erased.Encoded} for the input alternatives `ErasedSession.Encoded` and `ErasedSecret.Encoded`
  * @category models
  */
 export const Erased = ErasedKind.mapMembers(() => Tuple.make(ErasedSession, ErasedSecret)).pipe(
@@ -715,6 +760,7 @@ export declare namespace Erased {
   /**
    * The encoded form accepted by the `Erased` schema.
    *
+   * @see {@link Erased} for the schema that distinguishes the cases `ErasedSession.Encoded` and `ErasedSecret.Encoded`
    * @category models
    */
   export type Encoded = ErasedSession.Encoded | ErasedSecret.Encoded
@@ -727,6 +773,7 @@ export declare namespace Erased {
  *
  * A tombstone: what was erased, why, by whom and how many objects went, never the value.
  *
+ * @see {@link Tombstone.Encoded} for fields such as `erased` and `reason`
  * @category models
  */
 export class Tombstone extends S.Opaque<Tombstone, { readonly brand: unique symbol }>()(
@@ -756,6 +803,7 @@ export declare namespace Tombstone {
   /**
    * `Tombstone` on the wire.
    *
+   * @see {@link Tombstone} for the schema that checks fields such as `erased` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -775,6 +823,7 @@ export declare namespace Tombstone {
  *
  * The key of one stored object, under the evidence prefix: a segment's bytes, a manifest, a receipt or a tombstone.
  *
+ * @see {@link ObjectKey.Encoded} for the object key supplied as a string
  * @category models
  */
 export const ObjectKey = S.String.check(
@@ -794,6 +843,7 @@ export declare namespace ObjectKey {
   /**
    * The encoded form accepted by the `ObjectKey` schema.
    *
+   * @see {@link ObjectKey} for the schema that checks the object key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -807,6 +857,7 @@ export declare namespace ObjectKey {
  * A machine's enrollment: who it sends as, and the repositories whose sessions it may read. A session of any other
  * repository is never read past this list.
  *
+ * @see {@link Enrollment.Encoded} for fields such as `person` and `machine`
  * @category models
  */
 export class Enrollment extends S.Opaque<Enrollment, { readonly brand: unique symbol }>()(
@@ -823,6 +874,7 @@ export declare namespace Enrollment {
   /**
    * `Enrollment` on the wire.
    *
+   * @see {@link Enrollment} for the schema that checks fields such as `person` and `machine`
    * @category models
    */
   export interface Encoded {

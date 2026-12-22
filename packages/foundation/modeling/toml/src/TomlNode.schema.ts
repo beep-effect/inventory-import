@@ -42,6 +42,7 @@ type ValueNodeCase =
  * S.is(TomlKeyKind)("basic") // => true
  * ```
  *
+ * @see {@link TomlKeyKind.Encoded} for the input alternatives including `"bare"` and `"basic"`
  * @category models
  */
 // literal-case: TOML's own names for the three key spellings, the values TomlKey encodes
@@ -56,6 +57,7 @@ export declare namespace TomlKeyKind {
   /**
    * `TomlKeyKind` as it is encoded.
    *
+   * @see {@link TomlKeyKind} for the schema that distinguishes the cases including `"bare"` and `"basic"`
    * @category models
    */
   export type Encoded = "bare" | "basic" | "literal"
@@ -80,6 +82,7 @@ export declare namespace TomlKeyKind {
  * key.length // => 6
  * ```
  *
+ * @see {@link TomlKey.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class TomlKey extends S.Opaque<TomlKey, { readonly brand: unique symbol }>()(
@@ -113,6 +116,7 @@ export declare namespace TomlKey {
   /**
    * `TomlKey` as it is encoded.
    *
+   * @see {@link TomlKey} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -136,6 +140,7 @@ export declare namespace TomlKey {
  * S.is(TomlStringStyle)("multiline-literal") // => true
  * ```
  *
+ * @see {@link TomlStringStyle.Encoded} for the input alternatives including `"basic"` and `"literal"`
  * @category models
  */
 // literal-case: TOML's own names for its four string forms, the values TomlString encodes
@@ -148,6 +153,7 @@ export declare namespace TomlStringStyle {
   /**
    * `TomlStringStyle` as it is encoded.
    *
+   * @see {@link TomlStringStyle} for the schema that distinguishes the cases including `"basic"` and `"literal"`
    * @category models
    */
   export type Encoded = "basic" | "literal" | "multiline-basic" | "multiline-literal"
@@ -165,6 +171,7 @@ export declare namespace TomlStringStyle {
  * node.value // => "hello"
  * ```
  *
+ * @see {@link TomlString.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class TomlString extends S.Opaque<TomlString, { readonly brand: unique symbol }>()(
@@ -199,6 +206,7 @@ export declare namespace TomlString {
   /**
    * `TomlString` as it is encoded.
    *
+   * @see {@link TomlString} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -222,6 +230,7 @@ export declare namespace TomlString {
  * node.value // => 9007199254740993n
  * ```
  *
+ * @see {@link TomlInteger.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class TomlInteger extends S.Opaque<TomlInteger, { readonly brand: unique symbol }>()(
@@ -254,6 +263,7 @@ export declare namespace TomlInteger {
   /**
    * `TomlInteger` as it is encoded.
    *
+   * @see {@link TomlInteger} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -276,6 +286,7 @@ export declare namespace TomlInteger {
  * node.value // => Infinity
  * ```
  *
+ * @see {@link TomlFloat.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class TomlFloat extends S.Opaque<TomlFloat, { readonly brand: unique symbol }>()(
@@ -304,6 +315,7 @@ export declare namespace TomlFloat {
   /**
    * `TomlFloat` as it is encoded.
    *
+   * @see {@link TomlFloat} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -326,6 +338,7 @@ export declare namespace TomlFloat {
  * node.value // => true
  * ```
  *
+ * @see {@link TomlBoolean.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class TomlBoolean extends S.Opaque<TomlBoolean, { readonly brand: unique symbol }>()(
@@ -345,6 +358,7 @@ export declare namespace TomlBoolean {
   /**
    * `TomlBoolean` as it is encoded.
    *
+   * @see {@link TomlBoolean} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -372,6 +386,7 @@ export declare namespace TomlBoolean {
  * node.value.toString() // => "2026-10-09"
  * ```
  *
+ * @see {@link TomlDateTimeLiteral.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class TomlDateTimeLiteral extends S.Opaque<TomlDateTimeLiteral, { readonly brand: unique symbol }>()(
@@ -403,6 +418,7 @@ export declare namespace TomlDateTimeLiteral {
   /**
    * `TomlDateTimeLiteral` as it is encoded.
    *
+   * @see {@link TomlDateTimeLiteral} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -438,6 +454,7 @@ export declare namespace TomlDateTimeLiteral {
  * A.map(node.items, (item) => S.is(TomlInteger)(item)) // => [true, false]
  * ```
  *
+ * @see {@link TomlArray.Encoded} for fields such as `_tag` and `items`
  * @category models
  */
 export class TomlArray extends S.Opaque<TomlArray, { readonly brand: unique symbol }>()(
@@ -471,6 +488,7 @@ export declare namespace TomlArray {
   /**
    * `TomlArray` as it is encoded, written out because the node is recursive.
    *
+   * @see {@link TomlArray} for the schema that checks fields such as `_tag` and `items`
    * @category models
    */
   export interface Encoded {
@@ -502,6 +520,7 @@ export declare namespace TomlArray {
  * A.join(A.map(entry.keyPath, (key) => key.value), ".") // => "a.b"
  * ```
  *
+ * @see {@link TomlInlineEntry.Encoded} for fields such as `_tag` and `keyPath`
  * @category models
  */
 export class TomlInlineEntry extends S.Opaque<TomlInlineEntry, { readonly brand: unique symbol }>()(
@@ -540,6 +559,7 @@ export declare namespace TomlInlineEntry {
   /**
    * `TomlInlineEntry` as it is encoded, written out because the node is recursive.
    *
+   * @see {@link TomlInlineEntry} for the schema that checks fields such as `_tag` and `keyPath`
    * @category models
    */
   export interface Encoded {
@@ -564,6 +584,7 @@ export declare namespace TomlInlineEntry {
  * A.isReadonlyArrayEmpty(node.entries) // => true
  * ```
  *
+ * @see {@link TomlInlineTable.Encoded} for fields such as `_tag` and `entries`
  * @category models
  */
 export class TomlInlineTable extends S.Opaque<TomlInlineTable, { readonly brand: unique symbol }>()(
@@ -597,6 +618,7 @@ export declare namespace TomlInlineTable {
   /**
    * `TomlInlineTable` as it is encoded, written out because the node is recursive.
    *
+   * @see {@link TomlInlineTable} for the schema that checks fields such as `_tag` and `entries`
    * @category models
    */
   export interface Encoded {
@@ -631,6 +653,7 @@ export declare namespace TomlInlineTable {
  * S.is(TomlValueNode)(node) // => true
  * ```
  *
+ * @see {@link TomlValueNode.Encoded} for the input alternatives including `TomlString.Encoded` and `TomlInteger.Encoded`
  * @category models
  */
 export const TomlValueNode = S.Union([
@@ -654,6 +677,7 @@ export declare namespace TomlValueNode {
   /**
    * `TomlValueNode` as it is encoded, written out because arrays and inline tables recurse through it.
    *
+   * @see {@link TomlValueNode} for the schema that distinguishes the cases including `TomlString.Encoded` and `TomlInteger.Encoded`
    * @category models
    */
   export type Encoded =
@@ -684,6 +708,7 @@ export declare namespace TomlValueNode {
  * expression.comment // => "active"
  * ```
  *
+ * @see {@link TomlKeyValue.Encoded} for fields such as `_tag` and `keyPath`
  * @category models
  */
 export class TomlKeyValue extends S.Opaque<TomlKeyValue, { readonly brand: unique symbol }>()(
@@ -727,6 +752,7 @@ export declare namespace TomlKeyValue {
   /**
    * `TomlKeyValue` as it is encoded.
    *
+   * @see {@link TomlKeyValue} for the schema that checks fields such as `_tag` and `keyPath`
    * @category models
    */
   export interface Encoded {
@@ -770,6 +796,7 @@ const headerCommentAndOffset = {
  * A.join(A.map(header.keyPath, (key) => key.value), ".") // => "server"
  * ```
  *
+ * @see {@link TomlTableHeader.Encoded} for fields such as `_tag` and `keyPath`
  * @category models
  */
 export class TomlTableHeader extends S.Opaque<TomlTableHeader, { readonly brand: unique symbol }>()(
@@ -796,6 +823,7 @@ export declare namespace TomlTableHeader {
   /**
    * `TomlTableHeader` as it is encoded.
    *
+   * @see {@link TomlTableHeader} for the schema that checks fields such as `_tag` and `keyPath`
    * @category models
    */
   export interface Encoded {
@@ -824,6 +852,7 @@ export declare namespace TomlTableHeader {
  * A.join(A.map(header.keyPath, (key) => key.value), ".") // => "products"
  * ```
  *
+ * @see {@link TomlArrayTableHeader.Encoded} for fields such as `_tag` and `keyPath`
  * @category models
  */
 export class TomlArrayTableHeader extends S.Opaque<TomlArrayTableHeader, { readonly brand: unique symbol }>()(
@@ -851,6 +880,7 @@ export declare namespace TomlArrayTableHeader {
   /**
    * `TomlArrayTableHeader` as it is encoded.
    *
+   * @see {@link TomlArrayTableHeader} for the schema that checks fields such as `_tag` and `keyPath`
    * @category models
    */
   export interface Encoded {
@@ -874,6 +904,7 @@ export declare namespace TomlArrayTableHeader {
  * trivia.text // => "# note\n\n"
  * ```
  *
+ * @see {@link TomlTrivia.Encoded} for fields such as `_tag` and `text`
  * @category models
  */
 export class TomlTrivia extends S.Opaque<TomlTrivia, { readonly brand: unique symbol }>()(
@@ -905,6 +936,7 @@ export declare namespace TomlTrivia {
   /**
    * `TomlTrivia` as it is encoded.
    *
+   * @see {@link TomlTrivia} for the schema that checks fields such as `_tag` and `text`
    * @category models
    */
   export interface Encoded {
@@ -928,6 +960,7 @@ export declare namespace TomlTrivia {
  * S.is(TomlExpression)(trivia) // => true
  * ```
  *
+ * @see {@link TomlExpression.Encoded} for the input alternatives including `TomlKeyValue.Encoded` and `TomlTableHeader.Encoded`
  * @category models
  */
 export const TomlExpression = S.Union([TomlKeyValue, TomlTableHeader, TomlArrayTableHeader, TomlTrivia]).pipe(
@@ -942,6 +975,7 @@ export declare namespace TomlExpression {
   /**
    * `TomlExpression` as it is encoded.
    *
+   * @see {@link TomlExpression} for the schema that distinguishes the cases including `TomlKeyValue.Encoded` and `TomlTableHeader.Encoded`
    * @category models
    */
   export type Encoded =

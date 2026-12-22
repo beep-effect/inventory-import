@@ -71,6 +71,7 @@ import { YamlTokenKind } from "./internal/token.ts"
  * Effect.runSync(parsed) // => {"a":1}
  * ```
  *
+ * @see {@link YamlParseOptions.Encoded} for fields such as `strict` and `maxAliasCount`
  * @category models
  */
 export class YamlParseOptions extends S.Opaque<YamlParseOptions, { readonly brand: unique symbol }>()(
@@ -104,6 +105,7 @@ export declare namespace YamlParseOptions {
   /**
    * `YamlParseOptions` as it is encoded.
    *
+   * @see {@link YamlParseOptions} for the schema that checks fields such as `strict` and `maxAliasCount`
    * @category models
    */
   export interface Encoded {
@@ -170,6 +172,7 @@ export declare namespace YamlParseOptions {
  * Effect.runSync(yaml) === "key:\n  - a\n  - b\n" // => true
  * ```
  *
+ * @see {@link YamlStringifyOptions.Encoded} for fields such as `indent` and `lineWidth`
  * @category models
  */
 export class YamlStringifyOptions extends S.Opaque<YamlStringifyOptions, { readonly brand: unique symbol }>()(
@@ -303,6 +306,7 @@ export declare namespace YamlStringifyOptions {
   /**
    * `YamlStringifyOptions` as it is encoded.
    *
+   * @see {@link YamlStringifyOptions} for the schema that checks fields such as `indent` and `lineWidth`
    * @category models
    */
   export interface Encoded {
@@ -347,6 +351,7 @@ export declare namespace YamlStringifyOptions {
  * Result.isFailure(result) // => true
  * ```
  *
+ * @see {@link YamlParseError.Encoded} for fields such as `_tag` and `diagnostics`
  * @category errors
  */
 export class YamlParseError extends S.TaggedError<YamlParseError, { readonly brand: unique symbol }>(
@@ -406,6 +411,7 @@ export declare namespace YamlParseError {
   /**
    * `YamlParseError` as it is encoded.
    *
+   * @see {@link YamlParseError} for the schema that checks fields such as `_tag` and `diagnostics`
    * @category models
    */
   export interface Encoded {
@@ -435,6 +441,7 @@ export declare namespace YamlParseError {
  * error.message // => "YAML stringify failed: Circular reference"
  * ```
  *
+ * @see {@link YamlStringifyError.Encoded} for fields such as `_tag` and `diagnostics`
  * @category errors
  */
 export class YamlStringifyError extends S.TaggedError<YamlStringifyError, { readonly brand: unique symbol }>(
@@ -495,6 +502,7 @@ export declare namespace YamlStringifyError {
   /**
    * `YamlStringifyError` as it is encoded.
    *
+   * @see {@link YamlStringifyError} for the schema that checks fields such as `_tag` and `diagnostics`
    * @category models
    */
   export interface Encoded {

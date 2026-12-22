@@ -11,7 +11,11 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-/** The marks a meter holds, none to begin with. */
+/**
+ * The marks a meter holds, none to begin with.
+ *
+ * @see {@link Marks.Encoded} for the input fields `marks` and `steps`
+ */
 export const Marks = S.Struct({
   marks: S.Array(S.Int).pipe(
     S.annotateKey({ description: "The marks recorded by the meter" }),
@@ -23,6 +27,12 @@ export const Marks = S.Struct({
 export type Marks = typeof Marks.Type
 /** `Marks` on the wire. */
 export declare namespace Marks {
+  /**
+   * The input representation of `Marks`.
+   *
+   * @see {@link Marks} for the schema that checks the input fields `marks` and `steps`
+   * @category models
+   */
   export type Encoded = { readonly marks: ReadonlyArray<number>; readonly steps: number }
 }
 

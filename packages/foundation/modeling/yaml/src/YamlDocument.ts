@@ -50,6 +50,7 @@ import { stringifyDocumentResult, stringifyErrorDiagnostic } from "./internal/st
  * directive.parameters[0] // => "1.2"
  * ```
  *
+ * @see {@link YamlDirective.Encoded} for the `name` and `parameters` fields
  * @category models
  */
 export class YamlDirective extends S.Opaque<YamlDirective, { readonly brand: unique symbol }>()(
@@ -77,6 +78,7 @@ export declare namespace YamlDirective {
   /**
    * `YamlDirective` as it is encoded.
    *
+   * @see {@link YamlDirective} for the schema that checks the `name` and `parameters` fields
    * @category models
    */
   export interface Encoded {
@@ -114,6 +116,7 @@ export declare namespace YamlDirective {
  * Effect.runSync(program) // => 0
  * ```
  *
+ * @see {@link YamlDocument.Encoded} for fields such as `contents` and `errors`
  * @category models
  */
 export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique symbol }>($I.id("YamlDocument"))(
@@ -447,6 +450,7 @@ export declare namespace YamlDocument {
   /**
    * `YamlDocument` as it is encoded.
    *
+   * @see {@link YamlDocument} for the schema that checks fields such as `contents` and `errors`
    * @category models
    */
   export interface Encoded {

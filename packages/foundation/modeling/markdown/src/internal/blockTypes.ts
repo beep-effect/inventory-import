@@ -62,6 +62,7 @@ import { $I } from "./identity.ts"
 /**
  * Block construct kinds recognized by the engine.
  *
+ * @see {@link BlockType.Encoded} for the input alternatives including `"document"` and `"blockquote"`
  * @category models
  
  */
@@ -89,6 +90,7 @@ export declare namespace BlockType {
   /**
    * The encoded form accepted by `BlockType`.
    *
+   * @see {@link BlockType} for the schema that distinguishes the cases including `"document"` and `"blockquote"`
    * @category models
    */
   export type Encoded =
@@ -111,6 +113,7 @@ export declare namespace BlockType {
 /**
  * A contiguous source run copied into a leaf block's inline text.
  *
+ * @see {@link RawInlineSegment.Encoded} for fields such as `textOffset` and `sourceOffset`
  * @category models
  
  */
@@ -138,6 +141,7 @@ export declare namespace RawInlineSegment {
   /**
    * The plain segment record the engine builds per copied run: a constructed {@link RawInlineSegment} or an object literal with the same fields.
    *
+   * @see {@link RawInlineSegment} for the schema that checks fields such as `textOffset` and `sourceOffset`
    * @category models
    */
   export interface Encoded {
@@ -253,6 +257,7 @@ export class PreparedInline {
 /**
  * A parsed link reference definition awaiting materialization.
  *
+ * @see {@link DefinitionData.Encoded} for fields such as `key` and `identifier`
  * @category models
  
  */
@@ -284,6 +289,7 @@ export declare namespace DefinitionData {
   /**
    * The encoded form accepted by `DefinitionData`.
    *
+   * @see {@link DefinitionData} for the schema that checks fields such as `key` and `identifier`
    * @category models
    */
   export interface Encoded {
@@ -298,6 +304,7 @@ export declare namespace DefinitionData {
 /**
  * A GFM footnote definition's label carried on the block.
  *
+ * @see {@link FootnoteData.Encoded} for fields such as `key` and `identifier`
  * @category models
  
  */
@@ -313,6 +320,7 @@ export declare namespace FootnoteData {
   /**
    * The encoded form accepted by `FootnoteData`.
    *
+   * @see {@link FootnoteData} for the schema that checks fields such as `key` and `identifier`
    * @category models
    */
   export interface Encoded {
@@ -325,6 +333,7 @@ export declare namespace FootnoteData {
 /**
  * The list kinds a bullet or ordered list marker opens.
  *
+ * @see {@link ListType.Encoded} for the input alternatives `"bullet"` and `"ordered"`
  * @category models
  
  */
@@ -339,6 +348,7 @@ export declare namespace ListType {
   /**
    * The encoded form accepted by `ListType`.
    *
+   * @see {@link ListType} for the schema that distinguishes the cases `"bullet"` and `"ordered"`
    * @category models
    */
   export type Encoded = "bullet" | "ordered"
@@ -810,6 +820,7 @@ export class BlockNode {
 /**
  * The numeric verdicts returned by a block continue scanner.
  *
+ * @see {@link BlockContinueResult.Encoded} for the numeric continuation codes 0, 1 and 2
  * @category models
  
  */
@@ -824,6 +835,7 @@ export declare namespace BlockContinueResult {
   /**
    * The encoded form accepted by `BlockContinueResult`.
    *
+   * @see {@link BlockContinueResult} for the schema that checks the numeric continuation codes 0, 1 and 2
    * @category models
    */
   export type Encoded = 0 | 1 | 2
@@ -832,6 +844,7 @@ export declare namespace BlockContinueResult {
 /**
  * The numeric verdicts returned by a block start scanner.
  *
+ * @see {@link BlockStartResult.Encoded} for the numeric block start codes 0, 1 and 2
  * @category models
  
  */
@@ -846,6 +859,7 @@ export declare namespace BlockStartResult {
   /**
    * The encoded form accepted by `BlockStartResult`.
    *
+   * @see {@link BlockStartResult} for the schema that checks the numeric block start codes 0, 1 and 2
    * @category models
    */
   export type Encoded = 0 | 1 | 2

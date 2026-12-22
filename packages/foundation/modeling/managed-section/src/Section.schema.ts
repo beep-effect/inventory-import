@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(SectionKey)("two words") // => false
  * ```
  *
+ * @see {@link SectionKey.Encoded} for the section key supplied as a string
  * @category models
  */
 export const SectionKey = S.String.check(
@@ -62,6 +63,7 @@ export declare namespace SectionKey {
   /**
    * `SectionKey` as it is encoded.
    *
+   * @see {@link SectionKey} for the schema that checks the section key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -87,6 +89,7 @@ export declare namespace SectionKey {
  * block.content // => "echo hello"
  * ```
  *
+ * @see {@link SectionId.Encoded} for the `key` and `commentStyle` fields
  * @category models
  */
 export class SectionId extends S.Class<SectionId, { readonly brand: unique symbol }>($I.id("SectionId"))(
@@ -155,6 +158,7 @@ export declare namespace SectionId {
   /**
    * `SectionId` as it is encoded.
    *
+   * @see {@link SectionId} for the schema that checks the `key` and `commentStyle` fields
    * @category models
    */
   export interface Encoded {
@@ -200,6 +204,7 @@ export declare namespace SectionId {
  * R.isEmptyReadonlyRecord(section.attributes) // => true
  * ```
  *
+ * @see {@link Section.Encoded} for fields such as `key` and `commentStyle`
  * @category models
  */
 export class Section extends S.Class<Section, { readonly brand: unique symbol }>($I.id("Section"))(
@@ -297,6 +302,7 @@ export declare namespace Section {
   /**
    * `Section` as it is encoded.
    *
+   * @see {@link Section} for the schema that checks fields such as `key` and `commentStyle`
    * @category models
    */
   export interface Encoded {
@@ -329,6 +335,7 @@ export declare namespace Section {
  * placed.line // => 1
  * ```
  *
+ * @see {@link PlacedSection.Encoded} for fields such as `section` and `start`
  * @category models
  */
 export class PlacedSection extends S.Opaque<PlacedSection, { readonly brand: unique symbol }>()(
@@ -364,6 +371,7 @@ export declare namespace PlacedSection {
   /**
    * `PlacedSection` as it is encoded.
    *
+   * @see {@link PlacedSection} for the schema that checks fields such as `section` and `start`
    * @category models
    */
   export interface Encoded {

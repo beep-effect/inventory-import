@@ -54,6 +54,7 @@ import { builtinOptionsSchemas, builtinRules } from "./internal/rules/catalog.ts
  * await S.decodeEffect(YamlLintRuleSetting)("off").pipe(Effect.runPromise) // => "off"
  * ```
  *
+ * @see {@link YamlLintRuleSetting.Encoded} for the severity names and rule options record
  * @category models
  */
 export const YamlLintRuleSetting = S.Union([
@@ -73,6 +74,7 @@ export declare namespace YamlLintRuleSetting {
   /**
    * `YamlLintRuleSetting` as it is encoded.
    *
+   * @see {@link YamlLintRuleSetting} for the schema that checks the severity names and rule options record
    * @category models
    */
   export type Encoded = "error" | "warning" | "off" | { readonly [x: string]: unknown }
@@ -134,6 +136,7 @@ const validateRulesMap = (rules: R.ReadonlyRecord<string, YamlLintRuleSetting>):
  * config.rules["line-length"] // => "off"
  * ```
  *
+ * @see {@link YamlLintConfig.Encoded} for the `rules` field
  * @category models
  */
 export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: unique symbol }>()(
@@ -217,6 +220,7 @@ export declare namespace YamlLintConfig {
   /**
    * `YamlLintConfig` as it is encoded.
    *
+   * @see {@link YamlLintConfig} for the schema that checks the `rules` field
    * @category models
    */
   export interface Encoded {
@@ -291,6 +295,7 @@ const encodeStyleCandidateJson = S.encodeResult(S.fromJsonString(StyleCandidateV
  * tally.line // => 0
  * ```
  *
+ * @see {@link StyleVoteTally.Encoded} for fields such as `rule` and `dimension`
  * @category models
  */
 export class StyleVoteTally extends S.Opaque<StyleVoteTally, { readonly brand: unique symbol }>()(
@@ -347,6 +352,7 @@ export declare namespace StyleVoteTally {
   /**
    * `StyleVoteTally` as it is encoded.
    *
+   * @see {@link StyleVoteTally} for the schema that checks fields such as `rule` and `dimension`
    * @category models
    */
   export interface Encoded {
@@ -375,6 +381,7 @@ export declare namespace StyleVoteTally {
  * floor.value // => 80
  * ```
  *
+ * @see {@link StyleFloorTally.Encoded} for fields such as `rule` and `dimension`
  * @category models
  */
 export class StyleFloorTally extends S.Opaque<StyleFloorTally, { readonly brand: unique symbol }>()(
@@ -407,6 +414,7 @@ export declare namespace StyleFloorTally {
   /**
    * `StyleFloorTally` as it is encoded.
    *
+   * @see {@link StyleFloorTally} for the schema that checks fields such as `rule` and `dimension`
    * @category models
    */
   export interface Encoded {
@@ -548,6 +556,7 @@ const byDescendingCount = Order.mapInput(Order.flip(Order.Number), (tally: Style
  * merged.votes[0]?.count // => 4
  * ```
  *
+ * @see {@link StyleEvidence.Encoded} for the `votes` and `floors` fields
  * @category models
  */
 export class StyleEvidence extends S.Opaque<StyleEvidence, { readonly brand: unique symbol }>()(
@@ -705,6 +714,7 @@ export declare namespace StyleEvidence {
   /**
    * `StyleEvidence` as it is encoded.
    *
+   * @see {@link StyleEvidence} for the schema that checks the `votes` and `floors` fields
    * @category models
    */
   export interface Encoded {
@@ -728,6 +738,7 @@ export declare namespace StyleEvidence {
  * conflict.dimension // => "quoteType"
  * ```
  *
+ * @see {@link StyleConflict.Encoded} for fields such as `rule` and `dimension`
  * @category models
  */
 export class StyleConflict extends S.Opaque<StyleConflict, { readonly brand: unique symbol }>()(
@@ -759,6 +770,7 @@ export declare namespace StyleConflict {
   /**
    * `StyleConflict` as it is encoded.
    *
+   * @see {@link StyleConflict} for the schema that checks fields such as `rule` and `dimension`
    * @category models
    */
   export interface Encoded {
@@ -790,6 +802,7 @@ export declare namespace StyleConflict {
  * error.conflicts[0]?.dimension // => "quoteType"
  * ```
  *
+ * @see {@link YamlStyleConflictError.Encoded} for the `_tag` and `conflicts` fields
  * @category errors
  */
 export class YamlStyleConflictError extends S.TaggedError<YamlStyleConflictError, { readonly brand: unique symbol }>(
@@ -852,6 +865,7 @@ export declare namespace YamlStyleConflictError {
   /**
    * `YamlStyleConflictError` as it is encoded.
    *
+   * @see {@link YamlStyleConflictError} for the schema that checks the `_tag` and `conflicts` fields
    * @category models
    */
   export interface Encoded {
@@ -1050,6 +1064,7 @@ const resolveLenientEvidence: {
  * S.is(YamlLintInference)(report) // => true
  * ```
  *
+ * @see {@link YamlLintInference.Encoded} for the `config` and `residual` fields
  * @category models
  */
 export class YamlLintInference extends S.Opaque<YamlLintInference, { readonly brand: unique symbol }>()(
@@ -1072,6 +1087,7 @@ export declare namespace YamlLintInference {
   /**
    * `YamlLintInference` as it is encoded.
    *
+   * @see {@link YamlLintInference} for the schema that checks the `config` and `residual` fields
    * @category models
    */
   export interface Encoded {

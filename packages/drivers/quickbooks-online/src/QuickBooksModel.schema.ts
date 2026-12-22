@@ -32,6 +32,7 @@ const responseMetadataFields = {
 /**
  * Open JSON object record for QuickBooks Online entity payloads and report structures
  *
+ * @see {@link QuickBooksJsonRecord.Encoded} for a string-keyed record of unknown values
  * @category models
  */
 export const QuickBooksJsonRecord = S.Record(S.String, S.Unknown).pipe(
@@ -50,6 +51,7 @@ export declare namespace QuickBooksJsonRecord {
   /**
    * Encoded open JSON object record.
    *
+   * @see {@link QuickBooksJsonRecord} for the schema that checks a string-keyed record of unknown values
    * @category models
    */
   export type Encoded = { readonly [x: string]: unknown }
@@ -58,6 +60,7 @@ export declare namespace QuickBooksJsonRecord {
 /**
  * Per-call QuickBooks Online request options including idempotency requestid and minor version override
  *
+ * @see {@link QuickBooksRequestOptions.Encoded} for fields such as `requestId` and `minorVersion`
  * @category models
  */
 export class QuickBooksRequestOptions extends S.Opaque<QuickBooksRequestOptions, { readonly brand: unique symbol }>()(
@@ -91,6 +94,7 @@ export declare namespace QuickBooksRequestOptions {
   /**
    * Encoded per-call request options.
    *
+   * @see {@link QuickBooksRequestOptions} for the schema that checks fields such as `requestId` and `minorVersion`
    * @category models
    */
   export interface Encoded {
@@ -103,6 +107,7 @@ export declare namespace QuickBooksRequestOptions {
 /**
  * Standard Intuit entity reference pointing to another record by value and optional display name
  *
+ * @see {@link QuickBooksRef.Encoded} for fields such as `value` and `name`
  * @category models
  */
 export class QuickBooksRef extends S.Opaque<QuickBooksRef, { readonly brand: unique symbol }>()(
@@ -131,6 +136,7 @@ export declare namespace QuickBooksRef {
   /**
    * Encoded Intuit entity reference.
    *
+   * @see {@link QuickBooksRef} for the schema that checks fields such as `value` and `name`
    * @category models
    */
   export interface Encoded {
@@ -143,6 +149,7 @@ export declare namespace QuickBooksRef {
 /**
  * Audit timestamps attached by QuickBooks Online to entities
  *
+ * @see {@link QuickBooksMetaData.Encoded} for the `CreateTime` and `LastUpdatedTime` fields
  * @category models
  */
 export class QuickBooksMetaData extends S.Opaque<QuickBooksMetaData, { readonly brand: unique symbol }>()(
@@ -168,6 +175,7 @@ export declare namespace QuickBooksMetaData {
   /**
    * Encoded Intuit metadata timestamps.
    *
+   * @see {@link QuickBooksMetaData} for the schema that checks the `CreateTime` and `LastUpdatedTime` fields
    * @category models
    */
   export interface Encoded {
@@ -179,6 +187,7 @@ export declare namespace QuickBooksMetaData {
 /**
  * Unwrapped QuickBooks Online entity response with Intuit server timestamp and transaction identifier
  *
+ * @see {@link QuickBooksEntityEnvelope.Encoded} for fields such as `envelopeKey` and `entity`
  * @category models
  */
 export class QuickBooksEntityEnvelope extends S.Opaque<QuickBooksEntityEnvelope, { readonly brand: unique symbol }>()(
@@ -201,6 +210,7 @@ export declare namespace QuickBooksEntityEnvelope {
   /**
    * Encoded unwrapped entity envelope.
    *
+   * @see {@link QuickBooksEntityEnvelope} for the schema that checks fields such as `envelopeKey` and `entity`
    * @category models
    */
   export interface Encoded {
@@ -214,6 +224,7 @@ export declare namespace QuickBooksEntityEnvelope {
 /**
  * Decoded QuickBooks Online CompanyInfo record returned by read, query and update operations
  *
+ * @see {@link QuickBooksCompanyInfo.Encoded} for fields such as `Id` and `SyncToken`
  * @category models
  */
 export class QuickBooksCompanyInfo extends S.Opaque<QuickBooksCompanyInfo, { readonly brand: unique symbol }>()(
@@ -269,6 +280,7 @@ export declare namespace QuickBooksCompanyInfo {
   /**
    * Encoded CompanyInfo record.
    *
+   * @see {@link QuickBooksCompanyInfo} for the schema that checks fields such as `Id` and `SyncToken`
    * @category models
    */
   export interface Encoded {
@@ -290,6 +302,7 @@ const emptyRecordsEffect = Effect.succeed<ReadonlyArray<QuickBooksJsonRecord>>([
 /**
  * One decoded page from QuickBooks Online's QueryResponse envelope
  *
+ * @see {@link QuickBooksQueryPage.Encoded} for fields such as `entityName` and `items`
  * @category models
  */
 export class QuickBooksQueryPage extends S.Opaque<QuickBooksQueryPage, { readonly brand: unique symbol }>()(
@@ -335,6 +348,7 @@ export declare namespace QuickBooksQueryPage {
   /**
    * Encoded QueryResponse page.
    *
+   * @see {@link QuickBooksQueryPage} for the schema that checks fields such as `entityName` and `items`
    * @category models
    */
   export interface Encoded {
@@ -351,6 +365,7 @@ export declare namespace QuickBooksQueryPage {
 /**
  * Decoded QuickBooks Online financial report response containing Header, Columns and Rows
  *
+ * @see {@link QuickBooksReportResponse.Encoded} for fields such as `reportName` and `header`
  * @category models
  */
 export class QuickBooksReportResponse extends S.Opaque<QuickBooksReportResponse, { readonly brand: unique symbol }>()(
@@ -389,6 +404,7 @@ export declare namespace QuickBooksReportResponse {
   /**
    * Encoded financial report response.
    *
+   * @see {@link QuickBooksReportResponse} for the schema that checks fields such as `reportName` and `header`
    * @category models
    */
   export interface Encoded {
@@ -403,6 +419,7 @@ export declare namespace QuickBooksReportResponse {
 /**
  * One item in a QuickBooks Online Batch request payload
  *
+ * @see {@link QuickBooksBatchItemRequest.Encoded} for the `bId` and `payload` fields
  * @category models
  */
 export class QuickBooksBatchItemRequest extends S.Opaque<
@@ -429,6 +446,7 @@ export declare namespace QuickBooksBatchItemRequest {
   /**
    * Encoded batch item request.
    *
+   * @see {@link QuickBooksBatchItemRequest} for the schema that checks the `bId` and `payload` fields
    * @category models
    */
   export interface Encoded {
@@ -440,6 +458,7 @@ export declare namespace QuickBooksBatchItemRequest {
 /**
  * Discriminator for one batch item outcome
  *
+ * @see {@link BatchItemOutcomeKind.Encoded} for the input alternatives `"Succeeded"` and `"Failed"`
  * @category models
  */
 export const BatchItemOutcomeKind = LiteralKit(["Succeeded", "Failed"]).pipe(
@@ -452,6 +471,7 @@ export declare namespace BatchItemOutcomeKind {
   /**
    * Encoded batch item outcome kind.
    *
+   * @see {@link BatchItemOutcomeKind} for the schema that distinguishes the cases `"Succeeded"` and `"Failed"`
    * @category models
    */
   export type Encoded = "Succeeded" | "Failed"
@@ -460,6 +480,7 @@ export declare namespace BatchItemOutcomeKind {
 /**
  * Successful batch item response payload keyed by its batch identifier
  *
+ * @see {@link BatchItemSucceeded.Encoded} for fields such as `kind` and `bId`
  * @category models
  */
 export class BatchItemSucceeded extends S.Opaque<BatchItemSucceeded, { readonly brand: unique symbol }>()(
@@ -478,6 +499,7 @@ export declare namespace BatchItemSucceeded {
   /**
    * Encoded succeeded batch item.
    *
+   * @see {@link BatchItemSucceeded} for the schema that checks fields such as `kind` and `bId`
    * @category models
    */
   export interface Encoded {
@@ -490,6 +512,7 @@ export declare namespace BatchItemSucceeded {
 /**
  * Failed batch item carrying the per-item Intuit Fault without discarding sibling successes
  *
+ * @see {@link BatchItemFailed.Encoded} for fields such as `kind` and `bId`
  * @category models
  */
 export class BatchItemFailed extends S.Opaque<BatchItemFailed, { readonly brand: unique symbol }>()(
@@ -508,6 +531,7 @@ export declare namespace BatchItemFailed {
   /**
    * Encoded failed batch item.
    *
+   * @see {@link BatchItemFailed} for the schema that checks fields such as `kind` and `bId`
    * @category models
    */
   export interface Encoded {
@@ -520,6 +544,7 @@ export declare namespace BatchItemFailed {
 /**
  * Tagged union of a batch item outcome preserving partial batch failures alongside successes
  *
+ * @see {@link QuickBooksBatchItemOutcome.Encoded} for the input alternatives `BatchItemSucceeded.Encoded` and `BatchItemFailed.Encoded`
  * @category models
  */
 export const QuickBooksBatchItemOutcome = BatchItemOutcomeKind.mapMembers(() =>
@@ -537,6 +562,7 @@ export declare namespace QuickBooksBatchItemOutcome {
   /**
    * Encoded batch item outcome union.
    *
+   * @see {@link QuickBooksBatchItemOutcome} for the schema that distinguishes the cases `BatchItemSucceeded.Encoded` and `BatchItemFailed.Encoded`
    * @category models
    */
   export type Encoded = BatchItemSucceeded.Encoded | BatchItemFailed.Encoded
@@ -545,6 +571,7 @@ export declare namespace QuickBooksBatchItemOutcome {
 /**
  * Decoded QuickBooks Online Batch response preserving per-item successes and partial failures
  *
+ * @see {@link QuickBooksBatchResponse.Encoded} for fields such as `items` and `time`
  * @category models
  */
 export class QuickBooksBatchResponse extends S.Opaque<QuickBooksBatchResponse, { readonly brand: unique symbol }>()(
@@ -566,6 +593,7 @@ export declare namespace QuickBooksBatchResponse {
   /**
    * Encoded Batch response.
    *
+   * @see {@link QuickBooksBatchResponse} for the schema that checks fields such as `items` and `time`
    * @category models
    */
   export interface Encoded {
@@ -578,6 +606,7 @@ export declare namespace QuickBooksBatchResponse {
 /**
  * Decoded Change Data Capture response grouping changed entities returned by Intuit
  *
+ * @see {@link QuickBooksCdcResponse.Encoded} for fields such as `queryResponses` and `time`
  * @category models
  */
 export class QuickBooksCdcResponse extends S.Opaque<QuickBooksCdcResponse, { readonly brand: unique symbol }>()(
@@ -599,6 +628,7 @@ export declare namespace QuickBooksCdcResponse {
   /**
    * Encoded Change Data Capture response.
    *
+   * @see {@link QuickBooksCdcResponse} for the schema that checks fields such as `queryResponses` and `time`
    * @category models
    */
   export interface Encoded {
@@ -611,6 +641,7 @@ export declare namespace QuickBooksCdcResponse {
 /**
  * One binary file part with optional Attachable metadata for multipart attachment upload
  *
+ * @see {@link QuickBooksAttachableUploadPart.Encoded} for fields such as `fileName` and `contentType`
  * @category models
  */
 export class QuickBooksAttachableUploadPart extends S.Opaque<
@@ -637,6 +668,7 @@ export declare namespace QuickBooksAttachableUploadPart {
   /**
    * Encoded multipart upload part.
    *
+   * @see {@link QuickBooksAttachableUploadPart} for the schema that checks fields such as `fileName` and `contentType`
    * @category models
    */
   export interface Encoded {
@@ -650,6 +682,7 @@ export declare namespace QuickBooksAttachableUploadPart {
 /**
  * Discriminator for one uploaded attachment outcome
  *
+ * @see {@link UploadOutcomeKind.Encoded} for the input alternatives `"Uploaded"` and `"Failed"`
  * @category models
  */
 export const UploadOutcomeKind = LiteralKit(["Uploaded", "Failed"]).pipe(
@@ -662,6 +695,7 @@ export declare namespace UploadOutcomeKind {
   /**
    * Encoded upload outcome discriminator.
    *
+   * @see {@link UploadOutcomeKind} for the schema that distinguishes the cases `"Uploaded"` and `"Failed"`
    * @category models
    */
   export type Encoded = "Uploaded" | "Failed"
@@ -670,6 +704,7 @@ export declare namespace UploadOutcomeKind {
 /**
  * Successfully uploaded Attachable entry returned inside AttachableResponse
  *
+ * @see {@link UploadItemSucceeded.Encoded} for the `kind` and `attachable` fields
  * @category models
  */
 export class UploadItemSucceeded extends S.Opaque<UploadItemSucceeded, { readonly brand: unique symbol }>()(
@@ -687,6 +722,7 @@ export declare namespace UploadItemSucceeded {
   /**
    * Encoded uploaded attachable item.
    *
+   * @see {@link UploadItemSucceeded} for the schema that checks the `kind` and `attachable` fields
    * @category models
    */
   export interface Encoded {
@@ -698,6 +734,7 @@ export declare namespace UploadItemSucceeded {
 /**
  * Failed attachment upload entry carrying its Intuit Fault
  *
+ * @see {@link UploadItemFailed.Encoded} for the `kind` and `fault` fields
  * @category models
  */
 export class UploadItemFailed extends S.Opaque<UploadItemFailed, { readonly brand: unique symbol }>()(
@@ -715,6 +752,7 @@ export declare namespace UploadItemFailed {
   /**
    * Encoded failed upload item.
    *
+   * @see {@link UploadItemFailed} for the schema that checks the `kind` and `fault` fields
    * @category models
    */
   export interface Encoded {
@@ -726,6 +764,7 @@ export declare namespace UploadItemFailed {
 /**
  * Tagged union for one multipart attachment upload outcome
  *
+ * @see {@link QuickBooksUploadItemOutcome.Encoded} for the input alternatives `UploadItemSucceeded.Encoded` and `UploadItemFailed.Encoded`
  * @category models
  */
 export const QuickBooksUploadItemOutcome = UploadOutcomeKind.mapMembers(() =>
@@ -743,6 +782,7 @@ export declare namespace QuickBooksUploadItemOutcome {
   /**
    * Encoded upload item outcome union.
    *
+   * @see {@link QuickBooksUploadItemOutcome} for the schema that distinguishes the cases `UploadItemSucceeded.Encoded` and `UploadItemFailed.Encoded`
    * @category models
    */
   export type Encoded = UploadItemSucceeded.Encoded | UploadItemFailed.Encoded
@@ -751,6 +791,7 @@ export declare namespace QuickBooksUploadItemOutcome {
 /**
  * Decoded response from POST /v3/company/{realmId}/upload
  *
+ * @see {@link QuickBooksAttachableUploadResponse.Encoded} for fields such as `items` and `time`
  * @category models
  */
 export class QuickBooksAttachableUploadResponse extends S.Opaque<
@@ -773,6 +814,7 @@ export declare namespace QuickBooksAttachableUploadResponse {
   /**
    * Encoded multipart upload response.
    *
+   * @see {@link QuickBooksAttachableUploadResponse} for the schema that checks fields such as `items` and `time`
    * @category models
    */
   export interface Encoded {
@@ -785,6 +827,7 @@ export declare namespace QuickBooksAttachableUploadResponse {
 /**
  * One feature entitlement flag returned by the QuickBooks Online Entitlements endpoint
  *
+ * @see {@link QuickBooksEntitlementEntry.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class QuickBooksEntitlementEntry extends S.Opaque<
@@ -806,6 +849,7 @@ export declare namespace QuickBooksEntitlementEntry {
   /**
    * Encoded entitlement entry.
    *
+   * @see {@link QuickBooksEntitlementEntry} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {
@@ -818,6 +862,7 @@ export declare namespace QuickBooksEntitlementEntry {
 /**
  * One subscription threshold entry returned by the QuickBooks Online Entitlements endpoint
  *
+ * @see {@link QuickBooksEntitlementThreshold.Encoded} for fields such as `name` and `limit`
  * @category models
  */
 export class QuickBooksEntitlementThreshold extends S.Opaque<
@@ -841,6 +886,7 @@ export declare namespace QuickBooksEntitlementThreshold {
   /**
    * Encoded entitlement threshold.
    *
+   * @see {@link QuickBooksEntitlementThreshold} for the schema that checks fields such as `name` and `limit`
    * @category models
    */
   export interface Encoded {
@@ -858,6 +904,7 @@ const emptyThresholdsEffect = Effect.succeed<ReadonlyArray<QuickBooksEntitlement
 /**
  * Decoded response from GET /entitlements/v3/{realmId}
  *
+ * @see {@link QuickBooksEntitlementsResponse.Encoded} for fields such as `qboCompany` and `planName`
  * @category models
  */
 export class QuickBooksEntitlementsResponse extends S.Opaque<
@@ -920,6 +967,7 @@ export declare namespace QuickBooksEntitlementsResponse {
   /**
    * Encoded entitlements response.
    *
+   * @see {@link QuickBooksEntitlementsResponse} for the schema that checks fields such as `qboCompany` and `planName`
    * @category models
    */
   export interface Encoded {
@@ -937,6 +985,7 @@ export declare namespace QuickBooksEntitlementsResponse {
 /**
  * Temporary signed download URL returned by GET /v3/company/{realmId}/download/{attachableId}
  *
+ * @see {@link QuickBooksDownloadLink.Encoded} for the `url` and `intuitTid` fields
  * @category models
  */
 export class QuickBooksDownloadLink extends S.Opaque<QuickBooksDownloadLink, { readonly brand: unique symbol }>()(
@@ -958,6 +1007,7 @@ export declare namespace QuickBooksDownloadLink {
   /**
    * Encoded temporary download link response.
    *
+   * @see {@link QuickBooksDownloadLink} for the schema that checks the `url` and `intuitTid` fields
    * @category models
    */
   export interface Encoded {

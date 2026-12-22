@@ -93,6 +93,7 @@ export type TomlRangeLike =
  * TomlFormattingOptions.make({ newline: "\r\n" }).newline // => "\r\n"
  * ```
  *
+ * @see {@link TomlFormattingOptions.Encoded} for the `newline` field
  * @category models
  */
 export class TomlFormattingOptions extends S.Opaque<
@@ -120,6 +121,7 @@ export declare namespace TomlFormattingOptions {
   /**
    * `TomlFormattingOptions` as it is encoded.
    *
+   * @see {@link TomlFormattingOptions} for the schema that checks the `newline` field
    * @category models
    */
   export interface Encoded {
@@ -146,6 +148,7 @@ export declare namespace TomlFormattingOptions {
  * TomlModificationError.make({ diagnostic }).diagnostic.code // => "DottedKeyConflict"
  * ```
  *
+ * @see {@link TomlModificationError.Encoded} for the `_tag` and `diagnostic` fields
  * @category errors
  */
 export class TomlModificationError extends S.TaggedError<
@@ -197,6 +200,7 @@ export declare namespace TomlModificationError {
   /**
    * `TomlModificationError` as it is encoded.
    *
+   * @see {@link TomlModificationError} for the schema that checks the `_tag` and `diagnostic` fields
    * @category models
    */
   export interface Encoded {

@@ -47,6 +47,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(YamlLexErrorCode)("UnexpectedCharacter") // => true
  * ```
  *
+ * @see {@link YamlLexErrorCode.Encoded} for the input alternatives including `"UnexpectedCharacter"` and `"UnterminatedString"`
  * @category models
  */
 export const YamlLexErrorCode = LiteralKit(YAML_LEX_ERROR_CODES).pipe(
@@ -59,6 +60,7 @@ export declare namespace YamlLexErrorCode {
   /**
    * `YamlLexErrorCode` as it is encoded.
    *
+   * @see {@link YamlLexErrorCode} for the schema that distinguishes the cases including `"UnexpectedCharacter"` and `"UnterminatedString"`
    * @category models
    */
   export type Encoded =
@@ -86,6 +88,7 @@ export declare namespace YamlLexErrorCode {
  * S.is(YamlParseErrorCode)("DuplicateKey") // => true
  * ```
  *
+ * @see {@link YamlParseErrorCode.Encoded} for the input alternatives including `"InvalidIndentation"` and `"DuplicateKey"`
  * @category models
  */
 export const YamlParseErrorCode = LiteralKit(YAML_PARSE_ERROR_CODES).pipe(
@@ -98,6 +101,7 @@ export declare namespace YamlParseErrorCode {
   /**
    * `YamlParseErrorCode` as it is encoded.
    *
+   * @see {@link YamlParseErrorCode} for the schema that distinguishes the cases including `"InvalidIndentation"` and `"DuplicateKey"`
    * @category models
    */
   export type Encoded =
@@ -124,6 +128,7 @@ export declare namespace YamlParseErrorCode {
  * S.is(YamlComposerErrorCode)("UndefinedAlias") // => true
  * ```
  *
+ * @see {@link YamlComposerErrorCode.Encoded} for the input alternatives including `"InvalidDirective"` and `"UndefinedAlias"`
  * @category models
  */
 export const YamlComposerErrorCode = LiteralKit(YAML_COMPOSE_ERROR_CODES).pipe(
@@ -136,6 +141,7 @@ export declare namespace YamlComposerErrorCode {
   /**
    * `YamlComposerErrorCode` as it is encoded.
    *
+   * @see {@link YamlComposerErrorCode} for the schema that distinguishes the cases including `"InvalidDirective"` and `"UndefinedAlias"`
    * @category models
    */
   export type Encoded =
@@ -160,6 +166,7 @@ export declare namespace YamlComposerErrorCode {
  * S.is(YamlStringifyErrorCode)("CircularReference") // => true
  * ```
  *
+ * @see {@link YamlStringifyErrorCode.Encoded} for the `"CircularReference"` input for YamlStringifyErrorCode
  * @category models
  */
 export const YamlStringifyErrorCode = LiteralKit(YAML_STRINGIFY_ERROR_CODES).pipe(
@@ -174,6 +181,7 @@ export declare namespace YamlStringifyErrorCode {
   /**
    * `YamlStringifyErrorCode` as it is encoded.
    *
+   * @see {@link YamlStringifyErrorCode} for the schema that checks the `"CircularReference"` input for YamlStringifyErrorCode
    * @category models
    */
   export type Encoded = "CircularReference"
@@ -192,6 +200,7 @@ export declare namespace YamlStringifyErrorCode {
  * S.is(YamlModifyErrorCode)("PathNotFound") // => true
  * ```
  *
+ * @see {@link YamlModifyErrorCode.Encoded} for the input alternatives including `"NestingDepthExceeded"` and `"CircularReference"`
  * @category models
  */
 export const YamlModifyErrorCode = LiteralKit(YAML_MODIFY_ERROR_CODES).pipe(
@@ -207,6 +216,7 @@ export declare namespace YamlModifyErrorCode {
   /**
    * `YamlModifyErrorCode` as it is encoded.
    *
+   * @see {@link YamlModifyErrorCode} for the schema that distinguishes the cases including `"NestingDepthExceeded"` and `"CircularReference"`
    * @category models
    */
   export type Encoded =
@@ -234,6 +244,7 @@ export declare namespace YamlModifyErrorCode {
  * S.is(YamlErrorCode)("UnexpectedToken") // => true
  * ```
  *
+ * @see {@link YamlErrorCode.Encoded} for the input alternatives including `"UnexpectedCharacter"` and `"UnterminatedString"`
  * @category models
  */
 export const YamlErrorCode = S.Union([
@@ -255,6 +266,7 @@ export declare namespace YamlErrorCode {
   /**
    * `YamlErrorCode` as it is encoded.
    *
+   * @see {@link YamlErrorCode} for the schema that distinguishes the cases including `"UnexpectedCharacter"` and `"UnterminatedString"`
    * @category models
    */
   export type Encoded =
@@ -316,6 +328,7 @@ export declare namespace YamlErrorCode {
  * diagnostic.message // => "Repeated mapping key"
  * ```
  *
+ * @see {@link YamlDiagnostic.Encoded} for fields such as `code` and `message`
  * @category models
  */
 export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: unique symbol }>()(
@@ -592,6 +605,7 @@ export declare namespace YamlDiagnostic {
   /**
    * `YamlDiagnostic` as it is encoded.
    *
+   * @see {@link YamlDiagnostic} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {

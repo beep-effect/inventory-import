@@ -49,6 +49,7 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
  * options.partial // => true
  * ```
  *
+ * @see {@link EngineOptions.Encoded} for the fields inherited from `GlobPatternOptions.Encoded`
  * @category models
  */
 export class EngineOptions extends S.Opaque<EngineOptions, { readonly brand: unique symbol }>()(
@@ -101,6 +102,7 @@ export declare namespace EngineOptions {
   /**
    * `EngineOptions` as it is encoded.
    *
+   * @see {@link EngineOptions} for the schema that checks the fields inherited from `GlobPatternOptions.Encoded`
    * @category models
    */
   export interface Encoded extends GlobPatternOptions.Encoded {}

@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * range.offset + range.length // => 4
  * ```
  *
+ * @see {@link JsoncRange.Encoded} for the `offset` and `length` fields
  * @category models
  */
 export class JsoncRange extends S.Opaque<JsoncRange, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace JsoncRange {
   /**
    * `JsoncRange` as it is encoded.
    *
+   * @see {@link JsoncRange} for the schema that checks the `offset` and `length` fields
    * @category models
    */
   export interface Encoded {
@@ -102,6 +104,7 @@ export declare namespace JsoncRange {
  * JsoncFormatter.formatToString('{"a":1}', undefined, options) // => '{\n\t"a": 1\n}'
  * ```
  *
+ * @see {@link JsoncFormattingOptions.Encoded} for fields such as `tabSize` and `insertSpaces`
  * @category models
  */
 export class JsoncFormattingOptions extends S.Opaque<JsoncFormattingOptions, { readonly brand: unique symbol }>()(
@@ -130,6 +133,7 @@ export declare namespace JsoncFormattingOptions {
   /**
    * `JsoncFormattingOptions` as it is encoded.
    *
+   * @see {@link JsoncFormattingOptions} for the schema that checks fields such as `tabSize` and `insertSpaces`
    * @category models
    */
   export interface Encoded {
@@ -161,6 +165,7 @@ export declare namespace JsoncFormattingOptions {
  * JsoncFormattingOptions.make(like).tabSize // => 2
  * ```
  *
+ * @see {@link JsoncFormattingOptionsLike.Encoded} for the input fields `tabSize` and `insertSpaces`
  * @category models
  */
 export const JsoncFormattingOptionsLike = S.toEncoded(JsoncFormattingOptions).pipe(
@@ -174,6 +179,7 @@ export declare namespace JsoncFormattingOptionsLike {
   /**
    * `JsoncFormattingOptionsLike` as it is encoded.
    *
+   * @see {@link JsoncFormattingOptionsLike} for the schema that checks the input fields `tabSize` and `insertSpaces`
    * @category models
    */
   export type Encoded = {
@@ -206,6 +212,7 @@ export declare namespace JsoncFormattingOptionsLike {
  * error.message // => "JsoncEdit.applyAll received overlapping edits at offsets 0 and 2"
  * ```
  *
+ * @see {@link JsoncEditOverlapError.Encoded} for fields such as `_tag` and `lower`
  * @category errors
  */
 export class JsoncEditOverlapError extends S.TaggedError<JsoncEditOverlapError, { readonly brand: unique symbol }>(
@@ -244,6 +251,7 @@ export declare namespace JsoncEditOverlapError {
   /**
    * `JsoncEditOverlapError` as it is encoded.
    *
+   * @see {@link JsoncEditOverlapError} for the schema that checks fields such as `_tag` and `lower`
    * @category models
    */
   export interface Encoded {
@@ -278,6 +286,7 @@ const byOffsetThenLengthDescendingLikeJsoncParserApplyEdits = Order.flip(
  * JsoncEdit.applyAll('{ "a": 1 }', [edit]) // => '{ "a": 2 }'
  * ```
  *
+ * @see {@link JsoncEdit.Encoded} for fields such as `offset` and `length`
  * @category models
  */
 export class JsoncEdit extends S.Opaque<JsoncEdit, { readonly brand: unique symbol }>()(
@@ -420,6 +429,7 @@ export declare namespace JsoncEdit {
   /**
    * `JsoncEdit` as it is encoded.
    *
+   * @see {@link JsoncEdit} for the schema that checks fields such as `offset` and `length`
    * @category models
    */
   export interface Encoded {

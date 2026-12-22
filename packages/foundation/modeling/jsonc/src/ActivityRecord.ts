@@ -42,6 +42,7 @@ import { $I } from "./internal/identity.ts"
  * ActivityOutcome.is.Failed("Failed") // => true
  * ```
  *
+ * @see {@link ActivityOutcome.Encoded} for the input alternatives `"Completed"` and `"Failed"`
  * @category models
  */
 export const ActivityOutcome = LiteralKit(["Completed", "Failed"]).pipe(
@@ -53,6 +54,7 @@ export declare namespace ActivityOutcome {
   /**
    * `ActivityOutcome` as it is encoded.
    *
+   * @see {@link ActivityOutcome} for the schema that distinguishes the cases `"Completed"` and `"Failed"`
    * @category models
    */
   export type Encoded = "Completed" | "Failed"
@@ -98,6 +100,7 @@ export declare namespace ActivityOutcome {
  * record.outcome // => "Completed"
  * ```
  *
+ * @see {@link ActivityRecord.Encoded} for fields such as `id` and `start`
  * @category models
  */
 export class ActivityRecord extends S.Opaque<ActivityRecord, { readonly brand: unique symbol }>()(
@@ -134,6 +137,7 @@ export declare namespace ActivityRecord {
   /**
    * `ActivityRecord` as it is encoded.
    *
+   * @see {@link ActivityRecord} for the schema that checks fields such as `id` and `start`
    * @category models
    */
   export interface Encoded {
@@ -168,6 +172,7 @@ export declare namespace ActivityRecord {
  * ActivityRecordInvalidReason.is.IdMismatch("IdMismatch") // => true
  * ```
  *
+ * @see {@link ActivityRecordInvalidReason.Encoded} for the `"IdMismatch"` input for ActivityRecordInvalidReason
  * @category models
  */
 export const ActivityRecordInvalidReason = LiteralKit(["IdMismatch"]).pipe(
@@ -179,6 +184,7 @@ export declare namespace ActivityRecordInvalidReason {
   /**
    * `ActivityRecordInvalidReason` as it is encoded.
    *
+   * @see {@link ActivityRecordInvalidReason} for the schema that checks the `"IdMismatch"` input for ActivityRecordInvalidReason
    * @category models
    */
   export type Encoded = "IdMismatch"
@@ -195,6 +201,7 @@ export declare namespace ActivityRecordInvalidReason {
  * ActivityRecordInvalid.make({ reason: "IdMismatch" }).reason // => "IdMismatch"
  * ```
  *
+ * @see {@link ActivityRecordInvalid.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class ActivityRecordInvalid extends S.TaggedError<ActivityRecordInvalid, { readonly brand: unique symbol }>(
@@ -210,6 +217,7 @@ export declare namespace ActivityRecordInvalid {
   /**
    * `ActivityRecordInvalid` as it is encoded.
    *
+   * @see {@link ActivityRecordInvalid} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

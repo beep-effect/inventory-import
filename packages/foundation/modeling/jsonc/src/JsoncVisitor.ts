@@ -63,6 +63,7 @@ const Span = { offset: S.Finite, length: S.Finite }
  * JsoncVisitorEvent.guards.Error(event) // => false
  * ```
  *
+ * @see {@link JsoncVisitorEvent.Encoded} for the cases tagged `Error` and `ObjectBegin` among others
  * @category models
  */
 export const JsoncVisitorEvent = S.TaggedUnion({
@@ -87,6 +88,7 @@ export declare namespace JsoncVisitorEvent {
   /**
    * `JsoncVisitorEvent` as it is encoded.
    *
+   * @see {@link JsoncVisitorEvent} for the schema that checks the cases tagged `Error` and `ObjectBegin` among others
    * @category models
    */
   export type Encoded =

@@ -30,6 +30,7 @@ import { $I } from "./identity.ts"
  * S.is(VersionParts)({ major: 1, minor: 2, patch: 3, prerelease: [], build: [] }); // true
  * ```
  *
+ * @see {@link VersionParts.Encoded} for fields such as `major` and `minor`
  * @category models
  */
 export class VersionParts extends S.Opaque<VersionParts, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace VersionParts {
   /**
    * `VersionParts` as it is encoded.
    *
+   * @see {@link VersionParts} for the schema that checks fields such as `major` and `minor`
    * @category models
    */
   export interface Encoded {
@@ -83,6 +85,7 @@ export declare namespace VersionParts {
  * S.is(ComparatorParts)({ operator: ">=", version: { major: 1, minor: 0, patch: 0, prerelease: [], build: [] } }); // true
  * ```
  *
+ * @see {@link ComparatorParts.Encoded} for the `operator` and `version` fields
  * @category models
  */
 export class ComparatorParts extends S.Opaque<ComparatorParts, { readonly brand: unique symbol }>()(
@@ -105,6 +108,7 @@ export declare namespace ComparatorParts {
   /**
    * `ComparatorParts` as it is encoded.
    *
+   * @see {@link ComparatorParts} for the schema that checks the `operator` and `version` fields
    * @category models
    */
   export interface Encoded {

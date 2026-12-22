@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * own data, exists for a screen, describes a failure, or is the store's bookkeeping. A position the vocabulary will
  * place later is `Deferred` instead, with the slice that places it (decision 98).
  *
+ * @see {@link NoTermReason.Encoded} for the input alternatives including `"Transport"` and `"Request"`
  * @category models
  */
 export const NoTermReason = LiteralKit(["Transport", "Request", "Screen", "Error", "Bookkeeping"]).pipe(
@@ -57,6 +58,7 @@ export declare namespace NoTermReason {
   /**
    * `NoTermReason` on the wire.
    *
+   * @see {@link NoTermReason} for the schema that distinguishes the cases including `"Transport"` and `"Request"`
    * @category models
    */
   export type Encoded = "Transport" | "Request" | "Screen" | "Error" | "Bookkeeping"
@@ -286,6 +288,7 @@ declare module "effect/Schema" {
  * // => false
  * ```
  *
+ * @see {@link MarkedName.Encoded} for the marked name supplied as a string
  * @category models
  */
 export const MarkedName = S.String.check(
@@ -302,6 +305,7 @@ export declare namespace MarkedName {
   /**
    * `MarkedName` on the wire.
    *
+   * @see {@link MarkedName} for the schema that checks the marked name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -327,6 +331,7 @@ export declare namespace MarkedName {
  * // => false
  * ```
  *
+ * @see {@link SliceName.Encoded} for the slice name supplied as a string
  * @category models
  */
 export const SliceName = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -338,6 +343,7 @@ export declare namespace SliceName {
   /**
    * `SliceName` on the wire.
    *
+   * @see {@link SliceName} for the schema that checks the slice name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -350,6 +356,7 @@ export declare namespace SliceName {
  *
  * A concept fixed on a lift's node, as read.
  *
+ * @see {@link FixedConceptRead.Encoded} for the `property` and `concept` fields
  * @category models
  */
 export class FixedConceptRead extends S.Opaque<FixedConceptRead, { readonly brand: unique symbol }>()(
@@ -363,6 +370,7 @@ export declare namespace FixedConceptRead {
   /**
    * `FixedConceptRead` on the wire.
    *
+   * @see {@link FixedConceptRead} for the schema that checks the `property` and `concept` fields
    * @category models
    */
   export interface Encoded {
@@ -378,6 +386,7 @@ export declare namespace FixedConceptRead {
  *
  * Which end of a node step's triple the new node is: its object (`Forward`) or its subject (`Reverse`).
  *
+ * @see {@link Direction.Encoded} for the input alternatives `"Forward"` and `"Reverse"`
  * @category models
  */
 export const Direction = LiteralKit(["Forward", "Reverse"]).pipe(
@@ -388,6 +397,7 @@ export declare namespace Direction {
   /**
    * `Direction` on the wire.
    *
+   * @see {@link Direction} for the schema that distinguishes the cases `"Forward"` and `"Reverse"`
    * @category models
    */
   export type Encoded = "Forward" | "Reverse"
@@ -415,6 +425,7 @@ const DirectionFromReverse = S.Literal(true).pipe(
  *
  * A node step of a lift, as read: a missing `reverse` reads as `Forward`, and a missing `fixed` as no concept.
  *
+ * @see {@link NodeStepRead.Encoded} for fields such as `property` and `node`
  * @category models
  */
 export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: unique symbol }>()(
@@ -445,6 +456,7 @@ export declare namespace NodeStepRead {
   /**
    * `NodeStepRead` on the wire.
    *
+   * @see {@link NodeStepRead} for the schema that checks fields such as `property` and `node`
    * @category models
    */
   export interface Encoded {
@@ -462,6 +474,7 @@ export declare namespace NodeStepRead {
  *
  * The value step of a lift, as read.
  *
+ * @see {@link ValueStepRead.Encoded} for the `property` field
  * @category models
  */
 export class ValueStepRead extends S.Opaque<ValueStepRead, { readonly brand: unique symbol }>()(
@@ -474,6 +487,7 @@ export declare namespace ValueStepRead {
   /**
    * `ValueStepRead` on the wire.
    *
+   * @see {@link ValueStepRead} for the schema that checks the `property` field
    * @category models
    */
   export interface Encoded {
@@ -490,6 +504,7 @@ export declare namespace ValueStepRead {
  * `onExcessProperty: "error"` to reject node keys on the final value step. {@link readKeyMark} and
  * {@link readSchemaMark} already apply this option.
  *
+ * @see {@link LiftPathRead.Encoded} for the node steps followed by a final value step
  * @category models
  */
 export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
@@ -509,6 +524,7 @@ export declare namespace LiftPathRead {
   /**
    * `LiftPathRead` on the wire.
    *
+   * @see {@link LiftPathRead} for the schema that checks the node steps followed by a final value step
    * @category models
    */
   export type Encoded = readonly [...ReadonlyArray<NodeStepRead.Encoded>, ValueStepRead.Encoded]
@@ -521,6 +537,7 @@ export declare namespace LiftPathRead {
  *
  * A lift path read whole: its node steps, then the one value step that gives the field's value.
  *
+ * @see {@link LiftRoute.Encoded} for the `nodes` and `value` fields
  * @category models
  */
 export class LiftRoute extends S.Opaque<LiftRoute, { readonly brand: unique symbol }>()(
@@ -538,6 +555,7 @@ export declare namespace LiftRoute {
   /**
    * `LiftRoute` before the path is split.
    *
+   * @see {@link LiftRoute} for the schema that checks the `nodes` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -555,6 +573,7 @@ export declare namespace LiftRoute {
  * every step before the last is a node step; the last is rebuilt as the value step it decoded as. Direct decoders
  * pass `onExcessProperty: "error"`, as for {@link LiftPathRead}.
  *
+ * @see {@link LiftRouteFromPath.Encoded} for the `LiftPathRead.Encoded` input for LiftRouteFromPath
  * @category models
  */
 export const LiftRouteFromPath = LiftPathRead.pipe(
@@ -586,6 +605,7 @@ export declare namespace LiftRouteFromPath {
   /**
    * `LiftRouteFromPath` on the wire.
    *
+   * @see {@link LiftRouteFromPath} for the schema that checks the `LiftPathRead.Encoded` input for LiftRouteFromPath
    * @category models
    */
   export type Encoded = LiftPathRead.Encoded
@@ -602,6 +622,7 @@ const NoTermKind = LiteralKit([...NoTermReason.literals, "Deferred"])
  *
  * A no-term mark, as read: the position only carries a value across the wire.
  *
+ * @see {@link TransportNoTermRead.Encoded} for the `reason` field
  * @category models
  */
 export class TransportNoTermRead extends S.Opaque<TransportNoTermRead, { readonly brand: unique symbol }>()(
@@ -616,6 +637,7 @@ export declare namespace TransportNoTermRead {
   /**
    * `TransportNoTermRead` on the wire.
    *
+   * @see {@link TransportNoTermRead} for the schema that checks the `reason` field
    * @category models
    */
   export interface Encoded {
@@ -630,6 +652,7 @@ export declare namespace TransportNoTermRead {
  *
  * A no-term mark, as read: the position holds a request's own data.
  *
+ * @see {@link RequestNoTermRead.Encoded} for the `reason` field
  * @category models
  */
 export class RequestNoTermRead extends S.Opaque<RequestNoTermRead, { readonly brand: unique symbol }>()(
@@ -642,6 +665,7 @@ export declare namespace RequestNoTermRead {
   /**
    * `RequestNoTermRead` on the wire.
    *
+   * @see {@link RequestNoTermRead} for the schema that checks the `reason` field
    * @category models
    */
   export interface Encoded {
@@ -656,6 +680,7 @@ export declare namespace RequestNoTermRead {
  *
  * A no-term mark, as read: the position exists for a screen.
  *
+ * @see {@link ScreenNoTermRead.Encoded} for the `reason` field
  * @category models
  */
 export class ScreenNoTermRead extends S.Opaque<ScreenNoTermRead, { readonly brand: unique symbol }>()(
@@ -668,6 +693,7 @@ export declare namespace ScreenNoTermRead {
   /**
    * `ScreenNoTermRead` on the wire.
    *
+   * @see {@link ScreenNoTermRead} for the schema that checks the `reason` field
    * @category models
    */
   export interface Encoded {
@@ -682,6 +708,7 @@ export declare namespace ScreenNoTermRead {
  *
  * A no-term mark, as read: the position describes a failure.
  *
+ * @see {@link ErrorNoTermRead.Encoded} for the `reason` field
  * @category models
  */
 export class ErrorNoTermRead extends S.Opaque<ErrorNoTermRead, { readonly brand: unique symbol }>()(
@@ -694,6 +721,7 @@ export declare namespace ErrorNoTermRead {
   /**
    * `ErrorNoTermRead` on the wire.
    *
+   * @see {@link ErrorNoTermRead} for the schema that checks the `reason` field
    * @category models
    */
   export interface Encoded {
@@ -708,6 +736,7 @@ export declare namespace ErrorNoTermRead {
  *
  * A no-term mark, as read: the position is the store's bookkeeping.
  *
+ * @see {@link BookkeepingNoTermRead.Encoded} for the `reason` field
  * @category models
  */
 export class BookkeepingNoTermRead extends S.Opaque<BookkeepingNoTermRead, { readonly brand: unique symbol }>()(
@@ -720,6 +749,7 @@ export declare namespace BookkeepingNoTermRead {
   /**
    * `BookkeepingNoTermRead` on the wire.
    *
+   * @see {@link BookkeepingNoTermRead} for the schema that checks the `reason` field
    * @category models
    */
   export interface Encoded {
@@ -734,6 +764,7 @@ export declare namespace BookkeepingNoTermRead {
  *
  * A deferred no-term mark, as read: the slice that will place the position.
  *
+ * @see {@link DeferredNoTermRead.Encoded} for the `reason` and `slice` fields
  * @category models
  */
 export class DeferredNoTermRead extends S.Opaque<DeferredNoTermRead, { readonly brand: unique symbol }>()(
@@ -747,6 +778,7 @@ export declare namespace DeferredNoTermRead {
   /**
    * `DeferredNoTermRead` on the wire.
    *
+   * @see {@link DeferredNoTermRead} for the schema that checks the `reason` and `slice` fields
    * @category models
    */
   export interface Encoded {
@@ -764,6 +796,7 @@ export declare namespace DeferredNoTermRead {
  * pass `onExcessProperty: "error"` to reject a slice on a closed reason. {@link readKeyMark} and
  * {@link readSchemaMark} already apply this option.
  *
+ * @see {@link NoTermRead.Encoded} for the input alternatives including `TransportNoTermRead.Encoded` and `RequestNoTermRead.Encoded`
  * @category models
  */
 export const NoTermRead = NoTermKind.mapMembers(() =>
@@ -790,6 +823,7 @@ export declare namespace NoTermRead {
   /**
    * `NoTermRead` on the wire.
    *
+   * @see {@link NoTermRead} for the schema that distinguishes the cases including `TransportNoTermRead.Encoded` and `RequestNoTermRead.Encoded`
    * @category models
    */
   export type Encoded =
@@ -808,6 +842,7 @@ export declare namespace NoTermRead {
  *
  * The three annotation keys a mark is written under.
  *
+ * @see {@link MarkKey.Encoded} for the input alternatives including `"term"` and `"path"`
  * @category models
  */
 // literal-case: the annotation keys a mark is written under ({ term }, { path }, { noTerm }), which it must equal
@@ -820,6 +855,7 @@ export declare namespace MarkKey {
   /**
    * The annotation property name stored on a schema or field.
    *
+   * @see {@link MarkKey} for the schema that distinguishes the cases including `"term"` and `"path"`
    * @category models
    */
   // literal-case: the annotation keys a mark is written under, which it must equal
@@ -839,6 +875,7 @@ const ReadingKind = LiteralKit(["None", "Term", "Path", "NoTerm", "Several", "Ma
  *
  * The position carries none of the three keys.
  *
+ * @see {@link Unmarked.Encoded} for the `kind` field
  * @category models
  */
 export class Unmarked extends S.Opaque<Unmarked, { readonly brand: unique symbol }>()(
@@ -849,6 +886,7 @@ export declare namespace Unmarked {
   /**
    * `Unmarked` on the wire.
    *
+   * @see {@link Unmarked} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -863,6 +901,7 @@ export declare namespace Unmarked {
  *
  * The position points at one term: a class, a property or a scheme; which one is the gate's to say.
  *
+ * @see {@link TermReading.Encoded} for the `kind` and `term` fields
  * @category models
  */
 export class TermReading extends S.Opaque<TermReading, { readonly brand: unique symbol }>()(
@@ -876,6 +915,7 @@ export declare namespace TermReading {
   /**
    * `TermReading` on the wire.
    *
+   * @see {@link TermReading} for the schema that checks the `kind` and `term` fields
    * @category models
    */
   export interface Encoded {
@@ -891,6 +931,7 @@ export declare namespace TermReading {
  *
  * The position's value is reached by a lift.
  *
+ * @see {@link PathReading.Encoded} for the `kind` and `path` fields
  * @category models
  */
 export class PathReading extends S.Opaque<PathReading, { readonly brand: unique symbol }>()(
@@ -904,6 +945,7 @@ export declare namespace PathReading {
   /**
    * `PathReading` on the wire.
    *
+   * @see {@link PathReading} for the schema that checks the `kind` and `path` fields
    * @category models
    */
   export interface Encoded {
@@ -919,6 +961,7 @@ export declare namespace PathReading {
  *
  * The position stands for no term, and why.
  *
+ * @see {@link NoTermReading.Encoded} for the `kind` and `noTerm` fields
  * @category models
  */
 export class NoTermReading extends S.Opaque<NoTermReading, { readonly brand: unique symbol }>()(
@@ -932,6 +975,7 @@ export declare namespace NoTermReading {
   /**
    * `NoTermReading` on the wire.
    *
+   * @see {@link NoTermReading} for the schema that checks the `kind` and `noTerm` fields
    * @category models
    */
   export interface Encoded {
@@ -953,6 +997,7 @@ const inMarkKeyOrder = (keys: ReadonlyArray<MarkKey>): boolean => {
  *
  * The position carries more than one of the three keys, which a mark never does.
  *
+ * @see {@link SeveralMarks.Encoded} for the `kind` and `keys` fields
  * @category models
  */
 export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: unique symbol }>()(
@@ -975,6 +1020,7 @@ export declare namespace SeveralMarks {
   /**
    * `SeveralMarks` on the wire.
    *
+   * @see {@link SeveralMarks} for the schema that checks the `kind` and `keys` fields
    * @category models
    */
   export interface Encoded {
@@ -990,6 +1036,7 @@ export declare namespace SeveralMarks {
  *
  * The position carries one key whose value is not a mark: a name of the wrong shape, a broken path, a bad reason.
  *
+ * @see {@link MalformedMark.Encoded} for fields such as `kind` and `key`
  * @category models
  */
 export class MalformedMark extends S.Opaque<MalformedMark, { readonly brand: unique symbol }>()(
@@ -1004,6 +1051,7 @@ export declare namespace MalformedMark {
   /**
    * `MalformedMark` on the wire.
    *
+   * @see {@link MalformedMark} for the schema that checks fields such as `kind` and `key`
    * @category models
    */
   export interface Encoded {
@@ -1020,6 +1068,7 @@ export declare namespace MalformedMark {
  *
  * What the reader found at one position.
  *
+ * @see {@link MarkReading.Encoded} for the input alternatives including `Unmarked.Encoded` and `TermReading.Encoded`
  * @category models
  */
 export const MarkReading = ReadingKind.mapMembers(() =>
@@ -1037,6 +1086,7 @@ export declare namespace MarkReading {
   /**
    * `MarkReading` on the wire.
    *
+   * @see {@link MarkReading} for the schema that distinguishes the cases including `Unmarked.Encoded` and `TermReading.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1055,6 +1105,7 @@ export declare namespace MarkReading {
  *
  * One field of a record and the mark in its key annotations.
  *
+ * @see {@link FieldMark.Encoded} for the `name` and `mark` fields
  * @category models
  */
 export class FieldMark extends S.Opaque<FieldMark, { readonly brand: unique symbol }>()(
@@ -1068,6 +1119,7 @@ export declare namespace FieldMark {
   /**
    * `FieldMark` on the wire.
    *
+   * @see {@link FieldMark} for the schema that checks the `name` and `mark` fields
    * @category models
    */
   export interface Encoded {
@@ -1085,6 +1137,7 @@ export declare namespace FieldMark {
  * field's (from the field's key annotations), in declaration order. A schema with no fields, a union of literals
  * say, has none.
  *
+ * @see {@link SchemaMarks.Encoded} for the `mark` and `fields` fields
  * @category models
  */
 export class SchemaMarks extends S.Opaque<SchemaMarks, { readonly brand: unique symbol }>()(
@@ -1102,6 +1155,7 @@ export declare namespace SchemaMarks {
   /**
    * `SchemaMarks` on the wire.
    *
+   * @see {@link SchemaMarks} for the schema that checks the `mark` and `fields` fields
    * @category models
    */
   export interface Encoded {

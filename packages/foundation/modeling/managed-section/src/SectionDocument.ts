@@ -52,6 +52,7 @@ export { SectionReconciliation } from "./SectionOutcome.ts"
  * void error.message
  * ```
  *
+ * @see {@link SectionParseError.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class SectionParseError extends S.TaggedError<SectionParseError, { readonly brand: unique symbol }>(
@@ -185,6 +186,7 @@ export declare namespace SectionParseError {
   /**
    * `SectionParseError` as it is encoded.
    *
+   * @see {@link SectionParseError} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -228,6 +230,7 @@ const REASON_PROSE: Record<ScanFailureReason, string> = {
  * void Result.isSuccess(next)
  * ```
  *
+ * @see {@link SectionDocument.Encoded} for fields such as `text` and `dialect`
  * @category models
  */
 export class SectionDocument extends S.Class<SectionDocument, { readonly brand: unique symbol }>(
@@ -636,6 +639,7 @@ export declare namespace SectionDocument {
   /**
    * `SectionDocument` as it is encoded.
    *
+   * @see {@link SectionDocument} for the schema that checks fields such as `text` and `dialect`
    * @category models
    */
   export interface Encoded {

@@ -133,6 +133,7 @@ export type YamlRangeLike = YamlRange | { readonly offset: number; readonly leng
  * formatted // => "key:\n  - a\n  - b\n"
  * ```
  *
+ * @see {@link YamlFormattingOptions.Encoded} for fields such as `preserveComments` and `range`
  * @category models
  */
 export class YamlFormattingOptions extends S.Opaque<YamlFormattingOptions, { readonly brand: unique symbol }>()(
@@ -167,6 +168,7 @@ export declare namespace YamlFormattingOptions {
   /**
    * `YamlFormattingOptions` as it is encoded.
    *
+   * @see {@link YamlFormattingOptions} for the schema that checks fields such as `preserveComments` and `range`
    * @category models
    */
   export interface Encoded extends YamlStringifyOptions.Encoded {
@@ -237,6 +239,7 @@ const NonFiniteIndexKind = LiteralKit(["NaN", "PositiveInfinity", "NegativeInfin
  * String(index) // => "NaN"
  * ```
  *
+ * @see {@link NonFiniteIndex.Encoded} for the `_tag` and `kind` fields
  * @category models
  */
 export class NonFiniteIndex extends S.TaggedClass<NonFiniteIndex, { readonly brand: unique symbol }>(
@@ -266,6 +269,7 @@ export declare namespace NonFiniteIndex {
   /**
    * `NonFiniteIndex` as it is encoded.
    *
+   * @see {@link NonFiniteIndex} for the schema that checks the `_tag` and `kind` fields
    * @category models
    */
   export interface Encoded {
@@ -303,6 +307,7 @@ const nonFiniteIndexKind = Match.type<number>().pipe(
  * String(key) // => "port"
  * ```
  *
+ * @see {@link PathKey.Encoded} for the `_tag` and `key` fields
  * @category models
  */
 export class PathKey extends S.TaggedClass<PathKey, { readonly brand: unique symbol }>($I.id("PathKey"))(
@@ -325,6 +330,7 @@ export declare namespace PathKey {
   /**
    * `PathKey` as it is encoded.
    *
+   * @see {@link PathKey} for the schema that checks the `_tag` and `key` fields
    * @category models
    */
   export interface Encoded {
@@ -356,6 +362,7 @@ export declare namespace PathKey {
  * String(index) // => "2"
  * ```
  *
+ * @see {@link FiniteIndex.Encoded} for the `_tag` and `index` fields
  * @category models
  */
 export class FiniteIndex extends S.TaggedClass<FiniteIndex, { readonly brand: unique symbol }>($I.id("FiniteIndex"))(
@@ -378,6 +385,7 @@ export declare namespace FiniteIndex {
   /**
    * `FiniteIndex` as it is encoded.
    *
+   * @see {@link FiniteIndex} for the schema that checks the `_tag` and `index` fields
    * @category models
    */
   export interface Encoded {
@@ -410,6 +418,7 @@ export declare namespace FiniteIndex {
  * spelled // => "port"
  * ```
  *
+ * @see {@link EchoedPathSegment.Encoded} for the input alternatives including `PathKey.Encoded` and `FiniteIndex.Encoded`
  * @category models
  */
 export const EchoedPathSegment = S.Union([PathKey, FiniteIndex, NonFiniteIndex]).pipe(
@@ -425,6 +434,7 @@ export declare namespace EchoedPathSegment {
   /**
    * `EchoedPathSegment` as it is encoded.
    *
+   * @see {@link EchoedPathSegment} for the schema that distinguishes the cases including `PathKey.Encoded` and `FiniteIndex.Encoded`
    * @category models
    */
   export type Encoded = PathKey.Encoded | FiniteIndex.Encoded | NonFiniteIndex.Encoded
@@ -471,6 +481,7 @@ const echoErrorPath = (path: YamlPath): ReadonlyArray<EchoedPathSegment> => A.ma
  * error.message // => "Modification failed at path [port]: Missing port"
  * ```
  *
+ * @see {@link YamlModificationError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class YamlModificationError extends S.TaggedError<YamlModificationError, { readonly brand: unique symbol }>(
@@ -525,6 +536,7 @@ export declare namespace YamlModificationError {
   /**
    * `YamlModificationError` as it is encoded.
    *
+   * @see {@link YamlModificationError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {

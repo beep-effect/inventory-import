@@ -52,6 +52,7 @@ import { parseEachLine } from "./internal/lines.ts"
  * S.is(ClosingKeyword)("fixes") // => true
  * ```
  *
+ * @see {@link ClosingKeyword.Encoded} for the input alternatives including `"close"` and `"closes"`
  * @category models
  */
 // literal-case: the closing keywords as GitHub documents and reads them
@@ -75,6 +76,7 @@ export declare namespace ClosingKeyword {
   /**
    * A closing keyword as it is written.
    *
+   * @see {@link ClosingKeyword} for the schema that distinguishes the cases including `"close"` and `"closes"`
    * @category models
    */
   export type Encoded = "close" | "closes" | "closed" | "fix" | "fixes" | "fixed" | "resolve" | "resolves" | "resolved"
@@ -110,6 +112,7 @@ const CLOSING_KEYWORD_BY_NAME: R.ReadonlyRecord<string, ClosingKeyword> = Closin
  * S.is(IssueReference)(reference) // => true
  * ```
  *
+ * @see {@link IssueReference.Encoded} for fields such as `issueNumber` and `keyword`
  * @category models
  */
 export class IssueReference extends S.Opaque<IssueReference, { readonly brand: unique symbol }>()(
@@ -144,6 +147,7 @@ export declare namespace IssueReference {
   /**
    * `IssueReference` as it is encoded.
    *
+   * @see {@link IssueReference} for the schema that checks fields such as `issueNumber` and `keyword`
    * @category models
    */
   export interface Encoded {
@@ -171,6 +175,7 @@ export declare namespace IssueReference {
  * S.is(BareLineReference)({ issueNumber: 12, keyword: "closes" }) // => true
  * ```
  *
+ * @see {@link BareLineReference.Encoded} for the `issueNumber` and `keyword` fields
  * @category models
  */
 export class BareLineReference extends S.Opaque<BareLineReference, { readonly brand: unique symbol }>()(
@@ -192,6 +197,7 @@ export declare namespace BareLineReference {
   /**
    * `BareLineReference` as it is encoded.
    *
+   * @see {@link BareLineReference} for the schema that checks the `issueNumber` and `keyword` fields
    * @category models
    */
   export interface Encoded {

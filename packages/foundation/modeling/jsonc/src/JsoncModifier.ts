@@ -63,6 +63,7 @@ import { valueOfProperty } from "./internal/property.ts"
  * error.message // => "Modification failed at path [a, b]: expected object at depth 2"
  * ```
  *
+ * @see {@link JsoncModificationError.Encoded} for fields such as `expected` and `path`
  * @category errors
  */
 export class JsoncModificationError extends S.TaggedError<JsoncModificationError, { readonly brand: unique symbol }>(
@@ -112,6 +113,7 @@ export declare namespace JsoncModificationError {
   /**
    * `JsoncModificationError` as it is encoded.
    *
+   * @see {@link JsoncModificationError} for the schema that checks fields such as `expected` and `path`
    * @category models
    */
   export interface Encoded {
@@ -144,6 +146,7 @@ export declare namespace JsoncModificationError {
  * JsoncEdit.applyAll("{}", edits) // => '{\n\t"a": {\n\t\t"b": 1\n\t}\n}'
  * ```
  *
+ * @see {@link JsoncModifyOptions.Encoded} for the `formattingOptions` field
  * @category models
  */
 export class JsoncModifyOptions extends S.Opaque<JsoncModifyOptions, { readonly brand: unique symbol }>()(
@@ -159,6 +162,7 @@ export declare namespace JsoncModifyOptions {
   /**
    * `JsoncModifyOptions` as it is encoded.
    *
+   * @see {@link JsoncModifyOptions} for the schema that checks the `formattingOptions` field
    * @category models
    */
   export interface Encoded {
@@ -192,6 +196,7 @@ export declare namespace JsoncModifyOptions {
  * JsoncPlacementFailure.is.IndexOutOfRange("IndexOutOfRange") // => true
  * ```
  *
+ * @see {@link JsoncPlacementFailure.Encoded} for the input alternatives `"DeleteInEmptyDocument"` and `"IndexOutOfRange"`
  * @category models
  */
 export const JsoncPlacementFailure = LiteralKit(["DeleteInEmptyDocument", "IndexOutOfRange"]).pipe(
@@ -205,6 +210,7 @@ export declare namespace JsoncPlacementFailure {
   /**
    * `JsoncPlacementFailure` as it is encoded.
    *
+   * @see {@link JsoncPlacementFailure} for the schema that distinguishes the cases `"DeleteInEmptyDocument"` and `"IndexOutOfRange"`
    * @category models
    */
   export type Encoded = "DeleteInEmptyDocument" | "IndexOutOfRange"
@@ -228,6 +234,7 @@ export declare namespace JsoncPlacementFailure {
  * error.message // => "Modification failed at path [a, 3]: IndexOutOfRange"
  * ```
  *
+ * @see {@link JsoncPlacementError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class JsoncPlacementError extends S.TaggedError<JsoncPlacementError, { readonly brand: unique symbol }>(
@@ -265,6 +272,7 @@ export declare namespace JsoncPlacementError {
   /**
    * `JsoncPlacementError` as it is encoded.
    *
+   * @see {@link JsoncPlacementError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -302,6 +310,7 @@ export declare namespace JsoncPlacementError {
  * JsoncEdit.applyAll(text, edits) // => '{\n  "a": 0,\n  "b": 1\n}'
  * ```
  *
+ * @see {@link JsoncFormattedModifyOptions.Encoded} for fields such as `formattingOptions` and `isArrayInsertion`
  * @category models
  */
 export class JsoncFormattedModifyOptions extends S.Opaque<
@@ -322,6 +331,7 @@ export declare namespace JsoncFormattedModifyOptions {
   /**
    * `JsoncFormattedModifyOptions` as it is encoded.
    *
+   * @see {@link JsoncFormattedModifyOptions} for the schema that checks fields such as `formattingOptions` and `isArrayInsertion`
    * @category models
    */
   export interface Encoded {

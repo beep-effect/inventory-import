@@ -24,6 +24,7 @@ const readConformanceJson = (relative: string): string =>
 /**
  * A single spec conformance example.
  *
+ * @see {@link SpecExample.Encoded} for fields such as `example` and `html`
  * @category models
  */
 export class SpecExample extends S.Opaque<SpecExample, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace SpecExample {
   /**
    * `SpecExample` as it is encoded.
    *
+   * @see {@link SpecExample} for the schema that checks fields such as `example` and `html`
    * @category models
    */
   export interface Encoded {

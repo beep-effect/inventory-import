@@ -14,6 +14,7 @@ import { $I } from "./identity.ts"
 /**
  * Cell text after the reader applies its trim rule
  *
+ * @see {@link CsvText.Encoded} for the csv text supplied as a string
  * @category models
  */
 export const CsvText = S.Trim.pipe(
@@ -27,6 +28,7 @@ export declare namespace CsvText {
   /**
    * Cell text before the reader applies trimming.
    *
+   * @see {@link CsvText} for the schema that checks the csv text supplied as a string
    * @category models
    */
   export type Encoded = string

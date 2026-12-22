@@ -82,6 +82,7 @@ export function getLineStarts(text: string): ReadonlyArray<number> {
  * position.column // => 1
  * ```
  *
+ * @see {@link LineColumn.Encoded} for the `line` and `column` fields
  * @category models
  */
 export class LineColumn extends S.Opaque<LineColumn, { readonly brand: unique symbol }>()(
@@ -99,6 +100,7 @@ export declare namespace LineColumn {
   /**
    * `LineColumn` as it is encoded.
    *
+   * @see {@link LineColumn} for the schema that checks the `line` and `column` fields
    * @category models
    */
   export interface Encoded {
@@ -246,6 +248,7 @@ export function lineIndentColumn(...[text, offset]: [text: string, offset: numbe
  * meta.anchor // => "config"
  * ```
  *
+ * @see {@link NodeMeta.Encoded} for fields such as `tag` and `anchor`
  * @category models
  */
 export class NodeMeta extends S.Opaque<NodeMeta, { readonly brand: unique symbol }>()(
@@ -277,6 +280,7 @@ export declare namespace NodeMeta {
   /**
    * `NodeMeta` as it is encoded.
    *
+   * @see {@link NodeMeta} for the schema that checks fields such as `tag` and `anchor`
    * @category models
    */
   export interface Encoded {
@@ -699,6 +703,7 @@ const FlowDispatch: S.Codec<FlowComposers> = S.declare((u: unknown): u is FlowCo
  * Flow dispatch connects block composition to flow composition, and escaped
  * comments are retained for the enclosing collection to consume.
  *
+ * @see {@link ComposerState.Encoded} for fields such as `flow` and `errors`
  * @category models
  */
 export class ComposerState extends S.Opaque<ComposerState, { readonly brand: unique symbol }>()(
@@ -756,6 +761,7 @@ export declare namespace ComposerState {
   /**
    * `ComposerState` as it is encoded.
    *
+   * @see {@link ComposerState} for the schema that checks fields such as `flow` and `errors`
    * @category models
    */
   export interface Encoded {

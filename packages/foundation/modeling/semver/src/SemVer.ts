@@ -50,6 +50,7 @@ import { compareBuild, compareParts, versionConstructor } from "./internal/order
  * error.message // => "Invalid version string: \"v1.2.3\" at position 0"
  * ```
  *
+ * @see {@link InvalidVersionError.Encoded} for fields such as `input` and `_tag`
  * @category errors
  */
 export class InvalidVersionError extends S.TaggedError<InvalidVersionError, { readonly brand: unique symbol }>(
@@ -95,6 +96,7 @@ export declare namespace InvalidVersionError {
   /**
    * `InvalidVersionError` as it is encoded.
    *
+   * @see {@link InvalidVersionError} for the schema that checks fields such as `input` and `_tag`
    * @category models
    */
   export interface Encoded {
@@ -264,6 +266,7 @@ const latestBy: {
  * Effect.runSync(program) // => "1.3.0, false, true"
  * ```
  *
+ * @see {@link SemVer.Encoded} for fields such as `major` and `minor`
  * @category models
  */
 export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($I.id("SemVer"))(
@@ -1333,6 +1336,7 @@ export declare namespace SemVer {
   /**
    * `SemVer` as it is encoded.
    *
+   * @see {@link SemVer} for the schema that checks fields such as `major` and `minor`
    * @category models
    */
   export interface Encoded {
@@ -1357,6 +1361,7 @@ export declare namespace SemVer {
  * S.is(SemVerBumpComponent)("hotfix") // => false
  * ```
  *
+ * @see {@link SemVerBumpComponent.Encoded} for the input alternatives including `"major"` and `"minor"`
  * @category models
  */
 // literal-case: the version components as SemVer and node-semver name them
@@ -1368,6 +1373,7 @@ export declare namespace SemVerBumpComponent {
   /**
    * `SemVerBumpComponent` as it is encoded.
    *
+   * @see {@link SemVerBumpComponent} for the schema that distinguishes the cases including `"major"` and `"minor"`
    * @category models
    */
   export type Encoded = "major" | "minor" | "patch" | "prerelease"
@@ -1385,6 +1391,7 @@ export declare namespace SemVerBumpComponent {
  * error.component // => "major"
  * ```
  *
+ * @see {@link SemVerBumpOverflowError.Encoded} for fields such as `_tag` and `component`
  * @category errors
  */
 export class SemVerBumpOverflowError extends S.TaggedError<SemVerBumpOverflowError, { readonly brand: unique symbol }>(
@@ -1432,6 +1439,7 @@ export declare namespace SemVerBumpOverflowError {
   /**
    * `SemVerBumpOverflowError` as it is encoded.
    *
+   * @see {@link SemVerBumpOverflowError} for the schema that checks fields such as `_tag` and `component`
    * @category models
    */
   export interface Encoded {

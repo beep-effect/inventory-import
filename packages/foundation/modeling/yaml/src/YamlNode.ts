@@ -44,6 +44,7 @@ import { scalarText } from "./internal/text.ts"
  * await S.decodeEffect(ScalarStyle)("block-literal").pipe(Effect.runPromise) // => "block-literal"
  * ```
  *
+ * @see {@link ScalarStyle.Encoded} for the input alternatives including `"plain"` and `"single-quoted"`
  * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the scalar styles
@@ -61,6 +62,7 @@ export declare namespace ScalarStyle {
   /**
    * `ScalarStyle` as it is encoded.
    *
+   * @see {@link ScalarStyle} for the schema that distinguishes the cases including `"plain"` and `"single-quoted"`
    * @category models
    */
   export type Encoded = "plain" | "single-quoted" | "double-quoted" | "block-literal" | "block-folded"
@@ -79,6 +81,7 @@ export declare namespace ScalarStyle {
  * await S.decodeEffect(CollectionStyle)("flow").pipe(Effect.runPromise) // => "flow"
  * ```
  *
+ * @see {@link CollectionStyle.Encoded} for the input alternatives `"block"` and `"flow"`
  * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the collection styles
@@ -92,6 +95,7 @@ export declare namespace CollectionStyle {
   /**
    * `CollectionStyle` as it is encoded.
    *
+   * @see {@link CollectionStyle} for the schema that distinguishes the cases `"block"` and `"flow"`
    * @category models
    */
   export type Encoded = "block" | "flow"
@@ -124,6 +128,7 @@ export declare namespace CollectionStyle {
  * await S.decodeEffect(QuoteStyle)("Auto").pipe(Effect.runPromise) // => "Auto"
  * ```
  *
+ * @see {@link QuoteStyle.Encoded} for the input alternatives including `"Single"` and `"Double"`
  * @category models
  */
 export const QuoteStyle = LiteralKit(["Single", "Double", "Auto"]).pipe(
@@ -139,6 +144,7 @@ export declare namespace QuoteStyle {
   /**
    * `QuoteStyle` as it is encoded.
    *
+   * @see {@link QuoteStyle} for the schema that distinguishes the cases including `"Single"` and `"Double"`
    * @category models
    */
   export type Encoded = "Single" | "Double" | "Auto"
@@ -162,6 +168,7 @@ export declare namespace QuoteStyle {
  * await S.decodeEffect(QuoteCompat)("yaml-1.1").pipe(Effect.runPromise) // => "yaml-1.1"
  * ```
  *
+ * @see {@link QuoteCompat.Encoded} for the `"yaml-1.1"` input
  * @category models
  */
 // literal-case: the YAML version a document declares, as its %YAML directive spells it
@@ -178,6 +185,7 @@ export declare namespace QuoteCompat {
   /**
    * `QuoteCompat` as it is encoded.
    *
+   * @see {@link QuoteCompat} for the schema that checks the `"yaml-1.1"` input
    * @category models
    */
   export type Encoded = "yaml-1.1"
@@ -197,6 +205,7 @@ export declare namespace QuoteCompat {
  * await S.decodeEffect(ScalarChomp)("strip").pipe(Effect.runPromise) // => "strip"
  * ```
  *
+ * @see {@link ScalarChomp.Encoded} for the input alternatives including `"strip"` and `"clip"`
  * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the chomping indicators
@@ -213,6 +222,7 @@ export declare namespace ScalarChomp {
   /**
    * `ScalarChomp` as it is encoded.
    *
+   * @see {@link ScalarChomp} for the schema that distinguishes the cases including `"strip"` and `"clip"`
    * @category models
    */
   export type Encoded = "strip" | "clip" | "keep"
@@ -238,6 +248,7 @@ export declare namespace ScalarChomp {
  * node.toValue() // => "hello"
  * ```
  *
+ * @see {@link YamlNodeBase.Encoded} for the base node shape with no required fields
  * @category models
  */
 export class YamlNodeBase extends S.Class<YamlNodeBase, { readonly yamlNode: unique symbol }>($I.id("YamlNodeBase"))(
@@ -346,6 +357,7 @@ export declare namespace YamlNodeBase {
   /**
    * `YamlNodeBase` as it is encoded.
    *
+   * @see {@link YamlNodeBase} for the schema that checks the base node shape with no required fields
    * @category models
    */
   export interface Encoded {}
@@ -387,6 +399,7 @@ export declare namespace YamlNodeBase {
  * scalar.toValue() // => "hello"
  * ```
  *
+ * @see {@link YamlScalar.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly brand: unique symbol }>(
@@ -489,6 +502,7 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
  * alias.toValue(anchors) // => "hello"
  * ```
  *
+ * @see {@link YamlAlias.Encoded} for fields such as `_tag` and `name`
  * @category models
  */
 export class YamlAlias extends YamlNodeBase.extend<YamlAlias, {}, { readonly brand: unique symbol }>(
@@ -582,6 +596,7 @@ export declare namespace YamlScalar {
   /**
    * `YamlScalar` as it is encoded, written out because the recursive `YamlNode` union states its encoded side with it.
    *
+   * @see {@link YamlScalar} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -606,6 +621,7 @@ export declare namespace YamlAlias {
   /**
    * `YamlAlias` as it is encoded, written out because the recursive `YamlNode` union states its encoded side with it.
    *
+   * @see {@link YamlAlias} for the schema that checks fields such as `_tag` and `name`
    * @category models
    */
   export interface Encoded {
@@ -644,6 +660,7 @@ type YamlValueNode = YamlScalar | YamlMap | YamlSeq | YamlAlias
  * pair.value // => null
  * ```
  *
+ * @see {@link YamlPair.Encoded} for fields such as `_tag` and `key`
  * @category models
  */
 export class YamlPair extends S.Opaque<YamlPair, { readonly brand: unique symbol }>()(
@@ -670,6 +687,7 @@ export declare namespace YamlPair {
   /**
    * `YamlPair` as it is encoded, written out because the recursive `YamlNode` union states its encoded side with it.
    *
+   * @see {@link YamlPair} for the schema that checks fields such as `_tag` and `key`
    * @category models
    */
   export interface Encoded {
@@ -702,6 +720,7 @@ export declare namespace YamlPair {
  * mapping.toValue() // => {}
  * ```
  *
+ * @see {@link YamlMap.Encoded} for fields such as `_tag` and `items`
  * @category models
  */
 export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: unique symbol }>($I.id("YamlMap"))(
@@ -781,6 +800,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
  * sequence.toValue() // => ["hello"]
  * ```
  *
+ * @see {@link YamlSeq.Encoded} for fields such as `_tag` and `items`
  * @category models
  */
 export class YamlSeq extends YamlNodeBase.extend<YamlSeq, {}, { readonly brand: unique symbol }>($I.id("YamlSeq"))(
@@ -848,6 +868,7 @@ export declare namespace YamlMap {
   /**
    * `YamlMap` as it is encoded, written out because the recursive `YamlNode` union states its encoded side with it.
    *
+   * @see {@link YamlMap} for the schema that checks fields such as `_tag` and `items`
    * @category models
    */
   export interface Encoded {
@@ -869,6 +890,7 @@ export declare namespace YamlSeq {
   /**
    * `YamlSeq` as it is encoded, written out because the recursive `YamlNode` union states its encoded side with it.
    *
+   * @see {@link YamlSeq} for the schema that checks fields such as `_tag` and `items`
    * @category models
    */
   export interface Encoded {
@@ -911,6 +933,7 @@ export declare namespace YamlSeq {
  * const scalar = YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 })
  * S.is(YamlNode)(scalar) // => true
  * ```
+ * @see {@link YamlNode.Encoded} for the input alternatives including `YamlScalar.Encoded` and `YamlMap.Encoded`
  * @category models
  */
 export const YamlNode = S.Union([YamlScalar, YamlMap, YamlSeq, YamlAlias]).pipe(
@@ -926,6 +949,7 @@ export declare namespace YamlNode {
   /**
    * `YamlNode` as it is encoded, written out because mappings and sequences recurse through it.
    *
+   * @see {@link YamlNode} for the schema that distinguishes the cases including `YamlScalar.Encoded` and `YamlMap.Encoded`
    * @category models
    */
   export type Encoded = YamlScalar.Encoded | YamlMap.Encoded | YamlSeq.Encoded | YamlAlias.Encoded
@@ -1099,6 +1123,7 @@ const descendThroughPair: {
  * const error = AliasExpansionBudgetExceeded.make({ message: "Alias expansion exceeded budget of 10000 nodes" })
  * error.message // => "Alias expansion exceeded budget of 10000 nodes"
  * ```
+ * @see {@link AliasExpansionBudgetExceeded.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class AliasExpansionBudgetExceeded extends S.TaggedError<
@@ -1141,6 +1166,7 @@ export declare namespace AliasExpansionBudgetExceeded {
   /**
    * `AliasExpansionBudgetExceeded` as it is encoded.
    *
+   * @see {@link AliasExpansionBudgetExceeded} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -1448,6 +1474,7 @@ const aliasToValue: {
  * S.is(IndentWidth)(-2) // => false
  * ```
  *
+ * @see {@link IndentWidth.Encoded} for the indent width supplied as a number
  * @category models
  */
 export const IndentWidth = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -1459,6 +1486,7 @@ export declare namespace IndentWidth {
   /**
    * `IndentWidth` as it is encoded.
    *
+   * @see {@link IndentWidth} for the schema that checks the indent width supplied as a number
    * @category models
    */
   export type Encoded = number

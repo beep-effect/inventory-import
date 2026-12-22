@@ -34,6 +34,7 @@ import { DAYS_1904, partsOf, serialOf } from "./internal/serial.ts"
  * XlsxDateSystem.maxSerial("Date1904") // => 2957003.999
  * ```
  *
+ * @see {@link XlsxDateSystem.Encoded} for the input alternatives `"Date1900"` and `"Date1904"`
  * @category models
  */
 export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
@@ -50,6 +51,7 @@ export declare namespace XlsxDateSystem {
   /**
    * `XlsxDateSystem` on the wire.
    *
+   * @see {@link XlsxDateSystem} for the schema that distinguishes the cases `"Date1900"` and `"Date1904"`
    * @category models
    */
   export type Encoded = "Date1900" | "Date1904"
@@ -69,6 +71,7 @@ export const MAX_SERIAL = 2_958_465.999
  *
  * A date or time as a count of days, the time of day its fraction.
  *
+ * @see {@link XlsxSerial.Encoded} for the xlsx serial supplied as a number
  * @category models
  */
 export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_SERIAL })).pipe(
@@ -84,6 +87,7 @@ export declare namespace XlsxSerial {
   /**
    * `XlsxSerial` on the wire.
    *
+   * @see {@link XlsxSerial} for the schema that checks the xlsx serial supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -114,6 +118,7 @@ const field: {
  * XlsxCalendar.fromSerial(61, "Date1900").day // => 1
  * ```
  *
+ * @see {@link XlsxCalendar.Encoded} for fields such as `year` and `month`
  * @category models
  */
 export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: unique symbol }>()(
@@ -292,6 +297,7 @@ export declare namespace XlsxCalendar {
   /**
    * `XlsxCalendar` on the wire.
    *
+   * @see {@link XlsxCalendar} for the schema that checks fields such as `year` and `month`
    * @category models
    */
   export interface Encoded {

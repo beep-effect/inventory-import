@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A single point in a source document: 1-based `line` and `column`, 0-based `offset`.
  *
+ * @see {@link Point.Encoded} for fields such as `column` and `line`
  * @category models
  
  */
@@ -57,6 +58,7 @@ export declare namespace Point {
   /**
    * The plain encoded fields of {@link Point}.
    *
+   * @see {@link Point} for the schema that checks fields such as `column` and `line`
    * @category models
    */
   export interface Encoded {
@@ -69,6 +71,7 @@ export declare namespace Point {
 /**
  * The source span of a node: `start` inclusive, `end` exclusive.
  *
+ * @see {@link Position.Encoded} for the `end` and `start` fields
  * @category models
  
  */
@@ -113,6 +116,7 @@ export declare namespace Position {
   /**
    * The plain encoded fields of {@link Position}.
    *
+   * @see {@link Position} for the schema that checks the `end` and `start` fields
    * @category models
    */
   export interface Encoded {
@@ -138,6 +142,7 @@ const NodePosition = Position.pipe(S.withConstructorDefault(Effect.succeed(Posit
 /**
  * The explicitness of a reference, per mdast's `referenceType` enum.
  *
+ * @see {@link ReferenceType.Encoded} for the input alternatives including `"shortcut"` and `"collapsed"`
  * @category models
  
  */
@@ -154,6 +159,7 @@ export declare namespace ReferenceType {
   /**
    * The encoded form accepted by `ReferenceType`.
    *
+   * @see {@link ReferenceType} for the schema that distinguishes the cases including `"shortcut"` and `"collapsed"`
    * @category models
    */
   export type Encoded = "shortcut" | "collapsed" | "full"
@@ -162,6 +168,7 @@ export declare namespace ReferenceType {
 /**
  * The two ways CommonMark spells a heading: `atx` (`# Title`) and `setext` (a title underlined with `=` or `-`).
  *
+ * @see {@link HeadingStyle.Encoded} for the input alternatives `"atx"` and `"setext"`
  * @category models
  
  */
@@ -179,6 +186,7 @@ export declare namespace HeadingStyle {
   /**
    * The encoded form accepted by `HeadingStyle`.
    *
+   * @see {@link HeadingStyle} for the schema that distinguishes the cases `"atx"` and `"setext"`
    * @category models
    */
   export type Encoded = "atx" | "setext"
@@ -187,6 +195,7 @@ export declare namespace HeadingStyle {
 /**
  * The two ways CommonMark spells a hard line break: a trailing backslash or two-or-more trailing spaces.
  *
+ * @see {@link BreakStyle.Encoded} for the input alternatives `"backslash"` and `"spaces"`
  * @category models
  
  */
@@ -204,6 +213,7 @@ export declare namespace BreakStyle {
   /**
    * The encoded form accepted by `BreakStyle`.
    *
+   * @see {@link BreakStyle} for the schema that distinguishes the cases `"backslash"` and `"spaces"`
    * @category models
    */
   export type Encoded = "backslash" | "spaces"
@@ -212,6 +222,7 @@ export declare namespace BreakStyle {
 /**
  * The two fence characters a fenced code block may use.
  *
+ * @see {@link FenceChar.Encoded} for the backtick and tilde fence markers
  * @category models
  
  */
@@ -226,6 +237,7 @@ export declare namespace FenceChar {
   /**
    * The encoded form accepted by `FenceChar`.
    *
+   * @see {@link FenceChar} for the schema that checks the backtick and tilde fence markers
    * @category models
    */
   export type Encoded = "`" | "~"
@@ -234,6 +246,7 @@ export declare namespace FenceChar {
 /**
  * The three bullet characters an unordered list may use.
  *
+ * @see {@link BulletChar.Encoded} for the three unordered list markers
  * @category models
  
  */
@@ -248,6 +261,7 @@ export declare namespace BulletChar {
   /**
    * The encoded form accepted by `BulletChar`.
    *
+   * @see {@link BulletChar} for the schema that checks the three unordered list markers
    * @category models
    */
   export type Encoded = "-" | "*" | "+"
@@ -256,6 +270,7 @@ export declare namespace BulletChar {
 /**
  * The two delimiters an ordered list marker may use (`1.` or `1)`).
  *
+ * @see {@link ListDelimiter.Encoded} for the period and closing parenthesis delimiters
  * @category models
  
  */
@@ -270,6 +285,7 @@ export declare namespace ListDelimiter {
   /**
    * The encoded form accepted by `ListDelimiter`.
    *
+   * @see {@link ListDelimiter} for the schema that checks the period and closing parenthesis delimiters
    * @category models
    */
   export type Encoded = "." | ")"
@@ -278,6 +294,7 @@ export declare namespace ListDelimiter {
 /**
  * The three characters a thematic break may be drawn with.
  *
+ * @see {@link ThematicBreakChar.Encoded} for the three thematic break markers
  * @category models
  
  */
@@ -292,6 +309,7 @@ export declare namespace ThematicBreakChar {
   /**
    * The encoded form accepted by `ThematicBreakChar`.
    *
+   * @see {@link ThematicBreakChar} for the schema that checks the three thematic break markers
    * @category models
    */
   export type Encoded = "-" | "_" | "*"
@@ -300,6 +318,7 @@ export declare namespace ThematicBreakChar {
 /**
  * The two characters emphasis and strong emphasis may be marked with.
  *
+ * @see {@link EmphasisChar.Encoded} for the asterisk and underscore emphasis markers
  * @category models
  
  */
@@ -316,6 +335,7 @@ export declare namespace EmphasisChar {
   /**
    * The encoded form accepted by `EmphasisChar`.
    *
+   * @see {@link EmphasisChar} for the schema that checks the asterisk and underscore emphasis markers
    * @category models
    */
   export type Encoded = "*" | "_"
@@ -324,6 +344,7 @@ export declare namespace EmphasisChar {
 /**
  * The six legal ATX/setext heading depths.
  *
+ * @see {@link HeadingDepth.Encoded} for heading levels 1 through 6
  * @category models
  
  */
@@ -338,6 +359,7 @@ export declare namespace HeadingDepth {
   /**
    * The encoded form accepted by `HeadingDepth`.
    *
+   * @see {@link HeadingDepth} for the schema that checks heading levels 1 through 6
    * @category models
    */
   export type Encoded = 1 | 2 | 3 | 4 | 5 | 6
@@ -346,6 +368,7 @@ export declare namespace HeadingDepth {
 /**
  * The three alignments a GFM table column may declare. A `null` entry in a Table's `align` array means the column carries no alignment.
  *
+ * @see {@link TableAlign.Encoded} for the input alternatives including `"left"` and `"right"`
  * @category models
  
  */
@@ -363,6 +386,7 @@ export declare namespace TableAlign {
   /**
    * The encoded form accepted by `TableAlign`.
    *
+   * @see {@link TableAlign} for the schema that distinguishes the cases including `"left"` and `"right"`
    * @category models
    */
   export type Encoded = "left" | "right" | "center"
@@ -373,6 +397,7 @@ export declare namespace TableAlign {
 /**
  * Text — a run of literal characters, with entity references and backslash escapes already resolved into `value`.
  *
+ * @see {@link Text.Encoded} for the `text` record with `escapeStyle` and `position`
  * @category models
  
  */
@@ -411,6 +436,7 @@ export declare namespace Text {
   /**
    * The plain encoded fields of {@link Text}.
    *
+   * @see {@link Text} for the schema that checks the `text` record with `escapeStyle` and `position`
    * @category models
    */
   export interface Encoded {
@@ -424,6 +450,7 @@ export declare namespace Text {
 /**
  * InlineCode — a code span: `foo` written between backtick fences in the source. `value` holds the span's content with the backtick fence stripped and the spec's space-stripping applied.
  *
+ * @see {@link InlineCode.Encoded} for the `inlineCode` record with `position` and `value`
  * @category models
  
  */
@@ -455,6 +482,7 @@ export declare namespace InlineCode {
   /**
    * The plain encoded fields of {@link InlineCode}.
    *
+   * @see {@link InlineCode} for the schema that checks the `inlineCode` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -467,6 +495,7 @@ export declare namespace InlineCode {
 /**
  * Html — a fragment of raw HTML, kept verbatim. Used for both HTML blocks (flow) and inline raw HTML (phrasing); the same node type serves both, as mdast specifies.
  *
+ * @see {@link Html.Encoded} for the `html` record with `position` and `value`
  * @category models
  
  */
@@ -496,6 +525,7 @@ export declare namespace Html {
   /**
    * The plain encoded fields of {@link Html}.
    *
+   * @see {@link Html} for the schema that checks the `html` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -508,6 +538,7 @@ export declare namespace Html {
 /**
  * Break — a hard line break.
  *
+ * @see {@link Break.Encoded} for the `break` record with `breakStyle` and `position`
  * @category models
  
  */
@@ -534,6 +565,7 @@ export declare namespace Break {
   /**
    * The plain encoded fields of {@link Break}.
    *
+   * @see {@link Break} for the schema that checks the `break` record with `breakStyle` and `position`
    * @category models
    */
   export interface Encoded {
@@ -546,6 +578,7 @@ export declare namespace Break {
 /**
  * Image — an inline image (`![alt](url "title")`).
  *
+ * @see {@link Image.Encoded} for the `image` record with `alt` and `position`
  * @category models
  
  */
@@ -582,6 +615,7 @@ export declare namespace Image {
   /**
    * The plain encoded fields of {@link Image}.
    *
+   * @see {@link Image} for the schema that checks the `image` record with `alt` and `position`
    * @category models
    */
   export interface Encoded {
@@ -596,6 +630,7 @@ export declare namespace Image {
 /**
  * ImageReference — an image referring to a Definition by identifier (`![alt][ref]`).
  *
+ * @see {@link ImageReference.Encoded} for the `imageReference` record with `alt` and `identifier`
  * @category models
  
  */
@@ -645,6 +680,7 @@ export declare namespace ImageReference {
   /**
    * The plain encoded fields of {@link ImageReference}.
    *
+   * @see {@link ImageReference} for the schema that checks the `imageReference` record with `alt` and `identifier`
    * @category models
    */
   export interface Encoded {
@@ -660,6 +696,7 @@ export declare namespace ImageReference {
 /**
  * Emphasis — `*foo*` or `_foo_`.
  *
+ * @see {@link Emphasis.Encoded} for the `emphasis` record with `children` and `markerChar`
  * @category models
  
  */
@@ -691,6 +728,7 @@ export declare namespace Emphasis {
   /**
    * The plain encoded fields of {@link Emphasis}.
    *
+   * @see {@link Emphasis} for the schema that checks the `emphasis` record with `children` and `markerChar`
    * @category models
    */
   export interface Encoded {
@@ -704,6 +742,7 @@ export declare namespace Emphasis {
 /**
  * Strong — `**foo**` or `__foo__`.
  *
+ * @see {@link Strong.Encoded} for the `strong` record with `children` and `markerChar`
  * @category models
  
  */
@@ -737,6 +776,7 @@ export declare namespace Strong {
   /**
    * The plain encoded fields of {@link Strong}.
    *
+   * @see {@link Strong} for the schema that checks the `strong` record with `children` and `markerChar`
    * @category models
    */
   export interface Encoded {
@@ -750,6 +790,7 @@ export declare namespace Strong {
 /**
  * Delete — GFM strikethrough (`~~foo~~`). Content that is no longer accurate or relevant.
  *
+ * @see {@link Delete.Encoded} for the `delete` record with `children` and `position`
  * @category models
  
  */
@@ -780,6 +821,7 @@ export declare namespace Delete {
   /**
    * The plain encoded fields of {@link Delete}.
    *
+   * @see {@link Delete} for the schema that checks the `delete` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -792,6 +834,7 @@ export declare namespace Delete {
 /**
  * Link — an inline link (`[text](url "title")`), including autolinks.
  *
+ * @see {@link Link.Encoded} for the `link` record with `children` and `position`
  * @category models
  
  */
@@ -828,6 +871,7 @@ export declare namespace Link {
   /**
    * The plain encoded fields of {@link Link}.
    *
+   * @see {@link Link} for the schema that checks the `link` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -842,6 +886,7 @@ export declare namespace Link {
 /**
  * LinkReference — a link referring to a Definition by identifier (`[text][ref]`).
  *
+ * @see {@link LinkReference.Encoded} for the `linkReference` record with `children` and `identifier`
  * @category models
  
  */
@@ -890,6 +935,7 @@ export declare namespace LinkReference {
   /**
    * The plain encoded fields of {@link LinkReference}.
    *
+   * @see {@link LinkReference} for the schema that checks the `linkReference` record with `children` and `identifier`
    * @category models
    */
   export interface Encoded {
@@ -905,6 +951,7 @@ export declare namespace LinkReference {
 /**
  * FootnoteReference — a GFM footnote marker (`[^alpha]`), associating this point in the text with a FootnoteDefinition by identifier.
  *
+ * @see {@link FootnoteReference.Encoded} for the `footnoteReference` record with `identifier` and `label`
  * @category models
  
  */
@@ -943,6 +990,7 @@ export declare namespace FootnoteReference {
   /**
    * The plain encoded fields of {@link FootnoteReference}.
    *
+   * @see {@link FootnoteReference} for the schema that checks the `footnoteReference` record with `identifier` and `label`
    * @category models
    */
   export interface Encoded {
@@ -956,6 +1004,7 @@ export declare namespace FootnoteReference {
 /**
  * Nodes admitted as inline text and markup, including constructed MDX text elements and expressions.
  *
+ * @see {@link PhrasingContent.Encoded} for the alternatives defined by `PhrasingContentEncoded`
  * @category models
  
  */
@@ -988,6 +1037,7 @@ export declare namespace PhrasingContent {
   /**
    * The encoded form accepted by `PhrasingContent`.
    *
+   * @see {@link PhrasingContent} for the schema that checks the alternatives defined by `PhrasingContentEncoded`
    * @category models
    */
   export type Encoded = PhrasingContentEncoded
@@ -1014,6 +1064,7 @@ type PhrasingContentShape =
 /**
  * ThematicBreak — a horizontal rule (`---`, `***`, `___`).
  *
+ * @see {@link ThematicBreak.Encoded} for the `thematicBreak` record with `markerChar` and `position`
  * @category models
  
  */
@@ -1042,6 +1093,7 @@ export declare namespace ThematicBreak {
   /**
    * The plain encoded fields of {@link ThematicBreak}.
    *
+   * @see {@link ThematicBreak} for the schema that checks the `thematicBreak` record with `markerChar` and `position`
    * @category models
    */
   export interface Encoded {
@@ -1054,6 +1106,7 @@ export declare namespace ThematicBreak {
 /**
  * Code — a code block, fenced or indented.
  *
+ * @see {@link Code.Encoded} for the `code` record with `fenceChar` and `fenceLength`
  * @category models
  
  */
@@ -1104,6 +1157,7 @@ export declare namespace Code {
   /**
    * The plain encoded fields of {@link Code}.
    *
+   * @see {@link Code} for the schema that checks the `code` record with `fenceChar` and `fenceLength`
    * @category models
    */
   export interface Encoded {
@@ -1121,6 +1175,7 @@ export declare namespace Code {
 /**
  * Definition — a link reference definition (`[ref]: /url "title"`).
  *
+ * @see {@link Definition.Encoded} for the `definition` record with `identifier` and `label`
  * @category models
  
  */
@@ -1167,6 +1222,7 @@ export declare namespace Definition {
   /**
    * The plain encoded fields of {@link Definition}.
    *
+   * @see {@link Definition} for the schema that checks the `definition` record with `identifier` and `label`
    * @category models
    */
   export interface Encoded {
@@ -1182,6 +1238,7 @@ export declare namespace Definition {
 /**
  * FootnoteDefinition — a GFM footnote definition (`[^alpha]: bravo.`), the content a FootnoteReference points at.
  *
+ * @see {@link FootnoteDefinition.Encoded} for the `footnoteDefinition` record with `children` and `identifier`
  * @category models
  
  */
@@ -1226,6 +1283,7 @@ export declare namespace FootnoteDefinition {
   /**
    * The plain encoded fields of {@link FootnoteDefinition}.
    *
+   * @see {@link FootnoteDefinition} for the schema that checks the `footnoteDefinition` record with `children` and `identifier`
    * @category models
    */
   export interface Encoded {
@@ -1240,6 +1298,7 @@ export declare namespace FootnoteDefinition {
 /**
  * Paragraph — a run of phrasing content.
  *
+ * @see {@link Paragraph.Encoded} for the `paragraph` record with `children` and `position`
  * @category models
  
  */
@@ -1266,6 +1325,7 @@ export declare namespace Paragraph {
   /**
    * The plain encoded fields of {@link Paragraph}.
    *
+   * @see {@link Paragraph} for the schema that checks the `paragraph` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -1278,6 +1338,7 @@ export declare namespace Paragraph {
 /**
  * Heading — an ATX or setext heading of depth 1 to 6.
  *
+ * @see {@link Heading.Encoded} for the `heading` record with `children` and `depth`
  * @category models
  
  */
@@ -1310,6 +1371,7 @@ export declare namespace Heading {
   /**
    * The plain encoded fields of {@link Heading}.
    *
+   * @see {@link Heading} for the schema that checks the `heading` record with `children` and `depth`
    * @category models
    */
   export interface Encoded {
@@ -1324,6 +1386,7 @@ export declare namespace Heading {
 /**
  * ListItem — one item of a List.
  *
+ * @see {@link ListItem.Encoded} for the `listItem` record with `checked` and `children`
  * @category models
  
  */
@@ -1358,6 +1421,7 @@ export declare namespace ListItem {
   /**
    * The plain encoded fields of {@link ListItem}.
    *
+   * @see {@link ListItem} for the schema that checks the `listItem` record with `checked` and `children`
    * @category models
    */
   export interface Encoded {
@@ -1372,6 +1436,7 @@ export declare namespace ListItem {
 /**
  * List — an ordered or unordered list.
  *
+ * @see {@link List.Encoded} for the `list` record with `bulletChar` and `children`
  * @category models
  
  */
@@ -1422,6 +1487,7 @@ export declare namespace List {
   /**
    * The plain encoded fields of {@link List}.
    *
+   * @see {@link List} for the schema that checks the `list` record with `bulletChar` and `children`
    * @category models
    */
   export interface Encoded {
@@ -1439,6 +1505,7 @@ export declare namespace List {
 /**
  * Blockquote — a section quoted from somewhere else.
  *
+ * @see {@link Blockquote.Encoded} for the `blockquote` record with `children` and `position`
  * @category models
  
  */
@@ -1465,6 +1532,7 @@ export declare namespace Blockquote {
   /**
    * The plain encoded fields of {@link Blockquote}.
    *
+   * @see {@link Blockquote} for the schema that checks the `blockquote` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -1477,6 +1545,7 @@ export declare namespace Blockquote {
 /**
  * TableCell — one cell of a TableRow: a header cell if its grandparent Table's first row, a data cell otherwise.
  *
+ * @see {@link TableCell.Encoded} for the `tableCell` record with `children` and `position`
  * @category models
  
  */
@@ -1509,6 +1578,7 @@ export declare namespace TableCell {
   /**
    * The plain encoded fields of {@link TableCell}.
    *
+   * @see {@link TableCell} for the schema that checks the `tableCell` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -1521,6 +1591,7 @@ export declare namespace TableCell {
 /**
  * Table-cell nodes admitted as children of a table row.
  *
+ * @see {@link RowContent.Encoded} for the alternatives defined by `RowContentEncoded`
  * @category models
  
  */
@@ -1534,6 +1605,7 @@ export declare namespace RowContent {
   /**
    * The encoded form accepted by `RowContent`.
    *
+   * @see {@link RowContent} for the schema that checks the alternatives defined by `RowContentEncoded`
    * @category models
    */
   export type Encoded = RowContentEncoded
@@ -1544,6 +1616,7 @@ type RowContentShape = TableCell
 /**
  * TableRow — one row of a Table: the labels of the columns if it is the table's first row, a data row otherwise.
  *
+ * @see {@link TableRow.Encoded} for the `tableRow` record with `children` and `position`
  * @category models
  
  */
@@ -1575,6 +1648,7 @@ export declare namespace TableRow {
   /**
    * The plain encoded fields of {@link TableRow}.
    *
+   * @see {@link TableRow} for the schema that checks the `tableRow` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -1587,6 +1661,7 @@ export declare namespace TableRow {
 /**
  * Table-row nodes admitted as children of a table.
  *
+ * @see {@link TableContent.Encoded} for the alternatives defined by `TableContentEncoded`
  * @category models
  
  */
@@ -1600,6 +1675,7 @@ export declare namespace TableContent {
   /**
    * The encoded form accepted by `TableContent`.
    *
+   * @see {@link TableContent} for the schema that checks the alternatives defined by `TableContentEncoded`
    * @category models
    */
   export type Encoded = TableContentEncoded
@@ -1610,6 +1686,7 @@ type TableContentShape = TableRow
 /**
  * Table — GFM two-dimensional data.
  *
+ * @see {@link Table.Encoded} for the `table` record with `align` and `children`
  * @category models
  
  */
@@ -1643,6 +1720,7 @@ export declare namespace Table {
   /**
    * The plain encoded fields of {@link Table}.
    *
+   * @see {@link Table} for the schema that checks the `table` record with `align` and `children`
    * @category models
    */
   export interface Encoded {
@@ -1656,6 +1734,7 @@ export declare namespace Table {
 /**
  * Nodes admitted as block content, including GFM tables and footnotes and constructed MDX flow content.
  *
+ * @see {@link FlowContent.Encoded} for the alternatives defined by `FlowContentEncoded`
  * @category models
  
  */
@@ -1686,6 +1765,7 @@ export declare namespace FlowContent {
   /**
    * The encoded form accepted by `FlowContent`.
    *
+   * @see {@link FlowContent} for the schema that checks the alternatives defined by `FlowContentEncoded`
    * @category models
    */
   export type Encoded = FlowContentEncoded
@@ -1708,6 +1788,7 @@ type FlowContentShape =
 /**
  * List-item nodes admitted as children of a list.
  *
+ * @see {@link ListContent.Encoded} for the alternatives defined by `ListContentEncoded`
  * @category models
  
  */
@@ -1721,6 +1802,7 @@ export declare namespace ListContent {
   /**
    * The encoded form accepted by `ListContent`.
    *
+   * @see {@link ListContent} for the schema that checks the alternatives defined by `ListContentEncoded`
    * @category models
    */
   export type Encoded = ListContentEncoded
@@ -1745,6 +1827,7 @@ type ListContentShape = ListItem
 /**
  * MdxJsxAttributeValueExpression — a JSX attribute value written as an expression (`<a b={c} />`); `value` holds the expression source text between the braces, never evaluated or parsed.
  *
+ * @see {@link MdxJsxAttributeValueExpression.Encoded} for the `mdxJsxAttributeValueExpression` record with `position` and `value`
  * @category models
  
  */
@@ -1783,6 +1866,7 @@ export declare namespace MdxJsxAttributeValueExpression {
   /**
    * The plain encoded fields of {@link MdxJsxAttributeValueExpression}.
    *
+   * @see {@link MdxJsxAttributeValueExpression} for the schema that checks the `mdxJsxAttributeValueExpression` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -1801,6 +1885,7 @@ const MdxJsxName = S.NonEmptyString.pipe(
 /**
  * MdxJsxAttribute — a named JSX attribute (`<a b="c" />`). `value` is a string literal, a MdxJsxAttributeValueExpression, or — for a boolean attribute (`<a b />`) — absent or `null`, both of which the mdast-util-mdx-jsx contract spells (its parser writes `null`; absence is the constructed-tree spelling). The serializer treats the two identically.
  *
+ * @see {@link MdxJsxAttribute.Encoded} for the `mdxJsxAttribute` record with `name` and `position`
  * @category models
  
  */
@@ -1841,6 +1926,7 @@ export declare namespace MdxJsxAttribute {
   /**
    * The plain encoded fields of {@link MdxJsxAttribute}.
    *
+   * @see {@link MdxJsxAttribute} for the schema that checks the `mdxJsxAttribute` record with `name` and `position`
    * @category models
    */
   export interface Encoded {
@@ -1854,6 +1940,7 @@ export declare namespace MdxJsxAttribute {
 /**
  * MdxJsxExpressionAttribute — a JSX attribute written whole as an expression (`<a {...b} />`); `value` holds the expression source text between the braces.
  *
+ * @see {@link MdxJsxExpressionAttribute.Encoded} for the `mdxJsxExpressionAttribute` record with `position` and `value`
  * @category models
  
  */
@@ -1890,6 +1977,7 @@ export declare namespace MdxJsxExpressionAttribute {
   /**
    * The plain encoded fields of {@link MdxJsxExpressionAttribute}.
    *
+   * @see {@link MdxJsxExpressionAttribute} for the schema that checks the `mdxJsxExpressionAttribute` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -1902,6 +1990,7 @@ export declare namespace MdxJsxExpressionAttribute {
 /**
  * The union of every node that may appear in a JSX element's `attributes` array. A real `Schema.Union`, as documented on `RowContent`.
  *
+ * @see {@link MdxJsxAttributeContent.Encoded} for the alternatives defined by `MdxJsxAttributeContentEncoded`
  * @category models
  
  */
@@ -1922,6 +2011,7 @@ export declare namespace MdxJsxAttributeContent {
   /**
    * The encoded form accepted by `MdxJsxAttributeContent`.
    *
+   * @see {@link MdxJsxAttributeContent} for the schema that checks the alternatives defined by `MdxJsxAttributeContentEncoded`
    * @category models
    */
   export type Encoded = MdxJsxAttributeContentEncoded
@@ -1954,6 +2044,7 @@ const mdxJsxElementCommonFields = {
 /**
  * MdxJsxFlowElement — a JSX element in flow (block) position (`<Component />` on its own lines). `name` is `null` for a fragment (`<></>`); children are flow content, per the oracle's `BlockContent | DefinitionContent` model.
  *
+ * @see {@link MdxJsxFlowElement.Encoded} for the `mdxJsxFlowElement` record with `attributes` and `children`
  * @category models
  
  */
@@ -1989,6 +2080,7 @@ export declare namespace MdxJsxFlowElement {
   /**
    * The plain encoded fields of {@link MdxJsxFlowElement}.
    *
+   * @see {@link MdxJsxFlowElement} for the schema that checks the `mdxJsxFlowElement` record with `attributes` and `children`
    * @category models
    */
   export interface Encoded {
@@ -2003,6 +2095,7 @@ export declare namespace MdxJsxFlowElement {
 /**
  * MdxJsxTextElement — a JSX element in text (phrasing) position (`a <b>c</b> d`). `name` is `null` for a fragment; children are phrasing content. Refuses attributes on a fragment and an empty-string name, on the same terms as MdxJsxFlowElement.
  *
+ * @see {@link MdxJsxTextElement.Encoded} for the `mdxJsxTextElement` record with `attributes` and `children`
  * @category models
  
  */
@@ -2038,6 +2131,7 @@ export declare namespace MdxJsxTextElement {
   /**
    * The plain encoded fields of {@link MdxJsxTextElement}.
    *
+   * @see {@link MdxJsxTextElement} for the schema that checks the `mdxJsxTextElement` record with `attributes` and `children`
    * @category models
    */
   export interface Encoded {
@@ -2052,6 +2146,7 @@ export declare namespace MdxJsxTextElement {
 /**
  * MdxFlowExpression — an expression in flow (block) position (`{a + b}` on its own lines); `value` holds the expression source text between the braces.
  *
+ * @see {@link MdxFlowExpression.Encoded} for the `mdxFlowExpression` record with `position` and `value`
  * @category models
  
  */
@@ -2085,6 +2180,7 @@ export declare namespace MdxFlowExpression {
   /**
    * The plain encoded fields of {@link MdxFlowExpression}.
    *
+   * @see {@link MdxFlowExpression} for the schema that checks the `mdxFlowExpression` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -2097,6 +2193,7 @@ export declare namespace MdxFlowExpression {
 /**
  * MdxTextExpression — an expression in text (phrasing) position (`a {b} c`); `value` holds the expression source text between the braces.
  *
+ * @see {@link MdxTextExpression.Encoded} for the `mdxTextExpression` record with `position` and `value`
  * @category models
  
  */
@@ -2130,6 +2227,7 @@ export declare namespace MdxTextExpression {
   /**
    * The plain encoded fields of {@link MdxTextExpression}.
    *
+   * @see {@link MdxTextExpression} for the schema that checks the `mdxTextExpression` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -2142,6 +2240,7 @@ export declare namespace MdxTextExpression {
 /**
  * MdxjsEsm — an MDX ESM block (`import`/`export` statements); `value` holds the statement source verbatim.
  *
+ * @see {@link MdxjsEsm.Encoded} for the `mdxjsEsm` record with `position` and `value`
  * @category models
  
  */
@@ -2171,6 +2270,7 @@ export declare namespace MdxjsEsm {
   /**
    * The plain encoded fields of {@link MdxjsEsm}.
    *
+   * @see {@link MdxjsEsm} for the schema that checks the `mdxjsEsm` record with `position` and `value`
    * @category models
    */
   export interface Encoded {
@@ -2185,6 +2285,7 @@ export declare namespace MdxjsEsm {
 /**
  * The frontmatter formats the capture recognizes, keyed by their opening fence: `---` is yaml, `+++` is toml and `---json` is json.
  *
+ * @see {@link FrontmatterFormat.Encoded} for the input alternatives including `"yaml"` and `"toml"`
  * @category models
  
  */
@@ -2202,6 +2303,7 @@ export declare namespace FrontmatterFormat {
   /**
    * The encoded form accepted by `FrontmatterFormat`.
    *
+   * @see {@link FrontmatterFormat} for the schema that distinguishes the cases including `"yaml"` and `"toml"`
    * @category models
    */
   export type Encoded = "yaml" | "toml" | "json"
@@ -2210,6 +2312,7 @@ export declare namespace FrontmatterFormat {
 /**
  * Frontmatter — the raw, fidelity-preserving capture of a document's metadata block. `value` is the source text between the fences, exactly as written (never inline-parsed, never decoded); `format` records which fence captured it. The position spans the whole block including both fence lines.
  *
+ * @see {@link Frontmatter.Encoded} for the `frontmatter` record with `format` and `position`
  * @category models
  
  */
@@ -2249,6 +2352,7 @@ export declare namespace Frontmatter {
   /**
    * The plain encoded fields of {@link Frontmatter}.
    *
+   * @see {@link Frontmatter} for the schema that checks the `frontmatter` record with `format` and `position`
    * @category models
    */
   export interface Encoded {
@@ -2262,6 +2366,7 @@ export declare namespace Frontmatter {
 /**
  * Captured frontmatter metadata admitted at the document root.
  *
+ * @see {@link FrontmatterContent.Encoded} for the alternatives defined by `FrontmatterContentEncoded`
  * @category models
  
  */
@@ -2277,6 +2382,7 @@ export declare namespace FrontmatterContent {
   /**
    * The encoded form accepted by `FrontmatterContent`.
    *
+   * @see {@link FrontmatterContent} for the schema that checks the alternatives defined by `FrontmatterContentEncoded`
    * @category models
    */
   export type Encoded = FrontmatterContentEncoded
@@ -2289,6 +2395,7 @@ type FrontmatterContentShape = Frontmatter
 /**
  * Root — a whole document, and the only node that is never a child.
  *
+ * @see {@link Root.Encoded} for the `root` record with `children` and `position`
  * @category models
  
  */
@@ -2336,6 +2443,7 @@ export declare namespace Root {
   /**
    * The plain encoded fields of {@link Root}.
    *
+   * @see {@link Root} for the schema that checks the `root` record with `children` and `position`
    * @category models
    */
   export interface Encoded {
@@ -2358,6 +2466,7 @@ type MarkdownNodeShape =
 /**
  * Every node admitted in a markdown tree, including the root and all content categories.
  *
+ * @see {@link MarkdownNode.Encoded} for the alternatives defined by `MarkdownNodeEncoded`
  * @category models
  
  */
@@ -2407,6 +2516,7 @@ export declare namespace MarkdownNode {
   /**
    * The encoded form accepted by `MarkdownNode`.
    *
+   * @see {@link MarkdownNode} for the schema that checks the alternatives defined by `MarkdownNodeEncoded`
    * @category models
    */
   export type Encoded = MarkdownNodeEncoded
@@ -2521,6 +2631,7 @@ export type MarkdownNodeEncoded =
 /**
  * Every node `type` discriminator: the 26 core tags and the 8 MDX tags, including the three JSX attribute carriers.
  *
+ * @see {@link MarkdownNodeKind.Encoded} for the input alternatives including `"root"` and `"paragraph"`
  * @category models
  
  */
@@ -2573,6 +2684,7 @@ export declare namespace MarkdownNodeKind {
   /**
    * The encoded form accepted by `MarkdownNodeKind`.
    *
+   * @see {@link MarkdownNodeKind} for the schema that distinguishes the cases including `"root"` and `"paragraph"`
    * @category models
    */
   export type Encoded =

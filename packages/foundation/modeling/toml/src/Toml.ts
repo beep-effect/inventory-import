@@ -54,6 +54,7 @@ import { stringifyValue } from "./internal/stringifyValue.ts"
  * TomlStringifyOptions.make({}).newline // => "\n"
  * ```
  *
+ * @see {@link TomlStringifyOptions.Encoded} for the `newline` field
  * @category models
  */
 export class TomlStringifyOptions extends S.Opaque<TomlStringifyOptions, { readonly brand: unique symbol }>()(
@@ -76,6 +77,7 @@ export declare namespace TomlStringifyOptions {
   /**
    * `TomlStringifyOptions` as it is encoded.
    *
+   * @see {@link TomlStringifyOptions} for the schema that checks the `newline` field
    * @category models
    */
   export interface Encoded {
@@ -102,6 +104,7 @@ export declare namespace TomlStringifyOptions {
  * TomlParseError.make({ diagnostics: [] }).message // => "TOML parse failed with 0 errors"
  * ```
  *
+ * @see {@link TomlParseError.Encoded} for the `_tag` and `diagnostics` fields
  * @category errors
  */
 export class TomlParseError extends S.TaggedError<TomlParseError, { readonly brand: unique symbol }>(
@@ -214,6 +217,7 @@ export declare namespace TomlParseError {
   /**
    * `TomlParseError` as it is encoded.
    *
+   * @see {@link TomlParseError} for the schema that checks the `_tag` and `diagnostics` fields
    * @category models
    */
   export interface Encoded {
@@ -235,6 +239,7 @@ export declare namespace TomlParseError {
  * Result.isFailure(result) && result.failure.diagnostic.code // => "UnsupportedValue"
  * ```
  *
+ * @see {@link TomlStringifyError.Encoded} for the `_tag` and `diagnostic` fields
  * @category errors
  */
 export class TomlStringifyError extends S.TaggedError<TomlStringifyError, { readonly brand: unique symbol }>(
@@ -276,6 +281,7 @@ export declare namespace TomlStringifyError {
   /**
    * `TomlStringifyError` as it is encoded.
    *
+   * @see {@link TomlStringifyError} for the schema that checks the `_tag` and `diagnostic` fields
    * @category models
    */
   export interface Encoded {

@@ -49,6 +49,7 @@ import { $I } from "./internal/identity.ts"
  * // => false
  * ```
  *
+ * @see {@link ClassKey.Encoded} for the class key supplied as a string
  * @category models
  */
 export const ClassKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
@@ -60,6 +61,7 @@ export declare namespace ClassKey {
   /**
    * `ClassKey` on the wire.
    *
+   * @see {@link ClassKey} for the schema that checks the class key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -85,6 +87,7 @@ export declare namespace ClassKey {
  * // => false
  * ```
  *
+ * @see {@link GistName.Encoded} for the gist name supplied as a string
  * @category models
  */
 export const GistName = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
@@ -96,6 +99,7 @@ export declare namespace GistName {
   /**
    * `GistName` on the wire.
    *
+   * @see {@link GistName} for the schema that checks the gist name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -121,6 +125,7 @@ export declare namespace GistName {
  * // => false
  * ```
  *
+ * @see {@link GistPropertyName.Encoded} for the gist property name supplied as a string
  * @category models
  */
 export const GistPropertyName = S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/)).pipe(
@@ -132,6 +137,7 @@ export declare namespace GistPropertyName {
   /**
    * `GistPropertyName` on the wire.
    *
+   * @see {@link GistPropertyName} for the schema that checks the gist property name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -157,6 +163,7 @@ export declare namespace GistPropertyName {
  * // => false
  * ```
  *
+ * @see {@link SchemeKey.Encoded} for the scheme key supplied as a string
  * @category models
  */
 export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
@@ -168,6 +175,7 @@ export declare namespace SchemeKey {
   /**
    * `SchemeKey` on the wire.
    *
+   * @see {@link SchemeKey} for the schema that checks the scheme key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -199,6 +207,7 @@ const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "s
  * // => false
  * ```
  *
+ * @see {@link PropertyKey.Encoded} for the property key supplied as a string
  * @category models
  */
 export const PropertyKey = S.String.check(
@@ -221,6 +230,7 @@ export declare namespace PropertyKey {
   /**
    * `PropertyKey` on the wire.
    *
+   * @see {@link PropertyKey} for the schema that checks the property key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -246,6 +256,7 @@ export declare namespace PropertyKey {
  * // => false
  * ```
  *
+ * @see {@link Notation.Encoded} for the notation supplied as a string
  * @category models
  */
 export const Notation = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/)).pipe(
@@ -257,6 +268,7 @@ export declare namespace Notation {
   /**
    * `Notation` on the wire.
    *
+   * @see {@link Notation} for the schema that checks the notation supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -283,6 +295,7 @@ export declare namespace Notation {
  * // => false
  * ```
  *
+ * @see {@link TermKey.Encoded} for the term key supplied as a string
  * @category models
  */
 export const TermKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
@@ -294,6 +307,7 @@ export declare namespace TermKey {
   /**
    * `TermKey` on the wire.
    *
+   * @see {@link TermKey} for the schema that checks the term key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -306,6 +320,7 @@ export declare namespace TermKey {
  *
  * A name for people, in English, written by hand and never derived from a key (`skos:prefLabel`, `skos:altLabel`).
  *
+ * @see {@link Label.Encoded} for the label supplied as a string
  * @category models
  */
 export const Label = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(80)).pipe(
@@ -317,6 +332,7 @@ export declare namespace Label {
   /**
    * `Label` on the wire.
    *
+   * @see {@link Label} for the schema that checks the label supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -330,6 +346,7 @@ export declare namespace Label {
  * One sentence: a definition (`skos:definition`, the genus, then the difference), an identity criterion, or the reason
  * a class has no parent.
  *
+ * @see {@link Definition.Encoded} for the definition supplied as a string
  * @category models
  */
 export const Definition = S.Trimmed.check(S.isMinLength(12), S.isMaxLength(400)).pipe(
@@ -344,6 +361,7 @@ export declare namespace Definition {
   /**
    * `Definition` on the wire.
    *
+   * @see {@link Definition} for the schema that checks the definition supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -358,6 +376,7 @@ export declare namespace Definition {
  * `Category` gathers classes of different kinds and supplies no identity criterion (decision 12); which criterion
  * each other tag carries is gate 4's rule C7.
  *
+ * @see {@link KindTag.Encoded} for the input alternatives including `"Kind"` and `"Subkind"`
  * @category models
  */
 export const KindTag = LiteralKit([
@@ -392,6 +411,7 @@ export declare namespace KindTag {
   /**
    * `KindTag` on the wire.
    *
+   * @see {@link KindTag} for the schema that distinguishes the cases including `"Kind"` and `"Subkind"`
    * @category models
    */
   export type Encoded =
@@ -427,6 +447,7 @@ export declare namespace KindTag {
  * // => false
  * ```
  *
+ * @see {@link XsdDatatype.Encoded} for the datatype name with its `xsd:` prefix
  * @category models
  */
 // literal-case: XML Schema datatype local names (W3C), written into the projected Turtle as written
@@ -442,6 +463,7 @@ export declare namespace XsdDatatype {
   /**
    * The encoded form accepted by the `XsdDatatype` schema.
    *
+   * @see {@link XsdDatatype} for the schema that checks the datatype name with its `xsd:` prefix
    * @category models
    */
   export type Encoded = `xsd:${XsdTerm}`
@@ -464,6 +486,7 @@ export declare namespace XsdDatatype {
  * // => 3
  * ```
  *
+ * @see {@link Ratification.Encoded} for the `decision` field
  * @category models
  */
 export class Ratification extends S.Opaque<Ratification, { readonly brand: unique symbol }>()(
@@ -480,6 +503,7 @@ export declare namespace Ratification {
   /**
    * `Ratification` on the wire.
    *
+   * @see {@link Ratification} for the schema that checks the `decision` field
    * @category models
    */
   export interface Encoded {
@@ -505,6 +529,7 @@ const since = S.SemVerFromString.pipe(
  * A term retired in favour of another of its own table: the successor named at that retirement, kept when the
  * successor later retires itself (report 05's V14), so an earlier replacement never fails for a later one.
  *
+ * @see {@link ReplacedTerm.Encoded} for fields such as `kind` and `replacedBy`
  * @category models
  */
 export class ReplacedTerm extends S.Opaque<ReplacedTerm, { readonly brand: unique symbol }>()(
@@ -523,6 +548,7 @@ export declare namespace ReplacedTerm {
   /**
    * `ReplacedTerm` on the wire.
    *
+   * @see {@link ReplacedTerm} for the schema that checks fields such as `kind` and `replacedBy`
    * @category models
    */
   export interface Encoded {
@@ -539,6 +565,7 @@ export declare namespace ReplacedTerm {
  *
  * A term retired with nothing in its place, and why: a retirement with no successor always says its reason.
  *
+ * @see {@link WithdrawnTerm.Encoded} for fields such as `kind` and `reason`
  * @category models
  */
 export class WithdrawnTerm extends S.Opaque<WithdrawnTerm, { readonly brand: unique symbol }>()(
@@ -553,6 +580,7 @@ export declare namespace WithdrawnTerm {
   /**
    * `WithdrawnTerm` on the wire.
    *
+   * @see {@link WithdrawnTerm} for the schema that checks fields such as `kind` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -570,6 +598,7 @@ export declare namespace WithdrawnTerm {
  * A term's retirement (decision 33): replaced by a successor, or withdrawn with a reason. A retired term keeps its
  * label and definition and stays in the module for good, since a stored IRI or notation may still name it.
  *
+ * @see {@link Deprecation.Encoded} for the input alternatives `ReplacedTerm.Encoded` and `WithdrawnTerm.Encoded`
  * @category models
  */
 export const Deprecation = DeprecationKind.mapMembers(() => Tuple.make(ReplacedTerm, WithdrawnTerm)).pipe(
@@ -582,6 +611,7 @@ export declare namespace Deprecation {
   /**
    * `Deprecation` on the wire.
    *
+   * @see {@link Deprecation} for the schema that distinguishes the cases `ReplacedTerm.Encoded` and `WithdrawnTerm.Encoded`
    * @category models
    */
   export type Encoded = ReplacedTerm.Encoded | WithdrawnTerm.Encoded
@@ -600,6 +630,7 @@ const ParentKind = LiteralKit(["Gist", "Local", "None"])
  *
  * A class directly under one gist class the vocabulary's gist projection admits.
  *
+ * @see {@link GistParent.Encoded} for the `kind` and `name` fields
  * @category models
  */
 export class GistParent extends S.Opaque<GistParent, { readonly brand: unique symbol }>()(
@@ -613,6 +644,7 @@ export declare namespace GistParent {
   /**
    * `GistParent` on the wire.
    *
+   * @see {@link GistParent} for the schema that checks the `kind` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -628,6 +660,7 @@ export declare namespace GistParent {
  *
  * A class directly under another class of the same vocabulary.
  *
+ * @see {@link LocalParent.Encoded} for the `kind` and `key` fields
  * @category models
  */
 export class LocalParent extends S.Opaque<LocalParent, { readonly brand: unique symbol }>()(
@@ -641,6 +674,7 @@ export declare namespace LocalParent {
   /**
    * `LocalParent` on the wire.
    *
+   * @see {@link LocalParent} for the schema that checks the `kind` and `key` fields
    * @category models
    */
   export interface Encoded {
@@ -657,6 +691,7 @@ export declare namespace LocalParent {
  * A class with no parent, and why. Its reason is compared with the vocabulary's committed exception list, which says
  * who allowed it; the list is a file apart from the vocabulary, not part of it.
  *
+ * @see {@link NoParent.Encoded} for the `kind` and `reason` fields
  * @category models
  */
 export class NoParent extends S.Opaque<NoParent, { readonly brand: unique symbol }>()(
@@ -670,6 +705,7 @@ export declare namespace NoParent {
   /**
    * `NoParent` on the wire.
    *
+   * @see {@link NoParent} for the schema that checks the `kind` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -685,6 +721,7 @@ export declare namespace NoParent {
  *
  * A class's one identity-bearing parent: a gist class, a class of the vocabulary, or none with the reason.
  *
+ * @see {@link ParentLink.Encoded} for the input alternatives including `GistParent.Encoded` and `LocalParent.Encoded`
  * @category models
  */
 export const ParentLink = ParentKind.mapMembers(() => Tuple.make(GistParent, LocalParent, NoParent)).pipe(
@@ -697,6 +734,7 @@ export declare namespace ParentLink {
   /**
    * `ParentLink` on the wire.
    *
+   * @see {@link ParentLink} for the schema that distinguishes the cases including `GistParent.Encoded` and `LocalParent.Encoded`
    * @category models
    */
   export type Encoded = GistParent.Encoded | LocalParent.Encoded | NoParent.Encoded
@@ -714,6 +752,7 @@ const IdentityKind = LiteralKit(["Stated", "Inherited"])
  * or an email is refused by what it states, not by a word match on its sentence. An empty `restsOn` states no basis the
  * vocabulary has, as a criterion on a body no record holds does.
  *
+ * @see {@link StatedIdentity.Encoded} for fields such as `kind` and `criterion`
  * @category models
  */
 export class StatedIdentity extends S.Opaque<StatedIdentity, { readonly brand: unique symbol }>()(
@@ -734,6 +773,7 @@ export declare namespace StatedIdentity {
   /**
    * `StatedIdentity` on the wire.
    *
+   * @see {@link StatedIdentity} for the schema that checks fields such as `kind` and `criterion`
    * @category models
    */
   export interface Encoded {
@@ -750,6 +790,7 @@ export declare namespace StatedIdentity {
  *
  * The class takes its identity criterion from its parent, which must then be a class of the same vocabulary.
  *
+ * @see {@link InheritedIdentity.Encoded} for the `kind` field
  * @category models
  */
 export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly brand: unique symbol }>()(
@@ -762,6 +803,7 @@ export declare namespace InheritedIdentity {
   /**
    * `InheritedIdentity` on the wire.
    *
+   * @see {@link InheritedIdentity} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -776,6 +818,7 @@ export declare namespace InheritedIdentity {
  *
  * A class's one identity criterion: stated, or inherited from its parent.
  *
+ * @see {@link IdentityCriterion.Encoded} for the input alternatives `StatedIdentity.Encoded` and `InheritedIdentity.Encoded`
  * @category models
  */
 export const IdentityCriterion = IdentityKind.mapMembers(() => Tuple.make(StatedIdentity, InheritedIdentity)).pipe(
@@ -788,6 +831,7 @@ export declare namespace IdentityCriterion {
   /**
    * `IdentityCriterion` on the wire.
    *
+   * @see {@link IdentityCriterion} for the schema that distinguishes the cases `StatedIdentity.Encoded` and `InheritedIdentity.Encoded`
    * @category models
    */
   export type Encoded = StatedIdentity.Encoded | InheritedIdentity.Encoded
@@ -820,6 +864,7 @@ const RangeKind = LiteralKit(["Class", "Scheme", "External"])
  *
  * The values of an object property are instances of one class of the vocabulary.
  *
+ * @see {@link ClassRange.Encoded} for the `kind` and `key` fields
  * @category models
  */
 export class ClassRange extends S.Opaque<ClassRange, { readonly brand: unique symbol }>()(
@@ -833,6 +878,7 @@ export declare namespace ClassRange {
   /**
    * `ClassRange` on the wire.
    *
+   * @see {@link ClassRange} for the schema that checks the `kind` and `key` fields
    * @category models
    */
   export interface Encoded {
@@ -848,6 +894,7 @@ export declare namespace ClassRange {
  *
  * The values of an object property are concepts of one scheme of the vocabulary; no `rdfs:range` is written.
  *
+ * @see {@link SchemeRange.Encoded} for the `kind` and `key` fields
  * @category models
  */
 export class SchemeRange extends S.Opaque<SchemeRange, { readonly brand: unique symbol }>()(
@@ -861,6 +908,7 @@ export declare namespace SchemeRange {
   /**
    * `SchemeRange` on the wire.
    *
+   * @see {@link SchemeRange} for the schema that checks the `kind` and `key` fields
    * @category models
    */
   export interface Encoded {
@@ -876,6 +924,7 @@ export declare namespace SchemeRange {
  *
  * What an object property's values are: instances of a class, or concepts of a scheme.
  *
+ * @see {@link RangeTarget.Encoded} for the input alternatives including `ClassRange.Encoded` and `SchemeRange.Encoded`
  * @category models
  */
 export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, SchemeRange, ExternalRange)).pipe(
@@ -888,6 +937,7 @@ export declare namespace RangeTarget {
   /**
    * `RangeTarget` on the wire.
    *
+   * @see {@link RangeTarget} for the schema that distinguishes the cases including `ClassRange.Encoded` and `SchemeRange.Encoded`
    * @category models
    */
   export type Encoded = ClassRange.Encoded | SchemeRange.Encoded | ExternalRange.Encoded
@@ -901,6 +951,7 @@ export declare namespace RangeTarget {
  * The gist property a property sits under (`rdfs:subPropertyOf`, decision 16): one on the vocabulary's gist list, whose
  * domain and range the property's own fall under (rule C9).
  *
+ * @see {@link GistPropertyParent.Encoded} for the `kind` and `name` fields
  * @category models
  */
 export class GistPropertyParent extends S.Opaque<GistPropertyParent, { readonly brand: unique symbol }>()(
@@ -914,6 +965,7 @@ export declare namespace GistPropertyParent {
   /**
    * `GistPropertyParent` on the wire.
    *
+   * @see {@link GistPropertyParent} for the schema that checks the `kind` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -930,6 +982,7 @@ export declare namespace GistPropertyParent {
  * Where a property's use is shown when no record fills it: `Fixture`, a test graph only. Absent, a record must name
  * the property.
  *
+ * @see {@link Evidence.Encoded} for the `"Fixture"` input for Evidence
  * @category models
  */
 export const Evidence = LiteralKit(["Fixture"]).pipe(
@@ -941,6 +994,7 @@ export declare namespace Evidence {
   /**
    * `Evidence` on the wire.
    *
+   * @see {@link Evidence} for the schema that checks the `"Fixture"` input for Evidence
    * @category models
    */
   export type Encoded = "Fixture"
@@ -956,6 +1010,7 @@ export declare namespace Evidence {
  * party may change its address, so no identity criterion may rest on such a property (rule C16, report 05's V18,
  * decision 146). The property carries the fact, so the rule names no term of any vocabulary.
  *
+ * @see {@link Designation.Encoded} for the input alternatives `"Name"` and `"Email"`
  * @category models
  */
 export const Designation = LiteralKit(["Name", "Email"]).pipe(
@@ -967,6 +1022,7 @@ export declare namespace Designation {
   /**
    * `Designation` on the wire.
    *
+   * @see {@link Designation} for the schema that distinguishes the cases `"Name"` and `"Email"`
    * @category models
    */
   export type Encoded = "Name" | "Email"
@@ -1032,6 +1088,7 @@ const propertyFields = {
  * `storesId`: a record of it names it on its own annotations alone, and the lift mints no node of it, since an IRI made
  * from another record's id would say something nobody decided.
  *
+ * @see {@link ClassTerm.Encoded} for fields such as `prefLabel` and `altLabels`
  * @category models
  */
 export class ClassTerm extends S.Opaque<ClassTerm, { readonly brand: unique symbol }>()(
@@ -1063,6 +1120,7 @@ export declare namespace ClassTerm {
   /**
    * `ClassTerm` on the wire.
    *
+   * @see {@link ClassTerm} for the schema that checks fields such as `prefLabel` and `altLabels`
    * @category models
    */
   export interface Encoded {
@@ -1099,6 +1157,7 @@ interface PropertyFieldsEncoded {
  *
  * A relation, stated in one direction only: there is no field for an inverse, so none can be written.
  *
+ * @see {@link ObjectPropertyTerm.Encoded} for the `range` field
  * @category models
  */
 export class ObjectPropertyTerm extends S.Opaque<ObjectPropertyTerm, { readonly brand: unique symbol }>()(
@@ -1112,6 +1171,7 @@ export declare namespace ObjectPropertyTerm {
   /**
    * `ObjectPropertyTerm` on the wire.
    *
+   * @see {@link ObjectPropertyTerm} for the schema that checks the `range` field
    * @category models
    */
   export interface Encoded extends PropertyFieldsEncoded {
@@ -1126,6 +1186,7 @@ export declare namespace ObjectPropertyTerm {
  *
  * An attribute of instances of one class, with the literal datatype it is written as.
  *
+ * @see {@link DatatypePropertyTerm.Encoded} for the `datatype` field
  * @category models
  */
 export class DatatypePropertyTerm extends S.Opaque<DatatypePropertyTerm, { readonly brand: unique symbol }>()(
@@ -1139,6 +1200,7 @@ export declare namespace DatatypePropertyTerm {
   /**
    * `DatatypePropertyTerm` on the wire.
    *
+   * @see {@link DatatypePropertyTerm} for the schema that checks the `datatype` field
    * @category models
    */
   export interface Encoded extends PropertyFieldsEncoded {
@@ -1154,6 +1216,7 @@ export declare namespace DatatypePropertyTerm {
  * One code of a concept scheme. Its notation is its key in the scheme, not a field. Where the code is also an
  * individual of a class (a code that is also an instance the vocabulary counts), that class is named.
  *
+ * @see {@link Concept.Encoded} for fields such as `prefLabel` and `altLabels`
  * @category models
  */
 export class Concept extends S.Opaque<Concept, { readonly brand: unique symbol }>()(
@@ -1171,6 +1234,7 @@ export declare namespace Concept {
   /**
    * `Concept` on the wire.
    *
+   * @see {@link Concept} for the schema that checks fields such as `prefLabel` and `altLabels`
    * @category models
    */
   export interface Encoded {
@@ -1192,6 +1256,7 @@ export declare namespace Concept {
  * notation that is a whole number with no leading zero ("1", "12") comes first, in numeric order; an order of display
  * for such codes is not held here.
  *
+ * @see {@link ConceptScheme.Encoded} for fields such as `prefLabel` and `altLabels`
  * @category models
  */
 export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: unique symbol }>()(
@@ -1215,6 +1280,7 @@ export declare namespace ConceptScheme {
   /**
    * `ConceptScheme` on the wire.
    *
+   * @see {@link ConceptScheme} for the schema that checks fields such as `prefLabel` and `altLabels`
    * @category models
    */
   export interface Encoded {
@@ -1260,6 +1326,7 @@ const parsesAsHttpsUrl = S.makeFilter(
  * // => false
  * ```
  *
+ * @see {@link Namespace.Encoded} for the namespace supplied as a string
  * @category models
  */
 export const Namespace = S.String.check(
@@ -1273,6 +1340,7 @@ export declare namespace Namespace {
   /**
    * `Namespace` on the wire.
    *
+   * @see {@link Namespace} for the schema that checks the namespace supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -1298,6 +1366,7 @@ export declare namespace Namespace {
  * // => false
  * ```
  *
+ * @see {@link BaseIri.Encoded} for the base iri supplied as a string
  * @category models
  */
 export const BaseIri = S.String.check(
@@ -1311,6 +1380,7 @@ export declare namespace BaseIri {
   /**
    * `BaseIri` on the wire.
    *
+   * @see {@link BaseIri} for the schema that checks the base iri supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -1323,6 +1393,7 @@ export declare namespace BaseIri {
  *
  * One gist class the vocabulary admits, as a name and a link only: its gist parent when it has one on the list.
  *
+ * @see {@link GistClass.Encoded} for the `parent` field
  * @category models
  */
 export class GistClass extends S.Opaque<GistClass, { readonly brand: unique symbol }>()(
@@ -1339,6 +1410,7 @@ export declare namespace GistClass {
   /**
    * `GistClass` on the wire.
    *
+   * @see {@link GistClass} for the schema that checks the `parent` field
    * @category models
    */
   export interface Encoded {
@@ -1363,6 +1435,7 @@ const gistDomain = GistName.pipe(
  * the pinned release and held only so rule C9 can compare a sub-property with them; decision 16 never copies them into
  * the generated files.
  *
+ * @see {@link GistObjectProperty.Encoded} for fields such as `kind` and `domain`
  * @category models
  */
 export class GistObjectProperty extends S.Opaque<GistObjectProperty, { readonly brand: unique symbol }>()(
@@ -1381,6 +1454,7 @@ export declare namespace GistObjectProperty {
   /**
    * `GistObjectProperty` on the wire.
    *
+   * @see {@link GistObjectProperty} for the schema that checks fields such as `kind` and `domain`
    * @category models
    */
   export interface Encoded {
@@ -1397,6 +1471,7 @@ export declare namespace GistObjectProperty {
  *
  * One gist attribute the vocabulary's properties may sit under, with the domain and the datatype gist declares.
  *
+ * @see {@link GistDatatypeProperty.Encoded} for fields such as `kind` and `domain`
  * @category models
  */
 export class GistDatatypeProperty extends S.Opaque<GistDatatypeProperty, { readonly brand: unique symbol }>()(
@@ -1415,6 +1490,7 @@ export declare namespace GistDatatypeProperty {
   /**
    * `GistDatatypeProperty` on the wire.
    *
+   * @see {@link GistDatatypeProperty} for the schema that checks fields such as `kind` and `domain`
    * @category models
    */
   export interface Encoded {
@@ -1431,6 +1507,7 @@ export declare namespace GistDatatypeProperty {
  *
  * One gist property the vocabulary admits: a relation or an attribute, with the domain and range gist declares.
  *
+ * @see {@link GistProperty.Encoded} for the input alternatives `GistObjectProperty.Encoded` and `GistDatatypeProperty.Encoded`
  * @category models
  */
 export const GistProperty = GistPropertyKind.mapMembers(() =>
@@ -1445,6 +1522,7 @@ export declare namespace GistProperty {
   /**
    * `GistProperty` on the wire.
    *
+   * @see {@link GistProperty} for the schema that distinguishes the cases `GistObjectProperty.Encoded` and `GistDatatypeProperty.Encoded`
    * @category models
    */
   export type Encoded = GistObjectProperty.Encoded | GistDatatypeProperty.Encoded
@@ -1459,6 +1537,7 @@ export declare namespace GistProperty {
  * states between them, as names and links only, and the gist properties its properties sit under. No label or
  * definition of gist's; a gist property's domain and range are held for rule C9 and never projected (decision 16).
  *
+ * @see {@link GistProjection.Encoded} for fields such as `version` and `namespace`
  * @category models
  */
 export class GistProjection extends S.Opaque<GistProjection, { readonly brand: unique symbol }>()(
@@ -1499,6 +1578,7 @@ export declare namespace GistProjection {
   /**
    * `GistProjection` on the wire.
    *
+   * @see {@link GistProjection} for the schema that checks fields such as `version` and `namespace`
    * @category models
    */
   export interface Encoded {
@@ -1520,6 +1600,7 @@ export declare namespace GistProjection {
  * `{ onExcessProperty: "error", errors: "all" }`: a record drops a key its key schema refuses unless excess keys are
  * errors, so a misspelt key would otherwise disappear.
  *
+ * @see {@link Vocabulary.Encoded} for fields such as `base` and `namespace`
  * @category models
  */
 export class Vocabulary extends S.Opaque<Vocabulary, { readonly brand: unique symbol }>()(
@@ -1560,6 +1641,7 @@ export declare namespace Vocabulary {
   /**
    * `Vocabulary` on the wire.
    *
+   * @see {@link Vocabulary} for the schema that checks fields such as `base` and `namespace`
    * @category models
    */
   export interface Encoded {

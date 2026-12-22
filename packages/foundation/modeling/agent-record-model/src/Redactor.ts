@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Bytes with every secret found replaced, and how many of each kind were replaced.
  *
+ * @see {@link Redacted.Encoded} for the `bytes` and `redactions` fields
  * @category models
  */
 export class Redacted extends S.Opaque<Redacted, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace Redacted {
   /**
    * `Redacted` on the wire.
    *
+   * @see {@link Redacted} for the schema that checks the `bytes` and `redactions` fields
    * @category models
    */
   export interface Encoded {

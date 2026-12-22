@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  * never what a person typed or loaded.
  * decision: 2026-11-29-span-vocabulary
  *
+ * @see {@link SpanKey.Encoded} for the accepted span key values
  * @category models
  */
 // literal-case: OpenTelemetry attribute keys (its semantic conventions, and ours in its dotted snake_case), exported as written
@@ -135,6 +136,7 @@ export declare namespace SpanKey {
   /**
    * The registered dotted attribute names as written into spans.
    *
+   * @see {@link SpanKey} for the schema that checks the accepted span key values
    * @category models
    */
   export type Encoded = SpanKey
@@ -147,6 +149,7 @@ export declare namespace SpanKey {
  *
  * A log can carry span keys and its own diagnostic keys. Provider detail is reserved for development logs.
  *
+ * @see {@link LogKey.Encoded} for the accepted log key values
  * @category models
  */
 // literal-case: log keys are protocol labels, written as indexed by the logger
@@ -168,6 +171,7 @@ export declare namespace LogKey {
   /**
    * A log key as it is encoded.
    *
+   * @see {@link LogKey} for the schema that checks the accepted log key values
    * @category models
    */
   export type Encoded = LogKey
@@ -180,6 +184,7 @@ export declare namespace LogKey {
  *
  * An attribute value OTLP keeps typed: a string, a finite number or a boolean.
  *
+ * @see {@link SpanValue.Encoded} for the input alternatives including `string` and `number`
  * @category models
  */
 export const SpanValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
@@ -195,6 +200,7 @@ export declare namespace SpanValue {
   /**
    * An OTLP attribute stored as text, a finite number or a boolean.
    *
+   * @see {@link SpanValue} for the schema that distinguishes the cases including `string` and `number`
    * @category models
    */
   export type Encoded = string | number | boolean
@@ -226,6 +232,7 @@ export type LogAttributes = Partial<R.ReadonlyRecord<LogKey, SpanValue>>
  *
  * decision: 2026-11-29-metrics-four-groups
  *
+ * @see {@link MetricLabel.Encoded} for the accepted metric label values
  * @category models
  */
 // literal-case: OpenTelemetry attribute keys a metric is labelled by, a subset of SpanKey, exported as written
@@ -254,6 +261,7 @@ export declare namespace MetricLabel {
   /**
    * The bounded label names accepted on a metric.
    *
+   * @see {@link MetricLabel} for the schema that checks the accepted metric label values
    * @category models
    */
   export type Encoded = MetricLabel
@@ -273,6 +281,7 @@ export type MetricLabels = Partial<R.ReadonlyRecord<MetricLabel, string>>
  *
  * The kind of a span, as Effect's tracer writes it (`Tracer.SpanKind`): `server` is the span that serves a request.
  *
+ * @see {@link SpanKind.Encoded} for the input alternatives including `"internal"` and `"server"`
  * @category models
  */
 // literal-case: Effect's Tracer.SpanKind (OpenTelemetry's span kinds), which it must equal
@@ -287,6 +296,7 @@ export declare namespace SpanKind {
   /**
    * The span-kind literals sent with traced work.
    *
+   * @see {@link SpanKind} for the schema that distinguishes the cases including `"internal"` and `"server"`
    * @category models
    */
   export type Encoded = "internal" | "server" | "client" | "producer" | "consumer"
@@ -302,6 +312,7 @@ export declare namespace SpanKind {
  *
  * decision: 2026-11-29-outcome-attribute
  *
+ * @see {@link Outcome.Encoded} for the input alternatives including `"Ok"` and `"Refused"`
  * @category models
  */
 export const Outcome = LiteralKit(["Ok", "Refused", "Defect", "Interrupted"]).pipe(
@@ -317,6 +328,7 @@ export declare namespace Outcome {
   /**
    * The recorded outcome labels for a completed span.
    *
+   * @see {@link Outcome} for the schema that distinguishes the cases including `"Ok"` and `"Refused"`
    * @category models
    */
   export type Encoded = "Ok" | "Refused" | "Defect" | "Interrupted"

@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(RawDiagnostic)({ code: "UnexpectedToken", message: "Unexpected token", offset: 0, length: 1 }) // => true
  * ```
  *
+ * @see {@link RawDiagnostic.Encoded} for fields such as `code` and `message`
  * @category models
  */
 export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace RawDiagnostic {
   /**
    * `RawDiagnostic` as it is encoded.
    *
+   * @see {@link RawDiagnostic} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {
@@ -71,6 +73,7 @@ export declare namespace RawDiagnostic {
  * directive.parameters[0] // => "1.2"
  * ```
  *
+ * @see {@link RawDirective.Encoded} for the `name` and `parameters` fields
  * @category models
  */
 export class RawDirective extends S.Opaque<RawDirective, { readonly brand: unique symbol }>()(
@@ -88,6 +91,7 @@ export declare namespace RawDirective {
   /**
    * `RawDirective` as it is encoded.
    *
+   * @see {@link RawDirective} for the schema that checks the `name` and `parameters` fields
    * @category models
    */
   export interface Encoded {
@@ -114,6 +118,7 @@ export declare namespace RawDirective {
  * document.contents // => null
  * ```
  *
+ * @see {@link RawYamlDocument.Encoded} for fields such as `contents` and `errors`
  * @category models
  */
 export class RawYamlDocument extends S.Opaque<RawYamlDocument, { readonly brand: unique symbol }>()(
@@ -179,6 +184,7 @@ export declare namespace RawYamlDocument {
   /**
    * `RawYamlDocument` as it is encoded.
    *
+   * @see {@link RawYamlDocument} for the schema that checks fields such as `contents` and `errors`
    * @category models
    */
   export interface Encoded {
