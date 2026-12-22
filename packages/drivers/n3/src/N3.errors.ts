@@ -1,6 +1,6 @@
 /**
- * The failure of the N3 Turtle codec: why a Turtle source could not be read or a dataset could not be written, and
- * what N3 said about it.
+ * A {@link N3TurtleCodecError} reports why reading or writing Turtle failed.
+ * Its {@link N3TurtleCodecErrorReason} distinguishes the cases.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
+ * The reason carried by a {@link N3TurtleCodecError}.
  * `ParseFailed` is a Turtle source N3 or the RDF model refused, `SerializeFailed` a dataset N3 could not write, and
  * `UnsupportedGraph` a quad outside the default graph, which Turtle cannot hold.
  *
@@ -27,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * N3TurtleCodecErrorReason.is.UnsupportedGraph("UnsupportedGraph") // => true
  * ```
  *
+ * @see {@link N3TurtleCodecErrorReason.Encoded} for the three strings a caller can receive
  * @category models
  */
 export const N3TurtleCodecErrorReason = LiteralKit(["ParseFailed", "SerializeFailed", "UnsupportedGraph"]).pipe(
@@ -41,6 +43,7 @@ export declare namespace N3TurtleCodecErrorReason {
   /**
    * Encoded string literal for {@link N3TurtleCodecErrorReason}.
    *
+   * @see {@link N3TurtleCodecErrorReason} for the checks for each failure reason
    * @category models
    */
   export type Encoded = "ParseFailed" | "SerializeFailed" | "UnsupportedGraph"
@@ -51,6 +54,7 @@ export declare namespace N3TurtleCodecErrorReason {
  *
  * **Details**
  *
+ * A Turtle failure with a {@link N3TurtleCodecErrorReason} and a message.
  * `message` is N3's own words when it gave any, or a sentence naming the term or graph that could not be carried.
  *
  * **Example** (Make a parse failure)
@@ -62,6 +66,7 @@ export declare namespace N3TurtleCodecErrorReason {
  * error.reason // => "ParseFailed"
  * ```
  *
+ * @see {@link N3TurtleCodecError.Encoded} for the tag, reason and message sent to the caller
  * @category errors
  */
 export class N3TurtleCodecError extends S.TaggedError<N3TurtleCodecError, { readonly brand: unique symbol }>(
@@ -81,8 +86,9 @@ export class N3TurtleCodecError extends S.TaggedError<N3TurtleCodecError, { read
 
 export declare namespace N3TurtleCodecError {
   /**
-   * Wire shape of a {@link N3TurtleCodecError}.
+   * Wire shape of a {@link N3TurtleCodecError}, including the {@link N3TurtleCodecErrorReason.Encoded} code.
    *
+   * @see {@link N3TurtleCodecError} for the error that carries the reason and message
    * @category models
    */
   export interface Encoded {

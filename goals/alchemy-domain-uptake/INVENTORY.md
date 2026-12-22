@@ -2859,7 +2859,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The file itself is the check: each of the three tests fails while its part's block (an aggregate with a story, a view, a policy with its Layer) is absent from the model it names.
 - **For the person**: Nothing they see. For whoever reads the code after him: the library's own tutorial can be followed in this repository's nouns, part by part, and a missing part is a red test rather than a gap nobody notices.
 
-### tests-06: Every kind of block has one file ending, held by a law; the two endings already taken are freed _(not verified)_
+### tests-06: Every kind of block has one file ending, held by a law; the two endings already taken are freed
+
+- **[Verified December 21](history/2026-12-21-block-files.md)**. All 70 block file tests passed. The law refused a policy in a view file and named the correct ending. All 17 checked paths matched their package exports.
 
 - **Block**: Project layout, Middleware, RequestContext, Api, ExternalSystem, Command
 - **Where**: `packages/catalog/model/package.json:9-49`, `packages/catalog/model/src/Actor/Actor.context.ts:27-40`, `packages/catalog/model/src/Catalog.model.ts:161-165`, `packages/catalog/model/src/Answer/Answerer.external.ts:55-71`, `packages/catalog/contract/src/Import/Decision.payload.ts:1`, `packages/access/contract/src/People/People.payload.ts:1`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/layout.md:14-37`

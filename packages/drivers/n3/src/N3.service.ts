@@ -1,6 +1,6 @@
 /**
- * The Turtle codec backed by N3.js: it reads Turtle into `@beep/rdf` datasets and writes default-graph datasets back
- * as Turtle, in one order whatever the order the quads were added in.
+ * {@link N3TurtleCodec} reads Turtle into `@beep/rdf` datasets and writes default-graph datasets
+ * in a stable order. {@link N3TurtleCodecLive} provides the N3.js implementation.
  *
  * @packageDocumentation
  */
@@ -54,6 +54,7 @@ const ParsedPrefixMap = Rdf.PrefixMap.pipe(
  *
  * **Details**
  *
+ * Turtle source and optional base IRI for {@link N3TurtleCodecShape.parse}.
  * `baseIri`, when given, resolves the relative IRIs of the source.
  *
  * **Example** (Make a parse request)
@@ -67,6 +68,7 @@ const ParsedPrefixMap = Rdf.PrefixMap.pipe(
  * O.isNone(request.baseIri) // => true
  * ```
  *
+ * @see {@link N3ParseTurtleRequest.Encoded} for the source text and optional base IRI
  * @category models
  */
 export class N3ParseTurtleRequest extends S.Opaque<N3ParseTurtleRequest, { readonly brand: unique symbol }>()(
@@ -84,6 +86,7 @@ export declare namespace N3ParseTurtleRequest {
   /**
    * Wire shape of a {@link N3ParseTurtleRequest}.
    *
+   * @see {@link N3ParseTurtleRequest} for the schema that decodes an omitted base IRI
    * @category models
    */
   export interface Encoded {
@@ -97,6 +100,7 @@ export declare namespace N3ParseTurtleRequest {
  *
  * **Details**
  *
+ * Dataset and prefixes returned by {@link N3TurtleCodecShape.parse}.
  * `prefixes` holds the prefixes the source declared whose labels an RDF prefix map accepts, the default prefix
  * included; it is empty when none was declared.
  *
@@ -110,6 +114,7 @@ export declare namespace N3ParseTurtleRequest {
  * result.prefixes // => {}
  * ```
  *
+ * @see {@link N3ParseTurtleResult.Encoded} for the wire format, where prefixes may be omitted
  * @category models
  */
 export class N3ParseTurtleResult extends S.Opaque<N3ParseTurtleResult, { readonly brand: unique symbol }>()(
@@ -127,6 +132,7 @@ export declare namespace N3ParseTurtleResult {
   /**
    * Wire shape of a {@link N3ParseTurtleResult}.
    *
+   * @see {@link N3ParseTurtleResult} for the schema that decodes the parsed dataset and prefixes
    * @category models
    */
   export interface Encoded {
@@ -140,6 +146,7 @@ export declare namespace N3ParseTurtleResult {
  *
  * **Details**
  *
+ * Dataset and prefixes for {@link N3TurtleCodecShape.serialize}. A named graph causes a {@link N3TurtleCodecError}.
  * `prefixes` are the prefixes the written Turtle declares and abbreviates with; none when left out.
  *
  * **Example** (Make a serialize request)
@@ -154,6 +161,7 @@ export declare namespace N3ParseTurtleResult {
  * HashSet.size(request.dataset.quads) // => 0
  * ```
  *
+ * @see {@link N3SerializeTurtleRequest.Encoded} for the dataset and optional prefixes sent to the writer
  * @category models
  */
 export class N3SerializeTurtleRequest extends S.Opaque<N3SerializeTurtleRequest, { readonly brand: unique symbol }>()(
@@ -171,6 +179,7 @@ export declare namespace N3SerializeTurtleRequest {
   /**
    * Wire shape of a {@link N3SerializeTurtleRequest}.
    *
+   * @see {@link N3SerializeTurtleRequest} for the schema that decodes the dataset before writing
    * @category models
    */
   export interface Encoded {
@@ -182,6 +191,10 @@ export declare namespace N3SerializeTurtleRequest {
 /**
  * N3 Turtle serialize result.
  *
+ * **Details**
+ *
+ * Turtle text returned by {@link N3TurtleCodecShape.serialize}.
+ *
  * **Example** (Make a serialize result)
  *
  * ```ts
@@ -191,6 +204,7 @@ export declare namespace N3SerializeTurtleRequest {
  * result.source // => "@prefix ex: <https://example.test/> ."
  * ```
  *
+ * @see {@link N3SerializeTurtleResult.Encoded} for the object containing the Turtle text
  * @category models
  */
 export class N3SerializeTurtleResult extends S.Opaque<N3SerializeTurtleResult, { readonly brand: unique symbol }>()(
@@ -207,6 +221,7 @@ export declare namespace N3SerializeTurtleResult {
   /**
    * Wire shape of a {@link N3SerializeTurtleResult}.
    *
+   * @see {@link N3SerializeTurtleResult} for the schema that decodes the writer’s output
    * @category models
    */
   export interface Encoded {
@@ -215,14 +230,20 @@ export declare namespace N3SerializeTurtleResult {
 }
 
 /**
- * What the N3 Turtle codec does: read Turtle into a dataset and write a dataset as Turtle.
+ * The operations available through {@link N3TurtleCodec}.
  *
  * @category services
  */
 export interface N3TurtleCodecShape {
-  /** Read a Turtle source into a dataset and the prefixes it declared; fails with `ParseFailed`. */
+  /**
+   * Read a {@link N3ParseTurtleRequest} into a {@link N3ParseTurtleResult}.
+   * Invalid input raises a {@link N3TurtleCodecError} with reason `ParseFailed`.
+   */
   readonly parse: (request: N3ParseTurtleRequest) => Effect.Effect<N3ParseTurtleResult, N3TurtleCodecError>
-  /** Write a default-graph dataset as Turtle; fails with `UnsupportedGraph` or `SerializeFailed`. */
+  /**
+   * Write a {@link N3SerializeTurtleRequest} as a {@link N3SerializeTurtleResult}.
+   * A {@link N3TurtleCodecError} reports `UnsupportedGraph` or `SerializeFailed`.
+   */
   readonly serialize: (request: N3SerializeTurtleRequest) => Effect.Effect<N3SerializeTurtleResult, N3TurtleCodecError>
 }
 
@@ -419,7 +440,8 @@ const serializeTurtle = Effect.fn("N3.serializeTurtle")(function* (
 })
 
 /**
- * The Turtle codec a program asks for: it reads Turtle into `@beep/rdf` values and writes them back.
+ * The {@link N3TurtleCodecShape} operations read Turtle into `@beep/rdf` values and write them back.
+ * Provide {@link N3TurtleCodecLive} to use N3.js.
  *
  * **Details**
  *
@@ -445,7 +467,7 @@ const serializeTurtle = Effect.fn("N3.serializeTurtle")(function* (
 export class N3TurtleCodec extends Context.Service<N3TurtleCodec, N3TurtleCodecShape>()($I.id("N3TurtleCodec")) {}
 
 /**
- * The N3 Turtle codec, backed by N3.js.
+ * The N3.js implementation of {@link N3TurtleCodec}.
  *
  * **Example** (Write an empty dataset)
  *

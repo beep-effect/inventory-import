@@ -30,7 +30,8 @@ export type StatusTone = (typeof states)[number][0]
  *
  * **Details**
  *
- * Neutral is the default. Outline uses the input border and leaves the surface visible.
+ * Neutral is the default {@link StatusTone}. Outline uses the input border and leaves
+ * the surface visible.
  * All other states pair their fill with its matching foreground. Use {@link statusPillWithLabel}
  * to include a localized phrase in the description.
  *
