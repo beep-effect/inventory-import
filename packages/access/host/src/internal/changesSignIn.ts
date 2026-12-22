@@ -10,7 +10,8 @@ import * as Str from "effect/String"
 
 import type { HookEndpointContext } from "@better-auth/core"
 
-type SignInRequest = Pick<HookEndpointContext, "path" | "headers">
+/** Only the endpoint path and enrollment header inform the sign-in policy. */
+export type SignInRequest = Pick<HookEndpointContext, "path" | "headers">
 
 /** The email-code routes double as proof of identity for authenticator enrollment. */
 export const enrollmentRequested = (ctx: SignInRequest) => ctx.headers?.get("x-inventory-authenticator") === "enroll"

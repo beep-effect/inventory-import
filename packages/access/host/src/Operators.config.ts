@@ -14,11 +14,12 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { HookEndpointContext, InternalAdapter } from "@better-auth/core"
+import type { InternalAdapter } from "@better-auth/core"
 import type { BetterAuthPlugin, DBAdapter, Session, User } from "better-auth"
 import {
   APIError,
@@ -36,6 +37,7 @@ import { hook } from "@beep/better-auth/Hooks"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { VerifiedFlag } from "./internal/authRead.ts"
+import type { SignInRequest } from "./internal/changesSignIn.ts"
 import { changesSignIn } from "./internal/changesSignIn.ts"
 import { $I } from "./internal/identity.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
@@ -83,7 +85,7 @@ const refused: {
   (code: string, message: string): APIError
 } = dual(2, (code: string, message: string): APIError => APIError.from("FORBIDDEN", { code, message }))
 
-const guardImpersonation = Effect.fnUntraced(function* (ctx: HookEndpointContext): Effect.fn.Return<void, APIError> {
+const guardImpersonation = Effect.fnUntraced(function* (ctx: SignInRequest): Effect.fn.Return<void, APIError> {
   if (A.contains(grantPaths, ctx.path))
     return yield* Effect.fail(
       refused("OPERATOR_CANNOT_AUTHORIZE", "An operator cannot authorize a client while signed in as a person.")
@@ -417,7 +419,12 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
               const session = found.value
               const impersonating = marked(session.session)
               const operator = namedOperator(operators, session.user)
-              if (impersonating) yield* guardImpersonation(ctx)
+              if (impersonating) {
+                yield* guardImpersonation({
+                  path: ctx.path,
+                  ...R.getSomes({ headers: O.fromUndefinedOr(ctx.headers) })
+                })
+              }
               if (A.contains(membershipPaths, ctx.path) && (operator || impersonating))
                 return yield* Effect.fail(
                   refused("OPERATOR_CANNOT_CHANGE_MEMBERSHIP", "An operator cannot change a membership.")
