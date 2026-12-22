@@ -72,3 +72,24 @@ export const activeSession = Effect.fnUntraced(function* (
   if (current.value.session.userId !== current.value.user.id) return yield* Effect.fail(unavailable())
   return current
 })
+
+/**
+ * Refuse an explicit provider link when the browser is in a support session.
+ *
+ * **Details**
+ *
+ * Better Auth also validates ordinary sign-in against an existing verified address.
+ * Only an explicit link has a target account in the provider callback state.
+ *
+ * @category programs
+ */
+export const supportLinkRefusal = Effect.fn("Auth.supportLinkRefusal")(function* (
+  ctx: GenericEndpointContext,
+  link: O.Option<{ readonly userId: string }>
+): Effect.fn.Return<O.Option<{ error: string }>, APIError> {
+  if (O.isNone(link)) return O.none()
+  const current = yield* activeSession(ctx)
+  return O.exists(current, ({ session }) => marked(session))
+    ? O.some({ error: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+    : O.none()
+})
