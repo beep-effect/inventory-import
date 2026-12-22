@@ -22,6 +22,7 @@ import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, lockfile, ownerOf, reache
  *
  * Everything the selection needs, read from git and the manifests.
  *
+ * @see {@link AffectsInput.Encoded} for fields such as `base` and `subjects`
  * @category models
  */
 export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace AffectsInput {
   /**
    * The encoded value of `AffectsInput`, written out.
    *
+   * @see {@link AffectsInput} for the schema that checks fields such as `base` and `subjects`
    * @category models
    */
   export interface Encoded {
@@ -58,6 +60,7 @@ export declare namespace AffectsInput {
  *
  * One changed file that selects the job, and why.
  *
+ * @see {@link AffectsMatch.Encoded} for the `file` and `why` fields
  * @category models
  */
 export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: unique symbol }>()(
@@ -73,6 +76,7 @@ export declare namespace AffectsMatch {
   /**
    * The encoded value of `AffectsMatch`, written out.
    *
+   * @see {@link AffectsMatch} for the schema that checks the `file` and `why` fields
    * @category models
    */
   export interface Encoded {
@@ -95,6 +99,7 @@ const sinceKey = S.String.pipe(S.annotateKey({ description: "The base commit, sh
  * The answer: the job runs because a subject names no workspace, runs because a changed file reaches it, or skips.
  * Whether it runs and the sentence it prints are read from the case (`affectsRun`, `affectsSentence`).
  *
+ * @see {@link AffectsVerdict.Encoded} for the input alternatives including `UnknownSubjects.Encoded` and `Reached.Encoded`
  * @category models
  */
 export const AffectsVerdict = S.TaggedUnion({
@@ -219,6 +224,7 @@ export declare namespace AffectsVerdict {
   /**
    * The encoded form accepted by the `AffectsVerdict` schema.
    *
+   * @see {@link AffectsVerdict} for the schema that distinguishes the cases including `UnknownSubjects.Encoded` and `Reached.Encoded`
    * @category models
    */
   export type Encoded = UnknownSubjects.Encoded | Reached.Encoded | Skips.Encoded

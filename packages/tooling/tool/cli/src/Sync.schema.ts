@@ -35,6 +35,7 @@ import { plural } from "./internal/reportFormatting.ts"
  * What a sync command does with a place that differs: `Check` names it and fails, `Write` rewrites it, `DryRun`
  * says what `Write` would do and changes nothing.
  *
+ * @see {@link Mode.Encoded} for the input alternatives including `"Check"` and `"Write"`
  * @category models
  */
 export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
@@ -47,6 +48,7 @@ export declare namespace Mode {
   /**
    * The encoded value of `Mode`, written out.
    *
+   * @see {@link Mode} for the schema that distinguishes the cases including `"Check"` and `"Write"`
    * @category models
    */
   export type Encoded = "Check" | "Write" | "DryRun"
@@ -72,6 +74,7 @@ const segment = String.raw`(?:[^/\0.][^/\0]*|\.[^/\0.][^/\0]*|\.\.[^/\0]+)`
  * A file named from the repository's root: relative, and with no `.` or `..` segment, so joined to the root it
  * stays inside the repository. `settle` writes to it.
  *
+ * @see {@link RepoFile.Encoded} for the repo file supplied as a string
  * @category models
  */
 export const RepoFile = S.String.check(
@@ -89,6 +92,7 @@ export declare namespace RepoFile {
   /**
    * The encoded value of `RepoFile`, written out.
    *
+   * @see {@link RepoFile} for the schema that checks the repo file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -106,6 +110,7 @@ const LineNumber = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * stretch of the file to replace. The stretch starts at or before it ends, so a repair never writes a part of the
  * file twice.
  *
+ * @see {@link Drift.Encoded} for fields such as `file` and `line`
  * @category models
  */
 export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.id("Drift"))(
@@ -134,6 +139,7 @@ export declare namespace Drift {
   /**
    * The encoded value of `Drift`, written out.
    *
+   * @see {@link Drift} for the schema that checks fields such as `file` and `line`
    * @category models
    */
   export interface Encoded {
@@ -171,6 +177,7 @@ const clash: {
  * Something a sync command found that it cannot repair itself: two sources that disagree, a path that names
  * nothing, a package no list covers.
  *
+ * @see {@link Problem.Encoded} for the `file` and `message` fields
  * @category models
  */
 export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>($I.id("Problem"))(
@@ -185,6 +192,7 @@ export declare namespace Problem {
   /**
    * The encoded value of `Problem`, written out.
    *
+   * @see {@link Problem} for the schema that checks the `file` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -200,6 +208,7 @@ export declare namespace Problem {
  *
  * What a command planned: the places it looked at, the ones that differ, and what it cannot repair.
  *
+ * @see {@link Plan.Encoded} for fields such as `checked` and `drifts`
  * @category models
  */
 export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id("Plan"))(
@@ -231,6 +240,7 @@ export declare namespace Plan {
   /**
    * The encoded value of `Plan`, written out.
    *
+   * @see {@link Plan} for the schema that checks fields such as `checked` and `drifts`
    * @category models
    */
   export interface Encoded {
@@ -269,6 +279,7 @@ const command = S.String.pipe(S.annotateKey({ description: "The command's name, 
  * What a sync command says: everything agrees, or each place that differs (named, written, or to be written) and
  * each problem it cannot repair.
  *
+ * @see {@link SyncFinding.Encoded} for the input alternatives including `Agrees.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const SyncFinding = S.TaggedUnion({
@@ -590,6 +601,7 @@ export declare namespace SyncFinding {
   /**
    * The encoded form accepted by the `SyncFinding` schema.
    *
+   * @see {@link SyncFinding} for the schema that distinguishes the cases including `Agrees.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

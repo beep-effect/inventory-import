@@ -31,6 +31,7 @@ const written = S.String.pipe(S.annotateKey({ description: "The text as it is wr
  *
  * The kinds of module specifier.
  *
+ * @see {@link ModuleSpecifierKind.Encoded} for the input alternatives including `"Relative"` and `"Builtin"`
  * @category models
  */
 export const ModuleSpecifierKind = LiteralKit(["Relative", "Builtin", "Alias", "Package", "Absolute"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace ModuleSpecifierKind {
   /**
    * The encoded value of `ModuleSpecifierKind`, written out.
    *
+   * @see {@link ModuleSpecifierKind} for the schema that distinguishes the cases including `"Relative"` and `"Builtin"`
    * @category models
    */
   export type Encoded = "Relative" | "Builtin" | "Alias" | "Package" | "Absolute"
@@ -55,6 +57,7 @@ export declare namespace ModuleSpecifierKind {
  *
  * The runtimes whose built-in modules a specifier names by a scheme.
  *
+ * @see {@link BuiltinScheme.Encoded} for the input alternatives including `"node"` and `"bun"`
  * @category models
  */
 // literal-case: the scheme of an import specifier as Node, Bun, Vite and Cloudflare write it (`node:fs`, `bun:test`)
@@ -68,6 +71,7 @@ export declare namespace BuiltinScheme {
   /**
    * `BuiltinScheme` encodes as `"node"`, `"bun"`, `"virtual"`, or `"cloudflare"`.
    *
+   * @see {@link BuiltinScheme} for the schema that distinguishes the cases including `"node"` and `"bun"`
    * @category models
    */
   export type Encoded = "node" | "bun" | "virtual" | "cloudflare"
@@ -80,6 +84,7 @@ export declare namespace BuiltinScheme {
  *
  * Resolves from the importing file’s directory. Leading dot segments can select the current or parent directory.
  *
+ * @see {@link RelativeSpecifier.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class RelativeSpecifier extends S.Opaque<RelativeSpecifier, { readonly brand: unique symbol }>()(
@@ -94,6 +99,7 @@ export declare namespace RelativeSpecifier {
   /**
    * The encoded value of `RelativeSpecifier`, written out.
    *
+   * @see {@link RelativeSpecifier} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -110,6 +116,7 @@ export declare namespace RelativeSpecifier {
  *
  * A runtime's built-in module: `node:fs`, `cloudflare:workers`.
  *
+ * @see {@link BuiltinSpecifier.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class BuiltinSpecifier extends S.Opaque<BuiltinSpecifier, { readonly brand: unique symbol }>()(
@@ -125,6 +132,7 @@ export declare namespace BuiltinSpecifier {
   /**
    * The encoded value of `BuiltinSpecifier`, written out.
    *
+   * @see {@link BuiltinSpecifier} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -142,6 +150,7 @@ export declare namespace BuiltinSpecifier {
  *
  * Covers package import-map keys starting with a hash and the app’s at-sign and tilde path prefixes.
  *
+ * @see {@link AliasSpecifier.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class AliasSpecifier extends S.Opaque<AliasSpecifier, { readonly brand: unique symbol }>()(
@@ -158,6 +167,7 @@ export declare namespace AliasSpecifier {
   /**
    * The encoded value of `AliasSpecifier`, written out.
    *
+   * @see {@link AliasSpecifier} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -174,6 +184,7 @@ export declare namespace AliasSpecifier {
  *
  * A package to install, with or without a scope and a path inside it: `effect/Schema`, `@beep/schema/LiteralKit`.
  *
+ * @see {@link PackageSpecifier.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class PackageSpecifier extends S.Opaque<PackageSpecifier, { readonly brand: unique symbol }>()(
@@ -191,6 +202,7 @@ export declare namespace PackageSpecifier {
   /**
    * The encoded value of `PackageSpecifier`, written out.
    *
+   * @see {@link PackageSpecifier} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -208,6 +220,7 @@ export declare namespace PackageSpecifier {
  *
  * Anything else a specifier may name: an absolute path, an address.
  *
+ * @see {@link AbsoluteSpecifier.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class AbsoluteSpecifier extends S.Opaque<AbsoluteSpecifier, { readonly brand: unique symbol }>()(
@@ -222,6 +235,7 @@ export declare namespace AbsoluteSpecifier {
   /**
    * The encoded value of `AbsoluteSpecifier`, written out.
    *
+   * @see {@link AbsoluteSpecifier} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -238,6 +252,7 @@ export declare namespace AbsoluteSpecifier {
  *
  * A module specifier's kinds, each with its parts.
  *
+ * @see {@link ModuleSpecifierParts.Encoded} for the input alternatives including `RelativeSpecifier.Encoded` and `BuiltinSpecifier.Encoded`
  * @category models
  */
 export const ModuleSpecifierParts = ModuleSpecifierKind.mapMembers(() =>
@@ -253,6 +268,7 @@ export declare namespace ModuleSpecifierParts {
   /**
    * The encoded value of `ModuleSpecifierParts`, written out.
    *
+   * @see {@link ModuleSpecifierParts} for the schema that distinguishes the cases including `RelativeSpecifier.Encoded` and `BuiltinSpecifier.Encoded`
    * @category models
    */
   export type Encoded =
@@ -303,6 +319,7 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
  * A module specifier read into what it names: a path, a runtime's built-in, an alias, a package and its subpath, or
  * anything else. Encoded, the text as written.
  *
+ * @see {@link ModuleSpecifier.Encoded} for the module specifier supplied as a string
  * @category models
  */
 export const ModuleSpecifier = S.String.pipe(
@@ -322,6 +339,7 @@ export declare namespace ModuleSpecifier {
   /**
    * The encoded value of `ModuleSpecifier`, written out.
    *
+   * @see {@link ModuleSpecifier} for the schema that checks the module specifier supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -414,6 +432,7 @@ export const normalizedPath = (path: string): string =>
  *
  * The kinds of dependency spec.
  *
+ * @see {@link DependencySpecKind.Encoded} for the input alternatives including `"Workspace"` and `"Catalog"`
  * @category models
  */
 export const DependencySpecKind = LiteralKit(["Workspace", "Catalog", "Version", "Local", "Address", "Other"]).pipe(
@@ -426,6 +445,7 @@ export declare namespace DependencySpecKind {
   /**
    * The encoded value of `DependencySpecKind`, written out.
    *
+   * @see {@link DependencySpecKind} for the schema that distinguishes the cases including `"Workspace"` and `"Catalog"`
    * @category models
    */
   export type Encoded = "Workspace" | "Catalog" | "Version" | "Local" | "Address" | "Other"
@@ -438,6 +458,7 @@ export declare namespace DependencySpecKind {
  *
  * What leads a version: `^` or `~`.
  *
+ * @see {@link VersionLead.Encoded} for the caret and tilde prefixes
  * @category models
  */
 // literal-case: the range marks of a semver version, as npm writes them
@@ -451,6 +472,7 @@ export declare namespace VersionLead {
   /**
    * `VersionLead` encodes as `"^"` or `"~"`.
    *
+   * @see {@link VersionLead} for the schema that checks the caret and tilde prefixes
    * @category models
    */
   export type Encoded = "^" | "~"
@@ -463,6 +485,7 @@ export declare namespace VersionLead {
  *
  * A reference to a workspace package: `workspace:*`, `workspace:^`.
  *
+ * @see {@link WorkspaceSpec.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class WorkspaceSpec extends S.Opaque<WorkspaceSpec, { readonly brand: unique symbol }>()(
@@ -477,6 +500,7 @@ export declare namespace WorkspaceSpec {
   /**
    * The encoded value of `WorkspaceSpec`, written out.
    *
+   * @see {@link WorkspaceSpec} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -493,6 +517,7 @@ export declare namespace WorkspaceSpec {
  *
  * A reference to the catalog: `catalog:`, `catalog:effect`.
  *
+ * @see {@link CatalogSpec.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class CatalogSpec extends S.Opaque<CatalogSpec, { readonly brand: unique symbol }>()(
@@ -507,6 +532,7 @@ export declare namespace CatalogSpec {
   /**
    * The encoded value of `CatalogSpec`, written out.
    *
+   * @see {@link CatalogSpec} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -523,6 +549,7 @@ export declare namespace CatalogSpec {
  *
  * One version, exact or led by `^` or `~`: `4.1.7`, `^22.1.0`, `~1.2.3-beta.1`.
  *
+ * @see {@link VersionSpec.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class VersionSpec extends S.Opaque<VersionSpec, { readonly brand: unique symbol }>()(
@@ -538,6 +565,7 @@ export declare namespace VersionSpec {
   /**
    * The encoded value of `VersionSpec`, written out.
    *
+   * @see {@link VersionSpec} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -555,6 +583,7 @@ export declare namespace VersionSpec {
  *
  * Accepts local tarballs, linked folders and relative directory dependencies.
  *
+ * @see {@link LocalSpec.Encoded} for fields such as `kind` and `written`
  * @category models
  */
 export class LocalSpec extends S.Opaque<LocalSpec, { readonly brand: unique symbol }>()(
@@ -569,6 +598,7 @@ export declare namespace LocalSpec {
   /**
    * The encoded value of `LocalSpec`, written out.
    *
+   * @see {@link LocalSpec} for the schema that checks fields such as `kind` and `written`
    * @category models
    */
   export interface Encoded {
@@ -585,6 +615,7 @@ export declare namespace LocalSpec {
  *
  * A package fetched from an address: `https://…/x.tgz`, `git+ssh://…`, `github:owner/repo`.
  *
+ * @see {@link AddressSpec.Encoded} for the `kind` and `written` fields
  * @category models
  */
 export class AddressSpec extends S.Opaque<AddressSpec, { readonly brand: unique symbol }>()(
@@ -597,6 +628,7 @@ export declare namespace AddressSpec {
   /**
    * The encoded value of `AddressSpec`, written out.
    *
+   * @see {@link AddressSpec} for the schema that checks the `kind` and `written` fields
    * @category models
    */
   export interface Encoded {
@@ -612,6 +644,7 @@ export declare namespace AddressSpec {
  *
  * Anything else: a tag (`latest`), a range of several parts (`>=1 <2`), `*`.
  *
+ * @see {@link OtherSpec.Encoded} for the `kind` and `written` fields
  * @category models
  */
 export class OtherSpec extends S.Opaque<OtherSpec, { readonly brand: unique symbol }>()(
@@ -624,6 +657,7 @@ export declare namespace OtherSpec {
   /**
    * The encoded value of `OtherSpec`, written out.
    *
+   * @see {@link OtherSpec} for the schema that checks the `kind` and `written` fields
    * @category models
    */
   export interface Encoded {
@@ -639,6 +673,7 @@ export declare namespace OtherSpec {
  *
  * A dependency spec's kinds, each with its parts.
  *
+ * @see {@link DependencySpecParts.Encoded} for the input alternatives including `WorkspaceSpec.Encoded` and `CatalogSpec.Encoded`
  * @category models
  */
 export const DependencySpecParts = DependencySpecKind.mapMembers(() =>
@@ -654,6 +689,7 @@ export declare namespace DependencySpecParts {
   /**
    * The encoded value of `DependencySpecParts`, written out.
    *
+   * @see {@link DependencySpecParts} for the schema that distinguishes the cases including `WorkspaceSpec.Encoded` and `CatalogSpec.Encoded`
    * @category models
    */
   export type Encoded =
@@ -706,6 +742,7 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
  * A `package.json` dependency spec read into what it is: a workspace or catalog reference, one version, a package on
  * disk, an address, or anything else. Encoded, the text as written.
  *
+ * @see {@link DependencySpec.Encoded} for the dependency spec supplied as a string
  * @category models
  */
 export const DependencySpec = S.String.pipe(
@@ -722,6 +759,7 @@ export declare namespace DependencySpec {
   /**
    * The encoded value of `DependencySpec`, written out.
    *
+   * @see {@link DependencySpec} for the schema that checks the dependency spec supplied as a string
    * @category models
    */
   export type Encoded = string

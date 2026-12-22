@@ -22,6 +22,7 @@ const text = (description: string) => S.String.pipe(S.annotateKey({ description 
  * One block of Alchemy the code imports: the module it comes from, the names read in it (outermost first: `Decision`
  * for `Domain.Decision`, then `make` when `Decision` is itself a module), and the files that import it.
  *
+ * @see {@link AlchemyBlock.Encoded} for fields such as `module` and `path`
  * @category models
  */
 export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique symbol }>($I.id("AlchemyBlock"))(
@@ -39,6 +40,7 @@ export declare namespace AlchemyBlock {
   /**
    * `AlchemyBlock` as it is written.
    *
+   * @see {@link AlchemyBlock} for the schema that checks fields such as `module` and `path`
    * @category models
    */
   export interface Encoded {
@@ -55,6 +57,7 @@ export declare namespace AlchemyBlock {
  *
  * What one version of a package on npm says of its tarball.
  *
+ * @see {@link NpmDist.Encoded} for the `tarball` and `integrity` fields
  * @category models
  */
 export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>($I.id("NpmDist"))(
@@ -69,6 +72,7 @@ export declare namespace NpmDist {
   /**
    * `NpmDist` as it is written.
    *
+   * @see {@link NpmDist} for the schema that checks the `tarball` and `integrity` fields
    * @category models
    */
   export interface Encoded {
@@ -84,6 +88,7 @@ export declare namespace NpmDist {
  *
  * One version of a package as npm lists it, the part read.
  *
+ * @see {@link NpmVersion.Encoded} for the `dist` field
  * @category models
  */
 export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique symbol }>($I.id("NpmVersion"))(
@@ -95,6 +100,7 @@ export declare namespace NpmVersion {
   /**
    * `NpmVersion` as it is written.
    *
+   * @see {@link NpmVersion} for the schema that checks the `dist` field
    * @category models
    */
   export interface Encoded {
@@ -109,6 +115,7 @@ export declare namespace NpmVersion {
  *
  * A package as npm's registry answers for it (its packument), the part read: its tags and versions.
  *
+ * @see {@link NpmPackument.Encoded} for the `versions` field
  * @category models
  */
 export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique symbol }>($I.id("NpmPackument"))(
@@ -131,6 +138,7 @@ export declare namespace NpmPackument {
   /**
    * `NpmPackument` as it is written.
    *
+   * @see {@link NpmPackument} for the schema that checks the `versions` field
    * @category models
    */
   export interface Encoded {
@@ -146,6 +154,7 @@ export declare namespace NpmPackument {
  *
  * One release of a package the ceiling is read against: npm's newest, or the build kept in `vendor/alchemy`.
  *
+ * @see {@link AlchemyRelease.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: unique symbol }>($I.id("AlchemyRelease"))(
@@ -161,6 +170,7 @@ export declare namespace AlchemyRelease {
   /**
    * `AlchemyRelease` as it is written.
    *
+   * @see {@link AlchemyRelease} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {
@@ -177,6 +187,7 @@ export declare namespace AlchemyRelease {
  *
  * Why a release does not hold a block: its exports open no such module, or the module has no such name.
  *
+ * @see {@link BlockMissing.Encoded} for the input alternatives `"NoModule"` and `"NoName"`
  * @category models
  */
 export const BlockMissing = LiteralKit(["NoModule", "NoName"]).pipe(
@@ -189,6 +200,7 @@ export declare namespace BlockMissing {
   /**
    * `BlockMissing` as it is written.
    *
+   * @see {@link BlockMissing} for the schema that distinguishes the cases `"NoModule"` and `"NoName"`
    * @category models
    */
   export type Encoded = "NoModule" | "NoName"
@@ -201,6 +213,7 @@ export declare namespace BlockMissing {
  *
  * One block a release does not hold, and the name it stops at.
  *
+ * @see {@link CeilingGap.Encoded} for fields such as `block` and `missing`
  * @category models
  */
 export class CeilingGap extends S.Class<CeilingGap, { readonly brand: unique symbol }>($I.id("CeilingGap"))(
@@ -216,6 +229,7 @@ export declare namespace CeilingGap {
   /**
    * `CeilingGap` as it is written.
    *
+   * @see {@link CeilingGap} for the schema that checks fields such as `block` and `missing`
    * @category models
    */
   export interface Encoded {

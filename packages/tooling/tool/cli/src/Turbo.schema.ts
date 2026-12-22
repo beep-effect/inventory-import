@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A task a `turbo.json` key names.
  *
+ * @see {@link TurboTask.Encoded} for the input alternatives including `Root.Encoded` and `InPackage.Encoded`
  * @category models
  */
 export const TurboTask = S.TaggedUnion({
@@ -111,6 +112,7 @@ export declare namespace TurboTask {
   /**
    * The encoded form accepted by the `TurboTask` schema.
    *
+   * @see {@link TurboTask} for the schema that distinguishes the cases including `Root.Encoded` and `InPackage.Encoded`
    * @category models
    */
   export type Encoded = Root.Encoded | InPackage.Encoded | Every.Encoded
@@ -134,6 +136,7 @@ const taskOf = (key: string): TurboTask => {
  *
  * A `turbo.json` task key read into the task it names. Every key names one, so it always decodes.
  *
+ * @see {@link TurboTaskKey.Encoded} for the turbo task key supplied as a string
  * @category models
  */
 export const TurboTaskKey = S.String.pipe(
@@ -159,6 +162,7 @@ export declare namespace TurboTaskKey {
   /**
    * The encoded value of `TurboTaskKey`, written out.
    *
+   * @see {@link TurboTaskKey} for the schema that checks the turbo task key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -172,6 +176,7 @@ export declare namespace TurboTaskKey {
  * What an input of a turbo task reads: every file of the package (`$TURBO_DEFAULT$`), a glob from the repository's
  * root (`$TURBO_ROOT$/…`), or a glob from the package.
  *
+ * @see {@link TurboGlob.Encoded} for the input alternatives including `Default.Encoded` and `FromRoot.Encoded`
  * @category models
  */
 export const TurboGlob = S.TaggedUnion({
@@ -261,6 +266,7 @@ export declare namespace TurboGlob {
   /**
    * The encoded form accepted by the `TurboGlob` schema.
    *
+   * @see {@link TurboGlob} for the schema that distinguishes the cases including `Default.Encoded` and `FromRoot.Encoded`
    * @category models
    */
   export type Encoded = Default.Encoded | FromRoot.Encoded | Local.Encoded
@@ -276,6 +282,7 @@ export declare namespace TurboGlob {
  *
  * An input of a turbo task.
  *
+ * @see {@link TurboInput.Encoded} for the input alternatives `Reads.Encoded` and `TakesOut.Encoded`
  * @category models
  */
 export const TurboInput = S.TaggedUnion({
@@ -333,6 +340,7 @@ export declare namespace TurboInput {
   /**
    * The encoded form accepted by the `TurboInput` schema.
    *
+   * @see {@link TurboInput} for the schema that distinguishes the cases `Reads.Encoded` and `TakesOut.Encoded`
    * @category models
    */
   export type Encoded = Reads.Encoded | TakesOut.Encoded
@@ -358,6 +366,7 @@ const globOf = (glob: string): TurboGlob =>
  * An input of a turbo task as `turbo.json` writes it, read into what it does. Every string is an input, so it always
  * decodes.
  *
+ * @see {@link TurboInputText.Encoded} for the turbo input text supplied as a string
  * @category models
  */
 export const TurboInputText = S.String.pipe(
@@ -387,6 +396,7 @@ export declare namespace TurboInputText {
   /**
    * The encoded value of `TurboInputText`, written out.
    *
+   * @see {@link TurboInputText} for the schema that checks the turbo input text supplied as a string
    * @category models
    */
   export type Encoded = string

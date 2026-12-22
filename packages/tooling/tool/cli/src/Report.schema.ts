@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Where a line goes: `Out` is standard output, `Err` standard error.
  *
+ * @see {@link Stream.Encoded} for the input alternatives `"Out"` and `"Err"`
  * @category models
  */
 export const Stream = LiteralKit(["Out", "Err"]).pipe(
@@ -35,6 +36,7 @@ export declare namespace Stream {
   /**
    * The encoded value of `Stream`, written out.
    *
+   * @see {@link Stream} for the schema that distinguishes the cases `"Out"` and `"Err"`
    * @category models
    */
   export type Encoded = "Out" | "Err"
@@ -47,6 +49,7 @@ export declare namespace Stream {
  *
  * One printed line (it may hold line breaks: it is one call to print).
  *
+ * @see {@link Line.Encoded} for the `to` and `text` fields
  * @category models
  */
 export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id("Line"))(
@@ -61,6 +64,7 @@ export declare namespace Line {
   /**
    * The encoded value of `Line`, written out.
    *
+   * @see {@link Line} for the schema that checks the `to` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -76,6 +80,7 @@ export declare namespace Line {
  *
  * A rule's findings, rendered: the lines, and whether the rule failed.
  *
+ * @see {@link Report.Encoded} for the `lines` and `failed` fields
  * @category models
  */
 export class Report extends S.Class<Report, { readonly brand: unique symbol }>($I.id("Report"))(
@@ -90,6 +95,7 @@ export declare namespace Report {
   /**
    * The encoded value of `Report`, written out.
    *
+   * @see {@link Report} for the schema that checks the `lines` and `failed` fields
    * @category models
    */
   export interface Encoded {

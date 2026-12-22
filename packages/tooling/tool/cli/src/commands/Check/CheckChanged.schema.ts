@@ -23,6 +23,7 @@ import { ProfilePackage } from "./CheckProfile.schema.ts"
  *
  * The workspace facts the planner needs: a workspace as the profile reads it, without its folder.
  *
+ * @see {@link CheckPackage.Encoded} for fields such as `name` and `scripts`
  * @category models
  */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace CheckPackage {
   /**
    * `CheckPackage` on the wire.
    *
+   * @see {@link CheckPackage} for the schema that checks fields such as `name` and `scripts`
    * @category models
    */
   export interface Encoded {
@@ -52,6 +54,7 @@ export declare namespace CheckPackage {
  *
  * Selection and manifest facts, independent of git and turbo.
  *
+ * @see {@link ChangedCheckInput.Encoded} for fields such as `base` and `changedPackages`
  * @category models
  */
 export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace ChangedCheckInput {
   /**
    * `ChangedCheckInput` on the wire.
    *
+   * @see {@link ChangedCheckInput} for the schema that checks fields such as `base` and `changedPackages`
    * @category models
    */
   export interface Encoded {
@@ -87,6 +91,7 @@ export declare namespace ChangedCheckInput {
  *
  * One turbo invocation, with a sentence saying which tests it runs.
  *
+ * @see {@link ChangedCheckPlan.Encoded} for the `words` and `sentence` fields
  * @category models
  */
 export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly brand: unique symbol }>()(
@@ -101,6 +106,7 @@ export declare namespace ChangedCheckPlan {
   /**
    * `ChangedCheckPlan` on the wire.
    *
+   * @see {@link ChangedCheckPlan} for the schema that checks the `words` and `sentence` fields
    * @category models
    */
   export interface Encoded {
@@ -118,6 +124,7 @@ export declare namespace ChangedCheckPlan {
  * `reached` also runs what the change reaches that CI's heavy jobs own: the type-check, lint, tests and proofs of
  * `check changed`, or every step CI selects for `ci preflight`.
  *
+ * @see {@link LocalStage.Encoded} for the input alternatives `"first"` and `"reached"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check changed --stage first|reached`)
@@ -131,6 +138,7 @@ export declare namespace LocalStage {
   /**
    * `LocalStage` as it is written.
    *
+   * @see {@link LocalStage} for the schema that distinguishes the cases `"first"` and `"reached"`
    * @category models
    */
   export type Encoded = "first" | "reached"
@@ -198,6 +206,7 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
  *
  * The package list turbo prints with `ls --output=json`; unrelated metadata is ignored.
  *
+ * @see {@link TurboPackages.Encoded} for the `packages` field
  * @category models
  */
 export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: unique symbol }>()(
@@ -220,6 +229,7 @@ export declare namespace TurboPackages {
   /**
    * `TurboPackages` on the wire.
    *
+   * @see {@link TurboPackages} for the schema that checks the `packages` field
    * @category models
    */
   export interface Encoded {
