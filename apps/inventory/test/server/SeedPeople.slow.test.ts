@@ -73,7 +73,8 @@ const seedClient = Layer.unwrap(
   Effect.map(TestFetch, ({ handle }) =>
     standInHttp((request) =>
       request.pipe(
-        HttpClientRequest.setHeader("cf-connecting-ip", "10.0.3.3"),
+        // The in-process handler needs the same Host as a server would see on this origin.
+        HttpClientRequest.setHeaders({ host: new URL(testOrigin).host, "cf-connecting-ip": "10.0.3.3" }),
         HttpClientRequest.toWeb,
         Effect.orDie,
         Effect.flatMap(handle),
