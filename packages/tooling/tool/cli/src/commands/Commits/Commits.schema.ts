@@ -28,6 +28,7 @@ import { $I } from "../../internal/identity.ts"
  * derived from a changed path's `PathClass`; `doc-comment` (a doc block in source, every changed line a comment) is the
  * one an author adds, since a path cannot show it.
  *
+ * @see {@link ChangeClass.Encoded} for the input alternatives including `"decision"` and `"packet"`
  * @category models
  */
 // literal-case: the values of the Change-Class commit trailer, written in lowercase in commit messages as git trailers are
@@ -59,6 +60,7 @@ export declare namespace ChangeClass {
   /**
    * `ChangeClass` encodes as one of its fifteen names.
    *
+   * @see {@link ChangeClass} for the schema that distinguishes the cases including `"decision"` and `"packet"`
    * @category models
    */
   export type Encoded =
@@ -89,6 +91,7 @@ export declare namespace ChangeClass {
  * workflow, a dependency, a configuration file, a migration, a test, a screen, a schema, the repository's tooling,
  * other source, or anything else. The first that fits is the one: a test of a screen is a test.
  *
+ * @see {@link PathClass.Encoded} for the input alternatives including `"Decision"` and `"Packet"`
  * @category models
  */
 export const PathClass = LiteralKit([
@@ -169,6 +172,7 @@ export declare namespace PathClass {
   /**
    * `PathClass` encodes as one of its sixteen names.
    *
+   * @see {@link PathClass} for the schema that distinguishes the cases including `"Decision"` and `"Packet"`
    * @category models
    */
   export type Encoded =
@@ -198,6 +202,7 @@ export declare namespace PathClass {
  * One record of a log written `--format=%x1e%H%x09%cs%x09%s --name-only`: the commit, the day it was committed as
  * `YYYY-MM-DD`, its subject, and each path it changed, none for a commit that changed no file.
  *
+ * @see {@link LoggedCommit.Encoded} for fields such as `commit` and `day`
  * @category models
  */
 export class LoggedCommit extends S.Class<LoggedCommit, { readonly brand: unique symbol }>($I.id("LoggedCommit"))(
@@ -214,6 +219,7 @@ export declare namespace LoggedCommit {
   /**
    * The encoded form accepted by the `LoggedCommit` schema, with `commit`, `day`, `subject`, `paths`.
    *
+   * @see {@link LoggedCommit} for the schema that checks fields such as `commit` and `day`
    * @category models
    */
   export interface Encoded {
@@ -246,6 +252,7 @@ const commitOf = (record: string): O.Option<LoggedCommit.Encoded> => {
  * The commits of a log written `--format=%x1e%H%x09%cs%x09%s --name-only`, cut at the record separator; encoded,
  * each as its record.
  *
+ * @see {@link LoggedCommits.Encoded} for the logged commits supplied as a string
  * @category models
  */
 export const LoggedCommits = S.String.pipe(
@@ -274,6 +281,7 @@ export declare namespace LoggedCommits {
   /**
    * The encoded value of `LoggedCommits`, written out.
    *
+   * @see {@link LoggedCommits} for the schema that checks the logged commits supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -304,6 +312,7 @@ export const readLoggedCommits = readerOf({ codec: LoggedCommits, name: "LoggedC
  * S.decodeOption(ChangeClasses)("logic, build") // => O.some(["logic", "build"] as const)
  * ```
  *
+ * @see {@link ChangeClasses.Encoded} for the change classes supplied as a string
  * @category models
  */
 export const ChangeClasses = S.String.pipe(
@@ -323,6 +332,7 @@ export declare namespace ChangeClasses {
   /**
    * The encoded value of `ChangeClasses`, the trailer's value as written.
    *
+   * @see {@link ChangeClasses} for the schema that checks the change classes supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -337,6 +347,7 @@ const StepName = S.String.check(S.isPattern(/^[0-9]+[a-z]?$/, { expected: "a ste
 /**
  * A goal, and the step of its plan when one is named
  *
+ * @see {@link GoalStep.Encoded} for the `goal` and `step` fields
  * @category models
  */
 export class GoalStep extends S.Class<GoalStep, { readonly brand: unique symbol }>($I.id("GoalStep"))(
@@ -351,6 +362,7 @@ export declare namespace GoalStep {
   /**
    * The encoded form accepted by the `GoalStep` schema, with `goal` and `step`.
    *
+   * @see {@link GoalStep} for the schema that checks the `goal` and `step` fields
    * @category models
    */
   export interface Encoded {
@@ -384,6 +396,7 @@ const goalStepOf = (text: string): GoalStep.Encoded =>
  * O.map(S.decodeOption(Advances)("goals/commit-record#1"), (one) => one.goal) // => O.some("commit-record")
  * ```
  *
+ * @see {@link Advances.Encoded} for the advances supplied as a string
  * @category models
  */
 export const Advances = S.String.pipe(
@@ -405,6 +418,7 @@ export declare namespace Advances {
   /**
    * The encoded value of `Advances`, the trailer's value as written.
    *
+   * @see {@link Advances} for the schema that checks the advances supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -413,6 +427,7 @@ export declare namespace Advances {
 /**
  * The type a conventional header may declare
  *
+ * @see {@link ConventionalType.Encoded} for the input alternatives including `"feat"` and `"fix"`
  * @category models
  */
 // literal-case: the types of a conventional commit header, written in lowercase as every commit message writes them
@@ -436,6 +451,7 @@ export declare namespace ConventionalType {
   /**
    * `ConventionalType` encodes as one of its eleven names.
    *
+   * @see {@link ConventionalType} for the schema that distinguishes the cases including `"feat"` and `"fix"`
    * @category models
    */
   export type Encoded =
@@ -455,6 +471,7 @@ export declare namespace ConventionalType {
 /**
  * The header of a commit's message as commitlint's parser reads it: its type, its scope, its subject
  *
+ * @see {@link CommitHeader.Encoded} for fields such as `type` and `scope`
  * @category models
  */
 export class CommitHeader extends S.Class<CommitHeader, { readonly brand: unique symbol }>($I.id("CommitHeader"))(
@@ -470,6 +487,7 @@ export declare namespace CommitHeader {
   /**
    * The encoded form accepted by the `CommitHeader` schema, with `type`, `scope` and `subject`.
    *
+   * @see {@link CommitHeader} for the schema that checks fields such as `type` and `scope`
    * @category models
    */
   export interface Encoded {
@@ -482,6 +500,7 @@ export declare namespace CommitHeader {
 /**
  * A commit the check reads: its message, its two trailers' values as written, and the paths it changed
  *
+ * @see {@link MessagedCommit.Encoded} for fields such as `commit` and `message`
  * @category models
  */
 export class MessagedCommit extends S.Class<MessagedCommit, { readonly brand: unique symbol }>($I.id("MessagedCommit"))(
@@ -505,6 +524,7 @@ export declare namespace MessagedCommit {
   /**
    * The encoded form accepted by the `MessagedCommit` schema.
    *
+   * @see {@link MessagedCommit} for the schema that checks fields such as `commit` and `message`
    * @category models
    */
   export interface Encoded {
@@ -583,6 +603,7 @@ const zLogTransforms = <E>(input: {
  *
  * Read from a log written with `-z` in `messagedFormat`, cut at the record separator; encoded, each as its record.
  *
+ * @see {@link MessagedCommits.Encoded} for the messaged commits supplied as a string
  * @category models
  */
 export const MessagedCommits = S.String.pipe(
@@ -607,6 +628,7 @@ export declare namespace MessagedCommits {
   /**
    * The encoded value of `MessagedCommits`, the log as git wrote it.
    *
+   * @see {@link MessagedCommits} for the schema that checks the messaged commits supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -622,6 +644,7 @@ export const readMessagedCommits = readerOf({ codec: MessagedCommits, name: "Mes
 /**
  * A goal and the steps its plan numbers
  *
+ * @see {@link GoalPlan.Encoded} for the `slug` and `steps` fields
  * @category models
  */
 export class GoalPlan extends S.Class<GoalPlan, { readonly brand: unique symbol }>($I.id("GoalPlan"))(
@@ -636,6 +659,7 @@ export declare namespace GoalPlan {
   /**
    * The encoded form accepted by the `GoalPlan` schema, with `slug` and `steps`.
    *
+   * @see {@link GoalPlan} for the schema that checks the `slug` and `steps` fields
    * @category models
    */
   export interface Encoded {
@@ -652,6 +676,7 @@ export declare namespace GoalPlan {
  * The places (each workspace by its short name, `scratch` and `repo`), the explorations' slugs, and each goal with
  * the steps its plan numbers.
  *
+ * @see {@link CheckPlaces.Encoded} for fields such as `places` and `explorations`
  * @category models
  */
 export class CheckPlaces extends S.Class<CheckPlaces, { readonly brand: unique symbol }>($I.id("CheckPlaces"))(
@@ -669,6 +694,7 @@ export declare namespace CheckPlaces {
   /**
    * The encoded form accepted by the `CheckPlaces` schema.
    *
+   * @see {@link CheckPlaces} for the schema that checks fields such as `places` and `explorations`
    * @category models
    */
   export interface Encoded {
@@ -681,6 +707,7 @@ export declare namespace CheckPlaces {
 /**
  * A commit read for querying: its hash, day, subject, two trailers and changed paths
  *
+ * @see {@link RecordedCommit.Encoded} for fields such as `commit` and `day`
  * @category models
  */
 export class RecordedCommit extends S.Class<RecordedCommit, { readonly brand: unique symbol }>($I.id("RecordedCommit"))(
@@ -703,6 +730,7 @@ export declare namespace RecordedCommit {
   /**
    * The encoded form accepted by the `RecordedCommit` schema.
    *
+   * @see {@link RecordedCommit} for the schema that checks fields such as `commit` and `day`
    * @category models
    */
   export interface Encoded {
@@ -742,6 +770,7 @@ export const recordedFormat =
 /**
  * The commits of a log read for querying, each with its day, subject, trailers and changed paths
  *
+ * @see {@link RecordedCommits.Encoded} for the recorded commits supplied as a string
  * @category models
  */
 export const RecordedCommits = S.String.pipe(
@@ -766,6 +795,7 @@ export declare namespace RecordedCommits {
   /**
    * The encoded value of `RecordedCommits`, the log as git wrote it.
    *
+   * @see {@link RecordedCommits} for the schema that checks the recorded commits supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -781,6 +811,7 @@ export const readRecordedCommits = readerOf({ codec: RecordedCommits, name: "Rec
 /**
  * One commit answered by `commits query`, ready to encode as a JSON line
  *
+ * @see {@link QueriedCommit.Encoded} for fields such as `commit` and `day`
  * @category models
  */
 export class QueriedCommit extends S.Class<QueriedCommit, { readonly brand: unique symbol }>($I.id("QueriedCommit"))(
@@ -815,6 +846,7 @@ export declare namespace QueriedCommit {
   /**
    * The encoded form of `QueriedCommit`, written as one JSON line.
    *
+   * @see {@link QueriedCommit} for the schema that checks fields such as `commit` and `day`
    * @category models
    */
   export interface Encoded {
@@ -832,6 +864,7 @@ export declare namespace QueriedCommit {
 /**
  * The filters a `commits query` run applies to each commit
  *
+ * @see {@link QueryFilter.Encoded} for fields such as `changeClass` and `scope`
  * @category models
  */
 export class QueryFilter extends S.Class<QueryFilter, { readonly brand: unique symbol }>($I.id("QueryFilter"))(
@@ -856,6 +889,7 @@ export declare namespace QueryFilter {
   /**
    * The encoded form accepted by the `QueryFilter` schema.
    *
+   * @see {@link QueryFilter} for the schema that checks fields such as `changeClass` and `scope`
    * @category models
    */
   export interface Encoded {
@@ -869,6 +903,7 @@ export declare namespace QueryFilter {
 /**
  * The rolled-up trailers of a commit range or two-parent merge: the union of change classes and Advances references
  *
+ * @see {@link CommitRecord.Encoded} for the `classes` and `advances` fields
  * @category models
  */
 export class CommitRecord extends S.Class<CommitRecord, { readonly brand: unique symbol }>($I.id("CommitRecord"))(
@@ -897,6 +932,7 @@ export declare namespace CommitRecord {
   /**
    * The encoded form of `CommitRecord`, written as JSON.
    *
+   * @see {@link CommitRecord} for the schema that checks the `classes` and `advances` fields
    * @category models
    */
   export interface Encoded {

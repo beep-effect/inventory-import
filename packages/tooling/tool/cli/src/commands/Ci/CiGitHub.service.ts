@@ -54,6 +54,7 @@ const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to Gi
  *
  * An issue or a pull request of a repository.
  *
+ * @see {@link IssueRef.Encoded} for the `repository` and `number` fields
  * @category models
  */
 export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
@@ -67,6 +68,7 @@ export declare namespace IssueRef {
   /**
    * `IssueRef` on the wire.
    *
+   * @see {@link IssueRef} for the schema that checks the `repository` and `number` fields
    * @category models
    */
   export interface Encoded {
@@ -78,6 +80,7 @@ export declare namespace IssueRef {
 /**
  * A comment's new body
  *
+ * @see {@link CommentEdit.Encoded} for fields such as `repository` and `id`
  * @category models
  */
 export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
@@ -92,6 +95,7 @@ export declare namespace CommentEdit {
   /**
    * `CommentEdit` on the wire.
    *
+   * @see {@link CommentEdit} for the schema that checks fields such as `repository` and `id`
    * @category models
    */
   export interface Encoded {
@@ -108,6 +112,7 @@ export declare namespace CommentEdit {
  *
  * A comment to add to an issue or a pull request.
  *
+ * @see {@link NewComment.Encoded} for fields such as `repository` and `number`
  * @category models
  */
 export class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
@@ -122,6 +127,7 @@ export declare namespace NewComment {
   /**
    * `NewComment` on the wire.
    *
+   * @see {@link NewComment} for the schema that checks fields such as `repository` and `number`
    * @category models
    */
   export interface Encoded {
@@ -138,6 +144,7 @@ export declare namespace NewComment {
  *
  * The open issues of a repository with one label.
  *
+ * @see {@link LabelQuery.Encoded} for the `repository` and `label` fields
  * @category models
  */
 export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
@@ -151,6 +158,7 @@ export declare namespace LabelQuery {
   /**
    * `LabelQuery` on the wire.
    *
+   * @see {@link LabelQuery} for the schema that checks the `repository` and `label` fields
    * @category models
    */
   export interface Encoded {
@@ -162,6 +170,7 @@ export declare namespace LabelQuery {
 /**
  * An issue to open
  *
+ * @see {@link NewIssue.Encoded} for fields such as `repository` and `title`
  * @category models
  */
 export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
@@ -177,6 +186,7 @@ export declare namespace NewIssue {
   /**
    * `NewIssue` on the wire.
    *
+   * @see {@link NewIssue} for the schema that checks fields such as `repository` and `title`
    * @category models
    */
   export interface Encoded {
@@ -190,6 +200,7 @@ export declare namespace NewIssue {
 /**
  * The completed runs of ci.yml made in a window
  *
+ * @see {@link RunsQuery.Encoded} for the `repository` and `span` fields
  * @category models
  */
 export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(
@@ -203,6 +214,7 @@ export declare namespace RunsQuery {
   /**
    * `RunsQuery` on the wire.
    *
+   * @see {@link RunsQuery} for the schema that checks the `repository` and `span` fields
    * @category models
    */
   export interface Encoded {
@@ -214,6 +226,7 @@ export declare namespace RunsQuery {
 /**
  * A run of a repository
  *
+ * @see {@link RunRef.Encoded} for the `repository` and `id` fields
  * @category models
  */
 export class RunRef extends S.Opaque<RunRef, { readonly brand: unique symbol }>()(
@@ -227,6 +240,7 @@ export declare namespace RunRef {
   /**
    * `RunRef` on the wire.
    *
+   * @see {@link RunRef} for the schema that checks the `repository` and `id` fields
    * @category models
    */
   export interface Encoded {
@@ -238,6 +252,7 @@ export declare namespace RunRef {
 /**
  * Labels to add to an issue or pull request
  *
+ * @see {@link LabelChange.Encoded} for fields such as `repository` and `number`
  * @category models
  */
 export class LabelChange extends S.Opaque<LabelChange, { readonly brand: unique symbol }>()(
@@ -252,6 +267,7 @@ export declare namespace LabelChange {
   /**
    * `LabelChange` on the wire.
    *
+   * @see {@link LabelChange} for the schema that checks fields such as `repository` and `number`
    * @category models
    */
   export interface Encoded {
@@ -264,6 +280,7 @@ export declare namespace LabelChange {
 /**
  * A label to remove from an issue or pull request
  *
+ * @see {@link LabelRemoval.Encoded} for fields such as `repository` and `number`
  * @category models
  */
 export class LabelRemoval extends S.Opaque<LabelRemoval, { readonly brand: unique symbol }>()(
@@ -278,6 +295,7 @@ export declare namespace LabelRemoval {
   /**
    * `LabelRemoval` on the wire.
    *
+   * @see {@link LabelRemoval} for the schema that checks fields such as `repository` and `number`
    * @category models
    */
   export interface Encoded {

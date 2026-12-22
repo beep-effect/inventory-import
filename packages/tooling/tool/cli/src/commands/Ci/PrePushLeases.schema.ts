@@ -49,6 +49,7 @@ const Nonce = S.String.check(S.isPattern(/^[0-9a-z]{1,8}$/))
  * Together they prove the owner: the process with this pid, in this PID namespace, on this boot, that started at this
  * clock tick. A later process that reuses the pid started at another tick, and a new boot draws another tag.
  *
+ * @see {@link PrePushLease.Encoded} for fields such as `boot` and `namespace`
  * @category models
  */
 export class PrePushLease extends S.Opaque<PrePushLease, { readonly brand: unique symbol }>()(
@@ -73,6 +74,7 @@ export declare namespace PrePushLease {
   /**
    * `PrePushLease` as it is written.
    *
+   * @see {@link PrePushLease} for the schema that checks fields such as `boot` and `namespace`
    * @category models
    */
   export interface Encoded {
@@ -104,6 +106,7 @@ export const leaseNameOf = (lease: PrePushLease.Encoded): string =>
  * where `/proc` could not be read, a name with upper-case hex or a leading zero) is refused, so the clean-up never
  * takes it for a lease.
  *
+ * @see {@link PrePushLeaseName.Encoded} for the pre push lease name supplied as a string
  * @category models
  */
 export const PrePushLeaseName = S.String.pipe(
@@ -138,6 +141,7 @@ export declare namespace PrePushLeaseName {
   /**
    * `PrePushLeaseName` as it is written.
    *
+   * @see {@link PrePushLeaseName} for the schema that checks the pre push lease name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -146,6 +150,7 @@ export declare namespace PrePushLeaseName {
 /**
  * Whether a lease's owner still runs: Live, Dead (proved gone), or Unknown (not proved either way, so kept).
  *
+ * @see {@link LeaseState.Encoded} for the input alternatives including `"Live"` and `"Dead"`
  * @category models
  */
 export const LeaseState = ProcessState.pipe(
@@ -169,6 +174,7 @@ export declare namespace LeaseState {
   /**
    * `LeaseState` as it is written.
    *
+   * @see {@link LeaseState} for the schema that distinguishes the cases including `"Live"` and `"Dead"`
    * @category models
    */
   export type Encoded = "Live" | "Dead" | "Unknown"
@@ -177,6 +183,7 @@ export declare namespace LeaseState {
 /**
  * What is known of a lease's owner, and the sentence that says how it is known.
  *
+ * @see {@link LeaseVerdict.Encoded} for the `state` and `reason` fields
  * @category models
  */
 export class LeaseVerdict extends S.Opaque<LeaseVerdict, { readonly brand: unique symbol }>()(
@@ -194,6 +201,7 @@ export declare namespace LeaseVerdict {
   /**
    * `LeaseVerdict` as it is written.
    *
+   * @see {@link LeaseVerdict} for the schema that checks the `state` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -260,6 +268,7 @@ export const leaseVerdictOf = (input: {
 /**
  * A lease found in the lease folder or the ref store, with what is known of its owner.
  *
+ * @see {@link LeaseLeftover.Encoded} for fields such as `name` and `lease`
  * @category models
  */
 export class LeaseLeftover extends S.Opaque<LeaseLeftover, { readonly brand: unique symbol }>()(
@@ -280,6 +289,7 @@ export declare namespace LeaseLeftover {
   /**
    * `LeaseLeftover` as it is written.
    *
+   * @see {@link LeaseLeftover} for the schema that checks fields such as `name` and `lease`
    * @category models
    */
   export interface Encoded {
@@ -295,6 +305,7 @@ export declare namespace LeaseLeftover {
  * Something in the lease folder, under refs/beep/pre-push/ or in the steps' temporary folders that is no lease, listed
  * and never removed.
  *
+ * @see {@link Stray.Encoded} for the `place` and `reason` fields
  * @category models
  */
 export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
@@ -313,6 +324,7 @@ export declare namespace Stray {
   /**
    * `Stray` as it is written.
    *
+   * @see {@link Stray} for the schema that checks the `place` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -324,6 +336,7 @@ export declare namespace Stray {
 /**
  * Which folder of the hook before leases: a checkout (beep-pre-push-*), a base (beep-base-*) or a baseline (beep-baseline-*).
  *
+ * @see {@link LegacyKind.Encoded} for the input alternatives including `"Clone"` and `"Base"`
  * @category models
  */
 export const LegacyKind = LiteralKit(["Clone", "Base", "Baseline"]).pipe(
@@ -347,6 +360,7 @@ export declare namespace LegacyKind {
   /**
    * `LegacyKind` as it is written.
    *
+   * @see {@link LegacyKind} for the schema that distinguishes the cases including `"Clone"` and `"Base"`
    * @category models
    */
   export type Encoded = "Clone" | "Base" | "Baseline"
@@ -369,6 +383,7 @@ export const legacyKindOf = (name: string): O.Option<LegacyKind> =>
 /**
  * A folder the hook left before leases, in a temporary folder, with what proves whose it is.
  *
+ * @see {@link LegacyFolder.Encoded} for fields such as `kind` and `folder`
  * @category models
  */
 export class LegacyFolder extends S.Opaque<LegacyFolder, { readonly brand: unique symbol }>()(
@@ -399,6 +414,7 @@ export declare namespace LegacyFolder {
   /**
    * `LegacyFolder` as it is written.
    *
+   * @see {@link LegacyFolder} for the schema that checks fields such as `kind` and `folder`
    * @category models
    */
   export interface Encoded {
@@ -414,6 +430,7 @@ export declare namespace LegacyFolder {
 /**
  * A refs/beep/pre-push/beep-base-* ref the hook left before leases, with every matching base folder found.
  *
+ * @see {@link LegacyRef.Encoded} for fields such as `ref` and `folders`
  * @category models
  */
 export class LegacyRef extends S.Opaque<LegacyRef, { readonly brand: unique symbol }>()(
@@ -439,6 +456,7 @@ export declare namespace LegacyRef {
   /**
    * `LegacyRef` as it is written.
    *
+   * @see {@link LegacyRef} for the schema that checks fields such as `ref` and `folders`
    * @category models
    */
   export interface Encoded {
@@ -457,6 +475,7 @@ export declare namespace LegacyRef {
  * as a lease with no folder in this machine's lease home, since `<cache>/beep/t` is shared by every repository and by
  * every machine sharing the home: an owner of another boot is Unknown, never Dead.
  *
+ * @see {@link TmpFolder.Encoded} for fields such as `folder` and `lease`
  * @category models
  */
 export class TmpFolder extends S.Opaque<TmpFolder, { readonly brand: unique symbol }>()(
@@ -486,6 +505,7 @@ export declare namespace TmpFolder {
   /**
    * `TmpFolder` as it is written.
    *
+   * @see {@link TmpFolder} for the schema that checks fields such as `folder` and `lease`
    * @category models
    */
   export interface Encoded {
@@ -501,6 +521,7 @@ export declare namespace TmpFolder {
  * Everything the hook left: its leases, what is no lease, its old folders and refs, its temporary folders with no
  * lease, and the hooks running now.
  *
+ * @see {@link Leftovers.Encoded} for fields such as `blind` and `legacyBlind`
  * @category models
  */
 export class Leftovers extends S.Opaque<Leftovers, { readonly brand: unique symbol }>()(
@@ -536,6 +557,7 @@ export declare namespace Leftovers {
   /**
    * `Leftovers` as it is written.
    *
+   * @see {@link Leftovers} for the schema that checks fields such as `blind` and `legacyBlind`
    * @category models
    */
   export interface Encoded {
@@ -553,6 +575,7 @@ export declare namespace Leftovers {
 /**
  * What a clean-up removed: leases, folders and refs, and one sentence for each thing it kept.
  *
+ * @see {@link SweepReport.Encoded} for fields such as `leftovers` and `folders`
  * @category models
  */
 export class SweepReport extends S.Opaque<SweepReport, { readonly brand: unique symbol }>()(
@@ -574,6 +597,7 @@ export declare namespace SweepReport {
   /**
    * `SweepReport` as it is written.
    *
+   * @see {@link SweepReport} for the schema that checks fields such as `leftovers` and `folders`
    * @category models
    */
   export interface Encoded {
@@ -587,6 +611,7 @@ export declare namespace SweepReport {
 /**
  * The folder a repository's leases live in, on disk, and the type of the file system it is on.
  *
+ * @see {@link LeaseHome.Encoded} for the `folder` and `fileSystem` fields
  * @category models
  */
 export class LeaseHome extends S.Opaque<LeaseHome, { readonly brand: unique symbol }>()(
@@ -606,6 +631,7 @@ export declare namespace LeaseHome {
   /**
    * `LeaseHome` as it is written.
    *
+   * @see {@link LeaseHome} for the schema that checks the `folder` and `fileSystem` fields
    * @category models
    */
   export interface Encoded {
@@ -622,6 +648,7 @@ export declare namespace LeaseHome {
  * The TMPDIR is a short folder of its own outside the lease folder, `<cache>/beep/t/<nonce>`, so that a socket a step
  * binds under it fits a Unix socket's path (see `fitsUnixSocket`).
  *
+ * @see {@link HeldLease.Encoded} for fields such as `name` and `folder`
  * @category models
  */
 export class HeldLease extends S.Opaque<HeldLease, { readonly brand: unique symbol }>()(
@@ -649,6 +676,7 @@ export declare namespace HeldLease {
   /**
    * `HeldLease` as it is written.
    *
+   * @see {@link HeldLease} for the schema that checks fields such as `name` and `folder`
    * @category models
    */
   export interface Encoded {

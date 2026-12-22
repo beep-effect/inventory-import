@@ -40,6 +40,7 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
  *
  * The file name of a log: a packet's decisions, and a goal's field verdicts.
  *
+ * @see {@link LogName.Encoded} for the `"DECISIONS.md" | "VERDICTS.md"` input
  * @category models
  */
 // literal-case: the file names of the frozen logs
@@ -62,6 +63,7 @@ export declare namespace LogName {
   /**
    * `LogName` encodes as `"DECISIONS.md"` or `"VERDICTS.md"`.
    *
+   * @see {@link LogName} for the schema that checks the `"DECISIONS.md" | "VERDICTS.md"` input
    * @category models
    */
   export type Encoded = "DECISIONS.md" | "VERDICTS.md"
@@ -74,6 +76,7 @@ export declare namespace LogName {
  *
  * The command accepts a folder with or without trailing slashes and removes them before lookup.
  *
+ * @see {@link PacketFolder.Encoded} for the packet folder supplied as a string
  * @category models
  */
 export const PacketFolder = S.String.pipe(
@@ -93,6 +96,7 @@ export declare namespace PacketFolder {
   /**
    * The encoded value of `PacketFolder`, written out.
    *
+   * @see {@link PacketFolder} for the schema that checks the packet folder supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -105,6 +109,7 @@ export declare namespace PacketFolder {
  *
  * Where a decision stands: asked and not answered, answered, or replaced by a later one.
  *
+ * @see {@link DecisionState.Encoded} for the input alternatives including `"open"` and `"answered"`
  * @category models
  */
 // literal-case: the state words people write in a decision file
@@ -121,6 +126,7 @@ export declare namespace DecisionState {
   /**
    * `DecisionState` encodes as `"open"`, `"answered"`, or `"superseded"`.
    *
+   * @see {@link DecisionState} for the schema that distinguishes the cases including `"open"` and `"answered"`
    * @category models
    */
   export type Encoded = "open" | "answered" | "superseded"
@@ -144,6 +150,7 @@ export declare namespace DecisionState {
  * S.is(DecisionId)("decisions/2026-11-29-a.md") // => false
  * ```
  *
+ * @see {@link DecisionId.Encoded} for the decision id supplied as a string
  * @category models
  */
 export const DecisionId = S.String.check(
@@ -169,6 +176,7 @@ export declare namespace DecisionId {
   /**
    * The encoded value of `DecisionId`, written out.
    *
+   * @see {@link DecisionId} for the schema that checks the decision id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -181,6 +189,7 @@ export declare namespace DecisionId {
  *
  * The array is never empty and names no decision twice.
  *
+ * @see {@link ConfirmedDecisions.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for ConfirmedDecisions
  * @category models
  */
 export const ConfirmedDecisions = S.NonEmptyArray(
@@ -202,6 +211,7 @@ export declare namespace ConfirmedDecisions {
   /**
    * The encoded value of `ConfirmedDecisions`.
    *
+   * @see {@link ConfirmedDecisions} for the schema that checks the `readonly [string, ...ReadonlyArray<string>]` input for ConfirmedDecisions
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
@@ -225,6 +235,7 @@ export declare namespace ConfirmedDecisions {
  * S.is(PartName)("   ") // => false
  * ```
  *
+ * @see {@link PartName.Encoded} for the part name supplied as a string
  * @category models
  */
 export const PartName = S.String.check(
@@ -237,6 +248,7 @@ export declare namespace PartName {
   /**
    * The encoded value of `PartName`, written out.
    *
+   * @see {@link PartName} for the schema that checks the part name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -250,6 +262,7 @@ export declare namespace PartName {
  * A decision named in a link field, whole or one part of it: `<id>` or `<id>#<part>`. A decision has no anchors, so a
  * part's name is the writer's words; it is not blank.
  *
+ * @see {@link DecisionReference.Encoded} for the `decision` and `part` fields
  * @category models
  */
 export class DecisionReference extends S.Opaque<DecisionReference, { readonly brand: unique symbol }>()(
@@ -285,6 +298,7 @@ export declare namespace DecisionReference {
   /**
    * The encoded value of `DecisionReference`, written out.
    *
+   * @see {@link DecisionReference} for the schema that checks the `decision` and `part` fields
    * @category models
    */
   export interface Encoded {
@@ -315,6 +329,7 @@ export declare namespace DecisionReference {
  * // => ["decisions/2026-11-29-a", "the second clause"]
  * ```
  *
+ * @see {@link DecisionReferenceFromString.Encoded} for the decision reference from string supplied as a string
  * @category models
  */
 export const DecisionReferenceFromString = S.String.pipe(
@@ -342,6 +357,7 @@ export declare namespace DecisionReferenceFromString {
   /**
    * The encoded value of `DecisionReferenceFromString`, written out.
    *
+   * @see {@link DecisionReferenceFromString} for the schema that checks the decision reference from string supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -354,6 +370,7 @@ export declare namespace DecisionReferenceFromString {
  *
  * The value of `supersedes:` or `superseded_by:`: a YAML list of one decision named or more, each whole or a part.
  *
+ * @see {@link DecisionReferences.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for DecisionReferences
  * @category models
  */
 export const DecisionReferences = S.NonEmptyArray(
@@ -374,6 +391,7 @@ export declare namespace DecisionReferences {
   /**
    * The encoded value of `DecisionReferences`, written out.
    *
+   * @see {@link DecisionReferences} for the schema that checks the `readonly [string, ...ReadonlyArray<string>]` input for DecisionReferences
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
@@ -388,6 +406,7 @@ export declare namespace DecisionReferences {
  * which `decisions supersede` writes into the old one. Open Knowledge Format 0.3 names `superseded_by` and gives it
  * one path; ours is a list, since a decision may be superseded in parts by several.
  *
+ * @see {@link LinkKey.Encoded} for the input alternatives `"supersedes"` and `"superseded_by"`
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -401,6 +420,7 @@ export declare namespace LinkKey {
   /**
    * `LinkKey` encodes as `"supersedes"` or `"superseded_by"`.
    *
+   * @see {@link LinkKey} for the schema that distinguishes the cases `"supersedes"` and `"superseded_by"`
    * @category models
    */
   export type Encoded = "supersedes" | "superseded_by"
@@ -415,6 +435,7 @@ export declare namespace LinkKey {
  * cites the decision, which the decision-pointers law keeps following the code. It says where the decision is cited,
  * not what was decided.
  *
+ * @see {@link UnfrozenKey.Encoded} for the `"governs"` input for UnfrozenKey
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -428,6 +449,7 @@ export declare namespace UnfrozenKey {
   /**
    * `UnfrozenKey` encodes as `"governs"`.
    *
+   * @see {@link UnfrozenKey} for the schema that checks the `"governs"` input for UnfrozenKey
    * @category models
    */
   export type Encoded = "governs"
@@ -449,6 +471,7 @@ export declare namespace UnfrozenKey {
  * S.is(WhoChose)("benjamin") // => true
  * ```
  *
+ * @see {@link WhoChose.Encoded} for the input alternatives `"benjamin"` and `"orchestrator"`
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -465,6 +488,7 @@ export declare namespace WhoChose {
   /**
    * `WhoChose` encodes as `"benjamin"` or `"orchestrator"`.
    *
+   * @see {@link WhoChose} for the schema that distinguishes the cases `"benjamin"` and `"orchestrator"`
    * @category models
    */
   export type Encoded = "benjamin" | "orchestrator"
@@ -487,6 +511,7 @@ export declare namespace WhoChose {
  * S.is(HowAsked)("dialog") // => true
  * ```
  *
+ * @see {@link HowAsked.Encoded} for the input alternatives including `"dialog"` and `"chat"`
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -503,6 +528,7 @@ export declare namespace HowAsked {
   /**
    * `HowAsked` encodes as `"dialog"`, `"chat"`, or `"delegated"`.
    *
+   * @see {@link HowAsked} for the schema that distinguishes the cases including `"dialog"` and `"chat"`
    * @category models
    */
   export type Encoded = "dialog" | "chat" | "delegated"
@@ -516,6 +542,7 @@ export declare namespace HowAsked {
  * The five frontmatter keys that say who chose a decision, how it was asked, what was offered, what was recommended
  * and what was answered.
  *
+ * @see {@link ChoiceKey.Encoded} for the input alternatives including `"chose"` and `"asked"`
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -531,6 +558,7 @@ export declare namespace ChoiceKey {
   /**
    * `ChoiceKey` encodes as `"chose"`, `"asked"`, `"options"`, `"recommended"`, or `"answer"`.
    *
+   * @see {@link ChoiceKey} for the schema that distinguishes the cases including `"chose"` and `"asked"`
    * @category models
    */
   export type Encoded = "chose" | "asked" | "options" | "recommended" | "answer"
@@ -553,6 +581,7 @@ export declare namespace ChoiceKey {
  * S.is(ChoiceText)("  ") // => false
  * ```
  *
+ * @see {@link ChoiceText.Encoded} for the choice text supplied as a string
  * @category models
  */
 export const ChoiceText = S.String.pipe(
@@ -574,6 +603,7 @@ export declare namespace ChoiceText {
   /**
    * The encoded value of `ChoiceText`, written out.
    *
+   * @see {@link ChoiceText} for the schema that checks the choice text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -597,6 +627,7 @@ export declare namespace ChoiceText {
  * S.is(OfferedOptions)(["Fields", "Fields"]) // => false
  * ```
  *
+ * @see {@link OfferedOptions.Encoded} for the `readonly [string, ...ReadonlyArray<string>]` input for OfferedOptions
  * @category models
  */
 export const OfferedOptions = S.NonEmptyArray(
@@ -623,6 +654,7 @@ export declare namespace OfferedOptions {
   /**
    * The encoded value of `OfferedOptions`, written out.
    *
+   * @see {@link OfferedOptions} for the schema that checks the `readonly [string, ...ReadonlyArray<string>]` input for OfferedOptions
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
@@ -636,6 +668,7 @@ export declare namespace OfferedOptions {
  * The five who-chose fields as one decision's frontmatter gives them, each none when it is absent: the record
  * `decisions list --against` reads and the check holds to its shapes.
  *
+ * @see {@link Choice.Encoded} for fields such as `chose` and `asked`
  * @category models
  */
 export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
@@ -654,6 +687,7 @@ export declare namespace Choice {
   /**
    * The encoded value of `Choice`, written out.
    *
+   * @see {@link Choice} for the schema that checks fields such as `chose` and `asked`
    * @category models
    */
   export interface Encoded {
@@ -706,6 +740,7 @@ export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; r
  * check reads, and `governs`, the list the decision-pointers law reads). It is the
  * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
  *
+ * @see {@link DecisionFrontmatter.Encoded} for the `Decision` record with `title` and `date`
  * @category models
  */
 export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
@@ -791,6 +826,7 @@ export declare namespace DecisionFrontmatter {
   /**
    * The encoded value of `DecisionFrontmatter`, written out.
    *
+   * @see {@link DecisionFrontmatter} for the schema that checks the `Decision` record with `title` and `date`
    * @category models
    */
   export interface Encoded {
@@ -823,6 +859,7 @@ export declare namespace DecisionFrontmatter {
  * (`referencesOf`), so that a refusal names the key and its line and a decision whose title is missing still has its
  * links checked.
  *
+ * @see {@link Decision.Encoded} for fields such as `file` and `title`
  * @category models
  */
 export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I.id("Decision"))(
@@ -841,6 +878,7 @@ export declare namespace Decision {
   /**
    * The encoded form accepted by the `Decision` schema.
    *
+   * @see {@link Decision} for the schema that checks fields such as `file` and `title`
    * @category models
    */
   export interface Encoded {
@@ -859,6 +897,7 @@ export declare namespace Decision {
  * The marks one old decision is to carry, as `decisions supersede` works them out: the entries of its
  * `superseded_by:`, each `<new id>` or `<new id>#<part>`, and whether one of them names the whole of it.
  *
+ * @see {@link Wanted.Encoded} for fields such as `old` and `entries`
  * @category models
  */
 export class Wanted extends S.Opaque<Wanted, { readonly brand: unique symbol }>()(
@@ -875,6 +914,7 @@ export declare namespace Wanted {
   /**
    * The encoded value of `Wanted`, written out.
    *
+   * @see {@link Wanted} for the schema that checks fields such as `old` and `entries`
    * @category models
    */
   export interface Encoded {
@@ -891,6 +931,7 @@ export declare namespace Wanted {
  *
  * A decision file read for its links: its frontmatter's fields as YAML gave them, the line of each key, and its type.
  *
+ * @see {@link Linked.Encoded} for fields such as `file` and `fields`
  * @category models
  */
 export class Linked extends S.Opaque<Linked, { readonly brand: unique symbol }>()(
@@ -911,6 +952,7 @@ export declare namespace Linked {
   /**
    * The encoded value of `Linked`, written out.
    *
+   * @see {@link Linked} for the schema that checks fields such as `file` and `fields`
    * @category models
    */
   export interface Encoded {
@@ -925,6 +967,7 @@ export declare namespace Linked {
 /**
  * An entry of a link field, with the line of its key
  *
+ * @see {@link LinkEntry.Encoded} for the `reference` and `line` fields
  * @category models
  */
 export class LinkEntry extends S.Opaque<LinkEntry, { readonly brand: unique symbol }>()(
@@ -938,6 +981,7 @@ export declare namespace LinkEntry {
   /**
    * The encoded value of `LinkEntry`, written out.
    *
+   * @see {@link LinkEntry} for the schema that checks the `reference` and `line` fields
    * @category models
    */
   export interface Encoded {
@@ -954,6 +998,7 @@ export declare namespace LinkEntry {
  * One end of a supersession: the old decision, the entry its `superseded_by:` holds or should hold, whether that entry
  * names the whole of it, the new decision, and the line of the key that wrote this end.
  *
+ * @see {@link SupersessionEnd.Encoded} for fields such as `old` and `entry`
  * @category models
  */
 export class SupersessionEnd extends S.Opaque<SupersessionEnd, { readonly brand: unique symbol }>()(
@@ -970,6 +1015,7 @@ export declare namespace SupersessionEnd {
   /**
    * The encoded value of `SupersessionEnd`, written out.
    *
+   * @see {@link SupersessionEnd} for the schema that checks fields such as `old` and `entry`
    * @category models
    */
   export interface Encoded {
@@ -989,6 +1035,7 @@ export declare namespace SupersessionEnd {
  * A document's body as the freeze compares it: its lines, each link's destination written apart from its text
  * replaced by one mark, and the line of the file the body starts on.
  *
+ * @see {@link MaskedBody.Encoded} for the `first` and `lines` fields
  * @category models
  */
 export class MaskedBody extends S.Opaque<MaskedBody, { readonly brand: unique symbol }>()(
@@ -1002,6 +1049,7 @@ export declare namespace MaskedBody {
   /**
    * The encoded value of `MaskedBody`, written out.
    *
+   * @see {@link MaskedBody} for the schema that checks the `first` and `lines` fields
    * @category models
    */
   export interface Encoded {
@@ -1018,6 +1066,7 @@ export declare namespace MaskedBody {
  * A key whose value written before the freeze is kept: `supersedes`, the one key such a value is left under. A
  * `state: superseded` written by hand is marked by `decisions supersede` instead, as every superseded decision is.
  *
+ * @see {@link LegacyKey.Encoded} for the `"supersedes"` input for LegacyKey
  * @category models
  */
 // literal-case: field names and values people write in decision frontmatter
@@ -1031,6 +1080,7 @@ export declare namespace LegacyKey {
   /**
    * `LegacyKey` encodes as `"supersedes"`.
    *
+   * @see {@link LegacyKey} for the schema that checks the `"supersedes"` input for LegacyKey
    * @category models
    */
   export type Encoded = "supersedes"
@@ -1045,6 +1095,7 @@ export declare namespace LegacyKey {
  * named by its file, its key and its value, with the day it was written and why it stays. Any other value of that key
  * in that file is checked as every value is.
  *
+ * @see {@link LegacyValue.Encoded} for fields such as `file` and `key`
  * @category models
  */
 export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique symbol }>()(
@@ -1063,6 +1114,7 @@ export declare namespace LegacyValue {
   /**
    * The encoded value of `LegacyValue`, written out.
    *
+   * @see {@link LegacyValue} for the schema that checks fields such as `file` and `key`
    * @category models
    */
   export interface Encoded {
@@ -1082,6 +1134,7 @@ export declare namespace LegacyValue {
  * What `docs check` finds of the decisions: a frozen log changed or gone, a new log, a decision file misnamed or
  * without its frontmatter, a file name two decision files share, or all of it held.
  *
+ * @see {@link DecisionsFinding.Encoded} for the cases tagged `FrozenChanged` and `FrozenMissing` among others
  * @category models
  */
 export const DecisionsFinding = S.TaggedUnion({
@@ -1222,6 +1275,7 @@ export declare namespace DecisionsFinding {
   /**
    * The encoded form accepted by the `DecisionsFinding` schema.
    *
+   * @see {@link DecisionsFinding} for the schema that checks the cases tagged `FrozenChanged` and `FrozenMissing` among others
    * @category models
    */
   export type Encoded =
@@ -1262,6 +1316,7 @@ export declare namespace DecisionsFinding {
  * decision still open (which supersedes nothing), the ends the writers wrote (`supersedes:`) and the ends the command
  * wrote (`superseded_by:`).
  *
+ * @see {@link SupersessionEnds.Encoded} for fields such as `linked` and `unread`
  * @category models
  */
 export class SupersessionEnds extends S.Opaque<SupersessionEnds, { readonly brand: unique symbol }>()(
@@ -1282,6 +1337,7 @@ export declare namespace SupersessionEnds {
   /**
    * The encoded value of `SupersessionEnds`, written out.
    *
+   * @see {@link SupersessionEnds} for the schema that checks fields such as `linked` and `unread`
    * @category models
    */
   export interface Encoded {
@@ -1313,6 +1369,7 @@ const comparedWithMain = {
  * nothing was compared; or every such
  * decision held.
  *
+ * @see {@link FreezeFinding.Encoded} for the cases tagged `BodyChanged` and `ValueChanged` among others
  * @category models
  */
 export const FreezeFinding = S.TaggedUnion({
@@ -1414,6 +1471,7 @@ export declare namespace FreezeFinding {
   /**
    * The encoded form accepted by the `FreezeFinding` schema.
    *
+   * @see {@link FreezeFinding} for the schema that checks the cases tagged `BodyChanged` and `ValueChanged` among others
    * @category models
    */
   export type Encoded =
@@ -1455,6 +1513,7 @@ export declare namespace FreezeFinding {
  * that says who chose or what was answered, a chooser and a way of asking that disagree; or why nothing was compared
  * with `main`; or every decision held.
  *
+ * @see {@link ChoiceFinding.Encoded} for the input alternatives including `Missing.Encoded` and `Unread.Encoded`
  * @category models
  */
 export const ChoiceFinding = S.TaggedUnion({
@@ -1710,6 +1769,7 @@ export declare namespace ChoiceFinding {
   /**
    * The encoded form accepted by the `ChoiceFinding` schema.
    *
+   * @see {@link ChoiceFinding} for the schema that distinguishes the cases including `Missing.Encoded` and `Unread.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1730,6 +1790,7 @@ export declare namespace ChoiceFinding {
  *
  * One answered decision as `decisions list --against` reads it: its file, its title and its five fields.
  *
+ * @see {@link ChoiceRow.Encoded} for fields such as `file` and `title`
  * @category models
  */
 export class ChoiceRow extends S.Opaque<ChoiceRow, { readonly brand: unique symbol }>()(
@@ -1744,6 +1805,7 @@ export declare namespace ChoiceRow {
   /**
    * The encoded value of `ChoiceRow`, written out.
    *
+   * @see {@link ChoiceRow} for the schema that checks fields such as `file` and `title`
    * @category models
    */
   export interface Encoded {
@@ -1761,6 +1823,7 @@ export declare namespace ChoiceRow {
  * What `decisions supersede` did: an old decision marked, an entry of `supersedes:` it cannot follow, an old decision
  * whose frontmatter it cannot edit, a file named that is no decision file, or nothing to mark.
  *
+ * @see {@link SupersedeFinding.Encoded} for the cases tagged `Marked` and `Refused` among others
  * @category models
  */
 export const SupersedeFinding = S.TaggedUnion({
@@ -1791,6 +1854,7 @@ export declare namespace SupersedeFinding {
   /**
    * The encoded form accepted by the `SupersedeFinding` schema.
    *
+   * @see {@link SupersedeFinding} for the schema that checks the cases tagged `Marked` and `Refused` among others
    * @category models
    */
   export type Encoded =
@@ -1814,6 +1878,7 @@ export declare namespace SupersedeFinding {
  * What `decisions move` did with one frozen log: an entry moved to a file, a change it cannot move, or the log put
  * back as its base has it.
  *
+ * @see {@link MoveFinding.Encoded} for the cases tagged `Moved` and `Unmovable` among others
  * @category models
  */
 export const MoveFinding = S.TaggedUnion({
@@ -1835,6 +1900,7 @@ export declare namespace MoveFinding {
   /**
    * The encoded form accepted by the `MoveFinding` schema.
    *
+   * @see {@link MoveFinding} for the schema that checks the cases tagged `Moved` and `Unmovable` among others
    * @category models
    */
   export type Encoded =
@@ -1851,6 +1917,7 @@ export declare namespace MoveFinding {
  *
  * Each frozen log by its path from the root, with the SHA-256 of its bytes: what `frozen.json` holds.
  *
+ * @see {@link Frozen.Encoded} for the strings indexed by file
  * @category models
  */
 export const Frozen = S.Record(S.String, S.String).pipe(
@@ -1863,6 +1930,7 @@ export declare namespace Frozen {
   /**
    * The encoded form accepted by the `Frozen` schema.
    *
+   * @see {@link Frozen} for the schema that checks the strings indexed by file
    * @category models
    */
   export type Encoded = { readonly [file: string]: string }
@@ -1886,6 +1954,7 @@ export declare namespace Frozen {
  * S.is(DecisionFile)("decisions/index.md") // => false
  * ```
  *
+ * @see {@link DecisionFile.Encoded} for the decision file supplied as a string
  * @category models
  */
 export const DecisionFile = S.String.check(
@@ -1905,6 +1974,7 @@ export declare namespace DecisionFile {
   /**
    * The encoded value of `DecisionFile`, written out.
    *
+   * @see {@link DecisionFile} for the schema that checks the decision file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -1923,6 +1993,7 @@ export declare namespace DecisionFile {
  * S.is(DecisionFileName)("choice.md") // => false
  * ```
  *
+ * @see {@link DecisionFileName.Encoded} for the decision file name supplied as a string
  * @category models
  */
 export const DecisionFileName = S.String.check(
@@ -1940,6 +2011,7 @@ export declare namespace DecisionFileName {
   /**
    * The encoded value of `DecisionFileName`, written out.
    *
+   * @see {@link DecisionFileName} for the schema that checks the decision file name supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -46,6 +46,7 @@ export const keepaliveCommand = `ssh ${keepaliveOptions}`
  * command, `AlreadySet` when it has the keepalive's own, and `LeaveOther` with the value it found when it has any other:
  * that value is the person's, and the install only says what to add to it.
  *
+ * @see {@link KeepaliveStep.Encoded} for the input alternatives including `Write.Encoded` and `AlreadySet.Encoded`
  * @category models
  */
 export const KeepaliveStep = S.TaggedUnion({
@@ -145,6 +146,7 @@ export declare namespace KeepaliveStep {
   /**
    * `KeepaliveStep` as it is written: one of its three cases.
    *
+   * @see {@link KeepaliveStep} for the schema that distinguishes the cases including `Write.Encoded` and `AlreadySet.Encoded`
    * @category models
    */
   export type Encoded = Write.Encoded | AlreadySet.Encoded | LeaveOther.Encoded
