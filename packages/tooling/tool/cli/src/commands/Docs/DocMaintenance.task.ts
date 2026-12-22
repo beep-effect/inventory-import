@@ -153,7 +153,7 @@ const companionPlans = Effect.fn("Docs.companionPlans")(function* (input: {
         `${entry.file}  ${places} links ${input.write ? "written" : "proposed"}, ${missing.length - places} left for manual editing`
       )
     )
-    if (input.write && places > 0) plans.push({ file: entry.file, source, text })
+    if (places > 0) plans.push({ file: entry.file, source, text })
   }
   return { lines, plans }
 })
@@ -170,7 +170,7 @@ export const fixDocLinks = Effect.fn("Docs.fixLinks")(function* (input: {
   const repo = yield* Repo
   const { report, sources } = yield* reviewInventory({ asked: O.some(input.asked) })
   const { lines, plans } = yield* companionPlans({ files: report.files, sources, write: input.write })
-  for (const plan of plans) {
+  for (const plan of input.write ? plans : []) {
     if ((yield* reviewSource(plan.file)) !== plan.source)
       return yield* RepoError.make({ path: plan.file, message: "Source changed since link inventory" })
     yield* repo.write(repo.join(repo.root, plan.file), plan.text)

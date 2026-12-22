@@ -517,6 +517,18 @@ const branchBase = Effect.fn("Docs.branchBase")(function* (
 
 type Inventory = Effect.Success<ReturnType<typeof reviewInventory>>
 type Plan = { readonly entry: Module; readonly selected: ReturnType<typeof subjects> }
+const scopeProblems = (unresolved: Inventory["unresolved"]) => (plan: Plan) => {
+  const { entry, selected } = plan
+  const problems = A.empty<string>()
+  for (const { offset, name } of unresolved[entry.file] ?? []) {
+    if (A.some(selected, (item) => item.start <= offset && offset < item.end))
+      problems.push(
+        `${entry.file} at ${offset}: TypeScript cannot resolve ${name} to a declaration in this file's scope.`
+      )
+  }
+  return problems
+}
+
 const planSubjects = Effect.fn("Docs.planSubjects")(function* (input: {
   readonly files: ReadonlyArray<Module>
   readonly sources: Inventory["sources"]
@@ -525,19 +537,13 @@ const planSubjects = Effect.fn("Docs.planSubjects")(function* (input: {
 }): Effect.fn.Return<ReadonlyArray<Plan>, RepoError, Repo> {
   const { files, sources, unresolved, base } = input
   const plans = A.empty<Plan>()
-  const problems = A.empty<string>()
   for (const entry of files) {
     const source = sources[entry.file]
     if (source === undefined) return yield* fail(`Missing inventory source for ${entry.file}`)
     const selected = base === undefined ? subjects(entry) : yield* changedSubjects({ entry, source, base: base.base })
-    for (const { offset, name } of unresolved[entry.file] ?? []) {
-      if (A.some(selected, (item) => item.start <= offset && offset < item.end))
-        problems.push(
-          `${entry.file} at ${offset}: TypeScript cannot resolve ${name} to a declaration in this file's scope.`
-        )
-    }
     if (A.isReadonlyArrayNonEmpty(selected)) plans.push({ entry, selected })
   }
+  const problems = A.flatMap(plans, scopeProblems(unresolved))
   if (A.isReadonlyArrayNonEmpty(problems)) return yield* fail(A.join(problems, "\n"))
   return plans
 })
@@ -609,6 +615,41 @@ const readPlans = Effect.fn("Docs.readPlans")(function* (input: {
   return A.flatten(groups)
 })
 
+const writeReport = Effect.fn("Docs.writeReport")(function* (input: {
+  readonly path: string
+  readonly revision: string
+  readonly base: MainBase.Found | undefined
+  readonly owner: string
+  readonly files: ReadonlyArray<Module>
+  readonly excluded: Inventory["report"]["excluded"]
+  readonly receipts: ReadonlyArray<Receipt>
+}): Effect.fn.Return<ReadonlyArray<string>, Failure, Services> {
+  const repo = yield* Repo
+  const { path, revision, base, owner, files, excluded, receipts } = input
+  const items = A.flatMap(receipts, (receipt) => receipt.items)
+  const open = A.filter(items, (item) => item.open)
+  const escalated = A.filter(open, (item) => item.escalate)
+  const current = yield* docLoopBase({ applyOnly: true })
+  if (current !== revision) return yield* fail("HEAD changed during review. Resume from a clean commit.")
+  const calls = A.reduce(receipts, 0, (count, receipt) => count + receipt.calls)
+  const text = yield* encode({
+    revision,
+    owner,
+    ...(base === undefined ? {} : { mergeBase: base.base, changedBlocks: true }),
+    files: A.map(files, (entry) => entry.file),
+    excluded,
+    receipts,
+    complete: A.isReadonlyArrayEmpty(open),
+    checks: { cleanCommit: true, bothReaders: true },
+    open: open.length,
+    escalated: escalated.length
+  })
+  yield* writeEvidence({ path, text })
+  const summary = `${repo.relative(path, repo.root)}  ${items.length} items, reader calls ${calls}, ${open.length} open, ${escalated.length} escalated`
+  if (A.isReadonlyArrayNonEmpty(open)) return yield* fail(summary)
+  return [summary]
+})
+
 /**
  * Review one owner’s inventory or only the branch’s added and edited JSDoc blocks.
  * Both readers see the same input in separate sessions. A report with open findings cannot close the batch.
@@ -633,26 +674,5 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
   const inventory = yield* reviewInventory({ asked: O.none(), checkFiles: base?.changed ?? [] })
   const { plans, files, excluded } = yield* selectModules({ inventory, owner, base })
   const receipts = yield* readPlans({ plans, inventory, revision, folder, review: input.review ?? read, changedBlocks })
-  const items = A.flatMap(receipts, (receipt) => receipt.items)
-  const open = A.filter(items, (item) => item.open)
-  const escalated = A.filter(open, (item) => item.escalate)
-  const current = yield* docLoopBase({ applyOnly: true })
-  if (current !== revision) return yield* fail("HEAD changed during review. Resume from a clean commit.")
-  const calls = A.reduce(receipts, 0, (count, receipt) => count + receipt.calls)
-  const text = yield* encode({
-    revision,
-    owner,
-    ...(base === undefined ? {} : { mergeBase: base.base, changedBlocks: true }),
-    files: A.map(files, (entry) => entry.file),
-    excluded,
-    receipts,
-    complete: A.isReadonlyArrayEmpty(open),
-    checks: { cleanCommit: true, bothReaders: true },
-    open: open.length,
-    escalated: escalated.length
-  })
-  yield* writeEvidence({ path, text })
-  const summary = `${repo.relative(path, repo.root)}  ${items.length} items, reader calls ${calls}, ${open.length} open, ${escalated.length} escalated`
-  if (A.isReadonlyArrayNonEmpty(open)) return yield* fail(summary)
-  return [summary]
+  return yield* writeReport({ path, revision, base, owner, files, excluded, receipts })
 })

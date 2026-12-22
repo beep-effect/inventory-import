@@ -534,20 +534,73 @@ const companionEdit = (input: {
   return O.some({ start, end, text: Str.slice(0, category.index)(raw) + line + nl + Str.slice(category.index)(raw) })
 }
 
-const reciprocal = (exports: ReadonlyArray<CompanionSite>) => {
-  const byId = A.groupBy(exports, (api) => api.id)
+const expectsOnly = (api: CompanionSite) => (id: string) => api.expected.length === 1 && api.expected[0] === id
+
+const reciprocal = (sites: ReadonlyArray<CompanionSite>) => {
+  const byId = A.groupBy(sites, (api) => api.id)
+  const unique = (id: string) => single(byId[id] ?? [])
   return (api: CompanionSite): O.Option<CompanionSite> => {
-    const destination = single(api.missing)
-    if (
-      O.isNone(destination) ||
-      api.expected.length !== 1 ||
-      api.expected[0] !== destination.value ||
-      (byId[api.id] ?? []).length !== 1
+    if (O.isNone(unique(api.id))) return O.none()
+    return single(api.missing).pipe(
+      O.filter(expectsOnly(api)),
+      O.flatMap(unique),
+      O.filter((other) => expectsOnly(other)(api.id))
     )
-      return O.none()
-    const target = single(byId[destination.value] ?? [])
-    if (O.isNone(target) || target.value.expected.length !== 1 || target.value.expected[0] !== api.id) return O.none()
-    return target
+  }
+}
+
+interface CompanionInput {
+  readonly source: string
+  readonly file: string
+  readonly moduleName: string
+  readonly exports: ReadonlyArray<CompanionSite>
+  readonly blocks: ReadonlyArray<{ readonly start: number; readonly end: number; readonly ids: ReadonlyArray<string> }>
+}
+
+const encodedName = (pair: { readonly from: string; readonly to: string }) => {
+  const { from, to } = pair
+  const toInput = to === from + ".Encoded"
+  if (!toInput && from !== to + ".Encoded") return O.none()
+  const name = toInput ? from : to
+  return /^[A-Za-z_$][\w$]*$/.test(name) ? O.some({ name, to, toInput }) : O.none()
+}
+
+const pairOf = (input: CompanionInput) => {
+  const { moduleName } = input
+  const targetOf = reciprocal(input.exports)
+  const prefix = moduleName + "."
+  const local = (id: string) => {
+    const qualified = Str.replace(/^[^:]+:[^:]+:/, "")(id)
+    return Str.startsWith(prefix)(qualified) ? Str.slice(prefix.length)(qualified) : ""
+  }
+  return (api: CompanionSite) => {
+    const target = targetOf(api)
+    if (O.isNone(target)) return O.none()
+    const to = local(target.value.id)
+    if (A.countBy(input.exports, (other) => local(other.id) === to) !== 1) return O.none()
+    return O.map(encodedName({ from: local(api.id), to }), (pair) => ({
+      ...pair,
+      range: pair.toInput ? target.value.range : api.range
+    }))
+  }
+}
+
+const companionFor = (input: CompanionInput) => {
+  const { file, blocks, source } = input
+  const host = hostsIn(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true))
+  const pair = pairOf(input)
+  const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
+  return (api: CompanionSite): O.Option<Edit> => {
+    const target = pair(api)
+    if (O.isNone(target)) return O.none()
+    const site = single(A.filter(blocks, (block) => A.contains(block.ids, api.id)))
+    if (O.isNone(site) || site.value.ids.length !== 1) return O.none()
+    const { name, to, toInput, range } = target.value
+    const encoded = host(range)
+    if (O.isNone(encoded)) return O.none()
+    const purpose = encodedPurpose({ node: encoded.value, name, toInput })
+    if (O.isNone(purpose)) return O.none()
+    return companionEdit({ ...site.value, source, to, purpose: purpose.value, nl })
   }
 }
 
@@ -557,41 +610,7 @@ const reciprocal = (exports: ReadonlyArray<CompanionSite>) => {
  *
  * @category converting
  */
-export const fixCompanions = (input: {
-  readonly source: string
-  readonly file: string
-  readonly moduleName: string
-  readonly exports: ReadonlyArray<CompanionSite>
-  readonly blocks: ReadonlyArray<{ readonly start: number; readonly end: number; readonly ids: ReadonlyArray<string> }>
-}) => {
-  const { source, file, moduleName, blocks } = input
-  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
-  const host = hostsIn(parsed)
-  const targetOf = reciprocal(input.exports)
-  const edits = A.empty<Edit>()
-  const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
-  const prefix = moduleName + "."
-  const local = (id: string) => {
-    const qualified = Str.replace(/^[^:]+:[^:]+:/, "")(id)
-    return Str.startsWith(prefix)(qualified) ? Str.slice(prefix.length)(qualified) : ""
-  }
-  for (const api of input.exports) {
-    const target = targetOf(api)
-    if (O.isNone(target)) continue
-    const to = local(target.value.id)
-    const from = local(api.id)
-    const toInput = to === from + ".Encoded"
-    const name = toInput ? from : to
-    if (!/^[A-Za-z_$][\w$]*$/.test(name) || (!toInput && from !== to + ".Encoded")) continue
-    if (A.countBy(input.exports, (other) => local(other.id) === to) !== 1) continue
-    const site = single(A.filter(blocks, (block) => A.contains(block.ids, api.id)))
-    if (O.isNone(site) || site.value.ids.length !== 1) continue
-    const encoded = host(toInput ? target.value.range : api.range)
-    if (O.isNone(encoded)) continue
-    const purpose = encodedPurpose({ node: encoded.value, name, toInput })
-    if (O.isNone(purpose)) continue
-    const edit = companionEdit({ ...site.value, source, to, purpose: purpose.value, nl })
-    if (O.isSome(edit)) edits.push(edit.value)
-  }
-  return Result.map(appliedEdits({ source, edits }), (text) => ({ text, places: edits.length }))
+export const fixCompanions = (input: CompanionInput) => {
+  const edits = A.getSomes(A.map(input.exports, companionFor(input)))
+  return Result.map(appliedEdits({ source: input.source, edits }), (text) => ({ text, places: edits.length }))
 }
