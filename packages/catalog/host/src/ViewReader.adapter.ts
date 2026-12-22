@@ -72,12 +72,13 @@ const Reading = S.toCodecJson(S.Result(ViewReading, AiUnavailable))
  *
  * @category constructors
  */
-export const hostedReader = (options: {
-  readonly reader: ViewReaderShape
-  readonly toolkit: Toolkit.WithHandler<Record<string, Tool.Any>>
-}): ViewReaderShape["read"] => {
-  return (payload) => options.reader.read(payload).pipe(Effect.provideService(ModelTools, O.some(options.toolkit)))
-}
+export const hostedReader =
+  (options: {
+    readonly reader: ViewReaderShape
+    readonly toolkit: Toolkit.WithHandler<Record<string, Tool.Any>>
+  }): ViewReaderShape["read"] =>
+  (payload) =>
+    options.reader.read(payload).pipe(Effect.provideService(ModelTools, O.some(options.toolkit)))
 
 /**
  * Authenticate the binding request before asking a model. Each tool authenticates again on the member API.
