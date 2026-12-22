@@ -1,7 +1,7 @@
 /**
  * The model the table assistant asks, as the assistant needs it: whether one can be asked, and one reading of a
  * person's words as changes to their view of a table. Which provider answers, and what it is told, is behind the
- * port (`ViewReaderViaAnswerer`, `ViewReaderOpenRouter`). The one thing not to break: a model that cannot answer, or
+ * port (`viewReaderScripted`, `ViewReaderOpenRouter`). The one thing not to break: a model that cannot answer, or
  * whose answer does not fit, fails `AiUnavailable`, so the assistant answers by the rules and says why.
  *
  * @packageDocumentation

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da26970e77dc7dcee16c57d9347ba296e38eaffc2bfae5fda54e8893fbe6a42a",
+  "review_key": "similar-code:review:v1:7ea7e2aaf62a0a26ad63d085a0c2b84aee431bd8ad8344685d5db2b1b636d128",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelStatusOf converts provider access to a public status that retains model choices while omitting the key. modelAvailability consumes that status and reports On, NoKey or Off to catalog operations before they take an allowance. These conversions have different inputs and outputs."
+}
