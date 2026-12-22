@@ -15,7 +15,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
-import { sql } from "drizzle-orm"
+import { and, eq, isNull, notExists, sql } from "drizzle-orm"
 
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -176,7 +176,7 @@ export const activityColumns: {
    * ```ts
    * import { pipe } from "effect/Function"
    *
-   * import { sql } from "drizzle-orm"
+   * import { and, eq, isNull, notExists, sql } from "drizzle-orm"
    *
    * import { activityColumns } from "./auditLine.ts"
    *
@@ -199,7 +199,7 @@ export const activityColumns: {
    * **Example** (Naming the actor column)
    *
    * ```ts
-   * import { sql } from "drizzle-orm"
+   * import { and, eq, isNull, notExists, sql } from "drizzle-orm"
    *
    * import { activityColumns } from "./auditLine.ts"
    *
@@ -242,37 +242,88 @@ export const auditColumns = (entry: {
     onSome: (fact) => ({ action: fact._tag, detail: "" })
   })
 
+const insertAudit = (allowReplay: boolean) =>
+  Effect.gen(function* () {
+    const insert = yield* Drizzle.statement({
+      Request: S.Struct({
+        line: ActivityLine,
+        action: S.String,
+        detail: S.String,
+        fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+      }),
+      Result: NoRows,
+      build: ({ request: { line: r, action, detail, fact }, db }) => {
+        if (allowReplay) {
+          // The workflow retries the same write after a lost reply. A different line under the same key must
+          // still hit the primary key and roll back the batch. IS compares the nullable columns including null.
+          const same = db
+            .select({ id: activity.id })
+            .from(activity)
+            .where(
+              and(
+                eq(activity.organizationId, r.org),
+                eq(activity.id, r.id),
+                eq(activity.actorId, r.actor),
+                eq(activity.actorName, r.name),
+                eq(activity.createdAt, r.at),
+                eq(activity.action, action),
+                eq(activity.detail, detail),
+                sql`${activity.agent} IS ${r.agent}`,
+                sql`${activity.operator} IS ${r.operator}`,
+                sql`${activity.reference} IS ${r.reference}`,
+                sql`${activity.fact} IS ${fact}`,
+                isNull(activity.pressId)
+              )
+            )
+          return db.insert(activity).select(
+            db
+              .select({
+                ...activityColumns(
+                  { ...r, activity: r.id },
+                  {
+                    action: sql`${action}`.as("action"),
+                    detail: sql`${detail}`.as("detail"),
+                    fact: sql`${fact}`.as("fact")
+                  }
+                ),
+                agent: sql`${r.agent}`.as("agent"),
+                reference: sql`${r.reference}`.as("reference")
+              })
+              .from(sql`(SELECT 1)`)
+              .where(notExists(same))
+          )
+        }
+        return db.insert(activity).values({
+          id: r.id,
+          organizationId: r.org,
+          actorId: r.actor,
+          actorName: r.name,
+          action,
+          detail,
+          createdAt: r.at,
+          agent: r.agent,
+          operator: r.operator,
+          reference: r.reference,
+          fact
+        })
+      }
+    })
+    return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
+      withActingOperator(entry.line).pipe(
+        Effect.flatMap((line) => insert({ ...entry, line, ...auditColumns(Struct.assign(line, { fact: entry.fact })) }))
+      )
+  })
+
 /**
- * The insert of one audit line.
+ * Insert a new line. A duplicate key fails the batch.
  *
  * @category constructors
  */
-export const auditLine = Effect.gen(function* () {
-  const insert = yield* Drizzle.statement({
-    Request: S.Struct({
-      line: ActivityLine,
-      action: S.String,
-      detail: S.String,
-      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
-    }),
-    Result: NoRows,
-    build: ({ request: { line: r, action, detail, fact }, db }) =>
-      db.insert(activity).values({
-        id: r.id,
-        organizationId: r.org,
-        actorId: r.actor,
-        actorName: r.name,
-        action,
-        detail,
-        createdAt: r.at,
-        agent: r.agent,
-        operator: r.operator,
-        reference: r.reference,
-        fact
-      })
-  })
-  return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
-    withActingOperator(entry.line).pipe(
-      Effect.flatMap((line) => insert({ ...entry, line, ...auditColumns(Struct.assign(line, { fact: entry.fact })) }))
-    )
-})
+export const auditLine = insertAudit(false)
+
+/**
+ * Insert a suggestion pass's line once, including when its store step runs again after a lost reply.
+ *
+ * @category constructors
+ */
+export const suggestionAuditLine = insertAudit(true)

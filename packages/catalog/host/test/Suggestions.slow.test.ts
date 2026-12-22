@@ -11,6 +11,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
+import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionScore } from "@inventory/catalog-contract/Suggestion/values/SuggestionScore.value"
@@ -18,21 +19,23 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { suggestionsWrite } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
-import { audit, confirm, startDraft } from "./support/imports.ts"
+import { audit, confirm, head, startDraft } from "./support/imports.ts"
 
 layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it) => {
   it.effect(
-    "reads back the score stored with a model suggestion",
+    "a retried pass keeps one scored suggestion and one line naming both the editor and the agent",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
-      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
+      const sql = yield* SqlClient.SqlClient
       const store = yield* SuggestionStore
       const draft = yield* startDraft
       const suggestion = Suggestion.cases.Column.make({
@@ -46,9 +49,28 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         basis: ProposalEvidence.cases.Legacy.make({ text: "The heading identifies the item." })
       })
       const line = yield* audit("Asked for suggestions")
-      yield* store.store(StoreSuggestions.make({ draft, suggestions: [suggestion], audit: line }))
-      const stored = yield* store.list(draft, editor.organizationId)
-      expect(stored).toEqual([suggestion])
+      const pass = {
+        importId: draft,
+        fileName: head.fileName,
+        suggestions: [suggestion],
+        answeredBy: SuggestionAnswer.cases.Model.make({ provider: "OpenRouter", model: "test/model", fallback: false }),
+        auditId: line.id,
+        by: editor,
+        createdAt: line.createdAt
+      }
+      const write = suggestionsWrite(pass)
+      expect(yield* store.store(write)).toEqual([suggestion])
+      // The second attempt inserts nothing. SuggestionPass.keep counts its ids from the readback on both runs.
+      expect(yield* store.list(draft, editor.organizationId)).toEqual([suggestion])
+      expect(yield* store.store(write)).toEqual([])
+      expect(yield* store.list(draft, editor.organizationId)).toEqual([suggestion])
+      const collision = suggestionsWrite({ ...pass, fileName: "another.csv" })
+      expect(yield* store.store(collision).pipe(Effect.flip, Effect.orDie)).toEqual(
+        StorageUnavailable.make({ during: "Write" })
+      )
+      const lines = yield* sql`SELECT actorId, agent, action FROM activity
+        WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
+      expect(lines).toEqual([{ actorId: editor.id, agent: "Suggestions", action: "SuggestionsByModel" }])
     })
   )
 
