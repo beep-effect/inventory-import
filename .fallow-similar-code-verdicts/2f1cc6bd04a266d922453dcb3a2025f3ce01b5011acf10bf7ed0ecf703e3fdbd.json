@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f1cc6bd04a266d922453dcb3a2025f3ce01b5011acf10bf7ed0ecf703e3fdbd",
+  "review_key": "similar-code:review:v1:e37cf8dc99361bef897631c7314d244201db40b4c912d503790a3bdf646f1a82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "accessCases uses an administrator and editor in separate profiles to check clock rollback, expiry, downgrade and removal. cleanupCases switches accounts and organizations in one profile and blocks database deletion during sign-out to verify that unrelated work survives."
+}
