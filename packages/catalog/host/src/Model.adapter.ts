@@ -104,10 +104,7 @@ export const askModel: {
    * **Example** (Reporting a missing provider key)
    *
    * ```ts
-   * import * as Config from "effect/Config"
-import * as O from "effect/Option"
-import type * as HttpClient from "effect/http/HttpClient"
-import * as Effect from "effect/Effect"
+   * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    * import { OpenRouter } from "@beep/openrouter/OpenRouter"
    * import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -134,10 +131,7 @@ import * as Effect from "effect/Effect"
    * **Example** (Reporting a disabled model)
    *
    * ```ts
-   * import * as Config from "effect/Config"
-import * as O from "effect/Option"
-import type * as HttpClient from "effect/http/HttpClient"
-import * as Effect from "effect/Effect"
+   * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    * import { OpenRouter } from "@beep/openrouter/OpenRouter"
    * import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -201,6 +195,26 @@ export const askQuestion = <Sc extends AnswerSchema>(input: {
   })
 
 /**
+ * Build the same provider and retry policy for both Workers. Only the development site can show provider text.
+ *
+ * @category layers
+ */
+export const configuredRouter = (input: {
+  readonly settings: Config.Success<typeof aiSettings>
+  readonly providerText: boolean
+}): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
+  OpenRouter.layer(
+    OpenRouterSettings.make({
+      enabled: input.settings.enabled,
+      model: input.settings.model,
+      fallbackModels: input.settings.fallbackModels,
+      providerText: input.providerText,
+      apiKey: input.settings.openRouterKey
+    }),
+    ModelPolicy.default
+  )
+
+/**
  * Use the operation's no-key layer when the Worker has no model. With a model, keep provider text private.
  *
  * @category layers
@@ -213,20 +227,6 @@ export const withModelSettings = <R>(input: {
     Effect.gen(function* () {
       const settings = yield* Config.option(aiSettings)
       if (O.isNone(settings)) return input.off
-      const given = settings.value
-      return input.live.pipe(
-        Layer.provide(
-          OpenRouter.layer(
-            OpenRouterSettings.make({
-              enabled: given.enabled,
-              model: given.model,
-              fallbackModels: given.fallbackModels,
-              providerText: false,
-              apiKey: given.openRouterKey
-            }),
-            ModelPolicy.default
-          )
-        )
-      )
+      return input.live.pipe(Layer.provide(configuredRouter({ settings: settings.value, providerText: false })))
     })
   )
