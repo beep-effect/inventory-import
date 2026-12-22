@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -166,10 +166,7 @@ export const decisionHistoryOf = ({
     const { replay, act, current } = step
     const before = current.pipe(
       O.map((row) => row.state),
-      O.match({
-        onNone: () => Row.definition.initial,
-        onSome: identity
-      })
+      O.getOrElse(() => Row.definition.initial)
     )
     const state = RowDecided.evolve(
       before,
@@ -242,7 +239,10 @@ export const decisionHistoryOf = ({
     HashMap.values,
     A.filterMap((act) => {
       const change = changeOf(act)
-      const undoneAt = undone.pipe(HashMap.get(change), O.match({ onNone: () => notUndone, onSome: identity }))
+      const undoneAt = undone.pipe(
+        HashMap.get(change),
+        O.getOrElse(() => notUndone)
+      )
       const fields = {
         step: act.step,
         label: act.label,

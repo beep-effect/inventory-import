@@ -193,19 +193,13 @@ const applied: {
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const key = write.importId
-  const rowsWas = state.decisions.pipe(
-    HashMap.get(key),
-    O.match({
-      onNone: HashMap.empty<RowKey, DecisionRow>,
-      onSome: identity
-    })
-  )
+  const rowsWas = state.decisions.pipe(HashMap.get(key), O.getOrElse(HashMap.empty<RowKey, DecisionRow>))
   const rows = A.reduce(
     write.cleared,
     A.reduce(write.decisions, rowsWas, (rows, decision) => HashMap.set(rows, decision.row, decision)),
     (rows, row) => HashMap.remove(rows, row)
   )
-  const namedWas = state.takenBack.pipe(HashMap.get(key), O.match({ onNone: A.empty<TakenBack>, onSome: identity }))
+  const namedWas = state.takenBack.pipe(HashMap.get(key), O.getOrElse(A.empty<TakenBack>))
   const named = A.reduce(write.takenBack, namedWas, (list, part) =>
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
@@ -245,7 +239,7 @@ const matchedLines: {
   (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
-  const held = state.activity.pipe(HashMap.get(write.importId), O.match({ onNone: A.empty, onSome: identity }))
+  const held = state.activity.pipe(HashMap.get(write.importId), O.getOrElse(A.empty))
   if (A.isReadonlyArrayEmpty(write.matched)) return state
   const fresh = A.filter(
     A.dedupeWith(write.matched, (one, other) => one.id === other.id),
@@ -454,13 +448,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         take: number
       ): Effect.fn.Return<ReadonlyArray<DecisionStep>> {
         const state = yield* Ref.get(ref)
-        const history = state.decisionHistory.pipe(
-          HashMap.get(self),
-          O.match({
-            onNone: A.empty<DecisionHistory>,
-            onSome: identity
-          })
-        )
+        const history = state.decisionHistory.pipe(HashMap.get(self), O.getOrElse(A.empty<DecisionHistory>))
         const entries = A.map(
           A.filter(history, (step) => step.by === by && latestChange(step.entry) < before),
           (step) => step.entry
@@ -476,13 +464,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         change: number
       ): Effect.fn.Return<O.Option<UndoLevel>> {
         const state = yield* Ref.get(ref)
-        const history = state.decisionHistory.pipe(
-          HashMap.get(self),
-          O.match({
-            onNone: A.empty<DecisionHistory>,
-            onSome: identity
-          })
-        )
+        const history = state.decisionHistory.pipe(HashMap.get(self), O.getOrElse(A.empty<DecisionHistory>))
         const found = A.findFirst(history, (step) => step.by === by && step.entry.change === change)
         return O.flatMap(found, (step) => step.under)
       })

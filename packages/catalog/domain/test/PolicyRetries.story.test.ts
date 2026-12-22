@@ -5,7 +5,7 @@
  * three times and started the run once, under the key the policy gives it. Said plainly: tests of what each policy does
  * with a hiccup, not a proof; a policy has no rule the prover reads.
  *
- * The one thing not to break: a start that fails is never dropped in silence. With the `retry` taken out of either
+ * The one thing not to break: a start that fails is never dropped in silence. With the `retry` taken out of any
  * policy's Layer, its story fails on the policy's defect, as the memory host records one run and no redelivery.
  *
  * @packageDocumentation
@@ -33,18 +33,23 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { CreateItems } from "../src/Item/CreateItems.saga.ts"
 import { TakeBackItems } from "../src/Item/TakeBackItems.saga.ts"
 import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
+import { SuggestOnAsk, SuggestOnAskLive } from "../src/Suggestion/SuggestOnAsk.policy.ts"
+import { SuggestionPass } from "../src/Suggestion/SuggestionPass.saga.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { runOf } from "./policyRun.ts"
 
 /** The import and the two policies it triggers, each over a stubbed saga. */
 class PolicyRetries extends Domain.Model("PolicyRetries", {
@@ -78,15 +83,6 @@ interface Starts {
   readonly tries: Ref.Ref<number>
   readonly started: Ref.Ref<ReadonlyArray<unknown>>
 }
-
-/** A run the stub hands back: it is never looked at, since a policy does not wait for a saga's result. */
-const runOf = (executionId: string): Saga.Run<never, never> => ({
-  executionId,
-  status: Effect.never,
-  result: Effect.never,
-  signal: () => Effect.void,
-  interrupt: Effect.void
-})
 
 /** A saga's client whose start dies on its first two tries (the workflow engine not reached) and starts on the third. */
 const flaky = ({ tries, started }: Starts): Saga.Client<unknown, unknown, never, never> => {
@@ -233,5 +229,50 @@ it.effect(
     expect(tried).toBe(3)
     expect(started).toEqual([`takeback:${importId}:2`])
     expect(otherTried).toBe(0)
+  })
+)
+
+/** Only the press and the policy that schedules the suggestion pass. */
+class SuggestionRetry extends Domain.Model("SuggestionRetry", {
+  aggregates: [Import],
+  policies: [SuggestOnAsk]
+}) {}
+
+type SuggestionPassShape = Context.Service.Shape<typeof SuggestionPass>
+
+it.effect(
+  "SuggestOnAsk retries two failed starts and schedules one pass for the recorded press",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const pass = yield* starts
+    const client = Layer.sync(SuggestionPass, () => {
+      const stub = flaky(pass)
+      const start: SuggestionPassShape["start"] = stub.start
+      const get: SuggestionPassShape["get"] = stub.get
+      return SuggestionPass.of({ start, get })
+    })
+    const layer = SuggestOnAskLive.pipe(Layer.provide(client))
+    const life = Import.ref(importId)
+    yield* onTheClock(
+      Story.make(SuggestionRetry, { layer })(
+        Story.provide(CurrentActor, ana),
+        Story.given(life, staged),
+        Story.when(RecordSuggestion.Command.make({ importId })),
+        Story.then(
+          life,
+          SuggestionRecorded.Event.make({
+            by: ana.memberId,
+            byName: O.some(ana.name),
+            role: O.some("editor"),
+            agent: O.none(),
+            pass: 1,
+            opening: 0
+          })
+        )
+      )
+    )
+    const tried = yield* Ref.get(pass.tries)
+    const started = yield* Ref.get(pass.started)
+    expect(tried).toBe(3)
+    expect(started).toEqual([`${importId}:2`])
   })
 )

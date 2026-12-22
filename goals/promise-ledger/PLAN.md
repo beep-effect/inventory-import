@@ -25,9 +25,13 @@ and its own pull request. Numbers are each package's files and places at 203.
 
 Not steps, and Benjamin's throughout: a new entry point, a change a person would see, and merging each pull request.
 
-## Current blocker
+## Closing note
 
-None. The goal is done.
+The ledger is gone. The [closing run](history/2026-12-21-closing-evidence.md) failed after the merge.
+The standard check passed at `a04ec2c364`.
+[Benjamin accepted only the historical merge gap](decisions/2026-12-21-retain-the-failed-closing-run.md).
+The [full retry](history/2026-12-21-closing-evidence.md#full-check-on-december-21) passed all 949 tasks.
+This closing change takes effect only through the new pull request’s merge gate.
 
 ## Choices made along the way
 

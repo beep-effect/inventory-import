@@ -24,15 +24,16 @@ const key = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"
 const site = "https://inventory.example"
 const receipt = '{"organizationId":"org_harbor","memberId":"mem_hal"}'
 
-const run = (words: ReadonlyArray<string>) =>
+const runWith = (env: { readonly INVENTORY_OPERATOR_TOKEN?: string }) => (words: ReadonlyArray<string>) =>
   ranIn({
     tree: {},
-    env: { INVENTORY_OPERATOR_TOKEN: "stand-in" },
+    env,
     run: cliOf(adminCommand)(["admin", ...words]).pipe(
       Effect.provideServiceEffect(
         HttpClient.HttpClient,
         Effect.sync(() =>
           HttpClient.make((request) => {
+            expect(env.INVENTORY_OPERATOR_TOKEN).toBeDefined()
             expect(request.method).toBe("POST")
             expect(request.url).toBe(`${site}/api/model/access/admin`)
             assertTrue(request.headers.authorization === "Bearer stand-in")
@@ -73,10 +74,15 @@ const run = (words: ReadonlyArray<string>) =>
     )
   })
 
+const run = runWith({ INVENTORY_OPERATOR_TOKEN: "stand-in" })
+
 it.effect(
-  "lists found-organization in admin --help",
+  "lists only found-organization in admin --help",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const answer = yield* run(["--help"])
+    expect(A.flatMap(adminCommand.subcommands, ({ commands }) => A.map(commands, (command) => command.name))).toEqual([
+      "found-organization"
+    ])
     expect(A.join(answer.out, " ")).toContain("found-organization")
   })
 )
@@ -104,5 +110,26 @@ it.effect(
     expect(answer.out).toEqual([])
     expect(answer.err).toHaveLength(1)
     expect(answer.err[0]).toMatch(/^--idempotency-key [0-9a-f-]{36}$/)
+  })
+)
+
+it.effect(
+  "refuses to send a founding request without the operator token",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const answer = yield* runWith({})([
+      "found-organization",
+      "--url",
+      site,
+      "--organization",
+      "org_harbor",
+      "--idempotency-key",
+      key
+    ])
+    assertFailure(
+      answer.result,
+      CommandFailed.make({ message: "Set INVENTORY_OPERATOR_TOKEN to the operator's OAuth bearer." })
+    )
+    expect(answer.out).toEqual([])
+    expect(answer.err).toEqual([])
   })
 )

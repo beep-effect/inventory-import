@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -756,8 +756,7 @@ export const makeRegionTable: {
     if (O.isSome(registry.get(region.nav).wanted)) frame(settle)
   }
 
-  const excluded = (groupId: string) =>
-    O.match(R.get(registry.get(region.unticked), groupId), { onNone: A.empty<string>, onSome: identity })
+  const excluded = (groupId: string) => O.getOrElse(R.get(registry.get(region.unticked), groupId), A.empty<string>)
   const actions: RowActions = {
     accept: (rowId) => run(Action.cases.Accept.make({ rowIds: [rowId] }), O.some(rowId)),
     keep: (rowId) => run(Action.cases.Keep.make({ rowId }), O.some(rowId)),

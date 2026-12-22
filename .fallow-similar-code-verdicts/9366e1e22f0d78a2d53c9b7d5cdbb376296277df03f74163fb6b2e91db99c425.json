@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9366e1e22f0d78a2d53c9b7d5cdbb376296277df03f74163fb6b2e91db99c425",
+  "review_key": "similar-code:review:v1:6aafdb73ef475b76f8d16b9cc4295e7340c0803b77074b591177cbd05cf46e47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both storageOf build the same in-memory Storage over a record. The ui kit exports its copy as @inventory/ui/StorageTwin for other packages' tests, but @inventory/client is a web-kit package, which the boundaries law lets depend only on foundation packages and the kernel, so its StoredKeys test keeps its own copy."
+}

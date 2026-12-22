@@ -197,7 +197,7 @@ const world = Effect.fnUntraced(function* (
       const answer = Deferred.makeUnsafe<O.Option<Item>, Refused>()
       answers.push(answer)
       const response = yield* Deferred.await(answer)
-      const saved = O.match(response, { onNone: () => Item.applyEdit(stored(target), edit), onSome: (saved) => saved })
+      const saved = O.getOrElse(response, () => Item.applyEdit(stored(target), edit))
       MutableHashMap.set(items, target, saved)
       return saved
     })

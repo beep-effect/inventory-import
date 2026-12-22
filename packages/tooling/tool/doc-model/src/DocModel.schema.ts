@@ -48,6 +48,7 @@ import { $I } from "./internal/identity.ts"
  * `models`, `errors`, `services`, `layers` and `properties` are generated from the declaration; `programs` and
  * `constants` are generated where the initializer decides and written elsewhere; `constructors`, `getters`,
  * `predicates`, `combinators`, `converting` and `formatting` are written on functions.
+ * {@link DocCategorySource} records whether a role was generated or written.
  *
  * @see {@link DocCategory.Encoded} for the role names stored on exports
  * @category models
@@ -197,7 +198,7 @@ export type DocModuleKind = typeof DocModuleKind.Type
 
 export declare namespace DocModuleKind {
   /**
-   * The registered module ending, or the fallback kind for a file named for its module.
+   * A registered ending from {@link KindEnding.Encoded}, or the fallback kind for a file named for its module.
    *
    * @see {@link DocModuleKind} for the schema that adds the module case to the registry
    * @category models
@@ -831,6 +832,7 @@ export declare namespace DocSource {
  * The import line for an export, and how the export is named after it
  *
  * @see {@link DocImportGuidance.Encoded} for the import statement and local name
+ * @see {@link DocImportStyle} for the barrel and module import forms
  * @category models
  */
 export class DocImportGuidance extends S.Opaque<DocImportGuidance, { readonly brand: unique symbol }>()(
@@ -947,6 +949,7 @@ export declare namespace DocTwin {
  * The ontology term a schema points at, and the helper
  *
  * @see {@link DocAbout.Encoded} for the term and the helper that names it
+ * @see {@link DocAboutVia} for the helpers that can point a schema at a term
  * @category models
  */
 export class DocAbout extends S.Opaque<DocAbout, { readonly brand: unique symbol }>()(

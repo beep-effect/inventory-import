@@ -150,6 +150,8 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   never opens it.
  * - `AUTH_OPERATOR_EMAILS`: the named operators. With a nonempty list, {@link organizationCreation} closes
  *   self-service organization creation on D1. The PostgreSQL host already closes that route.
+ * - `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`: both must be nonblank to offer Discord.
+ *   The browser receives only the availability flag. New accounts still require sign-up permission.
  * - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the Google web client's id and secret. Both set, Google sign-in
  *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
  * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
@@ -180,6 +182,8 @@ export const authSettings = (build: { readonly production: boolean; readonly pos
     ),
     googleClientId: Config.schema(OptionalClientId, "GOOGLE_CLIENT_ID").pipe(Config.withDefault(O.none())),
     googleClientSecret: Config.schema(SigningSecret, "GOOGLE_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
+    discordClientId: Config.schema(OptionalClientId, "DISCORD_CLIENT_ID").pipe(Config.withDefault(O.none())),
+    discordClientSecret: Config.schema(SigningSecret, "DISCORD_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
     microsoftClientId: Config.schema(OptionalClientId, "MICROSOFT_CLIENT_ID").pipe(Config.withDefault(O.none())),
     microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
     stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),

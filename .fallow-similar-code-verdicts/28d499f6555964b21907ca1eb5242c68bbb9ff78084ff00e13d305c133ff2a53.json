@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28d499f6555964b21907ca1eb5242c68bbb9ff78084ff00e13d305c133ff2a53",
+  "review_key": "similar-code:review:v1:f780ee75d53ebf842b80577f9d007eb0104481e3a15d4c84a7c88969508a7840",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortMenuContent draws the sort popover, its trigger and its add and reset buttons, and renders one DataTableSortItem per sorted column. Caller and callee."
+}

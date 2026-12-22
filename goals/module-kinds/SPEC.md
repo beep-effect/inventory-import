@@ -69,15 +69,15 @@ code does what it did before.
       The [earlier rewrites at #62 and #61](PLAN.md#replaying-the-november-checks) match the four Import sources in #66.
       On current main, `bun run --cwd packages/catalog/domain verify` passes and
       `git diff --exit-code HEAD -- packages/catalog/domain/test/Catalog.lock.json` finds no change.
-- [ ] The model's mutants that name a moved line are written again and each is still caught
-      (`bun run check:full`).
+- [x] The model's mutants that name a moved line are written again and each is still caught
+      (`bun run check:full`). [All 338 results, including the 229 from #65](history/2026-12-21-catalog-mutants.md#december-21-scheduled-run-on-main).
 - [x] `packages/access/host/src` has `Access.host.ts` and `Auth.config.ts` and no `Host.ts`, `Config.ts` or
       `Adapters.ts`, `packages/catalog/host/src` has `Catalog.host.ts`, and the registry names no file by its path.
       [Host files and registry lookups](PLAN.md#host-files-and-registry-lookups).
 - [x] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after step 9.
-- [ ] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
+- [x] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
       For the November replays only, apply the [inherited numeric literal correction](PLAN.md#replaying-the-november-checks).
-      All three checks must also pass on current main.
+      All three checks must also pass on current main. [December 21 evidence](history/2026-12-21-catalog-mutants.md#full-check-on-december-21).
 
 ## Decisions
 

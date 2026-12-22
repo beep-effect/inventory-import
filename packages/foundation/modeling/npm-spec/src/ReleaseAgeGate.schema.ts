@@ -393,14 +393,12 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
         if (this.ageMinutes <= 0 || this.isExcluded(name)) return versions
         const cutoff = now - this.ageMinutes * MS_PER_MINUTE
         return A.filter(versions, (version) =>
-          O.match(O.fromUndefinedOr(times[version]), {
-            onNone: () => false,
-            onSome: (time) =>
-              decodePublishDateNativelyIncludingZonelessLocalTime(time).pipe(
-                O.flatMap(DateTime.make),
-                O.exists((published) => DateTime.toEpochMillis(published) <= cutoff)
-              )
-          })
+          O.exists(O.fromUndefinedOr(times[version]), (time) =>
+            decodePublishDateNativelyIncludingZonelessLocalTime(time).pipe(
+              O.flatMap(DateTime.make),
+              O.exists((published) => DateTime.toEpochMillis(published) <= cutoff)
+            )
+          )
         )
       }
     )

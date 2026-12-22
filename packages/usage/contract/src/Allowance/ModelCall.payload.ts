@@ -1,10 +1,8 @@
 /**
- * What the rest of the app may know of a model call before it is taken: how many one organization may take in a UTC
- * day. What a call is for is `ModelCallPurpose`. The usage model's `TakeCall` is
- * sent with these, and the usage model reads them from the contract alone.
+ * The {@link dailyModelCalls} limit applies to one organization per UTC day.
+ * Each request names a `ModelCallPurpose`.
  *
- * The only copy since move 2's hosted half: the `ModelAllowance` gateway beside it (`ModelAllowance.port.ts`) asks
- * with these, and the access context's copy went with its old count. The catalog's memory host still writes 40 itself.
+ * The `ModelAllowanceGateway` and usage model share this contract. The catalog's memory host still writes 40 itself.
  *
  * @packageDocumentation
  */

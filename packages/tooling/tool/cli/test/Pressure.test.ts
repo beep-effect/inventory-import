@@ -19,6 +19,7 @@ import * as Struct from "effect/Struct"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { lateChecks } from "../src/commands/Check/LateChecks.data.ts"
 import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
 import type { PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
 import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
@@ -416,6 +417,7 @@ describe("a window's refusals", () => {
   it("refuses a compared law missing from both the hook and the edit list and prints the entry", () => {
     const editStage = A.filter(ByFileLaw.literals, (law) => law !== "readonly")
     const findings = lateCheckFindings({
+      jobs: [],
       workflow,
       listed: ["The one check"],
       editStage,
@@ -430,10 +432,29 @@ describe("a window's refusals", () => {
     )
   })
 
+  it("keeps the before week at job granularity and refuses new jobs and steps independently", () => {
+    expect(lateChecks).toHaveLength(28)
+    expect(A.reduce(lateChecks, 0, (sum, row) => sum + O.getOrElse(row.share, () => -1))).toBeCloseTo(1)
+    const editStage = ByFileLaw.literals
+    const findings = lateCheckFindings({
+      workflow,
+      listed: [],
+      jobs: ["The root laws", "Unlisted job"],
+      editStage,
+      hookSource: sourceOf(editStage)
+    })
+    expect(findings).toEqual([
+      LateChecksFinding.cases.Fail.make({}),
+      LateChecksFinding.cases.Unlisted.make({ check: "Unlisted job" }),
+      LateChecksFinding.cases.Unlisted.make({ check: "The one check" })
+    ])
+  })
+
   it("holds a workflow whose refusing step is the late list and whose edit stage is the hook", () => {
     const editStage = ["defaults", ...ByFileLaw.literals]
     const hookSource = sourceOf(editStage)
     const held = lateCheckFindings({
+      jobs: [],
       workflow,
       listed: ["The one check"],
       editStage,
@@ -441,6 +462,7 @@ describe("a window's refusals", () => {
     })
     expect(A.map(held, LateChecksFinding.guards.Held)).toEqual([true])
     const missing = lateCheckFindings({
+      jobs: [],
       workflow,
       listed: ["The one check", "Not a step"],
       editStage,
@@ -464,6 +486,7 @@ describe("a window's refusals", () => {
     expect(
       A.map(
         lateCheckFindings({
+          jobs: [],
           workflow: withSetup,
           listed: ["The one check"],
           editStage,

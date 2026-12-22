@@ -169,12 +169,9 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
   const say = useControls()
   const c = RegionControl.cases
   const { group, actions, groupActions } = props
-  const column = O.match(
+  const column = O.getOrElse(
     A.findFirst(props.columns, (column) => column.id === group.column),
-    {
-      onNone: () => undefined,
-      onSome: (column) => column
-    }
+    () => undefined
   )
   // The ticked rows, as the desk's band takes them: an unticked row is left out of every group answer.
   const ticked = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
@@ -307,7 +304,7 @@ function RowCardAnswers(props: RowCardAnswersProps) {
   const { view, actions, main, fix, others, extra, subject, label, name } = props
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
-      {O.match(main, { onNone: () => null, onSome: (main) => main })}
+      {O.getOrElse(main, () => null)}
       {O.isNone(fix) || O.isNone(actions.reject) ? null : (
         <Button
           variant="outline"
@@ -393,10 +390,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const subject = O.flatMap(problem, Problem.columnOf)
   const column = subject.pipe(
     O.flatMap((id) => A.findFirst(props.columns, (column) => column.id === id)),
-    O.match({
-      onNone: () => undefined,
-      onSome: (column) => column
-    })
+    O.getOrElse(() => undefined)
   )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)

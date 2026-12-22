@@ -11,6 +11,8 @@ options:
   - Keep coverage advisory
 recommended: Require provable relationships
 answer: Require provable relationships
+superseded_by:
+  - "explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits#reviewing every export for additional links"
 ---
 
 # When does a missing link fail CI?

@@ -209,11 +209,30 @@ describe("the model's Worker, put together in memory", () => {
   })
 
   it.effect(
-    "builds every model it hosts and serves each of their Apis",
+    "serves every model API without adopting legacy data",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const told = yield* Ref.make(HashSet.empty<string>())
+      // The memory host, with every model it is told to host written down as its name and whether it takes over data.
+      const recording = Layer.effect(
+        Domain.Platform,
+        Effect.gen(function* () {
+          const platform = yield* Domain.Platform
+          return Domain.Platform.of({
+            ...platform,
+            model: Effect.fn("Domain.Platform.model")(function* (model): Effect.fn.Return<
+              ModelHost,
+              never,
+              Scope.Scope
+            > {
+              yield* Ref.update(told, HashSet.add(`${model.modelName} legacyData=${model.legacyData}`))
+              return yield* platform.model(model)
+            })
+          })
+        })
+      )
       const exit = yield* servedOn(
         modelsOn({
-          platform: Domain.InMemory,
+          platform: recording.pipe(Layer.provideMerge(Domain.InMemory)),
           sessions: PeopleStillIn,
           catalogStores: CatalogTwins,
           accessStores: AccessModelStoresMemory,
@@ -222,6 +241,16 @@ describe("the model's Worker, put together in memory", () => {
         })
       ).pipe(Effect.exit)
       expect(whyOf(exit)).toBe("built")
+      const hosted = yield* Ref.get(told)
+      expect(hosted).toEqual(
+        HashSet.make(
+          "Access legacyData=false",
+          "Catalog legacyData=false",
+          "Knowledge legacyData=false",
+          "Usage legacyData=false",
+          "Usernames legacyData=false"
+        )
+      )
     })
   )
 
@@ -387,40 +416,6 @@ describe("how the Worker hosts the usage model", () => {
         Effect.exit
       )
       expect(whyOf(filledByTheDeploy)).toBe("built")
-    })
-  )
-
-  it.effect(
-    "tells its platform so, which then gives no class a former name",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const told = yield* Ref.make(HashSet.empty<string>())
-      // The memory host, with every model it is told to host written down as its name and whether it takes over data.
-      const recording = Layer.effect(
-        Domain.Platform,
-        Effect.gen(function* () {
-          const platform = yield* Domain.Platform
-          return Domain.Platform.of({
-            ...platform,
-            model: Effect.fn("Domain.Platform.model")(function* (model): Effect.fn.Return<
-              ModelHost,
-              never,
-              Scope.Scope
-            > {
-              yield* Ref.update(told, HashSet.add(`${model.modelName} legacyData=${model.legacyData}`))
-              return yield* platform.model(model)
-            })
-          })
-        })
-      )
-      yield* UsageHosted.pipe(
-        Layer.provide(PeopleStillIn),
-        Layer.provide(recording),
-        Layer.provide(Domain.InMemory),
-        Layer.build,
-        Effect.scoped
-      )
-      const hosted = yield* Ref.get(told)
-      expect(hosted).toEqual(HashSet.make("Usage legacyData=false"))
     })
   )
 })

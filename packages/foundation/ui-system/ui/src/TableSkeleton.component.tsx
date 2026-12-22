@@ -8,7 +8,6 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
@@ -116,7 +115,7 @@ export function TableSkeletonGrid({
     <StickyTableFrame label={loadingLabel} aria-busy="true">
       <StickyTable
         caption={caption}
-        widths={A.map(columns, (column) => O.match(column.width, { onNone: () => undefined, onSome: identity }))}
+        widths={A.map(columns, (column) => O.getOrElse(column.width, () => undefined))}
         minWidth={minWidth}
         rowCount={rows + 1}
       >
@@ -126,7 +125,7 @@ export function TableSkeletonGrid({
               <StickyTableColumn
                 key={index}
                 pin={index === 0 ? "start" : undefined}
-                align={O.match(column.align, { onNone: () => undefined, onSome: identity })}
+                align={O.getOrElse(column.align, () => undefined)}
               >
                 {O.match(column.label, {
                   onNone: () => (
@@ -148,10 +147,7 @@ export function TableSkeletonGrid({
                         <SkeletonBar seed={row + index} />
                       </StickyTableRowHeader>
                     ) : (
-                      <StickyTableCell
-                        key={index}
-                        align={O.match(column.align, { onNone: () => undefined, onSome: identity })}
-                      >
+                      <StickyTableCell key={index} align={O.getOrElse(column.align, () => undefined)}>
                         <SkeletonBar seed={row + index} right={O.contains(column.align, "right")} />
                       </StickyTableCell>
                     )

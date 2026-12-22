@@ -53,7 +53,12 @@ export const exclusion =
   (kit: HashSet.HashSet<string>) =>
   (file: string): O.Option<string> => {
     if (HashSet.has(kit, file)) return O.some("Hashed kit manifest")
-    if (Str.startsWith(".agents/skills/design-taste-frontend/")(file)) return O.some("Vendored design skill")
+    if (
+      A.some([".agents/skills/design-taste-frontend/", ".agents/skills/extract-taste/"], (dir) =>
+        Str.startsWith(dir)(file)
+      )
+    )
+      return O.some("Vendored design skill")
     if (Str.startsWith("vendor/")(file)) return O.some("Vendored tree")
     if (/(?:^|\/)generated\/|\.(?:generated|gen)\.[cm]?[jt]sx?$/.test(file)) return O.some("Generated module path")
     return O.none()

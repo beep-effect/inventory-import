@@ -47,11 +47,14 @@ checker. A Promise is then written only in a file `promiseEntryPoints` names, ea
       (`bun run promises:check` passes; `rg -n "promisesLedger" packages/tooling` finds nothing).
 - [x] The law's header and `docs/laws.md` say every file is read by all three halves, with no list but
       `promiseEntryPoints`.
-- [ ] `bun run check` and `bun run check:full` pass. CI's full check on the close's pull request gates its merge; the
-      local run's three failures, each explained, are in [the closing note](history/2026-11-29-step-8-close.md#checked).
+- [x] `bun run check` and `bun run check:full` pass on current main. The new closing pull request passes the merge gate.
+      The [closing note](history/2026-11-29-step-8-close.md#checked)
+      explains three local failures. [PR #354 merged before CI failed](history/2026-12-21-closing-evidence.md).
 - [x] Each screen a lane changed was looked at and its plan line says what was typed and read.
 
 ## Decisions
+
+- [Accept only the historical merge gap for #354](decisions/2026-12-21-retain-the-failed-closing-run.md).
 
 - [The Promise ledger: one Web Locks edge, a checker-backed typed half, and a goal to empty it](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-and-the-locks-edge.md)
 - [Step 4: the buttons keep today's follow-ups through press, and the platform stand-ins wait for step 8](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-step-4-press-and-the-stand-ins.md)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ae50aa3d7ab3e31d0a7cf772fb9d3f490f174e76b3d6895d97423577205060f",
+  "review_key": "similar-code:review:v1:9157d69d9650c51d853e83b4948203b171607c2ab9862118b240a530c7a2542e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableSkeletonGrid draws the sticky table's loading state: a labelled scroll region whose first column is pinned and holds row headers. DataTableFrameSkeleton draws the plain data table frame's: a bordered box with role status, plain cells and no pinned column."
+}

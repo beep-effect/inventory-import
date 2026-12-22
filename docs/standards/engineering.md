@@ -111,7 +111,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
   change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
-  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `ci.yml` the plan lists in `started`,
+  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `fleet-ci.yml` the plan lists in `started`,
   and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
   `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
   command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
@@ -131,20 +131,23 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay --last 100`, from the branch that holds it).
-- **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
-  `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
-  wrong. The slow tests give each task two workers: their one long task, the app's slow tests, ran its files one after
-  another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once under that same rule, each
-  runner a row of a matrix the plan job publishes: the root laws (`laws`, `bun run beep check laws`, on every change,
-  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in four
-  parts, `bun run beep check packages` (the CLI with the catalog's domain, the documentation site, the app with the
-  workspaces whose tests take longest after it, and the rest), the CLI's second set of fast tests (`test:second`: its tests are two sets of
-  files, named by globs in its `vitest.config.ts`, and `test/TestSets.test.ts` holds each file in exactly one), the
-  catalog's screens, the slow tests in three (the app's two halves, the second with the live test, and every other
-  workspace's with the data grid),
-  and the browser journeys), the model's four (`model`) and the reasoner (`reason`); the jobs the rule on main
-  requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
-  laws matrix gives the five documentation ledgers a runner of their own.
+- **The package checks on CI run two tasks at a time, with one test worker each.** The entry point
+  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
+  `--concurrency=2`, `VITEST_MAX_WORKERS=1` and `--continue` so a failed task leaves the others running.
+  Slow tests use two workers per task. With one worker the app ran its slow files one after another on
+  one core of four (`goals/ci-speed`, step 15).
+  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups
+  selected by `--part`. They cover the CLI with the catalog domain (`rest-longest`), drivers (`rest-drivers`),
+  modeling (`rest-modeling-heavy` and `rest-modeling`), the documentation site (`rest-docs`), the app with
+  other long tests (`rest-app`) and the remaining packages (`rest-others`).
+  The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
+  (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
+  checks that each file belongs to exactly one set.
+  Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
+  The third runs the other workspaces' slow tests and the data grid journey when selected.
+  The `model` matrix runs proofs, the search, the fold and the mutant sample.
+  The `reason` matrix runs the ontology reasoner. The laws matrix gives the seven documentation ledgers
+  a runner of their own.
   It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
   The root laws are four partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
   three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the configs with the
@@ -172,7 +175,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   work is the partition table (`packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`, its schemas in
   `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
   settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
-  alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
+  alone, the reason. The first job of `fleet-ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
   `bun run beep ci plan --github [--pr <n>] HEAD^1`: pull requests, merge groups (against `origin/main` / `GROUP_BASE`),
   and merge-queue landing pushes onto `main` (`QUEUE_PUSH == 'true'`, against `PUSH_BASE` / `HEAD^1`) allocate each
   partition and task their change reaches by profile rules and declared `turbo.json` task inputs/dependencies
@@ -181,8 +184,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
   `decisions/`/`.agents/` markdown separated cleanly from run-everything; non-queue pushes and nights allocate every
   non-PR-only partition. On documents-only pull requests (`runsLawsInPlan`), `plan`
-  connects to the shared cache read-only and runs `laws-root` inline before any heavy job takes a runner, leaving the
-  5-runner `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
+  connects to the shared cache read-only and runs the selected root and documentation laws inline before any heavy job takes a runner, leaving the
+  `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
   pushes (keeping `LEDGER_BASE` ledger comparisons in `laws`), and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks
   (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
   the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
