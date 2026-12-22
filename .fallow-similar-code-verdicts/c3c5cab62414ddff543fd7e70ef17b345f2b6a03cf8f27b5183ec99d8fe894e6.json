@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3c5cab62414ddff543fd7e70ef17b345f2b6a03cf8f27b5183ec99d8fe894e6",
+  "review_key": "similar-code:review:v1:fbdf57e07beb1b9a44529c990e1cbedc3d025d322f2fe4247bbb4ef731ce0225",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both tests wrap a component in RegistryContext.Provider. AuthenticatorSettings.open returns a live DOM container so clicks and form submissions can update it until afterEach unmounts the root. SocialSignIn.draw seeds the previous login, renders an HTML string and disposes the registry in finally. That immediate cleanup would break the authenticator test before its first interaction."
+}
