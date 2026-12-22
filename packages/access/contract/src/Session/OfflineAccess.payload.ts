@@ -86,7 +86,17 @@ export const OfflineClaim = S.TaggedUnion({
 export type OfflineClaim = typeof OfflineClaim.Type
 
 export declare namespace OfflineClaim {
+  /**
+   * The current membership role and the deadline for using it offline.
+   *
+   * @category models
+   */
   export type Granted = Extract<OfflineClaim, { readonly _tag: "Granted" }>
+  /**
+   * The grant’s `Encoded` fields include the session expiry and offline deadline in milliseconds.
+   *
+   * @category models
+   */
   export namespace Granted {
     /**
      * A verified membership with both expiry times in milliseconds.
@@ -107,7 +117,17 @@ export declare namespace OfflineClaim {
     }
   }
 
+  /**
+   * The server confirmed that the original membership ended.
+   *
+   * @category models
+   */
   export type Removed = Extract<OfflineClaim, { readonly _tag: "Removed" }>
+  /**
+   * The removal’s `Encoded` fields identify the affected scope and the time of the check.
+   *
+   * @category models
+   */
   export namespace Removed {
     /**
      * A confirmed removal of the original membership.
