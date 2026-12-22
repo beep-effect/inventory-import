@@ -21,14 +21,14 @@ import { ScriptedAnswer } from "./values/ScriptedAnswer.value.ts"
  *
  * @category constructors
  */
-export const scriptedAsk = Effect.fnUntraced(function* <T>(input: {
+export const scriptedAsk = Effect.fnUntraced(function* <Sc extends S.Decoder<unknown>>(input: {
   readonly model: string
   readonly answers: ReadonlyArray<ScriptedAnswer>
-  readonly schema: S.Decoder<T>
-}): Effect.fn.Return<() => Effect.Effect<ModelAnswered<T>, AiUnavailable>> {
+  readonly schema: Sc
+}): Effect.fn.Return<() => Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>> {
   const left = yield* Ref.make(input.answers)
   const decode = S.decodeUnknownEffect(input.schema)
-  return Effect.fnUntraced(function* (): Effect.fn.Return<ModelAnswered<T>, AiUnavailable> {
+  return Effect.fnUntraced(function* (): Effect.fn.Return<ModelAnswered<Sc["Type"]>, AiUnavailable> {
     const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
     const next = yield* Effect.fromOption(A.head(script)).pipe(
       Effect.mapError(() => aiUnavailable({ kind: "Down", retryable: true }))

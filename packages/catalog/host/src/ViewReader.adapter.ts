@@ -39,11 +39,12 @@ import { askQuestion, modelAvailability, withModelSettings } from "./Model.adapt
  *
  * @category layers
  */
-export const ViewReaderOpenRouter = readerFor(
-  Effect.map(OpenRouter, (router) => ({
+export const ViewReaderOpenRouter = OpenRouter.pipe(
+  Effect.map((router) => ({
     status: modelAvailability(router.status),
     ask: (question: ModelQuestion) => askQuestion({ router, question, schema: ViewCommand })
-  }))
+  })),
+  readerFor
 )
 
 /**

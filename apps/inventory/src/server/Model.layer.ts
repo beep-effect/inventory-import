@@ -35,9 +35,11 @@ import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
 export const modelLayer = (options: {
   readonly production: boolean
 }): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
-  Layer.unwrap(
-    Effect.map(aiSettings, (settings) => configuredRouter({ settings, providerText: !options.production }))
-  ).pipe(Layer.orDie)
+  aiSettings.pipe(
+    Effect.map((settings) => configuredRouter({ settings, providerText: !options.production })),
+    Layer.unwrap,
+    Layer.orDie
+  )
 
 /**
  * The model the Worker uses: `modelLayer` over `fetch`.
