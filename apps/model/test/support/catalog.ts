@@ -16,14 +16,17 @@ import { modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import { CatalogTwins, PeopleStillIn } from "./binding.ts"
 
-export const Hosted = modelsOn({
-  platform: Domain.InMemory,
-  sessions: PeopleStillIn,
-  catalogStores: CatalogTwins,
-  accessStores: AccessModelStoresMemory,
-  knowledgeStores: KnowledgeModelStoresMemory,
-  receipts: processReceiptKey
-})
+export const hostedOn = (platform: typeof Domain.InMemory) =>
+  modelsOn({
+    platform,
+    sessions: PeopleStillIn,
+    catalogStores: CatalogTwins,
+    accessStores: AccessModelStoresMemory,
+    knowledgeStores: KnowledgeModelStoresMemory,
+    receipts: processReceiptKey
+  })
+
+export const Hosted = hostedOn(Domain.InMemory)
 
 // A bolt as the Items page stored it before the model held items, with the confirm that stored it.
 export const bolt = Effect.gen(function* () {
