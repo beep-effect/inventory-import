@@ -40,6 +40,7 @@ import { $I } from "./internal/identity.ts"
  * Result.getOrThrow(QuoteSelector.encodeResult(quote)) // => { _tag: "Quote", exact: "1 U.S. 1", prefix: "; " }
  * ```
  *
+ * @see {@link QuoteSelector.Encoded} for fields such as `_tag` and `exact`
  * @category models
  */
 export class QuoteSelector extends S.Opaque<QuoteSelector, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace QuoteSelector {
   /**
    * Wire shape of a {@link QuoteSelector}.
    *
+   * @see {@link QuoteSelector} for the schema that checks fields such as `_tag` and `exact`
    * @category models
    */
   export interface Encoded {
@@ -86,6 +88,7 @@ export declare namespace QuoteSelector {
  * }) // => true
  * ```
  *
+ * @see {@link FragmentSelector.Encoded} for fields such as `_tag` and `conformsTo`
  * @category models
  */
 export class FragmentSelector extends S.Opaque<FragmentSelector, { readonly brand: unique symbol }>()(
@@ -102,6 +105,7 @@ export declare namespace FragmentSelector {
   /**
    * Wire shape of a {@link FragmentSelector}.
    *
+   * @see {@link FragmentSelector} for the schema that checks fields such as `_tag` and `conformsTo`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +156,7 @@ const SelectorRef = S.suspend((): S.Codec<SelectorType, Selector.Encoded> => Sel
  * Selector.guards.Position(refined.base) // => true
  * ```
  *
+ * @see {@link RefinedSelector.Encoded} for fields such as `_tag` and `base`
  * @category models
  */
 export class RefinedSelector extends S.Opaque<RefinedSelector, { readonly brand: unique symbol }>()(
@@ -167,6 +172,7 @@ export declare namespace RefinedSelector {
   /**
    * Wire shape of a {@link RefinedSelector}.
    *
+   * @see {@link RefinedSelector} for the schema that checks fields such as `_tag` and `base`
    * @category models
    */
   export interface Encoded {
@@ -197,6 +203,7 @@ export declare namespace RefinedSelector {
  * Selector.guards.Quote(range.to) // => true
  * ```
  *
+ * @see {@link RangeSelector.Encoded} for fields such as `_tag` and `from`
  * @category models
  */
 export class RangeSelector extends S.Opaque<RangeSelector, { readonly brand: unique symbol }>()(
@@ -212,6 +219,7 @@ export declare namespace RangeSelector {
   /**
    * Wire shape of a {@link RangeSelector}.
    *
+   * @see {@link RangeSelector} for the schema that checks fields such as `_tag` and `from`
    * @category models
    */
   export interface Encoded {
@@ -245,6 +253,7 @@ export declare namespace RangeSelector {
  * Selector.guards.Refined(selector) // => true
  * ```
  *
+ * @see {@link Selector.Encoded} for the alternatives defined by `SelectorEncoded`
  * @category models
  */
 export const Selector = S.Union([Position, QuoteSelector, FragmentSelector, RefinedSelector, RangeSelector]).pipe(
@@ -269,6 +278,7 @@ export declare namespace Selector {
   /**
    * Encoded selector.
    *
+   * @see {@link Selector} for the schema that checks the alternatives defined by `SelectorEncoded`
    * @category models
    */
   export type Encoded = SelectorEncoded

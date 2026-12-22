@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
  * void error.message
  * ```
  *
+ * @see {@link InvalidPackageManagerPinError.Encoded} for fields such as `_tag` and `input`
  * @category errors
  */
 export class InvalidPackageManagerPinError extends S.TaggedError<
@@ -86,6 +87,7 @@ export declare namespace InvalidPackageManagerPinError {
   /**
    * `InvalidPackageManagerPinError` as it is encoded.
    *
+   * @see {@link InvalidPackageManagerPinError} for the schema that checks fields such as `_tag` and `input`
    * @category models
    */
   export interface Encoded {
@@ -106,6 +108,7 @@ export declare namespace InvalidPackageManagerPinError {
  * PackageManagerPinName.is("bun")
  * ```
  *
+ * @see {@link PackageManagerPinName.Encoded} for the input alternatives including `"npm"` and `"pnpm"`
  * @category models
  */
 // literal-case: Corepack and package manager CLI names
@@ -118,6 +121,7 @@ export declare namespace PackageManagerPinName {
   /**
    * `PackageManagerPinName` as it is encoded.
    *
+   * @see {@link PackageManagerPinName} for the schema that distinguishes the cases including `"npm"` and `"pnpm"`
    * @category models
    */
   export type Encoded = "npm" | "pnpm" | "yarn" | "bun"
@@ -148,6 +152,7 @@ const pinVersion = SemVer.pipe(
  * void PackageManagerPin.parse("pnpm@11.17.0+sha512.deadbeef")
  * ```
  *
+ * @see {@link PackageManagerPin.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class PackageManagerPin extends S.Class<PackageManagerPin, { readonly brand: unique symbol }>(
@@ -350,6 +355,7 @@ export declare namespace PackageManagerPin {
   /**
    * `PackageManagerPin` as it is encoded.
    *
+   * @see {@link PackageManagerPin} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {

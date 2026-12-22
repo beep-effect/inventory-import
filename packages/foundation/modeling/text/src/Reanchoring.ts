@@ -69,6 +69,7 @@ import { coveringSegments, fromSide } from "./internal/segments.ts"
  * reason // => "CaptureMismatch"
  * ```
  *
+ * @see {@link UnmappedReason.Encoded} for the input alternatives including `"CaptureMismatch"` and `"OutsideMap"`
  * @category models
  */
 export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "SplitBoundary", "QuoteMismatch"]).pipe(
@@ -83,6 +84,7 @@ export declare namespace UnmappedReason {
   /**
    * Encoded representation of {@link UnmappedReason}.
    *
+   * @see {@link UnmappedReason} for the schema that distinguishes the cases including `"CaptureMismatch"` and `"OutsideMap"`
    * @category models
    */
   export type Encoded = "CaptureMismatch" | "OutsideMap" | "SplitBoundary" | "QuoteMismatch"
@@ -125,6 +127,7 @@ export declare namespace UnmappedReason {
  * typeof isMapped // => "function"
  * ```
  *
+ * @see {@link Reanchoring.Encoded} for the cases tagged `Exact` and `Widened` among others
  * @category models
  */
 export const Reanchoring = S.TaggedUnion({
@@ -143,6 +146,7 @@ export declare namespace Reanchoring {
   /**
    * Encoded representation of {@link Reanchoring}.
    *
+   * @see {@link Reanchoring} for the schema that checks the cases tagged `Exact` and `Widened` among others
    * @category models
    */
   export type Encoded =

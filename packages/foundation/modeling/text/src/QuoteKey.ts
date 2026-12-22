@@ -60,6 +60,7 @@ import { $I } from "./internal/identity.ts"
  * normalization // => "nfkc-dehyphenate/v1"
  * ```
  *
+ * @see {@link QuoteNormalization.Encoded} for the `"nfkc-dehyphenate/v1"` input
  * @category models
  */
 // literal-case: quote-key/v1 hashes this upstream normalization spelling to reproduce existing quote keys.
@@ -75,6 +76,7 @@ export declare namespace QuoteNormalization {
   /**
    * Encoded representation of {@link QuoteNormalization}.
    *
+   * @see {@link QuoteNormalization} for the schema that checks the `"nfkc-dehyphenate/v1"` input
    * @category models
    */
   export type Encoded = "nfkc-dehyphenate/v1"
@@ -110,6 +112,7 @@ export declare namespace QuoteNormalization {
  * Str.startsWith("sha256:")(key) // => true
  * ```
  *
+ * @see {@link QuoteKey.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const QuoteKey = ContentHash.pipe(
@@ -125,6 +128,7 @@ export declare namespace QuoteKey {
   /**
    * Encoded representation of {@link QuoteKey}.
    *
+   * @see {@link QuoteKey} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`

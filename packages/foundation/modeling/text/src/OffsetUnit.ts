@@ -37,6 +37,7 @@ import { convertBoundaries } from "./internal/scalars.ts"
  * OffsetUnit.is.Utf8Byte("Utf8Byte") // => true
  * ```
  *
+ * @see {@link OffsetUnit.Encoded} for the input alternatives including `"Utf16CodeUnit"` and `"UnicodeCodePoint"`
  * @category models
  */
 export const OffsetUnit = LiteralKit(["Utf16CodeUnit", "UnicodeCodePoint", "Utf8Byte"]).pipe(
@@ -51,6 +52,7 @@ export declare namespace OffsetUnit {
   /**
    * Encoded string literal for {@link OffsetUnit}.
    *
+   * @see {@link OffsetUnit} for the schema that distinguishes the cases including `"Utf16CodeUnit"` and `"UnicodeCodePoint"`
    * @category models
    */
   export type Encoded = "Utf16CodeUnit" | "UnicodeCodePoint" | "Utf8Byte"
@@ -75,6 +77,7 @@ export declare namespace OffsetUnit {
  * Position.is({ _tag: "Position", unit: "Utf8Byte", start: 2, end: 2 }) // => false
  * ```
  *
+ * @see {@link Position.Encoded} for fields such as `_tag` and `unit`
  * @category models
  */
 export class Position extends S.Opaque<Position, { readonly brand: unique symbol }>()(
@@ -103,6 +106,7 @@ export declare namespace Position {
   /**
    * Wire shape of a {@link Position}.
    *
+   * @see {@link Position} for the schema that checks fields such as `_tag` and `unit`
    * @category models
    */
   export interface Encoded {
@@ -130,6 +134,7 @@ export declare namespace Position {
  * UnitConversionRefusal.is.SplitBoundary("SplitBoundary") // => true
  * ```
  *
+ * @see {@link UnitConversionRefusal.Encoded} for the input alternatives including `"SplitBoundary"` and `"OutOfRange"`
  * @category models
  */
 export const UnitConversionRefusal = LiteralKit(["SplitBoundary", "OutOfRange", "IllFormedText"]).pipe(
@@ -142,6 +147,7 @@ export declare namespace UnitConversionRefusal {
   /**
    * Encoded string literal for {@link UnitConversionRefusal}.
    *
+   * @see {@link UnitConversionRefusal} for the schema that distinguishes the cases including `"SplitBoundary"` and `"OutOfRange"`
    * @category models
    */
   export type Encoded = "SplitBoundary" | "OutOfRange" | "IllFormedText"
@@ -166,6 +172,7 @@ export declare namespace UnitConversionRefusal {
  * refused.reason // => "SplitBoundary"
  * ```
  *
+ * @see {@link UnitConversionRefused.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class UnitConversionRefused extends S.TaggedError<UnitConversionRefused, { readonly brand: unique symbol }>(
@@ -185,6 +192,7 @@ export declare namespace UnitConversionRefused {
   /**
    * Wire shape of a {@link UnitConversionRefused} error.
    *
+   * @see {@link UnitConversionRefused} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {

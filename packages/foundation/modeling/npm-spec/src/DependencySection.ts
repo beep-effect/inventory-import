@@ -22,6 +22,7 @@ import { $I } from "./internal/identity.ts"
  * void DependencyKind.decodeUnknownEffect("Dev")
  * ```
  *
+ * @see {@link DependencyKind.Encoded} for the input alternatives including `"Prod"` and `"Dev"`
  * @category models
  */
 export const DependencyKind = LiteralKit(["Prod", "Dev", "Peer", "Optional"]).pipe(
@@ -39,6 +40,7 @@ export declare namespace DependencyKind {
   /**
    * `DependencyKind` as it is encoded.
    *
+   * @see {@link DependencyKind} for the schema that distinguishes the cases including `"Prod"` and `"Dev"`
    * @category models
    */
   export type Encoded = "Prod" | "Dev" | "Peer" | "Optional"
@@ -55,6 +57,7 @@ export declare namespace DependencyKind {
  * void DependencyField.decodeUnknownEffect("peerDependencies")
  * ```
  *
+ * @see {@link DependencyField.Encoded} for the input alternatives including `"dependencies"` and `"devDependencies"`
  * @category models
  */
 // literal-case: package.json and lockfile specification dependency field names
@@ -78,6 +81,7 @@ export declare namespace DependencyField {
   /**
    * `DependencyField` as it is encoded.
    *
+   * @see {@link DependencyField} for the schema that distinguishes the cases including `"dependencies"` and `"devDependencies"`
    * @category models
    */
   export type Encoded = "dependencies" | "devDependencies" | "peerDependencies" | "optionalDependencies"

@@ -49,6 +49,7 @@ class WalkerDefect extends S.TaggedError<WalkerDefect, { readonly brand: unique 
  * S.is(DepthCap)(2 ** 53) // => true
  * ```
  *
+ * @see {@link DepthCap.Encoded} for the depth cap supplied as a number
  * @category models
  */
 export const DepthCap = S.Finite.check(
@@ -68,6 +69,7 @@ export declare namespace DepthCap {
   /**
    * {@link DepthCap} as it is encoded.
    *
+   * @see {@link DepthCap} for the schema that checks the depth cap supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -105,6 +107,7 @@ export declare namespace DepthCap {
  * AscendOptions.make({ stopAt: "/repo", maxDepth: 3 }).stopAt // => "/repo"
  * ```
  *
+ * @see {@link AscendOptions.Encoded} for the `stopAt` and `maxDepth` fields
  * @category models
  */
 export class AscendOptions extends S.Opaque<AscendOptions, { readonly brand: unique symbol }>()(
@@ -122,6 +125,7 @@ export declare namespace AscendOptions {
   /**
    * The plain, unbranded options shape `Walker.ascend` accepts, so a caller can pass an object literal.
    *
+   * @see {@link AscendOptions} for the schema that checks the `stopAt` and `maxDepth` fields
    * @category models
    */
   export interface Encoded {

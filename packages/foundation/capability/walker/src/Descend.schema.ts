@@ -46,6 +46,7 @@ import { parentRealPath, walkFrames } from "./internal/worklist.ts"
  * OnUnreadable.is.Record("Record") // => true
  * ```
  *
+ * @see {@link OnUnreadable.Encoded} for the input alternatives including `"Fail"` and `"Skip"`
  * @category models
  */
 export const OnUnreadable = LiteralKit(["Fail", "Skip", "Record"]).pipe(
@@ -60,6 +61,7 @@ export declare namespace OnUnreadable {
   /**
    * {@link OnUnreadable} as it is encoded.
    *
+   * @see {@link OnUnreadable} for the schema that distinguishes the cases including `"Fail"` and `"Skip"`
    * @category models
    */
   export type Encoded = "Fail" | "Skip" | "Record"
@@ -79,6 +81,7 @@ export declare namespace OnUnreadable {
  * S.is(OnUnreadableArray)("Record") // => false
  * ```
  *
+ * @see {@link OnUnreadableArray.Encoded} for the input alternatives `"Fail"` and `"Skip"`
  * @category models
  */
 export const OnUnreadableArray = OnUnreadable.pick(["Fail", "Skip"]).pipe(
@@ -93,6 +96,7 @@ export declare namespace OnUnreadableArray {
   /**
    * {@link OnUnreadableArray} as it is encoded.
    *
+   * @see {@link OnUnreadableArray} for the schema that distinguishes the cases `"Fail"` and `"Skip"`
    * @category models
    */
   export type Encoded = "Fail" | "Skip"
@@ -114,6 +118,7 @@ const OnUnreadableRecord = OnUnreadable.pick(["Record"]).pipe(
  * OnStatError.is.Fail("Fail") // => true
  * ```
  *
+ * @see {@link OnStatError.Encoded} for the input alternatives `"Skip"` and `"Fail"`
  * @category models
  */
 export const OnStatError = LiteralKit(["Skip", "Fail"]).pipe(
@@ -128,6 +133,7 @@ export declare namespace OnStatError {
   /**
    * {@link OnStatError} as it is encoded.
    *
+   * @see {@link OnStatError} for the schema that distinguishes the cases `"Skip"` and `"Fail"`
    * @category models
    */
   export type Encoded = "Skip" | "Fail"
@@ -144,6 +150,7 @@ export declare namespace OnStatError {
  * DescendErrorReason.is.DepthExceeded("DepthExceeded") // => true
  * ```
  *
+ * @see {@link DescendErrorReason.Encoded} for the input alternatives including `"UnreadableDirectory"` and `"DepthExceeded"`
  * @category models
  */
 export const DescendErrorReason = LiteralKit(["UnreadableDirectory", "DepthExceeded", "StatFailed"]).pipe(
@@ -159,6 +166,7 @@ export declare namespace DescendErrorReason {
   /**
    * {@link DescendErrorReason} as it is encoded.
    *
+   * @see {@link DescendErrorReason} for the schema that distinguishes the cases including `"UnreadableDirectory"` and `"DepthExceeded"`
    * @category models
    */
   export type Encoded = "UnreadableDirectory" | "DepthExceeded" | "StatFailed"
@@ -209,6 +217,7 @@ const descendOptionFields = {
  * DescendOptions.make({ cwd: "/repo", onUnreadable: "Skip" }).onUnreadable // => "Skip"
  * ```
  *
+ * @see {@link DescendOptions.Encoded} for fields such as `cwd` and `followSymlinks`
  * @category models
  */
 export class DescendOptions extends S.Opaque<DescendOptions, { readonly brand: unique symbol }>()(
@@ -228,6 +237,7 @@ export declare namespace DescendOptions {
   /**
    * The plain, unbranded options shape `descend` accepts for array-returning descent.
    *
+   * @see {@link DescendOptions} for the schema that checks fields such as `cwd` and `followSymlinks`
    * @category models
    */
   export interface Encoded {
@@ -258,6 +268,7 @@ export declare namespace DescendOptions {
  * DescendRecordOptions.make({ cwd: "/repo", onUnreadable: "Record" }).onUnreadable // => "Record"
  * ```
  *
+ * @see {@link DescendRecordOptions.Encoded} for fields such as `cwd` and `followSymlinks`
  * @category models
  */
 export class DescendRecordOptions extends S.Opaque<DescendRecordOptions, { readonly brand: unique symbol }>()(
@@ -277,6 +288,7 @@ export declare namespace DescendRecordOptions {
   /**
    * The plain, unbranded options shape `descend` accepts for record-mode descent.
    *
+   * @see {@link DescendRecordOptions} for the schema that checks fields such as `cwd` and `followSymlinks`
    * @category models
    */
   export interface Encoded {
@@ -313,6 +325,7 @@ export declare namespace DescendRecordOptions {
  * S.is(UnreadableDirectory)({ path: "src", cause: "permission denied" }) // => false
  * ```
  *
+ * @see {@link UnreadableDirectory.Encoded} for the `path` and `cause` fields
  * @category models
  */
 export class UnreadableDirectory extends S.Opaque<UnreadableDirectory, { readonly brand: unique symbol }>()(
@@ -332,6 +345,7 @@ export declare namespace UnreadableDirectory {
   /**
    * The plain, unbranded shape of a {@link UnreadableDirectory}.
    *
+   * @see {@link UnreadableDirectory} for the schema that checks the `path` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -357,6 +371,7 @@ export declare namespace UnreadableDirectory {
  * DescendResult.make({ matches: [], unreadable: [] }).matches.length // => 0
  * ```
  *
+ * @see {@link DescendResult.Encoded} for the `matches` and `unreadable` fields
  * @category models
  */
 export class DescendResult extends S.Opaque<DescendResult, { readonly brand: unique symbol }>()(
@@ -374,6 +389,7 @@ export declare namespace DescendResult {
   /**
    * The plain, unbranded shape of a {@link DescendResult}.
    *
+   * @see {@link DescendResult} for the schema that checks the `matches` and `unreadable` fields
    * @category models
    */
   export interface Encoded {
@@ -401,6 +417,7 @@ export declare namespace DescendResult {
  * // => "glob descent for \"src/*.ts\" could not read \"src\""
  * ```
  *
+ * @see {@link DescendError.Encoded} for fields such as `_tag` and `pattern`
  * @category errors
  */
 export class DescendError extends S.TaggedError<DescendError, { readonly brand: unique symbol }>($I.id("DescendError"))(
@@ -467,6 +484,7 @@ export declare namespace DescendError {
   /**
    * The plain shape of a {@link DescendError}.
    *
+   * @see {@link DescendError} for the schema that checks fields such as `_tag` and `pattern`
    * @category models
    */
   export interface Encoded {

@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
  * void IntegrityAlgorithm.Enum.sha512
  * ```
  *
+ * @see {@link IntegrityAlgorithm.Encoded} for the input alternatives including `"sha1"` and `"sha224"`
  * @category models
  */
 // literal-case: W3C SRI and Corepack digest algorithm tokens
@@ -51,6 +52,7 @@ export declare namespace IntegrityAlgorithm {
   /**
    * `IntegrityAlgorithm` as it is encoded.
    *
+   * @see {@link IntegrityAlgorithm} for the schema that distinguishes the cases including `"sha1"` and `"sha224"`
    * @category models
    */
   export type Encoded = "sha1" | "sha224" | "sha256" | "sha384" | "sha512"
@@ -135,6 +137,7 @@ const algorithmOf = (value: string): O.Option<IntegrityAlgorithm> => {
  * void error.input
  * ```
  *
+ * @see {@link InvalidIntegrityHashError.Encoded} for the `_tag` and `input` fields
  * @category errors
  */
 export class InvalidIntegrityHashError extends S.TaggedError<
@@ -172,6 +175,7 @@ export declare namespace InvalidIntegrityHashError {
   /**
    * `InvalidIntegrityHashError` as it is encoded.
    *
+   * @see {@link InvalidIntegrityHashError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -233,6 +237,7 @@ const IntegrityHashBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedString<ty
  * void IntegrityHash.decode("sha512.deadbeef")
  * ```
  *
+ * @see {@link IntegrityHash.Encoded} for the integrity hash supplied as a string
  * @category models
  */
 export class IntegrityHash extends IntegrityHashBase {
@@ -362,6 +367,7 @@ export declare namespace IntegrityHash {
   /**
    * `IntegrityHash` as it is encoded.
    *
+   * @see {@link IntegrityHash} for the schema that checks the integrity hash supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -410,6 +416,7 @@ const sriRestricted = S.String.pipe(
  * SriIntegrityHash.decodeResult("sha512-3q2+7w==")
  * ```
  *
+ * @see {@link SriIntegrityHash.Encoded} for the sri integrity hash supplied as a string
  * @category models
  */
 export const SriIntegrityHash = sriRestricted.pipe(
@@ -428,6 +435,7 @@ export declare namespace SriIntegrityHash {
   /**
    * `SriIntegrityHash` as it is encoded.
    *
+   * @see {@link SriIntegrityHash} for the schema that checks the sri integrity hash supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -589,6 +597,7 @@ const corepackFromSri = S.String.pipe(
  * void error.input
  * ```
  *
+ * @see {@link InvalidSriIntegrityHashError.Encoded} for the `_tag` and `input` fields
  * @category errors
  */
 export class InvalidSriIntegrityHashError extends S.TaggedError<
@@ -630,6 +639,7 @@ export declare namespace InvalidSriIntegrityHashError {
   /**
    * `InvalidSriIntegrityHashError` as it is encoded.
    *
+   * @see {@link InvalidSriIntegrityHashError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -664,6 +674,7 @@ const CorepackIntegrityHashBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedS
  * CorepackIntegrityHash.decodeResult("sha512.deadbeef")
  * ```
  *
+ * @see {@link CorepackIntegrityHash.Encoded} for the corepack integrity hash supplied as a string
  * @category models
  */
 export class CorepackIntegrityHash extends CorepackIntegrityHashBase {
@@ -751,6 +762,7 @@ export declare namespace CorepackIntegrityHash {
   /**
    * `CorepackIntegrityHash` as it is encoded.
    *
+   * @see {@link CorepackIntegrityHash} for the schema that checks the corepack integrity hash supplied as a string
    * @category models
    */
   export type Encoded = string

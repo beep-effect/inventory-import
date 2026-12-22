@@ -38,6 +38,7 @@ import { $I } from "./internal/identity.ts"
  * error.message // => "Unsupported region style"
  * ```
  *
+ * @see {@link RejectedRegionDialectError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class RejectedRegionDialectError extends S.TaggedError<
@@ -57,6 +58,7 @@ export declare namespace RejectedRegionDialectError {
   /**
    * `RejectedRegionDialectError` as it is encoded.
    *
+   * @see {@link RejectedRegionDialectError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -127,6 +129,7 @@ type ManagedDocumentErrorKind = typeof ManagedDocumentErrorKind.Type
  * error.message // => 'Managed region appears twice for region "header" at line 3'
  * ```
  *
+ * @see {@link ManagedDocumentError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class ManagedDocumentError extends S.TaggedError<ManagedDocumentError, { readonly brand: unique symbol }>(
@@ -214,6 +217,7 @@ export declare namespace ManagedDocumentError {
   /**
    * `ManagedDocumentError` as it is encoded.
    *
+   * @see {@link ManagedDocumentError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -300,6 +304,7 @@ const mapRenderError: {
  * ManagedDocumentSource.is({ namespace: "release", key: "summary", text: "human text" }) // => true
  * ```
  *
+ * @see {@link ManagedDocumentSource.Encoded} for fields such as `namespace` and `key`
  * @category models
  */
 export class ManagedDocumentSource extends S.Opaque<ManagedDocumentSource, { readonly brand: unique symbol }>()(
@@ -352,6 +357,7 @@ export declare namespace ManagedDocumentSource {
   /**
    * The plain source shape {@link ManagedDocument.parseResult} accepts, so a caller can pass an object literal.
    *
+   * @see {@link ManagedDocumentSource} for the schema that checks fields such as `namespace` and `key`
    * @category models
    */
   export interface Encoded {
@@ -403,6 +409,7 @@ export declare namespace ManagedDocumentSource {
  * Result.isSuccess(next) // => true
  * ```
  *
+ * @see {@link ManagedDocument.Encoded} for fields such as `namespace` and `key`
  * @category models
  */
 export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: unique symbol }>(
@@ -780,6 +787,7 @@ export declare namespace ManagedDocument {
   /**
    * `ManagedDocument` as it is encoded.
    *
+   * @see {@link ManagedDocument} for the schema that checks fields such as `namespace` and `key`
    * @category models
    */
   export interface Encoded {

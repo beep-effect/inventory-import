@@ -37,6 +37,7 @@ import { quoteJson } from "./internal/quote.ts"
  * ExpansionStage.is.Descend("Descend") // => true
  * ```
  *
+ * @see {@link ExpansionStage.Encoded} for the input alternatives `"Compile"` and `"Descend"`
  * @category models
  */
 export const ExpansionStage = LiteralKit(["Compile", "Descend"]).pipe(
@@ -51,6 +52,7 @@ export declare namespace ExpansionStage {
   /**
    * {@link ExpansionStage} as it is encoded.
    *
+   * @see {@link ExpansionStage} for the schema that distinguishes the cases `"Compile"` and `"Descend"`
    * @category models
    */
   export type Encoded = "Compile" | "Descend"
@@ -82,6 +84,7 @@ const expansionStage = Match.type<GlobPatternError | DescendError>().pipe(
  * CompileAndExpandOptions.make({ cwd: "/repo", glob: GlobPatternOptions.make({ dot: true }) }).glob.dot // => true
  * ```
  *
+ * @see {@link CompileAndExpandOptions.Encoded} for the `glob` field
  * @category models
  */
 export class CompileAndExpandOptions extends S.Opaque<CompileAndExpandOptions, { readonly brand: unique symbol }>()(
@@ -99,6 +102,7 @@ export declare namespace CompileAndExpandOptions {
   /**
    * The plain, unbranded options shape `compileAndExpand` accepts, so a caller can pass an object literal.
    *
+   * @see {@link CompileAndExpandOptions} for the schema that checks the `glob` field
    * @category models
    */
   export interface Encoded extends DescendOptions.Encoded {
@@ -127,6 +131,7 @@ export declare namespace CompileAndExpandOptions {
  * GlobExpansionError.make({ pattern: "src/*.ts", cause }).stage // => "Descend"
  * ```
  *
+ * @see {@link GlobExpansionError.Encoded} for fields such as `_tag` and `pattern`
  * @category errors
  */
 export class GlobExpansionError extends S.TaggedError<GlobExpansionError, { readonly brand: unique symbol }>(
@@ -200,6 +205,7 @@ export declare namespace GlobExpansionError {
   /**
    * The plain shape of a {@link GlobExpansionError}.
    *
+   * @see {@link GlobExpansionError} for the schema that checks fields such as `_tag` and `pattern`
    * @category models
    */
   export interface Encoded {

@@ -58,6 +58,7 @@ const WrittenText = S.String.check(
  * encoded.before // => cutoff
  * ```
  *
+ * @see {@link D1Instant.Encoded} for the d1 instant supplied as a string
  * @category models
  */
 export const D1Instant = WrittenText.pipe(S.decodeTo(S.DateTimeUtc, SchemaTransformation.dateTimeUtcFromString))
@@ -87,6 +88,7 @@ export declare namespace D1Instant {
   /**
    * The canonical UTC instant stored as ISO 8601 text.
    *
+   * @see {@link D1Instant} for the schema that checks the d1 instant supplied as a string
    * @category models
    */
   export type Encoded = string

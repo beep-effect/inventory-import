@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  * error.message // => "Unhandled check state"
  * ```
  *
+ * @see {@link UnhandledCheckStateError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class UnhandledCheckStateError extends S.TaggedError<
@@ -64,6 +65,7 @@ export declare namespace UnhandledCheckStateError {
   /**
    * `UnhandledCheckStateError` as it is encoded.
    *
+   * @see {@link UnhandledCheckStateError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -97,6 +99,7 @@ export declare namespace UnhandledCheckStateError {
  * CheckState.is("Running") // => true
  * ```
  *
+ * @see {@link CheckState.Encoded} for the input alternatives including `"Running"` and `"Pass"`
  * @category models
  */
 export const CheckState = LiteralKit([
@@ -149,6 +152,7 @@ export declare namespace CheckState {
   /**
    * `CheckState` as it is encoded.
    *
+   * @see {@link CheckState} for the schema that distinguishes the cases including `"Running"` and `"Pass"`
    * @category models
    */
   export type Encoded = "Running" | "Pass" | "Fail" | "Warn" | "UserInteractionRequired" | "Skipped" | "Timeout"
@@ -170,6 +174,7 @@ export declare namespace CheckState {
  * CheckRunConclusion.is("success") // => true
  * ```
  *
+ * @see {@link CheckRunConclusion.Encoded} for the input alternatives including `"success"` and `"failure"`
  * @category models
  */
 // literal-case: GitHub REST API check-run conclusion spellings
@@ -200,6 +205,7 @@ export declare namespace CheckRunConclusion {
   /**
    * `CheckRunConclusion` as it is encoded.
    *
+   * @see {@link CheckRunConclusion} for the schema that distinguishes the cases including `"success"` and `"failure"`
    * @category models
    */
   export type Encoded = "success" | "failure" | "neutral" | "skipped" | "timed_out" | "action_required"
@@ -221,6 +227,7 @@ const CheckRunStatus = LiteralKit(["in_progress", "completed"]).pipe(
  * CheckRunInProgress.make({}).status // => "in_progress"
  * ```
  *
+ * @see {@link CheckRunInProgress.Encoded} for the `status` field
  * @category models
  */
 export class CheckRunInProgress extends S.Opaque<CheckRunInProgress, { readonly brand: unique symbol }>()(
@@ -238,6 +245,7 @@ export declare namespace CheckRunInProgress {
   /**
    * `CheckRunInProgress` as it is encoded.
    *
+   * @see {@link CheckRunInProgress} for the schema that checks the `status` field
    * @category models
    */
   export interface Encoded {
@@ -256,6 +264,7 @@ export declare namespace CheckRunInProgress {
  * CheckRunCompleted.make({ conclusion: "success" }).status // => "completed"
  * ```
  *
+ * @see {@link CheckRunCompleted.Encoded} for the `status` and `conclusion` fields
  * @category models
  */
 export class CheckRunCompleted extends S.Opaque<CheckRunCompleted, { readonly brand: unique symbol }>()(
@@ -277,6 +286,7 @@ export declare namespace CheckRunCompleted {
   /**
    * `CheckRunCompleted` as it is encoded.
    *
+   * @see {@link CheckRunCompleted} for the schema that checks the `status` and `conclusion` fields
    * @category models
    */
   export interface Encoded {
@@ -304,6 +314,7 @@ export declare namespace CheckRunCompleted {
  * CheckRunProjection.is({ status: "completed", conclusion: "success" }) // => true
  * ```
  *
+ * @see {@link CheckRunProjection.Encoded} for the input alternatives `CheckRunInProgress.Encoded` and `CheckRunCompleted.Encoded`
  * @category models
  */
 export const CheckRunProjection = S.Union([CheckRunInProgress, CheckRunCompleted]).pipe(
@@ -339,6 +350,7 @@ export declare namespace CheckRunProjection {
   /**
    * `CheckRunProjection` as it is encoded.
    *
+   * @see {@link CheckRunProjection} for the schema that distinguishes the cases `CheckRunInProgress.Encoded` and `CheckRunCompleted.Encoded`
    * @category models
    */
   export type Encoded = CheckRunInProgress.Encoded | CheckRunCompleted.Encoded

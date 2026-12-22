@@ -31,6 +31,7 @@ import { sqlText } from "./internal/sqlText.ts"
  * A name SQLite reads without regard to case (a declared type, a collation, a foreign key's action), upper-cased as
  * it is decoded, so `text` and `TEXT` are one type.
  *
+ * @see {@link SqlWord.Encoded} for the sql word supplied as a string
  * @category models
  */
 export const SqlWord = S.String.pipe(
@@ -47,6 +48,7 @@ export declare namespace SqlWord {
   /**
    * A case-insensitive word before the stored-table normalizer folds its case.
    *
+   * @see {@link SqlWord} for the schema that checks the sql word supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -61,6 +63,7 @@ export declare namespace SqlWord {
  * out, quoted text preserved, spacing made one form, string literals kept exactly. The same SQL written by drizzle and
  * stored by SQLite decodes to the same text.
  *
+ * @see {@link SqlText.Encoded} for the sql text supplied as a string
  * @category models
  */
 export const SqlText = S.String.pipe(
@@ -80,6 +83,7 @@ export declare namespace SqlText {
   /**
    * The SQL expression before comments and spacing are normalized.
    *
+   * @see {@link SqlText} for the schema that checks the sql text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -93,6 +97,7 @@ export declare namespace SqlText {
  * One column: its stored name, its declared type upper-cased (SQLite reads a type without regard to case), whether it
  * refuses NULL, its default as SQL text, and its place in the primary key (0: not in it).
  *
+ * @see {@link StoredColumn.Encoded} for fields such as `name` and `type`
  * @category models
  */
 export class StoredColumn extends S.Opaque<StoredColumn, { readonly brand: unique symbol }>()(
@@ -114,6 +119,7 @@ export declare namespace StoredColumn {
   /**
    * The stored column's type, nullability, default and primary-key position.
    *
+   * @see {@link StoredColumn} for the schema that checks fields such as `name` and `type`
    * @category models
    */
   export interface Encoded {
@@ -133,6 +139,7 @@ export declare namespace StoredColumn {
  * One foreign key: the columns that point, the table and columns they point at, in order, and what a delete or an
  * update of the parent does.
  *
+ * @see {@link StoredForeignKey.Encoded} for fields such as `columns` and `foreignTable`
  * @category models
  */
 export class StoredForeignKey extends S.Opaque<StoredForeignKey, { readonly brand: unique symbol }>()(
@@ -161,6 +168,7 @@ export declare namespace StoredForeignKey {
   /**
    * The referencing columns, target and actions of a stored foreign key.
    *
+   * @see {@link StoredForeignKey} for the schema that checks fields such as `columns` and `foreignTable`
    * @category models
    */
   export interface Encoded {
@@ -181,6 +189,7 @@ export declare namespace StoredForeignKey {
  * a part with its case's `make` (a column's collation is `BINARY` unless one is given), and the decode upper-cases the
  * collation and writes the expression in its one form.
  *
+ * @see {@link IndexPart.Encoded} for the input alternatives `Column.Encoded` and `Expression.Encoded`
  * @category models
  */
 export const IndexPart = S.TaggedUnion({
@@ -256,6 +265,7 @@ export declare namespace IndexPart {
   /**
    * An index part, either a column with collation or an SQL expression.
    *
+   * @see {@link IndexPart} for the schema that distinguishes the cases `Column.Encoded` and `Expression.Encoded`
    * @category models
    */
   export type Encoded = Column.Encoded | Expression.Encoded
@@ -269,6 +279,7 @@ export declare namespace IndexPart {
  * One index made by `CREATE INDEX`: its name, whether it is unique, its parts in order, and its `WHERE` as SQL text
  * when it is partial. An index SQLite makes for a primary key or a unique constraint is not one of these.
  *
+ * @see {@link StoredIndex.Encoded} for fields such as `name` and `unique`
  * @category models
  */
 export class StoredIndex extends S.Opaque<StoredIndex, { readonly brand: unique symbol }>()(
@@ -289,6 +300,7 @@ export declare namespace StoredIndex {
   /**
    * A stored index's name, uniqueness and ordered parts.
    *
+   * @see {@link StoredIndex} for the schema that checks fields such as `name` and `unique`
    * @category models
    */
   export interface Encoded {
@@ -306,6 +318,7 @@ export declare namespace StoredIndex {
  *
  * One `UNIQUE` constraint of the table, a column's or the table's: its columns in order. SQLite keeps no name for it.
  *
+ * @see {@link StoredUnique.Encoded} for the `columns` field
  * @category models
  */
 export class StoredUnique extends S.Opaque<StoredUnique, { readonly brand: unique symbol }>()(
@@ -320,6 +333,7 @@ export declare namespace StoredUnique {
   /**
    * The stored parts of a unique constraint.
    *
+   * @see {@link StoredUnique} for the schema that checks the `columns` field
    * @category models
    */
   export interface Encoded {
@@ -335,6 +349,7 @@ export declare namespace StoredUnique {
  * One `CHECK` of the table, a column's or the table's: its name when it has one, and its condition in its written
  * form.
  *
+ * @see {@link StoredCheck.Encoded} for the `name` and `sql` fields
  * @category models
  */
 export class StoredCheck extends S.Opaque<StoredCheck, { readonly brand: unique symbol }>()(
@@ -351,6 +366,7 @@ export declare namespace StoredCheck {
   /**
    * A stored check's name and SQL predicate.
    *
+   * @see {@link StoredCheck} for the schema that checks the `name` and `sql` fields
    * @category models
    */
   export interface Encoded {
@@ -367,6 +383,7 @@ export declare namespace StoredCheck {
  * A stored table as a whole: its columns in their order, and its foreign keys, indexes, unique constraints and checks
  * each in one fixed order, so two shapes of the same table are equal.
  *
+ * @see {@link StoredTable.Encoded} for fields such as `table` and `columns`
  * @category models
  */
 export class StoredTable extends S.Opaque<StoredTable, { readonly brand: unique symbol }>()(
@@ -387,6 +404,7 @@ export declare namespace StoredTable {
   /**
    * The stored table's columns, keys, indexes and constraints.
    *
+   * @see {@link StoredTable} for the schema that checks fields such as `table` and `columns`
    * @category models
    */
   export interface Encoded {

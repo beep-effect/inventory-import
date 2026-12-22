@@ -34,6 +34,7 @@ const Segment = S.String.check(
  *
  * For a check spanning several columns, the column part names the first one guarded.
  *
+ * @see {@link CheckParts.Encoded} for fields such as `table` and `column`
  * @category models
  */
 export class CheckParts extends S.Opaque<CheckParts, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace CheckParts {
   /**
    * The table, guarded column and rule used to construct a check name.
    *
+   * @see {@link CheckParts} for the schema that checks fields such as `table` and `column`
    * @category models
    */
   export interface Encoded {
@@ -79,6 +81,7 @@ type WrittenName = typeof WrittenName.Type
  * ;[parts.table, parts.column, parts.rule] // => ["item", "uom", "known"]
  * ```
  *
+ * @see {@link CheckName.Encoded} for the three parts of a check name separated by underscores
  * @category models
  */
 export const CheckName = WrittenName.pipe(
@@ -104,6 +107,7 @@ export declare namespace CheckName {
   /**
    * The check name written in migrations and reported by SQLite for a refused check.
    *
+   * @see {@link CheckName} for the schema that checks the three parts of a check name separated by underscores
    * @category models
    */
   export type Encoded = `${string}_${string}_${string}`

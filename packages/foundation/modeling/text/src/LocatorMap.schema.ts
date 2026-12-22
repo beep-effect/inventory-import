@@ -63,6 +63,7 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
  * segment._tag // => "Kept"
  * ```
  *
+ * @see {@link AlignedSegment.Encoded} for the cases tagged `Kept` and `Rewritten`
  * @category models
  */
 export const AlignedSegment = S.TaggedUnion({
@@ -80,6 +81,7 @@ export declare namespace AlignedSegment {
   /**
    * Encoded representation of {@link AlignedSegment}.
    *
+   * @see {@link AlignedSegment} for the schema that checks the cases tagged `Kept` and `Rewritten`
    * @category models
    */
   export type Encoded =
@@ -108,6 +110,7 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
  * typeof scopes // => "function"
  * ```
  *
+ * @see {@link CaptureMismatch.Encoded} for fields such as `_tag` and `left`
  * @category errors
  */
 export class CaptureMismatch extends S.TaggedError<CaptureMismatch, { readonly brand: unique symbol }>(
@@ -128,6 +131,7 @@ export declare namespace CaptureMismatch {
   /**
    * Encoded representation of {@link CaptureMismatch}.
    *
+   * @see {@link CaptureMismatch} for the schema that checks fields such as `_tag` and `left`
    * @category models
    */
   export interface Encoded {
@@ -288,6 +292,7 @@ const composeSegments: {
  * typeof selfMap // => "function"
  * ```
  *
+ * @see {@link LocatorMap.Encoded} for fields such as `from` and `to`
  * @category models
  */
 export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique symbol }>()(
@@ -433,6 +438,7 @@ export declare namespace LocatorMap {
   /**
    * Encoded representation of {@link LocatorMap}.
    *
+   * @see {@link LocatorMap} for the schema that checks fields such as `from` and `to`
    * @category models
    */
   export interface Encoded {

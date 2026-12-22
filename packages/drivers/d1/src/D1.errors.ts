@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Where a statement failed: encoding its request, running its SQL, or decoding the rows it answered.
  *
+ * @see {@link D1Stage.Encoded} for the input alternatives including `"Encode"` and `"Execute"`
  * @category models
  */
 export const D1Stage = LiteralKit(["Encode", "Execute", "Decode"]).pipe(
@@ -35,6 +36,7 @@ export declare namespace D1Stage {
   /**
    * Whether preparation, SQL execution or answer decoding failed.
    *
+   * @see {@link D1Stage} for the schema that distinguishes the cases including `"Encode"` and `"Execute"`
    * @category models
    */
   export type Encoded = "Encode" | "Execute" | "Decode"
@@ -50,6 +52,7 @@ export declare namespace D1Stage {
  * `cause` keeps the underlying error for diagnosis. It can contain bound values. Services log the driver tag
  * and operation when translating the failure.
  *
+ * @see {@link D1Error.Encoded} for fields such as `_tag` and `stage`
  * @category errors
  */
 export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique symbol }>($I.id("D1Error"))(
@@ -134,6 +137,7 @@ export declare namespace D1Error {
   /**
    * The failed statement's position, stage and cause.
    *
+   * @see {@link D1Error} for the schema that checks fields such as `_tag` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -153,6 +157,7 @@ export declare namespace D1Error {
  * so this is the adapter breaking its own rule, a defect, never a failure a caller handles. The batch may already
  * have committed, so it is not retried; both counts are kept for the log.
  *
+ * @see {@link D1BatchMismatch.Encoded} for fields such as `_tag` and `statements`
  * @category errors
  */
 export class D1BatchMismatch extends S.TaggedError<D1BatchMismatch, { readonly brand: unique symbol }>(
@@ -176,6 +181,7 @@ export declare namespace D1BatchMismatch {
   /**
    * The expected and actual numbers of answers in a D1 batch.
    *
+   * @see {@link D1BatchMismatch} for the schema that checks fields such as `_tag` and `statements`
    * @category models
    */
   export interface Encoded {
@@ -196,6 +202,7 @@ export declare namespace D1BatchMismatch {
  * the table and the check's name, never a bound value and never the rest of D1's message. An unnamed check, a
  * `UNIQUE`, `NOT NULL` or `FOREIGN KEY` failure stays a `D1Error` at `execute`.
  *
+ * @see {@link D1CheckRefused.Encoded} for fields such as `_tag` and `table`
  * @category errors
  */
 export class D1CheckRefused extends S.TaggedError<D1CheckRefused, { readonly brand: unique symbol }>(
@@ -232,6 +239,7 @@ export declare namespace D1CheckRefused {
   /**
    * The identified table check that refused a database write.
    *
+   * @see {@link D1CheckRefused} for the schema that checks fields such as `_tag` and `table`
    * @category models
    */
   export interface Encoded {
@@ -257,6 +265,7 @@ export const D1BoundValuesLimit = 100
  * A statement built to bind more values than D1 takes in one statement: refused before it is sent, so nothing of its
  * batch runs. It keeps the two counts, never a value.
  *
+ * @see {@link D1TooManyValues.Encoded} for fields such as `_tag` and `values`
  * @category errors
  */
 export class D1TooManyValues extends S.TaggedError<D1TooManyValues, { readonly brand: unique symbol }>(
@@ -280,6 +289,7 @@ export declare namespace D1TooManyValues {
   /**
    * The statement's bound-value count that exceeds the driver's limit.
    *
+   * @see {@link D1TooManyValues} for the schema that checks fields such as `_tag` and `values`
    * @category models
    */
   export interface Encoded {
@@ -299,6 +309,7 @@ export declare namespace D1TooManyValues {
  * by the stored column name and holding the stored value, so such a field would commit the write and then fail to
  * decode. It is refused before anything is sent. It keeps the key, never a value.
  *
+ * @see {@link DrizzleAnswerRefused.Encoded} for the `_tag` and `field` fields
  * @category errors
  */
 export class DrizzleAnswerRefused extends S.TaggedError<DrizzleAnswerRefused, { readonly brand: unique symbol }>(
@@ -321,6 +332,7 @@ export declare namespace DrizzleAnswerRefused {
   /**
    * The schema failure encountered while decoding an answer from Drizzle.
    *
+   * @see {@link DrizzleAnswerRefused} for the schema that checks the `_tag` and `field` fields
    * @category models
    */
   export interface Encoded {

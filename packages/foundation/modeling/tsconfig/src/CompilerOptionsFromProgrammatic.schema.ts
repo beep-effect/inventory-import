@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
  * S.decodeResult(ProgrammaticRecord)({ target: 999 })
  * ```
  *
+ * @see {@link ProgrammaticRecord.Encoded} for the string-keyed options record
  * @category models
  */
 export const ProgrammaticRecord = S.Record(S.String, S.Unknown).pipe(
@@ -51,6 +52,7 @@ export declare namespace ProgrammaticRecord {
   /**
    * `ProgrammaticRecord` as it is encoded.
    *
+   * @see {@link ProgrammaticRecord} for the schema that checks the string-keyed options record
    * @category models
    */
   export type Encoded = { readonly [x: string]: unknown }
@@ -80,6 +82,7 @@ export declare namespace ProgrammaticRecord {
  * })
  * ```
  *
+ * @see {@link CompilerOptionsFromProgrammatic.Encoded} for the programmatic compiler options record
  * @category models
  */
 export const CompilerOptionsFromProgrammatic = ProgrammaticRecord.pipe(
@@ -119,6 +122,7 @@ export declare namespace CompilerOptionsFromProgrammatic {
   /**
    * `CompilerOptionsFromProgrammatic` as it is encoded.
    *
+   * @see {@link CompilerOptionsFromProgrammatic} for the schema that checks the programmatic compiler options record
    * @category models
    */
   export type Encoded = ProgrammaticRecord

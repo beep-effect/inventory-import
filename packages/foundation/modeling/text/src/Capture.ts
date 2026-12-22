@@ -44,6 +44,7 @@ import { $I } from "./internal/identity.ts"
  * CaptureId.is("c7f8616c75be6548d508e2e6a071d3400673dd915454e7e90d97f26bb967eed6") // => false
  * ```
  *
+ * @see {@link CaptureId.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const CaptureId = ContentHash.pipe(
@@ -62,6 +63,7 @@ export declare namespace CaptureId {
   /**
    * Wire shape of a {@link CaptureId}.
    *
+   * @see {@link CaptureId} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`
