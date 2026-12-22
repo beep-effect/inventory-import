@@ -149,17 +149,29 @@ const affectedReaders =
   }
 
 // Workspace lookup can find an export in a sibling module even when its name is out of scope here.
-const missingSymbols = (source: ts.SourceFile, checker: ts.TypeChecker) => {
+const linkedName = (node: ts.Node) => {
+  if (ts.isJSDocSeeTag(node)) return node.name?.name
+  return ts.isJSDocLinkLike(node) ? node.name : undefined
+}
+
+const missingSymbols = (input: {
+  readonly source: ts.SourceFile
+  readonly checker: ts.TypeChecker
+  readonly selected: boolean
+}) => {
+  const { source, checker, selected } = input
   const missing = A.empty<{ readonly offset: number; readonly name: string }>()
+  if (!selected) return missing
+  const declared = (name: ts.Node) => {
+    const symbol = checker.getSymbolAtLocation(name)
+    if (symbol === undefined) return false
+    const target = (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
+    return A.isReadonlyArrayNonEmpty(target.getDeclarations() ?? [])
+  }
   const visit = (node: ts.Node): void => {
-    const name = ts.isJSDocSeeTag(node) ? node.name?.name : ts.isJSDocLinkLike(node) ? node.name : undefined
-    if (name !== undefined) {
-      const symbol = checker.getSymbolAtLocation(name)
-      const target =
-        symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
-      if (A.isReadonlyArrayEmpty(target?.getDeclarations() ?? []))
-        missing.push({ offset: name.getStart(source), name: name.getText(source) })
-    }
+    const name = linkedName(node)
+    if (name !== undefined && !declared(name))
+      missing.push({ offset: name.getStart(source), name: name.getText(source) })
     for (const doc of ts.getJSDocCommentsAndTags(node)) {
       if (ts.isJSDoc(doc) && doc.parent === node) visit(doc)
     }
@@ -219,7 +231,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
             ? forwarded(checker)(repo.root)(sourceFile)
             : [],
         sourceFile,
-        unresolved: HashSet.has(group.checkLinks, file) ? missingSymbols(sourceFile, checker) : [],
+        unresolved: missingSymbols({ source: sourceFile, checker, selected: HashSet.has(group.checkLinks, file) }),
         apis,
         file,
         module,
@@ -422,10 +434,10 @@ export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) =>
  *
  * @category programs
  */
-export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (
-  asked: O.Option<string>,
-  checkFiles: ReadonlyArray<string> = []
-): Effect.fn.Return<
+export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (input: {
+  readonly asked: O.Option<string>
+  readonly checkFiles?: ReadonlyArray<string>
+}): Effect.fn.Return<
   {
     readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
     readonly selected: Population["selected"]
@@ -437,10 +449,10 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (
   Repo | DocExtractor
 > {
   const { batches, files, excluded, model, selected } = yield* population({
-    asked,
+    asked: input.asked,
     changed: O.none(),
     review: true,
-    checkLinks: HashSet.fromIterable(checkFiles)
+    checkLinks: HashSet.fromIterable(input.checkFiles ?? [])
   })
   const report = reportOf(batches)
   const problems = [
@@ -467,7 +479,7 @@ export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
   asked: O.Option<string>
 ): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
   const repo = yield* Repo
-  const { selected, report } = yield* reviewInventory(asked)
+  const { selected, report } = yield* reviewInventory({ asked })
   const output = O.match(selected, {
     onNone: () => ".data/docs/link-inventory.json",
     onSome: (pkg) => `.data/docs/link-inventory/${pkg.dir}.json`

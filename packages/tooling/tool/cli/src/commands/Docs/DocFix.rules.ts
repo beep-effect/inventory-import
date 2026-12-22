@@ -440,37 +440,62 @@ const examplesOf = (terms: ReadonlyArray<string>) =>
     " and "
   )
 
-// Copy only names and simple type syntax. A computed property or prose in a literal is not link text.
-const encodedPurpose = (node: ts.Node, name: string, toInput: boolean): O.Option<string> => {
-  const purpose = (what: string) => O.some(toInput ? what : "the schema that checks " + what)
-  if (ts.isInterfaceDeclaration(node)) {
-    const fields = A.flatMap(A.fromIterable(node.members), (member) =>
-      ts.isPropertySignature(member) && ts.isIdentifier(member.name) ? [member.name.text] : []
-    )
-    if (A.isReadonlyArrayEmpty(fields)) return O.none()
-    const names = examplesOf(fields)
-    const tag = A.findFirst(
-      A.fromIterable(node.members),
-      (member) => ts.isPropertySignature(member) && ts.isIdentifier(member.name) && member.name.text === "type"
-    )
-    if (
-      O.isSome(tag) &&
-      ts.isPropertySignature(tag.value) &&
-      tag.value.type !== undefined &&
-      ts.isLiteralTypeNode(tag.value.type) &&
-      ts.isStringLiteral(tag.value.type.literal) &&
-      /^[a-zA-Z0-9_-]+$/.test(tag.value.type.literal.text)
-    ) {
-      const label = "`" + tag.value.type.literal.text + "`"
-      const details = A.filter(fields, (field) => field !== "type")
-      return purpose(
-        "the " + label + (A.isReadonlyArrayEmpty(details) ? " type tag" : " record with " + examplesOf(details))
-      )
-    }
-    return purpose(
-      fields.length > 2 ? "fields such as " + names : "the " + names + (fields.length === 1 ? " field" : " fields")
+const tagOf = (node: ts.InterfaceDeclaration): O.Option<string> => {
+  const tag = A.findFirst(
+    A.fromIterable(node.members),
+    (member) => ts.isPropertySignature(member) && ts.isIdentifier(member.name) && member.name.text === "type"
+  )
+  if (O.isNone(tag) || !ts.isPropertySignature(tag.value)) return O.none()
+  const type = tag.value.type
+  if (type === undefined || !ts.isLiteralTypeNode(type)) return O.none()
+  const literal = type.literal
+  return ts.isStringLiteral(literal) && /^[a-zA-Z0-9_-]+$/.test(literal.text) ? O.some(literal.text) : O.none()
+}
+
+const recordPurpose = (node: ts.InterfaceDeclaration): O.Option<string> => {
+  const fields = A.flatMap(A.fromIterable(node.members), (member) =>
+    ts.isPropertySignature(member) && ts.isIdentifier(member.name) ? [member.name.text] : []
+  )
+  if (A.isReadonlyArrayEmpty(fields)) return O.none()
+  const names = examplesOf(fields)
+  const tag = tagOf(node)
+  if (O.isSome(tag)) {
+    const label = "`" + tag.value + "`"
+    const details = A.filter(fields, (field) => field !== "type")
+    return O.some(
+      "the " + label + (A.isReadonlyArrayEmpty(details) ? " type tag" : " record with " + examplesOf(details))
     )
   }
+  return O.some(
+    fields.length > 2 ? "fields such as " + names : "the " + names + (fields.length === 1 ? " field" : " fields")
+  )
+}
+
+const aliasPurpose = (input: { readonly type: ts.TypeNode; readonly name: string }): O.Option<string> => {
+  const { type, name } = input
+  const value = type.getText()
+  if (value === "string" || value === "number") {
+    const subject = Str.toLowerCase(Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2")(name))
+    return O.some("the " + subject + " supplied as a " + value)
+  }
+  if (
+    /^(?:"[A-Za-z0-9_-]+"|[A-Za-z_$][\w$]*\.Encoded|readonly \[string, (?:string|\.\.\.ReadonlyArray<string>)\])$/.test(
+      value
+    )
+  )
+    return O.some("the `" + value + "` input for " + name)
+  return O.none()
+}
+
+// Copy only names and simple type syntax. A computed property or prose in a literal is not link text.
+const encodedPurpose = (input: {
+  readonly node: ts.Node
+  readonly name: string
+  readonly toInput: boolean
+}): O.Option<string> => {
+  const { node, name, toInput } = input
+  const purpose = (what: string) => (toInput ? what : "the schema that checks " + what)
+  if (ts.isInterfaceDeclaration(node)) return O.map(recordPurpose(node), purpose)
   if (!ts.isTypeAliasDeclaration(node)) return O.none()
   const type = node.type
   if (ts.isUnionTypeNode(type)) {
@@ -483,18 +508,47 @@ const encodedPurpose = (node: ts.Node, name: string, toInput: boolean): O.Option
         names
     )
   }
-  const value = type.getText()
-  if (value === "string" || value === "number") {
-    const subject = Str.toLowerCase(Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2")(name))
-    return purpose("the " + subject + " supplied as a " + value)
-  }
+  return O.map(aliasPurpose({ type, name }), purpose)
+}
+
+const companionEdit = (input: {
+  readonly source: string
+  readonly start: number
+  readonly end: number
+  readonly to: string
+  readonly purpose: string
+  readonly nl: string
+}): O.Option<Edit> => {
+  const { start, end, source, to, purpose, nl } = input
+  const raw = Str.slice(start, end)(source)
+  const category = /^([ \t]*\* )@category [a-zA-Z-]+\r?$/m.exec(raw)
   if (
-    /^(?:"[A-Za-z0-9_-]+"|[A-Za-z_$][\w$]*\.Encoded|readonly \[string, (?:string|\.\.\.ReadonlyArray<string>)\])$/.test(
-      value
-    )
+    category === null ||
+    A.some(fenceStretches(raw), ([left, right]) => left <= category.index && category.index < right) ||
+    !Str.startsWith("/**")(raw) ||
+    !Str.endsWith("*/")(raw) ||
+    Str.includes("@see {@link " + to + "}")(raw)
   )
-    return purpose("the `" + value + "` input for " + name)
-  return O.none()
+    return O.none()
+  const line = (category[1] ?? "") + "@see {@link " + to + "} for " + purpose
+  return O.some({ start, end, text: Str.slice(0, category.index)(raw) + line + nl + Str.slice(category.index)(raw) })
+}
+
+const reciprocal = (exports: ReadonlyArray<CompanionSite>) => {
+  const byId = A.groupBy(exports, (api) => api.id)
+  return (api: CompanionSite): O.Option<CompanionSite> => {
+    const destination = single(api.missing)
+    if (
+      O.isNone(destination) ||
+      api.expected.length !== 1 ||
+      api.expected[0] !== destination.value ||
+      (byId[api.id] ?? []).length !== 1
+    )
+      return O.none()
+    const target = single(byId[destination.value] ?? [])
+    if (O.isNone(target) || target.value.expected.length !== 1 || target.value.expected[0] !== api.id) return O.none()
+    return target
+  }
 }
 
 /**
@@ -513,7 +567,7 @@ export const fixCompanions = (input: {
   const { source, file, moduleName, blocks } = input
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
   const host = hostsIn(parsed)
-  const byId = A.groupBy(input.exports, (api) => api.id)
+  const targetOf = reciprocal(input.exports)
   const edits = A.empty<Edit>()
   const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
   const prefix = moduleName + "."
@@ -522,17 +576,9 @@ export const fixCompanions = (input: {
     return Str.startsWith(prefix)(qualified) ? Str.slice(prefix.length)(qualified) : ""
   }
   for (const api of input.exports) {
-    const destination = single(api.missing)
-    if (
-      O.isNone(destination) ||
-      api.expected.length !== 1 ||
-      api.expected[0] !== destination.value ||
-      (byId[api.id] ?? []).length !== 1
-    )
-      continue
-    const target = single(byId[destination.value] ?? [])
-    if (O.isNone(target) || target.value.expected.length !== 1 || target.value.expected[0] !== api.id) continue
-    const to = local(destination.value)
+    const target = targetOf(api)
+    if (O.isNone(target)) continue
+    const to = local(target.value.id)
     const from = local(api.id)
     const toInput = to === from + ".Encoded"
     const name = toInput ? from : to
@@ -542,21 +588,10 @@ export const fixCompanions = (input: {
     if (O.isNone(site) || site.value.ids.length !== 1) continue
     const encoded = host(toInput ? target.value.range : api.range)
     if (O.isNone(encoded)) continue
-    const purpose = encodedPurpose(encoded.value, name, toInput)
+    const purpose = encodedPurpose({ node: encoded.value, name, toInput })
     if (O.isNone(purpose)) continue
-    const { start, end } = site.value
-    const raw = Str.slice(start, end)(source)
-    const category = /^([ \t]*\* )@category [a-zA-Z-]+\r?$/m.exec(raw)
-    if (
-      !category ||
-      A.some(fenceStretches(raw), ([left, right]) => left <= category.index && category.index < right) ||
-      !Str.startsWith("/**")(raw) ||
-      !Str.endsWith("*/")(raw) ||
-      Str.includes("@see {@link " + to + "}")(raw)
-    )
-      continue
-    const line = (category[1] ?? "") + "@see {@link " + to + "} for " + purpose.value
-    edits.push({ start, end, text: Str.slice(0, category.index)(raw) + line + nl + Str.slice(category.index)(raw) })
+    const edit = companionEdit({ ...site.value, source, to, purpose: purpose.value, nl })
+    if (O.isSome(edit)) edits.push(edit.value)
   }
   return Result.map(appliedEdits({ source, edits }), (text) => ({ text, places: edits.length }))
 }

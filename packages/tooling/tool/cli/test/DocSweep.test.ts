@@ -206,17 +206,14 @@ it.effect("reads only edited blocks, including deletion-only edits and new files
       yield* commit({ path: target, text: "/** Unchanged. */ export const value = 2" })
       yield* commit({ path: "packages/review/test/More.test.ts", text: "/** Added. */\nconst more = 3" })
       expect((yield* run)[0]).toContain("2 items, reader calls 4")
-      expect(yield* Ref.get(seen)).toEqual([
-        "/** Added. */",
-        "/** Added. */",
-        "/**\n * Start.\n */",
-        "/**\n * Start.\n */"
-      ])
+      const added = yield* Ref.get(seen)
+      expect(added).toEqual(["/** Added. */", "/** Added. */", "/**\n * Start.\n */", "/**\n * Start.\n */"])
       expect((yield* run)[0]).toContain("reader calls 0")
       yield* Ref.set(seen, [])
       yield* commit({ path: target, text: "/** Changed. */\nexport const value = 2" })
       expect((yield* run)[0]).toContain("3 items, reader calls 2")
-      expect(yield* Ref.get(seen)).toEqual(["/** Changed. */", "/** Changed. */"])
+      const changed = yield* Ref.get(seen)
+      expect(changed).toEqual(["/** Changed. */", "/** Changed. */"])
     })
   )
 )
@@ -296,7 +293,8 @@ it.effect("rejects sibling exports outside the changed block's scope before eith
       const refused = yield* Effect.flip(run)
       expect(refused.message).toContain("cannot resolve WorkflowCommand")
       expect(refused.message).toContain("cannot resolve CommandNeutralizer")
-      expect(yield* Ref.get(calls)).toBe(0)
+      const beforeReview = yield* Ref.get(calls)
+      expect(beforeReview).toBe(0)
       yield* commit({ path: target, text: "export const WorkflowCommand = 2" })
       yield* commit({
         path: file,

@@ -27,6 +27,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { MainBase } from "./AgainstMain.schema.ts"
 import { againstMain } from "./AgainstMain.task.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import { reviewInventory } from "./DocInventory.task.ts"
@@ -314,18 +315,19 @@ interface Receipt {
 }
 
 const lineNumber = S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))
-const hunk = S.Tuple([lineNumber, lineNumber]).pipe(
-  $I.annotate("DocHunk", { description: "First line and line count on the new side of a Git diff" }),
+const Hunk = S.Tuple([lineNumber, lineNumber]).pipe(
+  $I.annotate("Hunk", { description: "First line and line count on the new side of a Git diff" }),
   withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
 )
 
 // A zero-length new range is a deletion between lines. Only a block spanning that gap changed.
-const changedSubjects = Effect.fn("Docs.changedSubjects")(function* (
-  entry: Module,
-  source: string,
-  base: string
-): Effect.fn.Return<ReturnType<typeof subjects>, RepoError, Repo> {
+const changedSubjects = Effect.fn("Docs.changedSubjects")(function* (input: {
+  readonly entry: Module
+  readonly source: string
+  readonly base: string
+}): Effect.fn.Return<ReturnType<typeof subjects>, RepoError, Repo> {
   const repo = yield* Repo
+  const { entry, source, base } = input
   const diff = yield* repo.run("git", [
     "--literal-pathspecs",
     "diff",
@@ -345,38 +347,46 @@ const changedSubjects = Effect.fn("Docs.changedSubjects")(function* (
   const ranges = yield* Effect.forEach(
     A.fromIterable(Str.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@[^\n]*\n((?:[-+\\][^\n]*\n)*)/gm)(diff.stdout)),
     ([, start = "", count = "1", body = ""]) =>
-      hunk.decodeEffect([start, count]).pipe(
-        Effect.mapError(RepoError.fromPathError(entry.file)),
-        Effect.map(([first, size]) => ({
-          first,
-          size,
-          removed: A.map(A.filter(Str.split("\n")(body), Str.startsWith("-")), Str.slice(1))
-        }))
-      )
+      Hunk.decodeEffect([start, count]).pipe(
+        Effect.mapBoth({
+          onFailure: RepoError.fromPathError(entry.file),
+          onSuccess: ([first, size]) => ({
+            first,
+            size,
+            removed: A.map(A.filter(Str.split("\n")(body), Str.startsWith("-")), Str.slice(1))
+          })
+        })
+      ),
+    { concurrency: 1 }
   )
   const parsed = ts.createSourceFile(entry.file, source, ts.ScriptTarget.Latest)
   const line = (offset: number) => parsed.getLineAndCharacterOfPosition(offset).line + 1
   const starts = HashSet.fromIterable(A.map(entry.blocks, (block) => block.start))
+  const sameLine =
+    (row: { readonly first: number; readonly size: number; readonly removed: ReadonlyArray<string> }) =>
+    (item: ReturnType<typeof subjects>[number]) => {
+      const begin = line(item.start)
+      const old = row.removed[begin - row.first]
+      return (
+        begin === line(item.end - 1) &&
+        row.size === row.removed.length &&
+        old !== undefined &&
+        Str.includes(Str.slice(item.start, item.end)(source))(old)
+      )
+    }
   return A.filter(
     subjects(entry),
     (item) =>
       item.end > item.start &&
       HashSet.has(starts, item.start) &&
-      A.some(ranges, ({ first, size, removed }) => {
+      A.some(ranges, (row) => {
+        const { first, size } = row
         const begin = line(item.start)
         const last = line(item.end - 1)
         if (size === 0) return begin <= first && first < last
         if (begin >= first + size || last < first) return false
         // A declaration can share its line with an unchanged block.
-        const old = removed[begin - first]
-        if (
-          begin === last &&
-          size === removed.length &&
-          old !== undefined &&
-          Str.includes(Str.slice(item.start, item.end)(source))(old)
-        )
-          return false
-        return true
+        return !sameLine(row)(item)
       })
   )
 })
@@ -495,6 +505,110 @@ const ownerFor = Effect.fn("Docs.linkOwner")(function* (
   return pkg.value.dir
 })
 
+const branchBase = Effect.fn("Docs.branchBase")(function* (
+  changed: boolean
+): Effect.fn.Return<MainBase.Found | undefined, RepoError, Repo> {
+  if (!changed) return undefined
+  const base = yield* againstMain()
+  if (MainBase.guards.Uncompared(base)) return yield* fail(base.problem)
+  if (MainBase.guards.NotCompared(base)) return yield* fail(base.why)
+  return base
+})
+
+type Inventory = Effect.Success<ReturnType<typeof reviewInventory>>
+type Plan = { readonly entry: Module; readonly selected: ReturnType<typeof subjects> }
+const planSubjects = Effect.fn("Docs.planSubjects")(function* (input: {
+  readonly files: ReadonlyArray<Module>
+  readonly sources: Inventory["sources"]
+  readonly unresolved: Inventory["unresolved"]
+  readonly base: MainBase.Found | undefined
+}): Effect.fn.Return<ReadonlyArray<Plan>, RepoError, Repo> {
+  const { files, sources, unresolved, base } = input
+  const plans = A.empty<Plan>()
+  const problems = A.empty<string>()
+  for (const entry of files) {
+    const source = sources[entry.file]
+    if (source === undefined) return yield* fail(`Missing inventory source for ${entry.file}`)
+    const selected = base === undefined ? subjects(entry) : yield* changedSubjects({ entry, source, base: base.base })
+    for (const { offset, name } of unresolved[entry.file] ?? []) {
+      if (A.some(selected, (item) => item.start <= offset && offset < item.end))
+        problems.push(
+          `${entry.file} at ${offset}: TypeScript cannot resolve ${name} to a declaration in this file's scope.`
+        )
+    }
+    if (A.isReadonlyArrayNonEmpty(selected)) plans.push({ entry, selected })
+  }
+  if (A.isReadonlyArrayNonEmpty(problems)) return yield* fail(A.join(problems, "\n"))
+  return plans
+})
+
+const selectModules = Effect.fn("Docs.selectModules")(function* (input: {
+  readonly inventory: Inventory
+  readonly owner: string
+  readonly base: MainBase.Found | undefined
+}): Effect.fn.Return<
+  {
+    readonly plans: ReadonlyArray<Plan>
+    readonly files: ReadonlyArray<Module>
+    readonly excluded: Inventory["report"]["excluded"]
+  },
+  RepoError,
+  Repo
+> {
+  const {
+    owner,
+    base,
+    inventory: { report, sources, unresolved }
+  } = input
+  const owned = A.filter(report.files, (entry) => entry.owner === owner)
+  const files = base === undefined ? owned : A.filter(owned, (entry) => A.contains(base.changed, entry.file))
+  const excluded = A.filter(report.excluded, (entry) => entry.owner === owner)
+  if (owned.length + excluded.length === 0) return yield* fail(`No inventory files for ${owner}`)
+  const plans = yield* planSubjects({ files, sources, unresolved, base })
+  return { plans, files, excluded }
+})
+
+const readPlans = Effect.fn("Docs.readPlans")(function* (input: {
+  readonly plans: ReadonlyArray<Plan>
+  readonly inventory: Inventory
+  readonly revision: string
+  readonly folder: string
+  readonly review: Reader
+  readonly changedBlocks: boolean
+}): Effect.fn.Return<ReadonlyArray<Receipt>, Failure, Services> {
+  const {
+    plans,
+    inventory: { report, imports },
+    revision,
+    folder,
+    review,
+    changedBlocks
+  } = input
+  const byFile = R.fromIterableBy(report.files, (entry) => entry.file)
+  const links = A.flatMap(report.files, (entry) => A.map(entry.exports, (api) => ({ id: api.id, file: entry.file })))
+  const neighbors = targetFiles(
+    R.map(
+      A.groupBy(links, (link) => link.id),
+      (group) => A.map(group, (link) => link.file)
+    )
+  )
+  const groups = yield* Effect.forEach(
+    plans,
+    ({ entry, selected }) =>
+      reviewModule({
+        entry,
+        selected,
+        changedBlocks,
+        revision,
+        folder,
+        review,
+        targets: reviewTargets({ entry, byFile, paths: [...(imports[entry.file] ?? []), ...neighbors(entry)] })
+      }),
+    { concurrency: 1 }
+  )
+  return A.flatten(groups)
+})
+
 /**
  * Review one owner’s inventory or only the branch’s added and edited JSDoc blocks.
  * Both readers see the same input in separate sessions. A report with open findings cannot close the batch.
@@ -509,57 +623,16 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
   const repo = yield* Repo
   const revision = yield* docLoopBase({ applyOnly: true })
   const owner = yield* ownerFor(input.asked)
-  const base = input.changedBlocks ? yield* againstMain() : undefined
-  if (base !== undefined && base._tag !== "Found")
-    return yield* fail(base._tag === "Uncompared" ? base.problem : base.why)
-  const directory = input.changedBlocks ? ".data/docs/link-sweep-changed" : ".data/docs/link-sweep"
+  const changedBlocks = input.changedBlocks === true
+  const base = yield* branchBase(changedBlocks)
+  const directory = changedBlocks ? ".data/docs/link-sweep-changed" : ".data/docs/link-sweep"
   const folder = repo.join(repo.root, directory, owner === "." ? "_root" : owner)
   const path = repo.join(folder, "report.json")
   const pending = yield* encode({ revision, owner, complete: false })
   yield* writeEvidence({ path, text: pending })
-  const { report, imports, sources, unresolved } = yield* reviewInventory(O.none(), base?.changed ?? [])
-  const owned = A.filter(report.files, (entry) => entry.owner === owner)
-  const files = base === undefined ? owned : A.filter(owned, (entry) => A.contains(base.changed, entry.file))
-  const excluded = A.filter(report.excluded, (entry) => entry.owner === owner)
-  if (owned.length + excluded.length === 0) return yield* fail(`No inventory files for ${input.asked}`)
-  const byFile = R.fromIterableBy(report.files, (entry) => entry.file)
-  const links = A.flatMap(report.files, (entry) => A.map(entry.exports, (api) => ({ id: api.id, file: entry.file })))
-  const neighbors = targetFiles(
-    R.map(
-      A.groupBy(links, (link) => link.id),
-      (group) => A.map(group, (link) => link.file)
-    )
-  )
-  const plans = A.empty<{ readonly entry: Module; readonly selected: ReturnType<typeof subjects> }>()
-  const problems = A.empty<string>()
-  for (const entry of files) {
-    const source = sources[entry.file]
-    if (source === undefined) return yield* fail(`Missing inventory source for ${entry.file}`)
-    const selected = base === undefined ? subjects(entry) : yield* changedSubjects(entry, source, base.base)
-    for (const { offset, name } of unresolved[entry.file] ?? []) {
-      if (A.some(selected, (item) => item.start <= offset && offset < item.end))
-        problems.push(
-          `${entry.file} at ${offset}: TypeScript cannot resolve ${name} to a declaration in this file's scope.`
-        )
-    }
-    if (A.isReadonlyArrayNonEmpty(selected)) plans.push({ entry, selected })
-  }
-  if (A.isReadonlyArrayNonEmpty(problems)) return yield* fail(A.join(problems, "\n"))
-  const groups = yield* Effect.forEach(
-    plans,
-    ({ entry, selected }) =>
-      reviewModule({
-        entry,
-        selected,
-        changedBlocks: base !== undefined,
-        revision,
-        folder,
-        review: input.review ?? read,
-        targets: reviewTargets({ entry, byFile, paths: [...(imports[entry.file] ?? []), ...neighbors(entry)] })
-      }),
-    { concurrency: 1 }
-  )
-  const receipts = A.flatten(groups)
+  const inventory = yield* reviewInventory({ asked: O.none(), checkFiles: base?.changed ?? [] })
+  const { plans, files, excluded } = yield* selectModules({ inventory, owner, base })
+  const receipts = yield* readPlans({ plans, inventory, revision, folder, review: input.review ?? read, changedBlocks })
   const items = A.flatMap(receipts, (receipt) => receipt.items)
   const open = A.filter(items, (item) => item.open)
   const escalated = A.filter(open, (item) => item.escalate)

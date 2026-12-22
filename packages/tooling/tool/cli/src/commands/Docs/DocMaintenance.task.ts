@@ -131,20 +131,16 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
   return A.map(plans, (plan) => plan.line)
 })
 
-/**
- * Preview unambiguous local schema links in one package. Recheck source bytes before each write.
- *
- * @category programs
- */
-export const fixDocLinks = Effect.fn("Docs.fixLinks")(function* (input: {
-  readonly asked: string
+type LinkPlan = { readonly file: string; readonly source: string; readonly text: string }
+const companionPlans = Effect.fn("Docs.companionPlans")(function* (input: {
   readonly write: boolean
-}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
-  const repo = yield* Repo
-  const { report, sources } = yield* reviewInventory(O.some(input.asked))
+  readonly files: ReadonlyArray<Omit<Parameters<typeof fixCompanions>[0], "source">>
+  readonly sources: Readonly<Record<string, string>>
+}): Effect.fn.Return<{ readonly lines: ReadonlyArray<Line>; readonly plans: ReadonlyArray<LinkPlan> }, RepoError> {
+  const { sources } = input
   const lines = A.empty<Line>()
-  const plans = A.empty<{ readonly file: string; readonly source: string; readonly text: string }>()
-  for (const entry of report.files) {
+  const plans = A.empty<LinkPlan>()
+  for (const entry of input.files) {
     const missing = A.flatMap(entry.exports, (api) => api.missing)
     if (A.isReadonlyArrayEmpty(missing)) continue
     const source = sources[entry.file]
@@ -159,6 +155,21 @@ export const fixDocLinks = Effect.fn("Docs.fixLinks")(function* (input: {
     )
     if (input.write && places > 0) plans.push({ file: entry.file, source, text })
   }
+  return { lines, plans }
+})
+
+/**
+ * Preview unambiguous local schema links in one package. Recheck source bytes before each write.
+ *
+ * @category programs
+ */
+export const fixDocLinks = Effect.fn("Docs.fixLinks")(function* (input: {
+  readonly asked: string
+  readonly write: boolean
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const { report, sources } = yield* reviewInventory({ asked: O.some(input.asked) })
+  const { lines, plans } = yield* companionPlans({ files: report.files, sources, write: input.write })
   for (const plan of plans) {
     if ((yield* reviewSource(plan.file)) !== plan.source)
       return yield* RepoError.make({ path: plan.file, message: "Source changed since link inventory" })

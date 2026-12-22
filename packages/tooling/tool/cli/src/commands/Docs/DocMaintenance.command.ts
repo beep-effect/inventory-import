@@ -18,16 +18,15 @@ import { fixDocLinks, fixDocRecords } from "./DocMaintenance.task.ts"
 
 const one = Flag.String("package").pipe(Flag.withDescription("Read one package by folder or name"), Flag.optional)
 const write = Flag.Boolean("write").pipe(Flag.withDescription("Apply the source edits"), Flag.withDefault(false))
+const runFix = (task: ReturnType<typeof fixDocLinks>) =>
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => Effect.provideContext(task, extractor)),
+    Effect.flatMap(emit(identity))
+  )
 const fix = (kind: DocFixInput["kind"]) => (description: string) =>
   Command.make(kind, { package: one, write }, (flags) =>
-    fixDocRecords({ kind, asked: flags.package, write: flags.write }).pipe(
-      (fix) =>
-        DocExtractorLive.pipe(
-          Layer.build,
-          Effect.flatMap((extractor) => Effect.provideContext(fix, extractor))
-        ),
-      Effect.flatMap(emit(identity))
-    )
+    runFix(fixDocRecords({ kind, asked: flags.package, write: flags.write }))
   ).pipe(
     Command.withShortDescription(description),
     Command.withDescription(description + ". Reports the count for each package. Add --write to apply the edits."),
@@ -52,15 +51,7 @@ export const docsFixCommand = Command.make("fix").pipe(
         package: Flag.String("package").pipe(Flag.withDescription("One package by name or folder")),
         write
       },
-      (flags) =>
-        fixDocLinks({ asked: flags.package, write: flags.write }).pipe(
-          (fix) =>
-            DocExtractorLive.pipe(
-              Layer.build,
-              Effect.flatMap((extractor) => Effect.provideContext(fix, extractor))
-            ),
-          Effect.flatMap(emit(identity))
-        )
+      (flags) => runFix(fixDocLinks({ asked: flags.package, write: flags.write }))
     ).pipe(
       Command.withShortDescription("Preview missing schema links in one package"),
       Command.withDescription(

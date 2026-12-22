@@ -23,13 +23,9 @@ import { sweepLinks } from "./DocSweep.task.ts"
 const review = (
   input: Parameters<typeof runDocLoop>[0] & { readonly fullInventory: boolean; readonly changedBlocks: boolean }
 ): ReturnType<typeof runDocLoop> => {
-  if (!input.fullInventory && !input.changedBlocks) return runDocLoop(input)
-  if (
-    (input.fullInventory && input.changedBlocks) ||
-    input.applyOnly ||
-    input.writtenCategories ||
-    A.isReadonlyArrayNonEmpty(input.under)
-  )
+  const modes = A.filter([input.fullInventory, input.changedBlocks], (enabled) => enabled)
+  if (A.isReadonlyArrayEmpty(modes)) return runDocLoop(input)
+  if (modes.length > 1 || input.applyOnly || input.writtenCategories || A.isReadonlyArrayNonEmpty(input.under))
     return Effect.fail(
       RepoError.make({
         path: "docs loop",
