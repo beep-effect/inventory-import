@@ -497,6 +497,11 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-31: An edit of one item is the command EditItem on the item, refused by name when someone changed it meanwhile
 
+The [item stories](../../packages/catalog/domain/test/Item.story.test.ts) check an accepted edit,
+a replay and a stale version. The [mutation list](../../packages/catalog/domain/mutants/mutants.json)
+targets the version, no-op and write checks and all five fields of ItemEdited. The newly added entries
+have no trial results yet.
+
 - **Block**: Command, Rejection, Event, Aggregate, Invariant, transition, Middleware, RequestContext, Annotations, Predict, Story, Prove
 - **Where**: `packages/catalog/contract/src/Catalog.contract.ts:293-315`, `packages/catalog/contract/src/Catalog.contract.ts:343`, `packages/catalog/contract/src/Item/Item.read.ts:331`, `packages/catalog/contract/src/Item/Item.read.ts:354`, `packages/catalog/model/src/Item/Items.handler.ts:42-68`, `packages/catalog/model/src/Item/ItemStore.port.ts:15-22`, `packages/catalog/model/src/Item/ItemStore.port.ts:51-54`, `packages/catalog/model/src/Catalog.memory.ts:919-930`, `packages/catalog/model/src/Catalog.memory.ts:1744-1798`, `packages/catalog/host/src/ItemStore.adapter.ts:134-143`, `packages/catalog/host/src/ItemStore.adapter.ts:486-558`, `packages/catalog/web/src/ItemEditor.screen.tsx:231`, `packages/catalog/web/src/ItemEditor.screen.tsx:242-267`, `packages/catalog/model/test/Endpoints.test.ts:117`
 - **Today**: `PUT /items/:id` takes `ItemEdit` (ten plain values and the `revision` the person saw; no SKU, tags, dimensions or vendors); the handler asks for the editor role, then `ItemStore.edit` writes the item and its audit line in one D1 batch guarded in SQL by `revision = edit.revision AND something differs`; an empty answer is read back as an `EditOutcome` (Edited, Same, Changed, Missing) that the handler turns into `ItemChanged { reason, item }` (409) or `ItemNotFound` (404). The same eleven-column comparison is written three times: SQL `editable`, the adapter's `same`, the twin's `sameAsEdit`; the screen sends it through `optimisticWrite`.
@@ -3191,6 +3196,11 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Checked**: Opened every file. Catalog.memory.ts:1734-1814 (ItemStoreMemory), :919-930 (sameAsEdit), :3-9 (the head comment with 'in the same order' and the two things a twin does not imitate), Endpoints.test.ts:117 and CatalogTest.test-layer.ts:1-15 are as said. Ports.test.ts:1 is the test of `handlersOf` and has nothing of the item twin: removed from where; added pageOf (:872), facetsOf (:893) and the twin's users. Story steps checked in node_modules/@alchemy.run/domain/src/Story.ts:2157-2190 (given, when, then, rejected, query) and Story.query's signature at :546-551; a model with a projection or a query needs `layer` in Story.make (Story.ts:997-999), which the finding left out. Brief: Story row ('five on the item'), Query row ('a story on the memory store'), 'The contract and the ports' line 808 are real. Missed: `Item` and `ItemRows` land at move 3 under decision 17's answer (BRIEF.md:2136-2138), only `EditItem` and the queries at move 4; decision 42 (what answers the Items page: total and page count, or a cursor) is open and shapes `ItemsPage` and its story; `ItemChanged` and `ItemNotFound` are today's contract errors (Items.handler.ts:55-66), their names as Rejections are proposed, and today's third outcome (the same edit again writes nothing, EditOutcome.Same) must have its story too. Removing `ItemStoreMemory.edit` needs the port's `edit` and the handler's branch gone, which is the catalog's EditItem item, not this one.
 
 ### tests-28: The item editor's tests on the real model in memory, in place of a stand-in server
+
+The [editor test](../../packages/catalog/web/test/Items/ItemEditor.test.ts) sends both saves to the
+memory host before the table refreshes. It then sends the first values under a new command ID on
+the original version. Only the stale press should return ItemChanged with the second save's version.
+The [live check](history/2026-12-20-move-4-live.md) records the two saves.
 
 - **Block**: Host in memory, Api clients, Middleware, Projection, Query
 - **Where**: `packages/catalog/web/test/ItemEditor.test.ts:122-146`, `packages/catalog/web/test/ItemEditor.test.ts:150`, `packages/catalog/web/test/ItemEditor.test.ts:239-330`, `packages/catalog/web/test/ItemEditor.test.ts:332`, `packages/catalog/web/test/ItemEditor.test.ts:437`, `packages/catalog/web/test/ItemColumns.test.ts:47`, `packages/catalog/web/test/support/catalog.ts:42-70`, `packages/catalog/web/test/support/catalog.ts:65`, `packages/catalog/web/test/support/catalog.ts:83-110`
