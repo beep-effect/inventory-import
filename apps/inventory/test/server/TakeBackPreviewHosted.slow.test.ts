@@ -66,7 +66,10 @@ const previewOf = Effect.fn("test.previewOf")(function* (input: {
       { importId: input.importId },
       { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [] }
     )
-    .pipe(as(input.memberId), Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
+    .pipe(
+      as(input.memberId),
+      Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die)
+    )
 })
 
 layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it) => {
