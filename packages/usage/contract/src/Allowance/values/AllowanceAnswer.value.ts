@@ -1,6 +1,6 @@
 /**
  * What asking for a model call comes to: one call was taken, the day's calls are used up, or they could not be
- * counted (the usage model's Worker unreachable or failing). The {@link ModelAllowanceGateway} answers with it.
+ * counted (the usage model's Worker unreachable or failing). The `ModelAllowanceGateway` answers with it.
  *
  * **Details**
  *

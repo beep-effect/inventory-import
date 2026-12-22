@@ -23,3 +23,10 @@ severity getters to the encoded refusals. The next inventory resolved all 46
 links with no missing directions or diagnostics. Type checking, lint and all
 25 tests passed. Removing JSDoc left identical source bytes. Independent review
 of the edited commit and final reconciliation remain open.
+
+## File scope correction
+
+The payload cannot see the gateway or the purpose declaration. The two value
+modules cannot see the gateway either. I changed these four mentions back to
+code after the merge queue exposed the same difference between name lookup
+and TypeScript symbol resolution in GitHub commands.

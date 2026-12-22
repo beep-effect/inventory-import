@@ -1,5 +1,5 @@
 /**
- * The {@link ModelAllowanceGateway} sends the purpose of a call to the usage model.
+ * The `ModelAllowanceGateway` sends the purpose of a call to the usage model.
  *
  * **Details**
  *
