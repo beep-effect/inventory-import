@@ -130,7 +130,7 @@ most of it is research.
 - [x] **Mutants are sampled wherever rules live**: every `*-domain` and `*-contract` package and `@inventory/review`
       has `mutants:sample` in `bun run beep check proofs`, each survivor killed or named with its reason.
 - [ ] **The nightly proofs pass seven nights in a row**: `gh run list --workflow proofs-nightly.yml`.
-- [ ] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
+- [x] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
       decision, or owned by a named goal that is done: the plan's table.
 - [x] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names, for each module kind, what it holds, the one file to
       copy and the law that holds it, and links the goals' and explorations' indexes, which say which folders are archive ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)); `bun run beep docs check` refuses a planted
