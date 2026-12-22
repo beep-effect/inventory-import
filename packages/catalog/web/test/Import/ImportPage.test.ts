@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 // itself when the connection is back. And an import found removed is followed, whatever step the page draws.
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -318,8 +317,7 @@ describe("the import page", () => {
       expect(remaining.views).toEqual([])
       const entries = yield* client.ImportStatus.list(id, { atLeast: [] })
       expect(commands).toHaveLength(1)
-      const isRemoval = S.is(ImportRemoved.Event)
-      const removals = A.filter(entries.entries, ({ event }) => isRemoval(event))
+      const removals = A.filter(entries.entries, ({ event }) => ImportRemoved.Event.is(event))
       expect(A.map(removals, ({ envelope }) => envelope.commandId)).toEqual(commands)
     })
   )

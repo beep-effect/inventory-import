@@ -19,7 +19,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -689,7 +689,7 @@ const Counting = readerFor(
         'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
       )
       yield* Effect.annotateCurrentSpan("ai.question", self.name)
-      const value = yield* S.decodeUnknownEffect(ViewCommand)(sortByName).pipe(Effect.orDie)
+      const value = yield* ViewCommand.decodeUnknownResult(sortByName).pipe(Effect.fromResult, Effect.orDie)
       const answered: ModelAnswered<ViewCommand> = {
         value,
         answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
