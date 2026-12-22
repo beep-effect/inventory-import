@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -99,89 +100,98 @@ class ImportHistoryApi extends Domain.Api("ImportHistoryApi", {
 type Client = ClientOf<typeof ImportHistoryApi>
 type ListError = Effect.Error<ReturnType<Client["ImportHistory"]["list"]>>
 
+interface HistoryHost {
+  readonly recordOn: (...events: ReadonlyArray<ImportEvent>) => Effect.Effect<void>
+  readonly clientAs: (who: Actor) => Effect.Effect<Client, never, Scope.Scope>
+  readonly remove: (who: Actor) => Effect.Effect<void>
+  readonly life: Effect.Effect<ImportState.State>
+  readonly repeated: Effect.Effect<number>
+}
+
 /** The model on a memory host on the test clock, over a member record in which a person can be removed. */
-const historyHost = (redeliver: boolean) =>
-  Effect.gen(function* () {
-    const removed = yield* Ref.make(HashSet.empty<string>())
-    const record = Layer.sync(SessionLookup, () => {
-      const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
-      const memberNow: SessionLookupShape["memberNow"] = (asked) =>
-        removed.pipe(
-          Ref.get,
-          Effect.map((gone) =>
-            HashSet.has(gone, asked.id)
-              ? O.none()
-              : O.some(
-                  Member.make({
-                    id: asked.id,
-                    name: `Member ${asked.id}`,
-                    role: "viewer",
-                    organizationId: asked.organizationId,
-                    organizationName: `Organization ${asked.organizationId}`
-                  })
-                )
-          )
-        )
-      const operatorOf: SessionLookupShape["operatorOf"] = noOperator
-      return SessionLookup.of({ verdictOf, memberNow, operatorOf })
-    })
-    const memory = yield* Effect.clockWith((clock) =>
-      Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
-    )
-    const repeats = yield* Ref.make(0)
-    // Retry the accepted batch after the first run has flushed its appends. Calling the handler twice
-    // inside a run would allocate two append positions on the same input.
-    const deliverAgain = (host: ModelHost): ModelHost => ({
-      ...host,
-      projection: (projection, kit) =>
-        host.projection(projection, {
-          ...kit,
-          run: (key, batch) =>
-            kit
-              .run(key, batch)
-              .pipe(
-                Effect.andThen(kit.run(key, batch)),
-                Effect.andThen(Ref.update(repeats, (count) => count + batch.length))
+const historyHost = Effect.fnUntraced(function* (
+  redeliver: boolean
+): Effect.fn.Return<HistoryHost, never, Scope.Scope> {
+  const removed = yield* Ref.make(HashSet.empty<string>())
+  const record = Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+    const memberNow: SessionLookupShape["memberNow"] = (asked) =>
+      removed.pipe(
+        Ref.get,
+        Effect.map((gone) =>
+          HashSet.has(gone, asked.id)
+            ? O.none()
+            : O.some(
+                Member.make({
+                  id: asked.id,
+                  name: `Member ${asked.id}`,
+                  role: "viewer",
+                  organizationId: asked.organizationId,
+                  organizationName: `Organization ${asked.organizationId}`
+                })
               )
-        })
-    })
-    const handlers = ImportHistoryModel.layer(Layer.mergeAll(ImportHistoryWriterLive, ImportHistoryLive))
-    const twice = handlers.pipe(
-      Layer.updateService(Domain.Platform, (platform) =>
-        Domain.Platform.of({
-          ...platform,
-          model: (model) => Effect.map(platform.model(model), deliverAgain)
-        })
+        )
       )
-    )
-    const model = yield* Layer.build(
-      (redeliver ? twice : handlers).pipe(
-        Layer.provide(memory.layer),
-        Layer.provide(record),
-        Layer.provide(draftRowsMemory)
-      )
-    ).pipe(Effect.orDie)
-    const imports = Context.get(model, Import)
-    const recorded = yield* Ref.make(0)
-    /** Records `events` on the import as decided elsewhere, and hands the writer what they deliver. */
-    const recordOn = Effect.fnUntraced(function* (...events: ReadonlyArray<ImportEvent>): Effect.fn.Return<void> {
-      // The instance's version is the count of events recorded so far, which each import must name.
-      const version = yield* Ref.getAndUpdate(recorded, (count) => count + events.length)
-      yield* imports
-        .import(Import.ref(importId), events, { commandId: `recorded-${version}`, expectedVersion: version })
-        .pipe(Effect.orDie)
-      yield* memory.control.drain
-    })
-    const clientAs = Effect.fnUntraced(function* (who: Actor): Effect.fn.Return<Client, never, Scope.Scope> {
-      const over = Layer.merge(sessionAs(who), Layer.succeedContext(model))
-      const built = yield* Layer.build(ImportHistoryApi.layerClientInProcess.pipe(Layer.provide(over)))
-      return Context.get(built, ImportHistoryApi.Client)
-    })
-    const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
-    /** The import as its own events left it: what the model stored. */
-    const life = imports.get(Import.ref(importId))
-    return { recordOn, clientAs, remove, life, repeated: Ref.get(repeats) }
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
+  const memory = yield* Effect.clockWith((clock) =>
+    Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+  )
+  const repeats = yield* Ref.make(0)
+  // Retry the accepted batch after the first run has flushed its appends. Calling the handler twice
+  // inside a run would allocate two append positions on the same input.
+  const deliverAgain = (host: ModelHost): ModelHost => ({
+    ...host,
+    projection: (projection, kit) =>
+      host.projection(projection, {
+        ...kit,
+        run: (key, batch) =>
+          kit
+            .run(key, batch)
+            .pipe(
+              Effect.andThen(kit.run(key, batch)),
+              Effect.andThen(Ref.update(repeats, (count) => count + batch.length))
+            )
+      })
+  })
+  const handlers = ImportHistoryModel.layer(Layer.mergeAll(ImportHistoryWriterLive, ImportHistoryLive))
+  const twice = handlers.pipe(
+    Layer.updateService(Domain.Platform, (platform) =>
+      Domain.Platform.of({
+        ...platform,
+        model: flow(platform.model, Effect.map(deliverAgain))
+      })
+    )
+  )
+  const model = yield* Layer.build(
+    (redeliver ? twice : handlers).pipe(
+      Layer.provide(memory.layer),
+      Layer.provide(record),
+      Layer.provide(draftRowsMemory)
+    )
+  ).pipe(Effect.orDie)
+  const imports = Context.get(model, Import)
+  const recorded = yield* Ref.make(0)
+  /** Records `events` on the import as decided elsewhere, and hands the writer what they deliver. */
+  const recordOn = Effect.fnUntraced(function* (...events: ReadonlyArray<ImportEvent>): Effect.fn.Return<void> {
+    // The instance's version is the count of events recorded so far, which each import must name.
+    const version = yield* Ref.getAndUpdate(recorded, (count) => count + events.length)
+    yield* imports
+      .import(Import.ref(importId), events, { commandId: `recorded-${version}`, expectedVersion: version })
+      .pipe(Effect.orDie)
+    yield* memory.control.drain
+  })
+  const clientAs = Effect.fnUntraced(function* (who: Actor): Effect.fn.Return<Client, never, Scope.Scope> {
+    const over = Layer.merge(sessionAs(who), Layer.succeedContext(model))
+    const built = yield* Layer.build(ImportHistoryApi.layerClientInProcess.pipe(Layer.provide(over)))
+    return Context.get(built, ImportHistoryApi.Client)
+  })
+  const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
+  /** The import as its own events left it: what the model stored. */
+  const life = imports.get(Import.ref(importId))
+  return { recordOn, clientAs, remove, life, repeated: Ref.get(repeats) }
+})
 
 const hosted = historyHost(false)
 
