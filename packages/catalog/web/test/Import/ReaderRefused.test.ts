@@ -199,7 +199,7 @@ const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
       MutableRef.update(opened, Num.increment)
       if (MutableRef.get(opened) > 1) return Stream.fail(notThere)
       return Stream.succeed({ state, cursor: 1, position: null }).pipe(
-        Stream.concat(Stream.fromEffect(Deferred.await(removed).pipe(Effect.andThen(Effect.fail(notThere)))))
+        Stream.concat(removed.pipe(Deferred.await, Effect.andThen(Effect.fail(notThere)), Stream.fromEffect))
       )
     }
   })
