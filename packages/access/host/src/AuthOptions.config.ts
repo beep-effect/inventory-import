@@ -593,23 +593,30 @@ export const authRules = (input: AuthRulesInput) => {
     user: {
       // Better Auth's disableImplicitLinking affects every provider. Google and Microsoft keep
       // their verified-address rule. Only a signed-in link flow can add Discord to an existing user.
-      validateUserInfo: flow(
-        ({ user, source }: Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]) => {
-          if (source.oauth?.providerId !== "discord") return Effect.void
-          if (user.emailVerified !== true) return Effect.succeed({ error: "discord_email_unverified" })
-          if (source.action === "create-user" && !admits(user.email))
-            return Effect.succeed({ error: "signup_disabled" })
-          if (source.action !== "link-account") return Effect.void
-          return Effect.promise(() => getOAuthState()).pipe(
-            Effect.map((state) =>
-              O.exists(O.fromNullishOr(state?.link), (link) => link.userId === user.id)
-                ? undefined
-                : { error: "discord_link_required" }
+      ...(O.exists(O.fromUndefinedOr(settings.providers), (providers) => O.isSome(providers.discord))
+        ? {
+            validateUserInfo: flow(
+              ({
+                user,
+                source
+              }: Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]) => {
+                if (source.oauth?.providerId !== "discord") return Effect.void
+                if (user.emailVerified !== true) return Effect.succeed({ error: "discord_email_unverified" })
+                if (source.action === "create-user" && !admits(user.email))
+                  return Effect.succeed({ error: "signup_disabled" })
+                if (source.action !== "link-account") return Effect.void
+                return Effect.promise(() => getOAuthState()).pipe(
+                  Effect.map((state) =>
+                    O.exists(O.fromNullishOr(state?.link), (link) => link.userId === user.id)
+                      ? undefined
+                      : { error: "discord_link_required" }
+                  )
+                )
+              },
+              hook
             )
-          )
-        },
-        hook
-      ),
+          }
+        : {}),
       additionalFields: {
         language: {
           type: [...Shipped.literals],

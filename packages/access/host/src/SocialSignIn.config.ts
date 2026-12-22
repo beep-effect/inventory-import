@@ -57,22 +57,9 @@ export const configuredProviders = (input: {
   microsoft: O.all({ clientId: input.microsoftClientId, clientSecret: input.microsoftClientSecret })
 })
 
-const googleProvider = (client: ProviderClient) => ({
-  clientId: client.clientId,
-  clientSecret: Redacted.value(client.clientSecret),
-  disableSignUp: true
-})
-
-const discordProvider = (client: ProviderClient) => ({
+const credentials = (client: ProviderClient) => ({
   clientId: client.clientId,
   clientSecret: Redacted.value(client.clientSecret)
-})
-
-const microsoftProvider = (client: ProviderClient) => ({
-  clientId: client.clientId,
-  clientSecret: Redacted.value(client.clientSecret),
-  disableSignUp: true,
-  disableProfilePhoto: true
 })
 
 /**
@@ -92,9 +79,13 @@ export const socialAuthOptions = (
   if (O.isNone(google) && O.isNone(microsoft) && O.isNone(discord)) return {}
   return {
     socialProviders: R.getSomes({
-      google: O.map(google, googleProvider),
-      discord: O.map(discord, discordProvider),
-      microsoft: O.map(microsoft, microsoftProvider)
+      google: O.map(google, (client) => ({ ...credentials(client), disableSignUp: true })),
+      discord: O.map(discord, credentials),
+      microsoft: O.map(microsoft, (client) => ({
+        ...credentials(client),
+        disableSignUp: true,
+        disableProfilePhoto: true
+      }))
     }),
     account: { accountLinking: { enabled: true } }
   }

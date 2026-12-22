@@ -20,6 +20,7 @@ const signUpClosedMessage =
 const person = (email: string) => ({ name: "Ada Park", email, password: "a long enough password" })
 const sessionFeatureKeys = [
   "testAccounts",
+  "discord",
   "linkedAccounts",
   "connectedApps",
   "pwnedPasswordCheck",
