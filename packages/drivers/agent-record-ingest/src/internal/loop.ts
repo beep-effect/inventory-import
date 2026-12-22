@@ -3,6 +3,7 @@
  * Worker, not the loop, names the key a candidate is kept under, a key already kept is never overwritten, and a
  * candidate whose session or segment an erase removed is never kept again.
  *
+ * @see {@link loopHandlers} for the routes that enforce the key prefix
  * @packageDocumentation
  */
 
@@ -32,6 +33,7 @@ const failed = () => HttpApiError.InternalServerError.make({})
 /**
  * Bind the loop group to its own secret; a bucket path outside `loop/` is never reached.
  *
+ * @see {@link authorizeBearer} for the check against the loop secret
  * @category layers
  */
 export const loopHandlers = (env: IngestBindings) => {

@@ -1,6 +1,7 @@
 /**
  * Give each reader credential a repository projection of its active machine enrollment.
  *
+ * @see {@link witnessHandlers} for the routes that enforce the reader projection
  * @packageDocumentation
  */
 
@@ -48,6 +49,7 @@ const digest = Effect.fn("witness.readerDigest")(function* (
 /**
  * Store readers separately and recheck their linked writer enrollment on every request.
  *
+ * @see {@link authorizeCredential} for the credential check before a read
  * @category layers
  */
 export const witnessHandlers = (env: IngestBindings) => {

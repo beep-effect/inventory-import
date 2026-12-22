@@ -1,6 +1,7 @@
 /**
  * A daily check observes only active enrollments.
  *
+ * @see {@link QuietWatch} for the service called by the scheduler
  * @packageDocumentation
  */
 
@@ -14,6 +15,7 @@ import { $I } from "./identity.ts"
 /**
  * The scheduled entry point uses the time supplied by the scheduler.
  *
+ * @see {@link QuietWatch} for the service that provides this check
  * @category services
  */
 export interface QuietWatchShape {
@@ -23,6 +25,7 @@ export interface QuietWatchShape {
 /**
  * The receipt watcher for the ingest bucket.
  *
+ * @see {@link QuietWatchShape} for the scheduled operation and its UTC input
  * @category services
  */
 export class QuietWatch extends Context.Service<QuietWatch, QuietWatchShape>()($I.id("QuietWatch")) {}
