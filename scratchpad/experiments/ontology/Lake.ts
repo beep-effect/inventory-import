@@ -61,6 +61,7 @@ import { JsonText } from "./internal/text.ts"
  * names none. `declare` and `undeclare` say an individual is, or is no longer, of a named class. `event` is an event of
  * the model as it was recorded.
  *
+ * @see {@link Op.Encoded} for the `"assert" | "retract" | "declare" | "undeclare" | "event"` input
  * @category schemas
  */
 // literal-case: the statements a row of the lake's table records, as its `op` column holds them
@@ -79,6 +80,7 @@ export declare namespace Op {
   /**
    * A row's statement as it is encoded.
    *
+   * @see {@link Op} for the schema that distinguishes the cases including `"assert"` and `"retract"`
    * @category models
    */
   export type Encoded = "assert" | "retract" | "declare" | "undeclare" | "event"
@@ -88,6 +90,7 @@ export declare namespace Op {
  * One statement about one individual, as a row of the lake's table. The value is in the one column of its type; the
  * others are null. An event's `term` is its tag, and `text` its fields as JSON.
  *
+ * @see {@link Row.Encoded} for fields such as `term` and `subject`
  * @category models
  */
 export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
@@ -113,6 +116,7 @@ export declare namespace Row {
   /**
    * A row as it is encoded.
    *
+   * @see {@link Row} for the schema that checks fields such as `term` and `subject`
    * @category models
    */
   export interface Encoded {
@@ -131,6 +135,7 @@ export declare namespace Row {
 /**
  * The column of a row a value is kept in.
  *
+ * @see {@link ValueColumn.Encoded} for the `"text" | "integer" | "decimal" | "boolean"` input
  * @category schemas
  */
 // literal-case: the value columns of the lake's table, as a row names them
@@ -149,6 +154,7 @@ export declare namespace ValueColumn {
   /**
    * A value column as it is encoded.
    *
+   * @see {@link ValueColumn} for the schema that distinguishes the cases including `"text"` and `"integer"`
    * @category models
    */
   export type Encoded = "text" | "integer" | "decimal" | "boolean"
@@ -180,6 +186,7 @@ export interface Recording {
 /**
  * A projection whose events a lake keeps, as an option of a lake is given it.
  *
+ * @see {@link Recorded.Encoded} for the `Recording` input
  * @category schemas
  */
 export const Recorded = S.declare(
@@ -197,6 +204,7 @@ export declare namespace Recorded {
   /**
    * A recording projection, as it is encoded: itself.
    *
+   * @see {@link Recorded} for the schema that checks the `Recording` input
    * @category models
    */
   export type Encoded = Recording
@@ -206,6 +214,7 @@ export declare namespace Recorded {
  * The table of statements: the lake's own, which its setup makes, or one the engine that reads the lake names as more
  * than its name, a table of another catalog or schema written as the engine's SQL writes it, which is taken to exist.
  *
+ * @see {@link Relation.Encoded} for the cases tagged `Own` and `Given`
  * @category schemas
  */
 export const Relation = S.TaggedUnion({
@@ -226,6 +235,7 @@ export declare namespace Relation {
   /**
    * A table of statements as it is encoded.
    *
+   * @see {@link Relation} for the schema that checks the cases tagged `Own` and `Given`
    * @category models
    */
   export type Encoded = { readonly _tag: "Own" } | { readonly _tag: "Given"; readonly sql: string }
@@ -234,6 +244,7 @@ export declare namespace Relation {
 /**
  * How a lake is laid out, and how its store is made.
  *
+ * @see {@link Options.Encoded} for fields such as `table` and `from`
  * @category models
  */
 export class Options extends S.Opaque<Options, { readonly brand: unique symbol }>()(
@@ -265,6 +276,7 @@ export declare namespace Options {
   /**
    * A lake's options as they are encoded.
    *
+   * @see {@link Options} for the schema that checks fields such as `table` and `from`
    * @category models
    */
   export interface Encoded {
@@ -842,6 +854,7 @@ export const ddl: {
 /**
  * The rows could not be written to the lake.
  *
+ * @see {@link WriteError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class WriteError extends S.TaggedError<WriteError, { readonly brand: unique symbol }>($I.id("WriteError"))(
@@ -857,6 +870,7 @@ export declare namespace WriteError {
   /**
    * A refused write as it is encoded.
    *
+   * @see {@link WriteError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {

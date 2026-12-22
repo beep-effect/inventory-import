@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * A Snowflake account, the warehouse that runs the statements, where the table and views are, and the role
  * statements run as when it is not the user's default.
  *
+ * @see {@link SnowflakeAccount.Encoded} for fields such as `account` and `warehouse`
  * @category models
  */
 export class SnowflakeAccount extends S.Opaque<SnowflakeAccount, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace SnowflakeAccount {
   /**
    * An account as it is encoded.
    *
+   * @see {@link SnowflakeAccount} for the schema that checks fields such as `account` and `warehouse`
    * @category models
    */
   export interface Encoded {

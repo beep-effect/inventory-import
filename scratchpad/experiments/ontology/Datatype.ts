@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The XSD constraining facets a check can be stated as.
  *
+ * @see {@link FacetName.Encoded} for the `"minInclusive" | "minExclusive" | "maxInclusive" | "maxExclusive" | "minLength" | "maxLength" | "pattern"` input
  * @category schemas
  */
 // literal-case: XSD's own facet names, as OWL writes them
@@ -47,6 +48,7 @@ export declare namespace FacetName {
   /**
    * A facet name as it is encoded.
    *
+   * @see {@link FacetName} for the schema that distinguishes the cases including `"minInclusive"` and `"minExclusive"`
    * @category models
    */
   export type Encoded =
@@ -62,6 +64,7 @@ export declare namespace FacetName {
 /**
  * The XSD datatypes an Effect Schema is read as, and `rdfs:Literal` for one OWL has no datatype for.
  *
+ * @see {@link XsdDatatype.Encoded} for the datatype name with its `xsd:` prefix
  * @category schemas
  */
 // literal-case: XSD's and RDF Schema's own datatype names, as OWL writes them
@@ -80,6 +83,7 @@ export declare namespace XsdDatatype {
   /**
    * A datatype as it is encoded.
    *
+   * @see {@link XsdDatatype} for the schema that checks the datatype name with its `xsd:` prefix
    * @category models
    */
   export type Encoded = "xsd:integer" | "xsd:decimal" | "xsd:string" | "xsd:boolean" | "rdfs:Literal"
@@ -88,6 +92,7 @@ export declare namespace XsdDatatype {
 /**
  * A value OWL can write as a literal: a string, a number or a boolean.
  *
+ * @see {@link Primitive.Encoded} for the `string | number | boolean` input
  * @category schemas
  */
 export const Primitive = S.Union([S.String, S.Finite, S.Boolean]).pipe(
@@ -105,6 +110,7 @@ export declare namespace Primitive {
   /**
    * A primitive as it is encoded.
    *
+   * @see {@link Primitive} for the schema that distinguishes the cases including `string` and `number`
    * @category models
    */
   export type Encoded = string | number | boolean
@@ -113,6 +119,7 @@ export declare namespace Primitive {
 /**
  * One XSD constraining facet.
  *
+ * @see {@link Facet.Encoded} for the `facet` and `value` fields
  * @category models
  */
 export class Facet extends S.Opaque<Facet, { readonly brand: unique symbol }>()(
@@ -126,6 +133,7 @@ export declare namespace Facet {
   /**
    * A facet as it is encoded.
    *
+   * @see {@link Facet} for the schema that checks the `facet` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -137,6 +145,7 @@ export declare namespace Facet {
 /**
  * An Effect Schema as OWL sees it.
  *
+ * @see {@link DataRange.Encoded} for fields such as `datatype` and `facets`
  * @category models
  */
 export class DataRange extends S.Opaque<DataRange, { readonly brand: unique symbol }>()(
@@ -169,6 +178,7 @@ export declare namespace DataRange {
   /**
    * A data range as it is encoded.
    *
+   * @see {@link DataRange} for the schema that checks fields such as `datatype` and `facets`
    * @category models
    */
   export interface Encoded {

@@ -17,6 +17,7 @@ import { $I } from "./identity.ts"
 /**
  * A JSON-encoded string decoded to an unknown value.
  *
+ * @see {@link JsonText.Encoded} for the json text supplied as a string
  * @category schemas
  */
 export const JsonText = S.fromJsonString(S.Unknown).pipe(
@@ -34,6 +35,7 @@ export declare namespace JsonText {
   /**
    * The encoded JSON string type accepted by `JsonText`.
    *
+   * @see {@link JsonText} for the schema that checks the json text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -44,6 +46,7 @@ export declare namespace JsonText {
  * as `_`. AWS's S3 Tables namespaces, Cloudflare's R2 Data Catalog namespaces and Unity Catalog's schemas all take
  * names this way.
  *
+ * @see {@link CatalogName.Encoded} for the catalog name supplied as a string
  * @category schemas
  */
 export const CatalogName = S.String.pipe(
@@ -68,6 +71,7 @@ export declare namespace CatalogName {
   /**
    * The name as given, before the catalog's rule is applied.
    *
+   * @see {@link CatalogName} for the schema that checks the catalog name supplied as a string
    * @category models
    */
   export type Encoded = string

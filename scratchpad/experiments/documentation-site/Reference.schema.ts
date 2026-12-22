@@ -11,7 +11,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = Identity.make("@inventory/scratchpad")
 
-/** The sections a block's prose is split into. */
+/**
+ * The sections a block's prose is split into.
+ *
+ * @see {@link Description.Encoded} for the input fields `short` and `whenToUse`
+ */
 export class Description extends S.Opaque<Description, { readonly brand: unique symbol }>()(
   S.Struct({
     short: S.String,
@@ -21,6 +25,12 @@ export class Description extends S.Opaque<Description, { readonly brand: unique 
   }).pipe($I.annotate("Description", { description: "The prose of an API's documentation block" }))
 ) {}
 export declare namespace Description {
+  /**
+   * The input representation of `Description`.
+   *
+   * @see {@link Description} for the schema that checks the input fields `short` and `whenToUse`
+   * @category models
+   */
   export interface Encoded {
     readonly short: string
     readonly whenToUse: string | null
@@ -29,13 +39,23 @@ export declare namespace Description {
   }
 }
 
-/** One titled example. */
+/**
+ * One titled example.
+ *
+ * @see {@link Example.Encoded} for the input fields `title` and `body`
+ */
 export class Example extends S.Opaque<Example, { readonly brand: unique symbol }>()(
   S.Struct({ title: S.String, body: S.OptionFromNullOr(S.String), code: S.String }).pipe(
     $I.annotate("Example", { description: "One titled example of an API call" })
   )
 ) {}
 export declare namespace Example {
+  /**
+   * The input representation of `Example`.
+   *
+   * @see {@link Example} for the schema that checks the input fields `title` and `body`
+   * @category models
+   */
   export interface Encoded {
     readonly title: string
     readonly body: string | null
@@ -43,16 +63,30 @@ export declare namespace Example {
   }
 }
 
-/** Where the receiver sits in an overload. */
+/**
+ * Where the receiver sits in an overload.
+ *
+ * @see {@link OverloadForm.Encoded} for the `"DataFirst" | "DataLast"` input
+ */
 export const OverloadForm = LiteralKit(["DataFirst", "DataLast"]).pipe(
   $I.annotate("OverloadForm", { description: "Where the receiver sits in an overload" })
 )
 export type OverloadForm = typeof OverloadForm.Type
 export declare namespace OverloadForm {
+  /**
+   * The input representation of `OverloadForm`.
+   *
+   * @see {@link OverloadForm} for the schema that checks the `"DataFirst" | "DataLast"` input
+   * @category models
+   */
   export type Encoded = "DataFirst" | "DataLast"
 }
 
-/** One overload's signature, prose and example. */
+/**
+ * One overload's signature, prose and example.
+ *
+ * @see {@link Overload.Encoded} for the input fields `form` and `signature`
+ */
 export class Overload extends S.Opaque<Overload, { readonly brand: unique symbol }>()(
   S.Struct({
     form: OverloadForm,
@@ -62,6 +96,12 @@ export class Overload extends S.Opaque<Overload, { readonly brand: unique symbol
   }).pipe($I.annotate("Overload", { description: "One overload's signature, prose and example" }))
 ) {}
 export declare namespace Overload {
+  /**
+   * The input representation of `Overload`.
+   *
+   * @see {@link Overload} for the schema that checks the input fields `form` and `signature`
+   * @category models
+   */
   export interface Encoded {
     readonly form: OverloadForm.Encoded
     readonly signature: string
@@ -70,16 +110,30 @@ export declare namespace Overload {
   }
 }
 
-/** Why a link did not resolve. */
+/**
+ * Why a link did not resolve.
+ *
+ * @see {@link UnresolvedReason.Encoded} for the `"NotFound" | "Ambiguous"` input
+ */
 export const UnresolvedReason = LiteralKit(["NotFound", "Ambiguous"]).pipe(
   $I.annotate("UnresolvedReason", { description: "Why a documentation link did not resolve" })
 )
 export type UnresolvedReason = typeof UnresolvedReason.Type
 export declare namespace UnresolvedReason {
+  /**
+   * The input representation of `UnresolvedReason`.
+   *
+   * @see {@link UnresolvedReason} for the schema that checks the `"NotFound" | "Ambiguous"` input
+   * @category models
+   */
   export type Encoded = "NotFound" | "Ambiguous"
 }
 
-/** Where a `@see` link went. */
+/**
+ * Where a `@see` link went.
+ *
+ * @see {@link Resolution.Encoded} for the `Resolved.Encoded | Unresolved.Encoded` input
+ */
 export const Resolution = S.TaggedUnion({
   Resolved: { apiId: S.String, apiFqn: S.String },
   Unresolved: { reason: UnresolvedReason, candidates: S.Array(S.String) }
@@ -102,10 +156,20 @@ export declare namespace Resolution {
       readonly candidates: ReadonlyArray<string>
     }
   }
+  /**
+   * The input representation of `Resolution`.
+   *
+   * @see {@link Resolution} for the schema that checks the `Resolved.Encoded | Unresolved.Encoded` input
+   * @category models
+   */
   export type Encoded = Resolved.Encoded | Unresolved.Encoded
 }
 
-/** One `@see` tag with its links. */
+/**
+ * One `@see` tag with its links.
+ *
+ * @see {@link SeeTag.Encoded} for the input fields `text` and `links`
+ */
 export class SeeTag extends S.Opaque<SeeTag, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String,
@@ -113,6 +177,12 @@ export class SeeTag extends S.Opaque<SeeTag, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("SeeTag", { description: "One documentation see tag with its links" }))
 ) {}
 export declare namespace SeeTag {
+  /**
+   * The input representation of `SeeTag`.
+   *
+   * @see {@link SeeTag} for the schema that checks the input fields `text` and `links`
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly links: ReadonlyArray<{
@@ -123,16 +193,30 @@ export declare namespace SeeTag {
   }
 }
 
-/** The stability label provided by the API's documentation. */
+/**
+ * The stability label provided by the API's documentation.
+ *
+ * @see {@link Stability.Encoded} for the `"Stable" | "Experimental" | "Unstable"` input
+ */
 export const Stability = LiteralKit(["Stable", "Experimental", "Unstable"]).pipe(
   $I.annotate("Stability", { description: "The API's documented stability" })
 )
 export type Stability = typeof Stability.Type
 export declare namespace Stability {
+  /**
+   * The input representation of `Stability`.
+   *
+   * @see {@link Stability} for the schema that checks the `"Stable" | "Experimental" | "Unstable"` input
+   * @category models
+   */
   export type Encoded = "Stable" | "Experimental" | "Unstable"
 }
 
-/** One public API. */
+/**
+ * One public API.
+ *
+ * @see {@link Api.Encoded} for the input fields `id` and `kind`
+ */
 export class Api extends S.Opaque<Api, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
@@ -155,6 +239,12 @@ export class Api extends S.Opaque<Api, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Api", { description: "One public API and its documentation" }))
 ) {}
 export declare namespace Api {
+  /**
+   * The input representation of `Api`.
+   *
+   * @see {@link Api} for the schema that checks the input fields `id` and `kind`
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly kind: string
@@ -176,13 +266,23 @@ export declare namespace Api {
   }
 }
 
-/** One module and its APIs. */
+/**
+ * One module and its APIs.
+ *
+ * @see {@link Module.Encoded} for the input fields `moduleName` and `short`
+ */
 export class Module extends S.Opaque<Module, { readonly brand: unique symbol }>()(
   S.Struct({ moduleName: S.String, short: S.String, apis: S.Array(Api) }).pipe(
     $I.annotate("Module", { description: "One module and its APIs" })
   )
 ) {}
 export declare namespace Module {
+  /**
+   * The input representation of `Module`.
+   *
+   * @see {@link Module} for the schema that checks the input fields `moduleName` and `short`
+   * @category models
+   */
   export interface Encoded {
     readonly moduleName: string
     readonly short: string
@@ -190,13 +290,23 @@ export declare namespace Module {
   }
 }
 
-/** One package's model. */
+/**
+ * One package's model.
+ *
+ * @see {@link Reference.Encoded} for the input fields `package` and `commit`
+ */
 export class Reference extends S.Opaque<Reference, { readonly brand: unique symbol }>()(
   S.Struct({ package: S.String, commit: S.String, modules: S.Array(Module) }).pipe(
     $I.annotate("Reference", { description: "The reference for one package" })
   )
 ) {}
 export declare namespace Reference {
+  /**
+   * The input representation of `Reference`.
+   *
+   * @see {@link Reference} for the schema that checks the input fields `package` and `commit`
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly commit: string
@@ -204,13 +314,23 @@ export declare namespace Reference {
   }
 }
 
-/** The package shown in the sidebar and the API shown on the page. */
+/**
+ * The package shown in the sidebar and the API shown on the page.
+ *
+ * @see {@link PageProps.Encoded} for the input fields `reference` and `moduleName`
+ */
 export class PageProps extends S.Opaque<PageProps, { readonly brand: unique symbol }>()(
   S.Struct({ reference: Reference, moduleName: S.String, apiName: S.String }).pipe(
     $I.annotate("PageProps", { description: "The package and API shown on a reference page" })
   )
 ) {}
 export declare namespace PageProps {
+  /**
+   * The input representation of `PageProps`.
+   *
+   * @see {@link PageProps} for the schema that checks the input fields `reference` and `moduleName`
+   * @category models
+   */
   export interface Encoded {
     readonly reference: Reference.Encoded
     readonly moduleName: string

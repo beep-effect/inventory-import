@@ -40,6 +40,7 @@ export type Row = R.ReadonlyRecord<string, unknown>
 /**
  * An openCypher query and the parameters it names. Every value a query uses is a parameter, never its text.
  *
+ * @see {@link Query.Encoded} for the `statement` and `parameters` fields
  * @category models
  */
 export class Query extends S.Opaque<Query, { readonly brand: unique symbol }>()(
@@ -58,6 +59,7 @@ export declare namespace Query {
   /**
    * A query as it is encoded.
    *
+   * @see {@link Query} for the schema that checks the `statement` and `parameters` fields
    * @category models
    */
   export interface Encoded {
@@ -317,6 +319,7 @@ export const Store = <Name extends string>(
 /**
  * A Neo4j server, as its Query API is reached.
  *
+ * @see {@link Neo4jServer.Encoded} for the `url` and `database` fields
  * @category models
  */
 export class Neo4jServer extends S.Opaque<Neo4jServer, { readonly brand: unique symbol }>()(
@@ -335,6 +338,7 @@ export declare namespace Neo4jServer {
   /**
    * A server as it is encoded.
    *
+   * @see {@link Neo4jServer} for the schema that checks the `url` and `database` fields
    * @category models
    */
   export interface Encoded {

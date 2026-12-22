@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The store could not be reached, or refused a call.
  *
+ * @see {@link StoreError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class StoreError extends S.TaggedError<StoreError, { readonly brand: unique symbol }>($I.id("StoreError"))(
@@ -43,6 +44,7 @@ export declare namespace StoreError {
   /**
    * A store error as it is encoded.
    *
+   * @see {@link StoreError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {
@@ -56,6 +58,7 @@ export declare namespace StoreError {
  * The expression describes individuals without naming any, so its members cannot be listed: a datatype or a
  * complement on its own. Intersect it with a class that can be.
  *
+ * @see {@link NotListable.Encoded} for the `_tag` field
  * @category errors
  */
 export class NotListable extends S.TaggedError<NotListable, { readonly brand: unique symbol }>($I.id("NotListable"))(
@@ -68,6 +71,7 @@ export declare namespace NotListable {
   /**
    * A refusal to list as it is encoded.
    *
+   * @see {@link NotListable} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

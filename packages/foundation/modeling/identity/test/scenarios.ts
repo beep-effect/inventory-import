@@ -22,6 +22,7 @@ import { $I } from "./probe.ts"
 /**
  * A shelf of the store and what is on it.
  *
+ * @see {@link Shelf.Encoded} for the input fields `code` and `holds`
  * @category models
  */
 export class Shelf extends S.Opaque<Shelf, { readonly brand: unique symbol }>()(
@@ -35,6 +36,12 @@ export class Shelf extends S.Opaque<Shelf, { readonly brand: unique symbol }>()(
 
 /** `Shelf` on the wire. */
 export declare namespace Shelf {
+  /**
+   * The input representation of `Shelf`.
+   *
+   * @see {@link Shelf} for the schema that checks the input fields `code` and `holds`
+   * @category models
+   */
   export interface Encoded {
     readonly code: string
     readonly holds: number
@@ -46,6 +53,7 @@ export declare namespace Shelf {
 /**
  * A count someone made of one shelf.
  *
+ * @see {@link Count.Encoded} for the input fields `shelf` and `counted`
  * @category models
  */
 export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
@@ -60,6 +68,12 @@ export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.
 
 /** `Count` on the wire. */
 export declare namespace Count {
+  /**
+   * The input representation of `Count`.
+   *
+   * @see {@link Count} for the schema that checks the input fields `shelf` and `counted`
+   * @category models
+   */
   export interface Encoded {
     readonly shelf: string
     readonly counted: number
@@ -69,6 +83,7 @@ export declare namespace Count {
 /**
  * A count a second person checked.
  *
+ * @see {@link CheckedCount.Encoded} for the input fields `shelf` and `counted`
  * @category models
  */
 export class CheckedCount extends Count.extend<CheckedCount>($I.id("CheckedCount"))(
@@ -80,6 +95,12 @@ export class CheckedCount extends Count.extend<CheckedCount>($I.id("CheckedCount
 
 /** `CheckedCount` on the wire. */
 export declare namespace CheckedCount {
+  /**
+   * The input representation of `CheckedCount`.
+   *
+   * @see {@link CheckedCount} for the schema that checks the input fields `shelf` and `counted`
+   * @category models
+   */
   export interface Encoded {
     readonly shelf: string
     readonly counted: number
@@ -92,6 +113,7 @@ export declare namespace CheckedCount {
 /**
  * The shelf named in a count is not in the store.
  *
+ * @see {@link ShelfMissing.Encoded} for the `ShelfMissing` record
  * @category errors
  */
 export class ShelfMissing extends S.TaggedError<ShelfMissing, { readonly brand: unique symbol }>($I.id("ShelfMissing"))(
@@ -104,6 +126,12 @@ export class ShelfMissing extends S.TaggedError<ShelfMissing, { readonly brand: 
 
 /** `ShelfMissing` on the wire. */
 export declare namespace ShelfMissing {
+  /**
+   * The input representation of `ShelfMissing`.
+   *
+   * @see {@link ShelfMissing} for the schema that checks the `ShelfMissing` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ShelfMissing"
     readonly shelf: string
@@ -143,6 +171,7 @@ export class StoreOnly extends HttpApiMiddleware.Service<StoreOnly>()($I.id("Sto
 /**
  * A shelf code as printed: three capitals, a hyphen and digits.
  *
+ * @see {@link ShelfCode.Encoded} for the shelf code supplied as a string
  * @category schemas
  */
 export const ShelfCode = S.String.pipe(S.brand("ShelfCode"), $I.annotate("ShelfCode", { description: "A shelf code" }))
@@ -152,6 +181,12 @@ export type ShelfCode = typeof ShelfCode.Type
 
 /** `ShelfCode` on the wire. */
 export declare namespace ShelfCode {
+  /**
+   * The input representation of `ShelfCode`.
+   *
+   * @see {@link ShelfCode} for the schema that checks the shelf code supplied as a string
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -168,6 +203,7 @@ class Stocked extends S.Opaque<Stocked, { readonly brand: unique symbol }>()(
 /**
  * What is on a shelf: nothing, or a number of items.
  *
+ * @see {@link Stock.Encoded} for the cases tagged `Empty` and `Stocked`
  * @category schemas
  */
 export const Stock = S.Union([Empty, Stocked]).pipe(
@@ -180,6 +216,12 @@ export type Stock = typeof Stock.Type
 
 /** `Stock` on the wire. */
 export declare namespace Stock {
+  /**
+   * The input representation of `Stock`.
+   *
+   * @see {@link Stock} for the schema that checks the cases tagged `Empty` and `Stocked`
+   * @category models
+   */
   export type Encoded = { readonly _tag: "Empty" } | { readonly _tag: "Stocked"; readonly items: number }
 }
 
@@ -187,6 +229,7 @@ export declare namespace Stock {
  * A place of the store and the places inside it: a recursive class. Its base expression is Effect's own `S.Class`
  * with a plain record; the field keeps Effect's `S.annotateKey`.
  *
+ * @see {@link Place.Encoded} for the input fields `name` and `inside`
  * @category models
  */
 export class Place extends S.Class<Place, { readonly brand: unique symbol }>($I.id("Place"))(
@@ -203,6 +246,12 @@ export class Place extends S.Class<Place, { readonly brand: unique symbol }>($I.
 
 /** `Place` on the wire. */
 export declare namespace Place {
+  /**
+   * The input representation of `Place`.
+   *
+   * @see {@link Place} for the schema that checks the input fields `name` and `inside`
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly inside: ReadonlyArray<Place.Encoded>
@@ -219,6 +268,7 @@ export interface ThreadNode {
  * A note and the notes that answer it: a recursive schema that is not a class, annotated data-first, so nothing is
  * inferred through the pipe from the schema's own declared type.
  *
+ * @see {@link Thread.Encoded} for the input fields `text` and `replies`
  * @category schemas
  */
 export const Thread: S.Codec<ThreadNode, Thread.Encoded> = $I.annotate(
@@ -237,6 +287,12 @@ export type Thread = typeof Thread.Type
 
 /** `Thread` on the wire. */
 export declare namespace Thread {
+  /**
+   * The input representation of `Thread`.
+   *
+   * @see {@link Thread} for the schema that checks the input fields `text` and `replies`
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly replies: ReadonlyArray<Thread.Encoded>
@@ -266,6 +322,7 @@ export const shelfCodeForm = S.isPattern(/^[A-Z]{3}-\d+$/, { description: "Three
 /**
  * A count as entered: a whole number, checked.
  *
+ * @see {@link Counted.Encoded} for the counted supplied as a number
  * @category schemas
  */
 export const Counted = S.Int.check(notNegative).pipe($I.annotate("Counted", { description: "A count as entered" }))
@@ -275,6 +332,12 @@ export type Counted = typeof Counted.Type
 
 /** `Counted` on the wire. */
 export declare namespace Counted {
+  /**
+   * The input representation of `Counted`.
+   *
+   * @see {@link Counted} for the schema that checks the counted supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -306,6 +369,7 @@ export const makeLimit: {
 /**
  * At most twelve on one shelf.
  *
+ * @see {@link ShelfLimit.Encoded} for the shelf limit supplied as a number
  * @category schemas
  */
 export const ShelfLimit = makeLimit($I, "ShelfLimit", 12)
@@ -315,5 +379,11 @@ export type ShelfLimit = typeof ShelfLimit.Type
 
 /** `ShelfLimit` on the wire. */
 export declare namespace ShelfLimit {
+  /**
+   * The input representation of `ShelfLimit`.
+   *
+   * @see {@link ShelfLimit} for the schema that checks the shelf limit supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }

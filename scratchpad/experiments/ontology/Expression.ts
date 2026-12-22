@@ -47,6 +47,7 @@ export const TermTypeId = "~alchemy/Ontology/Term"
 /**
  * What a named class or property carries for people and tools: what it means, and its own IRI.
  *
+ * @see {@link Annotations.Encoded} for the `description` and `iri` fields
  * @category models
  */
 export class Annotations extends S.Opaque<Annotations, { readonly brand: unique symbol }>()(
@@ -97,6 +98,7 @@ export declare namespace Annotations {
   /**
    * The annotations as a declaration writes them.
    *
+   * @see {@link Annotations} for the schema that checks the `description` and `iri` fields
    * @category models
    */
   export interface Encoded {
@@ -108,6 +110,7 @@ export declare namespace Annotations {
 /**
  * What may be said of a property (OWL's property characteristics).
  *
+ * @see {@link Characteristic.Encoded} for the `"Functional" | "InverseFunctional" | "Transitive" | "Symmetric" | "Asymmetric" | "Irreflexive"` input
  * @category schemas
  */
 export const Characteristic = LiteralKit([
@@ -132,6 +135,7 @@ export declare namespace Characteristic {
   /**
    * A characteristic as it is encoded.
    *
+   * @see {@link Characteristic} for the schema that distinguishes the cases including `"Functional"` and `"InverseFunctional"`
    * @category models
    */
   export type Encoded = "Functional" | "InverseFunctional" | "Transitive" | "Symmetric" | "Asymmetric" | "Irreflexive"
@@ -140,6 +144,7 @@ export declare namespace Characteristic {
 /**
  * The kinds of thing of `@alchemy.run/domain` this module reads by their shape.
  *
+ * @see {@link DomainKind.Encoded} for the `"Aggregate" | "View"` input
  * @category schemas
  */
 export const DomainKind = LiteralKit(["Aggregate", "View"]).pipe(
@@ -157,6 +162,7 @@ export declare namespace DomainKind {
   /**
    * A domain kind as it is encoded.
    *
+   * @see {@link DomainKind} for the schema that distinguishes the cases `"Aggregate"` and `"View"`
    * @category models
    */
   export type Encoded = "Aggregate" | "View"

@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A Trino coordinator, the user statements run as, and where the lake's views are made.
  *
+ * @see {@link TrinoServer.Encoded} for fields such as `url` and `user`
  * @category models
  */
 export class TrinoServer extends S.Opaque<TrinoServer, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace TrinoServer {
   /**
    * A coordinator as it is encoded.
    *
+   * @see {@link TrinoServer} for the schema that checks fields such as `url` and `user`
    * @category models
    */
   export interface Encoded {

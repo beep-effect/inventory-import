@@ -258,6 +258,7 @@ export const Writer = <E = never, R = never>(
 /**
  * How an ontology is published to a business glossary. A setting left out is the resource's own default.
  *
+ * @see {@link GlossaryOptions.Encoded} for the `description` field
  * @category models
  */
 export class GlossaryOptions extends S.Opaque<GlossaryOptions, { readonly brand: unique symbol }>()(
@@ -270,6 +271,7 @@ export declare namespace GlossaryOptions {
   /**
    * A glossary's options as they are encoded.
    *
+   * @see {@link GlossaryOptions} for the schema that checks the `description` field
    * @category models
    */
   export interface Encoded {

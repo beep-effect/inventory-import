@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  * The caller may not read this: the individual is outside what the kind's `readable` rule gives them, or the kind has
  * no rule.
  *
+ * @see {@link NotReadable.Encoded} for the `_tag` and `kind` fields
  * @category errors
  */
 export class NotReadable extends S.TaggedError<NotReadable, { readonly brand: unique symbol }>($I.id("NotReadable"))(
@@ -40,6 +41,7 @@ export declare namespace NotReadable {
   /**
    * A refusal to read as it is encoded.
    *
+   * @see {@link NotReadable} for the schema that checks the `_tag` and `kind` fields
    * @category models
    */
   export interface Encoded {

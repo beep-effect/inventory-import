@@ -48,6 +48,7 @@ import { JsonText } from "./internal/text.ts"
  * The rest read a table that is only appended to: `trino` is what Athena, Trino and Presto speak, and `clickhouse`,
  * `bigquery`, `redshift` and `snowflake` are those warehouses' own. `spanner` is Cloud Spanner's GoogleSQL.
  *
+ * @see {@link Dialect.Encoded} for the `"postgres" | "mysql" | "sqlite" | "trino" | "clickhouse" | "bigquery" | "redshift" | "snowflake" | "spanner"` input
  * @category schemas
  */
 // literal-case: each dialect's name as a SqlClient and an engine's settings write it
@@ -74,6 +75,7 @@ export declare namespace Dialect {
   /**
    * A dialect as it is encoded.
    *
+   * @see {@link Dialect} for the schema that distinguishes the cases including `"postgres"` and `"mysql"`
    * @category models
    */
   export type Encoded =
@@ -91,6 +93,7 @@ export declare namespace Dialect {
 /**
  * How a value is kept in a column. `json` is any other value, as JSON text.
  *
+ * @see {@link ValueType.Encoded} for the `"integer" | "decimal" | "string" | "boolean" | "json"` input
  * @category schemas
  */
 // literal-case: the kinds of column a value is kept in, as a lake's table names its columns
@@ -109,6 +112,7 @@ export declare namespace ValueType {
   /**
    * A value type as it is encoded.
    *
+   * @see {@link ValueType} for the schema that distinguishes the cases including `"integer"` and `"decimal"`
    * @category models
    */
   export type Encoded = "integer" | "decimal" | "string" | "boolean" | "json"
@@ -117,6 +121,7 @@ export declare namespace ValueType {
 /**
  * One column of a table.
  *
+ * @see {@link Column.Encoded} for the `name` and `type` fields
  * @category models
  */
 export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
@@ -130,6 +135,7 @@ export declare namespace Column {
   /**
    * A column as it is encoded.
    *
+   * @see {@link Column} for the schema that checks the `name` and `type` fields
    * @category models
    */
   export interface Encoded {
@@ -141,6 +147,7 @@ export declare namespace Column {
 /**
  * One table of an ontology's layout.
  *
+ * @see {@link Table.Encoded} for fields such as `name` and `key`
  * @category models
  */
 export class Table extends S.Opaque<Table, { readonly brand: unique symbol }>()(
@@ -160,6 +167,7 @@ export declare namespace Table {
   /**
    * A table as it is encoded.
    *
+   * @see {@link Table} for the schema that checks fields such as `name` and `key`
    * @category models
    */
   export interface Encoded {
@@ -173,6 +181,7 @@ export declare namespace Table {
 /**
  * Where a property with several values is kept: a row per pair.
  *
+ * @see {@link PairTable.Encoded} for fields such as `table` and `subject`
  * @category models
  */
 export class PairTable extends S.Opaque<PairTable, { readonly brand: unique symbol }>()(
@@ -187,6 +196,7 @@ export declare namespace PairTable {
   /**
    * A pair table as it is encoded.
    *
+   * @see {@link PairTable} for the schema that checks fields such as `table` and `subject`
    * @category models
    */
   export interface Encoded {
@@ -199,6 +209,7 @@ export declare namespace PairTable {
 /**
  * A query, and what in it SQL could not state. A query with problems must not be run.
  *
+ * @see {@link Query.Encoded} for the `sql` and `problems` fields
  * @category models
  */
 export class Query extends S.Opaque<Query, { readonly brand: unique symbol }>()(
@@ -212,6 +223,7 @@ export declare namespace Query {
   /**
    * A query as it is encoded.
    *
+   * @see {@link Query} for the schema that checks the `sql` and `problems` fields
    * @category models
    */
   export interface Encoded {
@@ -223,6 +235,7 @@ export declare namespace Query {
 /**
  * A view of a class that is computed from an expression.
  *
+ * @see {@link View.Encoded} for fields such as `name` and `term`
  * @category models
  */
 export class View extends S.Opaque<View, { readonly brand: unique symbol }>()(
@@ -237,6 +250,7 @@ export declare namespace View {
   /**
    * A view as it is encoded.
    *
+   * @see {@link View} for the schema that checks fields such as `name` and `term`
    * @category models
    */
   export interface Encoded {
@@ -249,6 +263,7 @@ export declare namespace View {
 /**
  * A computed class that has no view, and why.
  *
+ * @see {@link Unviewable.Encoded} for the `term` and `reason` fields
  * @category models
  */
 export class Unviewable extends S.Opaque<Unviewable, { readonly brand: unique symbol }>()(
@@ -262,6 +277,7 @@ export declare namespace Unviewable {
   /**
    * A class without a view as it is encoded.
    *
+   * @see {@link Unviewable} for the schema that checks the `term` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -273,6 +289,7 @@ export declare namespace Unviewable {
 /**
  * How a named property is kept: a column of its domain's row, or a table of pairs.
  *
+ * @see {@link Storage.Encoded} for the cases tagged `Column` and `Pairs`
  * @category schemas
  */
 export const Storage = S.TaggedUnion({
@@ -297,6 +314,7 @@ export declare namespace Storage {
   /**
    * A storage as it is encoded.
    *
+   * @see {@link Storage} for the schema that checks the cases tagged `Column` and `Pairs`
    * @category models
    */
   export type Encoded =
@@ -312,6 +330,7 @@ export declare namespace Storage {
 /**
  * Where the individuals said to be of a named class are kept: its kind's table, or a table of its own.
  *
+ * @see {@link DeclaredIn.Encoded} for the cases tagged `Kind` and `Declared`
  * @category schemas
  */
 export const DeclaredIn = S.TaggedUnion({
@@ -336,6 +355,7 @@ export declare namespace DeclaredIn {
   /**
    * A place as it is encoded.
    *
+   * @see {@link DeclaredIn} for the schema that checks the cases tagged `Kind` and `Declared`
    * @category models
    */
   export type Encoded =
@@ -387,6 +407,7 @@ export interface Compiled {
 /**
  * A term's name as a SQL name: `HeldBy` is `held_by`.
  *
+ * @see {@link SqlName.Encoded} for the sql name supplied as a string
  * @category schemas
  */
 export const SqlName = S.String.pipe(
@@ -412,6 +433,7 @@ export declare namespace SqlName {
   /**
    * A term's name, as it is encoded.
    *
+   * @see {@link SqlName} for the schema that checks the sql name supplied as a string
    * @category models
    */
   export type Encoded = string
