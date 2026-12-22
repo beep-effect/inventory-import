@@ -104,9 +104,11 @@ are in `.dev.vars.example`.
 
 ### Discord accounts
 
+The sign-in page shows **Sign in with Discord** when both Discord settings are present.
 Discord must verify the email address. New accounts follow `SIGN_UP`. A matching email address
-alone cannot connect Discord to an existing account. The person must start the link while signed
-in to that account. Google and Microsoft keep their [verified-address rule](../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
+alone cannot connect Discord to an existing account. Sign in to that account first, then open
+**Settings → Security → Linked sign-ins** and choose **Connect Discord**. Once linked, Discord
+appears in the list and the button disappears. Google and Microsoft keep their [verified-address rule](../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
 
 ## Individual demo workspaces
 

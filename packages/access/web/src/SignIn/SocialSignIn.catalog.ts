@@ -1,5 +1,5 @@
 /**
- * {@link socialProviderBook} labels the Google and Microsoft sign-in buttons.
+ * {@link socialProviderBook} labels the Google, Microsoft and Discord sign-in buttons.
  * {@link socialSignInProblemBook} supplies the message when social sign-in fails.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import { $I } from "../internal/identity.ts"
  * @category models
  */
 // literal-case: Better Auth's provider ids, sent to its social sign-in as written
-export const SocialProvider = LiteralKit(["google", "microsoft"]).pipe(
+export const SocialProvider = LiteralKit(["google", "microsoft", "discord"]).pipe(
   $I.annotate("SocialProvider", { description: "A provider the sign-in page can offer" })
 )
 
@@ -28,10 +28,10 @@ export declare namespace SocialProvider {
   /**
    * The provider id on the wire.
    *
-   * @see {@link SocialProvider} for the schema that recognizes Google and Microsoft provider IDs
+   * @see {@link SocialProvider} for the schema that recognizes Google, Microsoft and Discord provider IDs
    * @category models
    */
-  export type Encoded = "google" | "microsoft"
+  export type Encoded = "google" | "microsoft" | "discord"
 }
 
 /**
@@ -43,6 +43,7 @@ export const socialProviderBook = {
   cases: SocialProvider,
   en: {
     google: "Sign in with Google",
+    discord: "Sign in with Discord",
     microsoft: "Sign in with Microsoft"
   },
   es: {
@@ -51,6 +52,13 @@ export const socialProviderBook = {
       sourceHash: "1dbcee6824432178cc78fb788a641916632604e164350ba5df29375d365f31fa",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    discord: modelEntry({
+      text: "Inicie sesión con Discord",
+      sourceHash: "ea1535d15d6984ba19337ef246ea1c60335e0adb09aeb4c23a186c00c99f27bc",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
       reviewed: false
     }),
     microsoft: modelEntry({
@@ -73,6 +81,9 @@ export const socialProviderBook = {
 export const SocialSignInProblem = LiteralKit([
   "Cancelled",
   "Expired",
+  "MissingEmail",
+  "DiscordUnverified",
+  "LinkRequired",
   "Unverified",
   "RegistrationClosed",
   "Banned",
@@ -88,7 +99,16 @@ export declare namespace SocialSignInProblem {
    * @see {@link SocialSignInProblem} for the schema that checks the social sign-in failure cases the card can explain
    * @category models
    */
-  export type Encoded = "Cancelled" | "Expired" | "Unverified" | "RegistrationClosed" | "Banned" | "Unavailable"
+  export type Encoded =
+    | "Cancelled"
+    | "Expired"
+    | "MissingEmail"
+    | "DiscordUnverified"
+    | "LinkRequired"
+    | "Unverified"
+    | "RegistrationClosed"
+    | "Banned"
+    | "Unavailable"
 }
 
 /**
@@ -102,6 +122,9 @@ export const socialSignInProblemBook = {
   en: {
     Cancelled: "Sign-in was cancelled. Try again or choose another sign-in method.",
     Expired: "This sign-in attempt has expired or is no longer valid. Start sign-in again.",
+    MissingEmail: "Your provider did not share an email address. Allow email access or sign in another way.",
+    DiscordUnverified: "Verify your email address in Discord, then try again.",
+    LinkRequired: "This email already has an account. Sign in with your password, then connect Discord in Security.",
     Unverified:
       "This sign-in needs an email address verified by your provider and by Inventory. Verify your address or sign in with your password.",
     RegistrationClosed:
@@ -122,6 +145,27 @@ export const socialSignInProblemBook = {
       sourceHash: "df2d0541468b80334168a7d08216e885c7098c22a4fff5bdea4017218ee24d36",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    MissingEmail: modelEntry({
+      text: "Su proveedor no compartió una dirección de correo. Permita el acceso al correo o inicie sesión de otra manera.",
+      sourceHash: "e6d09039be7fa4fcf66caa33b431f2598174751e62bf53b6feb1dda1b512705f",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
+      reviewed: false
+    }),
+    DiscordUnverified: modelEntry({
+      text: "Verifique su dirección de correo en Discord y vuelva a intentarlo.",
+      sourceHash: "f0a9845106ab9778f89f337b1158d07e0aafc9c95a65e3bd95165996219450f0",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
+      reviewed: false
+    }),
+    LinkRequired: modelEntry({
+      text: "Ya hay una cuenta con este correo. Inicie sesión con su contraseña y conecte Discord en Seguridad.",
+      sourceHash: "ab4991de99edb3caf9aa4bb09245385face3e8e0e2e1b65ddc4d9857f1b89eb5",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
       reviewed: false
     }),
     Unverified: modelEntry({
