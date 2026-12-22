@@ -5,7 +5,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Tool from "effect/ai/Tool"
@@ -22,9 +21,9 @@ import { ModelTools, OpenRouter } from "@beep/openrouter/OpenRouter"
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
+import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { ViewReaderOff, readerFor } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
-import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { ViewReading } from "@inventory/catalog-domain/Assistant/values/ViewReading.value"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
@@ -40,15 +39,11 @@ import { askQuestion, modelAvailability, withModelSettings } from "./Model.adapt
  *
  * @category layers
  */
-export const ViewReaderOpenRouter = Layer.effect(
-  ViewReader,
-  Effect.gen(function* () {
-    const router = yield* OpenRouter
-    return readerFor({
-      status: modelAvailability(router.status),
-      ask: (question) => askQuestion({ router, question, schema: ViewCommand })
-    })
-  })
+export const ViewReaderOpenRouter = readerFor(
+  Effect.map(OpenRouter, (router) => ({
+    status: modelAvailability(router.status),
+    ask: (question: ModelQuestion) => askQuestion({ router, question, schema: ViewCommand })
+  }))
 )
 
 /**

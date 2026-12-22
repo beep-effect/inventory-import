@@ -25,36 +25,46 @@ import { ViewReading } from "./values/ViewReading.value.ts"
 /**
  * Ask only for changes to a table view. The handler rules out oversized requests before taking a call.
  *
- * @category constructors
+ * @category layers
  */
-export const readerFor = (input: {
-  readonly status: ViewReaderShape["status"]
-  readonly ask: (question: ModelQuestion) => Effect.Effect<ModelAnswered<ViewCommand>, AiUnavailable>
-}): ViewReaderShape => {
-  const status = input.status
-  const read: ViewReaderShape["read"] = (request) =>
-    viewQuestion(request).pipe(
-      Effect.flatMap(
-        O.match({
-          onNone: () =>
-            Effect.die(Invariant.make({ message: "ViewReader.read: the request is too long for the model" })),
-          onSome: input.ask
-        })
-      ),
-      Effect.map(({ value, answeredBy }) => ViewReading.make({ command: value, answeredBy }))
-    )
-  return { status, read }
-}
+export const readerFor = <R>(
+  source: Effect.Effect<
+    {
+      readonly status: ViewReaderShape["status"]
+      readonly ask: (question: ModelQuestion) => Effect.Effect<ModelAnswered<ViewCommand>, AiUnavailable>
+    },
+    never,
+    R
+  >
+): Layer.Layer<ViewReader, never, R> =>
+  Layer.effect(
+    ViewReader,
+    Effect.gen(function* () {
+      const input = yield* source
+      const status: ViewReaderShape["status"] = input.status
+      const read: ViewReaderShape["read"] = (request) =>
+        viewQuestion(request).pipe(
+          Effect.flatMap(
+            O.match({
+              onNone: () =>
+                Effect.die(Invariant.make({ message: "ViewReader.read: the request is too long for the model" })),
+              onSome: input.ask
+            })
+          ),
+          Effect.map(({ value, answeredBy }) => ViewReading.make({ command: value, answeredBy }))
+        )
+      return ViewReader.of({ status, read })
+    })
+  )
 
 /**
  * A reader with no provider key. A direct call still explains why the model is unavailable.
  *
  * @category layers
  */
-export const ViewReaderOff = Layer.succeed(
-  ViewReader,
-  readerFor({
-    status: "NoKey",
+export const ViewReaderOff = readerFor(
+  Effect.succeed({
+    status: "NoKey" as const,
     ask: () => Effect.fail(aiUnavailable({ kind: "NoKey", retryable: false }))
   })
 )
@@ -68,10 +78,9 @@ export const viewReaderScripted = (input: {
   readonly model: string
   readonly answers: ReadonlyArray<ScriptedAnswer>
 }): Layer.Layer<ViewReader> =>
-  Layer.effect(
-    ViewReader,
+  readerFor(
     Effect.gen(function* () {
       const ask = yield* scriptedAsk({ model: input.model, answers: input.answers, schema: ViewCommand })
-      return readerFor({ status: "On", ask })
+      return { status: "On" as const, ask }
     })
   )

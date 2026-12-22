@@ -17,7 +17,7 @@ import { ModelAnswered, ModelId, ModelPrompt, ModelStatus, ModelUsage } from "@b
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
-import { askQuestion, modelAvailability, askModel } from "@inventory/catalog-host/Model"
+import { askModel, askQuestion, modelAvailability } from "@inventory/catalog-host/Model"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 class Greeting extends S.Opaque<Greeting, { readonly brand: unique symbol }>()(

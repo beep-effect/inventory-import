@@ -62,7 +62,6 @@ import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/Scripted
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { readerFor, viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
-import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import {
   CatalogMemoryRef,
   catalogMemory,
@@ -682,22 +681,24 @@ const wideRequest = (prompt: string) => ({
 const sortChanges = [{ kind: "Sort", column: "name", direction: "Desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
-const Counting = Layer.sync(ViewReader, () => {
-  const ask = Effect.fnUntraced(function* (self: ModelQuestion): Effect.fn.Return<ModelAnswered<ViewCommand>> {
-    yield* Ref.update(asked, Num.increment)
-    expect(self.prompt).toBe(
-      'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
-    )
-    yield* Effect.annotateCurrentSpan("ai.question", self.name)
-    const value = yield* S.decodeUnknownEffect(ViewCommand)(sortByName).pipe(Effect.orDie)
-    const answered: ModelAnswered<ViewCommand> = {
-      value,
-      answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
-    }
-    return answered
+const Counting = readerFor(
+  Effect.sync(() => {
+    const ask = Effect.fnUntraced(function* (self: ModelQuestion): Effect.fn.Return<ModelAnswered<ViewCommand>> {
+      yield* Ref.update(asked, Num.increment)
+      expect(self.prompt).toBe(
+        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+      )
+      yield* Effect.annotateCurrentSpan("ai.question", self.name)
+      const value = yield* S.decodeUnknownEffect(ViewCommand)(sortByName).pipe(Effect.orDie)
+      const answered: ModelAnswered<ViewCommand> = {
+        value,
+        answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
+      }
+      return answered
+    })
+    return { status: "On" as const, ask }
   })
-  return readerFor({ status: "On", ask })
-})
+)
 
 layer(App)("stock-only edits", (it) => {
   it.effect(
