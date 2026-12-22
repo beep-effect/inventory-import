@@ -28,6 +28,7 @@ const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * `start` and `end` are offsets into the text the fix read, `end` the offset after the last character replaced. The
  * schema takes any two offsets; `accepted` refuses a span that ends before it starts or past the end of the text.
  *
+ * @see {@link SpanEdit.Encoded} for fields such as `start` and `end`
  * @category models
  */
 export class SpanEdit extends S.Opaque<SpanEdit, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace SpanEdit {
   /**
    * `SpanEdit` on the wire.
    *
+   * @see {@link SpanEdit} for the schema that checks fields such as `start` and `end`
    * @category models
    */
   export interface Encoded {
@@ -75,6 +77,7 @@ const draftFields = {
  * `at` is the offset the place stands at, which orders a law's rewrites and gives the line a report names. `what` says,
  * as a short clause, what is written. A fix never names its own law: the runner adds the `check` of the law it ran.
  *
+ * @see {@link RewriteDraft.Encoded} for fields such as `at` and `what`
  * @category models
  */
 export class RewriteDraft extends S.Opaque<RewriteDraft, { readonly brand: unique symbol }>()(
@@ -88,6 +91,7 @@ export declare namespace RewriteDraft {
   /**
    * `RewriteDraft` on the wire.
    *
+   * @see {@link RewriteDraft} for the schema that checks fields such as `at` and `what`
    * @category models
    */
   export interface Encoded {
@@ -105,6 +109,7 @@ export declare namespace RewriteDraft {
  * A `RewriteDraft` with `law`, the check name of the law whose fix made it, as `ListedSpec.check` spells it
  * (`dual:check`).
  *
+ * @see {@link Rewrite.Encoded} for fields such as `law` and `at`
  * @category models
  */
 export class Rewrite extends S.Opaque<Rewrite, { readonly brand: unique symbol }>()(
@@ -121,6 +126,7 @@ export declare namespace Rewrite {
   /**
    * `Rewrite` on the wire.
    *
+   * @see {@link Rewrite} for the schema that checks fields such as `law` and `at`
    * @category models
    */
   export interface Encoded {
@@ -141,6 +147,7 @@ export declare namespace Rewrite {
  * never written and reported: `SelfOverlapping`, two of its own edits meet; `OutOfText`, an edit ends before it
  * starts or past the end of the text the fix read.
  *
+ * @see {@link Deferral.Encoded} for the input alternatives including `Overlapped.Encoded` and `SelfOverlapping.Encoded`
  * @category models
  */
 export const Deferral = S.TaggedUnion({
@@ -229,6 +236,7 @@ export declare namespace Deferral {
   /**
    * The encoded form accepted by the `Deferral` schema.
    *
+   * @see {@link Deferral} for the schema that distinguishes the cases including `Overlapped.Encoded` and `SelfOverlapping.Encoded`
    * @category models
    */
   export type Encoded = Overlapped.Encoded | SelfOverlapping.Encoded | OutOfText.Encoded
@@ -245,6 +253,7 @@ export declare namespace Deferral {
  * that could not be read; `law` is the first law, in the order the laws are taken, whose rewrites broke it, and the
  * text keeps the rewrites of that pass's laws before it.
  *
+ * @see {@link FixEnd.Encoded} for the input alternatives including `Settled.Encoded` and `Unsettled.Encoded`
  * @category models
  */
 export const FixEnd = S.TaggedUnion({
@@ -354,6 +363,7 @@ export declare namespace FixEnd {
   /**
    * The encoded form accepted by the `FixEnd` schema.
    *
+   * @see {@link FixEnd} for the schema that distinguishes the cases including `Settled.Encoded` and `Unsettled.Encoded`
    * @category models
    */
   export type Encoded = Settled.Encoded | Unsettled.Encoded | Unreadable.Encoded | Broken.Encoded
@@ -367,6 +377,7 @@ export declare namespace FixEnd {
  * What `accepted` makes of one pass's rewrites: `applied`, in the order they were given, none of whose edits meet, and
  * `deferred`, each with why.
  *
+ * @see {@link Acceptance.Encoded} for the `applied` and `deferred` fields
  * @category models
  */
 export class Acceptance extends S.Opaque<Acceptance, { readonly brand: unique symbol }>()(
@@ -383,6 +394,7 @@ export declare namespace Acceptance {
   /**
    * `Acceptance` on the wire.
    *
+   * @see {@link Acceptance} for the schema that checks the `applied` and `deferred` fields
    * @category models
    */
   export interface Encoded {
@@ -399,6 +411,7 @@ export declare namespace Acceptance {
  * The fix threw, or made an edit or a rewrite its schema refuses. Its rewrites are not written in that pass; the other
  * laws' are.
  *
+ * @see {@link FixFailure.Encoded} for the `law` and `message` fields
  * @category models
  */
 export class FixFailure extends S.Opaque<FixFailure, { readonly brand: unique symbol }>()(
@@ -413,6 +426,7 @@ export declare namespace FixFailure {
   /**
    * `FixFailure` on the wire.
    *
+   * @see {@link FixFailure} for the schema that checks the `law` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -429,6 +443,7 @@ export declare namespace FixFailure {
  * `pass` counts from 1. `line` is the line of the rewrite's `at`, from 1, in the text that pass read: the line a report
  * names for it.
  *
+ * @see {@link AppliedRewrite.Encoded} for fields such as `rewrite` and `pass`
  * @category models
  */
 export class AppliedRewrite extends S.Opaque<AppliedRewrite, { readonly brand: unique symbol }>()(
@@ -446,6 +461,7 @@ export declare namespace AppliedRewrite {
   /**
    * `AppliedRewrite` on the wire.
    *
+   * @see {@link AppliedRewrite} for the schema that checks fields such as `rewrite` and `pass`
    * @category models
    */
   export interface Encoded {
@@ -465,6 +481,7 @@ export declare namespace AppliedRewrite {
  * by their check names, the laws whose ledger holds places for the file, which do not fix it: the whole tree's check
  * would refuse the number the fix lowered until the ledger is lowered too. It starts empty.
  *
+ * @see {@link FixSubject.Encoded} for fields such as `file` and `source`
  * @category models
  */
 export class FixSubject extends S.Opaque<FixSubject, { readonly brand: unique symbol }>()(
@@ -489,6 +506,7 @@ export declare namespace FixSubject {
   /**
    * `FixSubject` on the wire.
    *
+   * @see {@link FixSubject} for the schema that checks fields such as `file` and `source`
    * @category models
    */
   export interface Encoded {
@@ -508,6 +526,7 @@ export declare namespace FixSubject {
  * check never finds a number lower than its ledger's. `Bypassed`: the law's fix rewrites it too, for a sweep, which
  * lowers the ledger in the same change.
  *
+ * @see {@link LedgerGuard.Encoded} for the input alternatives `"Guarded"` and `"Bypassed"`
  * @category models
  */
 export const LedgerGuard = LiteralKit(["Guarded", "Bypassed"]).pipe(
@@ -520,6 +539,7 @@ export declare namespace LedgerGuard {
   /**
    * `LedgerGuard` as it is written.
    *
+   * @see {@link LedgerGuard} for the schema that distinguishes the cases `"Guarded"` and `"Bypassed"`
    * @category models
    */
   export type Encoded = "Guarded" | "Bypassed"
@@ -533,6 +553,7 @@ export declare namespace LedgerGuard {
  * `Effect`: an Effect import made whole from its module's own path under its one name. The law's path repair is not
  * one of them: it can point an import at another module.
  *
+ * @see {@link ImportRepair.Encoded} for the `"Effect"` input for ImportRepair
  * @category models
  */
 export const ImportRepair = LiteralKit(["Effect"]).pipe(
@@ -545,6 +566,7 @@ export declare namespace ImportRepair {
   /**
    * `ImportRepair` as it is written.
    *
+   * @see {@link ImportRepair} for the schema that checks the `"Effect"` input for ImportRepair
    * @category models
    */
   export type Encoded = "Effect"
@@ -557,6 +579,7 @@ export declare namespace ImportRepair {
  *
  * The text, and the repairs that changed it, in the order they ran.
  *
+ * @see {@link ImportsRepaired.Encoded} for the `text` and `repaired` fields
  * @category models
  */
 export class ImportsRepaired extends S.Opaque<ImportsRepaired, { readonly brand: unique symbol }>()(
@@ -572,6 +595,7 @@ export declare namespace ImportsRepaired {
   /**
    * `ImportsRepaired` as it is written.
    *
+   * @see {@link ImportsRepaired} for the schema that checks the `text` and `repaired` fields
    * @category models
    */
   export interface Encoded {
@@ -591,6 +615,7 @@ export declare namespace ImportsRepaired {
  * the text and gave it to the fixes: none when no fix reads the file or the text given could not be read. `end` says
  * how it ended.
  *
+ * @see {@link FixOutcome.Encoded} for fields such as `text` and `applied`
  * @category models
  */
 export class FixOutcome extends S.Opaque<FixOutcome, { readonly brand: unique symbol }>()(
@@ -609,6 +634,7 @@ export declare namespace FixOutcome {
   /**
    * `FixOutcome` on the wire.
    *
+   * @see {@link FixOutcome} for the schema that checks fields such as `text` and `applied`
    * @category models
    */
   export interface Encoded {

@@ -38,6 +38,7 @@ const SupervisorGrace = GuardOrder.fields.grace
  *
  * The CLI sends this request when it starts the supervisor.
  *
+ * @see {@link SupervisorOrder.Encoded} for fields such as `owner` and `launcher`
  * @category models
  */
 export class SupervisorOrder extends S.Opaque<SupervisorOrder, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace SupervisorOrder {
   /**
    * The supervisor's encoded launch request.
    *
+   * @see {@link SupervisorOrder} for the schema that checks fields such as `owner` and `launcher`
    * @category models
    */
   export interface Encoded {
@@ -78,6 +80,7 @@ export declare namespace SupervisorOrder {
  *
  * The supervisor writes the outcome to its private status pipe.
  *
+ * @see {@link WorkStatus.Encoded} for the work status supplied as a string
  * @category models
  */
 // literal-case: the host's signal names
@@ -98,6 +101,7 @@ export declare namespace WorkStatus {
   /**
    * The work's exit status as a JSON line.
    *
+   * @see {@link WorkStatus} for the schema that checks the work status supplied as a string
    * @category models
    */
   export type Encoded = string

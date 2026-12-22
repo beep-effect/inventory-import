@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * Each shape is a published token format with a fixed prefix or frame, chosen so that a receipt's reference,
  * length, four-character prefix and hash never match.
  *
+ * @see {@link SecretShape.Encoded} for the input alternatives including `"PrivateKey"` and `"GitHubToken"`
  * @category models
  */
 export const SecretShape = LiteralKit([
@@ -40,6 +41,7 @@ export declare namespace SecretShape {
   /**
    * `SecretShape` encodes as its own name.
    *
+   * @see {@link SecretShape} for the schema that distinguishes the cases including `"PrivateKey"` and `"GitHubToken"`
    * @category models
    */
   export type Encoded =
@@ -58,6 +60,7 @@ export declare namespace SecretShape {
 /**
  * The part of a PostToolUse payload the redaction hook reads
  *
+ * @see {@link ToolOutputPayload.Encoded} for the `tool_response` field
  * @category models
  */
 export class ToolOutputPayload extends S.Opaque<ToolOutputPayload, { readonly brand: unique symbol }>()(
@@ -72,6 +75,7 @@ export declare namespace ToolOutputPayload {
   /**
    * The payload as Claude Code writes it on standard input.
    *
+   * @see {@link ToolOutputPayload} for the schema that checks the `tool_response` field
    * @category models
    */
   export interface Encoded {
@@ -82,6 +86,7 @@ export declare namespace ToolOutputPayload {
 /**
  * The hook answer that replaces the output the model reads
  *
+ * @see {@link RedactedToolOutput.Encoded} for the `hookSpecificOutput` field
  * @category models
  */
 export class RedactedToolOutput extends S.Opaque<RedactedToolOutput, { readonly brand: unique symbol }>()(
@@ -101,6 +106,7 @@ export declare namespace RedactedToolOutput {
   /**
    * The answer as Claude Code reads it on standard output.
    *
+   * @see {@link RedactedToolOutput} for the schema that checks the `hookSpecificOutput` field
    * @category models
    */
   export interface Encoded {

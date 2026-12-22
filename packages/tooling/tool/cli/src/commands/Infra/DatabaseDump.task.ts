@@ -60,6 +60,7 @@ import { Workstation } from "./Workstation.service.ts"
  *
  * A dump that stopped: why, and what the owner does next.
  *
+ * @see {@link DumpStopped.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class DumpStopped extends S.TaggedError<DumpStopped, { readonly brand: unique symbol }>($I.id("DumpStopped"))(
@@ -72,6 +73,7 @@ export declare namespace DumpStopped {
   /**
    * `DumpStopped` as it is written.
    *
+   * @see {@link DumpStopped} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -125,6 +127,7 @@ const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/)).pipe(
  *
  * `DatabaseRecord` as it is written: the record's JSON text.
  *
+ * @see {@link DatabaseRecord.Encoded} for the database record supplied as a string
  * @category models
  */
 export const DatabaseRecord = S.fromJsonString(
@@ -147,6 +150,7 @@ export declare namespace DatabaseRecord {
   /**
    * The encoded form accepted by the `DatabaseRecord` schema.
    *
+   * @see {@link DatabaseRecord} for the schema that checks the database record supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -155,6 +159,7 @@ export declare namespace DatabaseRecord {
 /**
  * One table as SQLite lists it.
  *
+ * @see {@link ListedTable.Encoded} for the `name` and `sql` fields
  * @category models
  */
 export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique symbol }>()(
@@ -168,6 +173,7 @@ export declare namespace ListedTable {
   /**
    * `ListedTable` as it is written.
    *
+   * @see {@link ListedTable} for the schema that checks the `name` and `sql` fields
    * @category models
    */
   export interface Encoded {
@@ -192,6 +198,7 @@ class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbo
  *
  * `TableListing` as it is written: wrangler's JSON text.
  *
+ * @see {@link TableListing.Encoded} for the table listing supplied as a string
  * @category models
  */
 export const TableListing = ListedTables.pipe(
@@ -209,6 +216,7 @@ export declare namespace TableListing {
   /**
    * The encoded form accepted by the `TableListing` schema.
    *
+   * @see {@link TableListing} for the schema that checks the table listing supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -424,6 +432,7 @@ export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: 
  *
  * A request for a dump, its stage's name checked.
  *
+ * @see {@link DumpRequest.Encoded} for fields such as `stage` and `dryRun`
  * @category models
  */
 export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
@@ -446,6 +455,7 @@ export declare namespace DumpRequest {
   /**
    * `DumpRequest` as a command hands it in: the stage's name not yet checked.
    *
+   * @see {@link DumpRequest} for the schema that checks fields such as `stage` and `dryRun`
    * @category models
    */
   export interface Encoded {

@@ -29,6 +29,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * How much to set up, smallest first.
  *
+ * @see {@link SetupSize.Encoded} for the input alternatives including `"test-stage"` and `"staging"`
  * @category models
  */
 // literal-case: typed on the command line as the flags --test-stage, --staging and --production
@@ -43,6 +44,7 @@ export declare namespace SetupSize {
   /**
    * `SetupSize` encodes as `"test-stage"`, `"staging"`, or `"production"`.
    *
+   * @see {@link SetupSize} for the schema that distinguishes the cases including `"test-stage"` and `"staging"`
    * @category models
    */
   export type Encoded = "test-stage" | "staging" | "production"
@@ -55,6 +57,7 @@ export declare namespace SetupSize {
  *
  * Which of the two Cloudflare accounts a step is about (decision I4).
  *
+ * @see {@link Role.Encoded} for the input alternatives `"Preview"` and `"Production"`
  * @category models
  */
 export const Role = LiteralKit(["Preview", "Production"]).pipe(
@@ -80,6 +83,7 @@ export declare namespace Role {
   /**
    * `Role` encodes as `"Preview"` or `"Production"`.
    *
+   * @see {@link Role} for the schema that distinguishes the cases `"Preview"` and `"Production"`
    * @category models
    */
   export type Encoded = "Preview" | "Production"
@@ -92,6 +96,7 @@ export declare namespace Role {
  *
  * What one deploy step deploys.
  *
+ * @see {@link Target.Encoded} for the input alternatives including `"TestStage"` and `"Repository"`
  * @category models
  */
 export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
@@ -104,6 +109,7 @@ export declare namespace Target {
   /**
    * `Target` encodes as `"TestStage"`, `"Repository"`, or `"Production"`.
    *
+   * @see {@link Target} for the schema that distinguishes the cases including `"TestStage"` and `"Repository"`
    * @category models
    */
   export type Encoded = "TestStage" | "Repository" | "Production"
@@ -116,6 +122,7 @@ export declare namespace Target {
  *
  * One step of the setup, in the order `stepsFor` gives them.
  *
+ * @see {@link Step.Encoded} for the cases tagged `PreviewPassword` and `Cloudflare` among others
  * @category models
  */
 export const Step = S.TaggedUnion({
@@ -150,6 +157,7 @@ export declare namespace Step {
   /**
    * The encoded form accepted by the `Step` schema.
    *
+   * @see {@link Step} for the schema that checks the cases tagged `PreviewPassword` and `Cloudflare` among others
    * @category models
    */
   export type Encoded =
@@ -168,6 +176,7 @@ export declare namespace Step {
  *
  * A provider an Alchemy profile connects to, as `alchemy profile` names it.
  *
+ * @see {@link Provider.Encoded} for the input alternatives including `"Cloudflare"` and `"GitHub"`
  * @category models
  */
 // literal-case: Alchemy's names for a profile's providers (1Password begins with a digit)
@@ -179,6 +188,7 @@ export declare namespace Provider {
   /**
    * `Provider` encodes as `"Cloudflare"`, `"GitHub"`, or `"1Password"`.
    *
+   * @see {@link Provider} for the schema that distinguishes the cases including `"Cloudflare"` and `"GitHub"`
    * @category models
    */
   export type Encoded = "Cloudflare" | "GitHub" | "1Password"
@@ -208,6 +218,7 @@ class SetupOptions extends S.Opaque<SetupOptions, { readonly brand: unique symbo
  *
  * A setup that stopped, with the sentence that says why and what to do.
  *
+ * @see {@link SetupStopped.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class SetupStopped extends S.TaggedError<SetupStopped, { readonly brand: unique symbol }>($I.id("SetupStopped"))(
@@ -219,6 +230,7 @@ export declare namespace SetupStopped {
   /**
    * The encoded form accepted by the `SetupStopped` schema, with `message`.
    *
+   * @see {@link SetupStopped} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -242,6 +254,7 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
  *
  * Whether a variable of `op.env` is given, without ever handing back what its line holds.
  *
+ * @see {@link ReferenceState.Encoded} for the input alternatives including `"Missing"` and `"Reference"`
  * @category models
  */
 export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference"]).pipe(
@@ -255,6 +268,7 @@ export declare namespace ReferenceState {
   /**
    * `ReferenceState` encodes as `"Missing"`, `"Reference"`, or `"NotAReference"`.
    *
+   * @see {@link ReferenceState} for the schema that distinguishes the cases including `"Missing"` and `"Reference"`
    * @category models
    */
   export type Encoded = "Missing" | "Reference" | "NotAReference"
@@ -270,6 +284,7 @@ const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack
  * The line a stack takes for a variable of `op.env` and `op.env.local`, without what it holds: none, an `op://`
  * reference, or a line that is something else, the last two with the file the line is in.
  *
+ * @see {@link TakenLine.Encoded} for the input alternatives including `Missing.Encoded` and `Reference.Encoded`
  * @category models
  */
 export const TakenLine = S.TaggedUnion({
@@ -363,6 +378,7 @@ export declare namespace TakenLine {
   /**
    * The encoded form accepted by the `TakenLine` schema.
    *
+   * @see {@link TakenLine} for the schema that distinguishes the cases including `Missing.Encoded` and `Reference.Encoded`
    * @category models
    */
   export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
@@ -377,6 +393,7 @@ const development = "development"
  *
  * The environment's say in which files Bun loads: `NODE_ENV`, development when it is unset or empty, as Bun reads it.
  *
+ * @see {@link BunEnv.Encoded} for the `NODE_ENV` field
  * @category models
  */
 export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>()(
@@ -396,6 +413,7 @@ export declare namespace BunEnv {
   /**
    * The encoded value of `BunEnv`, written out.
    *
+   * @see {@link BunEnv} for the schema that checks the `NODE_ENV` field
    * @category models
    */
   export interface Encoded {
@@ -410,6 +428,7 @@ export declare namespace BunEnv {
  *
  * The one mode Bun loads no `.env.local` for.
  *
+ * @see {@link TestMode.Encoded} for the `"test"` input for TestMode
  * @category models
  */
 // literal-case: Node's NODE_ENV value
@@ -426,6 +445,7 @@ export declare namespace TestMode {
   /**
    * `TestMode` encodes as `"test"`.
    *
+   * @see {@link TestMode} for the schema that checks the `"test"` input for TestMode
    * @category models
    */
   export type Encoded = "test"
@@ -439,6 +459,7 @@ export declare namespace TestMode {
  * One line of an env file (`op.env`, `op.env.local`): a variable given (`NAME=value`), a variable commented out
  * (`# NAME=…`, the template's line for a reference not filled), or any other line, kept as written.
  *
+ * @see {@link EnvLine.Encoded} for the input alternatives including `Assignment.Encoded` and `Commented.Encoded`
  * @category models
  */
 export const EnvLine = S.TaggedUnion({
@@ -532,6 +553,7 @@ export declare namespace EnvLine {
   /**
    * The encoded form accepted by the `EnvLine` schema.
    *
+   * @see {@link EnvLine} for the schema that distinguishes the cases including `Assignment.Encoded` and `Commented.Encoded`
    * @category models
    */
   export type Encoded = Assignment.Encoded | Commented.Encoded | Other.Encoded
@@ -603,6 +625,7 @@ export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
  *
  * An env file read as its lines and written back the same: read with `envLinesOf`, written with `envTextOf`.
  *
+ * @see {@link EnvFile.Encoded} for the env file supplied as a string
  * @category models
  */
 export const EnvFile = S.String.pipe(
@@ -619,6 +642,7 @@ export declare namespace EnvFile {
   /**
    * The encoded value of `EnvFile`, written out.
    *
+   * @see {@link EnvFile} for the schema that checks the env file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -631,6 +655,7 @@ export declare namespace EnvFile {
  *
  * Read from Cloudflare CLI answers and written to `op.env` and GitHub variables. The check excludes characters that could add a line or redirect a reference.
  *
+ * @see {@link CloudflareId.Encoded} for the cloudflare id supplied as a string
  * @category models
  */
 export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
@@ -641,6 +666,7 @@ export declare namespace CloudflareId {
   /**
    * The encoded form accepted by the `CloudflareId` schema.
    *
+   * @see {@link CloudflareId} for the schema that checks the cloudflare id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -654,6 +680,7 @@ export declare namespace CloudflareId {
  * A stage's name, as the stack takes it: lower-case letters, digits, `-` and `_`, starting with a letter or a digit.
  * `infra setup`'s test stage and `infra dump` both take it.
  *
+ * @see {@link StageName.Encoded} for the stage name supplied as a string
  * @category models
  */
 export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
@@ -667,6 +694,7 @@ export declare namespace StageName {
   /**
    * The encoded form accepted by the `StageName` schema.
    *
+   * @see {@link StageName} for the schema that checks the stage name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -680,6 +708,7 @@ export declare namespace StageName {
  * An id 1Password gives a vault or an item: 26 lower-case letters and digits. A reference this command writes is
  * built from two of them (`op://<vault>/<item>/password`), so nothing else may pass.
  *
+ * @see {@link OnePasswordId.Encoded} for the one password id supplied as a string
  * @category models
  */
 export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
@@ -692,6 +721,7 @@ export declare namespace OnePasswordId {
   /**
    * The encoded form accepted by the `OnePasswordId` schema.
    *
+   * @see {@link OnePasswordId} for the schema that checks the one password id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -704,6 +734,7 @@ export declare namespace OnePasswordId {
  *
  * A Cloudflare account as `cf auth whoami` names it.
  *
+ * @see {@link Account.Encoded} for the `id` and `name` fields
  * @category models
  */
 export class Account extends S.Class<Account, { readonly brand: unique symbol }>($I.id("Account"))(
@@ -717,6 +748,7 @@ export declare namespace Account {
   /**
    * The encoded form accepted by the `Account` schema, with `id`, `name`.
    *
+   * @see {@link Account} for the schema that checks the `id` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -733,6 +765,7 @@ export declare namespace Account {
  * How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
  * it refused, or words that settle none of them.
  *
+ * @see {@link OnePasswordFailure.Encoded} for the input alternatives including `"Unreachable"` and `"Held"`
  * @category models
  */
 export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", "Unclear"]).pipe(
@@ -746,6 +779,7 @@ export declare namespace OnePasswordFailure {
   /**
    * `OnePasswordFailure` encodes as `"Unreachable"`, `"Held"`, `"Refused"`, or `"Unclear"`.
    *
+   * @see {@link OnePasswordFailure} for the schema that distinguishes the cases including `"Unreachable"` and `"Held"`
    * @category models
    */
   export type Encoded = "Unreachable" | "Held" | "Refused" | "Unclear"
@@ -773,6 +807,7 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
  * The previews' account, as the steps know it: named by a token and an id in the person's own file (no login to it is
  * needed, and cf may have said its workers.dev subdomain), chosen among cf's accounts, or not chosen yet.
  *
+ * @see {@link PreviewAccount.Encoded} for the input alternatives including `ByToken.Encoded` and `Chosen.Encoded`
  * @category models
  */
 export const PreviewAccount = S.TaggedUnion({
@@ -872,6 +907,7 @@ export declare namespace PreviewAccount {
   /**
    * The encoded form accepted by the `PreviewAccount` schema.
    *
+   * @see {@link PreviewAccount} for the schema that distinguishes the cases including `ByToken.Encoded` and `Chosen.Encoded`
    * @category models
    */
   export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
@@ -884,6 +920,7 @@ export declare namespace PreviewAccount {
  *
  * A selected preview account can come from a Cloudflare login or a token. The state also records the accounts and options confirmed by earlier steps.
  *
+ * @see {@link Found.Encoded} for fields such as `preview` and `production`
  * @category models
  */
 export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
@@ -953,6 +990,7 @@ export declare namespace Found {
   /**
    * The encoded setup state and the accounts already held by each profile.
    *
+   * @see {@link Found} for the schema that checks fields such as `preview` and `production`
    * @category models
    */
   export interface Encoded {

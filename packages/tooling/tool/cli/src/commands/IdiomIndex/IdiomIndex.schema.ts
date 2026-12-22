@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Where a generated index lives: the repository root and the folder under it.
  *
+ * @see {@link IdiomIndexDirectory.Encoded} for the `repoRoot` and `directory` fields
  * @category models
  */
 export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace IdiomIndexDirectory {
   /**
    * The encoded form accepted by the `IdiomIndexDirectory` schema, with `repoRoot`, `directory`.
    *
+   * @see {@link IdiomIndexDirectory} for the schema that checks the `repoRoot` and `directory` fields
    * @category models
    */
   export interface Encoded {
@@ -54,6 +56,7 @@ export declare namespace IdiomIndexDirectory {
  *
  * One generated Markdown file.
  *
+ * @see {@link IdiomIndexFile.Encoded} for fields such as `file` and `entries`
  * @category models
  */
 export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: unique symbol }>()(
@@ -73,6 +76,7 @@ export declare namespace IdiomIndexFile {
   /**
    * The encoded form accepted by the `IdiomIndexFile` schema, with `file`, `entries`, `content`.
    *
+   * @see {@link IdiomIndexFile} for the schema that checks fields such as `file` and `entries`
    * @category models
    */
   export interface Encoded {
@@ -89,6 +93,7 @@ export declare namespace IdiomIndexFile {
  *
  * The `idiomIndexDriftWords` static gives the word a drift line prints for each change: "missing", "changed", or "extra".
  *
+ * @see {@link IdiomIndexDriftChange.Encoded} for the input alternatives including `"Missing"` and `"Changed"`
  * @category models
  */
 export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"]).pipe(
@@ -110,6 +115,7 @@ export declare namespace IdiomIndexDriftChange {
   /**
    * `IdiomIndexDriftChange` encodes as `"Missing"`, `"Changed"`, or `"Extra"`.
    *
+   * @see {@link IdiomIndexDriftChange} for the schema that distinguishes the cases including `"Missing"` and `"Changed"`
    * @category models
    */
   export type Encoded = "Missing" | "Changed" | "Extra"
@@ -122,6 +128,7 @@ export declare namespace IdiomIndexDriftChange {
  *
  * One difference between a committed index folder and what its generator produces.
  *
+ * @see {@link IdiomIndexDrift.Encoded} for the `file` and `change` fields
  * @category models
  */
 export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand: unique symbol }>()(
@@ -141,6 +148,7 @@ export declare namespace IdiomIndexDrift {
   /**
    * The encoded form accepted by the `IdiomIndexDrift` schema, with `file`, `change`.
    *
+   * @see {@link IdiomIndexDrift} for the schema that checks the `file` and `change` fields
    * @category models
    */
   export interface Encoded {
