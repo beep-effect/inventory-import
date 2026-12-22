@@ -20,6 +20,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Page } from "playwright-core"
 
+import * as Utf8 from "@beep/text/Utf8"
+
 import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -48,7 +50,7 @@ const original = { value: "3845", pending: 1 }
 const edited = { value: "3846", pending: 2 }
 
 // Cloudflare cleans its output relative to the Vite root. Use a unique sibling of the
-// evidence directory at the same depth as apps/inventory so workspace imports still resolve.
+// evidence directory at the same depth as the app so workspace imports still resolve.
 const buildRoot = Effect.gen(function* () {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
@@ -280,7 +282,7 @@ const play = Effect.gen(function* () {
     profiles:
       "Fresh persistent Chromium profiles. HTTP cache cleared and network disabled before each cold navigation.",
     unprepared: firstLaunch,
-    bytes: { clean: new TextEncoder().encode(csv).length, manual: new TextEncoder().encode(manual).length },
+    bytes: { clean: Utf8.byteLength(csv), manual: Utf8.byteLength(manual) },
     preparation: { controlGrant, grant },
     cold: { automaticCold, manualCold, restoredCold, undoCold },
     saveMs,

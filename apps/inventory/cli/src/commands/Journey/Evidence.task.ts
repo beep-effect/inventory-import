@@ -31,7 +31,9 @@ export const shownDialog = (page: Page) =>
     page.waitForFunction(() => {
       const dialog = document.querySelector('[role="alertdialog"]:not([data-starting-style]):not([data-ending-style])')
       return (
-        dialog instanceof HTMLElement && dialog.getClientRects().length > 0 && getComputedStyle(dialog).opacity === "1"
+        dialog instanceof HTMLElement &&
+        dialog.getClientRects().item(0) instanceof DOMRect &&
+        getComputedStyle(dialog).opacity === "1"
       )
     })
   ).pipe(Effect.asVoid)
