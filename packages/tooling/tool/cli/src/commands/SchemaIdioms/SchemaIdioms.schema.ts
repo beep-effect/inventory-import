@@ -24,6 +24,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The encoded types used to organize the index.
  *
+ * @see {@link SchemaWireType.Encoded} for the input alternatives including `"string"` and `"number"`
  * @category models
  */
 // literal-case: typed on the command line through SchemaIdiomsLookupTopic (`beep schema-idioms lookup <topic>`)
@@ -40,6 +41,7 @@ export declare namespace SchemaWireType {
   /**
    * `SchemaWireType` encodes as `"string"`, `"number"`, `"bigint"`, `"date"`, or `"other"`.
    *
+   * @see {@link SchemaWireType} for the schema that distinguishes the cases including `"string"` and `"number"`
    * @category models
    */
   export type Encoded = "string" | "number" | "bigint" | "date" | "other"
@@ -60,6 +62,7 @@ const documentedFields = {
  *
  * The `decoded` and `encoded` types are text as TypeScript prints them, and `kind` is always `"Codec"`.
  *
+ * @see {@link SchemaIndexCodec.Encoded} for fields such as `kind` and `name`
  * @category models
  */
 export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly brand: unique symbol }>()(
@@ -81,6 +84,7 @@ export declare namespace SchemaIndexCodec {
   /**
    * `SchemaIndexCodec` as it is written.
    *
+   * @see {@link SchemaIndexCodec} for the schema that checks fields such as `kind` and `name`
    * @category models
    */
   export interface Encoded {
@@ -100,6 +104,7 @@ export declare namespace SchemaIndexCodec {
  *
  * `kind` is always `"Check"`, which sets a check apart in a `SchemaIndexEntry`.
  *
+ * @see {@link SchemaIndexCheck.Encoded} for fields such as `kind` and `name`
  * @category models
  */
 export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly brand: unique symbol }>()(
@@ -120,6 +125,7 @@ export declare namespace SchemaIndexCheck {
   /**
    * `SchemaIndexCheck` as it is written.
    *
+   * @see {@link SchemaIndexCheck} for the schema that checks fields such as `kind` and `name`
    * @category models
    */
   export interface Encoded {
@@ -138,6 +144,7 @@ export declare namespace SchemaIndexCheck {
  *
  * An export without a resolved codec or check type.
  *
+ * @see {@link SchemaIndexCombinator.Encoded} for fields such as `kind` and `name`
  * @category models
  */
 export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { readonly brand: unique symbol }>()(
@@ -157,6 +164,7 @@ export declare namespace SchemaIndexCombinator {
   /**
    * `SchemaIndexCombinator` as it is written.
    *
+   * @see {@link SchemaIndexCombinator} for the schema that checks fields such as `kind` and `name`
    * @category models
    */
   export interface Encoded {
@@ -176,6 +184,7 @@ const SchemaIndexEntryKind = LiteralKit(["Codec", "Check", "Combinator"])
  *
  * The union is tagged by `kind`, and `kindRank` orders codecs before checks before combinators.
  *
+ * @see {@link SchemaIndexEntry.Encoded} for the input alternatives including `SchemaIndexCodec.Encoded` and `SchemaIndexCheck.Encoded`
  * @category models
  */
 export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
@@ -204,6 +213,7 @@ export declare namespace SchemaIndexEntry {
   /**
    * `SchemaIndexEntry` as it is written.
    *
+   * @see {@link SchemaIndexEntry} for the schema that distinguishes the cases including `SchemaIndexCodec.Encoded` and `SchemaIndexCheck.Encoded`
    * @category models
    */
   export type Encoded = SchemaIndexCodec.Encoded | SchemaIndexCheck.Encoded | SchemaIndexCombinator.Encoded
@@ -216,6 +226,7 @@ export declare namespace SchemaIndexEntry {
  *
  * The modules whose helpers the index lists.
  *
+ * @see {@link SchemaGetterModule.Encoded} for the input alternatives `"SchemaGetter"` and `"SchemaTransformation"`
  * @category models
  */
 export const SchemaGetterModule = LiteralKit(["SchemaGetter", "SchemaTransformation"]).pipe(
@@ -230,6 +241,7 @@ export declare namespace SchemaGetterModule {
   /**
    * `SchemaGetterModule` as it is written.
    *
+   * @see {@link SchemaGetterModule} for the schema that distinguishes the cases `"SchemaGetter"` and `"SchemaTransformation"`
    * @category models
    */
   export type Encoded = "SchemaGetter" | "SchemaTransformation"
@@ -242,6 +254,7 @@ export declare namespace SchemaGetterModule {
  *
  * `module` says which of the two modules exports the value.
  *
+ * @see {@link SchemaGetterEntry.Encoded} for fields such as `module` and `name`
  * @category models
  */
 export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly brand: unique symbol }>()(
@@ -261,6 +274,7 @@ export declare namespace SchemaGetterEntry {
   /**
    * `SchemaGetterEntry` as it is written.
    *
+   * @see {@link SchemaGetterEntry} for the schema that checks fields such as `module` and `name`
    * @category models
    */
   export interface Encoded {
@@ -278,6 +292,7 @@ export declare namespace SchemaGetterEntry {
  *
  * The generated inventory of installed Effect schemas and helpers.
  *
+ * @see {@link SchemaIndex.Encoded} for fields such as `effectVersion` and `entries`
  * @category models
  */
 export class SchemaIndex extends S.Opaque<SchemaIndex, { readonly brand: unique symbol }>()(
@@ -301,6 +316,7 @@ export declare namespace SchemaIndex {
   /**
    * `SchemaIndex` as it is written.
    *
+   * @see {@link SchemaIndex} for the schema that checks fields such as `effectVersion` and `entries`
    * @category models
    */
   export interface Encoded {
@@ -317,6 +333,7 @@ export declare namespace SchemaIndex {
  *
  * The names of the generated index slices.
  *
+ * @see {@link SchemaIndexSlice.Encoded} for the input alternatives including `"wire-string"` and `"wire-number"`
  * @category models
  */
 // literal-case: the names of the generated slice files
@@ -342,6 +359,7 @@ export declare namespace SchemaIndexSlice {
   /**
    * The encoded form accepted by the `SchemaIndexSlice` schema.
    *
+   * @see {@link SchemaIndexSlice} for the schema that distinguishes the cases including `"wire-string"` and `"wire-number"`
    * @category models
    */
   export type Encoded =
@@ -362,6 +380,7 @@ export declare namespace SchemaIndexSlice {
  *
  * The topics accepted by the lookup command.
  *
+ * @see {@link SchemaIdiomsLookupTopic.Encoded} for the input alternatives including `"string"` and `"number"`
  * @category models
  */
 // literal-case: typed on the command line (`beep schema-idioms lookup <topic>`)
@@ -383,6 +402,7 @@ export declare namespace SchemaIdiomsLookupTopic {
   /**
    * The encoded form accepted by the `SchemaIdiomsLookupTopic` schema.
    *
+   * @see {@link SchemaIdiomsLookupTopic} for the schema that distinguishes the cases including `"string"` and `"number"`
    * @category models
    */
   export type Encoded = "string" | "number" | "bigint" | "date" | "other" | "collections" | "constructors" | "getters"
