@@ -34,8 +34,6 @@ import { $I } from "./internal/identity.ts"
  * The normalizations a text can go through: Unicode NFKC, and the removal of
  * a hyphen and line break inside a word.
  *
- * Type for {@link TextNormalization}.
- *
  * **Example** (Check a normalization)
  *
  * ```ts

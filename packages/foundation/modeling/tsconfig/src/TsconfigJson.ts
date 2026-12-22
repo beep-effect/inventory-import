@@ -233,7 +233,7 @@ const watchOptionsFields = {
  *
  * **Details**
  *
- * Models `watchOptions` with its three enum fields, booleans, string arrays, and a passthrough record.
+ * Models `watchOptions` with {@link WatchFile}, {@link WatchDirectory}, {@link FallbackPolling}, booleans, string arrays, and a passthrough record.
  *
  * **Example** (Normalize watch settings and preserve unknown keys)
  *
@@ -578,7 +578,8 @@ export declare namespace ClosedTsconfigJson {
  * S.decodeResult(TsconfigJsonFromString)('{ // editor configuration\n "compileOnSave": true, }')
  * ```
  *
- * @see {@link TsconfigJsonFromString.Encoded} for the tsconfig json from string supplied as a string
+ * @see {@link TsconfigJsonFromString.Encoded} for the JSONC text accepted as input
+ * @see {@link TsconfigJson} for the validated document returned by decoding
  * @category models
  */
 export const TsconfigJsonFromString: S.Codec<TsconfigJson, string> = Jsonc.fromString().pipe(
@@ -593,7 +594,7 @@ export declare namespace TsconfigJsonFromString {
   /**
    * `TsconfigJsonFromString` as it is encoded.
    *
-   * @see {@link TsconfigJsonFromString} for the schema that checks the tsconfig json from string supplied as a string
+   * @see {@link TsconfigJsonFromString} for the codec that decodes JSONC text into a validated document
    * @category models
    */
   export type Encoded = string

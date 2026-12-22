@@ -164,6 +164,7 @@ export declare namespace GistPropertyName {
  * ```
  *
  * @see {@link SchemeKey.Encoded} for the scheme key supplied as a string
+ * @see {@link ClassKey} for the spelling used for a class instead of a scheme
  * @category models
  */
 export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
@@ -208,6 +209,7 @@ const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "s
  * ```
  *
  * @see {@link PropertyKey.Encoded} for the property key supplied as a string
+ * @see {@link RdfKeyword} for the reserved words a property key cannot use
  * @category models
  */
 export const PropertyKey = S.String.check(
@@ -279,7 +281,7 @@ export declare namespace Notation {
  *
  * **Details**
  *
- * The key a term has in its own table: a class, property or scheme key, or a concept's notation. Which table it must
+ * The key a term has in its own table: a {@link ClassKey}, {@link PropertyKey}, {@link SchemeKey} or concept {@link Notation}. Which table it must
  * be a key of is a rule of the vocabulary (C15), so a key of the wrong table still decodes.
  *
  * **Example** (Keeping punctuation out of the first position)
@@ -791,6 +793,7 @@ export declare namespace StatedIdentity {
  * The class takes its identity criterion from its parent, which must then be a class of the same vocabulary.
  *
  * @see {@link InheritedIdentity.Encoded} for the `kind` field
+ * @see {@link LocalParent} for the required parent in the same vocabulary
  * @category models
  */
 export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly brand: unique symbol }>()(
@@ -922,9 +925,10 @@ export declare namespace SchemeRange {
  *
  * **Details**
  *
- * What an object property's values are: instances of a class, or concepts of a scheme.
+ * {@link ClassRange} selects instances of a class. {@link SchemeRange} selects concepts of a scheme.
+ * The `External` case names a {@link GistName} or uses `Unspecified` when no range is asserted.
  *
- * @see {@link RangeTarget.Encoded} for the input alternatives including `ClassRange.Encoded` and `SchemeRange.Encoded`
+ * @see {@link RangeTarget.Encoded} for the encoded class, scheme and external alternatives
  * @category models
  */
 export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, SchemeRange, ExternalRange)).pipe(
@@ -1088,7 +1092,7 @@ const propertyFields = {
  * `storesId`: a record of it names it on its own annotations alone, and the lift mints no node of it, since an IRI made
  * from another record's id would say something nobody decided.
  *
- * @see {@link ClassTerm.Encoded} for fields such as `prefLabel` and `altLabels`
+ * @see {@link ClassTerm.Encoded} for the `parent`, `identity` and `storesId` fields
  * @category models
  */
 export class ClassTerm extends S.Opaque<ClassTerm, { readonly brand: unique symbol }>()(
@@ -1120,7 +1124,7 @@ export declare namespace ClassTerm {
   /**
    * `ClassTerm` on the wire.
    *
-   * @see {@link ClassTerm} for the schema that checks fields such as `prefLabel` and `altLabels`
+   * @see {@link ClassTerm} for the schema that checks the `parent`, `identity` and `storesId` fields
    * @category models
    */
   export interface Encoded {
@@ -1216,7 +1220,8 @@ export declare namespace DatatypePropertyTerm {
  * One code of a concept scheme. Its notation is its key in the scheme, not a field. Where the code is also an
  * individual of a class (a code that is also an instance the vocabulary counts), that class is named.
  *
- * @see {@link Concept.Encoded} for fields such as `prefLabel` and `altLabels`
+ * @see {@link Concept.Encoded} for the labels and optional `alsoInstanceOf` class
+ * @see {@link ConceptScheme} for where the notation serves as the key
  * @category models
  */
 export class Concept extends S.Opaque<Concept, { readonly brand: unique symbol }>()(
@@ -1234,7 +1239,7 @@ export declare namespace Concept {
   /**
    * `Concept` on the wire.
    *
-   * @see {@link Concept} for the schema that checks fields such as `prefLabel` and `altLabels`
+   * @see {@link Concept} for the schema that checks the labels and optional `alsoInstanceOf` class
    * @category models
    */
   export interface Encoded {
@@ -1256,7 +1261,8 @@ export declare namespace Concept {
  * notation that is a whole number with no leading zero ("1", "12") comes first, in numeric order; an order of display
  * for such codes is not held here.
  *
- * @see {@link ConceptScheme.Encoded} for fields such as `prefLabel` and `altLabels`
+ * @see {@link ConceptScheme.Encoded} for the `closed` flag and `concepts` keyed by notation
+ * @see {@link Concept} for the value stored at each notation
  * @category models
  */
 export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: unique symbol }>()(
@@ -1280,7 +1286,7 @@ export declare namespace ConceptScheme {
   /**
    * `ConceptScheme` on the wire.
    *
-   * @see {@link ConceptScheme} for the schema that checks fields such as `prefLabel` and `altLabels`
+   * @see {@link ConceptScheme} for the schema that checks the `closed` flag and `concepts` keyed by notation
    * @category models
    */
   export interface Encoded {
@@ -1327,6 +1333,7 @@ const parsesAsHttpsUrl = S.makeFilter(
  * ```
  *
  * @see {@link Namespace.Encoded} for the namespace supplied as a string
+ * @see {@link BaseIri} for the related IRI that excludes the trailing slash
  * @category models
  */
 export const Namespace = S.String.check(
@@ -1367,6 +1374,7 @@ export declare namespace Namespace {
  * ```
  *
  * @see {@link BaseIri.Encoded} for the base iri supplied as a string
+ * @see {@link Namespace} for the related IRI that requires a trailing slash
  * @category models
  */
 export const BaseIri = S.String.check(

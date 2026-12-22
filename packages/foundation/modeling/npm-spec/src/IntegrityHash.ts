@@ -679,6 +679,8 @@ const CorepackIntegrityHashBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedS
  * ```
  *
  * @see {@link CorepackIntegrityHash.Encoded} for the corepack integrity hash supplied as a string
+ * @see {@link InvalidSriIntegrityHashError} for what can go wrong during SRI conversion
+ * @see {@link IntegrityHash} for all supported integrity formats
  * @category models
  */
 export class CorepackIntegrityHash extends CorepackIntegrityHashBase {

@@ -54,7 +54,7 @@ export declare namespace SourceTextDigest {
  *
  * **Details**
  *
- * The decoded value is a `PosixPath`; the encoded shape is the same string. A
+ * The decoded value is a {@link PosixPath}; the encoded shape is the same string. A
  * locator with a lone surrogate cannot be written as canonical JSON, so it is
  * refused on construction and on decode.
  *
@@ -184,6 +184,7 @@ export declare namespace SourceTextExtractor {
  * ```
  *
  * @see {@link SourceTextIdentity.Encoded} for fields such as `scopeRef` and `sourceRef`
+ * @see {@link SourceTextLocator} for the path and Unicode restrictions on `locator`
  * @category models
  */
 export class SourceTextIdentity extends S.Opaque<SourceTextIdentity, { readonly brand: unique symbol }>()(

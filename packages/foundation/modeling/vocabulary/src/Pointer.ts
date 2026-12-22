@@ -423,7 +423,7 @@ const DirectionFromReverse = S.Literal(true).pipe(
  *
  * **Details**
  *
- * A node step of a lift, as read: a missing `reverse` reads as `Forward`, and a missing `fixed` as no concept.
+ * Without `reverse`, the {@link Direction} defaults to `Forward`. Without `fixed`, the step has no {@link FixedConceptRead}.
  *
  * @see {@link NodeStepRead.Encoded} for fields such as `property` and `node`
  * @category models

@@ -291,6 +291,8 @@ export declare namespace TomlLocalTime {
  * ```
  *
  * @see {@link TomlLocalDateTime.Encoded} for fields such as `year` and `month`
+ * @see {@link TomlLocalTime} for the time of day
+ * @see {@link TomlLocalDate} for the calendar date
  * @category models
  */
 export class TomlLocalDateTime extends S.Class<TomlLocalDateTime, { readonly brand: unique symbol }>(
@@ -349,6 +351,7 @@ export declare namespace TomlLocalDateTime {
  * ```
  *
  * @see {@link TomlOffsetDateTime.Encoded} for fields such as `year` and `month`
+ * @see {@link TomlLocalDateTime} for the date and time before adding an offset
  * @category models
  */
 export class TomlOffsetDateTime extends S.Class<TomlOffsetDateTime, { readonly brand: unique symbol }>(

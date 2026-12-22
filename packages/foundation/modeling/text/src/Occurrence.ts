@@ -182,8 +182,6 @@ export declare namespace Anchored {
  * The only occurrence identity: the content hash of the `occurrence/v1`
  * preimage, encoded `sha256:<64 hex>`.
  *
- * Type for {@link OccurrenceId}.
- *
  * **Example** (Check an occurrence id)
  *
  * ```ts

@@ -193,7 +193,7 @@ const projectBehindMake = (params: {
  *
  * **Details**
  *
- * {@link PortableTsconfig.make} narrows a resolved or bare compiler-options object to the allow-listed,
+ * {@link PortableTsconfig.make} narrows a {@link ResolvedTsconfig} or bare {@link CompilerOptions} object to the allow-listed,
  * machine-independent subset with `noEmit: true`, `composite: false`, and `$schema` stamped.
  *
  * **Example** (Keep checking options in a portable config)

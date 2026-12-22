@@ -41,8 +41,6 @@ import { $I } from "./internal/identity.ts"
  * The versioned quote normalizations a key can be minted under.
  * `nfkc-dehyphenate/v1` is NFKC, then the removal of in-word hyphen breaks.
  *
- * Type for {@link QuoteNormalization}.
- *
  * **Example** (Check a quote normalization)
  *
  * ```ts
@@ -90,8 +88,6 @@ export declare namespace QuoteNormalization {
  * Grouping key of a normalized quote, encoded `sha256:<64 hex>`. Not
  * injective: it groups repeated passages and never identifies an occurrence.
  *
- * Type for {@link QuoteKey}.
- *
  * **Example** (Check a quote key)
  *
  * ```ts
@@ -113,6 +109,7 @@ export declare namespace QuoteNormalization {
  * ```
  *
  * @see {@link QuoteKey.Encoded} for the digest string with its `sha256:` prefix
+ * @see {@link QuoteNormalization} for the versioned rules applied to the quote
  * @category models
  */
 export const QuoteKey = ContentHash.pipe(

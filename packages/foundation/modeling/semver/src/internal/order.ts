@@ -74,7 +74,7 @@ export declare namespace VersionParts {
  *
  * **Details**
  *
- * Pairs a relational operator with the {@link VersionParts} value used as its comparison bound.
+ * Pairs a {@link ComparatorOperator} with the {@link VersionParts} value used as its comparison bound.
  *
  * **Example** (Recognize a structural comparator)
  *

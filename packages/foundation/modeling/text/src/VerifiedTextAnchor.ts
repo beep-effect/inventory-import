@@ -198,6 +198,7 @@ export declare namespace VerifiedTextAnchorError {
  * ```
  *
  * @see {@link VerifySourceTextIdentityInput.Encoded} for fields such as `expectedSource` and `source`
+ * @see {@link verifySourceTextIdentity} for how the verifier checks the resolved source
  * @category models
  */
 export class VerifySourceTextIdentityInput extends S.Opaque<
@@ -361,7 +362,7 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
  *
  *
  * `expectedSource` is the identity authorized by the caller; `source` is the
- * identity actually resolved with `sourceText`. The verifier hashes
+ * identity actually resolved with `sourceText`. {@link verifyTextAnchor} hashes
  * `sourceText` and requires its digest to match that resolved identity. A
  * mismatch is evidence drift, not permission to rewrite an existing anchor.
  *
@@ -552,6 +553,7 @@ export declare namespace VerifiedTextAnchor {
  * ```
  *
  * @see {@link VerifiedTextAnchor.Encoded} for the accepted verified text anchor values
+ * @see {@link TextAnchorVerificationReceipt} for the structural record that can travel over the wire
  * @category models
  */
 export const VerifiedTextAnchor = S.declare<VerifiedTextAnchorValue>(VerifiedTextAnchorValue.is).pipe(

@@ -135,6 +135,7 @@ export declare namespace Position {
  * ```
  *
  * @see {@link UnitConversionRefusal.Encoded} for the input alternatives including `"SplitBoundary"` and `"OutOfRange"`
+ * @see {@link UnitConversionRefused} for the error that carries this reason
  * @category models
  */
 export const UnitConversionRefusal = LiteralKit(["SplitBoundary", "OutOfRange", "IllFormedText"]).pipe(

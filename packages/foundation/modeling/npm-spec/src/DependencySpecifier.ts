@@ -793,7 +793,7 @@ const DependencySpecifierBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedStr
  *
  * **Details**
  *
- * `protocolOf` returns a {@link DependencyProtocol}. The schema also provides `resolveWorkspace` and
+ * {@link DependencySpecifier.protocolOf} returns a {@link DependencyProtocol}. The schema also provides {@link DependencySpecifier.resolveWorkspace} and
  * the {@link DependencySpecifier.FromString} codec into {@link ClassifiedSpecifier}.
  *
  * **Example** (Classify and project dependency specifiers)

@@ -913,6 +913,7 @@ export declare namespace CompilerOptions {
  * ```
  *
  * @see {@link ClosedCompilerOptions.Encoded} for fields such as `target` and `module`
+ * @see {@link CompilerOptions} for the schema that preserves unknown options
  * @category models
  */
 export class ClosedCompilerOptions extends S.Opaque<ClosedCompilerOptions, { readonly brand: unique symbol }>()(

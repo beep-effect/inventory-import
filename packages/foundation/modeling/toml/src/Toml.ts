@@ -39,7 +39,7 @@ import { stringifyValue } from "./internal/stringifyValue.ts"
  *
  * **Details**
  *
- * Stringify deliberately emits only TOML 1.0.0 spellings — seconds always
+ * {@link Toml.stringifyWith} emits only TOML 1.0.0 spellings — seconds always
  * present in times, no `\e`/`\xHH` escapes, single-line inline tables — even
  * though {@link Toml.parse} accepts the full TOML 1.1.0 grammar. Every 1.0
  * document is valid 1.1, so this conservative-write/liberal-read asymmetry
@@ -105,6 +105,7 @@ export declare namespace TomlStringifyOptions {
  * ```
  *
  * @see {@link TomlParseError.Encoded} for the `_tag` and `diagnostics` fields
+ * @see {@link Toml.parse} for the operation that reports invalid TOML
  * @category errors
  */
 export class TomlParseError extends S.TaggedError<TomlParseError, { readonly brand: unique symbol }>(
@@ -240,6 +241,8 @@ export declare namespace TomlParseError {
  * ```
  *
  * @see {@link TomlStringifyError.Encoded} for the `_tag` and `diagnostic` fields
+ * @see {@link Toml.stringify} for the operation that raises this error
+ * @see {@link TomlDiagnostic} for the code and message explaining the failure
  * @category errors
  */
 export class TomlStringifyError extends S.TaggedError<TomlStringifyError, { readonly brand: unique symbol }>(

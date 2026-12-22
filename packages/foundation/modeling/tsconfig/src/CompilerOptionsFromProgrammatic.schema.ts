@@ -38,6 +38,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link ProgrammaticRecord.Encoded} for the string-keyed options record
+ * @see {@link CompilerOptionsFromProgrammatic} for the codec that accepts this record
  * @category models
  */
 export const ProgrammaticRecord = S.Record(S.String, S.Unknown).pipe(
@@ -83,6 +84,7 @@ export declare namespace ProgrammaticRecord {
  * ```
  *
  * @see {@link CompilerOptionsFromProgrammatic.Encoded} for the programmatic compiler options record
+ * @see {@link CompilerOptions} for the decoded compiler settings
  * @category models
  */
 export const CompilerOptionsFromProgrammatic = ProgrammaticRecord.pipe(

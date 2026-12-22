@@ -235,7 +235,7 @@ export declare namespace RangeSelector {
  * **Details**
  *
  * The one selector union beside the canonical `TextAnchor`, recursive through
- * `Refined` and `Range`.
+ * {@link RefinedSelector} and {@link RangeSelector}.
  *
  * **Example** (Decode a nested selector)
  *
@@ -253,7 +253,7 @@ export declare namespace RangeSelector {
  * Selector.guards.Refined(selector) // => true
  * ```
  *
- * @see {@link Selector.Encoded} for the alternatives defined by `SelectorEncoded`
+ * @see {@link Selector.Encoded} for the five encoded selector variants
  * @category models
  */
 export const Selector = S.Union([Position, QuoteSelector, FragmentSelector, RefinedSelector, RangeSelector]).pipe(
@@ -278,7 +278,7 @@ export declare namespace Selector {
   /**
    * Encoded selector.
    *
-   * @see {@link Selector} for the schema that checks the alternatives defined by `SelectorEncoded`
+   * @see {@link Selector} for the schema that checks the five selector variants by tag
    * @category models
    */
   export type Encoded = SelectorEncoded

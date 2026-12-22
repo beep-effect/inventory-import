@@ -797,6 +797,7 @@ const headerCommentAndOffset = {
  * ```
  *
  * @see {@link TomlTableHeader.Encoded} for fields such as `_tag` and `keyPath`
+ * @see {@link TomlKeyValue} for the shared rules for source spans
  * @category models
  */
 export class TomlTableHeader extends S.Opaque<TomlTableHeader, { readonly brand: unique symbol }>()(
@@ -853,6 +854,7 @@ export declare namespace TomlTableHeader {
  * ```
  *
  * @see {@link TomlArrayTableHeader.Encoded} for fields such as `_tag` and `keyPath`
+ * @see {@link TomlKeyValue} for the shared rules for source spans
  * @category models
  */
 export class TomlArrayTableHeader extends S.Opaque<TomlArrayTableHeader, { readonly brand: unique symbol }>()(

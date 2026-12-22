@@ -176,6 +176,11 @@ export declare namespace TomlStringifyErrorCode {
 /**
  * Union of all TOML error codes across all pipeline stages. Stage discrimination lives here (in the code), not in separate error classes.
  *
+ * **Details**
+ *
+ * {@link TomlLexErrorCode} covers tokenization. {@link TomlParseErrorCode} covers syntax.
+ * {@link TomlSemanticErrorCode} covers document rules and {@link TomlStringifyErrorCode} covers writing.
+ *
  * **Example** (Recognize a code across pipeline stages)
  *
  * ```ts
@@ -261,6 +266,7 @@ export declare namespace TomlErrorCode {
  * ```
  *
  * @see {@link TomlDiagnostic.Encoded} for fields such as `code` and `message`
+ * @see {@link TomlErrorCode} for the codes for each stage of processing
  * @category models
  */
 export class TomlDiagnostic extends S.Opaque<TomlDiagnostic, { readonly brand: unique symbol }>()(
