@@ -87,7 +87,7 @@ const automaticMatch = (run: Rehearsal) =>
     yield* reviewed(page)({ value: "3845", pending: 0 })
     const auto = yield* stateOf(page)
     yield* ensure("Automatic matching left missing columns or generated a manual press.")(
-      auto.draft.reviewing && auto.record.missing.length === 0 && auto.record.pending.length === 0
+      auto.draft.reviewing && A.isReadonlyArrayEmpty(auto.record.missing) && A.isReadonlyArrayEmpty(auto.record.pending)
     )
     yield* picture(page)("03-automatic-review")
     return auto.record
@@ -218,7 +218,7 @@ const play = Effect.gen(function* () {
   yield* reviewed(fourth.page)({ value: "3847", pending: 2 })
   const branch = yield* stateOf(fourth.page)
   yield* ensure("A new edit must end Redo.")(
-    branch.record.redo.length === 0 &&
+    A.isReadonlyArrayEmpty(branch.record.redo) &&
       !Eq.equals(branch.record.pending, redone.record.pending) &&
       (yield* step(() => fourth.page.getByRole("button", { name: "Redo", exact: true }).isDisabled()))
   )

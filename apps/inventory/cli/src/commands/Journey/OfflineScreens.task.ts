@@ -92,7 +92,7 @@ const verifyStaticEntry = ({
 }) =>
   ensure("A non-static or authenticated response entered the rehearsal cache.")(
     url.origin === securityOrigin &&
-      url.search === "" &&
+      Str.isEmpty(url.search) &&
       entry.requestMethod === "GET" &&
       /^\/offline-import\/(?:assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|wasm|data))?$/.test(url.pathname) &&
       entry.responseStatus === 200

@@ -253,7 +253,7 @@ export const verifyEdit = Effect.fn("journey.verifyEdit")(function* (
   const map = A.head(draft.pending)
   const press = A.last(draft.pending)
   const retained = ensure("The private history did not retain the exact mapping and dependent edit.")
-  yield* retained(draft.reviewing && draft.pending.length === 2 && draft.redo.length === 0)
+  yield* retained(draft.reviewing && draft.pending.length === 2 && A.isReadonlyArrayEmpty(draft.redo))
   if (O.isNone(map) || O.isNone(press)) return yield* retained(false)
   yield* retained(isSkuMapping(map.value))
   yield* retained(press.value.id !== map.value.id && O.contains(press.value.after, map.value.id))
