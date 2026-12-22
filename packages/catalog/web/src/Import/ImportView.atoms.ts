@@ -1,25 +1,20 @@
 /**
  * One import as this tab holds it: its view, its staged rows and the workbook it was read from. The rule this file
- * protects: a staged file's rows, which never change, are asked for once and kept for the page, and an import found
- * removed is let go and named whatever step the page draws.
+ * protects: the page reads a staged file's rows just once because they never change.
  *
  * @packageDocumentation
  */
 
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogApi } from "../Catalog.runtime.ts"
-import { removedHere } from "../Draft/Draft.runtime.ts"
 import type { OpenWorkbook } from "./values/OpenWorkbook.value.ts"
 
 /**
@@ -57,30 +52,6 @@ export const importViewOf = perKey((id: ImportId) =>
  * @category constructors
  */
 export const importViewShownOf = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importViewOf(id)))
-
-/**
- * Mounted by the import page, whatever it draws: an import opened by its address and found removed has no step to
- * follow its draft, and what the person's closed tabs kept for it is let go and named here all the same.
- *
- * @category constructors
- */
-export const followRemovalOf = perKey((id: ImportId) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
-      const registry = get.registry
-      get.subscribe(
-        importViewShownOf(id),
-        (result) => {
-          if (!AsyncResult.isFailure(result) || result.waiting) return
-          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(ImportNotFound.is))
-          if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
-        },
-        { immediate: true }
-      )
-    }),
-    0
-  )
-)
 
 /**
  * One staged file's rows. They never change once staged: asked for once and kept for the page.

@@ -26,12 +26,18 @@ import { resultAnswerOf } from "../Result/ResultRead.atoms.ts"
 import { ResultShown } from "../Result/ResultShown.component.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
-import { noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
+import {
+  followRemovalOf,
+  importPageViewOf,
+  noImport,
+  nothingToFollow,
+  readAgainWhenBackOf
+} from "./ImportPage.atoms.ts"
 import { importStepOf, stepAddress } from "./ImportPage.rules.ts"
 import { ImportPageBody } from "./ImportPageBody.component.tsx"
 import { ImportPageSkeleton } from "./ImportPageSkeleton.component.tsx"
 import { ImportPageSteps } from "./ImportPageSteps.component.tsx"
-import { followRemovalOf, importTableOf, importViewShownOf } from "./ImportView.atoms.ts"
+import { importTableOf } from "./ImportView.atoms.ts"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
@@ -63,7 +69,7 @@ export function ImportPage() {
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followRemovalOf }))
   // Could not be read: read again by itself once the connection is back.
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBackOf }))
-  const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importViewShownOf }))
+  const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importPageViewOf }))
   const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTableOf }))
   const view = openedOf({ read: viewRead, isGone: ImportNotFound.is })
   const table = openedOf({ read: tableRead, isGone: ImportNotFound.is })
