@@ -1,6 +1,43 @@
 /**
- * The orderings that decide whether the review's model holds the recorded decisions, as stories on the model in memory:
- * who may act, an import that is not open, the confirm, the take-back, a match, an opening, and every depth of an
+ * Review decisions, permissions and undo on the model in memory. Group.story.test.ts covers groups.
+ * StoryCoverage.test.ts checks that each command and refusal appears. Assert every affected instance after
+ * an accepted step. A story fails on any event or refusal left unaccounted for.
+ *
+ * Where the cases in WaitedRows went when one command replaced a batch save (parent of 8cdd05a771).
+ * The right column gives the opening words of the story in this file. The two checks that used to run
+ * between comparing and writing have no such interval in Deciding. Its transition rules are checked by
+ * Deciding.prove.test.ts even when both presses come from one person.
+ *
+ * | WaitedRows.test.ts | Review story or reason the case ended |
+ * | --- | --- |
+ * | Decided since, other rows written | a stale row leaves the next row free |
+ * | Stored value among those named | use mine |
+ * | Empty decision and none | a save that leaves the row as it is |
+ * | Clear over a new decision or a seen one | a clear must name the decision it clears |
+ * | Sent twice after a lost answer | a press sent twice with a match landing between |
+ * | Use mine | use mine |
+ * | Unnamed rows and extra keys in over | a stale row leaves the next row free. Each command names one row. |
+ * | A colleague changes this row | when someone else decided the row first |
+ * | A colleague changes another row | another person's act lands before the screen's own waiting act |
+ * | A colleague puts back a row | when the decision its sender saw was taken back and an older one is there again |
+ * | Confirm wins | on a confirmed import nothing is reviewed |
+ * | Every retry overtaken | The retry loop left. A stale first attempt ends in when someone else decided the row first. |
+ * | Another tab of the same sender | a stale row leaves the next row free |
+ * | The store reports moved even on an empty delta | No revision comparison. See a save that leaves the row as it is. |
+ * | Viewer and stranger | a viewer changes nothing / an admin of another organization changes nothing |
+ * | A save of the stored value after comparison | No second write. See a save that leaves the row as it is. |
+ *
+ * | WaitedRows.property.test.ts | Review story or reason the case ended |
+ * | --- | --- |
+ * | Each unnamed row is safe to write | use mine / a press drawn before an undo / a decision its sender saw |
+ * | Defect with unchanged row | The old runner left. Story requires the exact typed refusal in each of these cases. |
+ * | Typed refusal with unchanged row | when the decision its sender saw was taken back and an older one is there again |
+ *
+ * | WaitedRows.slow.test.ts | Review story |
+ * | --- | --- |
+ * | A stale decision beside a writable row | a stale row leaves the next row free |
+ * | Own decision, set or cleared | a save that leaves the row as it is |
+ * | Viewer and stranger | a viewer changes nothing / an id no import has |
  *
  * @packageDocumentation
  */
@@ -15,12 +52,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-// undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
-// `sometimes` rule only finds one sequence that takes it); these stories do. Every command is sent and every rejection
-// named in a story here or in `Group.story.test.ts`, and `StoryCoverage.test.ts` fails on one that is not, naming it.
-//
-// The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so
-// nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
 
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -1491,6 +1522,35 @@ it.effect("an undo does not reach past a confirm that stands", () =>
 )
 
 // ---- rows and undo
+it.effect("a stale row leaves the next row free, even when both tabs belong to Dana", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, dana),
+    Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: kept })),
+    ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
+    Story.when(act({ row: "row-12", step: "d2", saw: 0, flags: leftOut })),
+    Story.rejected(DecidedSince.make({ by: "dana", change: 1 })),
+    Story.then(row12),
+    Story.then(life),
+    Story.when(act({ row: "row-3", step: "d3", saw: 0, flags: leftOut })),
+    ...recorded({ change: 2, by: "dana", step: "d3", flags: leftOut }, row3, "row-3")
+  )
+)
+it.effect("a clear must name the decision it clears", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, dana),
+    Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: kept })),
+    ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
+    Story.provide(CurrentActor, ana),
+    Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: "{}" })),
+    Story.rejected(DecidedSince.make({ by: "dana", change: 1 })),
+    Story.then(row12),
+    Story.then(life),
+    Story.when(act({ row: "row-12", step: "a1", saw: 1, flags: "{}" })),
+    ...recorded({ change: 2, by: "ana", step: "a1", flags: "{}" }, row12, "row-12")
+  )
+)
 it.effect("when someone else decided the row first, the act is refused with whose decision is there", () =>
   story(
     Story.given(life, staged, counted({ change: 1, step: "d1", row: "row-12", by: "dana", flags: kept })),
