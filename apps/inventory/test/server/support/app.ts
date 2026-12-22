@@ -238,7 +238,7 @@ const modelsWithMemberRows = Models.overHosted().pipe(
   Layer.provide(
     modelsOn({
       platform: clockedPlatform,
-      sessions: Layer.effect(SessionLookup, Effect.service(SessionLookup)),
+      sessions: SessionLookup.pipe(Layer.effect(SessionLookup)),
       catalogStores: CatalogStoresD1,
       accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
       knowledgeStores: KnowledgeModelStoresMemory,
@@ -906,7 +906,13 @@ const accountsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.m
 export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
 
 /** Starting sign-in app settings for a fixture. */
-export const signInStart = { settings: {}, production: false, limit: AddressLimit.open, docs: false }
+export const signInStart = {
+  settings: {},
+  memberRowsD1: false,
+  production: false,
+  limit: AddressLimit.open,
+  docs: false
+}
 
 /**
  * Sign-in end to end: the app exactly as the Worker builds it (the session identity, Better Auth's routes beside the
@@ -915,7 +921,7 @@ export const signInStart = { settings: {}, production: false, limit: AddressLimi
  */
 export const signInApp = (options: {
   /** Project the access model's events onto the same D1 database Better Auth uses. */
-  readonly memberRowsD1?: boolean
+  readonly memberRowsD1: boolean
   readonly settings: Record<string, string>
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */

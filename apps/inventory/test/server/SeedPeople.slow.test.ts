@@ -7,9 +7,11 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -63,32 +65,41 @@ const snapshot = Effect.gen(function* () {
       })
   })(undefined)
   return { members, markers }
-}).pipe(Effect.provide(Drizzle.layer), Effect.orDie)
+}).pipe(Effect.orDie)
 
 const reading = { method: "GET", body: O.none(), extra: {} } as const
 
-layer(
-  signInApp({
-    ...signInStart,
-    settings: { AUTH_OPERATOR_EMAILS: operatorEmail },
-    memberRowsD1: true,
-    production: true
-  }),
-  { timeout: "60 seconds" }
-)("seeding stored memberships", (it) => {
+const seedClient = Layer.unwrap(
+  Effect.map(TestFetch, ({ handle }) =>
+    standInHttp((request) =>
+      request.pipe(
+        HttpClientRequest.setHeader("cf-connecting-ip", "10.0.3.3"),
+        HttpClientRequest.toWeb,
+        Effect.orDie,
+        Effect.flatMap(handle),
+        Effect.map((response) => HttpClientResponse.fromWeb(request, response))
+      )
+    )
+  )
+)
+
+// Both the seed command and the SQL snapshots use this one site's database.
+const site = signInApp({
+  ...signInStart,
+  settings: { AUTH_OPERATOR_EMAILS: operatorEmail },
+  memberRowsD1: true,
+  production: true
+})
+const fixture = Layer.merge(seedClient, Drizzle.layer).pipe(Layer.provideMerge(site))
+
+layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => {
   it.effect(
     "keeps the same six memberships and model positions on a second seed and scopes each admin's list",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch | Effect.Services<typeof snapshot>> {
-      const { handle } = yield* TestFetch
-      const http = standInHttp((request) =>
-        request.pipe(
-          HttpClientRequest.setHeader("cf-connecting-ip", "10.0.3.3"),
-          HttpClientRequest.toWeb,
-          Effect.orDie,
-          Effect.flatMap(handle),
-          Effect.map((response) => HttpClientResponse.fromWeb(request, response))
-        )
-      )
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      TestFetch | HttpClient.HttpClient | Effect.Services<typeof snapshot>
+    > {
       const operator = yield* S.decodeEffect(SeedOperator)({
         email: operatorEmail,
         password: testAccountPassword
@@ -97,7 +108,7 @@ layer(
         site: { origin: testOrigin, access: O.none() },
         operator,
         adminPassword: Redacted.make(testAccountPassword)
-      }).pipe(Effect.provide(http), Effect.orDie)
+      }).pipe(Effect.orDie)
       yield* seed
       const once = yield* snapshot
       expect(A.map(once.members, (row) => [row.organizationId, row.id, row.userId, row.role])).toEqual([
