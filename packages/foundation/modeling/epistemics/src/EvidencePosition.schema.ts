@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link ExtractorConfidence.Encoded} for the input alternatives `Present.Encoded` and `Absent.Encoded`
+ * @see {@link ReportedConfidence} for the value carried when confidence is present
  * @category models
  */
 export const ExtractorConfidence = makeSignal(ReportedConfidence).pipe(

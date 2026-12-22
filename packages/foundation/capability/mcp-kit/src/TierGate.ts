@@ -94,6 +94,7 @@ export declare namespace TierGateSettlement {
  * ```
  *
  * @see {@link TierGateOutcome.Encoded} for the input alternatives `"approved"` and `"refused"`
+ * @see {@link TierGateAuditRecord} for the decision recorded for an audit
  * @category models
  */
 // literal-case: the outcome is a word of the persisted audit record.

@@ -108,6 +108,7 @@ export declare namespace MissingClaimCreationFact {
  * ```
  *
  * @see {@link ClaimReference.Encoded} for the input alternatives `Imported.Encoded` and `Native.Encoded`
+ * @see {@link ClaimImportLedger} for the possible sources of an imported claim
  * @category models
  */
 export const ClaimReference = S.TaggedUnion({

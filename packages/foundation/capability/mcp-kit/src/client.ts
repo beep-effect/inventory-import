@@ -376,7 +376,8 @@ export declare namespace JsonRpcMessage {
  * // => '{"jsonrpc":"2.0","method":"ping"}'
  * ```
  *
- * @see {@link JsonRpcMessageFromLine.Encoded} for the json rpc message from line supplied as a string
+ * @see {@link JsonRpcMessageFromLine.Encoded} for the JSON text before decoding
+ * @see {@link JsonRpcMessage} for the message decoded from the line
  * @category models
  */
 export const JsonRpcMessageFromLine = S.fromJsonString(JsonRpcMessage).pipe(
@@ -395,7 +396,7 @@ export declare namespace JsonRpcMessageFromLine {
   /**
    * Encoded representation of {@link JsonRpcMessageFromLine}.
    *
-   * @see {@link JsonRpcMessageFromLine} for the schema that checks the json rpc message from line supplied as a string
+   * @see {@link JsonRpcMessageFromLine} for how one line of JSON becomes a message
    * @category models
    */
   export type Encoded = string
@@ -870,6 +871,7 @@ export const decodeHttpMessages: {
  * ```
  *
  * @see {@link McpHttpExchange.Encoded} for the `status` and `messages` fields
+ * @see {@link JsonRpcMessage} for the shape of each response message
  * @category models
  */
 export class McpHttpExchange extends S.Opaque<McpHttpExchange, { readonly brand: unique symbol }>()(
@@ -1092,6 +1094,7 @@ const codecFor = RpcSerialization.json.codecFor
  * ```
  *
  * @see {@link McpHttpProtocolOptions.Encoded} for fields such as `url` and `client`
+ * @see {@link McpClientOptions} for the options shared with other transports
  * @category models
  */
 export class McpHttpProtocolOptions extends S.Opaque<McpHttpProtocolOptions, { readonly brand: unique symbol }>()(

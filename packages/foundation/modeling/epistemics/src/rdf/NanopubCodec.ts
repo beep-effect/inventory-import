@@ -299,6 +299,8 @@ export const mintNanopubId: {
  * ```
  *
  * @see {@link NanopubIris.Encoded} for fields such as `publication` and `head`
+ * @see {@link NanopubId} for the identifier used to derive the IRIs
+ * @see {@link nanopubIris} for how to derive the IRIs from a publication identifier
  * @category models
  */
 export class NanopubIris extends S.Opaque<NanopubIris, { readonly brand: unique symbol }>()(

@@ -100,6 +100,7 @@ export declare namespace WinkIntrinsicNounActivationReason {
  * ```
  *
  * @see {@link WinkIntrinsicNounError.Encoded} for fields such as `_tag` and `reason`
+ * @see {@link WinkIntrinsicSourceWork} for the bounds on the debit and remaining work
  * @category errors
  */
 export class WinkIntrinsicNounError extends S.TaggedError<WinkIntrinsicNounError, { readonly brand: unique symbol }>(

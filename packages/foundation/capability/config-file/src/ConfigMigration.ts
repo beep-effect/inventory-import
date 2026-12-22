@@ -80,6 +80,7 @@ const phaseWords = ConfigMigrationPhase.match({
  * ```
  *
  * @see {@link ConfigMigrationError.Encoded} for fields such as `_tag` and `version`
+ * @see {@link ConfigMigrationPhase} for the stages at which a migration can fail
  * @category errors
  */
 export class ConfigMigrationError extends S.TaggedError<ConfigMigrationError, { readonly brand: unique symbol }>(

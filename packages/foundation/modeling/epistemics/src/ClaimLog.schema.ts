@@ -426,6 +426,7 @@ export declare namespace ClaimLogViolation {
  * ```
  *
  * @see {@link AppendResult.Encoded} for the input alternatives `Appended.Encoded` and `Refused.Encoded`
+ * @see {@link ClaimLogViolation} for the reasons an append can be refused
  * @category models
  */
 export const AppendResult = S.TaggedUnion({

@@ -79,6 +79,7 @@ type ApiKeyRequiredFailureParamsInput = Exclude<(typeof ApiKeyRequiredFailurePar
  * ```
  *
  * @see {@link ApiKeyRequiredFailure.Encoded} for fields such as `error` and `tool`
+ * @see {@link SourceAuthRegistration} for the credential policy for the source
  * @category models
  */
 export class ApiKeyRequiredFailure extends S.Opaque<ApiKeyRequiredFailure, { readonly brand: unique symbol }>()(

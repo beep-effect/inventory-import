@@ -99,6 +99,7 @@ export declare namespace ConfigSourceRef {
  * ```
  *
  * @see {@link ConfigEventPayload.Encoded} for the input alternatives including `Discovered.Encoded` and `NotFound.Encoded`
+ * @see {@link ConfigSourceRef} for how an event identifies its source
  * @category models
  */
 export const ConfigEventPayload = S.TaggedUnion({
@@ -436,6 +437,7 @@ export declare namespace ConfigEventPayload {
  * ```
  *
  * @see {@link ConfigEvent.Encoded} for the `timestamp` and `event` fields
+ * @see {@link ConfigEventPayload} for the events that can carry this timestamp
  * @category models
  */
 export class ConfigEvent extends S.Opaque<ConfigEvent, { readonly brand: unique symbol }>()(

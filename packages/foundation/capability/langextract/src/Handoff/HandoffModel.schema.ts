@@ -89,7 +89,7 @@ interface CandidateEncoded extends ExtractionCandidate.Encoded {
  * reading.candidate // => 0
  * ```
  *
- * @see {@link ExtractionReading.Encoded} for the `alignment` field
+ * @see {@link ExtractionReading.Encoded} for the candidate fields and their alignment
  * @category models
  */
 export class ExtractionReading extends S.Opaque<ExtractionReading, { readonly brand: unique symbol }>()(
@@ -103,7 +103,7 @@ export declare namespace ExtractionReading {
   /**
    * Encoded representation of {@link ExtractionReading}.
    *
-   * @see {@link ExtractionReading} for the schema that checks the `alignment` field
+   * @see {@link ExtractionReading} for how the schema checks the candidate fields and their alignment
    * @category models
    */
   export interface Encoded extends CandidateEncoded {
@@ -136,6 +136,7 @@ export declare namespace ExtractionReading {
  * ```
  *
  * @see {@link ResidualCandidate.Encoded} for fields such as `alignment` and `anchor`
+ * @see {@link ResidualReason} for the reasons a candidate can remain unresolved
  * @category models
  */
 export class ResidualCandidate extends S.Opaque<ResidualCandidate, { readonly brand: unique symbol }>()(

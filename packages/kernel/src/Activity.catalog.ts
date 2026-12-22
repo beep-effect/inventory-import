@@ -290,7 +290,7 @@ export declare namespace ActivityFact {
 /**
  * The facts recorded for a browser-prepared or server-issued CSV
  *
- * @see {@link DownloadFact.Encoded} for the `Downloaded` record
+ * @see {@link DownloadFact.Encoded} for the `Downloaded` and `ReviewDownload` records
  * @category models
  */
 export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
@@ -305,7 +305,7 @@ export declare namespace DownloadFact {
   /**
    * The two CSV receipt variants as stored.
    *
-   * @see {@link DownloadFact} for the schema that checks the `Downloaded` record
+   * @see {@link DownloadFact} for how the schema distinguishes `Downloaded` from `ReviewDownload`
    * @category models
    */
   export type Encoded = Extract<ActivityFact.Encoded, { readonly _tag: "Downloaded" | "ReviewDownload" }>

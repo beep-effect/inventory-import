@@ -156,6 +156,7 @@ export declare namespace TextArtifactReference {
  * ```
  *
  * @see {@link TextSpan.Encoded} for fields such as `endOffset` and `startOffset`
+ * @see {@link TextSpanBase} for the offsets before the span checks run
  * @category models
  */
 export const TextSpan = TextSpanBase.check(

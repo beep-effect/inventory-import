@@ -492,6 +492,7 @@ export declare namespace PageOcrTiming {
  * ```
  *
  * @see {@link PageOcrResult.Encoded} for fields such as `confidence` and `engine`
+ * @see {@link PageOcrRequest} for the page sent to the OCR engine
  * @category models
  */
 export class PageOcrResult extends S.Opaque<PageOcrResult, { readonly brand: unique symbol }>()(

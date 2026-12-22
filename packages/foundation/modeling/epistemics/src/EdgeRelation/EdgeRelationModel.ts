@@ -68,6 +68,7 @@ export declare namespace EdgeRelation {
  * ```
  *
  * @see {@link SymmetricEdgeRelation.Encoded} for the `"Contradicts"` input for SymmetricEdgeRelation
+ * @see {@link EdgeRelation} for the full set of relations
  * @category models
  */
 export const SymmetricEdgeRelation = EdgeRelationBase.pick(["Contradicts"]).pipe(

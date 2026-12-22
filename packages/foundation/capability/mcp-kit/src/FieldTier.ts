@@ -339,6 +339,8 @@ export declare namespace OversizedFieldProjection {
  * ```
  *
  * @see {@link FetchableHandle.Encoded} for fields such as `handleId` and `expiresAt`
+ * @see {@link FieldProjectionOutcome} for where a reader receives the handle
+ * @see {@link projectWithinBudget} for how the caller supplies a handle
  * @category models
  */
 export class FetchableHandle extends S.Opaque<FetchableHandle, { readonly brand: unique symbol }>()(

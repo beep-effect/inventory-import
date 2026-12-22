@@ -215,7 +215,7 @@ export declare namespace VerifiedSpanAttemptFailureStage {
  * VerifiedSpanAttemptFailureReason.is.StaleSource("StaleSource") // => true
  * ```
  *
- * @see {@link VerifiedSpanAttemptFailureReason.Encoded} for the input alternatives `VerifiedSpanErrorReason.Encoded` and `VerifiedTextAnchorErrorReason.Encoded`
+ * @see {@link VerifiedSpanAttemptFailureReason.Encoded} for the input alternatives {@link VerifiedSpanErrorReason.Encoded} and {@link VerifiedTextAnchorErrorReason.Encoded}
  * @category models
  */
 export const VerifiedSpanAttemptFailureReason = LiteralKit([
@@ -233,7 +233,7 @@ export declare namespace VerifiedSpanAttemptFailureReason {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptFailureReason}.
    *
-   * @see {@link VerifiedSpanAttemptFailureReason} for the schema that distinguishes the cases `VerifiedSpanErrorReason.Encoded` and `VerifiedTextAnchorErrorReason.Encoded`
+   * @see {@link VerifiedSpanAttemptFailureReason} for the schema that distinguishes the cases {@link VerifiedSpanErrorReason.Encoded} and {@link VerifiedTextAnchorErrorReason.Encoded}
    * @category models
    */
   export type Encoded = VerifiedSpanErrorReason.Encoded | VerifiedTextAnchorErrorReason.Encoded
@@ -404,7 +404,7 @@ class VerifiedSpanAttemptNoCandidates extends S.Opaque<
  * VerifiedSpanAttemptOutcome.cases.NoCandidates.make({}).status // => "NoCandidates"
  * ```
  *
- * @see {@link VerifiedSpanAttemptOutcome.Encoded} for the input alternatives including `VerifiedOutcomeEncoded` and `FailedOutcomeEncoded`
+ * @see {@link VerifiedSpanAttemptOutcome.Encoded} for the verified, failed and no-candidate records
  * @category models
  */
 export const VerifiedSpanAttemptOutcome = S.Union([
@@ -441,7 +441,7 @@ export declare namespace VerifiedSpanAttemptOutcome {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptOutcome}.
    *
-   * @see {@link VerifiedSpanAttemptOutcome} for the schema that distinguishes the cases including `VerifiedOutcomeEncoded` and `FailedOutcomeEncoded`
+   * @see {@link VerifiedSpanAttemptOutcome} for how the schema distinguishes the three outcomes by status
    * @category models
    */
   export type Encoded = VerifiedOutcomeEncoded | FailedOutcomeEncoded | NoCandidatesOutcomeEncoded
@@ -590,6 +590,9 @@ const hasConsistentAttemptOutcome = (attempt: AttemptRecordFields): boolean =>
  * ```
  *
  * @see {@link VerifiedSpanAttemptRecord.Encoded} for fields such as `attemptId` and `attemptedAt`
+ * @see {@link VerifiedSpanAttemptFailure} for the details recorded on failure
+ * @see {@link VerifiedSpanAttemptOutcome} for the possible outcomes of an attempt
+ * @see {@link VerifiedSpanAttemptKind} for the kinds of attempt
  * @category models
  */
 export class VerifiedSpanAttemptRecord extends S.Opaque<VerifiedSpanAttemptRecord, { readonly brand: unique symbol }>()(
@@ -826,6 +829,7 @@ export declare namespace BeginVerifiedSpanHistoryInput {
  * ```
  *
  * @see {@link ContinueVerifiedSpanHistoryInput.Encoded} for the inherited run fields
+ * @see {@link VerifiedSpanHistory} for the history that supplies the inherited run fields
  * @category models
  */
 export class ContinueVerifiedSpanHistoryInput extends S.Opaque<

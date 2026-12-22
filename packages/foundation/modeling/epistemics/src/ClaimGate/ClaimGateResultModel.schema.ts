@@ -136,6 +136,7 @@ const ClaimGateVerdict = LiteralKit(["Admitted", "Rejected"]).pipe(
  * ```
  *
  * @see {@link ClaimGateResult.Encoded} for the input alternatives `Admitted.Encoded` and `Rejected.Encoded`
+ * @see {@link ClaimGateViolation} for the reasons a claim can be rejected
  * @category models
  */
 export const ClaimGateResult = ClaimGateVerdict.toTaggedUnion("verdict")({

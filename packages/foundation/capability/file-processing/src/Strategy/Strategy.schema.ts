@@ -147,6 +147,7 @@ const fileFormatFamilies = [
  * ```
  *
  * @see {@link FileFormatFamily.Encoded} for the input alternatives including `"Doc"` and `"Docx"`
+ * @see {@link FileProcessingCapability} for the operations available for a format
  * @category models
  */
 export const FileFormatFamily = LiteralKit(fileFormatFamilies).pipe(

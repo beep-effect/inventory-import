@@ -240,7 +240,8 @@ interface GroundedAlignedEncoded extends GroundedCommonEncoded {
  * GroundedExtraction.guards.MatchExact(party) // => true
  * ```
  *
- * @see {@link GroundedExtractionMatchExact.Encoded} for the `alignmentStatus` field
+ * @see {@link GroundedExtractionMatchExact.Encoded} for the extraction fields and the required alignment status
+ * @see {@link GroundedExtraction} for all alignment cases
  * @category models
  */
 export class GroundedExtractionMatchExact extends S.Opaque<
@@ -289,7 +290,8 @@ export declare namespace GroundedExtractionMatchExact {
  * term.alignmentStatus // => "MatchLesser"
  * ```
  *
- * @see {@link GroundedExtractionMatchLesser.Encoded} for the `alignmentStatus` field
+ * @see {@link GroundedExtractionMatchLesser.Encoded} for the extraction fields and the required alignment status
+ * @see {@link GroundedExtraction} for all alignment cases
  * @category models
  */
 export class GroundedExtractionMatchLesser extends S.Opaque<
@@ -337,7 +339,8 @@ export declare namespace GroundedExtractionMatchLesser {
  * term.anchor.endChar - term.anchor.startChar // => 14
  * ```
  *
- * @see {@link GroundedExtractionMatchMinimalFold.Encoded} for the `alignmentStatus` field
+ * @see {@link GroundedExtractionMatchMinimalFold.Encoded} for the extraction fields and the required alignment status
+ * @see {@link GroundedExtraction} for all alignment cases
  * @category models
  */
 export class GroundedExtractionMatchMinimalFold extends S.Opaque<
@@ -389,7 +392,8 @@ export declare namespace GroundedExtractionMatchMinimalFold {
  * O.isSome(filingDate.confidence) // => true
  * ```
  *
- * @see {@link GroundedExtractionMatchFuzzy.Encoded} for the `alignmentStatus` field
+ * @see {@link GroundedExtractionMatchFuzzy.Encoded} for the extraction fields and the required alignment status
+ * @see {@link GroundedExtraction} for all alignment cases
  * @category models
  */
 export class GroundedExtractionMatchFuzzy extends S.Opaque<
@@ -432,7 +436,8 @@ export declare namespace GroundedExtractionMatchFuzzy {
  * "anchor" in hallucinated // => false
  * ```
  *
- * @see {@link GroundedExtractionUnaligned.Encoded} for the `alignmentStatus` field
+ * @see {@link GroundedExtractionUnaligned.Encoded} for the extraction fields and the required alignment status
+ * @see {@link GroundedExtraction} for all alignment cases
  * @category models
  */
 export class GroundedExtractionUnaligned extends S.Opaque<
@@ -543,6 +548,7 @@ export declare namespace GroundedExtraction {
  * ```
  *
  * @see {@link LangExtractRequest.Encoded} for fields such as `source` and `examples`
+ * @see {@link LangExtractOptions} for the options that control extraction
  * @category models
  */
 export class LangExtractRequest extends S.Opaque<LangExtractRequest, { readonly brand: unique symbol }>()(
