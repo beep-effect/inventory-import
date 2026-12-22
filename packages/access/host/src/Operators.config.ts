@@ -39,8 +39,8 @@ import { PluginStores } from "./AuthComposition.config.ts"
 import { VerifiedFlag } from "./internal/authRead.ts"
 import type { SignInRequest } from "./internal/changesSignIn.ts"
 import { changesSignIn } from "./internal/changesSignIn.ts"
-import { $I } from "./internal/identity.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
+import { activeSession, marked } from "./internal/supportSession.ts"
 
 /** How long an operator may stay signed in as a person. */
 const impersonationHour = 60 * 60 * 1000
@@ -112,22 +112,6 @@ interface OperatorSession {
   readonly user: { readonly id: string; readonly name: string; readonly email: string; readonly emailVerified: boolean }
   readonly session: { readonly token: string }
 }
-
-class Impersonation extends S.Opaque<Impersonation, { readonly brand: unique symbol }>()(
-  S.Struct({
-    impersonatedBy: S.OptionFromOptionalNullOr(S.String).pipe(
-      S.annotateKey({ description: "The operator signed in as this person, when the session is marked" })
-    )
-  }).pipe($I.annotate("Impersonation", { description: "The operator a session impersonates for, when it is marked" }))
-) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
-}
-
-const marked = (session: unknown) =>
-  O.match(Impersonation.decodeUnknownOption(session), {
-    onNone: () => false,
-    onSome: ({ impersonatedBy }) => O.exists(impersonatedBy, Str.isNonEmpty)
-  })
 
 /**
  * A signed-in account whose email {@link namesOperator} finds on the list and whose verification flag
@@ -411,10 +395,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
             A.contains(membershipPaths, context.path) || A.contains(grantPaths, context.path) || changesSignIn(context),
           handler: createAuthMiddleware(
             Effect.fn("Operators.guardSupportSession")(function* (ctx): Effect.fn.Return<void, APIError> {
-              const found = yield* Effect.tryPromise({
-                try: () => getAuthoritativeSessionFromCtx(ctx),
-                catch: kept
-              }).pipe(Effect.map(O.fromNullOr))
+              const found = yield* activeSession(ctx)
               if (O.isNone(found)) return
               const session = found.value
               const impersonating = marked(session.session)

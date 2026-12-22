@@ -18,6 +18,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api"
 
 import { hook } from "@beep/better-auth/Hooks"
 
+import { activeSession } from "./supportSession.ts"
+
 type RequestHeaders = { readonly headers?: Headers | undefined }
 
 /**
@@ -56,19 +58,6 @@ export const boundSessionCreation = (input: {
   const expected = O.flatMap(O.fromNullishOr(input.context), freshAccount)
   return O.exists(expected, (userId) => userId !== input.userId) ? Effect.fail(freshAccountChanged()) : Effect.void
 }
-
-const activeAccount = Effect.fnUntraced(function* (ctx: GenericEndpointContext): Effect.fn.Return<O.Option<string>> {
-  // Read the signed session without refreshing it or writing a cookie on a refused request.
-  const cookie = ctx.context.authCookies.sessionToken
-  const token = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-  if (!P.isString(token)) return O.none()
-  const current = yield* Effect.promise(() => ctx.context.internalAdapter.findSession(token))
-  const now = yield* DateTime.nowAsDate
-  return O.fromNullOr(current).pipe(
-    O.filter(({ session, user }) => session.expiresAt > now && session.userId === user.id),
-    O.map(({ user }) => user.id)
-  )
-})
 
 const pendingAccount = Effect.fnUntraced(function* (ctx: GenericEndpointContext): Effect.fn.Return<O.Option<string>> {
   // Better Auth's two-factor plugin replaces the active cookie with this signed verification identifier.
@@ -155,7 +144,7 @@ const requireOriginalAccount = Effect.fnUntraced(function* (
 ): Effect.fn.Return<void, APIError> {
   const expected = freshAccount(ctx)
   if (O.isNone(expected)) return
-  const current = yield* activeAccount(ctx)
+  const current = yield* activeSession(ctx).pipe(Effect.map(O.map(({ user }) => user.id)))
   if (verifiesPendingSignIn(ctx)) {
     // With an active session, the native verifier uses that session instead of completing the pending sign-in.
     if (O.isSome(current)) return yield* Effect.fail(freshAccountChanged())

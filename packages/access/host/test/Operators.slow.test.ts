@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, vi } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
@@ -18,6 +18,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
+import type { InternalAdapter } from "@better-auth/core"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
@@ -74,6 +75,7 @@ interface MemberRow {
 }
 interface Store {
   readonly user: ReadonlyArray<AccountRow>
+  readonly passkey: ReadonlyArray<{ readonly id: string }>
   readonly session: ReadonlyArray<SessionRow>
   readonly member: ReadonlyArray<MemberRow>
   readonly operatorActivity?: ReadonlyArray<ActivityRow>
@@ -92,6 +94,7 @@ const declarations = () =>
 const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
     readonly store: Store
+    readonly adapter: InternalAdapter
     readonly browser: () => {
       readonly saveSpanish: Effect.Effect<void, AuthCallFailed>
       readonly registration: Effect.Effect<Response, AuthCallFailed>
@@ -132,7 +135,18 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
     ],
     session: [],
     verification: [],
-    passkey: [],
+    passkey: [
+      {
+        id: "fixture",
+        userId: person.id,
+        credentialID: "fixture",
+        publicKey: "fixture",
+        counter: 0,
+        deviceType: "singleDevice",
+        backedUp: false,
+        createdAt: at(0)
+      }
+    ],
     organization: [{ id: "org_prairie", name: "Prairie", slug: "prairie", createdAt: at(0) }],
     member: [
       {
@@ -215,7 +229,8 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
     }).pipe(Effect.asVoid)
     return { post, registration, saveSpanish }
   }
-  return { store, browser }
+  const { internalAdapter } = yield* Effect.promise(() => auth.$context)
+  return { store, browser, adapter: internalAdapter }
 })
 
 const signIn = ({
@@ -291,6 +306,28 @@ describe("named operators", () => {
     ).toBe(true)
     expect(paths).toEqual(expect.arrayContaining([...unchanged, "/username/claim", "/passkey/verify-registration"]))
   })
+
+  it.effect(
+    "keeps the passkey when the support session store fails once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { browser, store, adapter } = yield* stage()
+      const support = browser()
+      const signedIn = yield* signIn({ browser: support, account: operator })
+      expect(signedIn.status).toBe(200)
+      const acting = yield* support.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
+      expect(acting.status).toBe(200)
+      const remove = { path: "/passkey/delete-passkey", body: { id: "fixture" } }
+      const reads = vi.spyOn(adapter, "findSession").mockRejectedValueOnce(new Error("store unavailable"))
+      const failed = yield* support.post(remove)
+      expect(failed.status).toBe(503)
+      expect(failed.body).toMatchObject({ code: "SESSION_LOOKUP_UNAVAILABLE" })
+      expect(reads).toHaveBeenCalledTimes(1)
+      const recovered = yield* support.post(remove)
+      expect(recovered.status).toBe(403)
+      expect(recovered.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_SIGN_IN" })
+      expect(store.passkey).toContainEqual(expect.objectContaining({ id: "fixture", userId: person.id }))
+    })
+  )
 
   it.effect(
     "lets support save the person's language but refuses an email change in the same session",

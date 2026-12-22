@@ -75,6 +75,7 @@ import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
+import { activeSession, marked } from "./internal/supportSession.ts"
 
 /**
  * The website supplies one pending {@link AccountEmail}, the site origin and the verification sender
@@ -593,28 +594,29 @@ export const authRules = (input: AuthRulesInput) => {
     user: {
       // Better Auth's disableImplicitLinking affects every provider. Google and Microsoft keep
       // their verified-address rule. Only a signed-in link flow can add Discord to an existing user.
-      ...(O.exists(O.fromUndefinedOr(settings.providers), (providers) => O.isSome(providers.discord))
+      ...(O.isSome(O.fromUndefinedOr(settings.providers))
         ? {
-            validateUserInfo: flow(
-              ({
-                user,
-                source
-              }: Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]) => {
-                if (source.oauth?.providerId !== "discord") return Effect.void
-                if (user.emailVerified !== true) return Effect.succeed({ error: "discord_email_unverified" })
-                if (source.action === "create-user" && !admits(user.email))
-                  return Effect.succeed({ error: "signup_disabled" })
-                if (source.action !== "link-account") return Effect.void
-                return Effect.promise(() => getOAuthState()).pipe(
-                  Effect.map((state) =>
-                    O.exists(O.fromNullishOr(state?.link), (link) => link.userId === user.id)
-                      ? undefined
-                      : { error: "discord_link_required" }
-                  )
-                )
-              },
-              hook
-            )
+            validateUserInfo: Effect.fn("Auth.validateUserInfo")(function* (
+              { user, source }: Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0],
+              ctx: GenericEndpointContext
+            ): Effect.fn.Return<void | { error: string }, APIError> {
+              const discord = source.oauth?.providerId === "discord"
+              if (discord && user.emailVerified !== true) return { error: "discord_email_unverified" }
+              if (discord && source.action === "create-user" && !admits(user.email)) return { error: "signup_disabled" }
+              if (source.action !== "link-account" || source.method !== "oauth") return
+              // Better Auth has parsed the state and is about to persist the link. Ordinary
+              // sign-in can also reach this hook for a verified address, without a link state.
+              const state = yield* Effect.promise(() => getOAuthState())
+              const link = O.fromNullishOr(state?.link)
+              if (O.isSome(link)) {
+                const current = yield* activeSession(ctx)
+                if (O.exists(current, ({ session }) => marked(session)))
+                  return { error: "OPERATOR_CANNOT_CHANGE_SIGN_IN" }
+              }
+              if (discord && !O.exists(link, (target) => target.userId === user.id))
+                return { error: "discord_link_required" }
+              return
+            }, hook)
           }
         : {}),
       additionalFields: {
