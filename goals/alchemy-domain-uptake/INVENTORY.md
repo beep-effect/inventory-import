@@ -724,17 +724,17 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 ### catalog-46: A notice to the team's channel when an import is in or taken back
 
 - **Block**: Policy, ExternalSystem
-- **Where**: `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`
-- **Today**: Nothing outside the app is told of an import; a search of the source for a channel, a webhook or Discord finds none, and no Discord client is installed.
-- **Becomes**: `packages/catalog/model/src/Import/TeamChannel.external.ts`: `Domain.ExternalSystem("TeamChannel", { post: { args: { organizationId: S.String, text: S.String, key: S.String }, success: { id: S.String } } })`, its adapter on `@distilled.cloud/discord` (`createMessage({ channel_id, content })`, operations from `@distilled.cloud/discord/discord`) in a new driver in the host; with no token on a stage an "off" adapter posts nothing. `TellTheChannel.policy.ts` (the brief's name; the concept page calls it `AnnounceImport`): `Domain.Policy("TellTheChannel", { from: Import, on: [ImportConfirmed, ImportTakenBack] })`, the take-back in its `on` so the channel is told of the reversal too. Its handler has no actor; `key` is `${envelope.stream}/${envelope.seq}`. The event names the person by member id, so a name in the text needs a lookup port.
+- **Where**: [TellTheChannel](../../packages/catalog/domain/src/Import/TellTheChannel.policy.ts), [the Discord adapter](../../packages/catalog/host/src/TeamChannel.adapter.ts) and [the D1 setting](../../packages/catalog/host/src/TeamChannelSetting.adapter.ts).
+- **Today**: Confirm and take-back send the member’s display name and counts. The notice omits the filename. The event stream and sequence identify the delivery. The adapter derives a stable nonce and sends `enforce_nonce` with it.
+- **Becomes**: The policy asks `TeamChannel.post` once per delivery. The Discord client handles transport retries. If the call still fails, the policy reports failure to the host. A later delivery uses the same key.
 - **Kind**: a capability the app does not have
 - **The brief**: Move 8; rows "Policy" (`TellTheChannel`), "External system" (`TeamChannel`), "Distilled clients" (decisions 52, 53)
 - **Move**: 8
-- **Blocked by**: open decision 52 (what a notice contains: its text is a sentence people read, so no text is written before it); open decision 53 (which channel: its recommended answer, one per organization set by its admin, also needs a place that holds the channel and a way for an admin to set it, neither named in the brief and both his); the brief's note under decision 17 on which numbers a notice carries; `@distilled.cloud/discord` is not in the pin (package.json:102-109), so the pin is widened first (decision 1); a retried post may post twice: the library does not deduplicate an outside call, and Discord's `nonce` with `enforce_nonce` is not verified (research/concepts/distilled-clients.md); move 8 not opened; the brief is not signed
+- **Blocked by**: [Decisions 52 and 53](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md) settled the text and the organization setting. Live delivery requires a configured bot and channel.
 - **Size**: M
 - **Fails without it**: A story: a confirm records one asserted `Story.call(TeamChannel.post, ...)` and a take-back a second, each with its own event's key, and the text holding exactly what decision 52 allows once answered (an unasserted call fails the story). The adapter's own test on its test layer: the "off" adapter posts nothing, and a post carries the key.
 - **For the person**: The team sees imports happen without opening the app. They must not lose: nothing of the file beyond what decision 52 allows leaves the app.
-- **Checked**: Opened Import.aggregate.ts:86 and :97; a search of packages and apps for discord, webhook, mailer finds no channel code, so 'today' holds. Policy and ExternalSystem shapes checked in Policy.ts:204 and ExternalSystem.ts:211-215, :332. Brief rows Policy (`TellTheChannel`, move 8), External system (`TeamChannel`, move 8) and Distilled clients (decisions 52, 53, both open) are as cited. Changed: (1) failsWithout asserted 'the counts and the person's name', which is decision 52's recommended answer, not an answer: made conditional; (2) decision 53's recommended answer (one channel per organization, set by its admin) needs somewhere to hold the channel and a way for an admin to set it, which the finding did not name; (3) the event carries `by` as a member id, so a name needs a lookup port; (4) a retried post: the library does not deduplicate an outside call, and Discord's `nonce` with `enforce_nonce` is 'not verified' in research/concepts/distilled-clients.md, so the `key` argument's effect is unproven; (5) `@distilled.cloud/discord` is not in the pin (package.json:102-109), said as a pin to widen; (6) the concept page calls the policy `AnnounceImport` and posts `{ text }`: the brief's name `TellTheChannel` is kept and said. Size raised to M: an external system, its adapter in a new driver, a policy and the channel's setting.
+- **Checked**: [The December 21 tests](history/2026-12-21-channel-delivery.md) cover the notice, a refused delivery, the nonce and the setting. Discord was not contacted.
 
 ### catalog-47: One import's suggestions are kept in an object of their own with a Drizzle table, behind SuggestionStore; the `importSuggestion` table goes _(not verified)_
 
@@ -2220,7 +2220,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The test that builds each model's whole Layer in memory (existing tests item) with these `lazy` lists and passes, and one case that names a view keyed by a string schema and reads the `DefinitionError`'s reason `LazyViewNeedsOneSource`.
 - **For the person**: A deploy that adds a status view does not hold the release for up to 30 minutes. The first open of an old import reads its history then, and must show the same status as a filled view would.
 
-### host-12: Each model's Layer says it takes over no earlier object class: nothing was hosted before it _(not verified)_
+### host-12: Each model's Layer says it takes over no earlier object class: nothing was hosted before it
+
+- **[Verified December 21](history/2026-12-21-model-class-names.md)**. Five models declined legacy data. The in-memory staging plan gave no Durable Object binding a former name.
 
 - **Block**: Model, Host on Durable Objects
 - **Where**: `node_modules/@alchemy.run/domain/src/Model.ts:445`, `node_modules/@alchemy.run/domain/src/Cloudflare/index.ts:265`, `node_modules/@alchemy.run/domain/src/Cloudflare/index.ts:311`, `packages/infra/src/Inventory.stack.ts:184`
@@ -2402,6 +2404,12 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Size**: S
 - **Fails without it**: A story per policy with a stubbed step that fails twice and then answers: the command is recorded once, and for a policy that asks an external system the story's `Story.fail` shows one call per redelivery, not four.
 - **For the person**: A hiccup after a press mends itself in under a second instead of waiting for the next redelivery; a model call is never taken from the day's 40 several times for one ask.
+- **Checked on December 21** — [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts)
+  covers the starts of the item writer, the take-back and the suggestion pass. With retries disabled on
+  `SuggestOnAsk`, the new story failed on the first attempt. With the policy restored, one press recorded one
+  event and the third attempt started one pass under the import ID and sequence 2. All ten tests in that file
+  and `SuggestionDeadline.story.test.ts` passed. This leaves the deadline scheduling failures and external
+  delivery retries unverified.
 
 ### host-24: The catalog's handler registry and its six ports give way to the model's Layer (the items', the suggestions' and the assistant's part)
 
@@ -3237,7 +3245,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **For the person**: Nothing they see. It is what keeps, when the code changes, whatever he answers on how many calls a pass takes and which mails are sent, and the hour after which an unfinished upload ends. The split is said plainly: stories show each pass is taken, the search tries the orders; none of this is proved.
 - **Checked**: Opened every file. Corrected lines: `Story.make(Catalog)` is Catalog.verify.test.ts:69, not :67; `scripted` is CatalogTest.test-layer.ts:14; ModelAllowance.external.ts has 84 lines, so :212 does not exist (removed); the twins are Answerer.external.ts:72-86 (`off`) and :93-125 (`scripted`), ModelAllowance.external.ts:70-83. Confirmed by search that no Policy, Saga, ExternalSystem, View, Query or Projection is declared in any package. Story steps exist (Story.ts:2157-2190; clock :648, advance :651, signal :666, start :678, saga :689; stub at :1006); the memory host brings the workflow engine (InMemory.ts:516, :2179). Wrong claim about Verify: the search tries every answer a system may give, each event delivered twice and each step run twice (Verify.ts:8-12), but the replay on the real model skips every sequence that needs an event delivered twice, a step run twice or a late schedule and counts it as `unrun` (Verify.ts:366, 689-692). `stub` must hold the systems the model calls (Verify.ts:49-53). A model's definition lists its policies and sagas, not its external systems, so the coverage test takes the systems from the story's `stub` list. `CallAllowance` is not a name of the brief: its External system row is `Suggester`, `Decider`, `Mailer`, `TeamChannel`, `CatalogueHistory` (moves 5, 8, 8, 8, 10), and how a saga of `Catalog` takes a call from `Usage`'s `Allowance` (`TakeCall`, move 2) is not written there. Missed open decisions: 43 and 44 (what starts a pass, calls per pass), 48 and 49 (mails), 52 and 53 (the channel), 56 (workflows). forPerson named 'one call per press' and 'one mail per import' as held: both are those open decisions. The removals are not all at move 5: the table assistant stays `POST /assistant/view` (decision 31) and its test runs on `catalogMemoryWith({ answerer, calls })` (Endpoints.test.ts:344), and Catalog.memory.ts is used by five more test files and the app's test support.
 
-### tests-31: One suite of the model service's promises, run against every adapter of it: OpenRouter over a scripted reply, the no-key one and the scripted fake _(not verified)_
+### tests-31: One suite of the model service's promises, run against every adapter of it: OpenRouter over a scripted reply, the no-key one and the scripted fake
+
+- **Verified** in the [December 21 HTTP checks](history/2026-12-21-suggestion-http.md#tests-31).
 
 - **Block**: ExternalSystem
 - **Where**: `packages/catalog/model/src/Answer/Answerer.external.ts:72-125`, `packages/catalog/host/src/Answerer.adapter.ts:63-83`, `packages/drivers/openrouter/src/OpenRouter.test-layer.ts:43-147`, `apps/inventory/test/server/Suggestions.test.ts:137-179`, `node_modules/@alchemy.run/domain/src/ExternalSystem.ts:171-204`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/testing.md:110-128`
@@ -3251,7 +3261,9 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Fails without it**: The suite itself: the same four cases pass for each adapter, and a fake changed to answer `down` where OpenRouter's adapter answers `badAnswer` fails by adapter name.
 - **For the person**: When no model can answer, the screen says the same true thing (no key, the model is down, the answer was unusable) whether in a test or live. What must not be lost: the rules still answer and say that they did.
 
-### tests-32: A story of the suggestion pass that calls the real OpenRouter adapter over a canned reply, and asserts what it was sent and what came back _(not verified)_
+### tests-32: A story of the suggestion pass that calls the real OpenRouter adapter over a canned reply, and asserts what it was sent and what came back
+
+- **Verified** in the [December 21 HTTP checks](history/2026-12-21-suggestion-http.md#tests-32).
 
 - **Block**: Story, ExternalSystem, Saga
 - **Where**: `packages/catalog/host/src/Answerer.adapter.ts:38-83`, `packages/drivers/openrouter/src/OpenRouter.test-layer.ts:134-147`, `apps/inventory/test/server/Suggestions.test.ts:172-179`, `node_modules/@alchemy.run/domain/src/Story.ts:609-647`, `node_modules/@alchemy.run/domain/src/Story.ts:1006`, `node_modules/@alchemy.run/domain/src/Story.ts:1206`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/testing.md:95-108`

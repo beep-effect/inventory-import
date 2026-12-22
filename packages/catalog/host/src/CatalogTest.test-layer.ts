@@ -3,7 +3,7 @@
  * model's own `catalogMemory`, named here so a test of the app composes a context's test layer from its host, as it
  * does for access. With no option there is no model and 40 calls a day. And the model's `Suggester` over the real
  * OpenRouter adapter, for a test that has no driver of its own: with the driver's scripted model under it, or with the
- * driver's real client over a provider that answers every request with a server error.
+ * driver's real client over canned HTTP completions and server errors.
  *
  * @packageDocumentation
  */
@@ -42,6 +42,18 @@ const suggesterOver = (replies: ReadonlyArray<ScriptedReply>) =>
     )
   )
 
+/** Run the driver's HTTP client against a fresh local response for each attempt. */
+const suggesterOverHttp = (respond: () => Response) =>
+  SuggesterOpenRouter.pipe(
+    Layer.provide(
+      OpenRouterTest.overHttp(
+        OpenRouterSettings.make({ model: scriptedModel, apiKey: O.some(Redacted.make("synthetic-openrouter-key")) }),
+        respond,
+        noWait
+      )
+    )
+  )
+
 /**
  * The catalog's test layers.
  *
@@ -64,17 +76,21 @@ export const CatalogTest = {
   ]),
   /** `Suggester` over the OpenRouter adapter with no key set. */
   suggesterNoKey: SuggesterOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", scriptedModel))),
-  /**
-   * `Suggester` over the OpenRouter adapter and the driver's real client, with a key set, the provider answering every
-   * request with HTTP 500 and OpenRouter's error body.
-   */
-  suggesterServerError: SuggesterOpenRouter.pipe(
-    Layer.provide(
-      OpenRouterTest.overHttp(
-        OpenRouterSettings.make({ model: scriptedModel, apiKey: O.some(Redacted.make("synthetic-openrouter-key")) }),
-        () => Response.json({ error: { code: 500, message: "Internal Server Error" } }, { status: 500 }),
-        noWait
-      )
-    )
+  /** The HTTP client receives a completion whose message contains the supplied model output. */
+  suggesterHttpAnswering: (text: string) =>
+    suggesterOverHttp(() =>
+      Response.json({
+        id: "gen-suggestions",
+        object: "chat.completion",
+        created: 1,
+        model: scriptedModel,
+        system_fingerprint: null,
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: text } }],
+        usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17 }
+      })
+    ),
+  /** The HTTP client receives OpenRouter's error body with status 500 on every attempt. */
+  suggesterServerError: suggesterOverHttp(() =>
+    Response.json({ error: { code: 500, message: "Internal Server Error" } }, { status: 500 })
   )
 }
