@@ -7,6 +7,7 @@
 import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -54,6 +55,7 @@ import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportR
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -73,6 +75,9 @@ import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
 import { as, heldItemRows, marcus, nudgeOf, stage, stagedTableOf, storedOfActor } from "./support.ts"
+
+type ItemRun = ReturnType<Context.Service.Shape<typeof CreateItems>["get"]>
+const ItemStatus = Data.taggedEnum<Effect.Success<ItemRun["status"]>>()
 
 class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   aggregates: [Import, Item],
@@ -173,10 +178,17 @@ it.effect(
     const crate = yield* items.get(crateRef)
     expect(crate).toEqual(before)
     expect(replayed).toEqual(result)
-    expect(result).toMatchObject({
-      _tag: "Completed",
-      result: { created: 2, updated: 0, already: 1, notImported: 1, skipped: [{ row: "row-2", why: "AlreadyThere" }] }
-    })
+    expect(result).toMatchObject(
+      ItemStatus.Completed({
+        result: {
+          created: 2,
+          updated: 0,
+          already: 1,
+          notImported: 1,
+          skipped: [ItemWriteSkip.make({ row: RowId.make("row-2"), why: "AlreadyThere" })]
+        }
+      })
+    )
     expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1, created: 2, inForce: 2, already: 1 })
     expect(crate).toMatchObject({ status: "Stored", organizationId, version: "other-import" })
     const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
@@ -311,10 +323,17 @@ it.effect(
     expect(HashMap.get(stored.rows, `${organizationId}/${sku}`)).toMatchObject(
       O.some({ fields: edited, version: "edited" })
     )
-    expect(result).toMatchObject({
-      _tag: "Completed",
-      result: { created: 1, updated: 0, already: 1, notImported: 2, skipped: [{ row: "row-3", why: "ChangedSince" }] }
-    })
+    expect(result).toMatchObject(
+      ItemStatus.Completed({
+        result: {
+          created: 1,
+          updated: 0,
+          already: 1,
+          notImported: 2,
+          skipped: [ItemWriteSkip.make({ row: RowId.make("row-3"), why: "ChangedSince" })]
+        }
+      })
+    )
     expect(finished).toMatchObject({ created: 1, updated: 0, already: 1, notImported: 2, replaced: 0, writtenAt: 1 })
     const reopened = yield* imports
       .send(ReopenImport.Command.make({ importId, seen: 1 }))
@@ -466,10 +485,9 @@ it.effect(
     const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
     yield* Effect.repeat(round, { times: 6 })
     const status = yield* many.status
-    expect(status).toMatchObject({
-      _tag: "Completed",
-      result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
-    })
+    expect(status).toMatchObject(
+      ItemStatus.Completed({ result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] } })
+    )
     const stored = yield* Ref.get(many.rows.ref)
     expect(HashMap.size(stored.rows)).toBe(70)
     const written = yield* many.imports.get(Import.ref(manyImport))
@@ -550,10 +568,9 @@ it.effect(
     )
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     const status = yield* many.status
-    expect(status).toMatchObject({
-      _tag: "Completed",
-      result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
-    })
+    expect(status).toMatchObject(
+      ItemStatus.Completed({ result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] } })
+    )
   }, Effect.scoped)
 )
 
