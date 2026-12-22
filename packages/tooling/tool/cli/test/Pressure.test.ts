@@ -33,7 +33,12 @@ import {
 import { CensusSpan, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { EditRecord, EditTimes, LawCount } from "../src/commands/Hook/EditOnce.schema.ts"
 import { sessionReport } from "../src/commands/Hook/HookSessions.task.ts"
-import { LateChecksFinding, lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
+import {
+  LateChecksFinding,
+  lateCheckFindings,
+  refusingChecks,
+  staticLateJobs
+} from "../src/commands/Laws/LateChecks.check.ts"
 import { ToldEntry } from "../src/commands/Orchestrator/Tell.schema.ts"
 
 const at = DateTime.makeUnsafe
@@ -448,6 +453,34 @@ describe("a window's refusals", () => {
       LateChecksFinding.cases.Unlisted.make({ check: "Unlisted job" }),
       LateChecksFinding.cases.Unlisted.make({ check: "The one check" })
     ])
+  })
+
+  it("refuses an unlisted job even when its only step repeats an existing check", () => {
+    const shared = `jobs:
+  root:
+    name: The root laws
+    steps:
+      - name: The root laws
+        run: bun run beep check laws --shard root
+  extra:
+    name: Unlisted job
+    steps:
+      - name: The root laws
+        run: bun run beep check laws --shard root
+`
+    const editStage = ByFileLaw.literals
+    expect(refusingChecks(shared)).toEqual([{ check: "The root laws", job: "The root laws" }])
+    const jobs = staticLateJobs(shared)
+    expect(jobs).toEqual(["The root laws", "Unlisted job"])
+    expect(
+      lateCheckFindings({
+        workflow: shared,
+        jobs,
+        listed: ["The root laws"],
+        editStage,
+        hookSource: sourceOf(editStage)
+      })
+    ).toEqual([LateChecksFinding.cases.Fail.make({}), LateChecksFinding.cases.Unlisted.make({ check: "Unlisted job" })])
   })
 
   it("holds a workflow whose refusing step is the late list and whose edit stage is the hook", () => {
