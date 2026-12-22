@@ -947,6 +947,7 @@ export declare namespace DocTwin {
  * The ontology term a schema points at, and the helper
  *
  * @see {@link DocAbout.Encoded} for the term and the helper that names it
+ * @see {@link DocAboutVia} for the helpers that can point a schema at a term
  * @category models
  */
 export class DocAbout extends S.Opaque<DocAbout, { readonly brand: unique symbol }>()(
