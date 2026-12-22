@@ -35,14 +35,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 
-import { DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
-import { ImportActsLive } from "../src/Draft/ImportActs.stream.ts"
-import { ImportReviewLive } from "../src/Draft/ImportReview.query.ts"
-import { MyStepUnderLive } from "../src/Draft/MyStepUnder.query.ts"
-import { MyStepsLive } from "../src/Draft/MySteps.query.ts"
-import { CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
-import { ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
-import { WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
+import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
@@ -69,15 +62,8 @@ const hostedWith = (handlers: typeof CatalogHandlers) =>
   handlers.pipe(Catalog.layer, Layer.provide(Domain.InMemory), Layer.provide(ports))
 
 /** Every handler of `CatalogHandlers` but `ImportStatusLive`, the `validate` of the guarded view `ImportStatus`. */
-const withoutImportStatus = Layer.mergeAll(
-  ImportActsLive,
-  ItemRowsLive,
-  DraftRowsLive,
-  ImportReviewLive,
-  MyStepsLive,
-  MyStepUnderLive,
-  CreateItemsLive,
-  WriteOnConfirmLive
+const withoutImportStatus = Layer.effectContext(
+  Layer.build(CatalogHandlers).pipe(Effect.map(Context.omit(ImportStatus.Validator)))
 )
 
 /** What a Layer's build died with, as plain data: a definition error's reason and what it names, or the defect itself. */
