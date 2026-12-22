@@ -30,3 +30,10 @@ were unchanged.
 
 The workspace inventory had SHA-256
 `fde024c409e2937069517b895df9cfecd2059d3e4e1b28b6d7b20bfd7f4578ab`.
+
+## Merge queue correction
+
+In [run 50935310195](https://github.com/beep-effect/inventory-import/actions/runs/50935310195)
+the TypeScript probe found that neither module has the other command in scope.
+The earlier inventory resolved both by name. I kept those two mentions as code
+and removed the links. The schema and encoded type still link in both directions.
