@@ -24,7 +24,11 @@ import type { ConformanceHost } from "@beep/mcp-kit/test/ConformanceTestKit"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * The fixture's config could not be read: a defect of the fixture.
+ * The fixture's config could not be read.
+ *
+ * **Details**
+ *
+ * This failure indicates a defect in the fixture.
  *
  * @see {@link FixtureConfigUnreadable.Encoded} for the `_tag` and `cause` fields
  * @category errors

@@ -19,7 +19,7 @@ import { $I } from "./identityProbe.ts"
 // 5. A LiteralKit keeps its statics through `annotate`.
 
 /**
- * Where a shelf stands in the store.
+ * Where a shelf stands in the store
  *
  * @see {@link Zone.Encoded} for the `"Front" | "Back" | "Cold"` input
  * @category schemas

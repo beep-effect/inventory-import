@@ -152,6 +152,7 @@ export declare namespace TagCount {
  * ```
  *
  * @see {@link SafeTagName.Encoded} for the safe tag name supplied as a string
+ * @see {@link TagAssignment} for how the tag name is paired with its value
  * @category models
  */
 export const SafeTagName = S.String.check(
@@ -242,6 +243,7 @@ export declare namespace ExiftoolWritableExtension {
  * ```
  *
  * @see {@link ExiftoolConfigInput.Encoded} for the `exiftoolPath` and `forceKillAfterMillis` fields
+ * @see {@link ExiftoolConfig} for the settings after defaults are applied
  * @category models
  */
 export class ExiftoolConfigInput extends S.Opaque<ExiftoolConfigInput, { readonly brand: unique symbol }>()(
@@ -291,6 +293,7 @@ export declare namespace ExiftoolConfigInput {
  * ```
  *
  * @see {@link ExiftoolConfig.Encoded} for the `exiftoolPath` and `forceKillAfterMillis` fields
+ * @see {@link ExiftoolConfigInput} for the overrides accepted before resolving defaults
  * @category models
  */
 export class ExiftoolConfig extends S.Opaque<ExiftoolConfig, { readonly brand: unique symbol }>()(
@@ -564,6 +567,7 @@ export declare namespace ReadTagsResult {
  * ```
  *
  * @see {@link TagAssignment.Encoded} for the `tagName` and `value` fields
+ * @see {@link SafeTagName} for the constraints on the tag name in an argument
  * @category models
  */
 export class TagAssignment extends S.Opaque<TagAssignment, { readonly brand: unique symbol }>()(
@@ -787,6 +791,7 @@ export declare namespace BeepQaProvenance {
  * ```
  *
  * @see {@link WriteXmpPacketRequest.Encoded} for the `filePath` and `provenance` fields
+ * @see {@link BeepQaProvenance} for the provenance written to the packet
  * @category models
  */
 export class WriteXmpPacketRequest extends S.Opaque<WriteXmpPacketRequest, { readonly brand: unique symbol }>()(

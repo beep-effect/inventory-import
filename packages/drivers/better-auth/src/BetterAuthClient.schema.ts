@@ -513,7 +513,7 @@ export declare namespace ClientAnswer {
  * **Details**
  *
  * Email-and-password sign-in and sign-up use `email`. An emailed code uses `email-otp`. Google, Microsoft and Discord use the
- * provider ids. The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A name not listed decodes to none,
+ * provider ids defined by {@link SocialProviderName}. The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A name not listed decodes to none,
  * so a cookie written by a method the page does not offer marks nothing.
  *
  * @see {@link LoginMethod.Encoded} for the input alternatives including `"email"` and `"email-otp"`

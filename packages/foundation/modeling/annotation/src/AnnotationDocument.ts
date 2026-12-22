@@ -60,6 +60,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link DocumentTable.Encoded} for the input alternatives including `"anchors"` and `"annotations"`
+ * @see {@link DocumentKeyRepeated} for the duplicate-key diagnostic that identifies this table
  * @category models
  */
 // literal-case: these are property names in the upstream annotation document JSON format.

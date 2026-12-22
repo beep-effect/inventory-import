@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * A failure raised by a test, carrying a stack like any thrown error.
+ * A failure raised by a test, carrying a stack.
  *
  * @see {@link FixtureFailure.Encoded} for the `_tag` and `detail` fields
  * @category errors

@@ -50,6 +50,7 @@ export declare namespace LocaleTag {
  * switch offers
  *
  * @see {@link Shipped.Encoded} for the input alternatives including `"en"` and `"es"`
+ * @see {@link LocaleTag} for the full set of tags, including the development pseudo-locale
  * @category models
  */
 export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(

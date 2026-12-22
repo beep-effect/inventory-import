@@ -30,7 +30,7 @@ import { DomainTag } from "@beep/schema/ContentHash"
 import { $T } from "./identity.ts"
 
 /**
- * One step of a pipeline: how many entities it mints, and whether it fails instead.
+ * One step of a pipeline: how many entities it mints, or whether it fails
  *
  * @see {@link Step.Encoded} for the `fanOut` and `fail` fields
  * @category models
@@ -55,7 +55,11 @@ export declare namespace Step {
 }
 
 /**
- * A pipeline of one to five steps and the inputs it starts from.
+ * A pipeline of steps and the inputs it starts from
+ *
+ * **Details**
+ *
+ * The fixture generates between one and five steps.
  *
  * @see {@link PipelineDescriptor.Encoded} for the `steps` and `inputs` fields
  * @category models
@@ -81,7 +85,11 @@ export declare namespace PipelineDescriptor {
 }
 
 /**
- * The millisecond readings a scripted clock answers, in turn and then again from the first.
+ * The millisecond readings a scripted clock answers in turn
+ *
+ * **Details**
+ *
+ * After the final reading, the clock starts again at the first.
  *
  * @see {@link ClockScript.Encoded} for a nonempty sequence of clock readings
  * @category models
@@ -103,7 +111,7 @@ export declare namespace ClockScript {
 }
 
 /**
- * The typed failure of a failing step: its index in the pipeline.
+ * The typed failure of a failing step: its index in the pipeline
  *
  * @see {@link StepFailure.Encoded} for the `_tag` and `step` fields
  * @category models

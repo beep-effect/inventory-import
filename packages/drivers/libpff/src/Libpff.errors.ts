@@ -92,6 +92,7 @@ export declare namespace LibpffProcessClassification {
  * ```
  *
  * @see {@link LibpffErrorOptions.Encoded} for fields such as `cause` and `exitCode`
+ * @see {@link LibpffError} for the error built from these options
  * @category models
  */
 export class LibpffErrorOptions extends S.Opaque<LibpffErrorOptions, { readonly brand: unique symbol }>()(
@@ -133,6 +134,8 @@ export declare namespace LibpffErrorOptions {
  *
  * The cause, exit code and process classification are each absent unless a sanitized value was available; the error
  * never carries raw process output.
+ *
+ * {@link LibpffErrorReason} describes the failure. {@link LibpffProcessClassification} classifies the process outcome.
  *
  * @see {@link LibpffError.Encoded} for fields such as `_tag` and `cause`
  * @category errors

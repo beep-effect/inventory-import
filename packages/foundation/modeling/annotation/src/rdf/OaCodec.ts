@@ -564,6 +564,8 @@ export declare namespace OaAnnotationRefusal {
  * ```
  *
  * @see {@link OaRejection.Encoded} for the `subject` and `reason` fields
+ * @see {@link OaImport} for the residual containing the rejected triples
+ * @see {@link OaAnnotationRefusal} for the reason an annotation was refused
  * @category models
  */
 export class OaRejection extends S.Opaque<OaRejection, { readonly brand: unique symbol }>()(
@@ -635,6 +637,7 @@ export declare namespace OaEncodeRefusal {
  * ```
  *
  * @see {@link OaEncodeRefused.Encoded} for the `_tag` and `reason` fields
+ * @see {@link OaEncodeRefusal} for which condition prevented encoding
  * @category errors
  */
 export class OaEncodeRefused extends S.TaggedError<OaEncodeRefused, { readonly brand: unique symbol }>(
@@ -670,6 +673,8 @@ export declare namespace OaEncodeRefused {
  * targets' and selectors', its runs' and the typing of its activities), even
  * when an accepted annotation that shares a target or an activity carries it
  * too. Nothing is dropped silently.
+ *
+ * {@link ImportedActivity} describes an imported activity. Each {@link OaRejection} records why an annotation was refused.
  *
  * **Example** (Read an import's parts)
  *

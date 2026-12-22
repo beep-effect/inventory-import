@@ -279,6 +279,10 @@ export declare namespace PffexportExistingExportPolicy {
  * Configuration for the pffexport engine: export root, program path, mode, format, existing-export policy, optional
  * sandbox, optional output ceiling and optional per-archive timeout.
  *
+ * **Details**
+ *
+ * {@link PffexportFormat} selects the output format. {@link PffexportExistingExportPolicy} controls how to handle a previous export.
+ *
  * **Example** (Take the defaults)
  *
  * ```ts

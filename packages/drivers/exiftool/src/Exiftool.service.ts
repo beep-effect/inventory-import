@@ -288,6 +288,7 @@ export const buildReadTagsArgs: (options: BuildReadTagsArgsOptions) => ReadonlyA
  * ```
  *
  * @see {@link BuildWriteTagsArgsOptions.Encoded} for fields such as `assignments` and `configPath`
+ * @see {@link TagAssignment} for the tag name and value supplied for each assignment
  * @category models
  */
 export class BuildWriteTagsArgsOptions extends S.Opaque<BuildWriteTagsArgsOptions, { readonly brand: unique symbol }>()(
@@ -314,6 +315,7 @@ export declare namespace BuildWriteTagsArgsOptions {
    * {@link BuildWriteTagsArgsOptions} as it is encoded.
    *
    * @see {@link BuildWriteTagsArgsOptions} for the schema that checks fields such as `assignments` and `configPath`
+   * @see {@link TagAssignment.Encoded} for the input shape of each assignment
    * @category models
    */
   export interface Encoded {

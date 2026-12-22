@@ -240,6 +240,11 @@ export declare namespace XmpNamespaceUri {
 /**
  * Options for rendering the exiftool user-defined XMP namespace config.
  *
+ * **Details**
+ *
+ * {@link XmpNamespacePrefix} and {@link XmpNamespaceUri} identify the namespace.
+ * {@link XmpPropertyName} constrains each property name. {@link BeepQaTagName} lists the built-in names.
+ *
  * **Example** (Take the beepQA defaults)
  *
  * ```ts

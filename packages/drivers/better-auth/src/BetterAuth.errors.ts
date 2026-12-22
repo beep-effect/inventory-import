@@ -74,7 +74,7 @@ export declare namespace BetterAuthConfigProblem {
  *
  * **Details**
  *
- * A call into Better Auth threw or rejected. `operation` names which; `cause` keeps what it threw, for the log. A host
+ * A call into Better Auth threw or rejected. The {@link BetterAuthOperation} identifies the call and `cause` keeps what it threw, for the log. A host
  * ends it as a server error: nothing a person sent can cause it.
  *
  * @see {@link BetterAuthError.Encoded} for fields such as `_tag` and `operation`

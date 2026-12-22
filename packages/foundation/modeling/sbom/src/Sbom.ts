@@ -55,6 +55,8 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link SbomInput.Encoded} for fields such as `root` and `components`
+ * @see {@link Component} for the component records included in the document
+ * @see {@link Sbom.generate} for how to generate a document from these inputs
  * @category models
  */
 export class SbomInput extends S.Opaque<SbomInput, { readonly brand: unique symbol }>()(
@@ -126,6 +128,7 @@ export declare namespace SbomInput {
  * ```
  *
  * @see {@link SbomJsonOptions.Encoded} for the `space` field
+ * @see {@link Sbom.toJson} for how to serialize a document with these options
  * @category models
  */
 export class SbomJsonOptions extends S.Opaque<SbomJsonOptions, { readonly brand: unique symbol }>()(

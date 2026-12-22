@@ -33,7 +33,7 @@ class Fail extends S.Opaque<Fail, { readonly brand: unique symbol }>()(
 const DescribedOutcome = S.Union([Succeed, Fail]).pipe(S.toTaggedUnion("_tag"))
 
 /**
- * One law operation: the event it traces and how it ends.
+ * One law operation: the event it traces and how it ends
  *
  * @see {@link OperationDescriptor.Encoded} for the `event` and `outcome` fields
  * @category models
@@ -82,7 +82,7 @@ export declare namespace DistinctPair {
 }
 
 /**
- * The typed failure of a law operation.
+ * The typed failure of a law operation
  *
  * @see {@link OperationFailure.Encoded} for the `_tag` and `code` fields
  * @category models

@@ -86,6 +86,7 @@ export type PredicateType = string
  * ```
  *
  * @see {@link InvalidSha256DigestError.Encoded} for the `_tag` and `input` fields
+ * @see {@link Sha256Digest} for the digest syntax the parser accepts
  * @category errors
  */
 export class InvalidSha256DigestError extends S.TaggedError<
@@ -352,6 +353,7 @@ const statementAssertionFields = () => ({
  * ```
  *
  * @see {@link InTotoStatementInput.Encoded} for fields such as `subject` and `predicateType`
+ * @see {@link InTotoStatement.of} for how these fields form a statement
  * @category models
  */
 export class InTotoStatementInput extends S.Opaque<InTotoStatementInput, { readonly brand: unique symbol }>()(
@@ -408,6 +410,7 @@ export declare namespace InTotoStatementInput {
  * ```
  *
  * @see {@link InTotoSubjectInput.Encoded} for fields such as `name` and `digest`
+ * @see {@link InTotoStatement.forSubject} for how to build a statement for a single subject
  * @category models
  */
 export class InTotoSubjectInput extends S.Opaque<InTotoSubjectInput, { readonly brand: unique symbol }>()(

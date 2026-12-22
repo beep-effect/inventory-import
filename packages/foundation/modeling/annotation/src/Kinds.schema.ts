@@ -130,6 +130,7 @@ export declare namespace Chunk {
  * ```
  *
  * @see {@link RelationCandidate.Encoded} for fields such as `subject` and `predicate`
+ * @see {@link Mention} for the annotations that serve as subject and object
  * @category models
  */
 export class RelationCandidate extends S.Opaque<RelationCandidate, { readonly brand: unique symbol }>()(
@@ -696,7 +697,7 @@ const OaDocumentParts = makeAnnotationDocument(OaKinds)
  * typeof anchors // => "function"
  * ```
  *
- * @see {@link OaDocument.Encoded} for the document containing mention, title or paragraph annotations
+ * @see {@link OaDocument.Encoded} for the document containing mention, title, paragraph, sentence or word annotations
  * @category models
  */
 export class OaDocument extends S.Opaque<OaDocument, { readonly brand: unique symbol }>()(
@@ -713,7 +714,7 @@ export declare namespace OaDocument {
   /**
    * The encoded side of an {@link OaDocument}: its tables as Effect hash collections of encoded values.
    *
-   * @see {@link OaDocument} for the schema that checks the document containing mention, title or paragraph annotations
+   * @see {@link OaDocument} for the schema that checks the document containing mention, title, paragraph, sentence or word annotations
    * @category models
    */
   export interface Encoded extends DocumentEncoded<

@@ -150,7 +150,11 @@ class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
 export type { Line }
 
 /**
- * A job and the material lines it needs.
+ * One job in the fabrication fixture
+ *
+ * **Details**
+ *
+ * The job lists its required material lines.
  *
  * @see {@link Job.Encoded} for input fields such as `code` and `making`
  */
@@ -441,7 +445,11 @@ const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
 )
 
 /**
- * What will happen to a job when the person imports the file.
+ * A job's status, reason and line counts
+ *
+ * **Details**
+ *
+ * The review describes what will happen when the file is imported.
  *
  * @see {@link JobReview.Encoded} for input fields such as `job` and `status`
  */

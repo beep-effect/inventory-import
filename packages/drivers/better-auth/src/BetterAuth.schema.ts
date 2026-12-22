@@ -287,7 +287,7 @@ export declare namespace PublicSigningJwk {
  *
  * **Details**
  *
- * One row of the key table, read for what verifies a token: its id, which a token names as its `kid`, its public JWK
+ * One row of the key table, read for what verifies a token: its id, which a token names as its `kid`, its {@link PublicSigningJwk}
  * and, once it is rotated out, when it expires. A row that does not read so verifies nothing.
  *
  * @see {@link StoredSigningKey.Encoded} for fields such as `id` and `publicKey`

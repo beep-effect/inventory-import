@@ -297,6 +297,7 @@ export declare namespace SlsaRunDetails {
  * ```
  *
  * @see {@link GitHubWorkflowProvenance.Encoded} for fields such as `serverUrl` and `repository`
+ * @see {@link SlsaProvenance.forGitHubWorkflow} for how to construct provenance from workflow details
  * @category models
  */
 export class GitHubWorkflowProvenance extends S.Opaque<GitHubWorkflowProvenance, { readonly brand: unique symbol }>()(

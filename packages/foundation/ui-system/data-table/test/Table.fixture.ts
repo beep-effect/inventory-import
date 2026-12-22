@@ -20,7 +20,11 @@ import { ValueType } from "@inventory/data-table/ValueType.rules"
 import { $I } from "../src/internal/identity.ts"
 
 /**
- * A stock code: branded, and named by the identity composer, so the adapter finds it by identity.
+ * Three capitals, a hyphen, four digits
+ *
+ * **Details**
+ *
+ * The identity composer names this branded stock code so the adapter can find it by identity.
  *
  * @see {@link Sku.Encoded} for the sku supplied as a string
  * @category fixtures
@@ -53,7 +57,11 @@ export declare namespace Sku {
 }
 
 /**
- * Money as whole cents, owned by its package: a named value type on `Integer`.
+ * A sum of money in whole US cents
+ *
+ * **Details**
+ *
+ * The package defines this value on top of `Integer`.
  *
  * @see {@link Cents.Encoded} for the cents supplied as a number
  * @category fixtures
@@ -99,7 +107,11 @@ class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * A row whose stocking ended for the given reason.
+ * Not stocked
+ *
+ * **Details**
+ *
+ * The row records why stocking ended.
  *
  * @see {@link Retired.Encoded} for the `Retired` record
  * @category fixtures
@@ -127,7 +139,11 @@ export declare namespace Retired {
 }
 
 /**
- * The row: an Opaque class over a struct, as the catalog writes its rows.
+ * An item as a list shows it
+ *
+ * **Details**
+ *
+ * The fixture mirrors the opaque struct used by the catalog.
  *
  * @see {@link ItemRow.Encoded} for the cases tagged `Active` and `Retired`
  * @category fixtures

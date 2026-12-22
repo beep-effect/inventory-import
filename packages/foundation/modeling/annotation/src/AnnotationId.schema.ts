@@ -105,6 +105,7 @@ export declare namespace AnnotationId {
  * ```
  *
  * @see {@link RunEntityId.Encoded} for the digest string with its `sha256:` prefix
+ * @see {@link AnnotationId} for the identifier for annotation content
  * @category models
  */
 export const RunEntityId = ContentHash.pipe(
