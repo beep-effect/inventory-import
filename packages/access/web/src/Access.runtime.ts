@@ -1,6 +1,6 @@
 /**
  * The app provides {@link AccessClient} for identity and the remaining People HTTP calls.
- * Activity reads its rows from the member client in Access/AccessModel.runtime.ts.
+ * Activity reads its rows through the same `accessModel` member client as People.
  *
  * @packageDocumentation
  */
