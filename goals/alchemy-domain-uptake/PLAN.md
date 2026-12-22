@@ -201,7 +201,12 @@ His answers of the third round, the same day: the refusals' words are today's wh
   `/imports/:id/mapping`. Before retiring the endpoint, prove that a redelivered `ColumnMatched` writes the
   columns, take-backs and one matching Activity line on D1. The matching Activity line still comes from the legacy write.
 - **host-18**, part 1 (finish upload). The editor check runs first. The site sends `StageImport` under the upload's id with the signed-in member's session and waits for `DraftRows` through the command receipt. D1 creates the draft from `ImportStaged` and the upload, moves its chunks, removes the upload and records one “Uploaded a file” line with the member's name read at write time, in the batch guarded by the event's marker. The Worker test discards the first finish answer, retries, and checks the rows, Activity and recorded event. On fresh local D1, “Use items_messy.csv” opened Review for that file with 200 rows, 155 Ready, 24 Needs a decision and 21 Cannot import. Confirm, take-back and remove are part 2.
-- **tests-18**, the fold project's real member client reads the review at a generated checkpoint and folds the stream suffix to the model's instances. A fixed case takes back a group that covered a row's own decision in the first read. The row and group story asserts each intermediate status, stream append and review, with a coverage check for each view, stream and query. The existing predict property continues to compare the four commands it covers against the memory host.
+- **tests-18** `done`. The [December 10 audit](history/2026-12-10-moves-3-and-4-read-again.md)
+  records the checkpoint and prediction checks. The [fold property](../../packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts)
+  resumes a two-person review from a generated cursor. [ImportPredict](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
+  compares the model and its host for all three member commands on `Import` (match, suggest and reopen)
+  and the server commands for confirm, take-back and removal. The [group story](../../packages/catalog/domain/test/Group.story.test.ts)
+  checks the status, appended entries and review after a row decision, a group decision and undo.
 - **tests-24** `done`. The [December 21 checks](history/2026-12-21-import-receipts.md) cover
   long cells through Confirm on fresh D1 and oversized stored reasons in the host decoder.
 - **tests-25** `done`. In [ImportsTwin](../../apps/inventory/test/server/ImportsTwin.test.ts), the
