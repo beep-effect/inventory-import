@@ -704,6 +704,7 @@ const FlowDispatch: S.Codec<FlowComposers> = S.declare((u: unknown): u is FlowCo
  * comments are retained for the enclosing collection to consume.
  *
  * @see {@link ComposerState.Encoded} for fields such as `flow` and `errors`
+ * @see {@link EscapedComment} for the comments retained for the enclosing collection
  * @category models
  */
 export class ComposerState extends S.Opaque<ComposerState, { readonly brand: unique symbol }>()(

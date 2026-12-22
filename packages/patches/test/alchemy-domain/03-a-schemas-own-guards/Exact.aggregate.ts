@@ -64,6 +64,7 @@ export declare namespace Pair {
  * A pair whose second part may be omitted
  *
  * @see {@link OptionalPair.Encoded} for the input fields `first` and `second`
+ * @see {@link Pair} for the version that requires the second key even when its value is undefined
  */
 export class OptionalPair extends S.Opaque<OptionalPair, { readonly brand: unique symbol }>()(
   S.Struct({

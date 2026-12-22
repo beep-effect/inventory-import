@@ -117,6 +117,7 @@ export declare namespace YamlDirective {
  * ```
  *
  * @see {@link YamlDocument.Encoded} for fields such as `contents` and `errors`
+ * @see {@link YamlNode} for the root node held in `contents`
  * @see {@link YamlDirective} for the directives in the document header
  * @see {@link YamlDiagnostic} for problems reported while reading the document
  * @category models

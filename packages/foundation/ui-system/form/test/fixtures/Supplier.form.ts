@@ -155,10 +155,10 @@ class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique s
  *
  * **Details**
  *
- * The supplier form's fields read into the supplier that is sent. Its encoded side is what the form holds:
+ * The supplier form's fields read into the {@link Supplier} that is sent. Its encoded side is what the form holds:
  * the text of each box and the choices as they are.
  *
- * @see {@link SupplierForm.Encoded} for the input fields `revision` and `name`
+ * @see {@link SupplierForm.Encoded} for draft fields such as `revision` and `name`
  */
 export const SupplierForm = SupplierFields.pipe(
   S.decodeTo(
@@ -186,7 +186,7 @@ export declare namespace SupplierForm {
   /**
    * The input representation of `SupplierForm`.
    *
-   * @see {@link SupplierForm} for the schema that checks the input fields `revision` and `name`
+   * @see {@link SupplierForm} for the schema that checks draft fields such as `revision` and `name`
    * @category models
    */
   export interface Encoded {

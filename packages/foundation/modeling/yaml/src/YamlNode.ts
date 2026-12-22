@@ -129,6 +129,7 @@ export declare namespace CollectionStyle {
  * ```
  *
  * @see {@link QuoteStyle.Encoded} for the input alternatives including `"Single"` and `"Double"`
+ * @see {@link ScalarStyle} for the styles recorded on parsed scalars
  * @category models
  */
 export const QuoteStyle = LiteralKit(["Single", "Double", "Auto"]).pipe(
@@ -169,6 +170,7 @@ export declare namespace QuoteStyle {
  * ```
  *
  * @see {@link QuoteCompat.Encoded} for the `"yaml-1.1"` input
+ * @see {@link QuoteStyle} for the related choice of quoting style
  * @category models
  */
 // literal-case: the YAML version a document declares, as its %YAML directive spells it
@@ -206,6 +208,7 @@ export declare namespace QuoteCompat {
  * ```
  *
  * @see {@link ScalarChomp.Encoded} for the input alternatives including `"strip"` and `"clip"`
+ * @see {@link YamlScalar} for the node that carries the `chomp` field
  * @category models
  */
 // literal-case: the YAML 1.2 specification's names for the chomping indicators
@@ -400,6 +403,8 @@ export declare namespace YamlNodeBase {
  * ```
  *
  * @see {@link YamlScalar.Encoded} for fields such as `_tag` and `value`
+ * @see {@link ScalarChomp} for how block scalars handle trailing line breaks
+ * @see {@link ScalarStyle} for the available presentations of a scalar
  * @category models
  */
 export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly brand: unique symbol }>(
@@ -661,6 +666,8 @@ type YamlValueNode = YamlScalar | YamlMap | YamlSeq | YamlAlias
  * ```
  *
  * @see {@link YamlPair.Encoded} for fields such as `_tag` and `key`
+ * @see {@link YamlNode} for the possible key and value nodes
+ * @see {@link YamlMap} for the mapping that holds these entries
  * @category models
  */
 export class YamlPair extends S.Opaque<YamlPair, { readonly brand: unique symbol }>()(
@@ -721,6 +728,8 @@ export declare namespace YamlPair {
  * ```
  *
  * @see {@link YamlMap.Encoded} for fields such as `_tag` and `items`
+ * @see {@link CollectionStyle} for the available presentations of a mapping
+ * @see {@link YamlPair} for the structure of each entry
  * @category models
  */
 export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: unique symbol }>($I.id("YamlMap"))(
@@ -801,6 +810,7 @@ export class YamlMap extends YamlNodeBase.extend<YamlMap, {}, { readonly brand: 
  * ```
  *
  * @see {@link YamlSeq.Encoded} for fields such as `_tag` and `items`
+ * @see {@link YamlNode} for the node types allowed in the sequence
  * @category models
  */
 export class YamlSeq extends YamlNodeBase.extend<YamlSeq, {}, { readonly brand: unique symbol }>($I.id("YamlSeq"))(

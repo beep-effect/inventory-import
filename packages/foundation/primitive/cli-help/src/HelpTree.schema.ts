@@ -274,7 +274,7 @@ export const commandLine = (options: { readonly tree: HelpTree; readonly command
  *
  * What a tree lacks: a command, a flag or an argument with no description, or a command with no example.
  *
- * @see {@link HelpGap.Encoded} for the input alternatives including `CommandDescription.Encoded` and `CommandExample.Encoded`
+ * @see {@link HelpGap.Encoded} for the encoded cases for missing descriptions and examples
  * @category models
  */
 export const HelpGap = S.TaggedUnion({
@@ -404,7 +404,7 @@ export declare namespace HelpGap {
   /**
    * A tagged description or example gap in the published command tree.
    *
-   * @see {@link HelpGap} for the schema that distinguishes the cases including `CommandDescription.Encoded` and `CommandExample.Encoded`
+   * @see {@link HelpGap} for how the schema distinguishes missing descriptions from missing examples
    * @category models
    */
   export type Encoded =

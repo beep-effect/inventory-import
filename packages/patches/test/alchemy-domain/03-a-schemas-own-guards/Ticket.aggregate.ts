@@ -144,7 +144,7 @@ const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
  *
  * What a ticket is: new, open under a title of at most 20 characters with at most 3 notes, or closed.
  *
- * @see {@link TicketState.Encoded} for the `New.Encoded | Open.Encoded | Closed.Encoded` input
+ * @see {@link TicketState.Encoded} for the new, open and closed ticket records
  */
 export const TicketState = S.Union([
   S.Struct({ status: S.Literal("New").pipe(S.annotateKey({ description: "The ticket has yet to open" })) }),
@@ -173,7 +173,7 @@ export declare namespace TicketState {
   /**
    * The input representation of `TicketState`.
    *
-   * @see {@link TicketState} for the schema that checks the `New.Encoded | Open.Encoded | Closed.Encoded` input
+   * @see {@link TicketState} for the schema that checks the new, open and closed ticket records
    * @category models
    */
   export type Encoded = New.Encoded | Open.Encoded | Closed.Encoded

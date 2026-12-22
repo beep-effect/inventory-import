@@ -119,6 +119,8 @@ export declare namespace RawDirective {
  * ```
  *
  * @see {@link RawYamlDocument.Encoded} for fields such as `contents` and `errors`
+ * @see {@link RawDirective} for the directives preceding the document
+ * @see {@link RawDiagnostic} for problems located by source offset
  * @category models
  */
 export class RawYamlDocument extends S.Opaque<RawYamlDocument, { readonly brand: unique symbol }>()(

@@ -71,7 +71,7 @@ export declare namespace Idle {
  *
  * A meter that runs: what it reads, in which unit, and how many steps it was started with.
  *
- * @see {@link Running.Encoded} for the input fields `status` and `reading`
+ * @see {@link Running.Encoded} for input fields such as `status` and `reading`
  */
 export const Running = S.Struct({
   status: S.tag(MeterStatus.Enum.Running).pipe(S.annotateKey({ description: "The running status" })),
@@ -102,7 +102,7 @@ export declare namespace Running {
   /**
    * The input representation of `Running`.
    *
-   * @see {@link Running} for the schema that checks the input fields `status` and `reading`
+   * @see {@link Running} for the schema that checks input fields such as `status` and `reading`
    * @category models
    */
   export type Encoded = {

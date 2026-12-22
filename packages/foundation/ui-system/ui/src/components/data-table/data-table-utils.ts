@@ -134,6 +134,7 @@ export declare namespace FilterOperators {
  * The four operators that put a cell before or after a value.
  *
  * @see {@link OrderingOperators.Encoded} for the four ordering comparisons
+ * @see {@link FilterOperators} for the full set from which the ordering operators are selected
  * @category models
  */
 export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"]).pipe(

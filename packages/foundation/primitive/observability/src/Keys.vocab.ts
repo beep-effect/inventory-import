@@ -147,7 +147,7 @@ export declare namespace SpanKey {
  *
  * **Details**
  *
- * A log can carry span keys and its own diagnostic keys. Provider detail is reserved for development logs.
+ * A log can carry {@link SpanKey} values and its own diagnostic keys. Provider detail is reserved for development logs.
  *
  * @see {@link LogKey.Encoded} for the accepted log key values
  * @category models
@@ -228,7 +228,7 @@ export type LogAttributes = Partial<R.ReadonlyRecord<LogKey, SpanValue>>
  *
  * Metric labels use bounded sets of words,
  * so the series in an isolate stay few. An organization, an import or a member id is on a span and never here: a
- * test holds that every label is one of `SpanKey` and that none ends `.id`.
+ * test holds that every label is a {@link SpanKey} and that none ends `.id`.
  *
  * decision: 2026-11-29-metrics-four-groups
  *

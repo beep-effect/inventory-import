@@ -334,6 +334,7 @@ export declare namespace YamlErrorCode {
  * ```
  *
  * @see {@link YamlDiagnostic.Encoded} for fields such as `code` and `message`
+ * @see {@link YamlDiagnostic.isFatal} for whether the code makes the diagnostic fatal
  * @see {@link YamlErrorCode} for the codes for each stage of processing
  * @category models
  */

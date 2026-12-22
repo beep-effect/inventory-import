@@ -203,6 +203,7 @@ export const XlsxSheetName = S.String.check(
  * The decoded comparison key.
  *
  * @see {@link XlsxSheetNameKey.Encoded} for the sheet name with its original spelling
+ * @see {@link XlsxWorkbook} for how a workbook enforces unique names while preserving their spelling
  * @category models
  */
 export const XlsxSheetNameKey = S.String.pipe(

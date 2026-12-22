@@ -238,6 +238,8 @@ export declare namespace StringifyDepthExceeded {
  *
  * Either failure the stringifier returns: a circular reference or a nesting depth past the limit.
  *
+ * {@link StringifyFailure} describes a failure while writing a value. {@link StringifyDepthExceeded} reports the depth limit.
+ *
  * **Example** (Tell a stringify failure by its tag)
  *
  * ```ts

@@ -602,6 +602,9 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * carry a source offset, content tokens carry a YAML node, and comment tokens
  * carry raw comment text and its source offset.
  *
+ * {@link SemanticKey} marks a key and {@link SemanticValueSep} separates it from its value.
+ * {@link SemanticNode} carries content and {@link SemanticComment} carries a comment.
+ *
  * **Example** (Decode a structural value separator)
  *
  * ```ts

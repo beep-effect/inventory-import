@@ -15,7 +15,7 @@ import { ProposalSource } from "./ProposalSource.value.ts"
  *
  * **Details**
  *
- * The source and confidence carried by a suggestion's presentation.
+ * The {@link ProposalSource} and {@link Confidence} carried by a suggestion's presentation.
  *
  * @see {@link ProposalAttribution.Encoded} for the `by` and `confidence` fields
  * @category models

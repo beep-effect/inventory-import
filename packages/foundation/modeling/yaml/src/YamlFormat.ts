@@ -403,7 +403,7 @@ export declare namespace FiniteIndex {
  *
  * **Details**
  *
- * One segment of a failed modification's echoed path: a key, a finite index or a non-finite index, each tagged.
+ * One segment of a failed modification's echoed path: a tagged {@link PathKey}, {@link FiniteIndex} or {@link NonFiniteIndex}.
  *
  * **Example** (Spell an echoed segment)
  *
@@ -482,7 +482,8 @@ const echoErrorPath = (path: YamlPath): ReadonlyArray<EchoedPathSegment> => A.ma
  * ```
  *
  * @see {@link YamlModificationError.Encoded} for fields such as `_tag` and `path`
- * @see {@link YamlFormat.modify} for the operation that reports an invalid change
+ * @see {@link EchoedPathSegment} for the tagged segments of the reported path
+ * @see {@link YamlFormat.modify} for the operation that reports failures while editing a document
  * @category errors
  */
 export class YamlModificationError extends S.TaggedError<YamlModificationError, { readonly brand: unique symbol }>(
