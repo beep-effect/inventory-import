@@ -26,3 +26,9 @@ reader's scope after a confirmation, took the import back and read the lists twi
 connection. Returning the earlier snapshot on the first read broke that test alone.
 The six suites for coverage, upload, the two retry suites, channel delivery and import lists
 passed all 39 cases on the branch. This exercised an in-process client. It was not seen on screen.
+
+I then required every triggering event to appear in a file that declares the policy.
+The channel policy responds to confirmation and take-back. A walk in a different
+file also sees take-back. Deleting the channel story's take-back must still leave
+the channel policy uncovered. All 17 coverage tests passed. Accepting just one of
+the two events, or looking for the event in every file, each broke only the new case.
