@@ -5,8 +5,6 @@
  */
 
 import * as Net from "node:net"
-import * as Process from "node:process"
-import * as Util from "node:util"
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,12 +15,15 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import type * as Scope from "effect/Scope"
+import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { ts } from "ts-morph"
+import type { Diagnostic } from "tsrs/async"
+import { API, DiagnosticCategory } from "tsrs/async"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -34,90 +35,75 @@ import { typeSocket } from "./TypeSocket.task.ts"
 const unknownFile = TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
 const changed = TypeCheckAnswer.cases.ContentChanged.make({})
 
-const readConfig = (config: string) => {
-  if (!ts.sys.fileExists(config)) return undefined
-  return ts.getParsedCommandLineOfConfigFile(
-    config,
-    {},
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic: () => undefined
-    }
-  )
+interface ProjectFile {
+  readonly api: API
+  readonly path: Path.Path
+  readonly root: string
+  readonly file: string
 }
 
-const configFor = (input: { readonly path: Path.Path; readonly root: string; readonly file: string }) => {
+const referencePath = ({ path, target }: { readonly path: Path.Path; readonly target: string }): string =>
+  Str.endsWith(".json")(target) ? target : path.join(target, "tsconfig.json")
+
+const referencedProject = Effect.fnUntraced(function* (
+  input: ProjectFile & { readonly references: ReadonlyArray<{ readonly path: string }> }
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  // A solution can delegate browser and worker files to separate projects.
+  for (const reference of input.references) {
+    const target = referencePath({ path: input.path, target: reference.path })
+    if (!Str.startsWith(`${input.root}/`)(target) || !(yield* fs.exists(target))) continue
+    const child = yield* Effect.promise(() => input.api.parseConfigFile(target))
+    if (A.contains(child.fileNames, input.file)) return target
+  }
+  return undefined
+})
+
+const projectAt = Effect.fnUntraced(function* (
+  input: ProjectFile & { readonly config: string }
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const { config } = input
+  if (!(yield* fs.exists(config))) return undefined
+  const parsed = yield* Effect.promise(() => input.api.parseConfigFile(config))
+  if (A.contains(parsed.fileNames, input.file)) return config
+  return yield* referencedProject({ ...input, references: parsed.projectReferences ?? [] })
+})
+
+const configFor = Effect.fnUntraced(function* (
+  input: ProjectFile
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
   let dir = input.path.dirname(input.file)
   while (dir === input.root || Str.startsWith(`${input.root}/`)(dir)) {
     for (const name of ["tsconfig.test.json", "tsconfig.json"]) {
       const config = input.path.join(dir, name)
-      const parsed = readConfig(config)
-      if (P.isNotUndefined(parsed) && A.contains(parsed.fileNames, input.file)) return { config, parsed }
+      const project = yield* projectAt({ ...input, config })
+      if (P.isNotUndefined(project)) return project
     }
-    dir = input.path.dirname(dir)
+    const parent = input.path.dirname(dir)
+    if (parent === dir) break
+    dir = parent
   }
   return undefined
-}
+})
 
-const physicalSource = (input: { readonly root: string; readonly file: string }): boolean =>
-  /\.tsx?$/.test(input.file) &&
-  Str.startsWith(`${input.root}/`)(input.file) &&
-  ts.sys.realpath?.(input.file) === input.file
-
-const diagnostic = (entry: ts.Diagnostic): O.Option<FileDiagnostic> => {
-  if (entry.category !== ts.DiagnosticCategory.Error || P.isUndefined(entry.file) || P.isUndefined(entry.start))
-    return O.none()
-  const place = entry.file.getLineAndCharacterOfPosition(entry.start)
+const diagnostic = (entry: Diagnostic): O.Option<FileDiagnostic> => {
+  if (entry.category !== DiagnosticCategory.Error || P.isUndefined(entry.startPosition)) return O.none()
   return O.some(
     FileDiagnostic.make({
-      line: place.line + 1,
-      column: place.character + 1,
+      line: entry.startPosition.line + 1,
+      column: entry.startPosition.character + 1,
       code: entry.code,
-      message: ts.flattenDiagnosticMessageText(entry.messageText, "\n")
+      message: entry.text
     })
   )
 }
 
-const answerFor = ({
-  program,
-  source
-}: {
-  readonly program: ts.Program
-  readonly source: ts.SourceFile
-}): TypeCheckAnswer => {
-  const errors = A.filterMap(
-    [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)],
-    Filter.fromPredicateOption(diagnostic)
-  )
+const answerFor = (entries: ReadonlyArray<Diagnostic>): TypeCheckAnswer => {
+  const errors = A.filterMap(entries, Filter.fromPredicateOption(diagnostic))
   return A.isReadonlyArrayNonEmpty(errors)
     ? TypeCheckAnswer.cases.Errors.make({ diagnostics: errors })
     : TypeCheckAnswer.cases.Clean.make({})
-}
-
-const projectReader = (input: {
-  readonly path: Path.Path
-  readonly root: string
-  readonly parsed: ts.ParsedCommandLine
-}) => {
-  const { root, parsed } = input
-  const lib = input.path.join(root, "node_modules/@typescript", `typescript-${Process.platform}-${Process.arch}`, "lib")
-  if (!ts.sys.fileExists(input.path.join(lib, "lib.esnext.d.ts"))) return undefined
-  return ts.createLanguageService({
-    ...ts.sys,
-    getCurrentDirectory: () => root,
-    useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
-    getCompilationSettings: () => parsed.options,
-    getScriptFileNames: () => parsed.fileNames,
-    getDefaultLibFileName: (options) => input.path.join(lib, ts.getDefaultLibFileName(options)),
-    getScriptVersion: (path) => {
-      const modified = ts.sys.getModifiedTime?.(path)
-      return P.isUndefined(modified) ? "missing" : `${modified.getTime()}/${ts.sys.getFileSize?.(path)}`
-    },
-    getScriptSnapshot: (path) => {
-      const text = ts.sys.readFile(path)
-      return P.isUndefined(text) ? undefined : ts.ScriptSnapshot.fromString(text)
-    }
-  })
 }
 
 /**
@@ -128,49 +114,62 @@ const projectReader = (input: {
 export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effect.fn.Return<
   TypeCheckShape,
   never,
-  Path.Path | FileSystem.FileSystem | Digest.Digest
+  Path.Path | FileSystem.FileSystem | Digest.Digest | Scope.Scope
 > {
   const path = yield* Path.Path
   const fs = yield* FileSystem.FileSystem
   const digest = yield* Digest.Digest
-  let previous:
-    | { readonly config: string; readonly parsed: ts.ParsedCommandLine; readonly service: ts.LanguageService }
-    | undefined
-  const programFor = (input: { readonly root: string; readonly file: string }) => {
-    const project = configFor({ ...input, path })
-    if (P.isUndefined(project)) return undefined
-    const { config, parsed } = project
-    if (
-      previous?.config !== config ||
-      !Util.isDeepStrictEqual(previous.parsed.options, parsed.options) ||
-      !Util.isDeepStrictEqual(previous.parsed.fileNames, parsed.fileNames)
-    ) {
-      previous?.service.dispose()
-      previous = undefined
-      const service = projectReader({ path, root: input.root, parsed })
-      if (P.isUndefined(service)) return undefined
-      previous = { config, parsed, service }
-    }
-    return previous.service.getProgram()
-  }
+  const api = yield* Effect.acquireRelease(
+    Effect.sync(() => new API()),
+    (client) => Effect.promise(() => client.close())
+  )
+  const lock = yield* Semaphore.make(1)
+  let previous: string | undefined
+  const inspectProject = Effect.fnUntraced(function* (input: {
+    readonly config: string
+    readonly file: string
+    readonly bytes: Uint8Array
+    readonly hash: string
+  }): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError, Scope.Scope> {
+    const { config, file, bytes, hash } = input
+    // Other sessions can change any dependency between edits. Refresh the whole project before answering.
+    const closeProjects = P.isNotUndefined(previous) && previous !== config ? [previous] : []
+    const snapshot = yield* Effect.acquireRelease(
+      Effect.promise(() =>
+        api.createSnapshot({ openProjects: [config], closeProjects, fileNotifications: { invalidateAll: true } })
+      ),
+      (current) => Effect.promise(() => current.dispose())
+    )
+    previous = config
+    const project = snapshot.getConfiguredProject(config)
+    if (P.isUndefined(project)) return unknownFile
+    const { program } = project
+    const source = yield* Effect.promise(() => program.getSourceFile(file))
+    if (P.isUndefined(source)) return unknownFile
+    if (source.text !== new TextDecoder("utf-8", { fatal: true }).decode(bytes)) return changed
+    const syntax = yield* Effect.promise(() => program.getSyntacticDiagnostics(file))
+    const semantic = yield* Effect.promise(() => program.getSemanticDiagnostics(file))
+    const current = yield* fs.readFile(file)
+    const latest = yield* digest.digestHex(Digest.sha256, current)
+    return latest === hash ? answerFor([...syntax, ...semantic]) : changed
+  })
+  const check = Effect.fnUntraced(function* (
+    question: TypeCheckQuestion
+  ): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> {
+    const { root } = question
+    const file = path.resolve(root, question.file)
+    if (!/\.tsx?$/.test(file) || !Str.startsWith(`${root}/`)(file) || (yield* fs.realPath(file)) !== file)
+      return unknownFile
+    const bytes = yield* fs.readFile(file)
+    const hash = yield* digest.digestHex(Digest.sha256, bytes)
+    if (hash !== question.sha256) return changed
+    const config = yield* configFor({ api, path, root, file })
+    if (P.isUndefined(config)) return unknownFile
+    return yield* inspectProject({ config, file, bytes, hash })
+  })
   const ask = Effect.fn("TypeCheck.ask")(
-    function* (question: TypeCheckQuestion): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError> {
-      const { root } = question
-      const file = path.resolve(root, question.file)
-      if (!physicalSource({ root, file })) return unknownFile
-      const bytes = yield* fs.readFile(file)
-      const hash = yield* digest.digestHex(Digest.sha256, bytes)
-      if (hash !== question.sha256) return changed
-      const program = programFor({ root, file })
-      if (P.isUndefined(program)) return unknownFile
-      const source = program.getSourceFile(file)
-      if (P.isUndefined(source) || source.text !== new TextDecoder("utf-8", { fatal: true }).decode(bytes))
-        return changed
-      const answer = answerFor({ program, source })
-      const current = yield* fs.readFile(file)
-      const latest = yield* digest.digestHex(Digest.sha256, current)
-      return latest === hash ? answer : changed
-    },
+    (question: TypeCheckQuestion) =>
+      check(question).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.scoped, lock.withPermits(1)),
     Effect.catchCause(() => Effect.succeed(unknownFile))
   )
   return TypeCheck.of({ ask })
@@ -221,7 +220,7 @@ const serve = (checker: TypeCheckShape) =>
 const runServer = Effect.fn("TypeCheck.runServer")(function* (): Effect.fn.Return<
   never,
   RepoError,
-  FileSystem.FileSystem | Path.Path | Digest.Digest
+  FileSystem.FileSystem | Path.Path | Digest.Digest | Scope.Scope
 > {
   const fs = yield* FileSystem.FileSystem
   const membership = yield* fs.readFileString("/proc/self/cgroup").pipe(Effect.mapError(failure))
@@ -238,7 +237,7 @@ const runServer = Effect.fn("TypeCheck.runServer")(function* (): Effect.fn.Retur
  *
  * @category programs
  */
-export const typeServerCommand = Command.make("type-server", {}, () => runServer()).pipe(
+export const typeServerCommand = Command.make("type-server", {}, () => Effect.scoped(runServer())).pipe(
   Command.withDescription("Answer single-file edit questions inside the capped inventory-type-check user service"),
   example({ does: "Listens on the private user socket until the service stops" })
 )

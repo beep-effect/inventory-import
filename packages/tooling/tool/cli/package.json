@@ -158,6 +158,7 @@
     "oxc-parser": "0.163.0",
     "pako": "2.1.0",
     "ts-morph": "28.0.0",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "yaml": "catalog:"
   },
