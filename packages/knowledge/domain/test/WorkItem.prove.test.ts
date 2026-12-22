@@ -43,7 +43,24 @@ layer(NodeServices.layer)("WorkItem", (it) => {
         "OnlyAnAdminRules",
         "RecordedTimeNeverGoesBack"
       ])
-      expect(report.commands, said).toHaveLength(4)
+      // Prove.proved checks the verdicts it receives. A missing command would leave no verdict to check.
+      const commands = ["AcceptProposal", "RejectProposal", "SubmitProposal", "WithdrawPublication"]
+      expect(
+        A.sort(
+          A.map(report.commands, (row) => row.command),
+          Order.String
+        ),
+        said
+      ).toEqual(commands)
+      for (const rule of report.transitions) {
+        expect(
+          A.sort(
+            A.map(rule.commands, (row) => row.command),
+            Order.String
+          ),
+          `${rule.name}\n${said}`
+        ).toEqual(commands)
+      }
       expect(Prove.proved(report), said).toBe(true)
     }),
     // Leave ten minutes of the model job for setup and the other packages.
