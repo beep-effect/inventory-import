@@ -30,6 +30,7 @@ import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
 
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -666,8 +667,8 @@ it.effect.each(cases)(
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const model = auditModel(() =>
-      Effect.gen(function* () {
+    const model = auditModel(
+      Effect.fnUntraced(function* (): Effect.fn.Return<AuditTrail> {
         activity.count += 1
         if (activity.count === 2) yield* Deferred.succeed(refreshedActivity, undefined)
         return []

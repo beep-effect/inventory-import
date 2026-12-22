@@ -34,6 +34,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
 import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
@@ -368,8 +369,8 @@ const answeringAs = (writer: PeopleWritePath) =>
     const readsRefreshed = yield* Deferred.make<void>()
     const refreshed: Array<string> = []
     const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
-    const model = auditModel(() =>
-      Effect.gen(function* () {
+    const model = auditModel(
+      Effect.fnUntraced(function* (): Effect.fn.Return<AuditTrail> {
         routes.push("AuditTrail")
         if (A.filter(routes, (route) => route === "AuditTrail").length === 1) return []
         refreshed.push("AuditTrail")
