@@ -426,6 +426,7 @@ const passOn = Effect.fnUntraced(function* ({
     commit: O.some("62821d867c5720dae16e48f3ee50a5cf16ae6c79"),
     record: O.some(recordOn({ machine: holder, owners: O.isSome(O.fromUndefinedOr(owner)) ? ["owner"] : [] }))
   })
+  const subject = { open: true, head: currentHead, failLookup: false, failSend: false, ...owner }
   const built = yield* Layer.build(
     Layer.mergeAll(
       Layer.mock(TellGitHub)({
@@ -449,14 +450,14 @@ const passOn = Effect.fnUntraced(function* ({
         target: (number) =>
           Ref.update(calls, A.append("target")).pipe(
             Effect.andThen(
-              (owner?.failLookup ?? false)
+              subject.failLookup
                 ? Effect.fail(RepoError.make({ path: "gh", message: "GitHub unavailable" }))
                 : Effect.succeed(
                     MergeTarget.make({
                       number,
                       id: "node",
-                      head: owner?.head ?? currentHead,
-                      open: owner?.open ?? true,
+                      head: subject.head,
+                      open: subject.open,
                       body: "",
                       draft: false,
                       base: "main"
@@ -469,7 +470,7 @@ const passOn = Effect.fnUntraced(function* ({
         steer: (post) =>
           Ref.update(calls, A.append("steer")).pipe(
             Effect.andThen(
-              (owner?.failSend ?? false)
+              subject.failSend
                 ? Effect.fail(ThreadSendFailed.make({ said: "T3 unavailable" }))
                 : Ref.update(posts, A.append(post))
             )
