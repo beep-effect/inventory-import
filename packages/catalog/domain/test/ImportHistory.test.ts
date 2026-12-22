@@ -14,19 +14,23 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { flow } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import type { ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ModelHost } from "@alchemy.run/domain/Platform"
+import * as Read from "@alchemy.run/domain/Read"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -83,6 +87,9 @@ const elena: Actor = Actor.make({
   agent: O.none()
 })
 
+// Same storage name as the next build. This first build cannot have written any history.
+class BeforeHistory extends Domain.Model("ImportHistoryModel", { aggregates: [Import] }) {}
+
 /** The model the history is tested on: the import, its history and the history's writer alone. */
 class ImportHistoryModel extends Domain.Model("ImportHistoryModel", {
   aggregates: [Import],
@@ -109,9 +116,13 @@ interface HistoryHost {
 }
 
 /** The model on a memory host on the test clock, over a member record in which a person can be removed. */
-const historyHost = Effect.fnUntraced(function* (
-  redeliver: boolean
-): Effect.fn.Return<HistoryHost, never, Scope.Scope> {
+const historyHost = Effect.fnUntraced(function* ({
+  redeliver,
+  earlier
+}: {
+  readonly redeliver: boolean
+  readonly earlier: ReadonlyArray<ImportEvent>
+}): Effect.fn.Return<HistoryHost, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const record = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
@@ -138,6 +149,20 @@ const historyHost = Effect.fnUntraced(function* (
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
+  if (A.isReadonlyArrayNonEmpty(earlier)) {
+    // Close the old model before starting its replacement on the same platform.
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const before = yield* Layer.build(BeforeHistory.layer(Layer.empty).pipe(Layer.provide(memory.layer)))
+        yield* Context.get(before, Import).import(Import.ref(importId), earlier, {
+          commandId: "before-history",
+          expectedVersion: 0
+        })
+        yield* memory.control.drain
+      })
+    ).pipe(Effect.orDie)
+    yield* TestClock.adjust("1 day")
+  }
   const repeats = yield* Ref.make(0)
   // Retry the accepted batch after the first run has flushed its appends. Calling the handler twice
   // inside a run would allocate two append positions on the same input.
@@ -172,7 +197,8 @@ const historyHost = Effect.fnUntraced(function* (
     )
   ).pipe(Effect.orDie)
   const imports = Context.get(model, Import)
-  const recorded = yield* Ref.make(0)
+  yield* memory.control.drain
+  const recorded = yield* Ref.make(earlier.length)
   /** Records `events` on the import as decided elsewhere, and hands the writer what they deliver. */
   const recordOn = Effect.fnUntraced(function* (...events: ReadonlyArray<ImportEvent>): Effect.fn.Return<void> {
     // The instance's version is the count of events recorded so far, which each import must name.
@@ -193,7 +219,7 @@ const historyHost = Effect.fnUntraced(function* (
   return { recordOn, clientAs, remove, life, repeated: Ref.get(repeats) }
 })
 
-const hosted = historyHost(false)
+const hosted = historyHost({ redeliver: false, earlier: [] })
 
 const stagedEvent = ImportStaged.Event.make({
   organizationId: org,
@@ -388,7 +414,7 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
   it.effect(
     "redelivering each press and completion writes each history entry once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
-      const host = yield* historyHost(true)
+      const host = yield* historyHost({ redeliver: true, earlier: [] })
       const reader = yield* host.clientAs(priya)
       yield* host.recordOn(stagedEvent)
       yield* host.recordOn(confirmedAs({ change: 1, plan: firstPlan }))
@@ -427,6 +453,91 @@ describe("ImportHistory on a model of its own, from the import's own events", ()
       yield* host.recordOn(ItemsWritten.Event.make({ plan: secondPlan, created: 1, updated: 1, skipped: [] }))
       const entries = yield* entriesFor(reader)
       expect(A.map(entries, kindOf)).toEqual(["confirm pressed"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "adding history fills an earlier confirmation from the stored events before the next live take-back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const pressed = yield* DateTime.now
+      const host = yield* historyHost({
+        redeliver: false,
+        earlier: [stagedEvent, confirmedAs({ change: 1, plan: firstPlan }), writtenAsStated]
+      })
+      const reader = yield* host.clientAs(priya)
+      const filled = yield* entriesFor(reader)
+      expect(A.map(filled, kindOf)).toEqual(["confirm pressed", "confirm line"])
+      const lines = A.filter(filled, Confirmed.is)
+      expect(A.map(lines, confirmLine)).toMatchObject([{ plan: firstPlan, by: "ana", at: DateTime.formatIso(pressed) }])
+      const stored = yield* host.life
+      expect(lineCounts(lines)).toEqual(storedCounts(stored))
+
+      yield* host.recordOn(takenBackEvent, walkedEvent)
+      const latest = yield* entriesFor(reader)
+      expect(A.take(latest, 2)).toEqual(filled)
+      expect(A.map(latest, kindOf)).toEqual(["confirm pressed", "confirm line", "take-back pressed", "take-back line"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "reconnecting after the confirm replays the missed take-back once even when the writer redelivers it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const host = yield* historyHost({ redeliver: true, earlier: [] })
+      const { ImportHistory: history } = yield* host.clientAs(priya)
+      yield* host.recordOn(stagedEvent, confirmedAs({ change: 1, plan: firstPlan }), writtenAsStated)
+      const first = yield* history.watch(importId).pipe(Stream.runHead)
+      expect.assert(O.isSome(first))
+      expect(first.value).toMatchObject({ cursor: 2, state: { event: { plan: firstPlan, updated: 1 } } })
+
+      // Both phases finish while the reader is away. A new connection resumes at the watch's cursor.
+      yield* host.recordOn(takenBackEvent)
+      yield* host.recordOn(walkedEvent)
+      const resumed = yield* host.clientAs(priya)
+      const frames = yield* resumed.ImportHistory.events(importId, { after: first.value.cursor }).pipe(
+        Stream.take(3),
+        Stream.runCollect
+      )
+      expect(frames).toMatchObject([
+        { envelope: { seq: 3 }, event: { change: 2, by: "priya" } },
+        { envelope: { seq: 4 }, event: { change: 2, removed: 1, restored: 0, kept: 1 } },
+        Read.CaughtUp.make({ cursor: 4 })
+      ])
+      const current = yield* resumed.ImportHistory.watch(importId).pipe(Stream.runHead)
+      expect.assert(O.isSome(current))
+      expect(current.value).toEqual({ cursor: 4, state: frames[1] })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an open history watch sees the take-back press but no completion after its reader is removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ListError, Scope.Scope> {
+      const host = yield* hosted
+      const { ImportHistory: history } = yield* host.clientAs(ana)
+      yield* host.recordOn(stagedEvent, confirmedAs({ change: 1, plan: firstPlan }), writtenAsStated)
+      const snapshots = yield* Queue.unbounded<unknown>()
+      const watch = yield* history.watch(importId).pipe(
+        Stream.take(3),
+        Stream.runForEach((frame) => Queue.offer(snapshots, frame)),
+        Effect.result,
+        Effect.forkScoped
+      )
+      const confirmed = yield* Queue.take(snapshots)
+      expect(confirmed).toMatchObject({ cursor: 2, state: { event: { plan: firstPlan } } })
+      yield* host.recordOn(takenBackEvent)
+      const pressed = yield* Queue.take(snapshots)
+      expect(pressed).toMatchObject({ cursor: 3, state: { event: { by: "priya", change: 2 } } })
+
+      yield* host.remove(ana)
+      yield* host.recordOn(walkedEvent)
+      const ended = yield* Fiber.join(watch)
+      const refused = yield* Effect.result(NotPermitted.make({ required: "viewer" }))
+      expect(ended).toEqual(refused)
+      const remaining = yield* Queue.size(snapshots)
+      expect(remaining).toBe(0)
+      // A member still in the organization sees the completion that ended Ana's watch.
+      const other = yield* host.clientAs(priya)
+      const entries = yield* entriesFor(other)
+      expect(A.map(entries, kindOf)).toEqual(["confirm pressed", "confirm line", "take-back pressed", "take-back line"])
     }, Effect.scoped)
   )
 
