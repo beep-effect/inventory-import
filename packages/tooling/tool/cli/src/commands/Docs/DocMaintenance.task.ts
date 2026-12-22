@@ -6,7 +6,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -15,7 +17,9 @@ import { out } from "../../Report.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { DocFixInput } from "./DocFix.rules.ts"
-import { fixSource } from "./DocFix.rules.ts"
+import { fixCompanions, fixSource } from "./DocFix.rules.ts"
+import { reviewInventory } from "./DocInventory.task.ts"
+import { reviewSource } from "./DocLoopReview.task.ts"
 
 /**
  * Selects packages by name or by folder relative to the calling process.
@@ -125,4 +129,50 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
     yield* repo.write(path, next)
   }
   return A.map(plans, (plan) => plan.line)
+})
+
+type LinkPlan = { readonly file: string; readonly source: string; readonly text: string }
+const companionPlans = Effect.fn("Docs.companionPlans")(function* (input: {
+  readonly write: boolean
+  readonly files: ReadonlyArray<Omit<Parameters<typeof fixCompanions>[0], "source">>
+  readonly sources: Readonly<Record<string, string>>
+}): Effect.fn.Return<{ readonly lines: ReadonlyArray<Line>; readonly plans: ReadonlyArray<LinkPlan> }, RepoError> {
+  const { sources } = input
+  const lines = A.empty<Line>()
+  const plans = A.empty<LinkPlan>()
+  const action = input.write ? "written" : "proposed"
+  const candidates = A.map(input.files, (entry) => ({
+    entry,
+    missing: A.reduce(entry.exports, 0, (count, api) => count + api.missing.length)
+  }))
+  for (const { entry, missing } of A.filter(candidates, (candidate) => candidate.missing > 0)) {
+    const source = sources[entry.file]
+    if (source === undefined) return yield* RepoError.make({ path: entry.file, message: "No source for link edits" })
+    const result = fixCompanions({ ...entry, source })
+    if (Result.isFailure(result)) return yield* RepoError.make({ path: entry.file, message: result.failure })
+    const { places, text } = result.success
+    lines.push(out(`${entry.file}  ${places} links ${action}, ${missing - places} left for manual editing`))
+    if (places > 0) plans.push({ file: entry.file, source, text })
+  }
+  return { lines, plans }
+})
+
+/**
+ * Preview unambiguous local schema links in one package. Recheck source bytes before each write.
+ *
+ * @category programs
+ */
+export const fixDocLinks = Effect.fn("Docs.fixLinks")(function* (input: {
+  readonly asked: string
+  readonly write: boolean
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const { report, sources } = yield* reviewInventory({ asked: O.some(input.asked) })
+  const { lines, plans } = yield* companionPlans({ files: report.files, sources, write: input.write })
+  for (const plan of input.write ? plans : []) {
+    if ((yield* reviewSource(plan.file)) !== plan.source)
+      return yield* RepoError.make({ path: plan.file, message: "Source changed since link inventory" })
+    yield* repo.write(repo.join(repo.root, plan.file), plan.text)
+  }
+  return A.isReadonlyArrayEmpty(lines) ? [out(`${input.asked}  no missing companion links`)] : lines
 })
