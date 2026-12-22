@@ -62,8 +62,10 @@ const hostedWith = (handlers: typeof CatalogHandlers) =>
   handlers.pipe(Catalog.layer, Layer.provide(Domain.InMemory), Layer.provide(ports))
 
 /** Every handler of `CatalogHandlers` but `ImportStatusLive`, the `validate` of the guarded view `ImportStatus`. */
-const withoutImportStatus = Layer.effectContext(
-  Layer.build(CatalogHandlers).pipe(Effect.map(Context.omit(ImportStatus.Validator)))
+const withoutImportStatus = CatalogHandlers.pipe(
+  Layer.build,
+  Effect.map(Context.omit(ImportStatus.Validator)),
+  Layer.effectContext
 )
 
 /** What a Layer's build died with, as plain data: a definition error's reason and what it names, or the defect itself. */
