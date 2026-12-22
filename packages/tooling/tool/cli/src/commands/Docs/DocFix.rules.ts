@@ -424,3 +424,193 @@ export const fixSource = (input: DocFixInput) => {
     text = Str.slice(0, edit.start)(text) + edit.text + Str.slice(edit.end)(text)
   return { text, places: edits.length, leftTwins, removedTwins, problem: O.none<string>() }
 }
+
+interface CompanionSite {
+  readonly id: string
+  readonly range: DocRange
+  readonly expected: ReadonlyArray<string>
+  readonly missing: ReadonlyArray<string>
+}
+
+const single = <T>(values: ReadonlyArray<T>) => (values.length === 1 ? A.head(values) : O.none<T>())
+
+const examplesOf = (terms: ReadonlyArray<string>) =>
+  A.join(
+    A.map(A.take(terms, 2), (term) => "`" + term + "`"),
+    " and "
+  )
+
+const tagOf = (node: ts.InterfaceDeclaration): O.Option<string> => {
+  const tag = A.findFirst(
+    A.fromIterable(node.members),
+    (member) => ts.isPropertySignature(member) && ts.isIdentifier(member.name) && member.name.text === "type"
+  )
+  if (O.isNone(tag) || !ts.isPropertySignature(tag.value)) return O.none()
+  const type = tag.value.type
+  if (type === undefined || !ts.isLiteralTypeNode(type)) return O.none()
+  const literal = type.literal
+  return ts.isStringLiteral(literal) && /^[a-zA-Z0-9_-]+$/.test(literal.text) ? O.some(literal.text) : O.none()
+}
+
+const recordPurpose = (node: ts.InterfaceDeclaration): O.Option<string> => {
+  const fields = A.flatMap(A.fromIterable(node.members), (member) =>
+    ts.isPropertySignature(member) && ts.isIdentifier(member.name) ? [member.name.text] : []
+  )
+  if (A.isReadonlyArrayEmpty(fields)) return O.none()
+  const names = examplesOf(fields)
+  const tag = tagOf(node)
+  if (O.isSome(tag)) {
+    const label = "`" + tag.value + "`"
+    const details = A.filter(fields, (field) => field !== "type")
+    return O.some(
+      "the " + label + (A.isReadonlyArrayEmpty(details) ? " type tag" : " record with " + examplesOf(details))
+    )
+  }
+  return O.some(
+    fields.length > 2 ? "fields such as " + names : "the " + names + (fields.length === 1 ? " field" : " fields")
+  )
+}
+
+const aliasPurpose = (input: { readonly type: ts.TypeNode; readonly name: string }): O.Option<string> => {
+  const { type, name } = input
+  const value = type.getText()
+  if (value === "string" || value === "number") {
+    const subject = Str.toLowerCase(Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2")(name))
+    return O.some("the " + subject + " supplied as a " + value)
+  }
+  if (
+    /^(?:"[A-Za-z0-9_-]+"|[A-Za-z_$][\w$]*\.Encoded|readonly \[string, (?:string|\.\.\.ReadonlyArray<string>)\])$/.test(
+      value
+    )
+  )
+    return O.some("the `" + value + "` input for " + name)
+  return O.none()
+}
+
+// Copy only names and simple type syntax. A computed property or prose in a literal is not link text.
+const encodedPurpose = (input: {
+  readonly node: ts.Node
+  readonly name: string
+  readonly toInput: boolean
+}): O.Option<string> => {
+  const { node, name, toInput } = input
+  const purpose = (what: string) => (toInput ? what : "the schema that checks " + what)
+  if (ts.isInterfaceDeclaration(node)) return O.map(recordPurpose(node), purpose)
+  if (!ts.isTypeAliasDeclaration(node)) return O.none()
+  const type = node.type
+  if (ts.isUnionTypeNode(type)) {
+    const cases = A.map(A.fromIterable(type.types), (part) => part.getText())
+    if (!A.every(cases, (part) => /^(?:"[A-Za-z0-9_-]+"|[A-Za-z_$][\w$]*(?:\.[\w$]+)*)$/.test(part))) return O.none()
+    const names = examplesOf(cases)
+    return O.some(
+      (toInput ? "the input alternatives" : "the schema that distinguishes the cases") +
+        (cases.length === 2 ? " " : " including ") +
+        names
+    )
+  }
+  return O.map(aliasPurpose({ type, name }), purpose)
+}
+
+const companionEdit = (input: {
+  readonly source: string
+  readonly start: number
+  readonly end: number
+  readonly to: string
+  readonly purpose: string
+  readonly nl: string
+}): O.Option<Edit> => {
+  const { start, end, source, to, purpose, nl } = input
+  const raw = Str.slice(start, end)(source)
+  const category = /^([ \t]*\* )@category [a-zA-Z-]+\r?$/m.exec(raw)
+  if (
+    category === null ||
+    A.some(fenceStretches(raw), ([left, right]) => left <= category.index && category.index < right) ||
+    !Str.startsWith("/**")(raw) ||
+    !Str.endsWith("*/")(raw) ||
+    Str.includes("@see {@link " + to + "}")(raw)
+  )
+    return O.none()
+  const line = (category[1] ?? "") + "@see {@link " + to + "} for " + purpose
+  return O.some({ start, end, text: Str.slice(0, category.index)(raw) + line + nl + Str.slice(category.index)(raw) })
+}
+
+const expectsOnly = (api: CompanionSite) => (id: string) => api.expected.length === 1 && api.expected[0] === id
+
+const reciprocal = (sites: ReadonlyArray<CompanionSite>) => {
+  const byId = A.groupBy(sites, (api) => api.id)
+  const unique = (id: string) => single(byId[id] ?? [])
+  return (api: CompanionSite): O.Option<CompanionSite> => {
+    if (O.isNone(unique(api.id))) return O.none()
+    return single(api.missing).pipe(
+      O.filter(expectsOnly(api)),
+      O.flatMap(unique),
+      O.filter((other) => expectsOnly(other)(api.id))
+    )
+  }
+}
+
+interface CompanionInput {
+  readonly source: string
+  readonly file: string
+  readonly moduleName: string
+  readonly exports: ReadonlyArray<CompanionSite>
+  readonly blocks: ReadonlyArray<{ readonly start: number; readonly end: number; readonly ids: ReadonlyArray<string> }>
+}
+
+const encodedName = (pair: { readonly from: string; readonly to: string }) => {
+  const { from, to } = pair
+  const toInput = to === from + ".Encoded"
+  if (!toInput && from !== to + ".Encoded") return O.none()
+  const name = toInput ? from : to
+  return /^[A-Za-z_$][\w$]*$/.test(name) ? O.some({ name, to, toInput }) : O.none()
+}
+
+const pairOf = (input: CompanionInput) => {
+  const { moduleName } = input
+  const targetOf = reciprocal(input.exports)
+  const prefix = moduleName + "."
+  const local = (id: string) => {
+    const qualified = Str.replace(/^[^:]+:[^:]+:/, "")(id)
+    return Str.startsWith(prefix)(qualified) ? Str.slice(prefix.length)(qualified) : ""
+  }
+  return (api: CompanionSite) => {
+    const target = targetOf(api)
+    if (O.isNone(target)) return O.none()
+    const to = local(target.value.id)
+    if (A.countBy(input.exports, (other) => local(other.id) === to) !== 1) return O.none()
+    return O.map(encodedName({ from: local(api.id), to }), (pair) => ({
+      ...pair,
+      range: pair.toInput ? target.value.range : api.range
+    }))
+  }
+}
+
+const companionFor = (input: CompanionInput) => {
+  const { file, blocks, source } = input
+  const host = hostsIn(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true))
+  const pair = pairOf(input)
+  const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
+  return (api: CompanionSite): O.Option<Edit> => {
+    const target = pair(api)
+    if (O.isNone(target)) return O.none()
+    const site = single(A.filter(blocks, (block) => A.contains(block.ids, api.id)))
+    if (O.isNone(site) || site.value.ids.length !== 1) return O.none()
+    const { name, to, toInput, range } = target.value
+    const encoded = host(range)
+    if (O.isNone(encoded)) return O.none()
+    const purpose = encodedPurpose({ node: encoded.value, name, toInput })
+    if (O.isNone(purpose)) return O.none()
+    return companionEdit({ ...site.value, source, to, purpose: purpose.value, nl })
+  }
+}
+
+/**
+ * Add purpose-bearing tags only for a unique reciprocal schema pair in the same module.
+ * A shared block or an unfamiliar encoded shape stays available for manual editing.
+ *
+ * @category converting
+ */
+export const fixCompanions = (input: CompanionInput) => {
+  const edits = A.getSomes(A.map(input.exports, companionFor(input)))
+  return Result.map(appliedEdits({ source: input.source, edits }), (text) => ({ text, places: edits.length }))
+}
