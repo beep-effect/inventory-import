@@ -2714,7 +2714,9 @@ credentials gets a 404 and starts no founding. The original proposal follows.
 - **For the person**: Gains: their own assistant can read their organization's items within their role. Must not lose: no tool confirms, takes back, edits or changes a role; a model proposes and never writes; nobody outside the organization reads its items.
 - **Checked**: App.layer.ts:81-88 mounts exactly what is listed and no MCP route; Catalog.model.ts:161 is `CatalogApi`. `toMcp` is as written (Ai.ts:224, doc 196-222; `McpServer.toolkit` with the toolkit's layer), `McpServer.layerHttp` takes `name`, `version`, `path`, `protocols` (effect/src/ai/McpServer.ts:2828-2835) and `McpProtocol.v2025_11_25` exists (McpProtocol.ts:220); `@alchemy.run/ai` is not installed. Move 9, the row and decisions 50 and 51 (both open) are right. Corrected blockedBy: "a client is authenticated as any other caller" hides two things nobody has decided: an MCP client has no browser session, so what credential it sends is new (51 asks who, not how), and the model's Worker has no route from outside but `MemberApi` through the site, which applies `SameOrigin` (decision 31), so a route for an outside client is hosting. Also the queries rest on open decision 42. Imports written per the repository's law.
 
-### ops-08: The operator's check that the telemetry stack is up asks Docker through a typed client, not a shell-out in a Node script _(not verified)_
+### ops-08: Check the telemetry stack for this checkout
+
+- **[Verified December 21](history/2026-12-21-telemetry-probes.md)**. The command asks the Docker service for the running Compose service and its published ports. Only the running service and two successful health checks produce “Telemetry is up.” The original proposal follows.
 
 - **Block**: Distilled clients (the brief's row; not a block of @alchemy.run/domain)
 - **Where**: `apps/inventory/scripts/telemetry.mjs:6`, `apps/inventory/scripts/telemetry.mjs:15-22`, `apps/inventory/scripts/telemetry.mjs:33-51`, `apps/inventory/package.json:26-27`, `node_modules/@alchemy.run/docker/src/Docker.ts:51-54`, `node_modules/@alchemy.run/docker/src/Docker.ts:161`
@@ -2728,7 +2730,22 @@ credentials gets a 404 and starts no founding. The original proposal follows.
 - **Fails without it**: A test of the command on a stand-in `Docker` Layer that asserts `status` answers "up" only when the container `inventory-telemetry` is running and both addresses answer, and "not up" with Docker's own words when the service fails; and the repository test of clients (the next item) which fails while nothing imports the Docker client.
 - **For the person**: The operator gets the same three commands with a status that says what is wrong in words. Must not lose: `bun run dev` never starts the stack, the app runs the same without Docker, and "`docker` was not found" stays a sentence, not a stack trace.
 
-### ops-09: The day's requests and rows written, read from Cloudflare's analytics by a driver over `effect/graphql`, for an admin's panel and the command line _(not verified)_
+### ops-09: The operator reads daily Worker and D1 totals through the analytics CLI
+
+[Benjamin restricted account totals to the operator](../../explorations/alchemy-domain/decisions/2026-12-17-worker-analytics-are-the-operators-alone.md).
+That decision replaces the proposed panel, organization API and story below. On December 21
+at `fd11af8f56`, the only application caller was the [analytics command](../../apps/inventory/cli/src/commands/Analytics/Analytics.command.ts).
+`bun run beep app analytics day --help` listed the UTC day, Worker and database flags.
+
+The [driver tests](../../packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts)
+replay synthetic responses through Effect's GraphQL client. They refused fractional requests
+and writes, and returned `AnalyticsUnavailable` when either query lost its connection.
+Accepting fractional D1 writes at the query boundary and including private detail in the
+error message each broke its respective test. After restoring the driver, all ten tests,
+type checking and lint passed. These tests make no live account read.
+
+Original proposal before the operator-only decision:
+
 
 - **Block**: GraphQL (the brief's row; not a block of @alchemy.run/domain), ExternalSystem, Query, Api, CLI
 - **Where**: `apps/inventory/src/server/Observability.layer.ts:26-33`, `packages/infra/src/Inventory.stack.ts:160-167`, `packages/infra/src/Inventory.stack.ts:102-129`, `node_modules/effect/src/graphql/GraphQLClient.ts:1-14`, `node_modules/effect/package.json:53`, `node_modules/@alchemy.run/domain/src/ExternalSystem.ts:347`, `node_modules/@alchemy.run/domain/src/Query.ts:106-107`
@@ -3378,7 +3395,7 @@ credentials gets a 404 and starts no founding. The original proposal follows.
 - **Kind**: a capability the app does not have
 - **The brief**: Moves 8 and 9; the row "Distilled clients" of "Every single thing"
 - **Move**: 9
-- **Blocked by**: the brief is not signed. The list is complete only after: `@distilled.cloud/resend` and a Discord client are added to the kept files (a re-pin he asks for; decisions 48, 49, 52, 53 open, move 8); and a new decision by Benjamin on what an operator's script reads from Grafana and from 1Password's events (see blocksWithNoUseHere). GitHub and Docker can be listed today
+- **December 21**: [Benjamin deferred Grafana and 1Password Events](../../explorations/alchemy-domain/decisions/2026-12-21-defer-grafana-and-events.md). The six active clients include Cloudflare Analytics and the 1Password deployment provider. Neither fills a deferred slot. On the branch from `fd11af8f56`, adding `@distilled.cloud/grafana` to root development dependencies and, separately, `@distilled.cloud/onepassword` to the inventory app's dependencies made `bun run beep laws clients` exit 1 and name the package each time. After restoring both manifests the command found all six clients. All 13 Clients and Clients.property tests passed, including the missing Docker caller and test.
 - **Size**: S
 - **Fails without it**: The law itself: it asserts that every client in the list is imported by the file named for it and has a test, and a fixture run asserts that removing the one import of the Docker client makes it fail and name the client.
 - **For the person**: Nothing on screen. For Benjamin: a client installed and never used, or used with no test, is named at `bun run check` instead of found at a deploy.
