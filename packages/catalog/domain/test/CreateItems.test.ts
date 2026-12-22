@@ -174,6 +174,7 @@ it.effect(
     expect(crate).toEqual(before)
     expect(replayed).toEqual(result)
     expect(result).toMatchObject({
+      _tag: "Completed",
       result: { created: 2, updated: 0, already: 1, notImported: 1, skipped: [{ row: "row-2", why: "AlreadyThere" }] }
     })
     expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1, created: 2, inForce: 2, already: 1 })
@@ -311,6 +312,7 @@ it.effect(
       O.some({ fields: edited, version: "edited" })
     )
     expect(result).toMatchObject({
+      _tag: "Completed",
       result: { created: 1, updated: 0, already: 1, notImported: 2, skipped: [{ row: "row-3", why: "ChangedSince" }] }
     })
     expect(finished).toMatchObject({ created: 1, updated: 0, already: 1, notImported: 2, replaced: 0, writtenAt: 1 })
@@ -465,6 +467,7 @@ it.effect(
     yield* Effect.repeat(round, { times: 6 })
     const status = yield* many.status
     expect(status).toMatchObject({
+      _tag: "Completed",
       result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
     })
     const stored = yield* Ref.get(many.rows.ref)
@@ -548,6 +551,7 @@ it.effect(
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     const status = yield* many.status
     expect(status).toMatchObject({
+      _tag: "Completed",
       result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
     })
   }, Effect.scoped)
