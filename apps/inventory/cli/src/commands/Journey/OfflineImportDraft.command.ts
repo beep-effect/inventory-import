@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -164,10 +165,10 @@ const play = Effect.gen(function* () {
   const manual = Str.replace(/^sku,/, "Bin X7,")(csv)
   yield* fs.writeFileString(renamed, manual).pipe(JourneyFailed.mapError())
   const root = yield* buildRoot
-  const rehearsal = App.inFolder(root)
-  yield* build.pipe(Effect.provide(rehearsal))
+  const rehearsal = yield* Layer.build(App.inFolder(root))
+  yield* build.pipe(Effect.provideContext(rehearsal))
   yield* mark("Built the local application and checked its sign-in boundary")
-  const { origin, counts } = yield* offlineApp.pipe(Effect.provide(rehearsal))
+  const { origin, counts } = yield* offlineApp.pipe(Effect.provideContext(rehearsal))
   const run = { origin, folder, mark, clean, renamed }
   const picture = screen(run)
   const open = disconnected(run)
