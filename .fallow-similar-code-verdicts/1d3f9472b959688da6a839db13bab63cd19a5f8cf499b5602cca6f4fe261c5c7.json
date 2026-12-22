@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d3f9472b959688da6a839db13bab63cd19a5f8cf499b5602cca6f4fe261c5c7",
+  "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AndNode.toString and OrNode.toString each override a separate S.Class prototype. Both delegate to serializeCanonical(this), which already shares the formatting logic and dispatches on the node tag. Removing either override would expose that schema class's default string representation."
+}
