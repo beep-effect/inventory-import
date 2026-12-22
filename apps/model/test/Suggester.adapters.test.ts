@@ -2,7 +2,8 @@
  * What the catalog model's `Suggester` and `SuggesterStatus` promise a suggestion pass, held by every adapter of them
  * (tests-31): the twin with no key and the scripted twin, the adapter over the `Answerer` port on each of the port's
  * twins, and the OpenRouter adapter on the driver's scripted model, or on the driver's real client over a provider
- * that answers HTTP 500. Whether a model can be asked is said before a call is taken; an answer is a `SuggestAnswer`
+ * that returns a completion or HTTP 500.
+ * Whether a model can be asked is said before a call is taken; an answer is a `SuggestAnswer`
  * with the model that gave it; and a model that cannot answer (busy, or down with a server error), or whose answer does
  * not fit, is the declared `AiUnavailable`, never a defect, so the pass answers by the rules. A bad answer may be tried
  * again, on every adapter alike. What it does not hold:
@@ -83,7 +84,8 @@ const twinsGiving = (scripted: ScriptedAnswer): ReadonlyArray<Adapter> => [
 
 const answering: ReadonlyArray<Adapter> = [
   ...twinsGiving(answer(fits)),
-  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(fitsText) }
+  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(fitsText) },
+  { name: "OpenRouter over HTTP", layer: CatalogTest.suggesterHttpAnswering(fitsText) }
 ]
 
 // A twin scripted to fail as a bad answer that may not be tried again is still told it may: the rule is the contract's.
@@ -95,7 +97,8 @@ const answeringUnfit: ReadonlyArray<Adapter> = [
     name: `${twin.name} scripted with a bad answer not to be tried again`,
     layer: twin.layer
   })),
-  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(unfitText) }
+  { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(unfitText) },
+  { name: "OpenRouter over HTTP", layer: CatalogTest.suggesterHttpAnswering(unfitText) }
 ]
 
 /** The adapter with what a declared system's operation requires of a plain test. */
