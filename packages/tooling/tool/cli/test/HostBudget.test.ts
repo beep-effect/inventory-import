@@ -516,15 +516,13 @@ describe("host slots", () => {
   )
 
   /** Returns once the waiting run sleeps until its next reading, five seconds on; its refresh sleeps for longer. */
-  const untilNextReading = TestClock.testClockWith((clock) =>
-    Effect.gen(function* () {
-      while (true) {
-        const { sleeps, timestamp } = clock.stateUnsafe()
-        if (A.some(sleeps, ([due]) => due === timestamp + 5000)) return
-        yield* Effect.yieldNow
-      }
-    })
-  )
+  const untilNextReading = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    while (true) {
+      const { sleeps, timestamp } = yield* TestClock.testClockWith((clock) => Effect.sync(() => clock.stateUnsafe()))
+      if (A.some(sleeps, ([due]) => due === timestamp + 5000)) return
+      yield* Effect.yieldNow
+    }
+  })
 
   for (const hidden of ["the holder's file", "its own file", "the runs folder"] as const) {
     it.effect(`takes no slot while ${hidden} cannot be read`, () =>
@@ -561,10 +559,10 @@ describe("host slots", () => {
             Effect.forkChild
           )
           for (const _ of A.range(1, 4)) {
-            yield* untilNextReading
+            yield* untilNextReading()
             yield* TestClock.adjust("5 seconds")
           }
-          yield* untilNextReading
+          yield* untilNextReading()
           expect(waiting.pollUnsafe()).toBeUndefined()
           yield* Ref.set(unread, false)
           yield* fs.remove(repo.join(folder, firstRun))

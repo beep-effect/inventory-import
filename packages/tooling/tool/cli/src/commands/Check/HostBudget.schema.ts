@@ -455,10 +455,6 @@ export const Width = S.TaggedUnion({
   },
   Shared: {
     count: Count.pipe(S.annotateKey({ description: "This run's part of the width one run alone would use" })),
-    admitted: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether this run holds a host slot" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
     runs: Count.pipe(S.annotateKey({ description: "The check runs on the host it is shared between, this one too" })),
     lanes: Count.pipe(
       S.annotateKey({
@@ -907,7 +903,11 @@ export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }
 }
 
 export declare namespace HostRun {
-  /** A live file and its birth time in milliseconds, falling back to its modification time. */
+  /**
+   * A live file and its birth time in milliseconds, falling back to its modification time.
+   *
+   * @category models
+   */
   export interface Registration {
     readonly name: string
     readonly born: number

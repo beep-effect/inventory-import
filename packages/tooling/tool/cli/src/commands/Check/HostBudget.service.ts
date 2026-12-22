@@ -108,6 +108,103 @@ const unreadBorn = 0
 /** How many readings in a row a waiting run may miss, five seconds apart, before it starts on shared widths. */
 const missedLimit = 12
 
+/** How long a run waits for a slot before it starts on shared widths. */
+const slotWaitMillis = Duration.toMillis(Duration.hours(1))
+
+/** How often a waiting run says that it still waits. */
+const noticeMillis = Duration.toMillis(Duration.minutes(5))
+
+/** The process a run file is named after; none when its name does not start with a process id. */
+const pidOf = (name: string): O.Option<number> =>
+  A.head(Str.split("-")(name)).pipe(
+    O.flatMap(S.decodeOption(S.NumberFromString.check(S.isInt()))),
+    O.filter((pid) => pid > 0)
+  )
+
+/** Whether a process of this user is alive: signal 0, which stops nothing, reaches it. */
+const alive = (pid: number): Effect.Effect<boolean> =>
+  Effect.try({ try: () => Process.kill(pid, 0), catch: () => "not reached" as const }).pipe(Effect.isSuccess)
+
+/** When a run file was last refreshed and when it was made, falling back to the refresh; none without a time. */
+const fileTimes = (info: FileSystem.File.Info): O.Option<{ readonly modified: number; readonly born: number }> =>
+  O.map(info.mtime, (date) => {
+    const modified = date.getTime()
+    const born = O.match(info.birthtime, { onNone: () => modified, onSome: (made) => made.getTime() || modified })
+    return { modified, born }
+  })
+
+/** How many runs a listing counts, this one too: one when the runs could not be listed. */
+const runsIn = (live: O.Option<ReadonlyArray<HostRun.Registration>>): number =>
+  O.match(live, { onNone: () => 1, onSome: (entries) => Math.max(1, entries.length) })
+
+/** What a waiting run knows after a reading of the queue. */
+interface QueueReading {
+  readonly runs: O.Option<number>
+  readonly ahead: O.Option<number>
+  readonly missed: number
+}
+
+/** How a wait ends: whether the run holds a slot, and the start and the end of the sentence that says so. */
+interface WaitEnd {
+  readonly admitted: boolean
+  readonly why: string
+  readonly how: string
+}
+
+const registryUnavailable: WaitEnd = {
+  admitted: false,
+  why: "Host registry unavailable. Starting",
+  how: " with shared widths."
+}
+const slotFree: WaitEnd = { admitted: true, why: "Host slot available. Starting", how: "." }
+const slotTimedOut: WaitEnd = {
+  admitted: false,
+  why: "Host slot wait timed out. Starting anyway with shared widths",
+  how: "."
+}
+
+/** The end of a wait whose last reading missed: none while more readings may be missed. */
+const endUnread = (input: { readonly missed: number; readonly elapsed: number }): O.Option<WaitEnd> =>
+  input.missed < missedLimit && input.elapsed < slotWaitMillis ? O.none() : O.some(registryUnavailable)
+
+/** The end of a wait with `ahead` runs before this one: a free slot, or the longest wait. */
+const endBehind = (input: {
+  readonly ahead: number
+  readonly slots: number
+  readonly elapsed: number
+}): O.Option<WaitEnd> => {
+  if (input.ahead < input.slots) return O.some(slotFree)
+  return input.elapsed >= slotWaitMillis ? O.some(slotTimedOut) : O.none()
+}
+
+/** Whether a wait ends on this reading, and how; none while the run goes on waiting. */
+const waitEnd = (input: {
+  readonly reading: QueueReading
+  readonly slots: number
+  readonly elapsed: number
+}): O.Option<WaitEnd> => {
+  const { reading, slots, elapsed } = input
+  if (reading.missed > 0) return endUnread({ missed: reading.missed, elapsed })
+  return O.match(reading.ahead, {
+    onNone: () => O.some(registryUnavailable),
+    onSome: (ahead) => endBehind({ ahead, slots, elapsed })
+  })
+}
+
+/** Says that the run still waits, first at once and then every five minutes; how often it has been said. */
+const sayWaiting = Effect.fnUntraced(function* (input: {
+  readonly ahead: O.Option<number>
+  readonly slots: number
+  readonly elapsed: number
+  readonly notices: number
+}): Effect.fn.Return<number> {
+  const { ahead, slots, elapsed, notices } = input
+  if (O.isNone(ahead) || elapsed < notices * noticeMillis) return notices
+  const since = notices === 0 ? "Will wait up to 60 minutes." : `Waited ${Duration.format(Duration.millis(elapsed))}.`
+  yield* Console.log(`Waiting for a host slot. ${ahead.value} ahead, limit ${slots}. ${since}`)
+  return notices + 1
+})
+
 /** The host's memory from the `meminfo` of the `/proc` at `procRoot`, read anew each time; none where it cannot be. */
 const memoryAt = Effect.fn("HostBudget.memory")(function* (
   procRoot: string
@@ -235,44 +332,29 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         })
       }).pipe(Effect.withSpan("HostBudget.readings"))
 
-      /** Whether a process of this user is alive: signal 0, which stops nothing, reaches it. */
-      const alive = (pid: number) =>
-        Effect.try({ try: () => Process.kill(pid, 0), catch: () => "not reached" as const }).pipe(Effect.isSuccess)
-
-      /** The queue key of a live run. Refreshing mtime must leave its birth order intact. */
+      /**
+       * The queue key of a live run. Refreshing mtime must leave its birth order intact. A live run whose file cannot be
+       * read keeps its place, ahead of every other.
+       */
       const going = Effect.fnUntraced(function* (input: {
         readonly folder: string
         readonly name: string
         readonly now: number
       }): Effect.fn.Return<O.Option<HostRun.Registration>> {
-        const file = path.join(input.folder, input.name)
-        const pid = O.flatMap(A.head(Str.split("-")(input.name)), S.decodeOption(S.NumberFromString.check(S.isInt())))
+        const { folder, name, now } = input
+        const file = path.join(folder, name)
+        const running = yield* O.match(pidOf(name), { onNone: () => Effect.succeed(false), onSome: alive })
         const read = yield* fs.stat(file).pipe(
           Effect.asSome,
           Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
           Effect.result
         )
-        if (Result.isFailure(read)) {
-          const gone = O.isNone(pid) || pid.value <= 0
-          return gone || !(yield* alive(pid.value)) ? O.none() : O.some({ name: input.name, born: unreadBorn })
-        }
-        if (O.isNone(read.success)) return O.none()
-        const info = read.success.value
-        if (O.isNone(info.mtime)) return O.none()
-        const modified = info.mtime.value.getTime()
-        if (
-          RunFileName.is(input.name) &&
-          input.now - modified < Duration.toMillis(runLifetime) &&
-          O.isSome(pid) &&
-          pid.value > 0 &&
-          (yield* alive(pid.value))
-        ) {
-          const born = O.match(info.birthtime, {
-            onNone: () => modified,
-            onSome: (date) => date.getTime() || modified
-          })
-          return O.some({ name: input.name, born })
-        }
+        if (Result.isFailure(read)) return O.filter(O.some({ name, born: unreadBorn }), () => running)
+        const times = O.flatMap(read.success, fileTimes)
+        if (O.isNone(times)) return O.none()
+        const fresh = now - times.value.modified < Duration.toMillis(runLifetime)
+        if (A.every([running, fresh, RunFileName.is(name)], (holds) => holds))
+          return O.some({ name, born: times.value.born })
         yield* fs.remove(file).pipe(Effect.ignore({ log: "Debug", message: "A stale run file could not be removed" }))
         return O.none()
       })
@@ -358,69 +440,103 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           .pipe(Effect.ignore({ log: "Debug", message: "Could not refresh the host run" }))
       })
 
+      /** The run `BEEP_HOST_RUN` names, when it is still going: this run is counted as that one, with its slot. */
+      const inheritedRun = Effect.fnUntraced(function* (input: {
+        readonly parent: O.Option<{ readonly folder: string; readonly name: string }>
+        readonly now: number
+      }): Effect.fn.Return<O.Option<HostRun>> {
+        const { parent, now } = input
+        if (O.isNone(parent)) return O.none()
+        const { folder, name } = parent.value
+        const entry = yield* going({ folder, name, now })
+        if (O.isNone(entry)) return O.none()
+        const file = path.join(folder, name)
+        const slot = yield* setVariable(hostVariables.slot)
+        const live = yield* liveRuns(folder)
+        return O.some(HostRun.make({ runs: runsIn(live), file: O.some(file), admitted: O.contains(slot, file) }))
+      })
+
+      /** How many runs may hold a slot here; none on CI and where the budget file does not say. */
+      const hostSlots = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<number>> {
+        const ci = yield* setVariable("CI")
+        if (onCi(ci)) return O.none()
+        const where = yield* budgetPath()
+        const budget = yield* budgetFile(where)
+        return O.flatMap(budget, HostBudgetFile.slots)
+      })
+
+      /**
+       * One reading of the queue. A run that cannot see the queue, or its own place in it, has missed the reading and
+       * takes no slot on it.
+       */
+      const readQueue = Effect.fnUntraced(function* (input: {
+        readonly folder: string
+        readonly name: string
+        readonly missed: number
+      }): Effect.fn.Return<QueueReading> {
+        const live = yield* liveRuns(input.folder)
+        const own = O.flatMap(
+          live,
+          A.findFirst((entry) => entry.name === input.name)
+        )
+        const runs = O.map(live, (entries) => Math.max(1, entries.length))
+        if (O.isNone(live) || O.exists(own, (entry) => entry.born === unreadBorn))
+          return { runs, ahead: O.none(), missed: input.missed + 1 }
+        return { runs, ahead: O.map(own, (entry) => HostRun.ahead({ live: live.value, own: entry })), missed: 0 }
+      })
+
+      /** Waits until this run is among the oldest `slots` runs, or for an hour at most. */
+      const waitForSlot = Effect.fnUntraced(function* (input: {
+        readonly folder: string
+        readonly file: string
+        readonly slots: number
+        readonly started: number
+      }): Effect.fn.Return<HostRun> {
+        const { folder, file, slots, started } = input
+        const name = path.basename(file)
+        let notices = 0
+        let missed = 0
+        let runs = 1
+        while (true) {
+          const reading = yield* readQueue({ folder, name, missed })
+          const now = yield* Clock.currentTimeMillis
+          const elapsed = now - started
+          missed = reading.missed
+          runs = O.getOrElse(reading.runs, () => runs)
+          const end = waitEnd({ reading, slots, elapsed })
+          if (O.isSome(end)) {
+            const { admitted, why, how } = end.value
+            if (notices > 0) yield* Console.log(`${why} after ${Duration.format(Duration.millis(elapsed))}${how}`)
+            return HostRun.make({ runs, file: O.some(file), admitted })
+          }
+          notices = yield* sayWaiting({ ahead: reading.ahead, slots, elapsed, notices })
+          yield* Effect.sleep(Duration.millis(Math.min(5000, slotWaitMillis - elapsed)))
+        }
+      })
+
+      /** The run this process counts as, once it may start: at once where the host has no slots. */
+      const admittedRun = Effect.fnUntraced(function* (input: {
+        readonly folder: string
+        readonly file: string
+        readonly started: number
+      }): Effect.fn.Return<HostRun> {
+        const slots = yield* hostSlots()
+        if (O.isSome(slots)) return yield* waitForSlot({ ...input, slots: slots.value })
+        const live = yield* liveRuns(input.folder)
+        return HostRun.make({ runs: runsIn(live), file: O.some(input.file) })
+      })
+
       const joined: HostBudgetShape["joined"] = Effect.gen(function* () {
         const parent = yield* parentRun
         const where = yield* countedIn(parent)
         if (O.isNone(where)) return uncountedRun
-        const folder = where.value
         const started = yield* Clock.currentTimeMillis
-        const inherited = O.isSome(parent) ? yield* going({ ...parent.value, now: started }) : O.none()
-        if (O.isSome(inherited)) {
-          const file = path.join(folder, inherited.value.name)
-          const slot = yield* setVariable(hostVariables.slot)
-          return HostRun.make({
-            runs: Math.max(1, O.getOrElse(yield* liveRuns(folder), () => []).length),
-            file: O.some(file),
-            admitted: O.contains(slot, file)
-          })
-        }
-        const file = yield* ownRun(folder)
+        const inherited = yield* inheritedRun({ parent, now: started })
+        if (O.isSome(inherited)) return inherited.value
+        const file = yield* ownRun(where.value)
         if (O.isNone(file)) return uncountedRun
         yield* refresh(file.value).pipe(Effect.delay(Duration.minutes(5)), Effect.forever, Effect.forkScoped)
-        const name = path.basename(file.value)
-        const ci = yield* setVariable("CI")
-        const budget = onCi(ci) ? O.none() : yield* budgetPath().pipe(Effect.flatMap(budgetFile))
-        const slots = O.flatMap(budget, HostBudgetFile.slots)
-        const limit = Duration.toMillis(Duration.hours(1))
-        let nextNotice = 0
-        let missed = 0
-        let runs = 1
-        while (true) {
-          const listed = yield* liveRuns(folder)
-          const live = O.getOrElse(listed, () => [])
-          const own = A.findFirst(live, (entry) => entry.name === name)
-          // A run that cannot see the queue, or its own place in it, takes no slot on that reading.
-          const unread = O.isNone(listed) || O.exists(own, (entry) => entry.born === unreadBorn)
-          missed = unread ? missed + 1 : 0
-          if (O.isSome(listed)) runs = Math.max(1, live.length)
-          const elapsed = (yield* Clock.currentTimeMillis) - started
-          const waited = Duration.format(Duration.millis(elapsed))
-          if (O.isSome(slots) && unread && missed < missedLimit && elapsed < limit) {
-            yield* Effect.sleep(Duration.millis(Math.min(5000, limit - elapsed)))
-            continue
-          }
-          if (O.isNone(slots) || O.isNone(own) || unread) {
-            if (nextNotice > 0)
-              yield* Console.log(`Host registry unavailable. Starting after ${waited} with shared widths.`)
-            return HostRun.make({ runs, file })
-          }
-          const ahead = HostRun.ahead({ live, own: own.value })
-          if (ahead < slots.value) {
-            if (nextNotice > 0) yield* Console.log(`Host slot available. Starting after ${waited}.`)
-            return HostRun.make({ runs, file, admitted: true })
-          }
-          if (elapsed >= limit) {
-            yield* Console.log(`Host slot wait timed out after ${waited}. Starting anyway with shared widths.`)
-            return HostRun.make({ runs, file })
-          }
-          if (elapsed >= nextNotice) {
-            yield* Console.log(
-              `Waiting for a host slot. ${ahead} ahead, limit ${slots.value}. ${nextNotice === 0 ? "Will wait up to 60 minutes." : `Waited ${waited}.`}`
-            )
-            nextNotice += Duration.toMillis(Duration.minutes(5))
-          }
-          yield* Effect.sleep(Duration.millis(Math.min(5000, limit - elapsed)))
-        }
+        return yield* admittedRun({ folder: where.value, file: file.value, started })
       }).pipe(Effect.withSpan("HostBudget.joined"))
 
       const others: HostBudgetShape["others"] = Effect.gen(function* () {
@@ -428,7 +544,8 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         const where = yield* countedIn(parent)
         if (O.isNone(where)) return 0
         const own = `${Process.pid}-`
-        const live = O.getOrElse(yield* liveRuns(where.value), () => [])
+        const listed = yield* liveRuns(where.value)
+        const live = O.getOrElse(listed, () => [])
         return A.filter(
           live,
           ({ name }) => !Str.startsWith(own)(name) && !O.exists(parent, (named) => named.name === name)
