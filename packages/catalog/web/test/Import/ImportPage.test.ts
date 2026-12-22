@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 // itself when the connection is back. And an import found removed is followed, whatever step the page draws.
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -26,7 +27,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
-import { ImportEvent } from "@inventory/catalog-domain/Import/events/ImportEvent.union"
+import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
 import { followRemovalOf, readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
 import { importPageViewOf, importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
@@ -317,7 +318,8 @@ describe("the import page", () => {
       expect(remaining.views).toEqual([])
       const entries = yield* client.ImportStatus.list(id, { atLeast: [] })
       expect(commands).toHaveLength(1)
-      const removals = A.filter(entries.entries, ({ event }) => ImportEvent.guards.ImportRemoved(event))
+      const isRemoval = S.is(ImportRemoved.Event)
+      const removals = A.filter(entries.entries, ({ event }) => isRemoval(event))
       expect(A.map(removals, ({ envelope }) => envelope.commandId)).toEqual(commands)
     })
   )
