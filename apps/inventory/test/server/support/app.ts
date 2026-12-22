@@ -53,6 +53,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { withAuthReference } from "@inventory/access-host/AuthReference"
@@ -98,9 +99,12 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
+import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { HostedModels } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -228,6 +232,20 @@ const clockedPlatform = Layer.unwrap(
 
 /** The site's models on the fixture's D1, using the same projection adapters as the Worker. */
 export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
+
+/** Use the app's own session and the model Worker's D1 membership projection for seed and sign-in checks. */
+const modelsWithMemberRows = Models.overHosted().pipe(
+  Layer.provide(
+    modelsOn({
+      platform: clockedPlatform,
+      sessions: Layer.effect(SessionLookup, Effect.service(SessionLookup)),
+      catalogStores: CatalogStoresD1,
+      accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
+      knowledgeStores: KnowledgeModelStoresMemory,
+      receipts: processReceiptKey
+    })
+  )
+)
 
 /** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
 const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
@@ -896,6 +914,8 @@ export const signInStart = { settings: {}, production: false, limit: AddressLimi
  * turn it on, and a development build unless `production` says otherwise.
  */
 export const signInApp = (options: {
+  /** Project the access model's events onto the same D1 database Better Auth uses. */
+  readonly memberRowsD1?: boolean
   readonly settings: Record<string, string>
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */
@@ -919,7 +939,7 @@ export const signInApp = (options: {
             docs: options.docs,
             http: noNetwork,
             limit: options.limit,
-            models: ModelsInMemory,
+            models: options.memberRowsD1 ? modelsWithMemberRows : ModelsInMemory,
             sessions: SessionLookupLive
           }),
           accountsSeed.pipe(Layer.provide(database))
