@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d9ded1e29a763530c10b24cbfba7d9936eba6cd14ce323c14d2402d2fe8ac43",
+  "review_key": "similar-code:review:v1:289a775d6802a8015c459a12d6020f2100fe53d4311be6fecbf3a174bc1c1003",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith composes the services the handlers use (access with Activity's model lines, the models, the catalog and its commands); makeApp composes the whole app around it: the routes, observability, identity, sign-in, the database and the address limit. makeApp calls servicesWith, so the two are layers of one composition, not two copies."
+}

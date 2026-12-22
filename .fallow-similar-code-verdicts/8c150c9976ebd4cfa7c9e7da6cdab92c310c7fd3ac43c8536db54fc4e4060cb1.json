@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c150c9976ebd4cfa7c9e7da6cdab92c310c7fd3ac43c8536db54fc4e4060cb1",
+  "review_key": "similar-code:review:v1:03b5afacdcb788d6bfd09c0387fb451bea93033a79723b34512e32589f99c649",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith builds the handlers' services and makeApp builds the whole app on a database, identity, sign-in and observability, using servicesWith. They share the options they pass through, not behaviour; makeApp already composes servicesWith."
+}

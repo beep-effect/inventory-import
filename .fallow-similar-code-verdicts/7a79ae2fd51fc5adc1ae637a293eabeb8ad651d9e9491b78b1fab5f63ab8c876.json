@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a79ae2fd51fc5adc1ae637a293eabeb8ad651d9e9491b78b1fab5f63ab8c876",
+  "review_key": "similar-code:review:v1:0f6c12a4f9ff7e3f54ed7f772e9e825b8f21cba5d62d8489e6f293ac0edc3f45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp composes the Worker's routes over the database, auth, identity and observability, and calls servicesWith for the access, model and catalog services. Caller and callee."
+}

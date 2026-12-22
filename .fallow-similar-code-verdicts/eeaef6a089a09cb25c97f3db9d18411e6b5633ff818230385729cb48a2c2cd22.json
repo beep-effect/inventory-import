@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eeaef6a089a09cb25c97f3db9d18411e6b5633ff818230385729cb48a2c2cd22",
+  "review_key": "similar-code:review:v1:b962c75230d15bec14798a7f292a26f605deee62bfba7d8953e697687b959ddf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith assembles shared application services from access, models, sessions and AI. makeApp calls it to supply those services to the HTTP routes alongside database, identity and observability layers. Combining caller and callee would lose independent service composition."
+}
