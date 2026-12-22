@@ -19,6 +19,7 @@ import { Leave } from "./Leave.value.ts"
  * A key the grid reads while no editor is open: one of the grid's own (`Grid`), F2, or undo (Ctrl+Z or Cmd+Z).
  *
  * @see {@link EditKey.Encoded} for the input alternatives including `Grid.Encoded` and `F2.Encoded`
+ * @see {@link EditorKey} for the keys handled inside the editor
  * @category models
  */
 export const EditKey = S.TaggedUnion({
@@ -187,6 +188,7 @@ export declare namespace EditAccess {
  * this visit's newest saved edit (`Undo`), or say why the column does not edit (`Explain`).
  *
  * @see {@link EditIntent.Encoded} for the input alternatives including `Grid.Encoded` and `Edit.Encoded`
+ * @see {@link EditKey} for the keystrokes that produce an intent
  * @category models
  */
 export const EditIntent = S.TaggedUnion({
@@ -305,6 +307,7 @@ export declare namespace EditIntent {
  * a pick, keeping the value (`Keep`: Tab with a list open), or abandon (`Abandon`: Escape).
  *
  * @see {@link EditorKey.Encoded} for the input alternatives including `Confirm.Encoded` and `Keep.Encoded`
+ * @see {@link EditKey} for the keys handled by the grid before editing
  * @category models
  */
 export const EditorKey = S.TaggedUnion({

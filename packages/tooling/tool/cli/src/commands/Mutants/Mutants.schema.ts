@@ -231,6 +231,7 @@ export declare namespace Mutant {
  * A mutant of the sample, and why it is there.
  *
  * @see {@link SampleEntry.Encoded} for the `key` and `why` fields
+ * @see {@link Mutant} for the mutation identified by the key
  * @category models
  */
 export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique symbol }>($I.id("SampleEntry"))(

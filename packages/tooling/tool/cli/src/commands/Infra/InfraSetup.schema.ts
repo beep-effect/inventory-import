@@ -97,6 +97,7 @@ export declare namespace Role {
  * What one deploy step deploys.
  *
  * @see {@link Target.Encoded} for the input alternatives including `"TestStage"` and `"Repository"`
+ * @see {@link Step} for the setup action that uses the target
  * @category models
  */
 export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
@@ -285,6 +286,7 @@ const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack
  * reference, or a line that is something else, the last two with the file the line is in.
  *
  * @see {@link TakenLine.Encoded} for the input alternatives including `Missing.Encoded` and `Reference.Encoded`
+ * @see {@link ReferenceState} for the possible states of a reference
  * @category models
  */
 export const TakenLine = S.TaggedUnion({
@@ -626,6 +628,7 @@ export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
  * An env file read as its lines and written back the same: read with `envLinesOf`, written with `envTextOf`.
  *
  * @see {@link EnvFile.Encoded} for the env file supplied as a string
+ * @see {@link EnvLine} for how to read a single line
  * @category models
  */
 export const EnvFile = S.String.pipe(
@@ -808,6 +811,7 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
  * needed, and cf may have said its workers.dev subdomain), chosen among cf's accounts, or not chosen yet.
  *
  * @see {@link PreviewAccount.Encoded} for the input alternatives including `ByToken.Encoded` and `Chosen.Encoded`
+ * @see {@link Account} for the account used for a preview
  * @category models
  */
 export const PreviewAccount = S.TaggedUnion({

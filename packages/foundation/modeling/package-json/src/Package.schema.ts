@@ -467,6 +467,7 @@ export declare namespace PackageIndent {
  * ```
  *
  * @see {@link PackageFormatOptions.Encoded} for fields such as `indent` and `newline`
+ * @see {@link PackageIndent} for the allowed indentation settings
  * @see {@link Package} for how to write the manifest with `toJsonString`
  * @category models
  */

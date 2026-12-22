@@ -453,7 +453,7 @@ export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.p
  * ```
  *
  * @see {@link PatchKey.Encoded} for the patch key supplied as a string
- * @see {@link PatchTarget} for the package and version decoded from the key
+ * @see {@link PatchTarget} for the package and resolution decoded from the key
  * @category models
  */
 export const PatchKey = S.String.pipe(

@@ -701,7 +701,8 @@ const unknownIri = (term: string) => new SchemaIssue.InvalidValue({ message: `Un
  * Result.getOrThrow(CurieFromIri.encodeResult(term)) // => "owl:Class"
  * ```
  *
- * @see {@link CurieFromIri.Encoded} for the curie from iri supplied as a string
+ * @see {@link CurieFromIri.Encoded} for the compact CURIE string before expansion
+ * @see {@link TermIri} for the expanded identifier
  * @category models
  */
 export const CurieFromIri = S.String.pipe(
@@ -735,7 +736,7 @@ export declare namespace CurieFromIri {
   /**
    * Wire shape of a {@link CurieFromIri} (a registry CURIE string).
    *
-   * @see {@link CurieFromIri} for the schema that checks the curie from iri supplied as a string
+   * @see {@link CurieFromIri} for how the codec expands a CURIE to a live term IRI
    * @category models
    */
   export type Encoded = string

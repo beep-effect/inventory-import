@@ -73,7 +73,7 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
  *
  * **Details**
  *
- * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a `GovernsEntry`.
+ * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a {@link GovernsEntry}.
  *
  * **Example** (A governs entry as written: a file, maybe with #declaration)
  *
@@ -86,7 +86,7 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
  * O.flatMap(entry, (line) => line.declaration) // => O.some("make")
  * ```
  *
- * @see {@link GovernsLine.Encoded} for the governs line supplied as a string
+ * @see {@link GovernsLine.Encoded} for the text before the entry is parsed
  * @category models
  */
 export const GovernsLine = S.String.pipe(

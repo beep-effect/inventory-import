@@ -67,7 +67,7 @@ const LockfileParseStage = LiteralKit(["Syntax", "Validation"]).pipe(
  * ```
  *
  * @see {@link LockfileParseError.Encoded} for fields such as `_tag` and `format`
- * @see {@link Lockfile} for how to parse the file
+ * @see {@link Lockfile} for the parser that reports this error
  * @category errors
  */
 export class LockfileParseError extends S.TaggedError<LockfileParseError, { readonly brand: unique symbol }>(

@@ -55,7 +55,7 @@ const standard = `docs/ui.md, "State is atoms"`
  * What `laws atom-names` finds: nothing; a refusal and each misnamed export, with what is wrong and the name to write;
  * a listed file whose number moved; what the ledger says; and a file it could not read.
  *
- * @see {@link AtomNamesFinding.Encoded} for the cases tagged `Clean` and `At`
+ * @see {@link AtomNamesFinding.Encoded} for the Clean and At cases alongside ledger and file errors
  * @category models
  */
 export const AtomNamesFinding = S.TaggedUnion({
@@ -104,7 +104,7 @@ export declare namespace AtomNamesFinding {
   /**
    * The encoded form accepted by the `AtomNamesFinding` schema.
    *
-   * @see {@link AtomNamesFinding} for the schema that checks the cases tagged `Clean` and `At`
+   * @see {@link AtomNamesFinding} for how the schema checks names, ledger findings and unread files
    * @category models
    */
   export type Encoded =

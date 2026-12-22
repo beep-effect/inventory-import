@@ -49,7 +49,7 @@ const SegmentCheck = S.makeFilterGroup(
  * SegmentSchema.is("/bad") // => false
  * ```
  *
- * @see {@link SegmentSchema.Encoded} for the segment schema supplied as a string
+ * @see {@link SegmentSchema.Encoded} for the identity segment supplied as a string
  * @category models
  */
 export const SegmentSchema = S.String.check(SegmentCheck).pipe(
@@ -67,7 +67,7 @@ export declare namespace SegmentSchema {
   /**
    * Wire shape of a {@link SegmentSchema}.
    *
-   * @see {@link SegmentSchema} for the schema that checks the segment schema supplied as a string
+   * @see {@link SegmentSchema} for how the schema validates an identity segment
    * @category models
    */
   export type Encoded = string

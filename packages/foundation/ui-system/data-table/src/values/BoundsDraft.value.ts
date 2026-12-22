@@ -55,6 +55,7 @@ const settled = (description: string) =>
  * half a second of being so).
  *
  * @see {@link BoundsDraft.Encoded} for fields such as `start` and `end`
+ * @see {@link RangeBoxText} for the text entered at each end of the range
  * @category models
  */
 export class BoundsDraft extends S.Class<BoundsDraft, { readonly brand: unique symbol }>($I.id("BoundsDraft"))(

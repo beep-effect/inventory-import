@@ -51,6 +51,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link SourceTextEntityRefusalReason.Encoded} for the input alternatives including `"MissingField"` and `"DuplicateField"`
+ * @see {@link SourceTextEntityRefused} for the error carrying this reason
  * @category models
  */
 export const SourceTextEntityRefusalReason = LiteralKit([

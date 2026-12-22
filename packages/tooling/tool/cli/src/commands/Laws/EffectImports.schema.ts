@@ -647,6 +647,8 @@ const file = S.String.pipe(S.annotateKey({ description: "The file, from the root
  * What the rule says: what it wrote, every file in order, or a refusal and each fault and leftover with its place.
  *
  * @see {@link EffectImportsFinding.Encoded} for the input alternatives including `Wrote.Encoded` and `Held.Encoded`
+ * @see {@link RepairLeft} for the problem left after an attempted repair
+ * @see {@link ImportFault} for the import problem and its location
  * @category models
  */
 export const EffectImportsFinding = S.TaggedUnion({

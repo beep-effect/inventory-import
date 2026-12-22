@@ -125,7 +125,7 @@ export declare namespace ObjectRef {
  * Result.isSuccess(encoded) // => true
  * ```
  *
- * @see {@link ProvDateTimeEncoded.Encoded} for the prov date time encoded supplied as a string
+ * @see {@link ProvDateTimeEncoded.Encoded} for the timestamp string before validation
  * @see {@link ProvDateTime} for how the codec decodes the timestamp
  * @category models
  */
@@ -178,7 +178,7 @@ export declare namespace ProvDateTimeEncoded {
  * Result.isSuccess(instant) // => true
  * ```
  *
- * @see {@link ProvDateTime.Encoded} for the prov date time supplied as a string
+ * @see {@link ProvDateTime.Encoded} for the timestamp string before conversion to UTC
  * @see {@link ProvDateTimeEncoded} for the timestamp syntax with a four-digit year
  * @category models
  */

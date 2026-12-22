@@ -125,6 +125,7 @@ export declare namespace DocumentRow {
  * numbered rules it holds, with how many end with a `Check:` and how many with a `Judged:`.
  *
  * @see {@link StandardRow.Encoded} for fields such as `document` and `reach`
+ * @see {@link Reach} for the four values a standard can declare in its header
  * @see {@link DocumentRow} for the document described by this row
  * @category models
  */

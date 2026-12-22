@@ -55,7 +55,7 @@ export declare namespace StandardLine {
  * `Check:` or `Judged:` outside a code block, and its last line that is not blank.
  *
  * @see {@link NumberedRule.Encoded} for fields such as `id` and `line`
- * @see {@link StandardLine} for the location of the rule in a standard
+ * @see {@link StandardLine} for each closing line and the last nonblank line of the rule
  * @category models
  */
 export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: unique symbol }>()(

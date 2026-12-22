@@ -151,6 +151,7 @@ export const isNamespaceShapedIri = (iri: string): boolean => Str.endsWith("/")(
  * ```
  *
  * @see {@link NamespaceIri.Encoded} for the namespace iri supplied as a string
+ * @see {@link Term} for how `Term.of` combines a namespace IRI and a local name
  * @category models
  */
 export const NamespaceIri = IRI.check(
