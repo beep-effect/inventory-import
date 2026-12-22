@@ -1,0 +1,432 @@
+/**
+ * A private CSV is the reader's immutable head and numbered pieces, with an ordered history of local presses.
+ * Only an active prefix is pending. Undo keeps the rest available for Redo on this device.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
+
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { chunkProblem } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+
+import { $I } from "./internal/identity.ts"
+
+/**
+ * An immutable private CSV ready to review
+ *
+ * **Details**
+ *
+ * A complete CSV and the private identity shared by its saved file and local records.
+ *
+ * @see {@link Source.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: Uuid.annotateKey({ description: "Private file identity, distinct from the upload key" }),
+    start: UploadStart,
+    chunks: S.Array(UploadChunk).annotateKey({ description: "Every piece in reader order" })
+  })
+    .check(
+      S.makeFilter(
+        ({ id, start, chunks }) =>
+          id !== start.key &&
+          FileKind.is.Csv(start.head.kind) &&
+          /\.csv$/iu.test(start.head.fileName) &&
+          O.isNone(start.head.sheet) &&
+          A.every(chunks, (piece) => A.every(piece.rows, (row) => row.rowNumber > start.head.headerRowNumber)) &&
+          O.isNone(
+            chunkProblem({
+              rowCount: start.rowCount,
+              chunkCount: start.chunkCount,
+              fileName: start.head.fileName,
+              chunks
+            })
+          ),
+        { expected: "a complete CSV with increasing row numbers" }
+      )
+    )
+    .pipe($I.annotate("Source", { description: "An immutable private CSV ready to review" }))
+) {
+  /** Reconstitute the domain input without ever applying an edit to a source cell. */
+  static readonly table = (source: Source): StagedTable =>
+    StagedTable.make(
+      Struct.assign(source.start.head, {
+        rows: A.flatMap(source.chunks, (part) => part.rows)
+      })
+    )
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly Head = S.fromJsonString(UploadStart).pipe(withStatics(codecStatics))
+  static readonly Piece = S.fromJsonString(UploadChunk).pipe(withStatics(codecStatics))
+}
+export declare namespace Source {
+  /**
+   * Reader output in its structured-clone form.
+   *
+   * @see {@link Source} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly start: UploadStart.Encoded
+    readonly chunks: ReadonlyArray<UploadChunk.Encoded>
+  }
+}
+
+/**
+ * One private column choice or cell edit
+ *
+ * **Details**
+ *
+ * What the editor chose, with the original cell value for a later comparison.
+ *
+ * @see {@link Change.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export const Change = S.Union([
+  S.TaggedStruct("Match", { choice: MappingChoice }),
+  S.TaggedStruct("Edit", {
+    row: RowId,
+    patch: Patch.cases.Edit,
+    observed: S.String.check(S.isMaxLength(32767)).annotateKey({ description: "The cell before typing" })
+  })
+]).pipe(S.toTaggedUnion("_tag"), $I.annotate("Change", { description: "One private column choice or cell edit" }))
+export type Change = typeof Change.Type
+export declare namespace Change {
+  /**
+   * Encoded mapping or edit.
+   *
+   * @see {@link Change} for validation when reading this representation.
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Match"; readonly choice: MappingChoice.Encoded }
+    | {
+        readonly _tag: "Edit"
+        readonly row: string
+        readonly patch: Extract<Patch.Encoded, { readonly kind: "Edit" }>
+        readonly observed: string
+      }
+}
+
+/**
+ * An unsent decision made on a known draft revision
+ *
+ * **Details**
+ *
+ * One press and its exact predecessor. An abandoned branch can never be sent.
+ *
+ * @see {@link Intent.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Intent extends S.Opaque<Intent, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: Uuid.annotateKey({ description: "Stable press identity" }),
+    tab: Uuid.annotateKey({ description: "The tab where the press originated" }),
+    revision: S.Natural.annotateKey({ description: "The revision on screen at the press" }),
+    after: S.OptionFromNullOr(Uuid).annotateKey({ description: "Preceding pending action, if any" }),
+    change: Change
+  }).pipe($I.annotate("Intent", { description: "An unsent decision made on a known draft revision" }))
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(withStatics(codecStatics))
+}
+export declare namespace Intent {
+  /**
+   * One durable press.
+   *
+   * @see {@link Intent} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly tab: string
+    readonly revision: number
+    readonly after: string | null
+    readonly change: Change.Encoded
+  }
+}
+
+/**
+ * A private CSV and the decisions made on it
+ *
+ * **Details**
+ *
+ * All inputs needed to return to the same step without a session read or a shared import identity.
+ *
+ * @see {@link Draft.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    source: Source,
+    reviewing: S.Boolean.annotateKey({ description: "Whether Match has been completed" }),
+    revision: S.Natural.annotateKey({ description: "Increases for edits, Undo and Redo" }),
+    pending: S.Array(Intent).annotateKey({ description: "Unsent actions, oldest first" }),
+    redo: S.Array(Intent).annotateKey({ description: "Cancelled presses, next to restore first" })
+  }).pipe($I.annotate("Draft", { description: "A private CSV and the decisions made on it" }))
+) {
+  /** Derive the same table, mapping and saved decisions the online Review function accepts. */
+  static readonly inputs = (draft: Draft) => {
+    const table = Source.table(draft.source)
+    // A reassigned column must become available for a heading match again.
+    const choices = A.reduce(draft.pending, A.empty<MappingChoice>(), (held, { change }) =>
+      Change.match(change, {
+        Match: ({ choice }) =>
+          A.append(
+            A.filter(held, (previous) => previous.field !== choice.field),
+            choice
+          ),
+        Edit: () => held
+      })
+    )
+    const emptyDecisions: SavedDecisions = {}
+    const decisions = A.reduce(draft.pending, emptyDecisions, (current, { change }): SavedDecisions =>
+      Change.match(change, {
+        Match: () => current,
+        Edit: ({ row, patch }) => R.set(current, row, applyPatch(R.get(current, row), patch))
+      })
+    )
+    const matches = matchColumns({ table, choices })
+    const missing = A.filter(
+      matches,
+      (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)
+    )
+    return { table, choices, decisions, matches, missing }
+  }
+}
+
+export declare namespace Draft {
+  /**
+   * A CSV and history with no Effect values crossing the wire.
+   *
+   * @see {@link Draft} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly source: Source.Encoded
+    readonly reviewing: boolean
+    readonly revision: number
+    readonly pending: ReadonlyArray<Intent.Encoded>
+    readonly redo: ReadonlyArray<Intent.Encoded>
+  }
+}
+
+const edit = {
+  id: Uuid.annotateKey({ description: "Private draft to change" }),
+  revision: S.Natural.annotateKey({ description: "The revision displayed by the requesting tab" })
+}
+
+/**
+ * A local request with no network destination
+ *
+ * **Details**
+ *
+ * The complete private command set. No operation uploads a file or changes inventory.
+ *
+ * @see {@link Command.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export const Command = S.Union([
+  S.TaggedStruct("Read", {}),
+  S.TaggedStruct("Stage", { source: Source }),
+  S.TaggedStruct("Apply", { ...edit, change: Change }),
+  S.TaggedStruct("Continue", edit),
+  S.TaggedStruct("Undo", edit),
+  S.TaggedStruct("Redo", edit)
+]).pipe(S.toTaggedUnion("_tag"), $I.annotate("Command", { description: "A local request with no network destination" }))
+export type Command = typeof Command.Type
+export declare namespace Command {
+  /**
+   * The operation copied to the worker.
+   *
+   * @see {@link Command} for validation when reading this representation.
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Read" }
+    | { readonly _tag: "Stage"; readonly source: Source.Encoded }
+    | { readonly _tag: "Apply"; readonly id: string; readonly revision: number; readonly change: Change.Encoded }
+    | { readonly _tag: "Continue"; readonly id: string; readonly revision: number }
+    | { readonly _tag: "Undo"; readonly id: string; readonly revision: number }
+    | { readonly _tag: "Redo"; readonly id: string; readonly revision: number }
+}
+
+/**
+ * The active browser enrollment
+ *
+ * **Details**
+ *
+ * The opaque enrollment and its current permission generation.
+ *
+ * @see {@link Enrollment.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Enrollment extends S.Opaque<Enrollment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    scope: S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).annotateKey({
+      description: "A membership in this deployment"
+    }),
+    grant: Uuid.annotateKey({ description: "A fresh local fence after each permission check" })
+  }).pipe($I.annotate("Enrollment", { description: "The active browser enrollment" }))
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly channel = (item: Enrollment) => `csv-v1-${item.scope}-${item.grant}`
+}
+export declare namespace Enrollment {
+  /**
+   * Enrollment as stored in the local index.
+   *
+   * @see {@link Enrollment} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly scope: string
+    readonly grant: string
+  }
+}
+
+const envelope = {
+  version: S.tag("V1"),
+  enrollment: Enrollment,
+  owner: Uuid.annotateKey({ description: "Which worker may answer" }),
+  tab: Uuid.annotateKey({ description: "Where the request began" }),
+  id: Uuid.annotateKey({ description: "One stable request, including on retry" })
+}
+
+/**
+ * One scoped private command
+ *
+ * **Details**
+ *
+ * One command on a live owner's channel.
+ *
+ * @see {@link Request.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Request extends S.Opaque<Request, { readonly brand: unique symbol }>()(
+  S.Struct({ ...envelope, command: Command }).pipe(
+    $I.annotate("Request", { description: "One scoped private command" })
+  )
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
+export declare namespace Request {
+  /**
+   * A request copied to the active worker.
+   *
+   * @see {@link Request} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly version: "V1"
+    readonly enrollment: Enrollment.Encoded
+    readonly owner: string
+    readonly tab: string
+    readonly id: string
+    readonly command: Command.Encoded
+  }
+}
+
+/**
+ * A versioned worker response
+ *
+ * **Details**
+ *
+ * A committed state, a safe refusal or an owner announcement. No error includes a cell or a query.
+ *
+ * @see {@link Reply.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export const Reply = S.Union([
+  S.TaggedStruct("Owner", { enrollment: Enrollment, owner: Uuid, applied: S.Natural }),
+  S.TaggedStruct("Saved", { ...envelope, draft: S.OptionFromNullOr(Draft) }),
+  S.TaggedStruct("Failed", { ...envelope })
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("Reply", { description: "A versioned worker response" }),
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
+export type Reply = typeof Reply.Type
+export declare namespace Reply {
+  /**
+   * A response with the request routing fields and no command.
+   *
+   * @see {@link Reply} for validation when reading this representation.
+   * @category models
+   */
+  export type Encoded =
+    | {
+        readonly _tag: "Owner"
+        readonly enrollment: Enrollment.Encoded
+        readonly owner: string
+        readonly applied: number
+      }
+    | {
+        readonly _tag: "Saved"
+        readonly version: "V1"
+        readonly enrollment: Enrollment.Encoded
+        readonly owner: string
+        readonly tab: string
+        readonly id: string
+        readonly draft: Draft.Encoded | null
+      }
+    | {
+        readonly _tag: "Failed"
+        readonly version: "V1"
+        readonly enrollment: Enrollment.Encoded
+        readonly owner: string
+        readonly tab: string
+        readonly id: string
+      }
+}
+
+/**
+ * Open a private workspace or verify that the browser can reopen it
+ *
+ * @see {@link Start.Encoded} for the opening message
+ * @category models
+ */
+export const Start = S.TaggedUnion({
+  Serve: { enrollment: Enrollment },
+  WriteProbe: { enrollment: Enrollment },
+  ReadProbe: { enrollment: Enrollment }
+}).pipe(
+  $I.annotate("Start", { description: "Open a private workspace or verify that the browser can reopen it" }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+export type Start = typeof Start.Type
+export declare namespace Start {
+  /**
+   * The worker receives no permission payload or session credential.
+   *
+   * @see {@link Start} for the schema that checks this message
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Serve"; readonly enrollment: Enrollment.Encoded }
+    | { readonly _tag: "WriteProbe"; readonly enrollment: Enrollment.Encoded }
+    | { readonly _tag: "ReadProbe"; readonly enrollment: Enrollment.Encoded }
+}

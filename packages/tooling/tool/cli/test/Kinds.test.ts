@@ -143,11 +143,21 @@ describe("the registry of kinds", () => {
   // decision: 2026-12-03-a-table-is-its-own-kind
   // decision: 2026-12-03-tables-live-in-each-contexts-host
   // Its relations are a kind beside it. Only a host holds either, and a host or the app loads one.
-  it("holds a Drizzle table and its relations in a host and in no other layer", () => {
+  it("reserves public tables and relations for hosts, including when a local store exists", () => {
     expect(endingOf("packages/catalog/host/src/ItemRow.table.ts")).toEqual(O.some("table"))
     expect(place({ file: "src/ItemRow.table.ts", layer: "host", ui: false })).toEqual(Placement.cases.Held.make({}))
     expect(place({ file: "src/Auth.relations.ts", layer: "host", ui: false })).toEqual(Placement.cases.Held.make({}))
-    const others: ReadonlyArray<Layer> = ["contract", "domain", "web", "kernel", "driver", "client", "app", "library"]
+    const others: ReadonlyArray<Layer> = [
+      "contract",
+      "domain",
+      "local",
+      "web",
+      "kernel",
+      "driver",
+      "client",
+      "app",
+      "library"
+    ]
     A.forEach(others, (layer) => {
       expect(place({ file: "src/ItemRow.table.ts", layer, ui: false })).toEqual(
         Placement.cases.WrongLayer.make({ ending: "table", heldBy: ["host"] })
@@ -252,6 +262,7 @@ describe("the registry of kinds", () => {
     expect(openedBy("library")).toEqual(["atoms", "browser", "component", "data", "hook", "rules", "runtime", "value"])
     expect(openedBy("client")).toEqual(["atoms", "browser", "rules", "runtime", "schema"])
     expect(openedBy("review")).toEqual(["atoms", "browser", "component", "data", "hook", "rules", "value"])
+    expect(openedBy("local")).toEqual(["browser", "schema"])
     expect(openedBy("app")).toEqual([])
     expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(
       O.some(["contract", "domain", "web", "library", "review"])
@@ -259,7 +270,7 @@ describe("the registry of kinds", () => {
     expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(
       O.some(["contract", "domain", "web", "library", "client", "review"])
     )
-    expect(O.map(R.get(kinds, "schema"), (kind) => kind.exportedBy)).toEqual(O.some(["client"]))
+    expect(O.map(R.get(kinds, "schema"), (kind) => kind.exportedBy)).toEqual(O.some(["local", "client"]))
     expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 

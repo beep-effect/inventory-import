@@ -1274,8 +1274,9 @@ const contextMay: {
       O.exists(toLayer, ContextLayer.is.contract) ||
       (!own && O.exists(toLayer, ContextLayer.is.host)) ||
       FamilyName.is.drivers(to),
+    local: () => ownLayerIs(["contract", "domain"]) || FamilyName.is.drivers(to),
     web: () =>
-      ownLayerIs(["contract", "domain"]) ||
+      ownLayerIs(["contract", "domain", "local"]) ||
       FamilyName.is["ui-system"](to) ||
       FamilyName.is["web-kit"](to) ||
       // The entry-point check below restricts browser imports from drivers.
@@ -1327,19 +1328,29 @@ export const allowed =
     })
   }
 
+interface WorkspaceEdge {
+  readonly from: WorkspaceKind
+  readonly to: WorkspaceKind
+  readonly caller: string
+  readonly target: string
+}
+
+const storageEdge = ({ from, to, caller, target }: WorkspaceEdge): boolean => {
+  if (target === "@beep/pglite") return caller === "@inventory/catalog-local"
+  if (target === "@inventory/catalog-local")
+    return caller === "@inventory/catalog-web" || WorkspaceKind.guards.App(from)
+  return !O.exists(contextLayerOf(from), ContextLayer.is.local) || !FamilyName.is.drivers(WorkspaceKind.familyOf(to))
+}
+
 /**
  * Whether the workspace row permits this named dependency, including the documentation model exception.
  *
  * @category predicates
  */
-export const allowedDependency = (input: {
-  readonly from: WorkspaceKind
-  readonly to: WorkspaceKind
-  readonly caller: string
-  readonly target: string
-}): boolean =>
-  ((input.caller === "@beep/repo-cli" || input.caller === "@inventory/docs") && input.target === "@beep/doc-model") ||
-  allowed(input.from)(input.to)
+export const allowedDependency = (input: WorkspaceEdge): boolean => {
+  if (input.target === "@beep/doc-model" && A.contains(["@beep/repo-cli", "@inventory/docs"], input.caller)) return true
+  return storageEdge(input) && allowed(input.from)(input.to)
+}
 
 /** The package name of `target` when `source` cannot depend on it according to `allowed`. */
 const isDeniedTarget =
@@ -1679,6 +1690,62 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
   )
 ) {}
 
+// Only typed commands and schemas cross from the worker into the page.
+const facadeEntries = ["@inventory/catalog-local/Draft", "@inventory/catalog-local/Workspace"]
+const enginePackages = ["@electric-sql/pglite", "@effect/sql-pglite"]
+const sqlEntry = (entry: string): boolean => /^effect\/(?:unstable\/)?sql(?:\/|$)|^@effect\/sql-/.test(entry)
+const browserModule = (path: string): boolean => /\.(?:browser|schema)\.ts$/.test(path)
+
+interface StoragePolicy {
+  readonly publicImports: ReadonlyArray<string>
+  readonly privateEntries: ReadonlyArray<string>
+  readonly testEntries: ReadonlyArray<string>
+  readonly exports: R.ReadonlyRecord<string, string>
+  readonly runtime: ReadonlyArray<string>
+}
+
+const driverPolicy: StoragePolicy = {
+  publicImports: ["@beep/identity"],
+  privateEntries: [
+    "@beep/browser/Locks",
+    "@beep/browser/Window",
+    "@electric-sql/pglite",
+    "@effect/sql-pglite/PgliteClient",
+    "@effect/sql-pglite/PgliteMigrator",
+    "effect/sql/SqlClient",
+    "drizzle-orm/effect-pglite"
+  ],
+  testEntries: ["@beep/pglite/Database", "drizzle-orm/pg-core"],
+  exports: { "./Database": "./src/Database.service.ts", "./package.json": "./package.json" },
+  runtime: ["effect", "drizzle-orm", "@beep/browser", ...enginePackages]
+}
+
+const catalogPolicy: StoragePolicy = {
+  publicImports: ["@beep/identity", "@beep/schema", "@inventory/catalog-domain", "@inventory/catalog-contract"],
+  privateEntries: ["@beep/pglite/Database", "drizzle-orm", "drizzle-orm/pg-core"],
+  testEntries: facadeEntries,
+  exports: {
+    "./Draft": "./src/Draft.schema.ts",
+    "./Workspace": "./src/Workspace.browser.ts",
+    "./package.json": "./package.json"
+  },
+  runtime: ["effect", "drizzle-orm", "@beep/pglite"]
+}
+
+interface StorageImport {
+  readonly relative: string
+  readonly entry: string
+  readonly imported: string
+  readonly reexport: boolean
+}
+
+const publicStorageImport = ({
+  imported,
+  entry,
+  policy
+}: StorageImport & { readonly policy: StoragePolicy }): boolean =>
+  A.contains(policy.publicImports, imported) || (imported === "effect" && !sqlEntry(entry))
+
 /**
  * Checks every workspace, and the repository root's own code files and package.json, returning the findings led by a refusal, or a single finding that the boundaries held.
  *
@@ -1892,9 +1959,23 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
           ),
           O.filter(P.isString)
         )
+      const driver = name === "@beep/pglite"
+      const local = name === "@inventory/catalog-local"
+      const storage = local || driver
+      const policy = driver ? driverPolicy : catalogPolicy
+      const runtime = A.appendAll(policy.publicImports, policy.runtime)
+      const forbiddenDependency = (dependency: string): boolean =>
+        storage
+          ? !A.contains(runtime, dependency) &&
+            (A.contains(forCode, dependency) ||
+              (!(driver && dependency === "@effect/platform-node") &&
+                !A.contains(["vitest", "@effect/vitest", "@types/node"], dependency)))
+          : A.contains(enginePackages, dependency)
       // Drizzle's rule (`drizzlePackages`): where in this workspace a file may import it, and what it may declare.
       const drizzleMayDeclare =
-        A.contains(drizzleDrivers, name) || O.exists(kind, (own) => isHost(own) || WorkspaceKind.guards.App(own))
+        storage ||
+        A.contains(drizzleDrivers, name) ||
+        O.exists(kind, (own) => isHost(own) || WorkspaceKind.guards.App(own))
       const drizzleHere = (file: string): boolean =>
         A.contains(drizzleDrivers, name) ||
         O.exists(kind, isHost) ||
@@ -1919,14 +2000,88 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const serverSideHere = (file: string): boolean =>
         drizzleInApp(repo.relative(file, workspace.dir)) ||
         A.some(hostAppPlaces, (place) => Str.startsWith(place)(repo.relative(file, repo.root)))
+      const testImport = ({ relative, entry, imported }: StorageImport): boolean => {
+        if (relative === "vitest.config.ts") return entry === "vitest/config"
+        if (!Str.startsWith("test/")(relative)) return false
+        if (entry === "@effect/platform-node/NodeFileSystem") return driver && relative === "test/Database.test.ts"
+        return A.contains(policy.testEntries, entry) || A.contains(["vitest", "@effect/vitest"], imported)
+      }
+      const storageImport = (input: StorageImport): boolean => {
+        if (testImport(input) || publicStorageImport({ ...input, policy })) return true
+        if (input.reexport || (local && browserModule(input.relative))) return false
+        return A.contains(policy.privateEntries, input.entry)
+      }
+      const app = O.exists(kind, WorkspaceKind.guards.App)
+      const facadeImport = ({
+        file,
+        entry,
+        reexport
+      }: {
+        readonly file: string
+        readonly entry: string
+        readonly reexport: boolean
+      }): boolean => {
+        // Only the journey may decode the worker's real replies from the CLI.
+        if (
+          name === "@inventory/app" &&
+          repo.relative(file, workspace.dir) === "cli/src/commands/Journey/OfflineProbe.task.ts"
+        )
+          return entry === "@inventory/catalog-local/Draft" && !reexport
+        if (!A.contains(facadeEntries, entry)) return false
+        return name === "@inventory/catalog-web" || (app && !serverSideHere(file))
+      }
+      const outsideStorage = ({
+        file,
+        entry,
+        imported
+      }: {
+        readonly file: string
+        readonly entry: string
+        readonly imported: string
+      }): boolean => {
+        if (imported === "@beep/pglite" || A.contains(enginePackages, imported)) return false
+        return !sqlEntry(entry) || drizzleHere(file) || (app && serverSideHere(file))
+      }
+      const closedPath = ({ relative, entry }: { readonly relative: string; readonly entry: string }): boolean => {
+        if (local && browserModule(relative) && Str.startsWith(".")(entry))
+          return entry !== "./internal/identity.ts" && !browserModule(entry)
+        return storage && Str.startsWith("node:")(entry)
+      }
+      const closedEntry = ({
+        file,
+        entry,
+        reexport
+      }: {
+        readonly file: string
+        readonly entry: string
+        readonly reexport: boolean
+      }): boolean => {
+        const relative = repo.relative(file, workspace.dir)
+        const dependency = packageNameOf(entry)
+        if (O.isNone(dependency)) return closedPath({ relative, entry })
+        const imported = dependency.value
+        if (storage) return !storageImport({ relative, entry, imported, reexport })
+        if (imported === "@inventory/catalog-local") return !facadeImport({ file, entry, reexport })
+        return !outsideStorage({ file, entry, imported })
+      }
       // The app's browser code imports no host, and of a Drizzle driver only its browser half.
       const browserFindings = ({
         file,
+        reexport,
         specifier
       }: {
         readonly file: string
         readonly specifier: string
+        readonly reexport: boolean
       }): ReadonlyArray<BoundariesFinding> => {
+        const refused = A.findFirst(namedBy(specifier), (entry) => closedEntry({ file, entry, reexport }))
+        if (O.isSome(refused))
+          return A.of(
+            BoundariesFinding.cases.ImportedAgainstRow.make({
+              where: repo.relative(file, repo.root),
+              imported: refused.value
+            })
+          )
         if (!O.exists(kind, WorkspaceKind.guards.App) || serverSideHere(file)) return A.empty<BoundariesFinding>()
         const where = repo.relative(file, repo.root)
         return A.dedupeWith(
@@ -1951,7 +2106,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         readonly file: string
         readonly specifier: string
       }): ReadonlyArray<BoundariesFinding> =>
-        drizzleHere(file)
+        storage || drizzleHere(file)
           ? A.empty<BoundariesFinding>()
           : A.map(A.dedupe(A.filterMap(namedBy(specifier), Filter.fromPredicateOption(drizzleNamed))), (imported) =>
               BoundariesFinding.cases.DrizzleOutside.make({ where: repo.relative(file, repo.root), imported })
@@ -2047,6 +2202,14 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
           ),
           O.toArray
         )
+      const storageDeclarations = A.map(A.filter(forTests, forbiddenDependency), (dependency) =>
+        BoundariesFinding.cases.DeclaredAgainstRow.make({ name, dependency })
+      )
+      const storageExports = A.flatMap(R.toEntries({ ...workspace.manifest.exports }), ([key, target]) =>
+        !storage || O.exists(R.get(policy.exports, key), (expected) => expected === target)
+          ? A.empty<BoundariesFinding>()
+          : A.of(BoundariesFinding.cases.DeclaredAgainstRow.make({ name, dependency: key }))
+      )
       const fromManifest = A.appendAll(
         A.flatMap(declared, (dependency) =>
           may(dependency) || forStackTest(dependency) || forStack(dependency)
@@ -2111,8 +2274,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
               reaching(file, text),
               Str.endsWith(".css")(file)
                 ? A.empty<BoundariesFinding>()
-                : A.flatMap(readImports({ file, source: text }), (specifier) =>
-                    A.appendAll(drizzleFindings({ file, specifier }), browserFindings({ file, specifier }))
+                : A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, reexport }) =>
+                    A.appendAll(drizzleFindings({ file, specifier }), browserFindings({ file, specifier, reexport }))
                   )
             )
           ),
@@ -2269,12 +2432,12 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 if (!may(imported)) return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
                 return entryFindings(entry)
               }
-              const ofImport = ({ specifier, typeOnly }: WrittenImport): ReadonlyArray<BoundariesFinding> => {
+              const ofImport = ({ specifier, typeOnly, reexport }: WrittenImport): ReadonlyArray<BoundariesFinding> => {
                 const byPath = pathFinding(specifier)
                 if (O.isSome(byPath)) return A.of(byPath.value)
                 const drizzle = drizzleFindings({ file, specifier })
                 if (A.isReadonlyArrayNonEmpty(drizzle)) return drizzle
-                const browser = browserFindings({ file, specifier })
+                const browser = browserFindings({ file, specifier, reexport })
                 if (A.isReadonlyArrayNonEmpty(browser)) return browser
                 const packageNamed = packageNameOf(specifier)
                 if (O.isNone(packageNamed) || packageNamed.value === name) return A.empty<BoundariesFinding>()
@@ -2298,6 +2461,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       )
       return A.flatten([
         fromKind,
+        storageDeclarations,
+        storageExports,
         fromManifest,
         fromExports,
         fromTestDeclarations,

@@ -400,6 +400,17 @@ describe("create-package's first module", () => {
 
 describe("create-package's browser shell", () => {
   const made = (encoded: FixtureRequest) => Result.getOrThrow(targetOf(requestOf(encoded)))
+  it("generates the optional local layer and PGlite as browser projects", () => {
+    const local = made({ name: "catalog", family: "context", layer: "local" })
+    const driver = made({ name: "pglite", family: "drivers" })
+    expect(manifestOf({ target: local, description: "Store drafts." }).beep.layer).toEqual(O.some("local"))
+    for (const target of [local, driver]) {
+      const project = A.findFirst(filesOf(target), (entry) => entry.path === "tsconfig.json")
+      expect(
+        O.exists(project, (entry) => Str.includes('"DOM"')(entry.text) && Str.includes('"types": []')(entry.text))
+      ).toBe(true)
+    }
+  })
   const browser = made({ name: "clipboard", family: "foundation", kind: "browser" })
   const file = (path: string) =>
     O.map(
@@ -525,7 +536,7 @@ describe("create-package refuses", () => {
 
   it("a missing layer or kind, naming the ones there are", () => {
     expect(refusal({ name: "pricing", family: "context" })).toBe(
-      "--family context needs --layer: one of contract, domain, host or web"
+      "--family context needs --layer: one of contract, domain, host, local or web"
     )
     expect(refusal({ name: "charts", family: "ui-system" })).toBe(
       "--family ui-system needs --layer: one of review or library"
@@ -537,7 +548,7 @@ describe("create-package refuses", () => {
 
   it("a layer of another family", () => {
     expect(refusal({ name: "pricing", family: "context", layer: "review" })).toBe(
-      "--layer review is not a layer of context: use contract, domain, host or web"
+      "--layer review is not a layer of context: use contract, domain, host, local or web"
     )
     expect(refusal({ name: "charts", family: "ui-system", layer: "domain" })).toBe(
       "--layer domain is not a layer of ui-system: use review or library"

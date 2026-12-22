@@ -31,7 +31,9 @@ const family = Flag.Literals("family", FamilyName.literals).pipe(
   Flag.optional
 )
 const layer = Flag.Literals("layer", LayerName.literals).pipe(
-  Flag.withDescription("The layer: contract, domain, host or web for a context; review or library for ui-system"),
+  Flag.withDescription(
+    "The layer: contract, domain, host, local or web for a context; review or library for ui-system"
+  ),
   Flag.optional
 )
 const kind = Flag.Literals("kind", FoundationKind.literals).pipe(

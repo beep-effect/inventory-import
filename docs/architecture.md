@@ -726,7 +726,15 @@ The value key lets the preload and workspace read `@inventory/catalog-web/Import
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
 domain's. The catalog web package’s pattern-keys ledger is empty. A host, a
-driver and a foundation package keep a key for each file they export, which no law reads.
+driver and a foundation package keep a key for each file they export.
+
+The optional `local` layer sits between a context’s web code and its browser database.
+Catalog web and the app’s browser code can read `@inventory/catalog-local/Draft` and
+`@inventory/catalog-local/Workspace`. The worker in catalog-local uses catalog domain and contract code,
+owns the private tables and calls `@beep/pglite/Database`. The driver owns the engine, connection and bundled
+migration runner. [TB-4](standards/tables.md#tb-4-drizzle-stays-out-of-contract-domain-kernel-and-web) lists
+the exact database imports. The D1 host stays on the server. The inventory CLI’s offline journey probe
+can decode replies through the Draft schema. It cannot import the worker or the database driver.
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is
 wrong: an `@source` line in `src/web/index.css` (development) and `screenPackages` in `vite.config.ts` (the build).

@@ -53,7 +53,7 @@ layer(TestLayer)((it) => {
     [["stripe", "--family", "drivers", "--description", "   "], "--description"],
     [
       ["pricing", "--family", "context", "--layer", "bogus"],
-      'Invalid value for flag --layer: "bogus". Expected: "contract" | "domain" | "host" | "web" | "review" | "library"'
+      'Invalid value for flag --layer: "bogus". Expected: "contract" | "domain" | "host" | "local" | "web" | "review" | "library"'
     ],
     [
       ["money", "--family", "foundation", "--kind", "bogus"],

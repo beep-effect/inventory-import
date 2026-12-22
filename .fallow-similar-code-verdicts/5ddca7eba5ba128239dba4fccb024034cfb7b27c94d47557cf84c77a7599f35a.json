@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ddca7eba5ba128239dba4fccb024034cfb7b27c94d47557cf84c77a7599f35a",
+  "review_key": "similar-code:review:v1:1dc0361dc609ee7235b9b9e6e1aebab0cf336fba103003e7aa61331689cf58bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "storageEdge restricts named browser database dependencies. allowedDependency calls it alongside the workspace family and layer rules and owns the documentation model exception. A domain importing an ordinary host passes storageEdge alone and fails allowedDependency."
+}
