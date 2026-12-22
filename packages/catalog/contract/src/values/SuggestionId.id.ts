@@ -17,7 +17,7 @@ import { Uuid } from "./Uuid.value.ts"
  *
  * **Details**
  *
- * A branded `Uuid`. `decodeEffect` decodes a value into this id and fails when it is not a valid `Uuid`.
+ * A branded {@link Uuid}. `decodeEffect` decodes a value into this id and fails when it is not a valid `Uuid`.
  *
  * @see {@link SuggestionId.Encoded} for the suggestion id supplied as a string
  * @category models

@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
  *
  * @see {@link Sent.Encoded} for the `commandId` field
+ * @see {@link RequestId} for the identifier used for `commandId`
  * @category models
  */
 export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(

@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
  * A receipt queued for the page's member.
  *
  * @see {@link Owed.Encoded} for fields such as `id` and `keys`
+ * @see {@link Commit} for the receipt queued for the member
  * @category models
  */
 export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(

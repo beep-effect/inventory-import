@@ -1101,6 +1101,7 @@ export declare namespace TaskRead {
  * One workspace task that names a root settings file as an input
  *
  * @see {@link SettingTouch.Encoded} for the `workspace` and `task` fields
+ * @see {@link RootSetting} for the root file that can affect a workspace task
  * @category models
  */
 export class SettingTouch extends S.Opaque<SettingTouch, { readonly brand: unique symbol }>()(
@@ -1941,6 +1942,8 @@ export const skipsWork = (profile: ChangeProfile): boolean =>
  * tasks read from outside their own, the task specs, the changed paths and the lockfile reach; `Unread` says which part could not be read, and runs
  * every job.
  *
+ * {@link ProfilePackage} describes a workspace. {@link TaskRead} records external inputs and {@link LockReach} covers the lockfile.
+ *
  * @see {@link ChangeRead.Encoded} for the input alternatives `Read.Encoded` and `Unread.Encoded`
  * @category models
  */
@@ -2038,6 +2041,9 @@ export const profileOfRead =
  * `All`: the change touches code or cannot be read, or runs everything, so every allocated partition runs all of its
  * tasks and extras. `DocumentsOnly`: only documents changed. `SettingsOnly`: only root settings files (and optionally
  * documents) changed, so each partition runs only the tasks and extras whose kind or workspace the settings reach.
+ *
+ * In the settings-only case, {@link RootSetting} identifies a root file, {@link TaskKind} names a kind of task
+ * and {@link SettingTouch} identifies the workspace tasks affected.
  *
  * @see {@link ChangeTaskScope.Encoded} for the input alternatives including `All.Encoded` and `DocumentsOnly.Encoded`
  * @category models

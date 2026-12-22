@@ -24,6 +24,7 @@ import { ProfilePackage } from "./CheckProfile.schema.ts"
  * The workspace facts the planner needs: a workspace as the profile reads it, without its folder.
  *
  * @see {@link CheckPackage.Encoded} for fields such as `name` and `scripts`
+ * @see {@link ProfilePackage} for the original profile record including the workspace folder
  * @category models
  */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(

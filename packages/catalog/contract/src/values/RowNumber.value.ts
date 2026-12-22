@@ -21,10 +21,7 @@ export const maxRowNumber = 9_999_999
  *
  * **Details**
  *
- * A row of the file as Excel numbers it: from 1, and no higher than a row id can carry. Row 0 does not exist in a
- * spreadsheet, and a row id of it would be refused (`RowId`), so it is refused here.
- *
- * A row of the file as Excel numbers it.
+ * Excel starts at 1. {@link maxRowNumber} is the highest row number that fits in a row id.
  *
  * @see {@link RowNumber.Encoded} for the row number supplied as a number
  * @category models

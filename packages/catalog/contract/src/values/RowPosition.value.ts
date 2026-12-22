@@ -125,7 +125,9 @@ export declare namespace RowPosition {
  * A row id's text read as the place of its item in the file, and written back as the same text: "row-56" is row 56
  * with no part, "row-8.2" is the second item of row 8.
  *
- * @see {@link RowPositionFromRowId.Encoded} for the `RowIdParts.Encoded` input for RowPositionFromRowId
+ * The codec reads {@link RowIdParts} and returns a {@link RowPosition}.
+ *
+ * @see {@link RowPositionFromRowId.Encoded} for the row identifier text before decoding
  * @category models
  */
 export const RowPositionFromRowId = RowIdParts.pipe(
@@ -155,7 +157,7 @@ export declare namespace RowPositionFromRowId {
   /**
    * `RowPositionFromRowId` on the wire: the row id's text.
    *
-   * @see {@link RowPositionFromRowId} for the schema that checks the `RowIdParts.Encoded` input for RowPositionFromRowId
+   * @see {@link RowPositionFromRowId} for how the codec locates the row from {@link RowIdParts.Encoded}
    * @category models
    */
   export type Encoded = RowIdParts.Encoded

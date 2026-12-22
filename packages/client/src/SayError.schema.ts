@@ -105,6 +105,8 @@ export declare namespace ServerStatus {
  * An HTTP status that may pass on a later attempt: too many requests, or a server's failure.
  *
  * @see {@link StatusMayPass.Encoded} for the status may pass supplied as a number
+ * @see {@link ServerStatus} for the server failure codes
+ * @see {@link TooManyStatus} for the response for too many requests
  * @category models
  */
 export const StatusMayPass = S.Union([TooManyStatus, ServerStatus]).pipe(

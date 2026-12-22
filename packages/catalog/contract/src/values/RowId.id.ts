@@ -26,6 +26,7 @@ export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
  * A row id's text without the brand.
  *
  * @see {@link rowIdText.Encoded} for the row id text supplied as a string
+ * @see {@link RowId} for the branded row identifier
  * @category models
  */
 export const rowIdText = S.String.check(S.isPattern(rowIdPattern)).pipe(

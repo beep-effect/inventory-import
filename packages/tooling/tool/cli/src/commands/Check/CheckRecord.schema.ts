@@ -195,7 +195,7 @@ export declare namespace PushCheckout {
  *
  * **Details**
  *
- * The kinds of run a record names, each a case of `RunSubject`: what `check history --kind` takes.
+ * The kinds of run a record names, each a case of {@link RunSubject}: what `check history --kind` takes.
  *
  * @see {@link RunKind.Encoded} for the input alternatives including `"Tier"` and `"Changed"`
  * @category models
@@ -1453,6 +1453,7 @@ export declare namespace CheckRecordLine {
  * `S.decodeUnknownOption`, so a broken line or one of a later version is counted and passed over.
  *
  * @see {@link CheckRecordText.Encoded} for the check record text supplied as a string
+ * @see {@link CheckRecordLine} for the record decoded from a line of text
  * @category models
  */
 export const CheckRecordText = S.fromJsonString(CheckRecordLine).pipe(
@@ -1486,6 +1487,7 @@ export declare namespace CheckRecordText {
  * `Started` once it is gone, killed or cut off.
  *
  * @see {@link HistoryRun.Encoded} for the input alternatives including `Finished.Encoded` and `Going.Encoded`
+ * @see {@link CheckRecordLine} for the start and end entries that make up a run
  * @category models
  */
 export const HistoryRun = S.TaggedUnion({
@@ -1593,6 +1595,7 @@ export declare namespace HistoryRun {
  * one, its start time.
  *
  * @see {@link RecordingProcess.Encoded} for the `pid` and `startTicks` fields
+ * @see {@link CheckRecordLine} for the started entry that supplies the process id and start ticks
  * @category models
  */
 export class RecordingProcess extends S.Opaque<RecordingProcess, { readonly brand: unique symbol }>()(
