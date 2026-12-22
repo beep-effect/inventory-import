@@ -192,18 +192,19 @@ describe("the workspace", () => {
 it.live(
   "prefetches the named screen and hands off only the staged table, once",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const response = new Response(null, { status: 204 })
-    vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(response))
-    yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()))
     const path = "/api/v1/imports/00000000-0000-4000-8000-000000000198"
-    openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
+    const review = openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
     vi.resetModules()
     const { preload } = yield* Effect.promise(() => import("../../../src/web/Shell/Preload.browser.ts"))
     const { takeEarly } = yield* Effect.promise(() => import("@inventory/client/Early.browser"))
     preload()
     const table = takeEarly(`${path}/table`)
     assertTrue(O.isSome(table), "the staged table was requested before Review loaded")
-    expect(yield* table.value.pipe(Effect.orDie)).toBe(response)
+    yield* settle
+    expect(A.map(review.asked, (request) => request.path)).toEqual([`${path}/table`])
+    answerAt(review, 0, "{}", 200)
+    const response = yield* table.value.pipe(Effect.orDie)
+    expect(response.status).toBe(200)
     expect(takeEarly(`${path}/table`)).toEqual(O.none())
     expect(takeEarly(path)).toEqual(O.none())
     yield* Effect.promise(() => vi.dynamicImportSettled())
