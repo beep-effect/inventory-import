@@ -9,6 +9,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -82,10 +83,13 @@ it.effect("AuditTrail reads a change of role as its newest line, in the reader's
   )
 )
 
-it("accepts an audit request from before the reader was sent", () => {
-  const decode = S.decodeUnknownSync(AuditTrail.rpc.payloadSchema)
-  expect(decode({ input: {} }).input.reader).toEqual(O.none())
-})
+it.effect(
+  "accepts an audit request from before the reader was sent",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const request = yield* S.decodeUnknownEffect(AuditTrail.rpc.payloadSchema)({ input: {} }).pipe(Effect.orDie)
+    expect(request.input.reader).toEqual(O.none())
+  })
+)
 
 it.effect("AuditTrail keeps the newest 500 lines after 501 role changes and a later change elsewhere", () => {
   const changes = A.makeBy(501, (i) =>
