@@ -90,7 +90,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* (
   const claim = yield* verifyProof({ proof, pin })
   if (!OfflineClaim.guards.Granted(claim) || claim.role === "viewer") return yield* changed()
   const persistent = yield* persistence
-  yield* prepareShell.pipe(Effect.mapError(storage))
+  yield* prepareShell
   const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })
   const row = yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {

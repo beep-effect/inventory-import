@@ -9,36 +9,13 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { browserWindow } from "@beep/browser/Window"
 
-import { $I } from "../../internal/identity.ts"
+import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
-/**
- * The complete static rehearsal could not be prepared.
- *
- * @see {@link ShellUnavailable.Encoded} for the tag a caller supplies.
- * @category errors
- */
-export class ShellUnavailable extends S.TaggedError<ShellUnavailable, { readonly brand: unique symbol }>(
-  $I.id("ShellUnavailable")
-)("ShellUnavailable", {}, { description: "The complete static rehearsal could not be prepared." }) {}
-
-export declare namespace ShellUnavailable {
-  /**
-   * The failure carries no account or request details.
-   *
-   * @see {@link ShellUnavailable} for the schema that reads this tag.
-   * @category models
-   */
-  export interface Encoded {
-    readonly _tag: "ShellUnavailable"
-  }
-}
-
-const unavailable = () => ShellUnavailable.make({})
+const unavailable = OfflineRefusal.because("Storage")
 
 const assetRequest = (file: HTMLMetaElement) => {
   const parts = Str.split(file.content, " ")
@@ -65,7 +42,7 @@ const assetRequest = (file: HTMLMetaElement) => {
 
 const manifest = Effect.fnUntraced(function* (
   page: Window
-): Effect.fn.Return<{ readonly name: string; readonly requests: ReadonlyArray<Request> }, ShellUnavailable> {
+): Effect.fn.Return<{ readonly name: string; readonly requests: ReadonlyArray<Request> }, OfflineRefusal> {
   const worker = O.fromNullOr(page.document.querySelector<HTMLMetaElement>('meta[name="offline-worker"]'))
   const files = A.fromIterable(page.document.querySelectorAll<HTMLMetaElement>('meta[name="offline-file"]'))
   if (
@@ -89,7 +66,7 @@ const activate = Effect.fnUntraced(function* ({
 }: {
   readonly page: Window
   readonly name: string
-}): Effect.fn.Return<void, ShellUnavailable> {
+}): Effect.fn.Return<void, OfflineRefusal> {
   const registration = yield* Effect.tryPromise({
     try: () =>
       page.navigator.serviceWorker.register(name, {
