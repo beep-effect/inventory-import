@@ -120,10 +120,7 @@ describe("a model column match", () => {
                 getItem: (key: string) =>
                   storage.pipe(
                     MutableHashMap.get(key),
-                    O.match({
-                      onNone: () => null,
-                      onSome: (value) => value
-                    })
+                    O.getOrElse(() => null)
                   ),
                 setItem: (key: string, value: string) => MutableHashMap.set(storage, key, value),
                 removeItem: (key: string) => MutableHashMap.remove(storage, key)

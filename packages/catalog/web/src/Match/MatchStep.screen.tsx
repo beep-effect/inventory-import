@@ -7,7 +7,6 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -54,7 +53,7 @@ const deriveMatchStep = (input: {
   const { view, table, canImport, head, open, matching, projected } = input
   const mapping = open.pipe(
     O.flatMap((state) => modelColumnMapping({ state, head, table })),
-    O.match({ onNone: () => view.mapping, onSome: identity })
+    O.getOrElse(() => view.mapping)
   )
   const matchingReview = O.filter(projected, (read) =>
     O.exists(A.last(read.columnsAt), ({ matching: at }) => O.exists(open, (current) => at === current.matching))

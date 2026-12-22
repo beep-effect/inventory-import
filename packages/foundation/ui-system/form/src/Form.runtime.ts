@@ -224,8 +224,8 @@ const define =
     const ofShape = (values: unknown): values is Values =>
       Result.match(asDrafted(values), { onSuccess: () => true, onFailure: (error) => checksOnly(error.issue) })
     const decode = S.decodeUnknownResult(spec.schema, { errors: "all" })
-    const rules = O.match(O.fromNullishOr(spec.across), { onNone: A.empty<Across<Values>>, onSome: identity })
-    const refused = O.match(O.fromNullishOr(spec.refused), { onNone: (): Refused<Values, E> => ({}), onSome: identity })
+    const rules = O.getOrElse(O.fromNullishOr(spec.across), A.empty<Across<Values>>)
+    const refused = O.getOrElse(O.fromNullishOr(spec.refused), (): Refused<Values, E> => ({}))
 
     /** The values a form opens with: every blank, then what the caller gave. No check runs: a blank is not valid. */
     const blank = (initial: Opening<Schema>): Values => filled(spec.schema, initial)

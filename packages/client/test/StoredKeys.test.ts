@@ -40,14 +40,14 @@ vi.mock("@inventory/client/Locks.browser", () => ({
 
 /** A storage that keeps what it is given in `kept`, as the browser's does. */
 const storageOf = (kept: Record<string, string>): Storage => ({
-  getItem: (key: string) => O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
+  getItem: (key: string) => O.getOrElse(R.get(kept, key), () => null),
   setItem: (key: string, value: string) => {
     kept[key] = value
   },
   removeItem: (key: string) => {
     delete kept[key]
   },
-  key: (index: number) => O.match(A.get(R.keys(kept), index), { onNone: () => null, onSome: (key) => key }),
+  key: (index: number) => O.getOrElse(A.get(R.keys(kept), index), () => null),
   get length() {
     return R.size(kept)
   },

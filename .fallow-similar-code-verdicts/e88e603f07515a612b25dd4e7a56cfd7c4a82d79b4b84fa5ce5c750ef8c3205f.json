@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e88e603f07515a612b25dd4e7a56cfd7c4a82d79b4b84fa5ce5c750ef8c3205f",
+  "review_key": "similar-code:review:v1:3f6ba5f735d7af1183a94c2d1366a818929e0fbcf38a38935c83962ac5e7298e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recheckRow checks one row for the values on screen, against the rows whose file SKU it now reads, and returns its first problem. review decides every row of the file with its totals and groups. Both hand a row's rivals to problemsOf."
+}

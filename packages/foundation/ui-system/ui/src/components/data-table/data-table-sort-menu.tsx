@@ -270,7 +270,10 @@ function DataTableSortItem({
   onSortRemove
 }: DataTableSortItemProps) {
   const dir = useDirection()
-  const label = columnLabels.pipe(HashMap.get(sort.id), O.match({ onNone: () => sort.id, onSome: (found) => found }))
+  const label = columnLabels.pipe(
+    HashMap.get(sort.id),
+    O.getOrElse(() => sort.id)
+  )
 
   const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(
     itemSelectors(React.useId())

@@ -326,22 +326,19 @@ function sourceHasFlowAtRoot(source: string): boolean {
 }
 
 function sourceHasFlowWithIsolatedColon(source: string): boolean {
-  return O.match(Str.search(/[{[]/)(source), {
-    onNone: () => false,
-    onSome: (flowOpen) => {
-      const scan: FlowColonScan = {
-        depth: MutableRef.make(0),
-        escapeNext: MutableRef.make(false),
-        inFlow: MutableRef.make(false),
-        inString: MutableRef.make(false),
-        stringCh: MutableRef.make(""),
-        text: MutableRef.make("")
-      }
-      for (let i = flowOpen; i < source.length; i++) {
-        if (stepFlowColonScan(scan, Str.slice(i, i + 1)(source))) return true
-      }
-      return false
+  return O.exists(Str.search(/[{[]/)(source), (flowOpen) => {
+    const scan: FlowColonScan = {
+      depth: MutableRef.make(0),
+      escapeNext: MutableRef.make(false),
+      inFlow: MutableRef.make(false),
+      inString: MutableRef.make(false),
+      stringCh: MutableRef.make(""),
+      text: MutableRef.make("")
     }
+    for (let i = flowOpen; i < source.length; i++) {
+      if (stepFlowColonScan(scan, Str.slice(i, i + 1)(source))) return true
+    }
+    return false
   })
 }
 
