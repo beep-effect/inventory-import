@@ -76,6 +76,7 @@ const madeOn = S.Record(RowKey, Revision)
  *
  * decision: 2026-12-15-a-confirm-carrying-choices-is-refused
  *
+ * @see {@link ConfirmRequest.Encoded} for fields such as `commandId` and `seen`
  * @category models
  */
 export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: unique symbol }>()(
@@ -126,6 +127,7 @@ export declare namespace ConfirmRequest {
   /**
    * `ConfirmRequest` on the wire.
    *
+   * @see {@link ConfirmRequest} for the schema that checks fields such as `commandId` and `seen`
    * @category models
    */
   export interface Encoded {

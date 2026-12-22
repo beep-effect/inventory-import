@@ -31,6 +31,7 @@ const EdgeRelationBase = LiteralKit(["Supports", "Refutes", "Contradicts"])
  * EdgeRelation.is.Supports("Supports") // => true
  * ```
  *
+ * @see {@link EdgeRelation.Encoded} for the input alternatives including `"Supports"` and `"Refutes"`
  * @category models
  */
 export const EdgeRelation = EdgeRelationBase.pipe(
@@ -45,6 +46,7 @@ export declare namespace EdgeRelation {
   /**
    * Encoded representation of {@link EdgeRelation}.
    *
+   * @see {@link EdgeRelation} for the schema that distinguishes the cases including `"Supports"` and `"Refutes"`
    * @category models
    */
   export type Encoded = "Supports" | "Refutes" | "Contradicts"
@@ -65,6 +67,7 @@ export declare namespace EdgeRelation {
  * SymmetricEdgeRelation.is.Contradicts("Contradicts") // => true
  * ```
  *
+ * @see {@link SymmetricEdgeRelation.Encoded} for the `"Contradicts"` input for SymmetricEdgeRelation
  * @category models
  */
 export const SymmetricEdgeRelation = EdgeRelationBase.pick(["Contradicts"]).pipe(
@@ -79,6 +82,7 @@ export declare namespace SymmetricEdgeRelation {
   /**
    * Encoded representation of {@link SymmetricEdgeRelation}.
    *
+   * @see {@link SymmetricEdgeRelation} for the schema that checks the `"Contradicts"` input for SymmetricEdgeRelation
    * @category models
    */
   export type Encoded = "Contradicts"

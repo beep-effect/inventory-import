@@ -69,6 +69,7 @@ export const valuesOnlyOnSelect = S.makeFilter(
  *
  * One column of a table as the assistant may use it: what it is called, what it holds and what it allows.
  *
+ * @see {@link CatalogColumn.Encoded} for fields such as `id` and `label`
  * @category models
  */
 export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: unique symbol }>()(
@@ -95,6 +96,7 @@ export declare namespace CatalogColumn {
   /**
    * The encoded value of `CatalogColumn`, written out.
    *
+   * @see {@link CatalogColumn} for the schema that checks fields such as `id` and `label`
    * @category models
    */
   export interface Encoded {

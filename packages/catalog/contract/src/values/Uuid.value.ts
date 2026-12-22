@@ -17,6 +17,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A version 4 UUID as text.
  *
+ * @see {@link Uuid.Encoded} for the uuid supplied as a string
  * @category models
  */
 export const Uuid = S.String.check(S.isUUID(4)).pipe(
@@ -30,6 +31,7 @@ export declare namespace Uuid {
   /**
    * The encoded value of `Uuid`, written out.
    *
+   * @see {@link Uuid} for the schema that checks the uuid supplied as a string
    * @category models
    */
   export type Encoded = string

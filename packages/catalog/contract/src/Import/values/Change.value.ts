@@ -30,6 +30,7 @@ import { ProposalEvidence, recordedEvidence } from "./ProposalEvidence.value.ts"
  *
  * The three ways a value that differs from the file came to stand.
  *
+ * @see {@link ChangeHow.Encoded} for the input alternatives including `"AppliedByRule"` and `"AcceptedProposal"`
  * @category models
  */
 export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace ChangeHow {
   /**
    * `ChangeHow` on the wire.
    *
+   * @see {@link ChangeHow} for the schema that distinguishes the cases including `"AppliedByRule"` and `"AcceptedProposal"`
    * @category models
    */
   export type Encoded = "AppliedByRule" | "AcceptedProposal" | "Typed"
@@ -105,6 +107,7 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  *
  * One value that differs from the file, and how it came to stand.
  *
+ * @see {@link Change.Encoded} for input fields such as `how` and `field`
  * @category models
  */
 export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
@@ -137,6 +140,7 @@ export declare namespace Change {
   /**
    * `Change` on the wire.
    *
+   * @see {@link Change} for the schema that checks input fields such as `how` and `field`
    * @category models
    */
   export type Encoded =
@@ -202,6 +206,7 @@ export const changeHowWords = {
 /**
  * The English action labels persisted before PascalCase storage.
  *
+ * @see {@link ChangeHowWords.Encoded} for the words assigned to each change method
  * @category models
  */
 export const ChangeHowWords = S.Literals([
@@ -219,6 +224,7 @@ export declare namespace ChangeHowWords {
   /**
    * The historical wording retained for how a change was made.
    *
+   * @see {@link ChangeHowWords} for the schema that checks the words assigned to each change method
    * @category models
    */
   export type Encoded = (typeof changeHowWords)[ChangeHow]
@@ -352,6 +358,7 @@ const persistedBasis = S.Union([ProposalEvidence, legacyBasis]).pipe(
 /**
  * A change decoded from its stored JSON representation.
  *
+ * @see {@link StoredJsonChange.Encoded} for input fields such as `how` and `field`
  * @category models
  */
 export const StoredJsonChange = S.Union([
@@ -372,6 +379,7 @@ export declare namespace StoredJsonChange {
   /**
    * The encoded form accepted by the `StoredJsonChange` schema.
    *
+   * @see {@link StoredJsonChange} for the schema that checks input fields such as `how` and `field`
    * @category models
    */
   export type Encoded =

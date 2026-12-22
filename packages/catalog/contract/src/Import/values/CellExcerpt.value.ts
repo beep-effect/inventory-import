@@ -19,6 +19,7 @@ const limit = 80
  *
  * A bounded prefix and original length retained for a long input cell.
  *
+ * @see {@link CellExcerpt.Encoded} for the `prefix` and `length` fields
  * @category models
  */
 export class CellExcerpt extends S.Opaque<CellExcerpt, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace CellExcerpt {
   /**
    * The prefix and original length written in place of a long cell.
    *
+   * @see {@link CellExcerpt} for the schema that checks the `prefix` and `length` fields
    * @category models
    */
   export interface Encoded {
@@ -46,6 +48,7 @@ export declare namespace CellExcerpt {
 /**
  * A cell value retained in full or as an excerpt for later explanation.
  *
+ * @see {@link CaseText.Encoded} for the input alternatives `string` and `CellExcerpt.Encoded`
  * @category models
  */
 export const CaseText = S.Union([S.String, CellExcerpt]).pipe(
@@ -56,6 +59,7 @@ export declare namespace CaseText {
   /**
    * A complete cell string or its stored excerpt.
    *
+   * @see {@link CaseText} for the schema that distinguishes the cases `string` and `CellExcerpt.Encoded`
    * @category models
    */
   export type Encoded = string | CellExcerpt.Encoded

@@ -26,6 +26,7 @@ export const maxRowNumber = 9_999_999
  *
  * A row of the file as Excel numbers it.
  *
+ * @see {@link RowNumber.Encoded} for the row number supplied as a number
  * @category models
  */
 export const RowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: maxRowNumber })).pipe(
@@ -39,6 +40,7 @@ export declare namespace RowNumber {
   /**
    * The encoded value of `RowNumber`, written out.
    *
+   * @see {@link RowNumber} for the schema that checks the row number supplied as a number
    * @category models
    */
   export type Encoded = number

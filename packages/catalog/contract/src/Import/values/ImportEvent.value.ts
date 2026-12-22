@@ -23,6 +23,7 @@ import { ConfirmId } from "../../values/ConfirmId.id.ts"
  *
  * The four counts a confirm's line of the history carries, wherever the line is read from.
  *
+ * @see {@link ConfirmCounts.Encoded} for fields such as `created` and `updated`
  * @category models
  */
 export class ConfirmCounts extends S.Opaque<ConfirmCounts, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace ConfirmCounts {
   /**
    * The `ConfirmCounts` shape as it is encoded.
    *
+   * @see {@link ConfirmCounts} for the schema that checks fields such as `created` and `updated`
    * @category models
    */
   export interface Encoded {
@@ -65,6 +67,7 @@ export declare namespace ConfirmCounts {
  *
  * One thing that happened to a confirmed import, for its history.
  *
+ * @see {@link ImportEvent.Encoded} for the input alternatives `Confirmed.Encoded` and `TakenBack.Encoded`
  * @category models
  */
 export const ImportEvent = S.TaggedUnion({
@@ -122,6 +125,7 @@ export declare namespace ImportEvent {
   /**
    * The encoded form accepted by the `ImportEvent` schema.
    *
+   * @see {@link ImportEvent} for the schema that distinguishes the cases `Confirmed.Encoded` and `TakenBack.Encoded`
    * @category models
    */
   export type Encoded = Confirmed.Encoded | TakenBack.Encoded

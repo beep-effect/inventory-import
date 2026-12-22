@@ -19,6 +19,7 @@ import { Uuid } from "./Uuid.value.ts"
  *
  * A branded `Uuid`. `decodeEffect` decodes a value into this id and fails when it is not a valid `Uuid`.
  *
+ * @see {@link SuggestionId.Encoded} for the suggestion id supplied as a string
  * @category models
  */
 export const SuggestionId = Uuid.pipe(
@@ -33,6 +34,7 @@ export declare namespace SuggestionId {
   /**
    * The suggestion ID encoded as UUID text.
    *
+   * @see {@link SuggestionId} for the schema that checks the suggestion id supplied as a string
    * @category models
    */
   export type Encoded = string

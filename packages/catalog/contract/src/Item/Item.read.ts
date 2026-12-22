@@ -44,6 +44,7 @@ export const maxDescriptionLength = 32_767
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
  * is not on the calendar, and (through `Stocking`) discontinued and active at once.
  *
+ * @see {@link ItemEdit.Encoded} for fields such as `revision` and `sku`
  * @category models
  */
 export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol }>()(
@@ -122,6 +123,7 @@ export declare namespace ItemEdit {
   /**
    * `ItemEdit` on the wire.
    *
+   * @see {@link ItemEdit} for the schema that checks fields such as `revision` and `sku`
    * @category models
    */
   export interface Encoded {

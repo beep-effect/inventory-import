@@ -46,6 +46,7 @@ import { DEFAULT_FUZZY_THRESHOLD, DEFAULT_MAX_EXTRACTIONS } from "./AlignmentCon
  * AlignedStatus.is.MatchExact("MatchExact") // => true
  * ```
  *
+ * @see {@link AlignedStatus.Encoded} for the input alternatives including `"MatchExact"` and `"MatchLesser"`
  * @category models
  */
 export const AlignedStatus = AlignmentStatus.pick(["MatchExact", "MatchLesser", "MatchMinimalFold", "MatchFuzzy"]).pipe(
@@ -61,6 +62,7 @@ export declare namespace AlignedStatus {
   /**
    * Encoded representation of {@link AlignedStatus}.
    *
+   * @see {@link AlignedStatus} for the schema that distinguishes the cases including `"MatchExact"` and `"MatchLesser"`
    * @category models
    */
   export type Encoded = "MatchExact" | "MatchLesser" | "MatchMinimalFold" | "MatchFuzzy"
@@ -79,6 +81,7 @@ export declare namespace AlignedStatus {
  * match[1] // => "Lovelace"
  * ```
  *
+ * @see {@link MatchedText.Encoded} for the number paired with the matching text
  * @category models
  */
 export const MatchedText = S.Tuple([
@@ -96,6 +99,7 @@ export declare namespace MatchedText {
   /**
    * Encoded representation of {@link MatchedText}.
    *
+   * @see {@link MatchedText} for the schema that checks the number paired with the matching text
    * @category models
    */
   export type Encoded = readonly [number, string]
@@ -115,6 +119,7 @@ export declare namespace MatchedText {
  * scored[2] // => 0.8
  * ```
  *
+ * @see {@link ScoredMatch.Encoded} for the tuple containing the match text and two numbers
  * @category models
  */
 export const ScoredMatch = S.Tuple([
@@ -139,6 +144,7 @@ export declare namespace ScoredMatch {
   /**
    * Encoded representation of {@link ScoredMatch}.
    *
+   * @see {@link ScoredMatch} for the schema that checks the tuple containing the match text and two numbers
    * @category models
    */
   export type Encoded = readonly [number, string, number]
@@ -157,6 +163,7 @@ export declare namespace ScoredMatch {
  * aligned[0] // => "MatchExact"
  * ```
  *
+ * @see {@link AlignedMatch.Encoded} for the alignment status, number and text tuple
  * @category models
  */
 export const AlignedMatch = S.Tuple([
@@ -181,6 +188,7 @@ export declare namespace AlignedMatch {
   /**
    * Encoded representation of {@link AlignedMatch}.
    *
+   * @see {@link AlignedMatch} for the schema that checks the alignment status, number and text tuple
    * @category models
    */
   export type Encoded = readonly [AlignedStatus.Encoded, number, string]
@@ -203,6 +211,7 @@ export declare namespace AlignedMatch {
  * source.fuzzyThreshold // => 0.82
  * ```
  *
+ * @see {@link AlignmentSource.Encoded} for fields such as `fuzzyThreshold` and `maxExtractions`
  * @category models
  */
 export class AlignmentSource extends S.Opaque<AlignmentSource, { readonly brand: unique symbol }>()(
@@ -280,6 +289,7 @@ export declare namespace AlignmentSource {
   /**
    * Encoded representation of {@link AlignmentSource}.
    *
+   * @see {@link AlignmentSource} for the schema that checks fields such as `fuzzyThreshold` and `maxExtractions`
    * @category models
    */
   export interface Encoded {
@@ -344,6 +354,7 @@ export class CurrentAlignmentSource extends Context.Service<CurrentAlignmentSour
  * Effect.runSync(SpanFromMatch.decodeEffect([4, "Lovelace"])).endChar // => 12
  * ```
  *
+ * @see {@link SpanFromMatch.Encoded} for the `MatchedText.Encoded` input for SpanFromMatch
  * @category models
  */
 export const SpanFromMatch = MatchedText.pipe(
@@ -370,6 +381,7 @@ export declare namespace SpanFromMatch {
   /**
    * Encoded representation of {@link SpanFromMatch}.
    *
+   * @see {@link SpanFromMatch} for the schema that checks the `MatchedText.Encoded` input for SpanFromMatch
    * @category models
    */
   export type Encoded = MatchedText.Encoded
@@ -392,6 +404,7 @@ export declare namespace SpanFromMatch {
  * Effect.runSync(MatchedTextFromScored.decodeEffect([0, "Acme.", 0.8]))[1] // => "Acme."
  * ```
  *
+ * @see {@link MatchedTextFromScored.Encoded} for the `ScoredMatch.Encoded` input for MatchedTextFromScored
  * @category models
  */
 export const MatchedTextFromScored = ScoredMatch.pipe(
@@ -413,6 +426,7 @@ export declare namespace MatchedTextFromScored {
   /**
    * Encoded representation of {@link MatchedTextFromScored}.
    *
+   * @see {@link MatchedTextFromScored} for the schema that checks the `ScoredMatch.Encoded` input for MatchedTextFromScored
    * @category models
    */
   export type Encoded = ScoredMatch.Encoded
@@ -483,6 +497,7 @@ const candidateFromGrounded = (grounded: GroundedExtraction): ExtractionCandidat
  * Effect.runSync(program).alignmentStatus // => "MatchExact"
  * ```
  *
+ * @see {@link GroundedExtractionFromCandidate.Encoded} for the `ExtractionCandidate.Encoded` input for GroundedExtractionFromCandidate
  * @category models
  */
 export const GroundedExtractionFromCandidate = ExtractionCandidate.pipe(
@@ -504,6 +519,7 @@ export declare namespace GroundedExtractionFromCandidate {
   /**
    * Encoded representation of {@link GroundedExtractionFromCandidate}.
    *
+   * @see {@link GroundedExtractionFromCandidate} for the schema that checks the `ExtractionCandidate.Encoded` input for GroundedExtractionFromCandidate
    * @category models
    */
   export type Encoded = ExtractionCandidate.Encoded
@@ -535,6 +551,7 @@ export declare namespace GroundedExtractionFromCandidate {
  * program.pipe(Effect.runSync, A.length) // => 1
  * ```
  *
+ * @see {@link GroundedExtractionsFromCandidates.Encoded} for the list of extraction candidates
  * @category models
  */
 export const GroundedExtractionsFromCandidates = S.Array(ExtractionCandidate).pipe(
@@ -556,6 +573,7 @@ export declare namespace GroundedExtractionsFromCandidates {
   /**
    * Encoded representation of {@link GroundedExtractionsFromCandidates}.
    *
+   * @see {@link GroundedExtractionsFromCandidates} for the schema that checks the list of extraction candidates
    * @category models
    */
   export type Encoded = ReadonlyArray<ExtractionCandidate.Encoded>

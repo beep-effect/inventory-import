@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The comparisons the data table kit can ask for. Which of them a column honours depends on its variant.
  *
+ * @see {@link FilterOperator.Encoded} for the input alternatives including `"iLike"` and `"notILike"`
  * @category models
  */
 // literal-case: tablecn comparison names used in the Items URL
@@ -38,6 +39,7 @@ export declare namespace FilterOperator {
   /**
    * The encoded form accepted by the `FilterOperator` schema.
    *
+   * @see {@link FilterOperator} for the schema that distinguishes the cases including `"iLike"` and `"notILike"`
    * @category models
    */
   export type Encoded =

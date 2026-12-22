@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as
  * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
  *
+ * @see {@link Sent.Encoded} for the `commandId` field
  * @category models
  */
 export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace Sent {
   /**
    * Command metadata as encoded by `Sent`.
    *
+   * @see {@link Sent} for the schema that checks the `commandId` field
    * @category models
    */
   export interface Encoded {
@@ -52,6 +54,7 @@ export declare namespace Sent {
  * `PredictOptions`, less `context`): the time, the key's version, the press's command id, and the page's member, from
  * whom the web package builds the actor its command's middleware would provide (`context`).
  *
+ * @see {@link PredictAt.Encoded} for fields such as `now` and `version`
  * @category models
  */
 export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symbol }>()(
@@ -70,6 +73,7 @@ export declare namespace PredictAt {
   /**
    * Prediction metadata as encoded by `PredictAt`.
    *
+   * @see {@link PredictAt} for the schema that checks fields such as `now` and `version`
    * @category models
    */
   export interface Encoded {

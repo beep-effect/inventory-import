@@ -103,6 +103,7 @@ export const ValidIntervalOrderCheck = S.makeFilter(
  * Result.isSuccess(interval) && O.isNone(interval.success.validTo) // => true
  * ```
  *
+ * @see {@link ValidInterval.Encoded} for the `validFrom` and `validTo` fields
  * @category models
  */
 export class ValidInterval extends S.Opaque<ValidInterval, { readonly brand: unique symbol }>()(
@@ -122,6 +123,7 @@ export declare namespace ValidInterval {
   /**
    * Encoded representation of {@link ValidInterval}.
    *
+   * @see {@link ValidInterval} for the schema that checks the `validFrom` and `validTo` fields
    * @category models
    */
   export interface Encoded {

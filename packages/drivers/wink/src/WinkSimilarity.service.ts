@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Failure raised while computing wink-backed similarity scores.
  *
+ * @see {@link SimilarityError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class SimilarityError extends S.TaggedError<SimilarityError, { readonly brand: unique symbol }>(
@@ -95,6 +96,7 @@ export declare namespace SimilarityError {
   /**
    * Encoded representation of {@link SimilarityError}.
    *
+   * @see {@link SimilarityError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

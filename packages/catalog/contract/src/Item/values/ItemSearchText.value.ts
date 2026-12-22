@@ -66,6 +66,7 @@ export const likeBytes = ByteSize.bytes(50)
  *
  * What a person typed into the search box. Empty when they are not searching.
  *
+ * @see {@link ItemSearchText.Encoded} for the item search text supplied as a string
  * @category models
  */
 export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).pipe(
@@ -79,6 +80,7 @@ export declare namespace ItemSearchText {
   /**
    * The encoded value of `ItemSearchText`, written out.
    *
+   * @see {@link ItemSearchText} for the schema that checks the item search text supplied as a string
    * @category models
    */
   export type Encoded = string

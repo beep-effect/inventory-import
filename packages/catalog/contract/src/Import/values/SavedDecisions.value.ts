@@ -23,6 +23,7 @@ import { RowKey } from "./RowKey.value.ts"
  *
  * Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews.
  *
+ * @see {@link SavedDecisions.Encoded} for the decisions indexed by row
  * @category models
  */
 export const SavedDecisions = S.Record(RowKey, RowDecision)
@@ -39,6 +40,7 @@ export declare namespace SavedDecisions {
   /**
    * `SavedDecisions` on the wire.
    *
+   * @see {@link SavedDecisions} for the schema that checks the decisions indexed by row
    * @category models
    */
   export type Encoded = { readonly [rowId: string]: RowDecision.Encoded }

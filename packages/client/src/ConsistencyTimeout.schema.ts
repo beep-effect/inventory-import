@@ -18,6 +18,7 @@ import { $I } from "./internal/identity.ts"
  * package boundaries. On a command timeout, the events are already stored in `stream` at `version`.
  * The view still needs to catch up.
  *
+ * @see {@link ConsistencyTimeout.Encoded} for fields such as `_tag` and `view`
  * @category models
  */
 export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace ConsistencyTimeout {
   /**
    * `ConsistencyTimeout` on the wire, as the library's class encodes it.
    *
+   * @see {@link ConsistencyTimeout} for the schema that checks fields such as `_tag` and `view`
    * @category models
    */
   export interface Encoded {

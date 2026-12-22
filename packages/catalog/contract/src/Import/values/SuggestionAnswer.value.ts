@@ -17,6 +17,7 @@ import { AnsweredBy } from "../../values/AnsweredBy.value.ts"
  *
  * Why the model did not provide suggestions.
  *
+ * @see {@link SuggestionFallback.Encoded} for the input alternatives including `NoQuestions.Encoded` and `AllowanceUsed.Encoded`
  * @category models
  */
 export const SuggestionFallback = S.TaggedUnion({
@@ -143,6 +144,7 @@ export declare namespace SuggestionFallback {
   /**
    * The encoded form accepted by the `SuggestionFallback` schema.
    *
+   * @see {@link SuggestionFallback} for the schema that distinguishes the cases including `NoQuestions.Encoded` and `AllowanceUsed.Encoded`
    * @category models
    */
   export type Encoded =
@@ -160,6 +162,7 @@ export declare namespace SuggestionFallback {
  *
  * Who provided suggestions for an import.
  *
+ * @see {@link SuggestionAnswer.Encoded} for the input alternatives `AnsweredBy.Model.Encoded` and `Rules.Encoded`
  * @category models
  */
 export const SuggestionAnswer = S.Union([
@@ -199,6 +202,7 @@ export declare namespace SuggestionAnswer {
   /**
    * The encoded form accepted by the `SuggestionAnswer` schema.
    *
+   * @see {@link SuggestionAnswer} for the schema that distinguishes the cases `AnsweredBy.Model.Encoded` and `Rules.Encoded`
    * @category models
    */
   export type Encoded = AnsweredBy.Model.Encoded | Rules.Encoded

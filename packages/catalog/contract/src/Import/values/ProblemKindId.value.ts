@@ -46,6 +46,7 @@ export const problemKinds = [
  *
  * The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API.
  *
+ * @see {@link ProblemKindId.Encoded} for the input alternatives including `"Missing"` and `"Column"`
  * @category models
  */
 export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).pipe(
@@ -58,6 +59,7 @@ export declare namespace ProblemKindId {
   /**
    * The encoded form accepted by the `ProblemKindId` schema.
    *
+   * @see {@link ProblemKindId} for the schema that distinguishes the cases including `"Missing"` and `"Column"`
    * @category models
    */
   export type Encoded =

@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  * WinkIntrinsicNounErrorReason.is.Released("Released") // => true
  * ```
  *
+ * @see {@link WinkIntrinsicNounErrorReason.Encoded} for the input alternatives including `"InvalidRequest"` and `"Released"`
  * @category models
  */
 export const WinkIntrinsicNounErrorReason = LiteralKit([
@@ -38,6 +39,7 @@ export declare namespace WinkIntrinsicNounErrorReason {
   /**
    * Encoded representation of {@link WinkIntrinsicNounErrorReason}.
    *
+   * @see {@link WinkIntrinsicNounErrorReason} for the schema that distinguishes the cases including `"InvalidRequest"` and `"Released"`
    * @category models
    */
   export type Encoded = "InvalidRequest" | "Released" | "EngineReplaced" | "QueryFailed"
@@ -54,6 +56,7 @@ export declare namespace WinkIntrinsicNounErrorReason {
  * WinkIntrinsicNounActivationReason.is.CoreOwner("CoreOwner") // => true
  * ```
  *
+ * @see {@link WinkIntrinsicNounActivationReason.Encoded} for the input alternatives including `"PrivateApi"` and `"Version"`
  * @category models
  */
 export const WinkIntrinsicNounActivationReason = LiteralKit(["PrivateApi", "Version", "CoreOwner"]).pipe(
@@ -68,6 +71,7 @@ export declare namespace WinkIntrinsicNounActivationReason {
   /**
    * Encoded representation of {@link WinkIntrinsicNounActivationReason}.
    *
+   * @see {@link WinkIntrinsicNounActivationReason} for the schema that distinguishes the cases including `"PrivateApi"` and `"Version"`
    * @category models
    */
   export type Encoded = "PrivateApi" | "Version" | "CoreOwner"
@@ -95,6 +99,7 @@ export declare namespace WinkIntrinsicNounActivationReason {
  * error.workDebit // => 316
  * ```
  *
+ * @see {@link WinkIntrinsicNounError.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class WinkIntrinsicNounError extends S.TaggedError<WinkIntrinsicNounError, { readonly brand: unique symbol }>(
@@ -114,6 +119,7 @@ export declare namespace WinkIntrinsicNounError {
   /**
    * Encoded representation of {@link WinkIntrinsicNounError}.
    *
+   * @see {@link WinkIntrinsicNounError} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -137,6 +143,7 @@ export declare namespace WinkIntrinsicNounError {
  * // => "Version"
  * ```
  *
+ * @see {@link WinkIntrinsicNounActivationError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class WinkIntrinsicNounActivationError extends S.TaggedError<
@@ -158,6 +165,7 @@ export declare namespace WinkIntrinsicNounActivationError {
   /**
    * Encoded representation of {@link WinkIntrinsicNounActivationError}.
    *
+   * @see {@link WinkIntrinsicNounActivationError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

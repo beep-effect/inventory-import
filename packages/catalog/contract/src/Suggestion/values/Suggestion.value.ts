@@ -105,6 +105,7 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
  * column is offered for the person to match.
  * A scored model suggestion also carries the probability that its proposed fix is right.
  *
+ * @see {@link Suggestion.Encoded} for the input alternatives including `Name.Encoded` and `Category.Encoded`
  * @category models
  */
 export const Suggestion = SuggestionKind.mapMembers(() =>
@@ -123,6 +124,7 @@ export declare namespace Suggestion {
   /**
    * `Suggestion` on the wire.
    *
+   * @see {@link Suggestion} for the schema that distinguishes the cases including `Name.Encoded` and `Category.Encoded`
    * @category models
    */
   export type Encoded = Name.Encoded | Category.Encoded | Column.Encoded
@@ -212,6 +214,7 @@ const NewColumnSuggestion = ColumnSuggestion.mapFields(Struct.omit(["id"])).pipe
 /**
  * A suggestion before it is stored: everything but its id
  *
+ * @see {@link NewSuggestion.Encoded} for suggestion records before an id is assigned
  * @category models
  */
 export const NewSuggestion = SuggestionKind.mapMembers(() =>
@@ -228,6 +231,7 @@ export declare namespace NewSuggestion {
   /**
    * `NewSuggestion` written out: a `Suggestion` with no id.
    *
+   * @see {@link NewSuggestion} for the schema that checks suggestion records before an id is assigned
    * @category models
    */
   export type Encoded =

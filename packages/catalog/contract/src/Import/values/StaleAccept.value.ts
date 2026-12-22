@@ -25,6 +25,7 @@ import { TakenBackKind } from "./TakenBackKind.value.ts"
  * column when the re-match changed how the row compares with the stored item. `field` is the field whose column was
  * matched again. Stored answers from before `kind` existed decode as accepts.
  *
+ * @see {@link StaleAccept.Encoded} for fields such as `rowId` and `field`
  * @category models
  */
 export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace StaleAccept {
   /**
    * `StaleAccept` on the wire.
    *
+   * @see {@link StaleAccept} for the schema that checks fields such as `rowId` and `field`
    * @category models
    */
   export interface Encoded {

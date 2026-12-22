@@ -18,6 +18,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A receipt queued for the page's member.
  *
+ * @see {@link Owed.Encoded} for fields such as `id` and `keys`
  * @category models
  */
 export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace Owed {
   /**
    * The encoded form accepted by the `Owed` schema.
    *
+   * @see {@link Owed} for the schema that checks fields such as `id` and `keys`
    * @category models
    */
   export interface Encoded {

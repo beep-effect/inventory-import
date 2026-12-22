@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
  * ClaimImportLedger.is.kb("kb") // => true
  * ```
  *
+ * @see {@link ClaimImportLedger.Encoded} for the input alternatives `"kb"` and `"holds"`
  * @category models
  */
 // literal-case: the namespace names historical ledgers stored
@@ -50,6 +51,7 @@ export declare namespace ClaimImportLedger {
   /**
    * Encoded representation of {@link ClaimImportLedger}.
    *
+   * @see {@link ClaimImportLedger} for the schema that distinguishes the cases `"kb"` and `"holds"`
    * @category models
    */
   export type Encoded = "kb" | "holds"
@@ -70,6 +72,7 @@ export declare namespace ClaimImportLedger {
  * MissingClaimCreationFact.is.generatedBy("generatedBy") // => true
  * ```
  *
+ * @see {@link MissingClaimCreationFact.Encoded} for the input alternatives including `"scope"` and `"generatedBy"`
  * @category models
  */
 // literal-case: each member mirrors a claim core property name
@@ -83,6 +86,7 @@ export declare namespace MissingClaimCreationFact {
   /**
    * Encoded representation of {@link MissingClaimCreationFact}.
    *
+   * @see {@link MissingClaimCreationFact} for the schema that distinguishes the cases including `"scope"` and `"generatedBy"`
    * @category models
    */
   export type Encoded = "scope" | "generatedBy" | "assertedBy" | "supportAtCreation"
@@ -103,6 +107,7 @@ export declare namespace MissingClaimCreationFact {
  * ClaimReference.cases.Imported.make({ ledger: "holds", oldId: "synthetic@1" }).ledger // => "holds"
  * ```
  *
+ * @see {@link ClaimReference.Encoded} for the input alternatives `Imported.Encoded` and `Native.Encoded`
  * @category models
  */
 export const ClaimReference = S.TaggedUnion({
@@ -161,6 +166,7 @@ export declare namespace ClaimReference {
   /**
    * Encoded representation of {@link ClaimReference}.
    *
+   * @see {@link ClaimReference} for the schema that distinguishes the cases `Imported.Encoded` and `Native.Encoded`
    * @category models
    */
   export type Encoded = Imported.Encoded | Native.Encoded
@@ -205,6 +211,7 @@ export const claimReferenceKey = ClaimReference.match({
  * "ledger" in ClaimImportLink.fields // => true
  * ```
  *
+ * @see {@link ClaimImportLink.Encoded} for fields such as `ledger` and `oldId`
  * @category models
  */
 export class ClaimImportLink extends S.Opaque<ClaimImportLink, { readonly brand: unique symbol }>()(
@@ -220,6 +227,7 @@ export declare namespace ClaimImportLink {
   /**
    * Encoded representation of {@link ClaimImportLink}.
    *
+   * @see {@link ClaimImportLink} for the schema that checks fields such as `ledger` and `oldId`
    * @category models
    */
   export interface Encoded {

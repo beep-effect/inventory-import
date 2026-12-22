@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Who settled a row that was not imported: a person left it out, or nobody had settled it yet.
  *
+ * @see {@link DecidedByKind.Encoded} for the input alternatives `"Person"` and `"Nobody"`
  * @category models
  */
 export const DecidedByKind = LiteralKit(["Person", "Nobody"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace DecidedByKind {
   /**
    * The encoded value of `DecidedByKind`, written out.
    *
+   * @see {@link DecidedByKind} for the schema that distinguishes the cases `"Person"` and `"Nobody"`
    * @category models
    */
   export type Encoded = "Person" | "Nobody"
@@ -67,6 +69,7 @@ class DecidedByNobody extends S.Opaque<DecidedByNobody, { readonly brand: unique
  *
  * For a row that was not imported: the person who left it out, or that nobody had settled it yet.
  *
+ * @see {@link DecidedBy.Encoded} for the cases tagged `Person` and `Nobody`
  * @category models
  */
 export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody)).pipe(
@@ -78,6 +81,7 @@ export declare namespace DecidedBy {
   /**
    * `DecidedBy` on the wire.
    *
+   * @see {@link DecidedBy} for the schema that checks the cases tagged `Person` and `Nobody`
    * @category models
    */
   export type Encoded = { readonly kind: "Person"; readonly name?: string } | { readonly kind: "Nobody" }

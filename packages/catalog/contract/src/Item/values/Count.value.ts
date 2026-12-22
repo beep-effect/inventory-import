@@ -20,6 +20,7 @@ export const maxCount = 999_999_999_999
 /**
  * A stock number, or a count of days: a whole number from 0 to `maxCount`.
  *
+ * @see {@link Count.Encoded} for the count supplied as a number
  * @category models
  */
 export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(maxCount)).pipe(
@@ -33,6 +34,7 @@ export declare namespace Count {
   /**
    * The encoded value of `Count`, written out.
    *
+   * @see {@link Count} for the schema that checks the count supplied as a number
    * @category models
    */
   export type Encoded = number

@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The decoded import status.
  *
+ * @see {@link ImportStatus.Encoded} for the input alternatives including `"Open"` and `"Imported"`
  * @category models
  */
 export const ImportStatus = LiteralKit(["Open", "Imported", "TakenBack"]).pipe(
@@ -25,6 +26,7 @@ export declare namespace ImportStatus {
   /**
    * The encoded import status.
    *
+   * @see {@link ImportStatus} for the schema that distinguishes the cases including `"Open"` and `"Imported"`
    * @category models
    */
   export type Encoded = "Open" | "Imported" | "TakenBack"

@@ -17,6 +17,7 @@ import { Field } from "../../values/Field.value.ts"
 /**
  * Which proposals one acceptance can settle.
  *
+ * @see {@link ProposalGroup.Encoded} for the cases tagged `Form` and `ValueForm` among others
  * @category models
  */
 export const ProposalGroup = S.TaggedUnion({
@@ -39,6 +40,7 @@ export declare namespace ProposalGroup {
   /**
    * The tagged group before it is written as its key.
    *
+   * @see {@link ProposalGroup} for the schema that checks the cases tagged `Form` and `ValueForm` among others
    * @category models
    */
   export type Encoded =
@@ -126,6 +128,7 @@ const readGroup = (key: string): ProposalGroup => {
  *
  * Older keys outside the known formats remain readable.
  *
+ * @see {@link ProposalGroupKey.Encoded} for the proposal group key supplied as a string
  * @category models
  */
 export const ProposalGroupKey = S.String.pipe(
@@ -137,6 +140,7 @@ export declare namespace ProposalGroupKey {
   /**
    * The original group key on the wire.
    *
+   * @see {@link ProposalGroupKey} for the schema that checks the proposal group key supplied as a string
    * @category models
    */
   export type Encoded = string

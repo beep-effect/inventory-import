@@ -19,6 +19,7 @@ import { Uuid } from "./Uuid.value.ts"
  *
  * Stored as `batchId`.
  *
+ * @see {@link ConfirmId.Encoded} for the confirm id supplied as a string
  * @category models
  */
 export const ConfirmId = Uuid.pipe(
@@ -35,6 +36,7 @@ export declare namespace ConfirmId {
   /**
    * The confirm ID encoded as UUID text.
    *
+   * @see {@link ConfirmId} for the schema that checks the confirm id supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -34,6 +34,7 @@ import { normalizeTextLocator } from "./VerifiedSpanNormalization.ts"
  * RawTextChunk.make({ startChar: S.Natural.make(0), text: "alpha " }).text // => "alpha "
  * ```
  *
+ * @see {@link RawTextChunk.Encoded} for the `startChar` and `text` fields
  * @category models
  */
 export class RawTextChunk extends S.Opaque<RawTextChunk, { readonly brand: unique symbol }>()(
@@ -55,6 +56,7 @@ export declare namespace RawTextChunk {
   /**
    * Encoded representation of {@link RawTextChunk}.
    *
+   * @see {@link RawTextChunk} for the schema that checks the `startChar` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -74,6 +76,7 @@ export declare namespace RawTextChunk {
  * VerifiedSpanAttemptId.make("attempt-1") // => "attempt-1"
  * ```
  *
+ * @see {@link VerifiedSpanAttemptId.Encoded} for the verified span attempt id supplied as a string
  * @category models
  */
 export const VerifiedSpanAttemptId = S.NonEmptyString.pipe(
@@ -89,6 +92,7 @@ export declare namespace VerifiedSpanAttemptId {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptId}.
    *
+   * @see {@link VerifiedSpanAttemptId} for the schema that checks the verified span attempt id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -105,6 +109,7 @@ export declare namespace VerifiedSpanAttemptId {
  * VerifiedSpanEngine.make({ name: "fixture-extractor", version: "1" }).name // => "fixture-extractor"
  * ```
  *
+ * @see {@link VerifiedSpanEngine.Encoded} for the `name` and `version` fields
  * @category models
  */
 export class VerifiedSpanEngine extends S.Opaque<VerifiedSpanEngine, { readonly brand: unique symbol }>()(
@@ -126,6 +131,7 @@ export declare namespace VerifiedSpanEngine {
   /**
    * Encoded representation of {@link VerifiedSpanEngine}.
    *
+   * @see {@link VerifiedSpanEngine} for the schema that checks the `name` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -145,6 +151,7 @@ export declare namespace VerifiedSpanEngine {
  * VerifiedSpanAttemptKind.is.ReAnchor("ReAnchor") // => true
  * ```
  *
+ * @see {@link VerifiedSpanAttemptKind.Encoded} for the input alternatives `"Verification"` and `"ReAnchor"`
  * @category models
  */
 export const VerifiedSpanAttemptKind = LiteralKit(["Verification", "ReAnchor"]).pipe(
@@ -159,6 +166,7 @@ export declare namespace VerifiedSpanAttemptKind {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptKind}.
    *
+   * @see {@link VerifiedSpanAttemptKind} for the schema that distinguishes the cases `"Verification"` and `"ReAnchor"`
    * @category models
    */
   export type Encoded = "Verification" | "ReAnchor"
@@ -175,6 +183,7 @@ export declare namespace VerifiedSpanAttemptKind {
  * VerifiedSpanAttemptFailureStage.is.Location("Location") // => true
  * ```
  *
+ * @see {@link VerifiedSpanAttemptFailureStage.Encoded} for the input alternatives including `"Source"` and `"Location"`
  * @category models
  */
 export const VerifiedSpanAttemptFailureStage = LiteralKit(["Source", "Location", "Anchor"]).pipe(
@@ -189,6 +198,7 @@ export declare namespace VerifiedSpanAttemptFailureStage {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptFailureStage}.
    *
+   * @see {@link VerifiedSpanAttemptFailureStage} for the schema that distinguishes the cases including `"Source"` and `"Location"`
    * @category models
    */
   export type Encoded = "Source" | "Location" | "Anchor"
@@ -205,6 +215,7 @@ export declare namespace VerifiedSpanAttemptFailureStage {
  * VerifiedSpanAttemptFailureReason.is.StaleSource("StaleSource") // => true
  * ```
  *
+ * @see {@link VerifiedSpanAttemptFailureReason.Encoded} for the input alternatives `VerifiedSpanErrorReason.Encoded` and `VerifiedTextAnchorErrorReason.Encoded`
  * @category models
  */
 export const VerifiedSpanAttemptFailureReason = LiteralKit([
@@ -222,6 +233,7 @@ export declare namespace VerifiedSpanAttemptFailureReason {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptFailureReason}.
    *
+   * @see {@link VerifiedSpanAttemptFailureReason} for the schema that distinguishes the cases `VerifiedSpanErrorReason.Encoded` and `VerifiedTextAnchorErrorReason.Encoded`
    * @category models
    */
   export type Encoded = VerifiedSpanErrorReason.Encoded | VerifiedTextAnchorErrorReason.Encoded
@@ -260,6 +272,7 @@ const hasConsistentFailureStage = (failure: AttemptFailureFields): boolean =>
  * VerifiedSpanAttemptFailure.make({ reason: "NotFound", stage: "Location" }).stage // => "Location"
  * ```
  *
+ * @see {@link VerifiedSpanAttemptFailure.Encoded} for fields such as `candidateIndex` and `reason`
  * @category models
  */
 export class VerifiedSpanAttemptFailure extends S.Opaque<
@@ -292,6 +305,7 @@ export declare namespace VerifiedSpanAttemptFailure {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptFailure}.
    *
+   * @see {@link VerifiedSpanAttemptFailure} for the schema that checks fields such as `candidateIndex` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -312,6 +326,7 @@ export declare namespace VerifiedSpanAttemptFailure {
  * VerifiedSpanCandidateAnchorReceipt.fields.candidateIndex !== undefined // => true
  * ```
  *
+ * @see {@link VerifiedSpanCandidateAnchorReceipt.Encoded} for the `candidateIndex` and `receipt` fields
  * @category models
  */
 export class VerifiedSpanCandidateAnchorReceipt extends S.Opaque<
@@ -334,6 +349,7 @@ export declare namespace VerifiedSpanCandidateAnchorReceipt {
   /**
    * Encoded representation of {@link VerifiedSpanCandidateAnchorReceipt}.
    *
+   * @see {@link VerifiedSpanCandidateAnchorReceipt} for the schema that checks the `candidateIndex` and `receipt` fields
    * @category models
    */
   export interface Encoded {
@@ -388,6 +404,7 @@ class VerifiedSpanAttemptNoCandidates extends S.Opaque<
  * VerifiedSpanAttemptOutcome.cases.NoCandidates.make({}).status // => "NoCandidates"
  * ```
  *
+ * @see {@link VerifiedSpanAttemptOutcome.Encoded} for the input alternatives including `VerifiedOutcomeEncoded` and `FailedOutcomeEncoded`
  * @category models
  */
 export const VerifiedSpanAttemptOutcome = S.Union([
@@ -424,6 +441,7 @@ export declare namespace VerifiedSpanAttemptOutcome {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptOutcome}.
    *
+   * @see {@link VerifiedSpanAttemptOutcome} for the schema that distinguishes the cases including `VerifiedOutcomeEncoded` and `FailedOutcomeEncoded`
    * @category models
    */
   export type Encoded = VerifiedOutcomeEncoded | FailedOutcomeEncoded | NoCandidatesOutcomeEncoded
@@ -571,6 +589,7 @@ const hasConsistentAttemptOutcome = (attempt: AttemptRecordFields): boolean =>
  * VerifiedSpanAttemptRecord.fields.matterRef !== undefined // => true
  * ```
  *
+ * @see {@link VerifiedSpanAttemptRecord.Encoded} for fields such as `attemptId` and `attemptedAt`
  * @category models
  */
 export class VerifiedSpanAttemptRecord extends S.Opaque<VerifiedSpanAttemptRecord, { readonly brand: unique symbol }>()(
@@ -620,6 +639,7 @@ export declare namespace VerifiedSpanAttemptRecord {
   /**
    * Encoded representation of {@link VerifiedSpanAttemptRecord}.
    *
+   * @see {@link VerifiedSpanAttemptRecord} for the schema that checks fields such as `attemptId` and `attemptedAt`
    * @category models
    */
   export interface Encoded {
@@ -698,6 +718,7 @@ const hasLinkedAttemptHistory = (history: {
  * VerifiedSpanHistory.fields.attempts !== undefined // => true
  * ```
  *
+ * @see {@link VerifiedSpanHistory.Encoded} for the `attempts` field
  * @category models
  */
 export class VerifiedSpanHistory extends S.Opaque<VerifiedSpanHistory, { readonly brand: unique symbol }>()(
@@ -723,6 +744,7 @@ export declare namespace VerifiedSpanHistory {
   /**
    * Encoded representation of {@link VerifiedSpanHistory}.
    *
+   * @see {@link VerifiedSpanHistory} for the schema that checks the `attempts` field
    * @category models
    */
   export interface Encoded {
@@ -760,6 +782,7 @@ interface RunFieldsEncoded {
  * BeginVerifiedSpanHistoryInput.fields.matterRef !== undefined // => true
  * ```
  *
+ * @see {@link BeginVerifiedSpanHistoryInput.Encoded} for the `expectedSource` and `matterRef` fields
  * @category models
  */
 export class BeginVerifiedSpanHistoryInput extends S.Opaque<
@@ -782,6 +805,7 @@ export declare namespace BeginVerifiedSpanHistoryInput {
   /**
    * Encoded representation of {@link BeginVerifiedSpanHistoryInput}.
    *
+   * @see {@link BeginVerifiedSpanHistoryInput} for the schema that checks the `expectedSource` and `matterRef` fields
    * @category models
    */
   export interface Encoded extends RunFieldsEncoded {
@@ -801,6 +825,7 @@ export declare namespace BeginVerifiedSpanHistoryInput {
  * ContinueVerifiedSpanHistoryInput.fields.sourceText !== undefined // => true
  * ```
  *
+ * @see {@link ContinueVerifiedSpanHistoryInput.Encoded} for the inherited run fields
  * @category models
  */
 export class ContinueVerifiedSpanHistoryInput extends S.Opaque<
@@ -819,6 +844,7 @@ export declare namespace ContinueVerifiedSpanHistoryInput {
   /**
    * Encoded representation of {@link ContinueVerifiedSpanHistoryInput}.
    *
+   * @see {@link ContinueVerifiedSpanHistoryInput} for the schema that checks the inherited run fields
    * @category models
    */
   export interface Encoded extends RunFieldsEncoded {}

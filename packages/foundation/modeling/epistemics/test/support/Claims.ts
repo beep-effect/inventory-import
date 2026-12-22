@@ -42,6 +42,7 @@ type CoreEncoded = (typeof Claims.ClaimCore)["Encoded"]
 /**
  * The synthetic owner's branded immutable core.
  *
+ * @see {@link Core.Encoded} for the fields of the underlying core record
  * @category models
  */
 export class Core extends S.Opaque<Core, { readonly brand: unique symbol }>()(Claims.ClaimCore) {}
@@ -50,6 +51,7 @@ export declare namespace Core {
   /**
    * Encoded representation of {@link Core}.
    *
+   * @see {@link Core} for the schema that checks the fields of the underlying core record
    * @category models
    */
   export interface Encoded extends CoreEncoded {}

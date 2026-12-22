@@ -33,6 +33,7 @@ export const chunkRows = 500
  *
  * The two things cancelling an upload can come to.
  *
+ * @see {@link UploadDiscardKind.Encoded} for the input alternatives `"Discarded"` and `"NothingToDiscard"`
  * @category models
  */
 export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).pipe(
@@ -45,6 +46,7 @@ export declare namespace UploadDiscardKind {
   /**
    * `UploadDiscardKind` on the wire.
    *
+   * @see {@link UploadDiscardKind} for the schema that distinguishes the cases `"Discarded"` and `"NothingToDiscard"`
    * @category models
    */
   export type Encoded = "Discarded" | "NothingToDiscard"
@@ -73,6 +75,7 @@ class NothingToDiscard extends S.Opaque<NothingToDiscard, { readonly brand: uniq
  *
  * What cancelling an upload came to.
  *
+ * @see {@link UploadDiscard.Encoded} for the cases tagged `Discarded` and `NothingToDiscard`
  * @category models
  */
 export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(UploadDiscarded, NothingToDiscard)).pipe(
@@ -84,6 +87,7 @@ export declare namespace UploadDiscard {
   /**
    * `UploadDiscard` on the wire.
    *
+   * @see {@link UploadDiscard} for the schema that checks the cases tagged `Discarded` and `NothingToDiscard`
    * @category models
    */
   export type Encoded = { readonly kind: "Discarded" } | { readonly kind: "NothingToDiscard" }
@@ -199,6 +203,7 @@ const PiecedStart = S.declare<UploadStartShape>(UploadStartWire.is).pipe(
  *
  *
  *
+ * @see {@link UploadStart.Encoded} for fields such as `key` and `head`
  * @category models
  */
 export const UploadStart = UploadStartWire.pipe(
@@ -217,6 +222,7 @@ export declare namespace UploadStart {
   /**
    * `UploadStart` on the wire.
    *
+   * @see {@link UploadStart} for the schema that checks fields such as `key` and `head`
    * @category models
    */
   export interface Encoded {
@@ -235,6 +241,7 @@ export declare namespace UploadStart {
  * One piece of an upload's rows, in file order. `seq` is its place; sending the same piece again stores nothing new,
  * so a piece whose answer was lost on the network can simply be sent again.
  *
+ * @see {@link UploadChunk.Encoded} for the `seq` and `rows` fields
  * @category models
  */
 export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique symbol }>()(
@@ -254,6 +261,7 @@ export declare namespace UploadChunk {
   /**
    * `UploadChunk` on the wire.
    *
+   * @see {@link UploadChunk} for the schema that checks the `seq` and `rows` fields
    * @category models
    */
   export interface Encoded {

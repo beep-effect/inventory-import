@@ -54,6 +54,7 @@ const ExtractionCandidateText = nonBlankBounded("text").pipe(
  * AlignmentStatus.is.MatchExact("MatchExact") // => true
  * ```
  *
+ * @see {@link AlignmentStatus.Encoded} for the input alternatives including `"MatchExact"` and `"MatchLesser"`
  * @category models
  */
 export const AlignmentStatus = LiteralKit([
@@ -74,6 +75,7 @@ export declare namespace AlignmentStatus {
   /**
    * Encoded representation of {@link AlignmentStatus}.
    *
+   * @see {@link AlignmentStatus} for the schema that distinguishes the cases including `"MatchExact"` and `"MatchLesser"`
    * @category models
    */
   export type Encoded = "MatchExact" | "MatchLesser" | "MatchMinimalFold" | "MatchFuzzy" | "Unaligned"
@@ -97,6 +99,7 @@ export declare namespace AlignmentStatus {
  * O.isSome(options.maxExtractions) // => true
  * ```
  *
+ * @see {@link LangExtractOptions.Encoded} for the `fuzzyThreshold` and `maxExtractions` fields
  * @category models
  */
 export class LangExtractOptions extends S.Opaque<LangExtractOptions, { readonly brand: unique symbol }>()(
@@ -122,6 +125,7 @@ export declare namespace LangExtractOptions {
   /**
    * Encoded representation of {@link LangExtractOptions}.
    *
+   * @see {@link LangExtractOptions} for the schema that checks the `fuzzyThreshold` and `maxExtractions` fields
    * @category models
    */
   export interface Encoded {
@@ -147,6 +151,7 @@ export declare namespace LangExtractOptions {
  * candidate.label // => "person"
  * ```
  *
+ * @see {@link ExtractionCandidate.Encoded} for fields such as `attributes` and `confidence`
  * @category models
  */
 export class ExtractionCandidate extends S.Opaque<ExtractionCandidate, { readonly brand: unique symbol }>()(
@@ -179,6 +184,7 @@ export declare namespace ExtractionCandidate {
   /**
    * Encoded representation of {@link ExtractionCandidate}.
    *
+   * @see {@link ExtractionCandidate} for the schema that checks fields such as `attributes` and `confidence`
    * @category models
    */
   export interface Encoded {
@@ -234,6 +240,7 @@ interface GroundedAlignedEncoded extends GroundedCommonEncoded {
  * GroundedExtraction.guards.MatchExact(party) // => true
  * ```
  *
+ * @see {@link GroundedExtractionMatchExact.Encoded} for the `alignmentStatus` field
  * @category models
  */
 export class GroundedExtractionMatchExact extends S.Opaque<
@@ -254,6 +261,7 @@ export declare namespace GroundedExtractionMatchExact {
   /**
    * Encoded representation of {@link GroundedExtractionMatchExact}.
    *
+   * @see {@link GroundedExtractionMatchExact} for the schema that checks the `alignmentStatus` field
    * @category models
    */
   export interface Encoded extends GroundedAlignedEncoded {
@@ -281,6 +289,7 @@ export declare namespace GroundedExtractionMatchExact {
  * term.alignmentStatus // => "MatchLesser"
  * ```
  *
+ * @see {@link GroundedExtractionMatchLesser.Encoded} for the `alignmentStatus` field
  * @category models
  */
 export class GroundedExtractionMatchLesser extends S.Opaque<
@@ -301,6 +310,7 @@ export declare namespace GroundedExtractionMatchLesser {
   /**
    * Encoded representation of {@link GroundedExtractionMatchLesser}.
    *
+   * @see {@link GroundedExtractionMatchLesser} for the schema that checks the `alignmentStatus` field
    * @category models
    */
   export interface Encoded extends GroundedAlignedEncoded {
@@ -327,6 +337,7 @@ export declare namespace GroundedExtractionMatchLesser {
  * term.anchor.endChar - term.anchor.startChar // => 14
  * ```
  *
+ * @see {@link GroundedExtractionMatchMinimalFold.Encoded} for the `alignmentStatus` field
  * @category models
  */
 export class GroundedExtractionMatchMinimalFold extends S.Opaque<
@@ -348,6 +359,7 @@ export declare namespace GroundedExtractionMatchMinimalFold {
   /**
    * Encoded representation of {@link GroundedExtractionMatchMinimalFold}.
    *
+   * @see {@link GroundedExtractionMatchMinimalFold} for the schema that checks the `alignmentStatus` field
    * @category models
    */
   export interface Encoded extends GroundedAlignedEncoded {
@@ -377,6 +389,7 @@ export declare namespace GroundedExtractionMatchMinimalFold {
  * O.isSome(filingDate.confidence) // => true
  * ```
  *
+ * @see {@link GroundedExtractionMatchFuzzy.Encoded} for the `alignmentStatus` field
  * @category models
  */
 export class GroundedExtractionMatchFuzzy extends S.Opaque<
@@ -397,6 +410,7 @@ export declare namespace GroundedExtractionMatchFuzzy {
   /**
    * Encoded representation of {@link GroundedExtractionMatchFuzzy}.
    *
+   * @see {@link GroundedExtractionMatchFuzzy} for the schema that checks the `alignmentStatus` field
    * @category models
    */
   export interface Encoded extends GroundedAlignedEncoded {
@@ -418,6 +432,7 @@ export declare namespace GroundedExtractionMatchFuzzy {
  * "anchor" in hallucinated // => false
  * ```
  *
+ * @see {@link GroundedExtractionUnaligned.Encoded} for the `alignmentStatus` field
  * @category models
  */
 export class GroundedExtractionUnaligned extends S.Opaque<
@@ -438,6 +453,7 @@ export declare namespace GroundedExtractionUnaligned {
   /**
    * Encoded representation of {@link GroundedExtractionUnaligned}.
    *
+   * @see {@link GroundedExtractionUnaligned} for the schema that checks the `alignmentStatus` field
    * @category models
    */
   export interface Encoded extends GroundedCommonEncoded {
@@ -460,6 +476,7 @@ export declare namespace GroundedExtractionUnaligned {
  * grounded.alignmentStatus // => "MatchExact"
  * ```
  *
+ * @see {@link GroundedExtraction.Encoded} for the input alternatives including `GroundedExtractionMatchExact.Encoded` and `GroundedExtractionMatchLesser.Encoded`
  * @category models
  */
 export const GroundedExtraction = S.Union([
@@ -481,6 +498,7 @@ export declare namespace GroundedExtraction {
   /**
    * Encoded representation of {@link GroundedExtraction}.
    *
+   * @see {@link GroundedExtraction} for the schema that distinguishes the cases including `GroundedExtractionMatchExact.Encoded` and `GroundedExtractionMatchLesser.Encoded`
    * @category models
    */
   export type Encoded =
@@ -524,6 +542,7 @@ export declare namespace GroundedExtraction {
  * typeof requestFor // => "function"
  * ```
  *
+ * @see {@link LangExtractRequest.Encoded} for fields such as `source` and `examples`
  * @category models
  */
 export class LangExtractRequest extends S.Opaque<LangExtractRequest, { readonly brand: unique symbol }>()(
@@ -561,6 +580,7 @@ export declare namespace LangExtractRequest {
   /**
    * Encoded representation of {@link LangExtractRequest}.
    *
+   * @see {@link LangExtractRequest} for the schema that checks fields such as `source` and `examples`
    * @category models
    */
   export interface Encoded {
@@ -590,6 +610,7 @@ export declare namespace LangExtractRequest {
  * diagnostics.candidateCount // => 1
  * ```
  *
+ * @see {@link LangExtractDiagnostics.Encoded} for fields such as `alignedCount` and `candidateCount`
  * @category models
  */
 export class LangExtractDiagnostics extends S.Opaque<LangExtractDiagnostics, { readonly brand: unique symbol }>()(
@@ -609,6 +630,7 @@ export declare namespace LangExtractDiagnostics {
   /**
    * Encoded representation of {@link LangExtractDiagnostics}.
    *
+   * @see {@link LangExtractDiagnostics} for the schema that checks fields such as `alignedCount` and `candidateCount`
    * @category models
    */
   export interface Encoded {

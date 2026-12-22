@@ -25,6 +25,7 @@ import { Uuid } from "../values/Uuid.value.ts"
  *
  * The number of an import's change, as its model numbers them: 0 before any change. Never negative.
  *
+ * @see {@link SeenChange.Encoded} for the seen change supplied as a number
  * @category models
  */
 export const SeenChange = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -38,6 +39,7 @@ export declare namespace SeenChange {
   /**
    * `SeenChange` on the wire.
    *
+   * @see {@link SeenChange} for the schema that checks the seen change supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -50,6 +52,7 @@ export declare namespace SeenChange {
  *
  * The digest of what every row of a confirm becomes, as the screen had it: `ImportView.press.shown`.
  *
+ * @see {@link ShownDigest.Encoded} for the shown digest supplied as a string
  * @category models
  */
 export const ShownDigest = S.String.check(S.isMaxLength(200)).pipe(
@@ -63,6 +66,7 @@ export declare namespace ShownDigest {
   /**
    * `ShownDigest` on the wire.
    *
+   * @see {@link ShownDigest} for the schema that checks the shown digest supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -76,6 +80,7 @@ export declare namespace ShownDigest {
  * What a press names, as the server read it with the import: the last change its stored rows had reached, and the
  * digest of what a confirm would do now. A screen sends both back with Confirm, and `seen` with Take back and Remove.
  *
+ * @see {@link PressPicture.Encoded} for the `seen` and `shown` fields
  * @category models
  */
 export class PressPicture extends S.Opaque<PressPicture, { readonly brand: unique symbol }>()(
@@ -92,6 +97,7 @@ export declare namespace PressPicture {
   /**
    * `PressPicture` on the wire.
    *
+   * @see {@link PressPicture} for the schema that checks the `seen` and `shown` fields
    * @category models
    */
   export interface Encoded {
@@ -128,6 +134,7 @@ const pressId = Uuid.annotateKey({
  *
  * The displayed result revision and the id of one download press.
  *
+ * @see {@link DownloadRequest.Encoded} for the `commandId` and `revision` fields
  * @category models
  */
 export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand: unique symbol }>()(
@@ -141,6 +148,7 @@ export declare namespace DownloadRequest {
   /**
    * The command ID and import revision sent when a reader requests the CSV.
    *
+   * @see {@link DownloadRequest} for the schema that checks the `commandId` and `revision` fields
    * @category models
    */
   export interface Encoded {
@@ -152,6 +160,7 @@ export declare namespace DownloadRequest {
 /**
  * Receipt metadata for a browser-generated Review CSV
  *
+ * @see {@link ReviewDownloadRequest.Encoded} for fields such as `locale` and `catalogHash`
  * @category models
  */
 export class ReviewDownloadRequest extends S.Opaque<ReviewDownloadRequest, { readonly brand: unique symbol }>()(
@@ -171,6 +180,7 @@ export declare namespace ReviewDownloadRequest {
   /**
    * The revision, display language, catalog edition, digest and row count sent by the browser.
    *
+   * @see {@link ReviewDownloadRequest} for the schema that checks fields such as `locale` and `catalogHash`
    * @category models
    */
   export interface Encoded extends DownloadRequest.Encoded {
@@ -188,6 +198,7 @@ export declare namespace ReviewDownloadRequest {
  *
  * A take-back: the last change the Result step had received, and the press's own id.
  *
+ * @see {@link TakeBackRequest.Encoded} for the `commandId` and `seen` fields
  * @category models
  */
 export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand: unique symbol }>()(
@@ -207,6 +218,7 @@ export declare namespace TakeBackRequest {
   /**
    * `TakeBackRequest` on the wire.
    *
+   * @see {@link TakeBackRequest} for the schema that checks the `commandId` and `seen` fields
    * @category models
    */
   export interface Encoded {
@@ -222,6 +234,7 @@ export declare namespace TakeBackRequest {
  *
  * A removal: the last change the screen had received, and the press's own id.
  *
+ * @see {@link RemoveRequest.Encoded} for the `commandId` and `seen` fields
  * @category models
  */
 export class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
@@ -241,6 +254,7 @@ export declare namespace RemoveRequest {
   /**
    * `RemoveRequest` on the wire.
    *
+   * @see {@link RemoveRequest} for the schema that checks the `commandId` and `seen` fields
    * @category models
    */
   export interface Encoded {
