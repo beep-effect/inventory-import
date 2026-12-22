@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  * The endings the registry knows, one for each record of `kinds`: the type-check refuses an ending listed here with no
  * record, and a record whose ending is not listed.
  *
+ * @see {@link KindEnding.Encoded} for the suffixes used in file names
  * @category models
  */
 // literal-case: each is a file ending (`X.command.ts`) and a package.json exports key (`./*.command`)
@@ -99,6 +100,7 @@ export declare namespace KindEnding {
   /**
    * The literal suffixes used to classify source files.
    *
+   * @see {@link KindEnding} for the schema that checks a suffix against the registry
    * @category models
    */
   export type Encoded = KindEnding
