@@ -26,4 +26,7 @@ export class ForgetUpload extends Domain.Rewrite(
   "ForgetUpload",
   { of: Upload, delete: true },
   $I.named("ForgetUpload", { description: "Delete one upload and its completion or expiry" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}

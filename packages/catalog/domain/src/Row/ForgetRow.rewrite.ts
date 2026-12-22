@@ -26,4 +26,7 @@ export class ForgetRow extends Domain.Rewrite(
   "ForgetRow",
   { of: Row, delete: true },
   $I.named("ForgetRow", { description: "Delete one row and its decision history" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}

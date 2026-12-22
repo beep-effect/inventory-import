@@ -26,4 +26,7 @@ export class ForgetItem extends Domain.Rewrite(
   "ForgetItem",
   { of: Item, delete: true },
   $I.named("ForgetItem", { description: "Delete one catalog item and its versions" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}

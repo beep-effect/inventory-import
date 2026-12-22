@@ -26,4 +26,7 @@ export class ForgetOrganization extends Domain.Rewrite(
   "ForgetOrganization",
   { of: Organization, delete: true },
   $I.named("ForgetOrganization", { description: "Delete the founding and administrator count of one organization" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}

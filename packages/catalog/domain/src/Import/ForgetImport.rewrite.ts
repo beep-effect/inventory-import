@@ -26,4 +26,7 @@ export class ForgetImport extends Domain.Rewrite(
   "ForgetImport",
   { of: Import, delete: true },
   $I.named("ForgetImport", { description: "Delete one import and its review history" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}

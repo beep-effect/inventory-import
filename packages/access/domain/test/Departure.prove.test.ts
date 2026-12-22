@@ -32,10 +32,10 @@ layer(NodeServices.layer)("Departure", (it) => {
         source: new URL("../src/Member/ForgetMember.rewrite.ts", import.meta.url)
       })
       expect(member.deletes).toBe(true)
-      const memberaccount = yield* Prove.rewrite(ForgetMemberAccount, {
+      const memberAccount = yield* Prove.rewrite(ForgetMemberAccount, {
         source: new URL("../src/MemberAccount/ForgetMemberAccount.rewrite.ts", import.meta.url)
       })
-      expect(memberaccount.deletes).toBe(true)
+      expect(memberAccount.deletes).toBe(true)
     })
   )
 })

@@ -26,4 +26,7 @@ export class ForgetMember extends Domain.Rewrite(
   "ForgetMember",
   { of: Member, delete: true },
   $I.named("ForgetMember", { description: "Delete one membership, including its changes of role and removal" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}

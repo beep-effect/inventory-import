@@ -26,4 +26,7 @@ export class ForgetGroup extends Domain.Rewrite(
   "ForgetGroup",
   { of: Group, delete: true },
   $I.named("ForgetGroup", { description: "Delete one group action on the rows of an import" })
-) {}
+) {
+  /** Prove pairs Vitest and native module loads by tag. Its source loader does not read rewriteName. */
+  static readonly tag = this.rewriteName
+}
