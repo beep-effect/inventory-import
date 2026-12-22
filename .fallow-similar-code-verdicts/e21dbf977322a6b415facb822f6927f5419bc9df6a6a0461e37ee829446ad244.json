@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e21dbf977322a6b415facb822f6927f5419bc9df6a6a0461e37ee829446ad244",
+  "review_key": "similar-code:review:v1:559c039d85f1b1950e1f2d55d1ff4522d86186c7c326ab9b91b4bff67256ca9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LockedAction chooses the allowed retry or recheck button and can return nothing. LockedWorkspace displays the refusal and preparation link even when no button is allowed."
+}

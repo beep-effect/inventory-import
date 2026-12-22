@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be0a9c84965a017e9a9d526f52b112525d0b2fa1df676cbdb5c259e8d3cf4ba2",
+  "review_key": "similar-code:review:v1:4ec6042edb1f961cbe60e358318dbdcf3c4477b16d47445f06ec653e652e4a92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The in-memory fixture supplies synthetic storage and rate limits. makeRoutes registers HTTP endpoints and chooses which are available for the build. The fixture consumes that routing policy."
+}

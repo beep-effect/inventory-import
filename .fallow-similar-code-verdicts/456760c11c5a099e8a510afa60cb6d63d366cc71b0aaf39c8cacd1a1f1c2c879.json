@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:456760c11c5a099e8a510afa60cb6d63d366cc71b0aaf39c8cacd1a1f1c2c879",
+  "review_key": "similar-code:review:v1:8b596bda776f5d609de8f5be1f4768db0f96018a6918db3b8c43b1ae1c3e8f89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "send requires an editable draft and a live owner to commit a command or recover its durable revision. openWorkspace checks permission and connects an owner before reading a draft, including for viewers."
+}

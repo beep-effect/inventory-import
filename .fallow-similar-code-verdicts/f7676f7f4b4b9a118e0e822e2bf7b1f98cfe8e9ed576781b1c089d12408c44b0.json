@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f7676f7f4b4b9a118e0e822e2bf7b1f98cfe8e9ed576781b1c089d12408c44b0",
+  "review_key": "similar-code:review:v1:e42f40b3dc8600f894b3e1d09b69bb8875850a8faba9909843c9e9367e06751b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keepFile reserves a new file ID before saving and reading back a Blob. forgetIncomplete drops only the matching unrevised file before clearing its marker. Both use the shared update lock."
+}

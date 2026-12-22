@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90b8fc49396935986bb39d31199d39752c62be3a75f95d6abb9eee8e8f554239",
+  "review_key": "similar-code:review:v1:9347cd935a7a30b2b12c3d991e16b77084262d674bfab11d45d1c42e0d62dab0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp calls servicesWith to assemble the catalog, access and model services. The outer layer also provides the database, authentication, HTTP routes and tracing for the running server."
+}

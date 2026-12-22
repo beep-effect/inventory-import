@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6795c0d5bc6b8fe7d3179ce5dbd98fa425f26b70f228a60b45256ba0239780a6",
+  "review_key": "similar-code:review:v1:76e14493400fbd368949beb06482feccda3b5075ab3ddf640db902a7f5e4bf77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both transitions retire the old owner and fence delayed callbacks. forgetWorkspace disables the selected enrollment and erases its stores after confirmation. openWorkspace authorizes a new owner and restores the saved file."
+}

@@ -6,28 +6,15 @@
  */
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import * as React from "react"
-
-import { inputInPicker } from "@beep/browser/Dom"
-
 import { member } from "@inventory/client/Member.atoms"
-import { Button } from "@inventory/ui/components/button"
-import { FileUpload, FileUploadDropzone } from "@inventory/ui/components/file-upload"
 
 import { cancelUpload } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
+import { UploadPicker } from "./UploadPicker.component.tsx"
 import { uploadState } from "./UploadProgress.atoms.ts"
 import { UploadProgress } from "./UploadProgress.component.tsx"
-import { rejectedSentence } from "./UploadStep.rules.ts"
-
-/**
- * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
- * (an old .xls, an .ods), so those still get their own sentence. Anything else is refused before it is read.
- */
-const pickable = ".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ods"
 
 /**
  * Whether the reader may import or only look, whether Choose file is the screen's filled button, whether the file
@@ -69,59 +56,6 @@ function ViewerNote() {
 }
 
 /**
- * The upload box: drop a file or choose one.
- *
- * @category models
- */
-type PickerProps = Omit<UploadBoxProps, "viewOnly" | "notKept">
-
-function Picker(props: PickerProps) {
-  const picker = React.useRef<HTMLDivElement>(null)
-  return (
-    <FileUpload
-      ref={picker}
-      label="Items file"
-      accept={pickable}
-      maxFiles={1}
-      value={[]}
-      disabled={!props.canImport}
-      // onAccept, not onValueChange: the kit calls onValueChange twice for one controlled choice, which staged
-      // every chosen file twice.
-      onAccept={(files) =>
-        O.map(A.head(files), (file) => {
-          props.onProblem(O.none())
-          props.onFile(file)
-        })
-      }
-      onReject={(rejected) =>
-        O.map(A.head(rejected), ({ file, reasons }) =>
-          props.onProblem(O.some(rejectedSentence({ fileName: file.name, reasons })))
-        )
-      }
-    >
-      <FileUploadDropzone className="min-h-40">
-        {/* Nobody drags a file on a phone. */}
-        <span className="text-center text-sm text-muted-foreground max-md:hidden">
-          Drop a file here, or anywhere on this page
-        </span>
-        {/* A plain button that opens the picker: wrapped in the upload's own trigger it stops being counted
-            as the screen's one filled button. */}
-        <Button
-          variant={props.lead ? "default" : "outline"}
-          disabled={!props.canImport}
-          onClick={(event) => {
-            event.stopPropagation()
-            O.map(inputInPicker(picker), (input) => input.click())
-          }}
-        >
-          Choose file
-        </Button>
-      </FileUploadDropzone>
-    </FileUpload>
-  )
-}
-
-/**
  * The viewer's note, the upload under way, or the upload box.
  *
  * @category constructors
@@ -130,7 +64,7 @@ export function UploadBox(props: UploadBoxProps) {
   const state = useAtomValue(uploadState)
   const cancel = useAtomSet(cancelUpload)
   if (props.viewOnly) return <ViewerNote />
-  if (!UploadState.isBusy(state)) return <Picker {...props} />
+  if (!UploadState.isBusy(state)) return <UploadPicker {...props} />
   // While a file is read and saved the upload box is switched off (it takes no second file), and a switched off box
   // takes no pointer at all: Cancel inside it could not be pressed. The progress and its Cancel stand in the box's
   // place instead, outside it.

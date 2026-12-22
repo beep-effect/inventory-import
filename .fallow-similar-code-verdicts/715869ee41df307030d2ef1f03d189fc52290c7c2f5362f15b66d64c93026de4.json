@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:715869ee41df307030d2ef1f03d189fc52290c7c2f5362f15b66d64c93026de4",
+  "review_key": "similar-code:review:v1:ab4589e2a9114e0f86105cb17070ee99c5df27e9088c7cf5b79818ddc479524f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "drawOnAPhone changes window width to 390 and restores the desktop stub. The offline test keeps the desktop viewport and renders the catalog screens without altering global layout."
+}
