@@ -72,6 +72,8 @@ export const MAX_SERIAL = 2_958_465.999
  * A date or time as a count of days, the time of day its fraction.
  *
  * @see {@link XlsxSerial.Encoded} for the xlsx serial supplied as a number
+ * @see {@link XlsxCalendar.fromSerial} for how to recover calendar fields from the count
+ * @see {@link XlsxDateSystem} for the day the count starts from
  * @category models
  */
 export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_SERIAL })).pipe(

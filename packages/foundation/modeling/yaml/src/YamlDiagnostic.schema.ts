@@ -235,6 +235,11 @@ export declare namespace YamlModifyErrorCode {
  * Union of all YAML error codes across all pipeline stages. Stage discrimination lives here (in the code), not
  * in separate error classes.
  *
+ * **Details**
+ *
+ * {@link YamlLexErrorCode} covers tokenization, {@link YamlParseErrorCode} syntax and {@link YamlComposerErrorCode} composition.
+ * {@link YamlStringifyErrorCode} covers writing and {@link YamlModifyErrorCode} covers edits.
+ *
  * **Example** (Validate a pipeline diagnostic code)
  *
  * ```ts
@@ -329,6 +334,7 @@ export declare namespace YamlErrorCode {
  * ```
  *
  * @see {@link YamlDiagnostic.Encoded} for fields such as `code` and `message`
+ * @see {@link YamlErrorCode} for the codes for each stage of processing
  * @category models
  */
 export class YamlDiagnostic extends S.Opaque<YamlDiagnostic, { readonly brand: unique symbol }>()(

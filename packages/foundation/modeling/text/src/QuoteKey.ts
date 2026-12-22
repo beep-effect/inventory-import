@@ -59,6 +59,7 @@ import { $I } from "./internal/identity.ts"
  * ```
  *
  * @see {@link QuoteNormalization.Encoded} for the `"nfkc-dehyphenate/v1"` input
+ * @see {@link QuoteKey} for the key derived from the normalized quote
  * @category models
  */
 // literal-case: quote-key/v1 hashes this upstream normalization spelling to reproduce existing quote keys.

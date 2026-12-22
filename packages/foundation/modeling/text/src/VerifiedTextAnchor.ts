@@ -552,7 +552,7 @@ export declare namespace VerifiedTextAnchor {
  * receiptIsRuntimeProof // => false
  * ```
  *
- * @see {@link VerifiedTextAnchor.Encoded} for the accepted verified text anchor values
+ * @see {@link VerifiedTextAnchor.Encoded} for the same runtime proof on both sides of the schema
  * @see {@link TextAnchorVerificationReceipt} for the structural record that can travel over the wire
  * @category models
  */

@@ -164,6 +164,7 @@ const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase)
  * uppercase letters.
  *
  * @see {@link XlsxColumnFromLetters.Encoded} for the xlsx column from letters supplied as a string
+ * @see {@link XlsxColumn} for the zero-based index decoded from the letters
  * @category models
  */
 export const XlsxColumnFromLetters = ColumnLetters.pipe(
@@ -205,6 +206,8 @@ const rangePattern = /^([^:]+)(?::([^:]+))?$/
  * ```
  *
  * @see {@link XlsxAddress.Encoded} for the `column` and `row` fields
+ * @see {@link XlsxRowNumber} for the one-based row
+ * @see {@link XlsxColumn} for the zero-based column
  * @category models
  */
 export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique symbol }>()(
@@ -254,6 +257,7 @@ const addressOfReference = SchemaGetter.transformEffect<XlsxAddress.Encoded, str
  * A cell's address from the reference Excel writes, such as `B7` or `$B$7`; it encodes back to `B7`.
  *
  * @see {@link XlsxAddressFromReference.Encoded} for the xlsx address from reference supplied as a string
+ * @see {@link XlsxAddress} for the coordinates decoded from a reference
  * @category models
  */
 export const XlsxAddressFromReference = S.String.pipe(
@@ -399,6 +403,7 @@ const rangeOfReference = SchemaGetter.transformEffect<XlsxRange.Encoded, string>
  * corner first.
  *
  * @see {@link XlsxRangeFromReference.Encoded} for the xlsx range from reference supplied as a string
+ * @see {@link XlsxRange} for the coordinates decoded from a reference
  * @category models
  */
 export const XlsxRangeFromReference = S.String.pipe(

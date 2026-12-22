@@ -926,7 +926,8 @@ export declare namespace SchemeRange {
  * **Details**
  *
  * {@link ClassRange} selects instances of a class. {@link SchemeRange} selects concepts of a scheme.
- * The `External` case names a {@link GistName} or uses `Unspecified` when no range is asserted.
+ * The third case uses the private `ExternalRange` schema. Its public `External` record has a
+ * {@link GistName} key, set to `Unspecified` when no range is asserted.
  *
  * @see {@link RangeTarget.Encoded} for the encoded class, scheme and external alternatives
  * @category models
@@ -1093,6 +1094,8 @@ const propertyFields = {
  * from another record's id would say something nobody decided.
  *
  * @see {@link ClassTerm.Encoded} for the `parent`, `identity` and `storesId` fields
+ * @see {@link IdentityCriterion} for the rules for stating or inheriting an identity
+ * @see {@link ParentLink} for how the class names its identity-bearing parent
  * @category models
  */
 export class ClassTerm extends S.Opaque<ClassTerm, { readonly brand: unique symbol }>()(

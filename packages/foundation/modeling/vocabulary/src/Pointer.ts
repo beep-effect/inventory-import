@@ -569,7 +569,7 @@ export declare namespace LiftRoute {
  *
  * **Details**
  *
- * A lift path as a mark writes it, read as its node steps and its value step. The tuple has decoded each step, so
+ * A lift path as a mark writes it, decoded into a {@link LiftRoute}. The tuple has decoded each step, so
  * every step before the last is a node step; the last is rebuilt as the value step it decoded as. Direct decoders
  * pass `onExcessProperty: "error"`, as for {@link LiftPathRead}.
  *
@@ -873,7 +873,7 @@ const ReadingKind = LiteralKit(["None", "Term", "Path", "NoTerm", "Several", "Ma
  *
  * **Details**
  *
- * The position carries none of the three keys.
+ * The position carries none of the three keys defined by {@link MarkKey}.
  *
  * @see {@link Unmarked.Encoded} for the `kind` field
  * @category models

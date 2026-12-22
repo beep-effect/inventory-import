@@ -294,6 +294,7 @@ export declare namespace XlsxFormatKind {
  * ```
  *
  * @see {@link XlsxNumberFormat.Encoded} for the `id` and `code` fields
+ * @see {@link XlsxFormatKind} for the classifications returned by `kind`
  * @category models
  */
 export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly brand: unique symbol }>()(
@@ -424,6 +425,7 @@ export declare namespace XlsxText {
  * A number that is not shown as a date.
  *
  * @see {@link XlsxNumber.Encoded} for the `kind` and `value` fields
+ * @see {@link XlsxDate} for a numeric cell formatted as a date or time
  * @category models
  */
 export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique symbol }>()(
@@ -476,6 +478,7 @@ export declare namespace XlsxBoolean {
  * A spreadsheet error such as #N/A
  *
  * @see {@link XlsxError.Encoded} for the `kind` and `code` fields
+ * @see {@link XlsxErrorCode} for the recognized spreadsheet errors
  * @category models
  */
 export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symbol }>()(
@@ -506,6 +509,8 @@ export declare namespace XlsxError {
  * A number whose format shows a date or a time.
  *
  * @see {@link XlsxDate.Encoded} for the `kind` and `serial` fields
+ * @see {@link XlsxNumberFormat} for how the display format identifies dates and times
+ * @see {@link XlsxSerial} for the number stored in the workbook
  * @category models
  */
 export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol }>()(

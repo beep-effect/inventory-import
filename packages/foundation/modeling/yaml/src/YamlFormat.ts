@@ -220,7 +220,7 @@ const NonFiniteIndexKind = LiteralKit(["NaN", "PositiveInfinity", "NegativeInfin
  *
  * **When to use**
  *
- * Use to tell a non-finite index apart from a key or a finite index when reading `YamlModificationError.path`.
+ * Use to tell a non-finite index apart from a key or a finite index when reading the `path` of a {@link YamlModificationError}.
  *
  * **Details**
  *
@@ -289,7 +289,7 @@ const nonFiniteIndexKind = Match.type<number>().pipe(
  *
  * **When to use**
  *
- * Use to tell a key apart from an index when reading `YamlModificationError.path`.
+ * Use to tell a key apart from an index when reading the `path` of a {@link YamlModificationError}.
  *
  * **Details**
  *
@@ -344,13 +344,13 @@ export declare namespace PathKey {
  *
  * **When to use**
  *
- * Use to tell an index apart from a key when reading `YamlModificationError.path`.
+ * Use to tell an index apart from a key when reading the `path` of a {@link YamlModificationError}.
  *
  * **Details**
  *
  * A finite sequence index, as a failed modification's echoed `path` holds it.
  *
- * Its `toString` is the number's own spelling. NaN and the infinities are a `NonFiniteIndex` instead.
+ * Its `toString` is the number's own spelling. NaN and the infinities are a {@link NonFiniteIndex} instead.
  *
  * **Example** (Read an index segment)
  *
@@ -399,7 +399,7 @@ export declare namespace FiniteIndex {
  *
  * **When to use**
  *
- * Use to read `YamlModificationError.path` one segment at a time, with `.match` or `.guards`.
+ * Use to read the `path` of a {@link YamlModificationError} one segment at a time, with `.match` or `.guards`.
  *
  * **Details**
  *
@@ -482,6 +482,7 @@ const echoErrorPath = (path: YamlPath): ReadonlyArray<EchoedPathSegment> => A.ma
  * ```
  *
  * @see {@link YamlModificationError.Encoded} for fields such as `_tag` and `path`
+ * @see {@link YamlFormat.modify} for the operation that reports an invalid change
  * @category errors
  */
 export class YamlModificationError extends S.TaggedError<YamlModificationError, { readonly brand: unique symbol }>(

@@ -100,7 +100,7 @@ export declare namespace YamlDirective {
  * document — it leads the root node, or the first entry when there is no
  * marker to separate it from the item stream.
  *
- * Construct via `YamlDocument.parse` / `parseAll`; `YamlDocument.make` is for
+ * Construct via {@link YamlDocument.parse} or {@link YamlDocument.parseAll}; `YamlDocument.make` is for
  * synthetic documents.
  *
  * **Example** (Parse a YAML document and inspect recovered errors)
@@ -117,6 +117,8 @@ export declare namespace YamlDirective {
  * ```
  *
  * @see {@link YamlDocument.Encoded} for fields such as `contents` and `errors`
+ * @see {@link YamlDirective} for the directives in the document header
+ * @see {@link YamlDiagnostic} for problems reported while reading the document
  * @category models
  */
 export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique symbol }>($I.id("YamlDocument"))(

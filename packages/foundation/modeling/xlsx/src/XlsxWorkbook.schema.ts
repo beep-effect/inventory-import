@@ -172,7 +172,7 @@ export declare namespace XlsxRow {
  * **Details**
  *
  * A sheet's name. Excel allows 1 to 31 characters and none of `: \ / ? * [ ]`; other programs write longer names and
- * a file's sheet is still read, so the schema asks only for a name XML can carry. `fitsExcel` says whether Excel
+ * a file's sheet is still read, so the schema asks only for a name XML can carry. {@link fitsExcel} says whether Excel
  * would take it.
  *
  * @see {@link XlsxSheetName.Encoded} for the xlsx sheet name supplied as a string
@@ -202,7 +202,7 @@ export const XlsxSheetName = S.String.check(
  *
  * The decoded comparison key.
  *
- * @see {@link XlsxSheetNameKey.Encoded} for the xlsx sheet name key supplied as a string
+ * @see {@link XlsxSheetNameKey.Encoded} for the sheet name with its original spelling
  * @category models
  */
 export const XlsxSheetNameKey = S.String.pipe(
@@ -221,7 +221,7 @@ export declare namespace XlsxSheetNameKey {
   /**
    * `XlsxSheetNameKey` on the wire.
    *
-   * @see {@link XlsxSheetNameKey} for the schema that checks the xlsx sheet name key supplied as a string
+   * @see {@link XlsxSheetNameKey} for the codec that lowercases the original sheet name
    * @category models
    */
   export type Encoded = string
@@ -651,6 +651,7 @@ export declare namespace XlsxDroppedPart {
  * A workbook: the decoded side of every codec of this package. Sheet names are unique without regard to case.
  *
  * @see {@link XlsxWorkbook.Encoded} for fields such as `dateSystem` and `sheets`
+ * @see {@link XlsxSheetNameKey} for how the workbook compares sheet names without regard to case
  * @category models
  */
 export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: unique symbol }>()(

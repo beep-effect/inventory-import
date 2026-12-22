@@ -54,7 +54,7 @@ const noParts = Effect.succeed(A.empty<Part>())
  *
  * Missing XML parts decode to optional values.
  *
- * @see {@link Recipe.Encoded} for the input fields `sheets` and `name`
+ * @see {@link Recipe.Encoded} for the `sheets` array and each entry’s `name`
  */
 export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -105,7 +105,7 @@ export declare namespace Recipe {
   /**
    * The input representation of `Recipe`.
    *
-   * @see {@link Recipe} for the schema that checks the input fields `sheets` and `name`
+   * @see {@link Recipe} for the schema that checks the `sheets` array and each entry’s `name`
    * @category models
    */
   export interface Encoded {

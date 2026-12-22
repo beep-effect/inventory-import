@@ -161,6 +161,7 @@ const termCase = <K extends TermKind, T extends S.Top>({
  * A public vocabulary term whose kind determines its outgoing statements.
  *
  * @see {@link Term.Encoded} for the input alternatives including `Class` and `ObjectProperty`
+ * @see {@link Relation} for the statements returned by `outgoing`
  * @category models
  */
 export const Term = S.Union([

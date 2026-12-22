@@ -55,6 +55,7 @@ import { builtinOptionsSchemas, builtinRules } from "./internal/rules/catalog.ts
  * ```
  *
  * @see {@link YamlLintRuleSetting.Encoded} for the severity names and rule options record
+ * @see {@link YamlLintConfig} for the configuration that holds the rules map
  * @category models
  */
 export const YamlLintRuleSetting = S.Union([
@@ -137,6 +138,7 @@ const validateRulesMap = (rules: R.ReadonlyRecord<string, YamlLintRuleSetting>):
  * ```
  *
  * @see {@link YamlLintConfig.Encoded} for the `rules` field
+ * @see {@link YamlLintRuleSetting} for the settings accepted for each rule
  * @category models
  */
 export class YamlLintConfig extends S.Opaque<YamlLintConfig, { readonly brand: unique symbol }>()(
@@ -382,6 +384,7 @@ export declare namespace StyleVoteTally {
  * ```
  *
  * @see {@link StyleFloorTally.Encoded} for fields such as `rule` and `dimension`
+ * @see {@link StyleEvidence.combine} for how merging retains the largest observed floor
  * @category models
  */
 export class StyleFloorTally extends S.Opaque<StyleFloorTally, { readonly brand: unique symbol }>()(

@@ -149,6 +149,7 @@ export declare namespace TomlFormattingOptions {
  * ```
  *
  * @see {@link TomlModificationError.Encoded} for the `_tag` and `diagnostic` fields
+ * @see {@link TomlFormat.modify} for the operation that reports a failed edit
  * @see {@link TomlDiagnostic} for the structured reason a change failed
  * @category errors
  */

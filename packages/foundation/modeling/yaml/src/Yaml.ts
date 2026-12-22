@@ -442,6 +442,7 @@ export declare namespace YamlParseError {
  * ```
  *
  * @see {@link YamlStringifyError.Encoded} for fields such as `_tag` and `diagnostics`
+ * @see {@link YamlDiagnostic} for the code and message for each failure
  * @category errors
  */
 export class YamlStringifyError extends S.TaggedError<YamlStringifyError, { readonly brand: unique symbol }>(
