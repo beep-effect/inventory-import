@@ -171,6 +171,7 @@ const play = Effect.gen(function* () {
   yield* build.pipe(Effect.provideContext(rehearsal))
   yield* mark("Built the local application and checked its sign-in boundary")
   const { origin, counts } = yield* offlineApp.pipe(Effect.provideContext(rehearsal))
+  yield* mark("The isolated preview announced its assigned port")
   const run = { origin, folder, mark, clean, renamed }
   const picture = screen(run)
   const open = disconnected(run)

@@ -19,8 +19,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { App } from "../../App.service.ts"
-import { StepThrew } from "./Journey.errors.ts"
-import { catalogOrigin } from "./Journey.rules.ts"
+import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
+import { catalogOrigin, serverLimit } from "./Journey.rules.ts"
 import { Journey, waitForServer } from "./Journey.service.ts"
 
 /** Shared inventory records in the isolated local database */
@@ -104,7 +104,17 @@ export const offlineApp = Effect.gen(function* () {
         O.filter((url) => url === `http://localhost:${port}`),
         O.as(`http://127.0.0.1:${port}`)
       )
-  }).pipe(StepThrew.mapError())
+  }).pipe(
+    // Alchemy output may include private settings. Report only the startup outcome.
+    Effect.mapError((error) =>
+      JourneyFailed.make({
+        message:
+          error._tag === "ServerStopped"
+            ? `The isolated preview exited with code ${error.code} before it was ready.`
+            : `The isolated preview did not announce its assigned port within ${serverLimit}.`
+      })
+    )
+  )
   const directory = `${home}/state/local/d1/cloudflare-runtime-D1DatabaseObject`
   // An edit to the stack makes Alchemy reload with a fresh database. Never report the old one's counts.
   const counts = Effect.gen(function* () {
