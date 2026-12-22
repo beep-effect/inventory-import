@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:21a62429d7e3ca8c1f71bf0cbf12ceb69f0f3ac92416ce01bc068bad185543fc",
-  "review_key": "similar-code:review:v1:1cc747d337e0982d0c22acb9a784000ed7885e53ee035b41a6831518be36591a",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "recordFields builds a complete ItemFields.Encoded record with a numeric quantity and structured vendors for create and edit tests. LeadTimeCap.line builds raw CSV cells with snake_case headers and a JSON vendor string that can contain a lead time above the cap. A stored record cannot exercise the CSV parser on that raw vendor cell."
-}
