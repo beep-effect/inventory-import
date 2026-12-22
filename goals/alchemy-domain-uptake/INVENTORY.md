@@ -677,6 +677,10 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-43: An import's history of confirms and take-backs as a stream, built for imports confirmed before it existed
 
+The [history stories](../../packages/catalog/domain/test/Review.story.test.ts) cover a single take-back
+of two confirms. The [stream test](../../packages/catalog/domain/test/ImportHistory.test.ts) checks who
+can list and peek at the history. The deployment over earlier records remains unverified.
+
 - **Block**: Stream, Projection, Backfill, Event, Story
 - **Where**: `packages/catalog/contract/src/Import/Import.read.ts:303-332`, `packages/catalog/contract/src/Import/Import.read.ts:486-488`, `packages/catalog/model/src/Import/ImportStore.port.ts:597-601`, `packages/catalog/model/src/Import/Imports.handler.ts:427`, `packages/catalog/model/src/Import/Import.aggregate.ts:86-90`, `packages/catalog/model/src/Import/Import.aggregate.ts:97-101`, `packages/catalog/model/src/Import/Import.aggregate.ts:104-108`, `packages/catalog/host/src/ImportStore.adapter.ts:164-179`, `packages/catalog/host/src/ImportStore.adapter.ts:293`, `packages/catalog/host/src/ImportStore.adapter.ts:1559-1595`, `packages/catalog/host/src/ImportStore.adapter.ts:1716`, `packages/catalog/web/src/ResultStep.screen.tsx:121`, `packages/catalog/web/src/ResultStep.screen.tsx:200`, `packages/catalog/web/src/ResultStep.screen.tsx:232`, `packages/catalog/web/src/ResultStep.screen.tsx:414-419`
 - **Today**: `ImportView.history` is an array of the contract's own tagged union `ImportEvent` (`Confirmed`, `TakenBack`), rebuilt from `importBatch` rows on every read: one Confirmed a row, and one TakenBack for the first confirm of each take-back, its numbers summed over the confirms that take-back reversed, each with the person's name as stored at the time. It shares its name with the model's union of event classes in `Import.aggregate.ts`, and is read once with the import and never pushed.
@@ -1919,6 +1923,11 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ### web-35: The Result step's history lines come from the import's history stream
 
+[Result](../../packages/catalog/web/src/Result/ResultStep.atoms.ts) lists history again on each stream
+update. The [stories](../../packages/catalog/domain/test/Review.story.test.ts) check the order and totals
+and the [member API test](../../packages/catalog/domain/test/ImportHistory.test.ts) checks access across
+organizations. The test on a stage with an earlier confirm remains open.
+
 - **Block**: Stream, Projection, Backfill, Api clients
 - **Where**: `packages/catalog/web/src/ResultStep.screen.tsx:122-127`, `packages/catalog/web/src/ResultStep.screen.tsx:200`, `packages/catalog/web/src/ResultStep.screen.tsx:232`, `packages/catalog/web/src/ResultStep.screen.tsx:414-423`, `packages/catalog/web/src/ReviewDraft.atoms.ts:410`, `packages/catalog/model/src/Import/Imports.handler.ts:427`, `packages/catalog/host/src/ImportStore.adapter.ts:1559-1593`, `packages/catalog/contract/src/Import/Import.read.ts:303-331`
 - **Today**: `eventLine` words each `Confirmed` and `TakenBack` of `view.history`, which the server builds from `importBatch` rows with every `GET /imports/:id`: who by name, when, and numbers read from what the confirm and the take-back stored, one take-back of several confirms as one line. The same list gives the take-back's toast and whether a take-back was the last thing done.
@@ -2419,6 +2428,10 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 - **Checked**: Opened all three files: lines and 'today' hold (Catalog.ports.ts:16-32, Catalog.handlers.ts:11-18, Catalog.memory.ts:1906-1917). Model.layer takes one Layer of handlers (Model.ts:637-640, HandledBy at 480-495), so the Catalog.layer(Layer.mergeAll(...)) shape is right. Changed: (1) open decisions 42 (what answers the Items page), 43 and 44 (how suggestions start, calls per pass) were missing from blockedBy although the item registers ItemsPage, ItemFacets, SuggestOnAsk and SuggestionPass; (2) `ItemsBySku` and `CallAllowance` are not names in the brief (it says 'every item by SKU' and has the take go through Usage's TakeCall from move 2), so ModelAllowance leaves the port list at move 2, not 4 or 5; (3) Item and ItemRows land at move 3 under the order of moves, the queries at 4, the suggestions at 5; (4) added the files the item must change and did not name: test/Ports.test.ts (the test of handlersOf) and the host's CatalogTest.test-layer.ts, which builds on catalogMemory; (5) a missing handler Layer is a type error at Catalog.layer, a wrong registration a DefinitionError at build: said both; (6) what replaces handlersOf's check for a handler Layer is the boundaries law only, stated as a loss to accept, not hidden; (7) SuggestionStore and AssistantLog twins stay (suggestions unchanged until move 8, /assistant/view stays HTTP), so Catalog.memory.ts shrinks and does not go.
 
 ### host-25: `ImportHistory`, added at move 5, is filled from the events recorded since move 3 by the deploy's backfill
+
+[ImportHistory](../../packages/catalog/domain/test/ImportHistory.test.ts) reruns each accepted batch
+through the platform after its first appends have flushed. Four repeated inputs must leave four entries,
+one press and one completion each for Confirm and Take back. This does not establish a deployment backfill.
 
 - **Block**: Backfill, Projection, Stream
 - **Where**: `packages/catalog/contract/src/Import/Import.read.ts:303-331`, `packages/catalog/contract/src/Import/Import.read.ts:486`, `packages/catalog/host/src/ImportStore.adapter.ts:293-300`, `packages/catalog/web/src/ResultStep.screen.tsx:414-419`, `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`, `packages/catalog/model/src/Import/Import.aggregate.ts:104`, `packages/infra/src/Inventory.stack.ts:219-233`, `packages/infra/src/InventoryDev.stack.ts:25-29`, `.github/workflows/deploy.yml:81`
