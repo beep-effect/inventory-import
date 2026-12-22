@@ -27,6 +27,7 @@
         "src/internal/identity.ts",
         "src/internal/evolveBy.ts",
         "src/**/*.aggregate.ts",
+        "src/**/*.rewrite.ts",
         "src/**/*.decision.ts",
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.context.ts",
