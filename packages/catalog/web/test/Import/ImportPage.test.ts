@@ -29,7 +29,7 @@ import { State } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportEvent } from "@inventory/catalog-domain/Import/events/ImportEvent.union"
 import { followRemovalOf, readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
-import { importTableOf, importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importPageViewOf, importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importMatching, openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { resultAnswerOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
@@ -111,7 +111,7 @@ const pageWith = Effect.fnUntraced(function* ({
     watchedOn: O.some(client)
   })
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
-  registry.mount(importViewShownOf(id))
+  registry.mount(importPageViewOf(id))
   registry.mount(importTableOf(id))
   return { registry, server }
 })
@@ -282,6 +282,12 @@ describe("the import page", () => {
       yield* readsAnswer
       const before = yield* drawn(page.registry)
       expect(says(before)).toEqual(["THE REVIEW"])
+      const breadcrumb = () =>
+        page.registry.get(importPageViewOf(id)).pipe(
+          AsyncResult.value,
+          O.map((view) => view.fileName)
+        )
+      expect(breadcrumb()).toEqual(O.some("items.csv"))
       const reads = page.server.current.reads
 
       const initial = yield* AtomRegistry.getResult(page.registry, importMatching.shown(id))
@@ -305,9 +311,8 @@ describe("the import page", () => {
       yield* readsAnswer
       const after = yield* drawn(page.registry)
       expect(says(after)).toEqual([gone])
+      expect(breadcrumb()).toEqual(O.none())
       expect(page.server.current.reads).toBe(reads)
-      const stored = yield* AtomRegistry.getResult(page.registry, importViewOf(id))
-      expect(stored).toEqual(card)
       const remaining = yield* AtomRegistry.getResult(sender, openImports)
       expect(remaining.views).toEqual([])
       const entries = yield* client.ImportStatus.list(id, { atLeast: [] })

@@ -7,11 +7,14 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
+import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { member } from "@inventory/client/Member.atoms"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogApi } from "../Catalog.runtime.ts"
@@ -52,6 +55,28 @@ export const importViewOf = perKey((id: ImportId) =>
  * @category constructors
  */
 export const importViewShownOf = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importViewOf(id)))
+
+/**
+ * The removal the open page received for this import. Only the page opens the model watch, so the workspace can
+ * show the same result without loading the import commands.
+ *
+ * @category constructors
+ */
+export const removalOf = perKey((_id: ImportId) => Atom.make(O.none<ImportNotFound>()))
+
+/**
+ * The page and its breadcrumb share one view. A removal in this organization supersedes the last HTTP response.
+ *
+ * @category constructors
+ */
+export const importPageViewOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const gone = get(removalOf(id))
+    if (O.isSome(gone) && O.exists(get(member), (who) => who.organizationId === gone.value.organizationId))
+      return AsyncResult.fail(gone.value)
+    return get(importViewShownOf(id))
+  })
+)
 
 /**
  * One staged file's rows. They never change once staged: asked for once and kept for the page.

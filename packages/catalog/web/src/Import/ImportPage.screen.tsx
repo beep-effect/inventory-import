@@ -26,18 +26,12 @@ import { resultAnswerOf } from "../Result/ResultRead.atoms.ts"
 import { ResultShown } from "../Result/ResultShown.component.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
-import {
-  followRemovalOf,
-  importPageViewOf,
-  noImport,
-  nothingToFollow,
-  readAgainWhenBackOf
-} from "./ImportPage.atoms.ts"
+import { followRemovalOf, noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
 import { importStepOf, stepAddress } from "./ImportPage.rules.ts"
 import { ImportPageBody } from "./ImportPageBody.component.tsx"
 import { ImportPageSkeleton } from "./ImportPageSkeleton.component.tsx"
 import { ImportPageSteps } from "./ImportPageSteps.component.tsx"
-import { importTableOf } from "./ImportView.atoms.ts"
+import { importPageViewOf, importTableOf } from "./ImportView.atoms.ts"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
