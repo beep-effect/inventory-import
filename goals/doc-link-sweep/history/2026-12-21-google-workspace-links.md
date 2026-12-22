@@ -21,4 +21,17 @@ default export. They differed on two items.
 
 The package inventory resolved 30 links with no missing directions or diagnostics.
 Type checking, lint and all 12 tests passed. Removing JSDoc left identical source
-bytes. Independent review of the edited commit and final reconciliation remain open.
+bytes.
+
+## Review after editing and merge
+
+Two independent readers checked the edited driver at `bac57b1705`. Both accepted all
+25 edits, 12 unchanged items and one exempt export. They agreed on the two cases
+above and found no remaining issue in this package.
+
+[PR #2229](https://github.com/beep-effect/inventory-import/pull/2229) passed all four
+required checks. Across the run, 16 checks passed and five were skipped. The merge
+queue merged it as `6446f51bbf`. The ten driver files matched the reviewed commit
+byte for byte. Comparing the package inventory with the original block identifiers
+and both readings accounted for all 38 items and 30 resolved links. The final
+repository-wide comparison is still due.

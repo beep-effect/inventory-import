@@ -14,20 +14,19 @@ import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import type { DocFixInput } from "./DocFix.rules.ts"
-import { fixDocRecords } from "./DocMaintenance.task.ts"
+import { fixDocLinks, fixDocRecords } from "./DocMaintenance.task.ts"
 
 const one = Flag.String("package").pipe(Flag.withDescription("Read one package by folder or name"), Flag.optional)
 const write = Flag.Boolean("write").pipe(Flag.withDescription("Apply the source edits"), Flag.withDefault(false))
+const runFix = (task: ReturnType<typeof fixDocLinks>) =>
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => Effect.provideContext(task, extractor)),
+    Effect.flatMap(emit(identity))
+  )
 const fix = (kind: DocFixInput["kind"]) => (description: string) =>
   Command.make(kind, { package: one, write }, (flags) =>
-    fixDocRecords({ kind, asked: flags.package, write: flags.write }).pipe(
-      (fix) =>
-        DocExtractorLive.pipe(
-          Layer.build,
-          Effect.flatMap((extractor) => Effect.provideContext(fix, extractor))
-        ),
-      Effect.flatMap(emit(identity))
-    )
+    runFix(fixDocRecords({ kind, asked: flags.package, write: flags.write }))
   ).pipe(
     Command.withShortDescription(description),
     Command.withDescription(description + ". Reports the count for each package. Add --write to apply the edits."),
@@ -41,9 +40,25 @@ const fix = (kind: DocFixInput["kind"]) => (description: string) =>
  */
 export const docsFixCommand = Command.make("fix").pipe(
   Command.withShortDescription("Preview or apply documentation fixes"),
-  Command.withDescription("Preview or apply generated categories, annotation leads and refused-tag removals"),
+  Command.withDescription(
+    "Preview or apply generated categories, annotation leads, companion links and refused-tag removals"
+  ),
   example({ words: "categories", does: "Previews generated categories and twin block removals" }),
   Command.withSubcommands([
+    Command.make(
+      "links",
+      {
+        package: Flag.String("package").pipe(Flag.withDescription("One package by name or folder")),
+        write
+      },
+      (flags) => runFix(fixDocLinks({ asked: flags.package, write: flags.write }))
+    ).pipe(
+      Command.withShortDescription("Preview missing schema links in one package"),
+      Command.withDescription(
+        "Preview local schema and Encoded links with a unique target and a concrete purpose. Add --write to apply them. Review remaining directions by hand."
+      ),
+      example({ words: "--package @beep/table-schema", does: "Previews links without editing source" })
+    ),
     fix("categories")("Write generated categories and remove twin blocks whose words the value retains"),
     fix("leads")("Copy annotation descriptions into doc-block leads"),
     fix("tags")("Remove refused tag entries. Move any prose or examples from those entries into the block first")

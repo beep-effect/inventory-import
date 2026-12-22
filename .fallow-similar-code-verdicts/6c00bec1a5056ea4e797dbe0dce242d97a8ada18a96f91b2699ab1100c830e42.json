@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c00bec1a5056ea4e797dbe0dce242d97a8ada18a96f91b2699ab1100c830e42",
+  "review_key": "similar-code:review:v1:d44e4fe839a5c3124b555eb6ff7bfee2f924bf5a12651a1a1efe0e0e7f79e5b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowCard works out a row's problem, fix and main answer and draws the whole queue card. It renders RowCardAnswers for the buttons under the reason. Caller and callee."
+}

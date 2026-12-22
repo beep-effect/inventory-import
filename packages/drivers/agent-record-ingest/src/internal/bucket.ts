@@ -1,6 +1,7 @@
 /**
  * Every evidence write carries its precondition into the bucket operation.
  *
+ * @see {@link bucketLayer} for the conditional writes and grant store
  * @packageDocumentation
  */
 
@@ -40,6 +41,7 @@ const grantKey = (digest: string) => `tokens/${digest}.json`
 /**
  * Verify the supplied credential without comparing variable-length secret strings.
  *
+ * @see {@link authorizeBearer} for routes that receive an Authorization header
  * @category programs
  */
 export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(function* (input: {
@@ -60,7 +62,7 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
  * **Details**
  *
  * No secret configured, or no header, is unauthorized; otherwise the header must be `Bearer <secret>`, compared with
- * `authorizeCredential`.
+ * {@link authorizeCredential}.
  *
  * @category constructors
  */
@@ -98,6 +100,7 @@ export const listKeys = ({ bucket, prefix }: { readonly bucket: R2Bucket; readon
 /**
  * Bindings passed to the fetch entry point.
  *
+ * @see {@link bucketLayer} for the services built from these bindings
  * @category models
  */
 export interface IngestBindings {
@@ -113,6 +116,8 @@ export interface IngestBindings {
 /**
  * The grant store and evidence writes share the Worker's bucket.
  *
+ * @see {@link IngestBindings} for the bucket and credentials this layer needs
+ * @see {@link WriterTokens} for the operations the layer supplies
  * @category layers
  */
 export const bucketLayer = (env: IngestBindings) =>

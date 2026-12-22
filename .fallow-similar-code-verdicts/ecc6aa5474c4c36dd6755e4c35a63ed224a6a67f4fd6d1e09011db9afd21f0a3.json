@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ecc6aa5474c4c36dd6755e4c35a63ed224a6a67f4fd6d1e09011db9afd21f0a3",
+  "review_key": "similar-code:review:v1:7392079a504c371028aba0e8b885e20439eab9cff7765f1ac6abaf2e68f04538",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContext gathers the file's columns, rows and item lookups. review calls it and then decides every row. Caller and callee."
+}

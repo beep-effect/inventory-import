@@ -19,9 +19,13 @@ import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { TeamChannelSettingEmpty } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import {
+  SuggestionStoreOnDrafts,
+  suggestionPassMemory
+} from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -90,15 +94,18 @@ export const CatalogHandlersAnyone = stillInOverTwins.pipe(
 )
 
 /**
- * `CatalogHandlersAnyone` with the two policies a press of "Suggest fixes" starts, and the team channel's, doing
- * nothing: what Verify replays each sequence of its search on. The search skips `SuggestOnAsk` and `SuggestionDeadline` (the test's
- * `allow.skipped` names both), so the events it expects of a sequence have no pass ended by them; a replay on the real
- * policies would end each pass and fail on that event. The pass, its end and its deadline are
- * checked by the deadline's story and the pass's Api test. `TellTheChannel` is skipped too and does nothing here: a
- * replay would post to a team channel no step of the search asserts. Its notices are checked by its own story.
+ * Verify supplies the stores and the channel setting. Its story supplies every external system as a stub. A missing
+ * stub therefore leaves a requirement on the replay instead of calling an adapter with a default answer.
+ *
+ * The search skips the policies that start and end a suggestion pass and the policy that posts notices. Their
+ * handlers do nothing during replay because the search expects no events or calls from them. Dedicated stories
+ * exercise the real policies, including a pass that misses its deadline and each team notice.
  */
 export const CatalogHandlersSearched = Layer.mergeAll(
-  CatalogHandlersAnyone,
+  stillInOverTwins.pipe(
+    Layer.provide(TeamChannelSettingEmpty),
+    Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, draftRowsMemory))
+  ),
   SuggestOnAsk.toLayer(Effect.succeed(() => Effect.void)),
   SuggestionDeadline.toLayer(Effect.succeed(() => Effect.void)),
   TellTheChannel.toLayer(Effect.succeed(() => Effect.void))

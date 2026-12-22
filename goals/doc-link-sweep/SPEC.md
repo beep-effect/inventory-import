@@ -1,7 +1,7 @@
 ---
 type: Goal
 title: doc-link-sweep
-description: Review every first-party block with two readers and eliminate missing companion links.
+description: Eliminate missing companion links and have two readers check every block the sweep changes.
 status: active
 from: explorations/jsdoc-interconnections
 carriedFrom: goals/doc-link-law
@@ -14,7 +14,8 @@ See the [brief](../../explorations/jsdoc-interconnections/BRIEF.md), [account tr
 
 ## Objective
 
-Repair each package under the regression gate. Independently verify edits and omissions and retire the transition once the entire inventory is clean.
+Repair each package under the regression gate. Two independent readers check every block the sweep changes. Retire the
+transition once the entire inventory is clean.
 
 ## Non-goals
 
@@ -22,17 +23,18 @@ No runtime changes, model calls in CI, new block requirements for exempt exports
 
 ## Constraints
 
-Wait for the law. Start each batch from a checked commit. Use one PR per package per sweep, disjoint fixer ownership and at most three unresolved rounds before escalation.
+Wait for the law. Start each batch from a checked commit. After the table-schema pilot, use [eleven grouped pull requests](../../explorations/jsdoc-interconnections/decisions/2026-12-22-group-the-remaining-link-repairs.md) across four lanes and five waves. Keep fixer ownership disjoint and escalate after three unresolved rounds.
 
 ## Acceptance
 
 - [x] Run `bun run test` for missing verdicts, no-change decisions, interrupted work, changed targets, newly added files and an unchanged rerun with no work.
 - [x] Run the planned full-inventory mode of `bun run beep docs loop @inventory/access-domain`. Record timings, corrections, disagreements, checks and independent verdicts for every item. Escalate open findings after three rounds.
-- [ ] Reconcile `bun run beep docs link-inventory` against both readers’ receipts at the final revision. Require no omitted blocks or unresolved findings. Record each merged PR and its checks in history.
+- [ ] Reconcile `bun run beep docs link-inventory` at the final revision: no missing direction in any package. Reconcile every block the sweep changed against both readers’ receipts. Require no omitted changed block and no unresolved finding. Record each merged PR and its checks in history. ([Benjamin narrowed this from every block](../../explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits.md) on 2026-12-22.)
 - [ ] Remove the comparison and run `bun run beep laws doc-links` and `bun run check` at absolute zero. Prove a fresh missing direction fails without a merge base.
 
 ## Decisions
 
+- [what the sweep still reads](../../explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits.md)
 - [scope](../../explorations/jsdoc-interconnections/decisions/2026-12-15-scope.md)
 - [review proof](../../explorations/jsdoc-interconnections/decisions/2026-12-15-review-proof.md)
 - [rollout](../../explorations/jsdoc-interconnections/decisions/2026-12-15-rollout.md)

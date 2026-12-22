@@ -44,11 +44,11 @@ None had a known write time. The [hook cost](history/2026-12-16-hook-cost.md) in
 back-pressure rollout. Each comparison week needs stable checks and ordinary edits with measured
 delivery of useful late refusals.
 
-The [first timed by-file refusal](history/2026-12-17-rollout.md) makes December 18–25, 2026
-a candidate first week. Target December 25, 2026 to January 1, 2027 for the second only if
-the matched replay and change of placement finish at the boundary. Both ranges start at
-00:00 UTC and exclude the end. If the change lands later, start the second week at the
-next UTC midnight. Restart an affected week if placement changes or coverage breaks.
+The [December 21 review](history/2026-12-21-placement-window.md) rules out the proposed
+December 18–25 baseline. Begin the first seven-day window at the first UTC midnight after
+the measured checks stabilize and coverage is confirmed. Keep the end exclusive. After a
+matched replay and a change in placement, start the second seven-day window at the next UTC
+midnight. Restart an affected week if placement changes or coverage breaks.
 The memory reading still exceeds the [agreed ceiling](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md).
 Recheck it with the back-pressure owner before adding work to the hook.
 

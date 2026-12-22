@@ -78,8 +78,7 @@ const totals = counting.predicted({
 })
 
 /** The counter as the aggregate holds it, from what the screen shows: one nothing was added to yet starts at 0. */
-const counterOf = (state: CounterTotalState) =>
-  O.match(O.fromNullOr(state), { onNone: () => Counter.definition.initial, onSome: (held) => held })
+const counterOf = (state: CounterTotalState) => O.getOrElse(O.fromNullOr(state), () => Counter.definition.initial)
 
 /** A moment on the way to the server: the press's fiber yields, so the answer never comes within the press. */
 const onTheWay = Effect.yieldNow

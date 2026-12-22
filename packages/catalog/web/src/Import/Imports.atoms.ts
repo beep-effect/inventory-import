@@ -14,7 +14,7 @@ import * as Data from "effect/Data"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -220,8 +220,7 @@ const countedAsMatch = (change: PendingChange<MatchColumn.Command>): PendingChan
 }
 
 /** The import's state a press is predicted on: the one the screen shows, or the import's first while it has none. */
-const stateOrInitial = (state: StatusState) =>
-  O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity })
+const stateOrInitial = (state: StatusState) => O.getOrElse(O.fromNullOr(state), () => Import.definition.initial)
 
 /**
  * What `Import.predict` is given for a press: its time, version and command id, and the page's member as the actor the

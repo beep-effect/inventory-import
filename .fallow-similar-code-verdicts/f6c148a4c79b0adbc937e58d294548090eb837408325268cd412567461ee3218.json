@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6c148a4c79b0adbc937e58d294548090eb837408325268cd412567461ee3218",
+  "review_key": "similar-code:review:v1:7c9feb46cee275d5291af38f19144749b197acf652c143a92f71890ab15a3ff8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "accountStore already calls emptyStore. It adds a password account, user and membership for linking tests. The empty fixture must contain none of those rows for registration tests."
+}

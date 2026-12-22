@@ -204,7 +204,7 @@ export const applyPatch: {
    */
   (before: O.Option<RowDecision>, patch: Patch): RowDecision
 } = dual(2, (before: O.Option<RowDecision>, patch: Patch): RowDecision => {
-  const d = O.match(before, { onNone: () => RowDecision.empty, onSome: identity })
+  const d = O.getOrElse(before, () => RowDecision.empty)
   return Patch.match(patch, {
     Accept: ({ column }) =>
       RowDecision.fromParts(

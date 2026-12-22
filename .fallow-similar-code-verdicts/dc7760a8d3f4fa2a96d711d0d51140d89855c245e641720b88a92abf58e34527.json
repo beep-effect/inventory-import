@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc7760a8d3f4fa2a96d711d0d51140d89855c245e641720b88a92abf58e34527",
+  "review_key": "similar-code:review:v1:af5425032bf3db7101d838a6b9aa8f2a0d45e83f5655d3a6d2a8c299da5a0c57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leftOverLinesFor writes a line for each named row's decision, and a further line for each other decision of that row held in another tab. namedSentenceFor calls it and joins the lines into one sentence. Caller and callee."
+}

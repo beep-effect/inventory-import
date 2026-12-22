@@ -1,5 +1,6 @@
 /**
- * RFC 3987 IRI schemas: an IRI, an absolute IRI, an IRI reference and a relative IRI reference.
+ * Use {@link IRIReference} for either an {@link IRI} or a {@link RelativeIRIReference}.
+ * Use {@link AbsoluteIRI} when a scheme is required and fragments are forbidden.
  *
  * **Details**
  *
@@ -826,6 +827,10 @@ const iriChecks = makeNonEmptyReferenceChecks({
 /**
  * RFC 3987 IRI reference syntax, including both absolute and relative forms.
  *
+ * **Details**
+ *
+ * An RFC 3987 reference accepts either an {@link IRI} or a {@link RelativeIRIReference}.
+ *
  * **Example** (Decode an absolute IRI reference)
  *
  * ```ts
@@ -837,6 +842,7 @@ const iriChecks = makeNonEmptyReferenceChecks({
  * decoded // => "https://example.org/resource"
  * ```
  *
+ * @see {@link IRIReference.Encoded} for the text before decoding
  * @category models
  */
 export const IRIReference = S.String.pipe(
@@ -853,6 +859,7 @@ export declare namespace IRIReference {
   /**
    * An IRI reference as it is written.
    *
+   * @see {@link IRIReference} for the check that accepts both absolute and relative references
    * @category models
    */
   export type Encoded = string
@@ -860,6 +867,10 @@ export declare namespace IRIReference {
 
 /**
  * RFC 3987 relative IRI reference syntax (`irelative-ref`).
+ *
+ * **Details**
+ *
+ * Use {@link IRIReference} to allow both absolute and relative references.
  *
  * **Example** (Decode a relative IRI path)
  *
@@ -872,6 +883,7 @@ export declare namespace IRIReference {
  * decoded // => "/path/to/resource"
  * ```
  *
+ * @see {@link RelativeIRIReference.Encoded} for the text of a relative reference
  * @category models
  */
 export const RelativeIRIReference = S.String.check(relativeIriReferenceChecks).pipe(
@@ -887,6 +899,7 @@ export declare namespace RelativeIRIReference {
   /**
    * A relative IRI reference as it is written.
    *
+   * @see {@link RelativeIRIReference} for the check that rules out a scheme
    * @category models
    */
   export type Encoded = string
@@ -894,6 +907,10 @@ export declare namespace RelativeIRIReference {
 
 /**
  * RFC 3987 absolute IRI syntax without a fragment component.
+ *
+ * **Details**
+ *
+ * Use {@link IRI} to allow a fragment.
  *
  * **Example** (Decode an absolute IRI)
  *
@@ -906,6 +923,7 @@ export declare namespace RelativeIRIReference {
  * decoded // => "https://example.org"
  * ```
  *
+ * @see {@link AbsoluteIRI.Encoded} for the text before decoding
  * @category models
  */
 export const AbsoluteIRI = S.String.pipe(
@@ -922,6 +940,7 @@ export declare namespace AbsoluteIRI {
   /**
    * An absolute IRI as it is written.
    *
+   * @see {@link AbsoluteIRI} for the check that requires a scheme and excludes fragments
    * @category models
    */
   export type Encoded = string
@@ -929,6 +948,11 @@ export declare namespace AbsoluteIRI {
 
 /**
  * RFC 3987 IRI syntax.
+ *
+ * **Details**
+ *
+ * An RFC 3987 IRI requires a scheme. Use {@link AbsoluteIRI} to exclude fragments or
+ * {@link IRIReference} to allow relative references.
  *
  * **Example** (Decode an IRI with a fragment)
  *
@@ -941,6 +965,7 @@ export declare namespace AbsoluteIRI {
  * decoded // => "https://example.org/page#section"
  * ```
  *
+ * @see {@link IRI.Encoded} for the text of an IRI
  * @category models
  */
 export const IRI = S.String.pipe(
@@ -957,6 +982,7 @@ export declare namespace IRI {
   /**
    * An IRI as it is written.
    *
+   * @see {@link IRI} for the check that accepts a scheme and an optional fragment
    * @category models
    */
   export type Encoded = string

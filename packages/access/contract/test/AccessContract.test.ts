@@ -154,7 +154,7 @@ describe("every schema generates only valid values", () => {
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
 const featuresWire = { testAccounts: null, pwnedPasswordCheck: false }
-const selfServiceWire = { canCreateOrganization: true }
+const defaultFlags = { canCreateOrganization: true, discord: false }
 
 describe("the wire", () => {
   it.effect(
@@ -164,7 +164,7 @@ describe("the wire", () => {
       const wire = yield* SessionState.encodeEffect(state)
       expect(wire).toEqual({
         status: "SignedOut",
-        features: { ...featuresWire, ...selfServiceWire, signUp: "Closed" }
+        features: { ...featuresWire, ...defaultFlags, signUp: "Closed" }
       })
       assertNone(actorOfSession(state))
     })
@@ -229,7 +229,7 @@ describe("the session cases", () => {
   const signedInWire = {
     email: "dana@example.test",
     organizations: [{ id: "org_prairie", name: "Example Works" }],
-    features: { ...featuresWire, ...selfServiceWire, signUp: "Closed" }
+    features: { ...featuresWire, ...defaultFlags, signUp: "Closed" }
   } satisfies Omit<NoOrganization.Encoded, "status">
 
   it("keeps the session discriminants in vocabulary order", () => {
@@ -270,7 +270,7 @@ describe("the session cases", () => {
       })
       const wire = {
         status: "SignedOut",
-        features: { ...featuresWire, ...selfServiceWire, pwnedPasswordCheck: true, signUp: "Open" }
+        features: { ...featuresWire, ...defaultFlags, pwnedPasswordCheck: true, signUp: "Open" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -286,13 +286,27 @@ describe("the session cases", () => {
       })
       const wire = {
         status: "SignedOut",
-        features: { ...featuresWire, ...selfServiceWire, testAccounts: offer, signUp: "Closed" }
+        features: { ...featuresWire, ...defaultFlags, testAccounts: offer, signUp: "Closed" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
     })
   )
 })
+
+it.effect(
+  "keeps Discord off for older sessions and round trips an enabled offer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const older = yield* S.decodeEffect(SignInFeatures)(featuresWire)
+    expect(older.discord).toBe(false)
+    expect(features.discord).toBe(false)
+    const enabled = SignInFeatures.make(Struct.assign(features, { discord: true }))
+    const wire = yield* S.encodeEffect(SignInFeatures)(enabled)
+    expect(wire.discord).toBe(true)
+    const decoded = yield* S.decodeEffect(SignInFeatures)(wire)
+    expect(decoded).toEqual(enabled)
+  })
+)
 
 describe("the sign-up offer", () => {
   const decoding = new TestSchema.Asserts(SignInFeatures).decoding()
@@ -318,7 +332,7 @@ it.effect(
     )
     const wire = {
       ...featuresWire,
-      ...selfServiceWire,
+      ...defaultFlags,
       signUp: "Closed",
       linkedAccounts: false,
       connectedApps: true
@@ -334,7 +348,12 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const codec = new TestSchema.Asserts(SignInFeatures)
     const closed = SignInFeatures.make(Struct.assign(features, { canCreateOrganization: false }))
-    const wire = { ...featuresWire, canCreateOrganization: false, signUp: "Closed" } satisfies SignInFeatures.Encoded
+    const wire = {
+      ...featuresWire,
+      discord: false,
+      canCreateOrganization: false,
+      signUp: "Closed"
+    } satisfies SignInFeatures.Encoded
     yield* codec.decoding().succeedEffect(featuresWire, features)
     yield* codec.decoding().succeedEffect(wire, closed)
     yield* codec.encoding().succeedEffect(closed, wire)

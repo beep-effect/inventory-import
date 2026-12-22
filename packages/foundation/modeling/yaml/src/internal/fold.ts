@@ -265,10 +265,7 @@ export function isControlChar(code: number): boolean {
  */
 export function hasInteriorTrailingWhitespace(s: string): boolean {
   if (!hasWhitespaceBeforeNewline(s)) return false
-  return O.match(Str.indexOf("\n")(s), {
-    onNone: () => false,
-    onSome: (firstNewline) => firstNewline < trailingNewlinesStart(s)
-  })
+  return O.exists(Str.indexOf("\n")(s), (firstNewline) => firstNewline < trailingNewlinesStart(s))
 }
 
 function hasWhitespaceBeforeNewline(s: string): boolean {

@@ -36,6 +36,26 @@ const fixture = Effect.fnUntraced(function* (
 
 layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))((it) => {
   it.effect(
+    "uses a referenced project for browser tests excluded from the default test project",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const digest = yield* Digest.Digest
+      const root = yield* fixture('"wrong"')
+      yield* fs.writeFileString(`${root}/tsconfig.json`, '{"files":[],"references":[{"path":"./tsconfig.web.json"}]}')
+      yield* fs.writeFileString(`${root}/tsconfig.test.json`, '{"files":["value.ts"]}')
+      yield* fs.writeFileString(`${root}/tsconfig.web.json`, '{"files":["index.ts"],"compilerOptions":{"types":[]}}')
+      const sha256 = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(text))
+      const checker = yield* makeChecker()
+      const answer = yield* checker.ask(TypeCheckQuestion.make({ root, file: "index.ts", sha256 }))
+      expect(answer).toMatchObject({ diagnostics: [{ line: 2, column: 14, code: 2322 }] })
+    })
+  )
+
+  it.effect(
     "checks the requested bytes against the current dependencies in their own checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -57,6 +77,13 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))((it) => {
       yield* fs.writeFileString(`${root}/value.ts`, "export const value = 42")
       const corrected = yield* checker.ask(question)
       expect(corrected).toEqual(TypeCheckAnswer.cases.Clean.make({}))
+      yield* fs.writeFileString(`${root}/value.ts`, 'export const value = "again"')
+      const [bad, good] = yield* Effect.all(
+        [checker.ask(question), checker.ask(TypeCheckQuestion.make({ root: other, file: question.file, sha256 }))],
+        { concurrency: 2 }
+      )
+      expect(bad).toMatchObject({ diagnostics: [{ line: 2, column: 14, code: 2322 }] })
+      expect(good).toEqual(TypeCheckAnswer.cases.Clean.make({}))
       yield* fs.writeFileString(`${root}/index.ts`, "export const changed = true")
       const stale = yield* checker.ask(question)
       expect(stale).toEqual(TypeCheckAnswer.cases.ContentChanged.make({}))

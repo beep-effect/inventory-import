@@ -33,6 +33,7 @@ import type { Node } from "./internal/tryCode.ts"
  */
 export const upstreamSkillCode: ReadonlyArray<string> = [
   ".agents/skills/design-taste-frontend/",
+  ".agents/skills/extract-taste/",
   ".agents/skills/ontology-foundational-auditor/scripts/",
   ".agents/skills/shadcn/"
 ]

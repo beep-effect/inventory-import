@@ -316,7 +316,10 @@ export const sortColumnFiltersByIds: {
 } = dual(2, <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[] => {
   const positions = HashMap.fromIterable(A.map(columnIds, (id, index): [string, number] => [id, index]))
   const positionOf = (id: string) =>
-    positions.pipe(HashMap.get(id), O.match({ onNone: () => Number.POSITIVE_INFINITY, onSome: (index) => index }))
+    positions.pipe(
+      HashMap.get(id),
+      O.getOrElse(() => Number.POSITIVE_INFINITY)
+    )
 
   return A.sort(
     filters,

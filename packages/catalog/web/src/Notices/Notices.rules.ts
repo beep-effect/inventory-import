@@ -234,11 +234,11 @@ export const noticeSentence = (notice: Notice): { readonly title: string; readon
         : `another tab of yours has your ${one ? "decision" : "decisions"} now, and this tab no longer does`
       return {
         title: `Your ${one ? "decision was" : "decisions were"} taken up by another tab`,
-        text: `${rowsSentence(rows)} of ${O.match(fileName, { onNone: () => "an import", onSome: (name) => name })}: ${what}.`
+        text: `${rowsSentence(rows)} of ${O.getOrElse(fileName, () => "an import")}: ${what}.`
       }
     },
     Removed: (gone) => ({
-      title: `${O.match(gone.fileName, { onNone: () => "An import", onSome: (name) => name })} was removed`,
+      title: `${O.getOrElse(gone.fileName, () => "An import")} was removed`,
       text: `Your decisions on it that were not saved went with it. ${namedSentence(namedIn(gone))}.`
     })
   })

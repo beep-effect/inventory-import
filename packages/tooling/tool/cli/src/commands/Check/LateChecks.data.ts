@@ -4,9 +4,8 @@
  *
  * **Details**
  *
- * The stage is `ci`, which is where each one first refuses. The share of the before week's refusals is none until that
- * week is read: the command prints a window's share, and the closing week writes the week's here. `laws late-checks`
- * refuses a refusing step of `ci.yml` that is on neither this list nor the edit stage.
+ * The census observes jobs. Keep the before week at that grain, including setup failures.
+ * A step may occur in several jobs and a job may run several steps. The law checks both lists.
  *
  * @packageDocumentation
  */
@@ -60,6 +59,13 @@ export declare namespace LateCheck {
  * @category constants
  */
 export const lateCheckNames = [
+  "Reject tracked files changed by installation",
+  "Reject changed or missing supported read contracts",
+  "Require both read generators and their live trials",
+  "Compare deployed read callers and rollback replies",
+  "Exercise the registered reads with isolated tenants",
+  "The plan",
+  "The plan holds this job's work",
   "The commits this pull request adds",
   "The root laws",
   "The documentation laws",
@@ -102,11 +108,43 @@ export const lateCheckNames = [
   "Every candidate has a verdict"
 ] as const
 
+// Failed jobs from the December 10–17 UTC census, including every matrix partition.
+const beforeWeek = [
+  ["The root laws", 321],
+  ["Fallow similar code review", 306],
+  ["The root laws, the configs and the schemas", 299],
+  ["The root laws, the three longest", 235],
+  ["Check, test and build (all but the two longest)", 199],
+  ["Fallow audit", 174],
+  ["The documentation laws", 156],
+  ["Check, test and build of the CLI and the catalog's domain", 128],
+  ["Check, test and build of the app and the longest tests", 114],
+  ["Slow tests and the data grid", 68],
+  ["The CLI's tests, the second set", 35],
+  ["The search of the model", 35],
+  ["Check and test the catalog's screens", 32],
+  ["Check, test and build (drivers)", 32],
+  ["The app's slow tests, the first half", 30],
+  ["The plan of this run", 28],
+  ["A sample of the models' mutants", 22],
+  ["The model's proofs", 22],
+  ["The app's slow tests, the second half", 20],
+  ["The root laws, the scratchpad's tests", 20],
+  ["Two reviewers on one draft", 18],
+  ["Preview", 16],
+  ["Check, test and build of the documentation site", 4],
+  ["Domain verification", 3],
+  ["The reasoner on the vocabulary", 3],
+  ["The model against the review region", 2],
+  ["Check, test and build (heaviest modeling)", 1],
+  ["Check, test and build (modeling)", 1]
+] as const
+
 /**
- * The late checks, each at `ci`, each share unknown.
+ * Job shares of all 2,324 late refusals. The first observed refusal of every job was in CI.
  *
  * @category constants
  */
-export const lateChecks: ReadonlyArray<LateCheck> = A.map(lateCheckNames, (check) =>
-  LateCheck.make({ check, stage: "ci", share: O.none() })
+export const lateChecks: ReadonlyArray<LateCheck> = A.map(beforeWeek, ([check, count]) =>
+  LateCheck.make({ check, stage: "ci", share: O.some(count / 2324) })
 )

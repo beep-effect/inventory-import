@@ -1,5 +1,6 @@
 /**
- * Serve the two read-only tools on the harness's stdio connection.
+ * Serve two read-only tools over the harness's stdio connection. Send a {@link WitnessSqlRequest}
+ * to `witness_sql` or a {@link BriefingSubject} to `get_briefing`.
  *
  * @packageDocumentation
  */
@@ -36,7 +37,8 @@ const toolkit = Toolkit.make(
 )
 
 /**
- * Serve SQL through the command's {@link WitnessSqlShape} reader and return a {@link Briefing} for each requested subject.
+ * Serve SQL through the command's {@link WitnessSqlShape} reader. For a package or skill
+ * named by {@link BriefingSubject}, return its prebuilt {@link Briefing}.
  *
  * @category programs
  */

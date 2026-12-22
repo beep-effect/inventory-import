@@ -865,10 +865,7 @@ export const linesShown = (draft: State): R.ReadonlyRecord<string, LineShown> =>
               rowId,
               Side.make(
                 Struct.assign(side, {
-                  seen: [
-                    ...side.seen,
-                    ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })
-                  ]
+                  seen: [...side.seen, ...O.getOrElse(R.get(draft.sentBefore, rowId), A.empty)]
                 })
               ),
               theirs

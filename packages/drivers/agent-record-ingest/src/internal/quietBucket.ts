@@ -1,6 +1,7 @@
 /**
  * Only receipt objects can advance an enrolled harness's clock.
  *
+ * @see {@link quietOnes} for the rule for deciding which arrivals reset the clock
  * @packageDocumentation
  */
 
@@ -36,6 +37,7 @@ import { QuietWatch } from "./quietWatch.ts"
 /**
  * Bindings used by the daily cron.
  *
+ * @see {@link quietBucketLayer} for the watcher configured by these bindings
  * @category models
  */
 export interface QuietBindings {
@@ -230,6 +232,8 @@ const notify = Effect.fnUntraced(function* ({
 /**
  * The grant, receipt and notice stores share the ingest bucket.
  *
+ * @see {@link QuietWatch} for the scheduled check this layer supplies
+ * @see {@link quietOnes} for the rule that selects harnesses to report
  * @category layers
  */
 export const quietBucketLayer = (env: QuietBindings) =>

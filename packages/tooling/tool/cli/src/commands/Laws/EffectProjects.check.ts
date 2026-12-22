@@ -32,12 +32,15 @@ const source = /\.(?:[cm]?ts|tsx)$/
 const project = /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/
 const profile = "tsconfig.base.json"
 const engineSchema = "node_modules/@effect/tsgo/schema.json"
+// noStaticLayerOnService reports the service shape "Building a feature" prescribes, a layer kept on its service class.
+// decision: 2026-12-21-static-layers-stay-on-services
 const inactive = HashSet.make(
   "apiStabilityLeak",
   "experimentalApiUsage",
   "unstableApiUsage",
   "preferBarrelImport",
-  "preferNamespaceImport"
+  "preferNamespaceImport",
+  "noStaticLayerOnService"
 )
 
 /** In the list of a project's files, the typings a Worker is compiled with. */

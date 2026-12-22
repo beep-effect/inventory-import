@@ -6,7 +6,6 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Schedule from "effect/Schedule"
 
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
@@ -48,7 +47,9 @@ export class TellTheChannel extends Domain.Policy(
  *
  * **Details**
  *
- * A notice is skipped when the organization has no team channel or the member's name is unavailable. A temporary lookup or delivery failure can be retried.
+ * A notice is skipped when the organization has no team channel or the member's name is unavailable.
+ * The Discord client handles transport retries. If lookup or delivery still fails, the platform can redeliver
+ * the event under the same key.
  *
  * @see {@link TellTheChannel} for the events that trigger a notice
  * @category layers
@@ -91,13 +92,11 @@ export const TellTheChannelLive = TellTheChannel.toLayer(
       yield* channel
         .post({ organizationId: organizationId.value, text, key: `${envelope.stream}/${envelope.seq}` })
         .pipe(
-          // The policy has no failure channel: a notice the channel refused is retried on the schedule below, then
-          // redelivered by the platform.
+          // Surface a failed delivery to the host without repeating the external call in this policy.
           Effect.catchTag("TeamChannelUnavailable", () =>
             Effect.die(Invariant.make({ message: "the team channel did not take the notice" }))
           )
         )
     })
-  }),
-  { retry: Schedule.max([Schedule.exponential("200 millis"), Schedule.recurs(3)]) }
+  })
 )

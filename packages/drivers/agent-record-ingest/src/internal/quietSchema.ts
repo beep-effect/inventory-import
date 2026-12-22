@@ -1,6 +1,7 @@
 /**
  * Only the receiver's timestamp starts a new period of silence.
  *
+ * @see {@link Arrival} for the receipt time recorded by the receiver
  * @packageDocumentation
  */
 
@@ -25,6 +26,7 @@ const identity = {
  *
  * The authenticated arrival of a receipt of any coverage.
  *
+ * @see {@link Arrival.Encoded} for the source and timestamp as text
  * @category models
  */
 export class Arrival extends S.Opaque<Arrival, { readonly brand: unique symbol }>()(
@@ -40,6 +42,7 @@ export declare namespace Arrival {
   /**
    * A receipt's source and the time the Worker accepted it, encoded as text.
    *
+   * @see {@link Arrival} for the schema that decodes the receipt time
    * @category models
    */
   export interface Encoded {
@@ -57,6 +60,7 @@ export declare namespace Arrival {
  *
  * The active enrollments and arrivals at one daily check.
  *
+ * @see {@link QuietInput.Encoded} for the grants, arrivals and check time before decoding
  * @category models
  */
 export class QuietInput extends S.Opaque<QuietInput, { readonly brand: unique symbol }>()(
@@ -73,6 +77,7 @@ export declare namespace QuietInput {
   /**
    * The writer grants, receipt times and UTC instant supplied for one silence check.
    *
+   * @see {@link QuietInput} for the schema that decodes one scheduled check
    * @category models
    */
   export interface Encoded {
@@ -89,6 +94,7 @@ export declare namespace QuietInput {
  *
  * The most recent receipt, or the enrollment time if none has arrived.
  *
+ * @see {@link QuietNotice.Encoded} for the fields sent for a quiet harness
  * @category models
  */
 export class QuietNotice extends S.Opaque<QuietNotice, { readonly brand: unique symbol }>()(
@@ -108,6 +114,7 @@ export declare namespace QuietNotice {
   /**
    * The harness that went quiet, when it last checked in, and whether it ever sent a receipt.
    *
+   * @see {@link QuietNotice} for the schema that decodes the last contact time
    * @category models
    */
   export interface Encoded {
