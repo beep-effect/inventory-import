@@ -110,6 +110,11 @@ alone cannot connect Discord to an existing account. Sign in to that account fir
 **Settings → Security → Linked sign-ins** and choose **Connect Discord**. Once linked, Discord
 appears in the list and the button disappears. Google and Microsoft keep their [verified-address rule](../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
 
+Before rolling out Discord, verify that the site Worker receives both settings and that the stage’s
+callback is registered with Discord. Before disabling Discord or rolling back to a version without
+it, check for accounts whose only sign-in method is Discord. Those people lose access when the
+provider disappears. Help them set up and verify another sign-in method while Discord still works.
+
 ## Individual demo workspaces
 
 A reviewer starts from a private email. Opening the page removes the link fragment before the app starts. Opening

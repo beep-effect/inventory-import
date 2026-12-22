@@ -124,9 +124,10 @@ export const socialSignInProblemBook = {
     Expired: "This sign-in attempt has expired or is no longer valid. Start sign-in again.",
     MissingEmail: "Your provider did not share an email address. Allow email access or sign in another way.",
     DiscordUnverified: "Verify your email address in Discord, then try again.",
-    LinkRequired: "This email already has an account. Sign in with your password, then connect Discord in Security.",
+    LinkRequired:
+      "This email already has an account. Sign in with your existing sign-in method, then connect Discord in Security.",
     Unverified:
-      "This sign-in needs an email address verified by your provider and by Inventory. Verify your address or sign in with your password.",
+      "This sign-in needs an email address verified by your provider and by Inventory. Verify your address or sign in with your existing sign-in method.",
     RegistrationClosed:
       "New accounts are not open here. Ask the person who runs this app to add your email, then try again.",
     Banned: "This account is banned. Contact your administrator for help.",
@@ -162,17 +163,17 @@ export const socialSignInProblemBook = {
       reviewed: false
     }),
     LinkRequired: modelEntry({
-      text: "Ya hay una cuenta con este correo. Inicie sesión con su contraseña y conecte Discord en Seguridad.",
-      sourceHash: "ab4991de99edb3caf9aa4bb09245385face3e8e0e2e1b65ddc4d9857f1b89eb5",
+      text: "Ya hay una cuenta con este correo. Inicie sesión con su método habitual y conecte Discord en Seguridad.",
+      sourceHash: "1ef3c907491376d54967477c44c1409853040d1a72ff0775cbc994fa0b2b2696",
       model: "openai/gpt-6.3-astra",
       on: "2026-12-21",
       reviewed: false
     }),
     Unverified: modelEntry({
-      text: "Este inicio de sesión requiere una dirección de correo electrónico verificada por su proveedor y por Inventory. Verifique su dirección o inicie sesión con su contraseña.",
-      sourceHash: "5373a21e1bcde76f34635b6350c18eace3a23e6f255fa580aadcc6f98f86dfb0",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
+      text: "Este inicio de sesión requiere una dirección de correo electrónico verificada por su proveedor y por Inventory. Verifique su dirección o inicie sesión con su método habitual.",
+      sourceHash: "0a3ecd8f7d0760357a71e3a2c607fd96346fc78e96240eb842a6d0cf00da4701",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
       reviewed: false
     }),
     Banned: modelEntry({
