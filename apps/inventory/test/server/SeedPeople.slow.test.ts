@@ -117,15 +117,19 @@ layer(
         "org_prairie"
       ])
       yield* seed
-      expect(yield* snapshot).toEqual(once)
+      const twice = yield* snapshot
+      expect(twice).toEqual(once)
 
       const dana = browser("10.0.3.4")
-      expect((yield* dana.signIn("dana@example-works.test")).status).toBe(200)
+      const danaSession = yield* dana.signIn("dana@example-works.test")
+      expect(danaSession.status).toBe(200)
       const me = yield* dana.send("/api/v1/identity/me", reading)
       expect(me.json).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
       const elena = browser("10.0.3.5")
-      expect((yield* elena.signIn("elena@sample-supply.test")).status).toBe(200)
-      const people = yield* answerAs(yield* elena.send("/api/v1/people", reading), S.Array(Person))
+      const elenaSession = yield* elena.signIn("elena@sample-supply.test")
+      expect(elenaSession.status).toBe(200)
+      const read = yield* elena.send("/api/v1/people", reading)
+      const people = yield* answerAs(read, S.Array(Person))
       expect(people).toHaveLength(3)
       expect(A.map(people, (person) => person.memberId)).toEqual(
         expect.arrayContaining(["mem_dana_northline", "mem_elena", "mem_tom"])
