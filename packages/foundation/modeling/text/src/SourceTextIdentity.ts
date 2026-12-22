@@ -54,7 +54,8 @@ export declare namespace SourceTextDigest {
  *
  * **Details**
  *
- * The decoded value is a {@link PosixPath}; the encoded shape is the same string. A
+ * The string uses `/` as its separator. The underlying `PosixPath` schema from `@beep/schema/PosixPath`
+ * rejects backslashes. {@link SourceTextIdentity} uses this locator to distinguish sources within a scope. A
  * locator with a lone surrogate cannot be written as canonical JSON, so it is
  * refused on construction and on decode.
  *

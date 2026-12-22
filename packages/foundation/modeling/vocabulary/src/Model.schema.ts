@@ -209,7 +209,8 @@ const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "s
  * ```
  *
  * @see {@link PropertyKey.Encoded} for the property key supplied as a string
- * @see {@link RdfKeyword} for the reserved words a property key cannot use
+ * @see {@link ObjectPropertyTerm} for a property whose values refer to other resources
+ * @see {@link DatatypePropertyTerm} for a property whose values are literals
  * @category models
  */
 export const PropertyKey = S.String.check(

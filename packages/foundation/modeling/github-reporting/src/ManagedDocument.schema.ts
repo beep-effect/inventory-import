@@ -130,7 +130,7 @@ type ManagedDocumentErrorKind = typeof ManagedDocumentErrorKind.Type
  * ```
  *
  * @see {@link ManagedDocumentError.Encoded} for fields such as `_tag` and `kind`
- * @see {@link ManagedDocumentErrorKind} for the kinds of parse and region update failures
+ * @see {@link ManagedDocument.parse} for the operation that detects structural ambiguities
  * @category errors
  */
 export class ManagedDocumentError extends S.TaggedError<ManagedDocumentError, { readonly brand: unique symbol }>(
