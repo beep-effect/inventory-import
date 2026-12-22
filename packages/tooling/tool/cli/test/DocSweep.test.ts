@@ -269,3 +269,40 @@ it("writes only reciprocal links to a unique encoded declaration", () => {
     ])
   ).toEqual({ text, places: 0 })
 })
+
+it.effect("rejects sibling exports outside the changed block's scope before either reader runs", () =>
+  inGitTree(
+    {
+      ...tree,
+      [file]: "export const CommandNeutralizer = 1",
+      [target]: "export const WorkflowCommand = 2"
+    },
+    Effect.gen(function* () {
+      const services = yield* Layer.build(DocExtractorLive)
+      const calls = yield* Ref.make(0)
+      const run = sweepLinks({
+        asked,
+        changedBlocks: true,
+        review: (batch) => Ref.update(calls, Num.increment).pipe(Effect.as(answer("Keep")(batch)))
+      }).pipe(Effect.provideContext(services))
+      yield* commit({
+        path: file,
+        text: "/** See {@link WorkflowCommand}. */\nexport const CommandNeutralizer = 1"
+      })
+      yield* commit({
+        path: target,
+        text: "/** Build a message.\n * @see CommandNeutralizer\n */\nexport const WorkflowCommand = 2"
+      })
+      const refused = yield* Effect.flip(run)
+      expect(refused.message).toContain("cannot resolve WorkflowCommand")
+      expect(refused.message).toContain("cannot resolve CommandNeutralizer")
+      expect(yield* Ref.get(calls)).toBe(0)
+      yield* commit({ path: target, text: "export const WorkflowCommand = 2" })
+      yield* commit({
+        path: file,
+        text: 'import { WorkflowCommand } from "./Target"\n/** See {@link WorkflowCommand}. */\nexport const CommandNeutralizer = WorkflowCommand'
+      })
+      expect((yield* run)[0]).toContain("1 items, reader calls 2")
+    })
+  )
+)

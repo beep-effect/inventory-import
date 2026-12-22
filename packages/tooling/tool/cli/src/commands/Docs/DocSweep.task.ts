@@ -27,7 +27,6 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
-import type { MainBase } from "./AgainstMain.schema.ts"
 import { againstMain } from "./AgainstMain.task.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import { reviewInventory } from "./DocInventory.task.ts"
@@ -384,7 +383,8 @@ const changedSubjects = Effect.fn("Docs.changedSubjects")(function* (
 
 const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
   readonly entry: Module
-  readonly comparison: O.Option<MainBase.Found>
+  readonly selected: ReturnType<typeof subjects>
+  readonly changedBlocks: boolean
   readonly targets: ReadonlyArray<Module>
   readonly revision: string
   readonly folder: string
@@ -394,9 +394,7 @@ const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
   const { file } = entry
   const repo = yield* Repo
   const source = yield* reviewSource(file)
-  const selected = O.isSome(input.comparison)
-    ? yield* changedSubjects(entry, source, input.comparison.value.base)
-    : subjects(entry)
+  const { selected } = input
   if (A.isReadonlyArrayEmpty(selected)) return []
   const sourceHash = yield* digest(source)
   const evidence = yield* Effect.forEach(
@@ -445,7 +443,7 @@ const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
         file,
         items: part,
         context,
-        ...(O.isSome(input.comparison) || part.length < items.length
+        ...(input.changedBlocks || part.length < items.length
           ? { requestedVerdictIds: A.map(part, (item) => item.id) }
           : {})
       }
@@ -514,13 +512,12 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
   const base = input.changedBlocks ? yield* againstMain() : undefined
   if (base !== undefined && base._tag !== "Found")
     return yield* fail(base._tag === "Uncompared" ? base.problem : base.why)
-  const comparison = O.fromUndefinedOr(base)
   const directory = input.changedBlocks ? ".data/docs/link-sweep-changed" : ".data/docs/link-sweep"
   const folder = repo.join(repo.root, directory, owner === "." ? "_root" : owner)
   const path = repo.join(folder, "report.json")
   const pending = yield* encode({ revision, owner, complete: false })
   yield* writeEvidence({ path, text: pending })
-  const { report, imports } = yield* reviewInventory(O.none())
+  const { report, imports, sources, unresolved } = yield* reviewInventory(O.none(), base?.changed ?? [])
   const owned = A.filter(report.files, (entry) => entry.owner === owner)
   const files = base === undefined ? owned : A.filter(owned, (entry) => A.contains(base.changed, entry.file))
   const excluded = A.filter(report.excluded, (entry) => entry.owner === owner)
@@ -533,12 +530,28 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
       (group) => A.map(group, (link) => link.file)
     )
   )
+  const plans = A.empty<{ readonly entry: Module; readonly selected: ReturnType<typeof subjects> }>()
+  const problems = A.empty<string>()
+  for (const entry of files) {
+    const source = sources[entry.file]
+    if (source === undefined) return yield* fail(`Missing inventory source for ${entry.file}`)
+    const selected = base === undefined ? subjects(entry) : yield* changedSubjects(entry, source, base.base)
+    for (const { offset, name } of unresolved[entry.file] ?? []) {
+      if (A.some(selected, (item) => item.start <= offset && offset < item.end))
+        problems.push(
+          `${entry.file} at ${offset}: TypeScript cannot resolve ${name} to a declaration in this file's scope.`
+        )
+    }
+    if (A.isReadonlyArrayNonEmpty(selected)) plans.push({ entry, selected })
+  }
+  if (A.isReadonlyArrayNonEmpty(problems)) return yield* fail(A.join(problems, "\n"))
   const groups = yield* Effect.forEach(
-    files,
-    (entry) =>
+    plans,
+    ({ entry, selected }) =>
       reviewModule({
         entry,
-        comparison,
+        selected,
+        changedBlocks: base !== undefined,
         revision,
         folder,
         review: input.review ?? read,
