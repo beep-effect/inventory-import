@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5ee7881c97f72f4268659f6c70f653811750261eca66d4cb81b4d1934d26163",
+  "review_key": "similar-code:review:v1:7f974783fcdf773abe31421ceec59ef06d89bf4e386645319182e4d1d877b8e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both call configuredRouter for the shared provider and retry policy. withModelSettings chooses an operation’s no-key layer when configuration is absent and always hides provider text. The site’s modelLayer requires configuration, treats configuration errors as defects and permits provider text in development."
+}
