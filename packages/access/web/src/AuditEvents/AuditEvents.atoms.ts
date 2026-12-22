@@ -12,9 +12,10 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { answerOf } from "@inventory/client/Api.atoms"
+import { readerFormatters } from "@inventory/client/Reader.atoms"
 
 import { accessKeys } from "../Access.data.ts"
-import { accessApi } from "../Access.runtime.ts"
+import { accessModel } from "../AccessModel.runtime.ts"
 import { auditEventColumns } from "./AuditEvents.data.ts"
 
 /**
@@ -23,10 +24,13 @@ import { auditEventColumns } from "./AuditEvents.data.ts"
  *
  * @category programs
  */
-export const auditEvents = accessApi.query((api) => api.activity.recent(), {
-  keep: "Unwatched",
-  reactivityKeys: O.some(accessKeys.activity)
-})
+export const auditEvents = accessModel.queried(
+  (client, get, atLeast) => client.AuditTrail({ reader: O.some(get(readerFormatters).reader) }, { atLeast }),
+  {
+    keep: "Unwatched",
+    reactivityKeys: accessKeys.activity
+  }
+)
 
 const auditEventAnswer = answerOf(auditEvents)
 /**
