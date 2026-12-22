@@ -279,12 +279,14 @@ const socialCallback = Effect.fnUntraced(function* ({
   auth,
   jar,
   path,
+  beforeCallback,
   provider,
   verified,
   emailAddress
 }: SocialAttempt & {
   readonly jar: Cookies.Cookies
   readonly path: string
+  readonly beforeCallback?: () => void
 }): Effect.fn.Return<Response, AuthCallFailed, Signature.Signature> {
   const stub = yield* makeProvider()
   const stubbed = yield* provider === "discord"
@@ -323,6 +325,7 @@ const socialCallback = Effect.fnUntraced(function* ({
   const target = new URL(`/api/auth/callback/${provider}`, origin)
   target.searchParams.set("code", "stub")
   target.searchParams.set("state", state)
+  beforeCallback?.()
   const finished = yield* withStub(
     send({
       auth,
@@ -426,6 +429,43 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
       expect(existing["account"]).toEqual(accountStore(true)["account"])
       expect(existing["user"]).toEqual(accountStore(true)["user"])
       expect(sessionOwners(existing)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "refuses an explicit link during support but lets an ordinary provider sign-in finish",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const store = accountStore(true)
+      const auth = makeAuth(store)
+      const signedIn = yield* oneTapCallback({ auth, verified: true, emailAddress: email })
+      expect(signedIn.status).toBe(200)
+      const jar = Cookies.fromSetCookie(signedIn.headers.getSetCookie())
+      const attempt = { auth, jar, verified: true, emailAddress: email }
+      const refused = yield* socialCallback({
+        ...attempt,
+        provider: "discord",
+        path: "link-social",
+        beforeCallback: () => {
+          const sessions = store["session"]
+          assertDefined(sessions)
+          store["session"] = A.map(sessions, (session) => ({ ...session, impersonatedBy: "user_casey" }))
+        }
+      })
+      expect(refused.headers.get("location")).toContain("OPERATOR_CANNOT_CHANGE_SIGN_IN")
+      expect(store["account"]).toHaveLength(2)
+      const marked = store["session"]
+      assertDefined(marked)
+      expect(marked).toMatchObject([{ userId: "user_ada", impersonatedBy: "user_casey" }])
+      const previous = A.head(marked).pipe(O.map((row) => row["id"]))
+      const ordinary = yield* socialCallback({ ...attempt, provider: "google", path: "sign-in/social" })
+      expect(ordinary.headers.get("location")).toBe("/done")
+      // The same browser replaces its previous session for this account on sign-in.
+      expect(sessionOwners(store)).toEqual(["user_ada"])
+      const sessions = store["session"]
+      assertDefined(sessions)
+      const current = A.head(sessions)
+      expect(O.map(current, (row) => row["id"])).not.toEqual(previous)
+      expect(O.flatMap(current, (row) => O.fromNullishOr(row["impersonatedBy"]))).toEqual(O.none())
     })
   )
 

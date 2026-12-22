@@ -75,6 +75,7 @@ import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
+import { supportLinkRefusal } from "./internal/supportSession.ts"
 
 /**
  * The website supplies one pending {@link AccountEmail}, the site origin and the verification sender
@@ -546,6 +547,35 @@ export const authOptions = (input: AuthOptionsInput) =>
 
 const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" } as const
 
+type ProviderUserInfo = Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]
+
+type Admission = (email: unknown) => boolean
+type ProviderRefusal = { readonly error: string }
+type LinkTarget = O.Option<{ readonly userId: string }>
+
+// Check the profile before looking up the browser session. Check the link target only
+// after support has been ruled out, so an operator always receives the support refusal.
+const discordProfileRefusal: {
+  (admits: Admission): (info: ProviderUserInfo) => O.Option<ProviderRefusal>
+  (info: ProviderUserInfo, admits: Admission): O.Option<ProviderRefusal>
+} = dual(2, (info: ProviderUserInfo, admits: Admission): O.Option<ProviderRefusal> => {
+  const { user, source } = info
+  if (source.oauth?.providerId !== "discord") return O.none()
+  if (user.emailVerified !== true) return O.some({ error: "discord_email_unverified" })
+  if (source.action === "create-user" && !admits(user.email)) return O.some({ error: "signup_disabled" })
+  return O.none()
+})
+
+const discordLinkRefusal: {
+  (link: LinkTarget): (info: ProviderUserInfo) => void | ProviderRefusal
+  (info: ProviderUserInfo, link: LinkTarget): void | ProviderRefusal
+} = dual(2, (info: ProviderUserInfo, link: LinkTarget): void | ProviderRefusal => {
+  const { user, source } = info
+  if (source.oauth?.providerId !== "discord") return
+  if (!O.exists(link, (target) => target.userId === user.id)) return { error: "discord_link_required" }
+  return
+})
+
 /**
  * Builds the shared settings from {@link AuthRulesInput}, omitting absent third-party options.
  * {@link authOptions} supplies the database and secret. {@link withSignInCodes} enables emailed codes.
@@ -593,28 +623,21 @@ export const authRules = (input: AuthRulesInput) => {
     user: {
       // Better Auth's disableImplicitLinking affects every provider. Google and Microsoft keep
       // their verified-address rule. Only a signed-in link flow can add Discord to an existing user.
-      ...(O.exists(O.fromUndefinedOr(settings.providers), (providers) => O.isSome(providers.discord))
+      ...(O.isSome(O.fromUndefinedOr(settings.providers))
         ? {
-            validateUserInfo: flow(
-              ({
-                user,
-                source
-              }: Parameters<NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>>[0]) => {
-                if (source.oauth?.providerId !== "discord") return Effect.void
-                if (user.emailVerified !== true) return Effect.succeed({ error: "discord_email_unverified" })
-                if (source.action === "create-user" && !admits(user.email))
-                  return Effect.succeed({ error: "signup_disabled" })
-                if (source.action !== "link-account") return Effect.void
-                return Effect.promise(() => getOAuthState()).pipe(
-                  Effect.map((state) =>
-                    O.exists(O.fromNullishOr(state?.link), (link) => link.userId === user.id)
-                      ? undefined
-                      : { error: "discord_link_required" }
-                  )
-                )
-              },
-              hook
-            )
+            validateUserInfo: Effect.fn("Auth.validateUserInfo")(function* (
+              info: ProviderUserInfo,
+              ctx: GenericEndpointContext
+            ): Effect.fn.Return<void | { readonly error: string }, APIError> {
+              const profile = discordProfileRefusal(info, admits)
+              if (O.isSome(profile)) return profile.value
+              if (info.source.action !== "link-account" || info.source.method !== "oauth") return
+              const state = yield* Effect.promise(() => getOAuthState())
+              const link = O.fromNullishOr(state?.link)
+              const support = yield* supportLinkRefusal(ctx, link)
+              if (O.isSome(support)) return support.value
+              return discordLinkRefusal(info, link)
+            }, hook)
           }
         : {}),
       additionalFields: {
