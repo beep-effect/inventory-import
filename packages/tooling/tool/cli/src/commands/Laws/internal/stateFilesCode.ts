@@ -56,6 +56,7 @@ export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message"
  *
  * decision: 2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick
  *
+ * @see {@link ModuleRead.Encoded} for the input alternatives including `Whole.Encoded` and `Picked.Encoded`
  * @category models
  */
 export const ModuleRead = S.TaggedUnion({
@@ -162,6 +163,7 @@ export declare namespace ModuleRead {
   /**
    * The encoded form accepted by the `ModuleRead` schema.
    *
+   * @see {@link ModuleRead} for the schema that distinguishes the cases including `Whole.Encoded` and `Picked.Encoded`
    * @category models
    */
   export type Encoded = Whole.Encoded | Picked.Encoded | HandedOn.Encoded | Spread.Encoded
@@ -175,6 +177,7 @@ export declare namespace ModuleRead {
  * One module a file reads at its top: the specifier as written, the statement's line, whether it is types only, and
  * how it reads the module.
  *
+ * @see {@link ModuleImport.Encoded} for fields such as `from` and `line`
  * @category models
  */
 export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: unique symbol }>()(
@@ -190,6 +193,7 @@ export declare namespace ModuleImport {
   /**
    * The encoded value of `ModuleImport`, written out.
    *
+   * @see {@link ModuleImport} for the schema that checks fields such as `from` and `line`
    * @category models
    */
   export interface Encoded {

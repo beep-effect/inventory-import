@@ -23,6 +23,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One tool run over a batch of files, from the repository's root.
  *
+ * @see {@link LintFixStep.Encoded} for fields such as `label` and `tool`
  * @category models
  */
 export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace LintFixStep {
   /**
    * `LintFixStep` on the wire.
    *
+   * @see {@link LintFixStep} for the schema that checks fields such as `label` and `tool`
    * @category models
    */
   export interface Encoded {
@@ -53,6 +55,7 @@ export declare namespace LintFixStep {
  * `changed`: the files changed since `HEAD` and the untracked ones; `every`: every file git knows (`--full`); `staged`:
  * the wholly staged files, for the pre-commit hook (`--staged`).
  *
+ * @see {@link LintFixScope.Encoded} for the input alternatives including `"changed"` and `"every"`
  * @category models
  */
 // literal-case: the scope a run names, printed in its first sentence
@@ -66,6 +69,7 @@ export declare namespace LintFixScope {
   /**
    * `LintFixScope` encodes as `"changed"`, `"every"` or `"staged"`.
    *
+   * @see {@link LintFixScope} for the schema that distinguishes the cases including `"changed"` and `"every"`
    * @category models
    */
   export type Encoded = "changed" | "every" | "staged"
@@ -85,6 +89,7 @@ const scopeWords = LintFixScope.match({
  *
  * The files to fix, from the repository's root, and which files they are.
  *
+ * @see {@link LintFixInput.Encoded} for the `files` and `scope` fields
  * @category models
  */
 export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: unique symbol }>()(
@@ -97,6 +102,7 @@ export declare namespace LintFixInput {
   /**
    * `LintFixInput` on the wire.
    *
+   * @see {@link LintFixInput} for the schema that checks the `files` and `scope` fields
    * @category models
    */
   export interface Encoded {
@@ -112,6 +118,7 @@ export declare namespace LintFixInput {
  *
  * The steps in order, with the sentence printed before them.
  *
+ * @see {@link LintFixPlan.Encoded} for the `steps` and `sentence` fields
  * @category models
  */
 export class LintFixPlan extends S.Opaque<LintFixPlan, { readonly brand: unique symbol }>()(
@@ -124,6 +131,7 @@ export declare namespace LintFixPlan {
   /**
    * `LintFixPlan` on the wire.
    *
+   * @see {@link LintFixPlan} for the schema that checks the `steps` and `sentence` fields
    * @category models
    */
   export interface Encoded {
@@ -143,6 +151,7 @@ export declare namespace LintFixPlan {
  * could not be read, or the file changed while it was fixed; `laws` names the laws concerned (none when the text
  * itself could not be read) and `why` says what happened.
  *
+ * @see {@link SafeFixFile.Encoded} for the input alternatives including `Fixed.Encoded` and `Unchanged.Encoded`
  * @category models
  */
 export const SafeFixFile = S.TaggedUnion({
@@ -239,6 +248,7 @@ export declare namespace SafeFixFile {
   /**
    * The encoded form accepted by the `SafeFixFile` schema.
    *
+   * @see {@link SafeFixFile} for the schema that distinguishes the cases including `Fixed.Encoded` and `Unchanged.Encoded`
    * @category models
    */
   export type Encoded = Fixed.Encoded | Unchanged.Encoded | Left.Encoded
@@ -252,6 +262,7 @@ export declare namespace SafeFixFile {
  * `law` is the law's check name (`hazards:check`); `files` counts the files it wrote in and `places` the places it
  * wrote, over the run.
  *
+ * @see {@link LintLawFixed.Encoded} for fields such as `law` and `files`
  * @category models
  */
 export class LintLawFixed extends S.Opaque<LintLawFixed, { readonly brand: unique symbol }>()(
@@ -265,6 +276,7 @@ export declare namespace LintLawFixed {
   /**
    * `LintLawFixed` on the wire.
    *
+   * @see {@link LintLawFixed} for the schema that checks fields such as `law` and `files`
    * @category models
    */
   export interface Encoded {
@@ -283,6 +295,7 @@ export declare namespace LintLawFixed {
  * fix leaves a file that law's ledger holds places for: the runner of the safe fixes guards it (`LedgerGuard`), so
  * the run neither counts nor names such a file.
  *
+ * @see {@link SafeFixesRun.Encoded} for the `fixed` and `left` fields
  * @category models
  */
 export class SafeFixesRun extends S.Opaque<SafeFixesRun, { readonly brand: unique symbol }>()(
@@ -297,6 +310,7 @@ export declare namespace SafeFixesRun {
   /**
    * `SafeFixesRun` on the wire.
    *
+   * @see {@link SafeFixesRun} for the schema that checks the `fixed` and `left` fields
    * @category models
    */
   export interface Encoded {

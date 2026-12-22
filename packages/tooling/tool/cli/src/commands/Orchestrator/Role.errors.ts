@@ -11,6 +11,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Another session moved the record's ref first, so this write is refused
  *
+ * @see {@link StaleTip.Encoded} for the `_tag` and `said` fields
  * @category errors
  */
 export class StaleTip extends S.TaggedError<StaleTip, { readonly brand: unique symbol }>($I.id("StaleTip"))(
@@ -28,6 +29,7 @@ export declare namespace StaleTip {
   /**
    * The encoded refusal.
    *
+   * @see {@link StaleTip} for the schema that checks the `_tag` and `said` fields
    * @category models
    */
   export interface Encoded {
@@ -39,6 +41,7 @@ export declare namespace StaleTip {
 /**
  * The record could not be read or written
  *
+ * @see {@link RoleStoreFailed.Encoded} for the `_tag` and `said` fields
  * @category errors
  */
 export class RoleStoreFailed extends S.TaggedError<RoleStoreFailed, { readonly brand: unique symbol }>(
@@ -55,6 +58,7 @@ export declare namespace RoleStoreFailed {
   /**
    * The encoded failure.
    *
+   * @see {@link RoleStoreFailed} for the schema that checks the `_tag` and `said` fields
    * @category models
    */
   export interface Encoded {

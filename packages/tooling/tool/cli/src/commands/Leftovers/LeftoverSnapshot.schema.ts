@@ -33,6 +33,7 @@ const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * One process: its stat, its command line split at each NUL, the folder it works in (none when it cannot be read,
  * as another user's), and its resident memory in KiB, read only for a process of a dev stack.
  *
+ * @see {@link SeenProcess.Encoded} for fields such as `stat` and `args`
  * @category models
  */
 export class SeenProcess extends S.Opaque<SeenProcess, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace SeenProcess {
   /**
    * `SeenProcess` as it is written.
    *
+   * @see {@link SeenProcess} for the schema that checks fields such as `stat` and `args`
    * @category models
    */
   export interface Encoded {
@@ -74,6 +76,7 @@ export declare namespace SeenProcess {
  * One stanza of `git worktree list --porcelain`: the folder, its HEAD and branch (none on a bare repository; no
  * branch when detached), why it is locked, and whether git calls it prunable, its folder gone.
  *
+ * @see {@link WorktreeEntry.Encoded} for fields such as `path` and `head`
  * @category models
  */
 export class WorktreeEntry extends S.Opaque<WorktreeEntry, { readonly brand: unique symbol }>()(
@@ -97,6 +100,7 @@ export declare namespace WorktreeEntry {
   /**
    * `WorktreeEntry` as it is written.
    *
+   * @see {@link WorktreeEntry} for the schema that checks fields such as `path` and `head`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +156,7 @@ export const worktreeEntriesOf = (text: string): ReadonlyArray<WorktreeEntry> =>
  * `origin/main`, how many files `git status` names in it (none when it was not asked, as of a worktree not merged),
  * and when git last wrote its own files for it (its HEAD, index or reflog; none when they cannot be read).
  *
+ * @see {@link SeenWorktree.Encoded} for fields such as `entry` and `primary`
  * @category models
  */
 export class SeenWorktree extends S.Opaque<SeenWorktree, { readonly brand: unique symbol }>()(
@@ -174,6 +179,7 @@ export declare namespace SeenWorktree {
   /**
    * `SeenWorktree` as it is written.
    *
+   * @see {@link SeenWorktree} for the schema that checks fields such as `entry` and `primary`
    * @category models
    */
   export interface Encoded {
@@ -193,6 +199,7 @@ export declare namespace SeenWorktree {
  * One file of a worktree's `.turbo/runs`, the summary turbo writes of a run: the worktree, the file, its size and
  * when it was last written.
  *
+ * @see {@link SeenRunRecord.Encoded} for fields such as `worktree` and `path`
  * @category models
  */
 export class SeenRunRecord extends S.Opaque<SeenRunRecord, { readonly brand: unique symbol }>()(
@@ -208,6 +215,7 @@ export declare namespace SeenRunRecord {
   /**
    * `SeenRunRecord` as it is written.
    *
+   * @see {@link SeenRunRecord} for the schema that checks fields such as `worktree` and `path`
    * @category models
    */
   export interface Encoded {
@@ -227,6 +235,7 @@ export declare namespace SeenRunRecord {
  * folder, and every path in it that is no build output and inside none, each from the folder. A folder that holds only
  * build outputs holds none.
  *
+ * @see {@link SeenFolder.Encoded} for fields such as `worktree` and `path`
  * @category models
  */
 export class SeenFolder extends S.Opaque<SeenFolder, { readonly brand: unique symbol }>()(
@@ -243,6 +252,7 @@ export declare namespace SeenFolder {
   /**
    * `SeenFolder` as it is written.
    *
+   * @see {@link SeenFolder} for the schema that checks fields such as `worktree` and `path`
    * @category models
    */
   export interface Encoded {
@@ -261,6 +271,7 @@ export declare namespace SeenFolder {
  * read), the pid of the command reading it, every process, every worktree, every run record and every workspace
  * folder without a tracked file.
  *
+ * @see {@link LeftoverSnapshot.Encoded} for fields such as `now` and `uptimeSeconds`
  * @category models
  */
 export class LeftoverSnapshot extends S.Opaque<LeftoverSnapshot, { readonly brand: unique symbol }>()(
@@ -284,6 +295,7 @@ export declare namespace LeftoverSnapshot {
   /**
    * `LeftoverSnapshot` as it is written.
    *
+   * @see {@link LeftoverSnapshot} for the schema that checks fields such as `now` and `uptimeSeconds`
    * @category models
    */
   export interface Encoded {

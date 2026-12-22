@@ -116,6 +116,7 @@ import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode
  *
  * What one exported value of a UI file is, as its syntax tells it: see the module's header.
  *
+ * @see {@link ExportForm.Encoded} for the input alternatives including `"Error"` and `"HandedOn"`
  * @category models
  */
 export const ExportForm = LiteralKit([
@@ -137,6 +138,7 @@ export declare namespace ExportForm {
   /**
    * The encoded value of `ExportForm`, written out.
    *
+   * @see {@link ExportForm} for the schema that distinguishes the cases including `"Error"` and `"HandedOn"`
    * @category models
    */
   export type Encoded =
@@ -159,6 +161,7 @@ export declare namespace ExportForm {
  *
  * The forms an export has by its own syntax: every form but a hand-on, which is read where it is declared.
  *
+ * @see {@link OwnForm.Encoded} for the export forms other than `HandedOn`
  * @category models
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
@@ -184,6 +187,7 @@ export declare namespace OwnForm {
   /**
    * The encoded value of `OwnForm`, written out.
    *
+   * @see {@link OwnForm} for the schema that checks the export forms other than `HandedOn`
    * @category models
    */
   export type Encoded = Exclude<ExportForm.Encoded, "HandedOn">
@@ -207,6 +211,7 @@ const UnseenComponentForm = ExportForm.pick(["Value", "Jsx"])
  * its line, and what it is: a value the file declares (`Own`, with what its syntax tells it is), or one it hands on
  * from another module (`HandedOn`, with the specifier it comes from, which only a hand-on has).
  *
+ * @see {@link UiExport.Encoded} for the input alternatives `Own.Encoded` and `HandedOn.Encoded`
  * @category models
  */
 export const UiExport = S.TaggedUnion({
@@ -276,6 +281,7 @@ export declare namespace UiExport {
   /**
    * The encoded form accepted by the `UiExport` schema.
    *
+   * @see {@link UiExport} for the schema that distinguishes the cases `Own.Encoded` and `HandedOn.Encoded`
    * @category models
    */
   export type Encoded = Own.Encoded | HandedOn.Encoded

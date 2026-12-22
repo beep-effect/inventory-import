@@ -48,6 +48,7 @@ export const defaultSweepMinutes = 30
 /**
  * A machine's name, as uname -n prints it
  *
+ * @see {@link MachineName.Encoded} for the machine name supplied as a string
  * @category models
  */
 export const MachineName = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/)).pipe(
@@ -60,6 +61,7 @@ export declare namespace MachineName {
   /**
    * The encoded form accepted by the `MachineName` schema.
    *
+   * @see {@link MachineName} for the schema that checks the machine name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -72,6 +74,7 @@ export declare namespace MachineName {
  *
  * 1 for the first claim, one more at each claim after.
  *
+ * @see {@link Generation.Encoded} for the generation supplied as a number
  * @category models
  */
 export const Generation = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
@@ -84,6 +87,7 @@ export declare namespace Generation {
   /**
    * The encoded form accepted by the `Generation` schema.
    *
+   * @see {@link Generation} for the schema that checks the generation supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -97,6 +101,7 @@ export declare namespace Generation {
  * `Claimed` from an empty or released record, `LeaseLapsed` from a holder that stopped renewing, `HandedOver` from the
  * holder's own handover.
  *
+ * @see {@link Taken.Encoded} for the accepted taken values
  * @category models
  */
 export const Taken = LiteralKit(["Claimed", "LeaseLapsed", "HandedOver"]).pipe(
@@ -109,6 +114,7 @@ export declare namespace Taken {
   /**
    * The encoded form accepted by the `Taken` schema.
    *
+   * @see {@link Taken} for the schema that checks the accepted taken values
    * @category models
    */
   export type Encoded = Taken
@@ -117,6 +123,7 @@ export declare namespace Taken {
 /**
  * The session that holds the role, and the machine it runs on
  *
+ * @see {@link RoleHolder.Encoded} for the `session` and `machine` fields
  * @category models
  */
 export class RoleHolder extends S.Opaque<RoleHolder, { readonly brand: unique symbol }>()(
@@ -130,6 +137,7 @@ export declare namespace RoleHolder {
   /**
    * The encoded form accepted by the `RoleHolder` schema.
    *
+   * @see {@link RoleHolder} for the schema that checks the `session` and `machine` fields
    * @category models
    */
   export interface Encoded {
@@ -153,6 +161,7 @@ const publicOnly = S.makeFilter((text: string) => O.isNone(Str.match(privateWord
  *
  * Letters, digits, `.`, `_` and `-`, unique among the register's rows.
  *
+ * @see {@link RegisterUnitId.Encoded} for the register unit id supplied as a string
  * @category models
  */
 export const RegisterUnitId = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
@@ -165,6 +174,7 @@ export declare namespace RegisterUnitId {
   /**
    * The encoded form accepted by the `RegisterUnitId` schema.
    *
+   * @see {@link RegisterUnitId} for the schema that checks the register unit id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -178,6 +188,7 @@ export declare namespace RegisterUnitId {
  * `thread` is a T3 thread (a lane before its pull request, a Codex lane), `child-task` a task a thread started,
  * `background-job` a process left running on a machine, `timer` a systemd timer, `scheduled-task` a T3 scheduled wake.
  *
+ * @see {@link RegisterKind.Encoded} for the accepted register kind values
  * @category models
  */
 // literal-case: typed on the command line (`beep orchestrator register add --kind child-task`)
@@ -191,6 +202,7 @@ export declare namespace RegisterKind {
   /**
    * The encoded form accepted by the `RegisterKind` schema.
    *
+   * @see {@link RegisterKind} for the schema that checks the accepted register kind values
    * @category models
    */
   export type Encoded = RegisterKind
@@ -204,6 +216,7 @@ export declare namespace RegisterKind {
  * A T3 thread id, a task id, a systemd unit's name or a scheduled task's id: one word, never an environment id, a web
  * address or a host address.
  *
+ * @see {@link RegisterAddress.Encoded} for the register address supplied as a string
  * @category models
  */
 export const RegisterAddress = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/), publicOnly).pipe(
@@ -216,6 +229,7 @@ export declare namespace RegisterAddress {
   /**
    * The encoded form accepted by the `RegisterAddress` schema.
    *
+   * @see {@link RegisterAddress} for the schema that checks the register address supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -229,6 +243,7 @@ export declare namespace RegisterAddress {
  * `running` while it works, `waiting` while something it waits on holds it, `stopped` once it ended and before it is
  * retired.
  *
+ * @see {@link RegisterState.Encoded} for the accepted register state values
  * @category models
  */
 // literal-case: typed on the command line (`beep orchestrator register add --state waiting`)
@@ -242,6 +257,7 @@ export declare namespace RegisterState {
   /**
    * The encoded form accepted by the `RegisterState` schema.
    *
+   * @see {@link RegisterState} for the schema that checks the accepted register state values
    * @category models
    */
   export type Encoded = RegisterState
@@ -255,6 +271,7 @@ export declare namespace RegisterState {
  * What a unit owns, what it waits on, or its orphan plan: one printable line, trimmed, 1 to 200 characters, with no
  * web address, host address or token, since the record is public.
  *
+ * @see {@link RegisterText.Encoded} for the register text supplied as a string
  * @category models
  */
 export const RegisterText = S.String.check(
@@ -275,6 +292,7 @@ export declare namespace RegisterText {
   /**
    * The encoded form accepted by the `RegisterText` schema.
    *
+   * @see {@link RegisterText} for the schema that checks the register text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -289,6 +307,7 @@ export declare namespace RegisterText {
  * on which machine, what it owns, where it stands, what it waits on, when it was last heard from, and what to do
  * when nobody can reach it. The orphan plan is written with the unit's first row, before it is needed.
  *
+ * @see {@link RegisterUnit.Encoded} for fields such as `id` and `kind`
  * @category models
  */
 export class RegisterUnit extends S.Opaque<RegisterUnit, { readonly brand: unique symbol }>()(
@@ -311,6 +330,7 @@ export declare namespace RegisterUnit {
   /**
    * The encoded form accepted by the `RegisterUnit` schema.
    *
+   * @see {@link RegisterUnit} for the schema that checks fields such as `id` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -336,6 +356,7 @@ export declare namespace RegisterUnit {
  * with the role: every write copies it forward, and a record written before the register existed reads as an empty
  * one.
  *
+ * @see {@link RoleRecord.Encoded} for fields such as `version` and `generation`
  * @category models
  */
 export class RoleRecord extends S.Opaque<RoleRecord, { readonly brand: unique symbol }>()(
@@ -369,6 +390,7 @@ export declare namespace RoleRecord {
   /**
    * The encoded form accepted by the `RoleRecord` schema.
    *
+   * @see {@link RoleRecord} for the schema that checks fields such as `version` and `generation`
    * @category models
    */
   export interface Encoded {
@@ -394,6 +416,7 @@ export declare namespace RoleRecord {
  * A write names the tip it read; the push is refused when the ref has moved since, which is what keeps two claims from
  * both winning.
  *
+ * @see {@link RoleTip.Encoded} for the `commit` and `record` fields
  * @category models
  */
 export class RoleTip extends S.Opaque<RoleTip, { readonly brand: unique symbol }>()(
@@ -410,6 +433,7 @@ export declare namespace RoleTip {
   /**
    * The encoded form accepted by the `RoleTip` schema.
    *
+   * @see {@link RoleTip} for the schema that checks the `commit` and `record` fields
    * @category models
    */
   export interface Encoded {
@@ -426,6 +450,7 @@ const unitKey = RegisterUnitId.pipe(S.annotateKey({ description: "The unit's nam
 /**
  * What an orchestrator command found or did
  *
+ * @see {@link RoleFinding.Encoded} for the cases tagged `Empty` and `Held` among others
  * @category models
  */
 export const RoleFinding = S.TaggedUnion({
@@ -459,6 +484,7 @@ export declare namespace RoleFinding {
   /**
    * What an orchestrator command found or did, written out
    *
+   * @see {@link RoleFinding} for the schema that checks the cases tagged `Empty` and `Held` among others
    * @category models
    */
   export type Encoded =

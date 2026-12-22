@@ -50,6 +50,7 @@ import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
  * The kinds of place the law refuses: a file by its name, a file in a `scripts` folder, a `package.json` line, and
  * three kinds of step in a workflow.
  *
+ * @see {@link ScriptsKind.Encoded} for the input alternatives including `"ScriptFile"` and `"ScriptsFolder"`
  * @category models
  */
 export const ScriptsKind = LiteralKit([
@@ -68,6 +69,7 @@ export declare namespace ScriptsKind {
   /**
    * The encoded form accepted by the `ScriptsKind` schema.
    *
+   * @see {@link ScriptsKind} for the schema that distinguishes the cases including `"ScriptFile"` and `"ScriptsFolder"`
    * @category models
    */
   export type Encoded =
@@ -96,6 +98,7 @@ export declare namespace ScriptsKind {
  * S.is(ScriptFile)("tools/x.mjs") // => true
  * ```
  *
+ * @see {@link ScriptFile.Encoded} for the script file supplied as a string
  * @category models
  */
 export const ScriptFile = S.String.check(
@@ -113,6 +116,7 @@ export declare namespace ScriptFile {
   /**
    * The encoded value of `ScriptFile`, written out.
    *
+   * @see {@link ScriptFile} for the schema that checks the script file supplied as a string
    * @category models
    */
   export type Encoded = string

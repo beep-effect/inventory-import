@@ -38,6 +38,7 @@ export const mutantsFile = "mutants/mutants.json"
  * What a mutant changes: a check of a `decide` removed, one field of an event given a wrong value, or an accepted act
  * made to record nothing.
  *
+ * @see {@link MutantKind.Encoded} for the input alternatives including `"Check"` and `"Field"`
  * @category models
  */
 export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
@@ -57,6 +58,7 @@ export declare namespace MutantKind {
   /**
    * `MutantKind` as it is written.
    *
+   * @see {@link MutantKind} for the schema that distinguishes the cases including `"Check"` and `"Field"`
    * @category models
    */
   export type Encoded = "Check" | "Field" | "Nothing"
@@ -69,6 +71,7 @@ export declare namespace MutantKind {
  *
  * What must go on holding a mutant, as its first run found: a rule the proof gives as violated, or a story.
  *
+ * @see {@link Holder.Encoded} for the input alternatives `"Rule"` and `"Story"`
  * @category models
  */
 export const Holder = LiteralKit(["Rule", "Story"]).pipe(
@@ -84,6 +87,7 @@ export declare namespace Holder {
   /**
    * `Holder` as it is written.
    *
+   * @see {@link Holder} for the schema that distinguishes the cases `"Rule"` and `"Story"`
    * @category models
    */
   export type Encoded = "Rule" | "Story"
@@ -97,6 +101,7 @@ export declare namespace Holder {
  * A mutant's key: letters, digits, `-` and `_`, starting with a letter or a digit. Its copy's folder is named after it
  * and removed whole when its run ends, so a key holds no `/` and no `..` that would take that folder elsewhere.
  *
+ * @see {@link MutantKey.Encoded} for the mutant key supplied as a string
  * @category models
  */
 export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)).pipe(
@@ -112,6 +117,7 @@ export declare namespace MutantKey {
   /**
    * `MutantKey` as it is written.
    *
+   * @see {@link MutantKey} for the schema that checks the mutant key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -125,6 +131,7 @@ export declare namespace MutantKey {
  * A file named from the package's folder: relative, with no `.` or `..` segment, so joined to a copy it stays inside
  * the copy. A mutant's change and the proof's time limit are written to it there.
  *
+ * @see {@link PackageFile.Encoded} for the package file supplied as a string
  * @category models
  */
 export const PackageFile = RepoFile.pipe(
@@ -142,6 +149,7 @@ export declare namespace PackageFile {
   /**
    * `PackageFile` as it is written.
    *
+   * @see {@link PackageFile} for the schema that checks the package file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -154,6 +162,7 @@ export declare namespace PackageFile {
  *
  * One mutant: the text `old`, found exactly once after its anchors and before `until`, replaced by `new` in `file`.
  *
+ * @see {@link Mutant.Encoded} for fields such as `key` and `target`
  * @category models
  */
 export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($I.id("Mutant"))(
@@ -195,6 +204,7 @@ export declare namespace Mutant {
   /**
    * `Mutant` as it is written.
    *
+   * @see {@link Mutant} for the schema that checks fields such as `key` and `target`
    * @category models
    */
   export interface Encoded {
@@ -220,6 +230,7 @@ export declare namespace Mutant {
  *
  * A mutant of the sample, and why it is there.
  *
+ * @see {@link SampleEntry.Encoded} for the `key` and `why` fields
  * @category models
  */
 export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique symbol }>($I.id("SampleEntry"))(
@@ -234,6 +245,7 @@ export declare namespace SampleEntry {
   /**
    * `SampleEntry` as it is written.
    *
+   * @see {@link SampleEntry} for the schema that checks the `key` and `why` fields
    * @category models
    */
   export interface Encoded {
@@ -250,6 +262,7 @@ export declare namespace SampleEntry {
  * A package's `mutants.json`: the story files every mutant runs beside its proof, the sample `--sample`
  * runs, and the mutants.
  *
+ * @see {@link MutantsFile.Encoded} for fields such as `stories` and `sample`
  * @category models
  */
 export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique symbol }>($I.id("MutantsFile"))(
@@ -273,6 +286,7 @@ export declare namespace MutantsFile {
   /**
    * `MutantsFile` as it is written.
    *
+   * @see {@link MutantsFile} for the schema that checks fields such as `stories` and `sample`
    * @category models
    */
   export interface Encoded {
@@ -296,6 +310,7 @@ const text = (description: string) =>
  *
  * How one test of vitest's JSON report ended, as its reporter writes it (`JsonAssertionResult["status"]`).
  *
+ * @see {@link TestStatus.Encoded} for the input alternatives including `"passed"` and `"failed"`
  * @category models
  */
 // literal-case: vitest's JSON reporter writes these test statuses
@@ -308,6 +323,7 @@ export declare namespace TestStatus {
   /**
    * The encoded form accepted by the `TestStatus` schema.
    *
+   * @see {@link TestStatus} for the schema that distinguishes the cases including `"passed"` and `"failed"`
    * @category models
    */
   export type Encoded = "passed" | "failed" | "skipped" | "pending" | "todo" | "disabled"
@@ -320,6 +336,7 @@ export declare namespace TestStatus {
  *
  * How one test file of vitest's JSON report ended (`JsonTestResult["status"]`).
  *
+ * @see {@link FileStatus.Encoded} for the input alternatives `"passed"` and `"failed"`
  * @category models
  */
 export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
@@ -331,6 +348,7 @@ export declare namespace FileStatus {
   /**
    * `FileStatus` as it is written.
    *
+   * @see {@link FileStatus} for the schema that distinguishes the cases `"passed"` and `"failed"`
    * @category models
    */
   export type Encoded = "passed" | "failed"
@@ -343,6 +361,7 @@ export declare namespace FileStatus {
  *
  * One test of vitest's JSON report.
  *
+ * @see {@link TestCase.Encoded} for fields such as `title` and `fullName`
  * @category models
  */
 export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol }>($I.id("TestCase"))(
@@ -366,6 +385,7 @@ export declare namespace TestCase {
   /**
    * `TestCase` as it is written: a title or a failure left out reads as none.
    *
+   * @see {@link TestCase} for the schema that checks fields such as `title` and `fullName`
    * @category models
    */
   export interface Encoded {
@@ -383,6 +403,7 @@ export declare namespace TestCase {
  *
  * One test file of vitest's JSON report.
  *
+ * @see {@link TestFile.Encoded} for fields such as `name` and `status`
  * @category models
  */
 export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol }>($I.id("MutantTestFile"))(
@@ -403,6 +424,7 @@ export declare namespace TestFile {
   /**
    * `TestFile` as it is written: a message or tests left out read as none.
    *
+   * @see {@link TestFile} for the schema that checks fields such as `name` and `status`
    * @category models
    */
   export interface Encoded {
@@ -420,6 +442,7 @@ export declare namespace TestFile {
  *
  * Vitest's JSON report (`--reporter=json`), the parts the runner reads.
  *
+ * @see {@link VitestReport.Encoded} for the `testResults` field
  * @category models
  */
 export class VitestReport extends S.Class<VitestReport, { readonly brand: unique symbol }>($I.id("VitestReport"))(
@@ -439,6 +462,7 @@ export declare namespace VitestReport {
   /**
    * `VitestReport` as it is written: files left out read as none.
    *
+   * @see {@link VitestReport} for the schema that checks the `testResults` field
    * @category models
    */
   export interface Encoded {
@@ -467,6 +491,7 @@ const notes = S.Array(S.String).pipe(
  * What one run of a copy found, by the strongest thing that noticed the change. A test that ran out of time noticed
  * nothing: it is a note, and makes the class only when nothing else is known.
  *
+ * @see {@link Trial.Encoded} for the input alternatives including `Rule.Encoded` and `Proof.Encoded`
  * @category models
  */
 export const Trial = S.TaggedUnion({
@@ -696,6 +721,7 @@ export declare namespace Trial {
   /**
    * The encoded form accepted by the `Trial` schema.
    *
+   * @see {@link Trial} for the schema that distinguishes the cases including `Rule.Encoded` and `Proof.Encoded`
    * @category models
    */
   export type Encoded =
@@ -732,6 +758,7 @@ export const passThroughTrial = {
  * How a run compares with the mutant's first run: as it was, held by less, not known because the prover gave no answer
  * for a rule that held it (`Undecided`), held by a rule where a story held it, or not held at all.
  *
+ * @see {@link Verdict.Encoded} for the input alternatives including `"Same"` and `"Weaker"`
  * @category models
  */
 export const Verdict = LiteralKit(["Same", "Weaker", "Undecided", "Improvement", ...PassThrough.literals]).pipe(
@@ -743,6 +770,7 @@ export declare namespace Verdict {
   /**
    * `Verdict` as it is written.
    *
+   * @see {@link Verdict} for the schema that distinguishes the cases including `"Same"` and `"Weaker"`
    * @category models
    */
   export type Encoded =
@@ -785,6 +813,7 @@ export const verdictWords: (verdict: Verdict) => string = Verdict.match({
  * The verdicts that fail a run: every one but held as the first run found, or by more. A verdict added to `Verdict`
  * fails a run until it is named here.
  *
+ * @see {@link FailingVerdict.Encoded} for the input alternatives including `"Weaker"` and `"Undecided"`
  * @category models
  */
 export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
@@ -796,6 +825,7 @@ export declare namespace FailingVerdict {
   /**
    * `FailingVerdict` as it is written.
    *
+   * @see {@link FailingVerdict} for the schema that distinguishes the cases including `"Weaker"` and `"Undecided"`
    * @category models
    */
   export type Encoded = "Weaker" | "Undecided" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
@@ -808,6 +838,7 @@ export declare namespace FailingVerdict {
  *
  * The class a trial prints as, one for each case of `Trial`.
  *
+ * @see {@link TrialClass.Encoded} for the input alternatives including `"Rule"` and `"Proof"`
  * @category models
  */
 export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.literals]).pipe(
@@ -819,6 +850,7 @@ export declare namespace TrialClass {
   /**
    * `TrialClass` as it is written.
    *
+   * @see {@link TrialClass} for the schema that distinguishes the cases including `"Rule"` and `"Proof"`
    * @category models
    */
   export type Encoded = "Rule" | "Proof" | "Story" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
@@ -897,6 +929,7 @@ export const keysIn = (text: string): ReadonlyArray<string> =>
  * Result.getOrThrow(S.decodeResult(MutantKeys)("a, b")) // => ["a", "b"]
  * ```
  *
+ * @see {@link MutantKeys.Encoded} for the mutant keys supplied as a string
  * @category models
  */
 export const MutantKeys = S.String.pipe(
@@ -913,6 +946,7 @@ export declare namespace MutantKeys {
   /**
    * The encoded value of `MutantKeys`, written out.
    *
+   * @see {@link MutantKeys} for the schema that checks the mutant keys supplied as a string
    * @category models
    */
   export type Encoded = string
