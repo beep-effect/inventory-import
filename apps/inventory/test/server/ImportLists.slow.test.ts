@@ -15,6 +15,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as R from "effect/Record"
@@ -37,6 +38,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { ModelsInMemory, as, testAppOn } from "./support/app.ts"
@@ -94,12 +96,12 @@ const confirmation = MutableRef.make<ReadonlyArray<Query.AtLeast>>([])
 const recording = Layer.effect(
   Models,
   Effect.map(Models, (real) => {
-    const catalogServer = Effect.map(real.catalogServer, (client) =>
+    const catalogServer: ModelsShape["catalogServer"] = Effect.map(real.catalogServer, (client) =>
       Struct.assign(client, {
-        ConfirmImport: (...args: Parameters<typeof client.ConfirmImport>) =>
-          client
-            .ConfirmImport(...args)
-            .pipe(Effect.tap(({ commits }) => Effect.sync(() => MutableRef.set(confirmation, commits))))
+        ConfirmImport: flow(
+          client.ConfirmImport,
+          Effect.tap(({ commits }) => Effect.sync(() => MutableRef.set(confirmation, commits)))
+        )
       })
     )
     return Models.of(Struct.assign(real, { catalogServer }))
@@ -107,14 +109,15 @@ const recording = Layer.effect(
 ).pipe(Layer.provide(ModelsInMemory))
 
 /** What `memberId` is answered by `PastImports` and `ImportChanges`, asked of the catalog's model as the screens ask. */
-const listsAs = Effect.fn("test.listsAs")(function* (
-  memberId: string,
-  atLeast: Query.AtLeastInput
-): Effect.fn.Return<
+const listsAs = Effect.fn("test.listsAs")(function* (input: {
+  readonly memberId: string
+  readonly atLeast: Query.AtLeastInput
+}): Effect.fn.Return<
   { readonly past: PastImportList; readonly changes: ReadonlyArray<ChangeRecord> },
   never,
   Models | Scope.Scope
 > {
+  const { memberId, atLeast } = input
   const member = yield* (yield* Models).catalogMember
   const asked = { atLeast, headers: R.singleton(actingAsHeader, memberId) }
   const past = yield* member.PastImports({}, asked).pipe(as(memberId), Effect.orDie)
@@ -148,7 +151,7 @@ const confirmedAs = Effect.fn("test.confirmedAs")(function* (input: {
   const result = yield* Effect.fromOption(confirmed.result)
   const atLeast = MutableRef.getAndSet(confirmation, [])
   assertTrue(A.isReadonlyArrayNonEmpty(atLeast), "the handler must send ConfirmImport and receive its commits")
-  const { past } = yield* listsAs(memberId, atLeast)
+  const { past } = yield* listsAs({ memberId, atLeast })
   assertTrue(
     A.some(past.imports, (line) => line.id === staged.id),
     "the import must already be listed at its confirm receipt"
@@ -175,7 +178,7 @@ layer(ListsApp)("the confirmed imports and the values imports wrote, asked of th
       const toms = yield* confirmedAs({ client, memberId: "mem_tom" })
 
       // Marcus is answered exactly the rows the table holds for his organization, newest first, and none of Tom's.
-      const before = yield* listsAs("mem_marcus", [])
+      const before = yield* listsAs({ memberId: "mem_marcus", atLeast: [] })
       const storedBefore = yield* changesStored("org_prairie")
       assertTrue(A.isReadonlyArrayNonEmpty(storedBefore), "the messy sample's confirm must record changed values")
       expect(A.map(before.changes, lineOf)).toEqual(storedBefore)
@@ -186,7 +189,7 @@ layer(ListsApp)("the confirmed imports and the values imports wrote, asked of th
       expect(A.filter(before.past.imports, (line) => line.id === toms.staged.id)).toEqual([])
 
       // Tom, of the other organization, is answered his own organization's rows and none of Marcus's.
-      const tom = yield* listsAs("mem_tom", [])
+      const tom = yield* listsAs({ memberId: "mem_tom", atLeast: [] })
       const storedOfTom = yield* changesStored("org_northline")
       assertTrue(A.isReadonlyArrayNonEmpty(storedOfTom), "Tom's confirm must record changed values")
       expect(A.map(tom.changes, lineOf)).toEqual(storedOfTom)
@@ -207,7 +210,7 @@ layer(ListsApp)("the confirmed imports and the values imports wrote, asked of th
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
 
       // The same values, each taken back with its item but the edited item's, which stays.
-      const after = yield* listsAs("mem_marcus", [])
+      const after = yield* listsAs({ memberId: "mem_marcus", atLeast: [] })
       expect(A.map(after.changes, lineOf)).toEqual(storedBefore)
       const ofKept = A.filter(after.changes, (record) => record.sku === changed.sku)
       const ofRemoved = A.filter(after.changes, (record) => record.sku !== changed.sku)
