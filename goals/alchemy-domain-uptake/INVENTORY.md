@@ -3417,6 +3417,14 @@ Match and Review send `MatchColumn` through the Catalog member client. They shar
 
 ## Blocks with no use here
 
+### Usage after the December 21 inventory
+
+For ops-01, [ForgetAllowance](../../packages/usage/domain/src/Allowance/ForgetAllowance.rewrite.ts) uses
+`Domain.Rewrite` for [an organization's departure](../../explorations/alchemy-domain/decisions/2026-12-15-an-organization-that-leaves-takes-everything-of-its-own.md).
+The [allowance story](../../packages/usage/domain/test/Allowance.story.test.ts) runs the rewrite in memory and
+checks both organizations' views. The story runner handles the receipt. Neither Usage API exposes the rewrite.
+The operator command and the rest of the departure work remain open.
+
 ### Package at 6f7c0aa on December 21
 
 The original surveys below describe individual folders at the time of each sweep. This comparison covers
@@ -3472,7 +3480,7 @@ It does not prove that a migration, backfill or workflow ran.
 | EffectCluster, Rivet, Workerd | [Usage stays on Durable Objects](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md). The Worker uses Cloudflare's layer. No separate workerd pool or Rivet control plane runs here ([decision 57](../../explorations/alchemy-domain/BRIEF.md)). |
 | Cli, Http | The [operator command](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-command-posts-to-the-existing-founding-route.md) and [document](../../explorations/alchemy-domain/decisions/2026-12-17-the-operator-document-describes-the-site-founding-route.md) use the site route. A generated model client would bypass founding preparation. |
 | Mention | The MCP layer registers catalog reads through Ai. There is no `AI.Process` consuming mentions. |
-| Rewrite, Compaction | Decisions 38 and 39 retain recorded events. Take-back records a new fact. The roll-up proposed in catalog-48 would remove history. |
+| Rewrite, Compaction | At this revision, take-back recorded a new fact and no departure rewrite existed. See the Usage change above. The roll-up proposed in catalog-48 would remove history. |
 | Vault, VaultError, VaultLive, KeyStore, HostKeyStore, MemoryKeyStore, SqlKeyStore, KeyWrap, NoKeyWrap, RootKeyWrap | [Group rows stay unsealed](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md). No subject vault needs a key store, including Cloudflare's D1KeyStore, or a wrapper such as SecretKeyWrap. |
 | AWS, GCP | Neither provider hosts the models. Their key stores, KMS wrappers and receipt key implementations have no deployment here. The Worker supplies SecretReceiptKey in `apps/model/src/ModelServices.layer.ts`. |
 | Backfill, FanOut, CatchUp, TwoPhase | Cloudflare's host manages migrations and backfills, including its DomainClass, Migration, Router, Providers and Version modules. The Worker sets the backfill timeout in `ModelRuntime.host.ts`. The library coordinates fan-out, cursors and cross-instance commits. |
@@ -3493,7 +3501,7 @@ These are the remaining 26, grouped by the feature they belong to.
 | ReceiptKeyError, DefaultConsistency | Receipt key construction belongs to the supplied layer. No separate application handler interprets key errors. The application leaves the library's consistency default in place. |
 | AlreadyExecuted, AlreadyCancelled, NotScheduled, UnexpectedVersion, ImportOutOfOrder | These are Aggregate failures. The app uses its own domain rejections for decisions and has no recovery branch keyed to these library error classes. It does not import old event logs. |
 | OrderBy | The Items query owns sorting in its input. See the original OrderBy finding below. |
-| CompactionLossy, CompactionReceipt, InvariantBroken, RewriteReceipt | No compaction or rewrite runs, so no code consumes their receipts or handles their failures. |
+| CompactionLossy, CompactionReceipt, InvariantBroken, RewriteReceipt | No application code consumes these receipts or handles these failures. The library handles the receipt in the Usage story. |
 | Sealed, DestroyedKey, ShredOptions, SubjectShredded, VaultTest, sealedInTest | No sealed field needs a shred operation or test vault. |
 
 The wildcard also exposes 17 nested modules beyond the six directory entry points.
