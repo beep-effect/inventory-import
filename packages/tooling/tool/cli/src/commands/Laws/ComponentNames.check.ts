@@ -81,6 +81,7 @@ export const componentNamesRead =
  * What `laws component-names` finds: nothing; a refusal and each place, with its component and fault; a listed file
  * whose number moved; what the ledger says; and a file it could not read.
  *
+ * @see {@link ComponentNamesFinding.Encoded} for the cases tagged `Clean` and `At`
  * @category models
  */
 export const ComponentNamesFinding = S.TaggedUnion({
@@ -130,6 +131,7 @@ export declare namespace ComponentNamesFinding {
   /**
    * The encoded form accepted by the `ComponentNamesFinding` schema.
    *
+   * @see {@link ComponentNamesFinding} for the schema that checks the cases tagged `Clean` and `At`
    * @category models
    */
   export type Encoded =

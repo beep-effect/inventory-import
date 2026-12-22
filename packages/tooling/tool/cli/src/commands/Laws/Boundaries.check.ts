@@ -96,6 +96,7 @@ const BesideCodeFile = S.String.check(
  * What `laws boundaries` finds: every workspace within its row, or a refusal and each import or declaration against
  * it.
  *
+ * @see {@link BoundariesFinding.Encoded} for the cases tagged `IntoTests` and `TestGlobal` among others
  * @category models
  */
 export const BoundariesFinding = S.TaggedUnion({
@@ -899,6 +900,7 @@ export declare namespace BoundariesFinding {
   /**
    * The encoded form accepted by the `BoundariesFinding` schema.
    *
+   * @see {@link BoundariesFinding} for the schema that checks the cases tagged `IntoTests` and `TestGlobal` among others
    * @category models
    */
   export type Encoded =
@@ -1031,6 +1033,7 @@ type PlainFamily = typeof PlainFamily.Type
  * What a workspace is, for the table: an app, a layer of a context (with the context it belongs to), a package of the
  * design system (with its layer when it names one), or a package of one of the plain families.
  *
+ * @see {@link WorkspaceKind.Encoded} for the input alternatives including `App.Encoded` and `Context.Encoded`
  * @category models
  */
 export const WorkspaceKind = S.TaggedUnion({
@@ -1159,6 +1162,7 @@ export declare namespace WorkspaceKind {
   /**
    * The encoded form accepted by the `WorkspaceKind` schema.
    *
+   * @see {@link WorkspaceKind} for the schema that distinguishes the cases including `App.Encoded` and `Context.Encoded`
    * @category models
    */
   export type Encoded = App.Encoded | Context.Encoded | UiSystem.Encoded | Plain.Encoded

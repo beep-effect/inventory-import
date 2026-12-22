@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Which barrel an import came through: the package's root, or a folder of modules.
  *
+ * @see {@link BarrelKind.Encoded} for the input alternatives `"RootBarrel"` and `"NestedBarrel"`
  * @category models
  */
 export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
@@ -41,6 +42,7 @@ export declare namespace BarrelKind {
   /**
    * The encoded value of `BarrelKind`, written out.
    *
+   * @see {@link BarrelKind} for the schema that distinguishes the cases `"RootBarrel"` and `"NestedBarrel"`
    * @category models
    */
   export type Encoded = "RootBarrel" | "NestedBarrel"
@@ -59,6 +61,7 @@ const write = S.String.pipe(S.annotateKey({ description: "The import line to wri
  * The cases cover unknown paths, barrel imports, aliases, named imports, re-exports, dynamic imports, and test-relative, own-name, React and app-path specifiers.
  * Most carry the line or specifier to write instead.
  *
+ * @see {@link ImportFault.Encoded} for the input alternatives including `UnknownPath.Encoded` and `BarrelBare.Encoded`
  * @category models
  */
 export const ImportFault = S.TaggedUnion({
@@ -484,6 +487,7 @@ export declare namespace ImportFault {
   /**
    * The encoded form accepted by the `ImportFault` schema.
    *
+   * @see {@link ImportFault} for the schema that distinguishes the cases including `UnknownPath.Encoded` and `BarrelBare.Encoded`
    * @category models
    */
   export type Encoded =
@@ -506,6 +510,7 @@ export declare namespace ImportFault {
 /**
  * What a repair left for a person, and why
  *
+ * @see {@link RepairLeft.Encoded} for the input alternatives including `SharedName.Encoded` and `Overlap.Encoded`
  * @category models
  */
 export const RepairLeft = S.TaggedUnion({
@@ -625,6 +630,7 @@ export declare namespace RepairLeft {
   /**
    * The encoded form accepted by the `RepairLeft` schema.
    *
+   * @see {@link RepairLeft} for the schema that distinguishes the cases including `SharedName.Encoded` and `Overlap.Encoded`
    * @category models
    */
   export type Encoded = SharedName.Encoded | Overlap.Encoded | DeclaredAgain.Encoded | Commented.Encoded
@@ -640,6 +646,7 @@ const file = S.String.pipe(S.annotateKey({ description: "The file, from the root
  *
  * What the rule says: what it wrote, every file in order, or a refusal and each fault and leftover with its place.
  *
+ * @see {@link EffectImportsFinding.Encoded} for the input alternatives including `Wrote.Encoded` and `Held.Encoded`
  * @category models
  */
 export const EffectImportsFinding = S.TaggedUnion({
@@ -807,6 +814,7 @@ export declare namespace EffectImportsFinding {
   /**
    * The encoded form accepted by the `EffectImportsFinding` schema.
    *
+   * @see {@link EffectImportsFinding} for the schema that distinguishes the cases including `Wrote.Encoded` and `Held.Encoded`
    * @category models
    */
   export type Encoded = Wrote.Encoded | Held.Encoded | Refused.Encoded | Left.Encoded | Fault.Encoded

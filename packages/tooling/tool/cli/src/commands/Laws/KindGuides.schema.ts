@@ -23,6 +23,7 @@ import { $I } from "../../internal/identity.ts"
  * A kind's guide: the one file of it to copy, from the repository's root, when the repository holds one, and the
  * names of the laws that hold a file of it, each a command of `bun run beep laws`.
  *
+ * @see {@link KindGuide.Encoded} for the `copy` and `laws` fields
  * @category models
  */
 export class KindGuide extends S.Opaque<KindGuide, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace KindGuide {
   /**
    * The encoded value of `KindGuide`, written out.
    *
+   * @see {@link KindGuide} for the schema that checks the `copy` and `laws` fields
    * @category models
    */
   export interface Encoded {
