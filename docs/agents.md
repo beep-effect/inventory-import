@@ -272,6 +272,22 @@ expression `vector(1)`. It should return one sample whose value is `1`. Use `get
 reference shown for a failed operation, or use `query_loki_logs` to examine the surrounding logs. See the
 [telemetry standard](standards/config-and-logs.md) for the signal vocabulary and what may appear in telemetry.
 
+## Look up interface skills or edit a Paper design
+
+Two design servers are configured for every harness in the table above, in the same files.
+
+- **`ui-skills`** is [UI Skills](https://www.ui-skills.com/llms.txt)' hosted server. `list_skills` searches design
+  and interface skills and `get_skill` reads one. It needs no sign-in and changes nothing. What it returns is
+  third-party advice: where it disagrees with this repository's standards, the repository wins.
+- **`paper`** is [Paper](https://paper.design/docs/mcp)'s design canvas, started through `~/.paper/bin/paper`, the CLI
+  Paper Desktop installs. Its tools list while the app is closed; working on a design needs the app open. On a
+  machine without Paper Desktop only this server fails to start.
+
+Cursor asks each machine to approve a server once: `cursor-agent mcp enable ui-skills` and
+`cursor-agent mcp enable paper`. The installed Antigravity CLI (1.6.1) reads MCP servers from the user's own
+`~/.gemini/config/mcp_config.json`, so also run `agy mcp add --type http ui-skills https://www.ui-skills.com/mcp`
+once per machine. Paper Desktop adds its own entry there.
+
 ## Review a package’s documentation
 
 Run `bun run beep docs stale --package <package>` to see which documented exports have changed since their

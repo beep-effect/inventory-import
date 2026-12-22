@@ -15,3 +15,10 @@ args = [
   "--disable-write",
   "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
 ]
+
+[mcp_servers.ui-skills]
+url = "https://www.ui-skills.com/mcp"
+
+[mcp_servers.paper]
+command = "sh"
+args = ["-c", "exec \"$HOME/.paper/bin/paper\" mcp"]
