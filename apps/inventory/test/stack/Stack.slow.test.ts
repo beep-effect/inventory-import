@@ -79,6 +79,7 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -539,9 +540,26 @@ test(
       { concurrency: 1 }
     )
     const last = yield* Effect.fromOption(A.last(decided))
-    const streams = A.map(last.commits, (commit) => commit.stream)
-    assertTrue(A.contains(streams, Aggregate.streamOf(Import.ref(staged.id))), "missing the import change")
-    assertTrue(A.contains(streams, Aggregate.streamOf(Row.ref(`${staged.id}/row-18`))), "missing the row change")
+    const row = Aggregate.streamOf(Row.ref(`${staged.id}/row-18`))
+    assertTrue(
+      A.some(last.commits, (commit) => commit.stream === row && commit.version > 0),
+      "missing the row change"
+    )
+    // A site running in memory can answer its own reads. Check the model Worker saw the same act.
+    const onWorker = yield* CatalogMemberApi.clientHttp(`${yield* modelWorkerUrl}${HostedModel.memberPath("catalog")}`)
+    const recorded = yield* onWorker.ImportStatus.list(staged.id, { headers, atLeast: last.commits })
+    const acts = A.filter(
+      A.map(recorded.entries, (entry) => entry.event),
+      ActCounted.Event.is
+    )
+    deepStrictEqual(
+      A.map(acts, (act) => act.step),
+      ["accept-55", "revert-18"]
+    )
+    deepStrictEqual(
+      O.map(A.last(acts), (act) => act.change),
+      O.some(last.reply.change)
+    )
     yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
     const reviewed = yield* client.imports.get({ params, query: { row: [] } })
     const press = pressed(reviewed)
@@ -793,12 +811,13 @@ test(
 const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   void,
   | Effect.Error<typeof stack>
+  | Effect.Error<typeof modelWorkerUrl>
   | Effect.Error<ReturnType<typeof signIn>>
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof beginUpload>>
   | Effect.Error<ReturnType<typeof sendChunk>>
   | Effect.Error<ReturnType<typeof finishUpload>>,
-  Effect.Services<typeof stack> | HttpClient.HttpClient | Scope.Scope
+  Effect.Services<typeof stack> | Effect.Services<typeof modelWorkerUrl> | HttpClient.HttpClient | Scope.Scope
 > {
   const outputs = yield* stack
   const url = String(outputs.url)
@@ -829,8 +848,9 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
     ),
     [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]
   )
-  const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
-  const history = yield* member.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
+  // Inspect the other end of MODEL so a site falling back to its own memory cannot pass.
+  const onWorker = yield* CatalogMemberApi.clientHttp(`${yield* modelWorkerUrl}${HostedModel.memberPath("catalog")}`)
+  const history = yield* onWorker.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
   deepStrictEqual(
     A.map(history.entries, ({ event, envelope }) => ({
       tag: event._tag,
