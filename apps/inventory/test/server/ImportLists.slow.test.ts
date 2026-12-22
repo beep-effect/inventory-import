@@ -15,6 +15,8 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -23,6 +25,8 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import type * as Query from "@alchemy.run/domain/Query"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -35,7 +39,7 @@ import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TypedApp, as } from "./support/app.ts"
+import { ModelsInMemory, as, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
@@ -84,16 +88,35 @@ const changesStored = Effect.fn("test.changesStored")(function* (
   })(organizationId)
 })
 
+// Capture the original commits on the way back to the handler. The HTTP response carries only the view.
+// Each press below consumes its own receipt before the next organization can confirm.
+const confirmation = MutableRef.make<ReadonlyArray<Query.AtLeast>>([])
+const recording = Layer.effect(
+  Models,
+  Effect.map(Models, (real) => {
+    const catalogServer = Effect.map(real.catalogServer, (client) =>
+      Struct.assign(client, {
+        ConfirmImport: (...args: Parameters<typeof client.ConfirmImport>) =>
+          client
+            .ConfirmImport(...args)
+            .pipe(Effect.tap(({ commits }) => Effect.sync(() => MutableRef.set(confirmation, commits))))
+      })
+    )
+    return Models.of(Struct.assign(real, { catalogServer }))
+  })
+).pipe(Layer.provide(ModelsInMemory))
+
 /** What `memberId` is answered by `PastImports` and `ImportChanges`, asked of the catalog's model as the screens ask. */
 const listsAs = Effect.fn("test.listsAs")(function* (
-  memberId: string
+  memberId: string,
+  atLeast: Query.AtLeastInput
 ): Effect.fn.Return<
   { readonly past: PastImportList; readonly changes: ReadonlyArray<ChangeRecord> },
   never,
   Models | Scope.Scope
 > {
   const member = yield* (yield* Models).catalogMember
-  const asked = { headers: R.singleton(actingAsHeader, memberId) }
+  const asked = { atLeast, headers: R.singleton(actingAsHeader, memberId) }
   const past = yield* member.PastImports({}, asked).pipe(as(memberId), Effect.orDie)
   const changes = yield* member.ImportChanges({}, asked).pipe(as(memberId), Effect.orDie)
   return { past, changes }
@@ -123,11 +146,20 @@ const confirmedAs = Effect.fn("test.confirmedAs")(function* (input: {
     })
     .pipe(acting)
   const result = yield* Effect.fromOption(confirmed.result)
+  const atLeast = MutableRef.getAndSet(confirmation, [])
+  assertTrue(A.isReadonlyArrayNonEmpty(atLeast), "the handler must send ConfirmImport and receive its commits")
+  const { past } = yield* listsAs(memberId, atLeast)
+  assertTrue(
+    A.some(past.imports, (line) => line.id === staged.id),
+    "the import must already be listed at its confirm receipt"
+  )
   yield* itemsWritten({ importId: staged.id, memberId })
   return { staged, created: result.created }
 })
 
-layer(TypedApp)("the confirmed imports and the values imports wrote, asked of the catalog's model on D1", (it) => {
+const ListsApp = testAppOn(recording)
+
+layer(ListsApp)("the confirmed imports and the values imports wrote, asked of the catalog's model on D1", (it) => {
   it.effect(
     "each answers its own organization's lines as stored, before and after a take-back that keeps an edited item",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -143,7 +175,7 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
       const toms = yield* confirmedAs({ client, memberId: "mem_tom" })
 
       // Marcus is answered exactly the rows the table holds for his organization, newest first, and none of Tom's.
-      const before = yield* listsAs("mem_marcus")
+      const before = yield* listsAs("mem_marcus", [])
       const storedBefore = yield* changesStored("org_prairie")
       assertTrue(A.isReadonlyArrayNonEmpty(storedBefore), "the messy sample's confirm must record changed values")
       expect(A.map(before.changes, lineOf)).toEqual(storedBefore)
@@ -154,7 +186,7 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
       expect(A.filter(before.past.imports, (line) => line.id === toms.staged.id)).toEqual([])
 
       // Tom, of the other organization, is answered his own organization's rows and none of Marcus's.
-      const tom = yield* listsAs("mem_tom")
+      const tom = yield* listsAs("mem_tom", [])
       const storedOfTom = yield* changesStored("org_northline")
       assertTrue(A.isReadonlyArrayNonEmpty(storedOfTom), "Tom's confirm must record changed values")
       expect(A.map(tom.changes, lineOf)).toEqual(storedOfTom)
@@ -175,7 +207,7 @@ layer(TypedApp)("the confirmed imports and the values imports wrote, asked of th
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
 
       // The same values, each taken back with its item but the edited item's, which stays.
-      const after = yield* listsAs("mem_marcus")
+      const after = yield* listsAs("mem_marcus", [])
       expect(A.map(after.changes, lineOf)).toEqual(storedBefore)
       const ofKept = A.filter(after.changes, (record) => record.sku === changed.sku)
       const ofRemoved = A.filter(after.changes, (record) => record.sku !== changed.sku)
