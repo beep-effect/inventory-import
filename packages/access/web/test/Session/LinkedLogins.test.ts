@@ -21,7 +21,13 @@ import { SessionView } from "@inventory/access-web/Session/values/SessionView.va
 
 import { account, present, session } from "../support/sessionView.ts"
 
-const markupWith = (providers: ReadonlyArray<"google" | "microsoft" | "discord">, discord = false) => {
+const markupWith = ({
+  providers,
+  discord
+}: {
+  readonly providers: ReadonlyArray<"google" | "microsoft" | "discord">
+  readonly discord: boolean
+}) => {
   const view = SessionView.cases.NoOrganization.make({
     ...session,
     features: present(SignInFeatures.make({ discord, testAccounts: O.none(), pwnedPasswordCheck: false }))
@@ -39,7 +45,7 @@ const markupWith = (providers: ReadonlyArray<"google" | "microsoft" | "discord">
 }
 
 it("lists Google and Microsoft without a link or unlink control", () => {
-  const markup = markupWith(["google", "microsoft"])
+  const markup = markupWith({ providers: ["google", "microsoft"], discord: false })
   expect(markup).toContain(">Google</li>")
   expect(markup).toContain(">Microsoft</li>")
   expect(markup).not.toContain("<button")
@@ -47,13 +53,13 @@ it("lists Google and Microsoft without a link or unlink control", () => {
 })
 
 it("shows the empty account message", () => {
-  expect(markupWith([])).toContain("This account has no linked sign-ins.")
+  expect(markupWith({ providers: [], discord: false })).toContain("This account has no linked sign-ins.")
 })
 
 it("offers Discord linking only for an enabled account without a Discord login", () => {
-  expect(markupWith([], true)).toContain("Connect Discord")
-  const linked = markupWith(["discord"], true)
+  expect(markupWith({ providers: [], discord: true })).toContain("Connect Discord")
+  const linked = markupWith({ providers: ["discord"], discord: true })
   expect(linked).toContain(">Discord</li>")
   expect(linked).not.toContain("Connect Discord")
-  expect(markupWith([])).not.toContain("Connect Discord")
+  expect(markupWith({ providers: [], discord: false })).not.toContain("Connect Discord")
 })
