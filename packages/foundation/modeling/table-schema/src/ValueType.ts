@@ -282,7 +282,7 @@ export declare namespace ValueTypeStruct {
  *
  * {@link ValueTypeKind} lists the thirteen `type` tags. Ten scalar cases use the kernel's shared records.
  * {@link ValueTypeDecimal} supplies the eleventh scalar. The two composite cases can nest recursively.
- * A {@link ValueTypeArray} may omit its element type, and each field of a {@link ValueTypeStruct}
+ * A {@link ValueTypeArray} may omit its element type, and each {@link ValueTypeStructField} of a {@link ValueTypeStruct}
  * may omit its field type. Both optional types decode to `Option` values.
  *
  * **Example** (Tell composite base types from scalar ones)
