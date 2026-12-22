@@ -332,6 +332,7 @@ export declare namespace TokenReading {
  * Everything the rule that decides a run's cache reads
  *
  * @see {@link CacheInputs.Encoded} for fields such as `environment` and `machine`
+ * @see {@link CachePlan} for the cache decision produced from these inputs
  * @category models
  */
 export class CacheInputs extends S.Opaque<CacheInputs, { readonly brand: unique symbol }>()(

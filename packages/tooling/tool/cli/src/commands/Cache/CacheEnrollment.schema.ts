@@ -123,6 +123,7 @@ export declare namespace OpReference {
  * reference: its value is read with `op read` for each run and never written anywhere.
  *
  * @see {@link CacheEnrollment.Encoded} for fields such as `api` and `team`
+ * @see {@link OpReference} for how the configuration names the location of a token
  * @category models
  */
 export class CacheEnrollment extends S.Opaque<CacheEnrollment, { readonly brand: unique symbol }>()(
@@ -153,6 +154,7 @@ export declare namespace CacheEnrollment {
  * The machine's enrollment as the JSON text of its file
  *
  * @see {@link CacheEnrollmentJson.Encoded} for the cache enrollment json supplied as a string
+ * @see {@link CacheEnrollment} for the settings decoded from JSON
  * @category models
  */
 export const CacheEnrollmentJson = S.fromJsonString(CacheEnrollment).pipe(

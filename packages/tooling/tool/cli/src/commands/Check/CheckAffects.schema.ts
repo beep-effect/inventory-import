@@ -23,6 +23,7 @@ import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, lockfile, ownerOf, reache
  * Everything the selection needs, read from git and the manifests.
  *
  * @see {@link AffectsInput.Encoded} for fields such as `base` and `subjects`
+ * @see {@link AffectsVerdict} for the selection produced from these inputs
  * @category models
  */
 export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(

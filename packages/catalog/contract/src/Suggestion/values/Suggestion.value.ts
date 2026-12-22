@@ -229,7 +229,7 @@ export const NewSuggestion = SuggestionKind.mapMembers(() =>
 export type NewSuggestion = typeof NewSuggestion.Type
 export declare namespace NewSuggestion {
   /**
-   * `NewSuggestion` written out: a `Suggestion` with no id.
+   * `NewSuggestion` written out: a {@link Suggestion} with no id.
    *
    * @see {@link NewSuggestion} for the schema that checks suggestion records before an id is assigned
    * @category models

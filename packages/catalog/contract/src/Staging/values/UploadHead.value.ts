@@ -78,6 +78,7 @@ const eachNoteNamesARowOnce = S.makeFilter(
  * Reading a stored `StagedHead` still accepts files written before these checks.
  *
  * @see {@link UploadHead.Encoded} for fields such as `fileName` and `kind`
+ * @see {@link StagedHead} for the more permissive shape used during staging
  * @category models
  */
 export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique symbol }>()(
