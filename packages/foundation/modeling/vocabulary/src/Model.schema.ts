@@ -192,8 +192,9 @@ const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "s
  *
  * **Details**
  *
- * The local name of a property IRI, lowerCamelCase. An RDF keyword (domain, range, label, type, comment, subClassOf)
- * is refused, so a property's CURIE is never mistaken for the schema language's own.
+ * Use lower camel case for the local name of a property IRI. The private keyword filter reserves exactly
+ * `domain`, `range`, `label`, `type`, `comment` and `subClassOf` so a property's CURIE cannot be mistaken
+ * for the schema language's own.
  *
  * **Example** (Naming a property in lower camel case)
  *

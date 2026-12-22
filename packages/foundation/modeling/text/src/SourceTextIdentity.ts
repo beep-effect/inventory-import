@@ -54,10 +54,9 @@ export declare namespace SourceTextDigest {
  *
  * **Details**
  *
- * The string uses `/` as its separator. The underlying `PosixPath` schema from `@beep/schema/PosixPath`
- * rejects backslashes. {@link SourceTextIdentity} uses this locator to distinguish sources within a scope. A
- * locator with a lone surrogate cannot be written as canonical JSON, so it is
- * refused on construction and on decode.
+ * {@link SourceTextIdentity} uses this path to distinguish sources within a scope. The path uses `/` as its
+ * separator. Backslashes fail the path check, and lone surrogates fail because canonical JSON cannot
+ * represent them. Both checks apply on construction and decoding.
  *
  * **Example** (Refuse an ill-formed locator)
  *
