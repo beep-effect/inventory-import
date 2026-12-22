@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:205f37a74bd5c5e7cb0cf08d45f0c0e6b2ca4b951aab6846b82c627e9fa0feaa",
+  "review_key": "similar-code:review:v1:6c25e0e54d916353c88c4228a557f100f2e48800f03a0b36962bb560cac7f5c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The catalog test helper returns ArrayBuffer with a typed DigestFailed error. Vite hashes text and binary output as Uint8Array and treats a missing digest as a build failure."
+}

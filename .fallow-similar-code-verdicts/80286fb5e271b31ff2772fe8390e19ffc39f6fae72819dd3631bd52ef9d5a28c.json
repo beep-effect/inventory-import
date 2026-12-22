@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80286fb5e271b31ff2772fe8390e19ffc39f6fae72819dd3631bd52ef9d5a28c",
+  "review_key": "similar-code:review:v1:a2a33708168fae97765100ef42e97ade4f66e4304a7477f901c00777dac6b241",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The model rehearsal converts a string hash to padded hexadecimal text. The build accepts binary assets too and leaves encoding to each manifest consumer."
+}

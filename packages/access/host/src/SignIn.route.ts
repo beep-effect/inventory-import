@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
+import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
@@ -27,6 +28,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import * as Span from "@beep/observability/Span"
 
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
@@ -42,6 +44,7 @@ import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
+import { offlineHandler } from "./internal/offlineAccess.ts"
 import { profileVerification } from "./internal/profileVerification.ts"
 
 /**
@@ -225,3 +228,18 @@ export const SignInRoute = BetterAuth.route({
     })
   )
 })
+
+/**
+ * Mount the personal preview's signed membership check only on its configured local origin.
+ *
+ * @category layers
+ */
+export const offlineAccessRoute = (origin: string) =>
+  HttpRouter.use(
+    Effect.fnUntraced(function* (
+      router: HttpRouter.HttpRouter
+    ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory> {
+      const handler = yield* offlineHandler(origin)
+      if (O.isSome(handler)) yield* router.add("POST", "/api/auth/offline-import", handler.value)
+    })
+  )

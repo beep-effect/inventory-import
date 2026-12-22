@@ -175,6 +175,10 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     auth: auth.pipe(Layer.provide(usernameDirectory)),
     production: import.meta.env.PROD,
     docs: import.meta.env.DEV,
+    offlinePreview:
+      import.meta.env.PROD && import.meta.env.MODE === "offline-rehearsal" && O.isNone(trial) && !demoEnabled
+        ? env.OFFLINE_IMPORT_PREVIEW
+        : undefined,
     // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).
     // The binding answers with the platform's promise: taken in here, and a failure of it lets the request on.
     limit: AddressLimit.counting((key) =>

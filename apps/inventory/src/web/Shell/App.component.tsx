@@ -13,6 +13,8 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
+import { browserWindow } from "@beep/browser/Window"
+
 import { consentTitle } from "@inventory/access-web/Consent/Consent.atoms"
 import { Consent } from "@inventory/access-web/Consent/Consent.screen"
 import { deviceTitle } from "@inventory/access-web/Device/Device.atoms"
@@ -41,6 +43,13 @@ import { StalePage } from "./StalePage.component.tsx"
 const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency: "unbounded" }).pipe(
   Effect.map(([module]) => module.default)
 )
+
+// The opt-in screen exists only in an isolated build served on the local IPv4 loopback address.
+const prepareScreen =
+  import.meta.env.MODE === "offline-rehearsal" &&
+  O.exists(browserWindow(), (page) => page.location.hostname === "127.0.0.1")
+    ? O.some(loadChunk(() => import("@/Offline/Prepare.screen")).pipe(Effect.map((module) => module.Prepare)))
+    : O.none()
 
 const settingsScreen = loadChunk(() => import("./Settings.screen.tsx")).pipe(Effect.map((module) => module.Settings))
 
@@ -87,10 +96,26 @@ const developmentGallery = (path: string) => {
   return O.none()
 }
 
+const preparationPage = (path: string) => {
+  if (import.meta.env.MODE !== "offline-rehearsal" || path !== "/prepare-offline-import" || O.isNone(prepareScreen))
+    return O.none()
+  return O.some(
+    <SignedIn title="Offline import">
+      <AppShell title="Offline import">
+        <React.Suspense fallback={<Skeleton aria-label="Loading" className="mx-auto mt-8 h-64 max-w-xl" />}>
+          <LazyScreen screen={prepareScreen.value} props={{}} />
+        </React.Suspense>
+      </AppShell>
+    </SignedIn>
+  )
+}
+
 function SignedInPage({ path }: { readonly path: string }) {
   const allow = useAtomValue(consentTitle)
   const connect = useAtomValue(deviceTitle)
   const settings = A.findFirst(settingsPages, (entry) => entry.path === path)
+  const preparation = preparationPage(path)
+  if (O.isSome(preparation)) return preparation.value
   if (O.isSome(settings))
     return (
       <SignedIn title="Inventory" accountPage>
