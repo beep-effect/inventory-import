@@ -61,7 +61,7 @@ Two isolated Claude Fable 5.2 sessions read the same input independently.
 One reader asked for a direct link to the struct field that declares its
 optional type. Two fresh readings of that block accepted the added link.
 
-## Reconciliation
+## Reconciliation before hosted CI
 
 The fifth report still records its original seven findings. The two focused
 rereads are separate ballots. I matched the 529 accepted blocks in that
@@ -72,6 +72,45 @@ The combined local evidence has SHA-256
 `9f0adf95091dc4061268be346179607346c9ce3b334c758730a95627c78e772e`.
 Removing JSDoc still leaves identical source bytes in all 35 files.
 
-The pilot used 310 saved reader calls and about 164.3 reader minutes.
+Before publication the pilot used 310 saved reader calls and about 164.3 reader minutes.
 Hosted CI checks the published revision. Recompute the workspace inventory
 on the merged pilot before assigning the first wave.
+
+## What hosted CI caught
+
+[The documentation job](https://github.com/beep-effect/inventory-import/actions/runs/50982672901/job/157398180381)
+at `e9b51d24d0` found no broken links. It reported ten layout violations in five
+blocks and 37 schema leads that differed from their annotations. The prepublication
+inventory checked destinations and the readers judged navigation. Neither ran the
+layout and annotation laws. With local checks suspended, I left those checks to
+hosted CI and had already spent the reader calls when the job ran.
+
+I moved secondary paragraphs and links under **Details** and restored 36
+annotation leads. The remaining annotation on `ValueTypeFieldType` incorrectly
+promised a reference case. Neither the thirteen tags nor the encoded union
+includes that case. I corrected the description to match the existing lead.
+This changes the schema's visible description. Its members and validation
+are unchanged.
+
+The [lane plan](2026-12-22-review-lanes.md#before-either-reader-starts) now requires
+fresh package findings and zero violations of both laws before paired readings.
+For the next lane, add that prerequisite to the help for `docs fix links` and
+`docs loop --changed-blocks`. The writer should point authors to DOC-2 and DOC-11
+and tell them to put navigation below the annotation lead. This pilot leaves
+the CLI unchanged.
+
+At `45b45762b9`, beep-worker built a fresh table-schema model with 42 modules,
+829 records and 886 links. The package findings contained zero `doc-layout`
+violations and zero `doc-annotation-leads` violations. Both files listed the
+42 modules. The workspace model build hit the worker memory limit twice.
+The package extraction reported a missing target index for `apps/model` in
+`doc-links`. Only hosted CI can confirm the complete workspace result for
+this revision.
+
+After both findings files were available, two isolated Claude Fable 5.2
+readers reviewed the 41 revised blocks and the block with the corrected
+annotation. Each read two batches of 21 blocks at `45b45762b9`. Both kept
+all 42, with no disagreement or escalation. Four calls took 3.69 reader
+minutes, bringing the pilot to 314 saved calls and about 168 reader minutes.
+The combined record retains the 494 unaffected pairs and replaces 42 pairs.
+Its SHA-256 is `85f91e8fe1981a45bc8fbcd16c6f47a8acef95eccb58ed297ebe52548611c058`.
