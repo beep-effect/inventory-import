@@ -75,6 +75,10 @@ name = "better-auth-security-best-practices"
 enabled = true
 
 [[skills.config]]
+name = "better-ui"
+enabled = true
+
+[[skills.config]]
 name = "create-auth"
 enabled = true
 
@@ -107,6 +111,10 @@ name = "explorer"
 enabled = true
 
 [[skills.config]]
+name = "extract-taste"
+enabled = true
+
+[[skills.config]]
 name = "map-keeper"
 enabled = true
 
@@ -131,7 +139,15 @@ name = "grill-with-docs"
 enabled = true
 
 [[skills.config]]
+name = "improve"
+enabled = true
+
+[[skills.config]]
 name = "in-your-own-words"
+enabled = true
+
+[[skills.config]]
+name = "interface-design"
 enabled = true
 
 [[skills.config]]
@@ -220,6 +236,10 @@ enabled = true
 
 [[skills.config]]
 name = "two-factor-authentication-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "ui-sdk"
 enabled = true
 
 [[skills.config]]
