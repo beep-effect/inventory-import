@@ -11,8 +11,8 @@
  * command that declares it: that needs the stories' steps as data. That a step ran and stated every event is the
  * story's own doing (`Review.story.test.ts`, its header).
  *
- * The model's processes are held the same way. A policy counts once a story file makes one of the events that start
- * it (`<Tag>.Event.make(`). That the event is committed by a step, not only seeded with `Story.given` (seeded history
+ * The model's processes are held the same way. Each policy needs its own place in a story model and a story that
+ * makes one of its triggering events. That the event is committed by a step, not only seeded with `Story.given` (seeded history
  * starts no policy), and that the story states what the policy then records, is each story's own doing. A saga counts
  * once a story file has it at a step or a stub: `Story.saga(`, `Story.start(` or `Story.signal(` with it, or a
  * `Layer.<constructor>(` that stubs its client; an import of it, a type or a comment that names it is not counted. Both
@@ -33,6 +33,7 @@ import * as Str from "effect/String"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 
 import expiryStories from "./ConfirmPlanExpiry.story.test.ts?raw"
+import deadlineRetries from "./DeadlineRetries.story.test.ts?raw"
 import groupStories from "./Group.story.test.ts?raw"
 import itemStories from "./Item.story.test.ts?raw"
 import retryStories from "./PolicyRetries.story.test.ts?raw"
@@ -194,7 +195,9 @@ const unstarted: {
   return {
     policies: A.filter(
       processes.policies,
-      (policy) => !A.some(policy.on, (tag) => said(new RegExp(`(?<![\\w$])${tag}(?:\\.Event)?\\.make\\(`)))
+      (policy) =>
+        !said(new RegExp(`policies:\\s*\\[[^\\]]*\\b${policy.name}\\b`)) ||
+        !A.some(policy.on, (tag) => said(new RegExp(`(?<![\\w$])${tag}(?:\\.Event)?\\.make\\(`)))
     ),
     sagas: A.filter(
       processes.sagas,
@@ -203,7 +206,7 @@ const unstarted: {
   }
 })
 
-const processStories = [...stories, deadlineStories, retryStories, channelStories]
+const processStories = [...stories, deadlineStories, deadlineRetries, retryStories, channelStories]
 
 describe("every policy and every saga of the model has a story", () => {
   it("each policy is started by an event a story makes, and each saga is named by a story", () => {
@@ -227,6 +230,12 @@ describe("every policy and every saga of the model has a story", () => {
       ["ArchiveOnIdle"],
       ["ArchiveImports"]
     ])
+  })
+
+  it("names the missing channel policy even though the write policy still handles the same confirm", () => {
+    const without = A.map(processStories, Str.replaceAll("policies: [TellTheChannel]", "policies: []"))
+    const missing = unstarted(processesOf(), without)
+    expect(A.map(missing.policies, (policy) => policy.name)).toEqual(["TellTheChannel"])
   })
 
   it("names the saga whose only steps are taken out, and does not count its import or a comment", () => {
