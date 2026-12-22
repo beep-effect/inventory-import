@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { Story } from "@alchemy.run/domain/Story"
 
@@ -332,7 +333,7 @@ it.effect("an edit of a legacy item with two preferred vendors returns the intac
     vendors: [preferred, { ...preferred, vendorName: "Second" }]
   })
   return story(
-    Story.given(bolt, ItemCreated.Event.make({ ...created(ana), fields })),
+    Story.given(bolt, ItemCreated.Event.make(Struct.assign(created(ana), { fields }))),
     Story.provide(CurrentActor, dana),
     Story.when(edit, firstPress),
     Story.rejected(ItemChanged.make({ fields, aisle: "", version: "v1" })),

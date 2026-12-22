@@ -765,7 +765,8 @@ describe("an item edited again after its save has answered, before the table is 
       // even while the table is still waiting. A model accepting every version would pass both saves above.
       const original = yield* Effect.fromOption(A.head(sent))
       const stale = yield* member.EditItem(original, { commandId: "stale-tab" }).pipe(Effect.flip, Effect.orDie)
-      expect(stale).toMatchObject({ _tag: "ItemChanged", version: versions[1] })
+      assertTrue(ItemChanged.is(stale), "the tab still has the first revision")
+      expect(stale.version).toBe(versions[1])
       const kept = yield* held.stored
       expect(kept).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
 
