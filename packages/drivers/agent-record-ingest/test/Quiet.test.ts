@@ -1,6 +1,7 @@
 /**
  * The silence threshold applies independently to every enrolled harness.
  *
+ * @see {@link quietOnes} for the silence rule exercised by these cases
  * @packageDocumentation
  */
 
