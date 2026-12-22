@@ -353,7 +353,7 @@ it.effect.prop(
       const after = yield* items.get(ref)
       if (press.commandId === "stale") {
         assertTrue("rejection" in prediction)
-        assertTrue(S.is(EditItem.ItemChanged)(prediction.rejection))
+        assertTrue(EditItem.ItemChanged.is(prediction.rejection))
         assertFailure(sent, prediction.rejection)
         expect(after).toEqual(before)
       } else {
