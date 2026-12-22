@@ -69,8 +69,8 @@ const snapshot = Effect.gen(function* () {
 
 const reading = { method: "GET", body: O.none(), extra: {} } as const
 
-const seedClient = Layer.unwrap(
-  Effect.map(TestFetch, ({ handle }) =>
+const seedClient = TestFetch.pipe(
+  Effect.map(({ handle }) =>
     standInHttp((request) =>
       request.pipe(
         // The in-process handler needs the same Host as a server would see on this origin.
@@ -81,7 +81,8 @@ const seedClient = Layer.unwrap(
         Effect.map((response) => HttpClientResponse.fromWeb(request, response))
       )
     )
-  )
+  ),
+  Layer.unwrap
 )
 
 // Both the seed command and the SQL snapshots use this one site's database.

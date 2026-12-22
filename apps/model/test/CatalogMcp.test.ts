@@ -25,7 +25,7 @@ it.effect(
   "lists only the two read-only Items queries",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const memory = InMemory.make()
-    const services = yield* Layer.build(hostedOn(memory.layer)).pipe(Effect.orDie)
+    const services = yield* memory.layer.pipe(hostedOn, Layer.build, Effect.orDie)
     const source = yield* bolt
     yield* seedItemsOnCron().pipe(
       Effect.provideService(
