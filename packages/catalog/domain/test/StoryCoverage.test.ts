@@ -11,9 +11,9 @@
  * command that declares it: that needs the stories' steps as data. That a step ran and stated every event is the
  * story's own doing (`Review.story.test.ts`, its header).
  *
- * The model's processes are held the same way. A policy counts once a story file makes one of the events that start
- * it (`<Tag>.Event.make(`). That the event is committed by a step, not only seeded with `Story.given` (seeded history
- * starts no policy), and that the story states what the policy then records, is each story's own doing. A saga counts
+ * The model's processes are held the same way. Each policy needs its own place in a story model and a story that
+ * makes each of its triggering events in a file that declares the policy. The story itself must commit the event
+ * and check what the policy records. Seeding history with `Story.given` starts no policy. A saga counts
  * once a story file has it at a step or a stub: `Story.saga(`, `Story.start(` or `Story.signal(` with it, or a
  * `Layer.<constructor>(` that stubs its client; an import of it, a type or a comment that names it is not counted. Both
  * lists are read from the model (`Catalog.definitions.policies`, and its sagas from the static the model class holds),
@@ -33,6 +33,7 @@ import * as Str from "effect/String"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 
 import expiryStories from "./ConfirmPlanExpiry.story.test.ts?raw"
+import deadlineRetries from "./DeadlineRetries.story.test.ts?raw"
 import groupStories from "./Group.story.test.ts?raw"
 import itemStories from "./Item.story.test.ts?raw"
 import retryStories from "./PolicyRetries.story.test.ts?raw"
@@ -192,10 +193,17 @@ const unstarted: {
 } = dual(2, (processes: Processes, stories: ReadonlyArray<string>): Processes => {
   const said = (pattern: RegExp) => A.some(stories, (story) => pattern.test(story))
   return {
-    policies: A.filter(
-      processes.policies,
-      (policy) => !A.some(policy.on, (tag) => said(new RegExp(`(?<![\\w$])${tag}(?:\\.Event)?\\.make\\(`)))
-    ),
+    policies: A.filter(processes.policies, (policy) => {
+      const named = new RegExp(`policies:\\s*\\[[^\\]]*\\b${policy.name}\\b`)
+      const ownStories = A.filter(stories, (story) => named.test(story))
+      return (
+        A.isReadonlyArrayEmpty(ownStories) ||
+        !A.every(policy.on, (tag) => {
+          const trigger = new RegExp(`(?<![\\w$])${tag}(?:\\.Event)?\\.make\\(`)
+          return A.some(ownStories, (story) => trigger.test(story))
+        })
+      )
+    }),
     sagas: A.filter(
       processes.sagas,
       (saga) => !said(new RegExp(`(?:Story\\.(?:saga|start|signal)|Layer\\.\\w+)\\(${saga}(?![\\w$])`))
@@ -203,7 +211,7 @@ const unstarted: {
   }
 })
 
-const processStories = [...stories, deadlineStories, retryStories, channelStories]
+const processStories = [...stories, deadlineStories, deadlineRetries, retryStories, channelStories]
 
 describe("every policy and every saga of the model has a story", () => {
   it("each policy is started by an event a story makes, and each saga is named by a story", () => {
@@ -227,6 +235,20 @@ describe("every policy and every saga of the model has a story", () => {
       ["ArchiveOnIdle"],
       ["ArchiveImports"]
     ])
+  })
+
+  it("names the missing channel policy even though the write policy still handles the same confirm", () => {
+    const without = A.map(processStories, Str.replaceAll("policies: [TellTheChannel]", "policies: []"))
+    const missing = unstarted(processesOf(), without)
+    expect(A.map(missing.policies, (policy) => policy.name)).toEqual(["TellTheChannel"])
+  })
+
+  it("requires a take-back in the channel policy's own stories even though the walk has one", () => {
+    const without = A.map(processStories, (story) =>
+      story === channelStories ? Str.replaceAll(story, "ImportTakenBack.Event.make(", "Elsewhere.Event.make(") : story
+    )
+    const missing = unstarted(processesOf(), without)
+    expect(A.map(missing.policies, (policy) => policy.name)).toEqual(["TellTheChannel"])
   })
 
   it("names the saga whose only steps are taken out, and does not count its import or a comment", () => {
