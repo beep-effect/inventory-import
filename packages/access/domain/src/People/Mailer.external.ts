@@ -9,24 +9,17 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
+import { MemberId } from "@inventory/kernel/Ids"
+import { noticeFields, noticeReceipt } from "@inventory/kernel/Notice"
 import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../internal/identity.ts"
 
 const delivery = {
+  ...noticeFields,
   role: Role,
   by: MemberId,
-  to: AccountEmail.pipe(S.annotateKey({ description: "The intended recipient's current account address" })),
-  organizationId: OrganizationId,
-  key: S.NonEmptyString.check(S.isMaxLength(256)).pipe(
-    S.annotateKey({ description: "The event stream and sequence used for delivery retries" })
-  )
-}
-const success = {
-  delivery: S.Literals(["Sent", "NotSent"]).pipe(
-    S.annotateKey({ description: "Whether the sender accepted the notice or delivery was off" })
-  )
+  to: AccountEmail.pipe(S.annotateKey({ description: "The intended recipient's current account address" }))
 }
 
 /**
@@ -41,7 +34,7 @@ const success = {
 export class Mailer extends Domain.ExternalSystem(
   "Mailer",
   {
-    added: { args: delivery, success }
+    added: { args: delivery, success: noticeReceipt }
   },
   $I.named("Mailer", { description: "Tell the account holder about their new membership" })
 ) {}

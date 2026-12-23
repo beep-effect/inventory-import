@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -22,9 +23,10 @@ import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinC
 import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
 import { Mailer } from "@inventory/access-domain/People/Mailer.external"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
-import { OrganizationId, UserId, MemberId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 
 import { MailOnAdd, mailOnAdd } from "../src/People/MailOnAdd.policy.ts"
+
 class PeopleNotices extends Domain.Model("PeopleNotices", {
   aggregates: [Organization, Member, MemberAccount],
   decisions: Access.decisions,

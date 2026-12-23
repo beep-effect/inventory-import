@@ -19,16 +19,16 @@ import { ForgetOrganization } from "../src/Organization/ForgetOrganization.rewri
 import {
   ana,
   bo,
+  claimRef,
   cy,
   dee,
-  prairie,
-  prairieHistory,
+  hal,
   harbor,
   harborHistory,
-  hal,
   ivy,
   memberRef,
-  claimRef
+  prairie,
+  prairieHistory
 } from "./people.ts"
 
 class AccessDeparture extends Domain.Model("AccessDeparture", {

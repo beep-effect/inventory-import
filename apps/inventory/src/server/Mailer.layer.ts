@@ -4,19 +4,19 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as HttpClient from "effect/http/HttpClient"
-
-import * as Resend from "@distilled.cloud/resend"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Mailer } from "@inventory/access-domain/People/Mailer.external"
 import { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
 import { Invariant } from "@inventory/kernel/Invariant"
+
+import { sendThroughResend } from "./Resend.service.ts"
 
 type Request =
   | Parameters<Context.Service.Shape<typeof Mailer>["added"]>[0]
@@ -49,23 +49,17 @@ export const noticeMailer = (sender: O.Option<Sender>) => {
       return off
     }
     const { key, from, allows, words, http } = sender.value
-    const provider = Context.make(HttpClient.HttpClient, http).pipe(
-      Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
-      Context.add(Resend.Retry.Retry, { while: () => false })
-    )
+    const send = sendThroughResend({ from, key, http })
     return (request: Request) => {
       const { to, key } = request
       if (!allows(to)) return Effect.succeed({ delivery: "NotSent" as const })
       const body = words(request)
-      return Resend.createEmail({
-        from,
-        to: [Redacted.value(to)],
+      return send({
+        to: Redacted.value(to),
         subject: body.subject,
         text: body.text,
         idempotencyKey: key
       }).pipe(
-        Effect.provideContext(provider),
-        Effect.asVoid,
         Effect.catchTag("IdempotencyKeyReused", () => Effect.void),
         Effect.catch(() => Effect.die(Invariant.make({ message: "The notice could not be delivered" }))),
         Effect.as({ delivery: "Sent" as const })

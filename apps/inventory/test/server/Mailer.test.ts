@@ -21,9 +21,10 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { Mailer } from "@inventory/access-domain/People/Mailer.external"
 import { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
 import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
-import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { noticeMailer } from "../../src/server/Mailer.layer.ts"
+
 const organizationId = OrganizationId.make("org_prairie")
 const by = MemberId.make("ana")
 const added = {

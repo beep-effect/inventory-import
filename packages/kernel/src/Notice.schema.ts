@@ -1,0 +1,34 @@
+/**
+ * Delivery fields shared by membership and import notices. Each domain supplies its own address schema.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { OrganizationId } from "./Ids.id.ts"
+
+/**
+ * Scope and stable retry key for a notice about one committed event.
+ *
+ * @category models
+ */
+export const noticeFields = {
+  organizationId: OrganizationId.annotateKey({ description: "The organization the notice belongs to" }),
+  key: S.NonEmptyString.check(S.isMaxLength(256)).pipe(
+    S.annotateKey({ description: "The event stream and sequence used for delivery retries" })
+  )
+}
+
+/**
+ * The sender can decline delivery when disabled or when the recipient is outside its allowed list.
+ *
+ * @category models
+ */
+export const noticeReceipt = {
+  delivery: LiteralKit(["Sent", "NotSent"]).pipe(
+    S.annotateKey({ description: "Whether the sender accepted the notice" })
+  )
+}

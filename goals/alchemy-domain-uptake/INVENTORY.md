@@ -733,7 +733,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### catalog-45: A mail when an import is in, and its correction when it is taken back
 
-- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The test mailer receives the event counts and separate retry keys in order. Live notices and their timing remain open.
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The original story checked the counts at each press. The [December 23 decision](../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md) gives both final results to the confirmer. The [revised story](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts) awaits CI. The sender, wording and live delivery stay open.
 - **Block**: Policy, ExternalSystem
 - **Where**: `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`, `packages/catalog/model/src/Import/Import.aggregate.ts:27`, `packages/catalog/model/src/Import/Import.aggregate.ts:287`, `packages/catalog/model/src/Import/Imports.handler.ts:869`, `packages/catalog/model/src/Import/Imports.handler.ts:883`
 - **Today**: A confirm and a take-back answer the request that made them and write one audit line each; nothing tells the person afterwards, and no mail client is installed. In the model, `ImportConfirmed` and `ImportTakenBack` carry the counts and `by`; neither an event nor the state of `Import` holds the file's name.
@@ -2653,6 +2653,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### ops-01: When an organization leaves, an operator's command deletes its objects and its rows in every table
 
+- **[Decided December 23](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md)**. Keep a lasting list of each organization's records, include existing records and refuse changes to that organization during deletion. Implementation is open.
 - **[Checked December 22](history/2026-12-22-membership-and-notices.md#departure)**. Partial. The per-instance deletes have stories. The operator path, historical key discovery and store cleanup remain open.
 - **Block**: Rewrite, Saga, Projection, Command, Api, CLI
 - **Where**: `packages/access/host/src/AuthOptions.config.ts:93-96`, `packages/access/host/src/PeopleStore.adapter.ts:175-177`, `packages/catalog/host/src/ImportStore.adapter.ts:938-963`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:6-9`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:53`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:86`, `packages/catalog/domain/src/Catalog.model.ts:76`, `explorations/alchemy-domain/DECISIONS.md:304`, `explorations/alchemy-domain/BRIEF.md:2065`
@@ -2670,6 +2671,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### ops-02: The operator records that an organization has left
 
+- **[Decided December 23](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md)**. The command needs the same list and write exclusion as ops-01. Neither is in place yet.
 - **[Checked December 22](history/2026-12-22-membership-and-notices.md#departure)**. Open after the no-sealing decision. The departure command, event and cleanup still need a coordinated run.
 - **Closed in part**: 2026-12-15. The shred is closed: nothing is sealed here ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md); [SPEC](SPEC.md), Non-goals) and his answer to decision 39 deletes ([DECISIONS](../../explorations/alchemy-domain/DECISIONS.md)), so the `vault.shred` of `ShredOnClosing`, the keys and the sealed-field story go. What stays open: the operator's command on `AdminApi` that records an organization has left, its event, and the delete of its rows, built with ops-01.
 - **Block**: Sealed, Vault, Policy, Command, Projection, CLI

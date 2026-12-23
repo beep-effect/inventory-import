@@ -8,7 +8,7 @@ description: The checks on December 22 for membership, tenant isolation, the tes
 
 I checked [the inventory](../INVENTORY.md) against main at `193956ab0a`. I ran the package tests and controls
 one at a time on beep-worker. The controls changed temporary copies. I restored them before running the passing tests.
-The last code revision here is `de9dabfbc5`. Nobody sent mail, deleted a real organization's data or deployed a stage.
+The last code revision checked on December 22 was `de9dabfbc5`. Nobody sent mail, deleted a real organization's data or deployed a stage.
 
 ## The local import and suggestion scores
 
@@ -84,3 +84,15 @@ the event sequence and removing the header each broke the corresponding test.
 The policies run only in test models. [Reset by code](../../../apps/inventory/test/server/TrialMail.test.ts)
 continues separately. The event counts can differ from the final result after item writes. Production wording,
 sender, timing and recipients for corrections still need confirmation before these notices can be enabled.
+
+### December 23 follow-up
+
+Benjamin [chose the original confirmer](../../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md)
+for both notices. The [view](../../../packages/catalog/domain/src/Import/ImportNoticeRecipient.view.ts) keeps the
+confirmer with the completion that supplies the final counts. The revised story has Ana confirm and Bo take the
+import back. The write creates 145 of 146 planned items and replaces two of three. The walk keeps one of those
+145 items. Both calls go to Ana and each retry keeps its own key. These are the new expectations for CI.
+December 22's results cover the earlier behavior only.
+
+For departure, [the per-organization list](../../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md)
+still needs to include historical keys and prevent writes during deletion. No real deletion was attempted.
