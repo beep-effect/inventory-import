@@ -15,16 +15,25 @@
  */
 
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
-import { Repo } from "../../Repo.service.ts"
+import { Repo, ToolCleanup } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { sendSteers } from "./T3Cli.rules.ts"
 import { runT3 } from "./T3Cli.task.ts"
 import { ThreadSendFailed } from "./Wake.errors.ts"
 import type { ThreadPost } from "./Wake.schema.ts"
 import { ThreadShow } from "./Wake.schema.ts"
+
+/**
+ * Time allowed for one pending request lookup, including a retry through the running server. Only the read is
+ * bounded because interrupting a send could leave delivery uncertain.
+ *
+ * @category constants
+ */
+export const THREAD_LOOKUP_LIMIT = Duration.seconds(10)
 
 /**
  * The send's contract.
@@ -76,7 +85,19 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
         args: ["thread", "show", threadId, "--messages", "0", "--json"],
         stdin: "",
         failed: (said) => ThreadSendFailed.make({ said })
-      }).pipe(Effect.provideService(Repo, repo))
+      }).pipe(
+        Effect.provideService(Repo, repo),
+        Effect.provideService(ToolCleanup, { forceKillAfter: Duration.zero }),
+        Effect.timeoutOrElse({
+          duration: THREAD_LOOKUP_LIMIT,
+          orElse: () =>
+            Effect.fail(
+              ThreadSendFailed.make({
+                said: `t3 thread show could not read the pending request count within ${Duration.toSeconds(THREAD_LOOKUP_LIMIT)} seconds`
+              })
+            )
+        })
+      )
       const { thread } = yield* ThreadShow.FromJson.decodeEffect(answer).pipe(
         Effect.mapError(() => ThreadSendFailed.make({ said: "t3 thread show returned no valid pending request count" }))
       )

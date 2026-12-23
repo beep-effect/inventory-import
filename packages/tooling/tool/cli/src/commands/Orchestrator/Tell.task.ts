@@ -158,7 +158,7 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
           onSuccess: () => O.none()
         })
       ),
-    { concurrency: 1 }
+    { concurrency: 4 }
   )
   const blocked = A.getSomes(checks)
   const deferred = A.flatMap(routes, ({ pull, reached }) =>

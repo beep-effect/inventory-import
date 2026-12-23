@@ -9,11 +9,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -48,7 +52,8 @@ import {
 } from "../src/commands/Orchestrator/Tell.schema.ts"
 import { orchestratorTell } from "../src/commands/Orchestrator/Tell.task.ts"
 import { TellGitHub } from "../src/commands/Orchestrator/TellGitHub.service.ts"
-import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { THREAD_LOOKUP_LIMIT, ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
@@ -411,8 +416,10 @@ const redPull = (number: number, ids: ReadonlyArray<number>, minutesAgo: number)
 const passOn = Effect.fnUntraced(function* ({
   holder,
   owner,
-  scenario
+  scenario,
+  readiness
 }: {
+  readonly readiness?: Pick<ThreadSendShape, "checkReady">
   readonly scenario?: {
     readonly owners: ReadonlyArray<{ readonly id: string; readonly owns: string }>
     readonly pulls: ReadonlyArray<TellPull>
@@ -496,6 +503,7 @@ const passOn = Effect.fnUntraced(function* ({
                 : Effect.void
             )
           ),
+        ...readiness,
         steer: (post) =>
           Ref.update(calls, A.append("steer")).pipe(
             Effect.andThen(
@@ -651,6 +659,66 @@ describe("orchestrator tell", () => {
 })
 
 describe("the tell's T3 CLI", () => {
+  it.effect("times out a stalled lookup without spending a log read or blocking a ready owner", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+case "$*" in
+  "thread show thread-stuck --messages 0 --json")
+    trap '' TERM
+    : > started
+    exec sleep 60 ;;
+  "thread show thread-ready --messages 0 --json") echo '{"thread":{"pendingRequestCount":0}}' ;;
+  *) exit 2 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3"])
+        const threads = Context.get(yield* Layer.build(ThreadSend.layer), ThreadSend)
+        const ready = yield* Deferred.make<void>()
+        const checkReady: ThreadSendShape["checkReady"] = (threadId) =>
+          threads.checkReady(threadId).pipe(Effect.tap(() => Deferred.succeed(ready, undefined)))
+        const fiber = yield* passOn({
+          holder: "dankstation",
+          readiness: { checkReady },
+          scenario: {
+            owners: [
+              { id: "stuck", owns: "#12" },
+              { id: "ready", owns: "#13" }
+            ],
+            pulls: [redPull(12, [7], 20), redPull(13, [8], 1)],
+            blocked: [],
+            kept: []
+          }
+        }).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+          ),
+          Effect.forkChild
+        )
+        yield* Deferred.await(ready)
+        yield* repo
+          .exists(repo.join(repo.root, "started"))
+          .pipe(
+            Effect.repeat({ until: (started) => started, schedule: Schedule.spaced("10 millis") }),
+            TestClock.withLive
+          )
+        yield* TestClock.adjust(THREAD_LOOKUP_LIMIT)
+        const [pass, posts, written, logs] = yield* Fiber.join(fiber)
+        expect(logs).toStrictEqual([8])
+        expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-ready"])
+        expect(A.map(written, (entry) => [entry.jobId, entry.outcome])).toStrictEqual([[8, "Sent"]])
+        expect(OrchestratorTell.guards.Ran(pass) && pass.waiting).toBe(1)
+        expect(
+          A.some(tellLines(pass), (line) => Str.includes("pending request count within 10 seconds")(line.text))
+        ).toBe(true)
+      })
+    )
+  )
+
   it.effect("only sends after it reads zero pending requests from the owner", () =>
     inTree(
       {
