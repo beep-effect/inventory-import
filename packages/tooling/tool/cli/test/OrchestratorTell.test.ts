@@ -12,7 +12,6 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
@@ -362,7 +361,7 @@ const recordOn = ({
   owners
 }: {
   readonly machine: string
-  readonly owners: ReadonlyArray<string>
+  readonly owners: ReadonlyArray<{ readonly id: string; readonly owns: string }>
 }): RoleRecord =>
   RoleRecord.make({
     version: 1,
@@ -385,13 +384,13 @@ const recordOn = ({
     released: false,
     sweepMinutes: 30,
     predecessor: O.none(),
-    register: A.map(owners, (id) =>
+    register: A.map(owners, ({ id, owns }) =>
       RegisterUnit.make({
         id,
         kind: "thread",
         address: `thread-${id}`,
         machine,
-        owns: "#12",
+        owns,
         state: "running",
         waitsOn: O.none(),
         lastContact: now,
@@ -400,11 +399,26 @@ const recordOn = ({
     )
   })
 
-/** A pass at noon on `dankstation` over one red job of a pull request whose body has no provenance footer. */
+/** A pull request with no footer, routed through the register. */
+const redPull = (number: number, ids: ReadonlyArray<number>, minutesAgo: number): TellPull =>
+  TellPull.make({
+    number,
+    body: "No footer here",
+    failed: A.map(ids, (jobId) => failedJob({ pull: number, jobId, minutesAgo, file: ciFile }))
+  })
+
+/** A pass at noon on `dankstation`, with the calls and the record it wrote. */
 const passOn = Effect.fnUntraced(function* ({
   holder,
-  owner
+  owner,
+  scenario
 }: {
+  readonly scenario?: {
+    readonly owners: ReadonlyArray<{ readonly id: string; readonly owns: string }>
+    readonly pulls: ReadonlyArray<TellPull>
+    readonly blocked: ReadonlyArray<string>
+    readonly kept: ReadonlyArray<ToldEntry>
+  }
   readonly holder: string
   readonly owner?: {
     readonly open: boolean
@@ -413,31 +427,38 @@ const passOn = Effect.fnUntraced(function* ({
     readonly failSend?: boolean
   }
 }): Effect.fn.Return<
-  readonly [OrchestratorTell, ReadonlyArray<ThreadPost>, ReadonlyArray<ToldEntry>, number, ReadonlyArray<string>],
+  readonly [
+    OrchestratorTell,
+    ReadonlyArray<ThreadPost>,
+    ReadonlyArray<ToldEntry>,
+    ReadonlyArray<number>,
+    ReadonlyArray<string>
+  ],
   never,
   Scope.Scope
 > {
   yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
   const posts = yield* Ref.make(A.empty<ThreadPost>())
   const written = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
-  const logs = yield* Ref.make(0)
+  const logs = yield* Ref.make(A.empty<number>())
+  const { owners, pulls, blocked, kept } = {
+    owners: O.isSome(O.fromUndefinedOr(owner)) ? [{ id: "owner", owns: "#12" }] : [],
+    pulls: [redPull(12, [7], 1)],
+    blocked: A.empty<string>(),
+    kept: A.empty<ToldEntry>(),
+    ...scenario
+  }
   const calls = yield* Ref.make(A.empty<string>())
   const tip = RoleTip.make({
     commit: O.some("62821d867c5720dae16e48f3ee50a5cf16ae6c79"),
-    record: O.some(recordOn({ machine: holder, owners: O.isSome(O.fromUndefinedOr(owner)) ? ["owner"] : [] }))
+    record: O.some(recordOn({ machine: holder, owners }))
   })
   const subject = { open: true, head: currentHead, failLookup: false, failSend: false, ...owner }
   const built = yield* Layer.build(
     Layer.mergeAll(
       Layer.mock(TellGitHub)({
-        failedJobs: Effect.succeed([
-          TellPull.make({
-            number: 12,
-            body: "No footer here",
-            failed: [failedJob({ pull: 12, jobId: 7, minutesAgo: 1, file: ciFile })]
-          })
-        ]),
-        jobLog: () => Ref.update(logs, Num.increment).pipe(Effect.as(log)),
+        failedJobs: Effect.succeed(pulls),
+        jobLog: (jobId) => Ref.update(logs, A.append(jobId)).pipe(Effect.as(log)),
         jobAnnotations: () => Effect.succeed([]),
         coreQuota: Effect.succeed(CoreQuota.make({ limit: 5000, remaining: 4000, resetsAt: now }))
       }),
@@ -467,6 +488,14 @@ const passOn = Effect.fnUntraced(function* ({
           )
       }),
       Layer.mock(ThreadSend)({
+        checkReady: (threadId) =>
+          Ref.update(calls, A.append(threadId)).pipe(
+            Effect.andThen(
+              A.contains(blocked, threadId)
+                ? Effect.fail(ThreadSendFailed.make({ said: "waiting for the operator" }))
+                : Effect.void
+            )
+          ),
         steer: (post) =>
           Ref.update(calls, A.append("steer")).pipe(
             Effect.andThen(
@@ -478,7 +507,7 @@ const passOn = Effect.fnUntraced(function* ({
       }),
       Layer.mock(ThreadStart)({ machine: Effect.succeed("dankstation") }),
       Layer.sync(ToldRecord, () => {
-        const read: ToldRecordShape["read"] = Effect.succeed(A.empty())
+        const read: ToldRecordShape["read"] = Effect.succeed(kept)
         const write: ToldRecordShape["write"] = (entries) => Ref.set(written, entries)
         return ToldRecord.of({ read, write })
       })
@@ -490,13 +519,72 @@ const passOn = Effect.fnUntraced(function* ({
 
 describe("orchestrator tell", () => {
   it.effect(
+    "spends no reads on ten older jobs whose owner is waiting, even across two pull requests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [pass, posts, written, logs, calls] = yield* passOn({
+        holder: "dankstation",
+        scenario: {
+          owners: [
+            { id: "busy", owns: "#12 #13" },
+            { id: "ready", owns: "#14" }
+          ],
+          pulls: [redPull(12, A.range(1, 9), 30), redPull(13, [10], 20), redPull(14, [11], 1)],
+          blocked: ["thread-busy"],
+          kept: []
+        }
+      })
+      expect(calls).toStrictEqual(["thread-busy", "thread-ready", "target", "steer"])
+      expect(logs).toStrictEqual([11])
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-ready"])
+      expect(A.map(written, (entry) => entry.jobId)).toStrictEqual([11])
+      expect(OrchestratorTell.guards.Ran(pass) && pass.waiting).toBe(10)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "defers both owners until the request clears, then tells each once and records the job",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const shared = {
+        owners: [
+          { id: "ready", owns: "#12" },
+          { id: "busy", owns: "#12" }
+        ],
+        pulls: [redPull(12, [7], 1)]
+      }
+      const [pass, posts, kept, logs, calls] = yield* passOn({
+        holder: "dankstation",
+        scenario: { ...shared, blocked: ["thread-busy"], kept: [] }
+      })
+      expect(calls).toStrictEqual(["thread-ready", "thread-busy"])
+      expect(posts).toStrictEqual([])
+      expect(logs).toStrictEqual([])
+      expect(kept).toStrictEqual([])
+      expect(A.some(tellLines(pass), (line) => Str.includes("waiting for the operator")(line.text))).toBe(true)
+      const [, sent, written, reads] = yield* passOn({
+        holder: "dankstation",
+        scenario: { ...shared, blocked: [], kept }
+      })
+      expect(reads).toStrictEqual([7])
+      expect(A.map(sent, (post) => post.threadId)).toStrictEqual(["thread-ready", "thread-busy"])
+      expect(A.map(written, (entry) => [entry.jobId, entry.outcome])).toStrictEqual([[7, "Sent"]])
+      const [, repeats, , rereads, rechecks] = yield* passOn({
+        holder: "dankstation",
+        scenario: { ...shared, blocked: [], kept: written }
+      })
+      expect(repeats).toStrictEqual([])
+      expect(rereads).toStrictEqual([])
+      expect(rechecks).toStrictEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "checks the current head immediately before steering the owner",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const [, posts, written, , calls] = yield* passOn({
         holder: "dankstation",
         owner: { open: true, head: currentHead }
       })
-      expect(calls).toStrictEqual(["target", "steer"])
+      expect(calls).toStrictEqual(["thread-owner", "target", "steer"])
       expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-owner"])
       expect(A.map(written, (entry) => entry.outcome)).toStrictEqual(["Sent"])
     }, Effect.scoped)
@@ -510,7 +598,7 @@ describe("orchestrator tell", () => {
         { open: true, head: "12821d867c5720dae16e48f3ee50a5cf16ae6c79", reason: "head changed" }
       ]) {
         const [pass, posts, written, , calls] = yield* passOn({ holder: "dankstation", owner: target })
-        expect(calls).toStrictEqual(["target"])
+        expect(calls).toStrictEqual(["thread-owner", "target"])
         expect(posts).toStrictEqual([])
         expect(written).toStrictEqual([])
         expect(A.some(tellLines(pass), (line) => Str.includes(target.reason)(line.text))).toBe(true)
@@ -526,7 +614,7 @@ describe("orchestrator tell", () => {
           holder: "dankstation",
           owner: { open: true, head: currentHead, failLookup, failSend: !failLookup }
         })
-        expect(calls).toStrictEqual(failLookup ? ["target"] : ["target", "steer"])
+        expect(calls).toStrictEqual(failLookup ? ["thread-owner", "target"] : ["thread-owner", "target", "steer"])
         expect(posts).toStrictEqual([])
         expect(written).toStrictEqual([])
         const deliveries = OrchestratorTell.guards.Ran(pass) ? pass.deliveries : []
@@ -545,7 +633,7 @@ describe("orchestrator tell", () => {
       const [pass, posts, , logs] = yield* passOn({ holder: "beep-worker" })
       expect(OrchestratorTell.guards.Elsewhere(pass)).toBe(true)
       expect(A.isReadonlyArrayEmpty(posts)).toBe(true)
-      expect(logs).toBe(0)
+      expect(logs).toStrictEqual([])
     }, Effect.scoped)
   )
 
@@ -555,7 +643,7 @@ describe("orchestrator tell", () => {
       const [pass, posts, written, logs] = yield* passOn({ holder: "dankstation" })
       expect(OrchestratorTell.guards.Ran(pass)).toBe(true)
       expect(A.isReadonlyArrayEmpty(posts)).toBe(true)
-      expect(logs).toBe(1)
+      expect(logs).toStrictEqual([7])
       expect(A.map(written, (entry) => [entry.jobId, entry.outcome])).toStrictEqual([[7, "Unreachable"]])
       expect(A.some(tellLines(pass), (line) => Str.includes("no T3 thread to tell")(line.text))).toBe(true)
     }, Effect.scoped)

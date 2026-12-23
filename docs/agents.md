@@ -101,7 +101,9 @@ ask a shared checker about the saved bytes. The checker is off by default. A mis
 leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
 
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
-the session that owns the pull request. Read those lines before requesting a log.
+the sessions that own the pull request. If any owner has a pending request or its count cannot be
+read, the timer defers the entire pull request before reading logs. Jobs can age out untold an hour
+after they fail. Read any lines you received before requesting a log.
 
 ### Check which edit hook a session used
 

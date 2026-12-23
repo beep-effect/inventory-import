@@ -15,7 +15,9 @@ git fetch origin refs/heads/main:refs/remotes/origin/main
 git worktree list --porcelain
 ```
 
-If the dated name already exists, inspect its worktree, local and remote tips, dirty files and PR. Resume the same update where it stopped. Preserve other work. If today's run already merged, report its PR. For a new run, start the branch in this worktree:
+If the dated name already exists, inspect its worktree, local and remote tips, dirty files and PR. Resume the same update where it stopped. Preserve other work. If today's run already merged, report its PR.
+
+Before starting a new run, require `git status --porcelain` to print nothing in this worktree. If it prints anything, stop, leave the work untouched and report it. Otherwise start the branch with the following command.
 
 ```sh
 git switch --no-track -c "$branch" origin/main

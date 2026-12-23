@@ -34,6 +34,8 @@ import { ThreadShow } from "./Wake.schema.ts"
 export interface ThreadSendShape {
   /** Gives the message to the thread as its next turn; a busy thread gets it when its turn ends. */
   readonly send: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
+  /** Fails if the thread is waiting for the operator or its pending request count cannot be read. */
+  readonly checkReady: (threadId: string) => Effect.Effect<void, ThreadSendFailed>
   /** Gives the message to a busy thread inside its running turn when the CLI can, and as its next turn when not. */
   readonly steer: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
 }
@@ -67,12 +69,11 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       Effect.orElseSucceed(() => false),
       Effect.provideService(Repo, repo)
     )
-    const steer: ThreadSendShape["steer"] = Effect.fn("ThreadSend.steer")(function* (
-      post: ThreadPost
+    const checkReady: ThreadSendShape["checkReady"] = Effect.fn("ThreadSend.checkReady")(function* (
+      threadId: string
     ): Effect.fn.Return<void, ThreadSendFailed, never> {
-      const steers = yield* canSteer
       const answer = yield* runT3({
-        args: ["thread", "show", post.threadId, "--messages", "0", "--json"],
+        args: ["thread", "show", threadId, "--messages", "0", "--json"],
         stdin: "",
         failed: (said) => ThreadSendFailed.make({ said })
       }).pipe(Effect.provideService(Repo, repo))
@@ -82,8 +83,14 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       if (thread.pendingRequestCount > 0) {
         return yield* ThreadSendFailed.make({ said: "the thread is waiting for the operator" })
       }
+    })
+    const steer: ThreadSendShape["steer"] = Effect.fn("ThreadSend.steer")(function* (
+      post: ThreadPost
+    ): Effect.fn.Return<void, ThreadSendFailed, never> {
+      const steers = yield* canSteer
+      yield* checkReady(post.threadId)
       return yield* sendWith({ post, flags: steers ? ["--steer"] : [] })
     })
-    return ThreadSend.of({ send, steer })
+    return ThreadSend.of({ send, checkReady, steer })
   }).pipe(Layer.effect(ThreadSend))
 }

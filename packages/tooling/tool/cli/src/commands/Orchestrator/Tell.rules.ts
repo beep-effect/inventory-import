@@ -5,7 +5,7 @@
  *
  * **Details**
  *
- * Must not break: a job is told once, and only a job that ended within the window, so a new holder's machine, whose
+ * Must not break: a recorded job is never repeated, and only jobs within the window qualify, so a new holder's machine, whose
  * record is empty, does not tell old red jobs again. A pass reads at most `TELL_LOG_READS` logs and never more than
  * half of the core quota left, as the census's guard allows; the jobs over that wait for the next pass, untold.
  *
@@ -321,7 +321,7 @@ const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string
 /**
  * The tell's record after a pass: the lines kept younger than `TELL_KEEP_HOURS`, and one line for each job of a pull
  * request whose every message reached its thread, or that found no thread. A pull request with any send that failed
- * has none of its jobs recorded, so the next pass tells them to every one of its threads again.
+ * has none of its jobs recorded, so a later pass can retry every thread while the jobs are within the window.
  *
  * @category constructors
  */
@@ -369,7 +369,7 @@ const deliveryLine = (delivery: TellDelivery): Line =>
       ),
     SendFailed: (failed) =>
       out(
-        `#${failed.pull}: skipped, could not send the message for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}, which the next pass tries again: ${failed.said}`
+        `#${failed.pull}: skipped, could not send the message for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}. ${failed.said}`
       ),
     Unreachable: (none) =>
       out(
@@ -398,14 +398,14 @@ export const tellLines = (pass: OrchestratorTell): ReadonlyArray<Line> =>
       A.flatten([
         A.of(
           out(
-            `Tell at ${DateTime.formatIso(ran.at)}: ${A.length(ran.deliveries)} pull requests with red jobs not told before.`
+            `Tell at ${DateTime.formatIso(ran.at)}: ${A.length(A.dedupe(A.map(ran.deliveries, (delivery) => delivery.pull)))} pull requests with red jobs not told before.`
           )
         ),
         A.map(ran.deliveries, deliveryLine),
         ran.waiting > 0
           ? A.of(
               out(
-                `${ran.waiting} red jobs wait for the next pass, over its ${TELL_LOG_READS} reads of logs, half the core quota left, or the core quota under ${TELL_CORE_FLOOR}, or because their logs could not be read.`
+                `${ran.waiting} red jobs wait because of pending or unreadable thread requests, log read limits or unreadable logs. Jobs older than ${TELL_WINDOW_MINUTES} minutes expire untold.`
               )
             )
           : A.empty()
