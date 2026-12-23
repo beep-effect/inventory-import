@@ -99,6 +99,12 @@ interface SignOutRequest {
  */
 export const signOutConfirmation = Atom.make<O.Option<SignOutRequest>>(O.none())
 
+const warnIfUnavailable = (progress: UnsentProgress) => {
+  if (import.meta.env.MODE !== "offline-rehearsal" || progress.unavailable !== true) return false
+  toast.error("Could not check offline work. You are still signed in. Reload and try again.")
+  return true
+}
+
 const askBeforeSignOut = Effect.fnUntraced(function* (input: {
   readonly get: Atom.FnContext
   readonly run: (forgetProgress: Effect.Effect<void>) => Effect.Effect<void>
@@ -114,16 +120,34 @@ const askBeforeSignOut = Effect.fnUntraced(function* (input: {
     )
   )
   if (O.isNone(progress)) return
-  const { countUnsentProgress: read, forgetSignOutProgress } = progress.value
+  const { countUnsentProgress: read, fenceSignOut, forgetSignOutProgress } = progress.value
   const unsent = yield* read({ session: view, registry: input.get.registry })
-  const run = (view: SessionView) => input.run(forgetSignOutProgress(view))
+  const run = Effect.fnUntraced(function* (departing: SessionView): Effect.fn.Return<void> {
+    const finish = yield* fenceSignOut(departing)
+    if (O.isNone(finish)) {
+      toast.error("Could not lock offline files for removal. You are still signed in. Reload and try again.")
+      return
+    }
+    if (!Eq.equals(departing.email, input.get.registry.get(sessionView).email)) return
+    yield* input.run(
+      Effect.gen(function* () {
+        const erased = yield* finish.value
+        if (!erased) toast.error("Offline files are locked. Cleanup will retry when you reopen offline import.")
+        yield* forgetSignOutProgress(departing)
+      })
+    )
+  })
   if (!Eq.equals(view.email, input.get.registry.get(sessionView).email)) return
+  if (warnIfUnavailable(unsent)) return
   if (unsent.files > 0 || unsent.decisions > 0) {
     input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
     return
   }
   yield* run(view)
 })
+
+const moreUnsent = ({ now, previous }: { readonly now: UnsentProgress; readonly previous: UnsentProgress }) =>
+  now.files > previous.files || now.decisions > previous.decisions
 
 /**
  * The person chose whether to proceed. Ask again if more work has accumulated since the dialog opened.
@@ -140,7 +164,8 @@ export const confirmSignOut = Atom.fn(
     if (!Eq.equals(account, view.email)) return
     const now = yield* read({ session: view, registry: get.registry })
     if (!Eq.equals(account, get.registry.get(sessionView).email)) return
-    if (now.files > unsent.files || now.decisions > unsent.decisions) {
+    if (warnIfUnavailable(now)) return
+    if (moreUnsent({ now, previous: unsent })) {
       get.set(signOutConfirmation, O.some({ account, read, run, unsent: now }))
       return
     }

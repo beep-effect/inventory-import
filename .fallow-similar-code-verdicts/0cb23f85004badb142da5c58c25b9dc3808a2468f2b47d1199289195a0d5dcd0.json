@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cb23f85004badb142da5c58c25b9dc3808a2468f2b47d1199289195a0d5dcd0",
+  "review_key": "similar-code:review:v1:2844016f729cb8d3a23ef0b0c5a5e445e6ee84a6df796d936fa98c3385facd2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The review test helper mounts ReaderScope and defers registry disposal until test teardown. The offline test renders each sample with a fresh registry and disposes it before returning markup."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04b3347b8cfd9c382fe735e76f190dc44a458ca682be393726049d8cc2d70ffe",
+  "review_key": "similar-code:review:v1:550e9d812fdd58341a3d530b5d515aef7404d14ef72ab1009b0f177020a6ead7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The limited app fixture supplies synthetic membership and in-memory dependencies. makeApp assembles the actual database, identity, authentication and routes supplied by the host."
+}

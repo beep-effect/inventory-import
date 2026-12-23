@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f46e9de1f793f450d3e78cdae4040c9fcf0862ba9ba5179245f61443e7bc554",
+  "review_key": "similar-code:review:v1:75c42a8b68f6759533f4574ad4ab68e3a95cafa69ad438385efccbc699479a0d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The ingest erasure helper returns hexadecimal text and handles errors in the erase operation. The Vite plugin needs the raw digest of text or binary output for different manifest encodings."
+}

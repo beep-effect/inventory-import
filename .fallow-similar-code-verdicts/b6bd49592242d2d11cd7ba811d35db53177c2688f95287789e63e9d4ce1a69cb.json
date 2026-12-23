@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6bd49592242d2d11cd7ba811d35db53177c2688f95287789e63e9d4ce1a69cb",
+  "review_key": "similar-code:review:v1:8db87038dc1a51ed1ac5b780cf49b3a2cbcaec8b25194b66e22b8e863c2ab2c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TeamChannel derives a truncated 12-byte hexadecimal nonce from a key. The build needs all 32 digest bytes for asset integrity and handles binary files too."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d036b8fce9029fa179a7eb0a7cfe2097a8e37c9cf2c36716e6222b53741a5c10",
+  "review_key": "similar-code:review:v1:d904a10b071e135011a7836867680be7ecf86acfa9f8b809d39cb76e78adeabd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openWorkspace retires the old owner before revalidating access and opening storage. forgetWorkspace requires an active enrollment and disables it. Their shared retirement and generation guards prevent stale callbacks."
+}

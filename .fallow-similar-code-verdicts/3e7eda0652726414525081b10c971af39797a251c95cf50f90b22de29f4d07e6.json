@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e7eda0652726414525081b10c971af39797a251c95cf50f90b22de29f4d07e6",
+  "review_key": "similar-code:review:v1:db9bb5ae72675a6ee7ba2cd1d84be01f6eb6b6a1df60acf956260dd54ec2d249",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The authenticator fixture converts a rejected digest into AuthCallFailed. The build works with asset text and bytes outside the authentication test environment."
+}
