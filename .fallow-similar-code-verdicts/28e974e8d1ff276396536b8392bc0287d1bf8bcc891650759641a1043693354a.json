@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28e974e8d1ff276396536b8392bc0287d1bf8bcc891650759641a1043693354a",
+  "review_key": "similar-code:review:v1:0c61ec039535901b57b5b0e7e64983b621c0342c076fd3deb98f435355db5063",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "drawPeople renders a specific page against a registry that the caller owns. The offline test renders either Match or Review and allocates and disposes its own registry."
+}

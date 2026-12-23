@@ -1,0 +1,89 @@
+/**
+ * Keep pending and cancelled changes accessible on both Match and Review.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+
+import { Change, Command, Draft } from "@inventory/catalog-local/Draft"
+import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
+import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
+import { Button } from "@inventory/ui/components/button"
+
+import { send } from "./Offline.runtime.ts"
+import type { Operation } from "./Owner.browser.ts"
+import { operation } from "./Owner.browser.ts"
+
+/**
+ * The committed draft and any press still awaiting a durable result.
+ *
+ * @category models
+ */
+export interface LocalDraftProps {
+  readonly draft: Draft
+  readonly busy: boolean
+  readonly retry: O.Option<Operation>
+  readonly editable: boolean
+}
+
+/**
+ * An undone manual mapping returns to Match. Redo can restore the same selection there.
+ *
+ * @category constructors
+ */
+export function LocalDraft({ draft, busy, retry, editable }: LocalDraftProps) {
+  const { table, choices, decisions } = Draft.inputs(draft)
+  const at = { id: draft.source.id, revision: draft.revision }
+  const apply = (change: Change) => send(operation(Command.cases.Apply.make({ ...at, change })))
+  const disabled = busy || !editable
+  const redoHere = O.exists(A.head(draft.redo), (next) => Change.guards.Edit(next.change) === draft.reviewing)
+  const history = (
+    <>
+      <Button
+        variant="outline"
+        disabled={disabled || A.isReadonlyArrayEmpty(draft.pending)}
+        onClick={() => send(operation(Command.cases.Undo.make(at)))}
+      >
+        Undo
+      </Button>
+      <Button
+        variant="outline"
+        disabled={disabled || !redoHere}
+        onClick={() => send(operation(Command.cases.Redo.make(at)))}
+      >
+        Redo
+      </Button>
+    </>
+  )
+  if (!draft.reviewing)
+    return (
+      <OfflineMatch
+        table={table}
+        choices={choices}
+        revision={draft.revision}
+        history={history}
+        busy={busy}
+        editable={editable}
+        choose={(choice) => apply(Change.cases.Match.make({ choice }))}
+        onContinue={() => send(operation(Command.cases.Continue.make(at)))}
+      />
+    )
+  return (
+    <OfflineReview
+      table={table}
+      choices={choices}
+      decisions={decisions}
+      unsaved={O.flatMap(retry, ({ command }) =>
+        Command.guards.Apply(command) && Change.guards.Edit(command.change)
+          ? O.some({ row: command.change.row, value: command.change.patch.value })
+          : O.none()
+      )}
+      busy={busy}
+      editable={editable}
+      history={history}
+      edit={(change) => apply(Change.cases.Edit.make(change))}
+    />
+  )
+}

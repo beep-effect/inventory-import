@@ -17,6 +17,13 @@
         "--disable-write",
         "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
       ]
+    },
+    "ui-skills": {
+      "serverUrl": "https://www.ui-skills.com/mcp"
+    },
+    "paper": {
+      "command": "sh",
+      "args": ["-c", "exec \"$HOME/.paper/bin/paper\" mcp"]
     }
   }
 }

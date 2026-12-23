@@ -62,6 +62,14 @@
       "env": {
         "FIRECRAWL_API_KEY": "op://BEEP_SECRETS/BEEP_SECRETS/AI_FIRECRAWL_API_KEY"
       }
+    },
+    "ui-skills": {
+      "type": "http",
+      "url": "https://www.ui-skills.com/mcp"
+    },
+    "paper": {
+      "command": "sh",
+      "args": ["-c", "exec \"$HOME/.paper/bin/paper\" mcp"]
     }
   }
 }

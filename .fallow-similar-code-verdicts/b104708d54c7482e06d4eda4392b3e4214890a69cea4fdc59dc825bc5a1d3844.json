@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b104708d54c7482e06d4eda4392b3e4214890a69cea4fdc59dc825bc5a1d3844",
+  "review_key": "similar-code:review:v1:11393bb70093b84da9ac111fa3edcf8e317d31f08022b305e9eab86b56204c9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "forgetIncomplete refuses a file with a revision and erases its Blob. record advances the revision of a matching draft and preserves the original Blob. Both share the enrollment update primitive."
+}

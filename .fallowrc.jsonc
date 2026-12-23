@@ -36,6 +36,9 @@
     "oxfmt.scratchpad.config.ts",
     // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
     "apps/inventory/src/server/worker.main.ts",
+    // Only the local CSV build gives Vite this service worker by path and resolves its migration fixture by path.
+    "apps/inventory/src/web/Offline/Shell.main.ts",
+    "packages/catalog/local/test/BrowserUpgrade.ts",
     // Imports.slow.test.ts passes the confirmed read to this Bun entry point over stdin.
     "packages/ontology/src/catalog.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.

@@ -8,6 +8,8 @@
  */
 
 interface Env {
+  /** Exact loopback origin set only by the ephemeral personal offline journey. */
+  readonly OFFLINE_IMPORT_PREVIEW?: string
   /** Uncached PostgreSQL connection for the dedicated authentication trial. */
   readonly AUTH_DATABASE?: Hyperdrive
   /** Bearer credential for the synthetic organization’s directory. */
