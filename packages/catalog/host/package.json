@@ -91,7 +91,7 @@
     "@beep/schema": "workspace:*",
     "@beep/text": "workspace:*",
     "@distilled.cloud/discord": "1.0.0-rc.23",
-    "@effect/ai-typesafe": "4.2.1",
+    "@effect/ai-typesafe": "4.2.2",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-host": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
