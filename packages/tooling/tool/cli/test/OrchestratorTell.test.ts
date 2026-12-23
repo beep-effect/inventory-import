@@ -52,8 +52,9 @@ import {
 } from "../src/commands/Orchestrator/Tell.schema.ts"
 import { orchestratorTell } from "../src/commands/Orchestrator/Tell.task.ts"
 import { TellGitHub } from "../src/commands/Orchestrator/TellGitHub.service.ts"
+import { TELL_LOOKUP_LIMIT } from "../src/commands/Orchestrator/TellLookup.task.ts"
 import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
-import { THREAD_LOOKUP_LIMIT, ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
@@ -421,6 +422,7 @@ const passOn = Effect.fnUntraced(function* ({
 }: {
   readonly readiness?: Pick<ThreadSendShape, "checkReady">
   readonly scenario?: {
+    readonly beforeTarget?: (pull: number) => Effect.Effect<void>
     readonly owners: ReadonlyArray<{ readonly id: string; readonly owns: string }>
     readonly pulls: ReadonlyArray<TellPull>
     readonly blocked: ReadonlyArray<string>
@@ -448,7 +450,8 @@ const passOn = Effect.fnUntraced(function* ({
   const posts = yield* Ref.make(A.empty<ThreadPost>())
   const written = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
   const logs = yield* Ref.make(A.empty<number>())
-  const { owners, pulls, blocked, kept } = {
+  const { owners, pulls, blocked, kept, beforeTarget } = {
+    beforeTarget: (_pull: number): Effect.Effect<void> => Effect.void,
     owners: O.isSome(O.fromUndefinedOr(owner)) ? [{ id: "owner", owns: "#12" }] : [],
     pulls: [redPull(12, [7], 1)],
     blocked: A.empty<string>(),
@@ -477,6 +480,7 @@ const passOn = Effect.fnUntraced(function* ({
       Layer.mock(MergeGitHub)({
         target: (number) =>
           Ref.update(calls, A.append("target")).pipe(
+            Effect.andThen(beforeTarget(number)),
             Effect.andThen(
               subject.failLookup
                 ? Effect.fail(RepoError.make({ path: "gh", message: "GitHub unavailable" }))
@@ -526,6 +530,41 @@ const passOn = Effect.fnUntraced(function* ({
 })
 
 describe("orchestrator tell", () => {
+  it.effect(
+    "reports a timed-out pull request lookup and records the next owner's delivery",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const started = yield* Deferred.make<void>()
+      const fiber = yield* passOn({
+        holder: "dankstation",
+        scenario: {
+          owners: [
+            { id: "first", owns: "#12" },
+            { id: "second", owns: "#13" }
+          ],
+          pulls: [redPull(12, [7], 20), redPull(13, [8], 1)],
+          blocked: [],
+          kept: [],
+          beforeTarget: (pull) =>
+            pull === 12 ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)) : Effect.void
+        }
+      }).pipe(Effect.forkChild)
+      yield* Deferred.await(started)
+      yield* TestClock.adjust(TELL_LOOKUP_LIMIT)
+      const [pass, posts, written] = yield* Fiber.join(fiber)
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-second"])
+      expect(A.map(written, (entry) => [entry.pull, entry.jobId, entry.outcome])).toStrictEqual([[13, 8, "Sent"]])
+      const deliveries = OrchestratorTell.guards.Ran(pass) ? pass.deliveries : []
+      expect(A.filter(deliveries, TellDelivery.guards.SendFailed)).toStrictEqual([
+        TellDelivery.cases.SendFailed.make({
+          pull: 12,
+          threadId: "thread-first",
+          jobs: [7],
+          said: "pull request lookup timed out after 10 seconds"
+        })
+      ])
+    }, Effect.scoped)
+  )
+
   it.effect(
     "spends no reads on ten older jobs whose owner is waiting, even across two pull requests",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -706,7 +745,7 @@ esac
             Effect.repeat({ until: (started) => started, schedule: Schedule.spaced("10 millis") }),
             TestClock.withLive
           )
-        yield* TestClock.adjust(THREAD_LOOKUP_LIMIT)
+        yield* TestClock.adjust(TELL_LOOKUP_LIMIT)
         const [pass, posts, written, logs] = yield* Fiber.join(fiber)
         expect(logs).toStrictEqual([8])
         expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-ready"])

@@ -9,7 +9,7 @@
  * finds owners for this pass, `orchestrator route` and the sweep. Before spending a log read, check each distinct
  * owner once per pass through `ThreadSend`. If any owner is waiting or
  * cannot be checked, defer the whole pull request. Its jobs can age out untold. Each send rechecks both the pull
- * request and the receiving thread. A pass makes one
+ * request and the receiving thread. Each lookup has its own deadline. To find jobs a pass makes one paged
  * GraphQL query, reads the quota (no call) and at most `TELL_LOG_READS` logs, and for each log whose refusal names no
  * file, that job's annotations: one more call.
  *
@@ -23,7 +23,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
 import { findFooter } from "../Pr/Provenance.rules.ts"
 import { RoleStore } from "./RoleStore.service.ts"
@@ -43,6 +43,7 @@ import {
 import type { FailedJob, JobAnnotation, TellPull, ToldJob } from "./Tell.schema.ts"
 import { OrchestratorTell, TellDelivery } from "./Tell.schema.ts"
 import { TellGitHub } from "./TellGitHub.service.ts"
+import { tellLookup } from "./TellLookup.task.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import { ThreadStart } from "./ThreadStart.service.ts"
 import { ToldRecord } from "./ToldRecord.service.ts"
@@ -90,7 +91,14 @@ const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
     reached,
     Effect.fnUntraced(function* (threadId: string): Effect.fn.Return<TellDelivery, never, never> {
       const fields = { pull: ask.pull.number, threadId, jobs: ids }
-      const target = yield* Effect.result(github.target(fields.pull))
+      const target = yield* tellLookup({
+        read: github.target(fields.pull),
+        timedOut: (seconds) =>
+          RepoError.make({
+            path: "gh",
+            message: `pull request lookup timed out after ${seconds} seconds`
+          })
+      }).pipe(Effect.result)
       if (Result.isFailure(target)) {
         return TellDelivery.cases.SendFailed.make({ ...fields, said: target.failure.message })
       }
