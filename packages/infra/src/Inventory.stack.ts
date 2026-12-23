@@ -189,6 +189,16 @@ export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProdu
 })
 
 /**
+ * The isolated journey supplies its own checked build and loopback port.
+ *
+ * @category services
+ */
+export const OfflinePreview = Context.Reference<O.Option<{ readonly root: string; readonly port: number }>>(
+  $I.id("OfflinePreview"),
+  { defaultValue: O.none }
+)
+
+/**
  * The linked worktree a personal stage runs from, as its folder's absolute path: `InventoryLocal.stack.ts` reads it
  * for `bun run dev`. None, for the primary clone and for every other stack, and the Workers keep their plain names
  * (`localWorkerName`), so two checkouts of one person never answer to one name in Alchemy's dev registry.
@@ -763,13 +773,18 @@ export const inventory = Effect.gen(function* () {
       "!/knowledge/sign/*"
     ]
   }
+  const preview = yield* OfflinePreview
+  const buildRoot = O.match(preview, { onNone: () => app, onSome: (trial) => trial.root })
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
         // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
-        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
-        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
-        dev: { port: 4174 }
+        main: path.join(buildRoot, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(buildRoot, ".cloudflare/output/v1/workers/default/assets") },
+        dev: O.match(preview, {
+          onNone: () => ({ port: 4174 }),
+          onSome: ({ port }) => ({ host: "127.0.0.1", port, strictPort: true })
+        })
       })
     : Cloudflare.Website.Vite("Website", {
         ...websiteProps,

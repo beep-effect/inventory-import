@@ -53,6 +53,8 @@
     "packages/infra/src/internal/testCatalogue.ts",
     "packages/infra/src/AuthTrialWorkflow.stack.ts",
     "packages/infra/src/InventoryPreview.stack.ts",
+    // The local CSV journey passes this isolated stack path to Alchemy.
+    "packages/infra/src/internal/inventoryOffline.ts",
     "packages/review/test/support/RenderHook.ts",
     "packages/review/test/support/ReviewTable.ts",
     // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.

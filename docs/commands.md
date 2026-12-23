@@ -907,6 +907,7 @@ The app played in a real browser
 | `bun run beep app journey username` | Claim and replace a username, then verify username and email sign-in |
 | `bun run beep app journey import-sample` | Import the messy sample from the first screen to the Result step and check its counts against the confirm |
 | `bun run beep app journey import-series` | Repeat sample imports and verify the surviving inventory after take-back |
+| `bun run beep app journey offline-import-draft` | Reopen a synthetic inventory CSV offline and verify the private edit history |
 | `bun run beep app journey take-back` | Import the messy sample, take it back on the Result step, and check every item it created is gone and the take-back recorded |
 | `bun run beep app journey take-back-kept` | Edit one imported item and verify that taking back the import preserves its identity and cost |
 
