@@ -6,7 +6,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -88,12 +91,13 @@ const exercise = Effect.fnUntraced(function* (input: {
   expect(result.exceptionDetails).toBeUndefined()
   const attempts = yield* S.decodeUnknownEffect(S.Array(S.String))(result.result.value)
   const evidence = A.map(probes, ({ host, kind, probe }) => ({ host, kind, arrivals: A.drop(probe.arrivals, 2) }))
-  yield* Effect.logInfo("Browser transport observations", {
+  const observation = yield* JsonValue.FromJson.encodeEffect({
     guarded: input.guarded,
-    realm: input.realm,
+    realm: input.realm.contextId ?? "page",
     attempts,
     evidence
   })
+  yield* Console.log("Browser transport observations " + observation)
   for (const { host, kind, arrivals } of evidence) {
     if (input.guarded) expect(arrivals).toEqual([])
     if (kind !== "WebSocket") continue
@@ -119,21 +123,29 @@ const exerciseBrowser = Effect.fnUntraced(function* (
         refusals.push(refusal.url)
       }
     })
-  const services = yield* Effect.context<never>()
-  const run = Effect.runPromiseWith(services)
-  yield* Effect.promise(() =>
-    context.route("http://127.0.0.1/", (route) =>
-      run(
-        Effect.tryPromise({
-          try: () => route.fulfill({ contentType: "text/html", body: "<title>probe</title>" }),
-          catch: () => "Could not serve the transport trial page."
-        })
-      )
-    )
-  )
   const page = yield* Effect.promise(() => context.newPage())
-  yield* Effect.promise(() => page.goto("http://127.0.0.1/"))
   const session = yield* Effect.promise(() => context.newCDPSession(page))
+  // Answer exactly the fixture document, then turn interception off before any probe runs.
+  const url = "http://127.0.0.1/"
+  const paused = yield* Deferred.make<string>()
+  session.once("Fetch.requestPaused", ({ requestId }) => {
+    Deferred.doneUnsafe(paused, Effect.succeed(requestId))
+  })
+  yield* Effect.promise(() =>
+    session.send("Fetch.enable", { patterns: [{ urlPattern: url, resourceType: "Document" }] })
+  )
+  const navigation = yield* Effect.forkChild(Effect.promise(() => page.goto(url)))
+  const requestId = yield* Deferred.await(paused)
+  yield* Effect.promise(() =>
+    session.send("Fetch.fulfillRequest", {
+      requestId,
+      responseCode: 200,
+      responseHeaders: [{ name: "Content-Type", value: "text/html" }],
+      body: Buffer.from("<title>probe</title>").toString("base64")
+    })
+  )
+  yield* Fiber.join(navigation)
+  yield* Effect.promise(() => session.send("Fetch.disable"))
   const { frameTree } = yield* Effect.promise(() => session.send("Page.getFrameTree"))
   const world = yield* Effect.promise(() =>
     session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "transport trial" })
@@ -236,7 +248,9 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
     }, Effect.scoped),
     { timeout: 15000 }
   )
+})
 
+layer(NodeServices.layer, { excludeTestServices: true })("capture network controls", (it) => {
   it.effect(
     "denies loopback and mapped hosts in page and isolated worlds",
     () => exerciseBrowser(false).pipe(Effect.andThen(exerciseBrowser(true))),

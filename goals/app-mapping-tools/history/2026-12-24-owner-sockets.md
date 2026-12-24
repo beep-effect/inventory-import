@@ -45,8 +45,11 @@ fixture page and in an isolated world with and without the proxy. Each hostname 
 separate TCP and UDP counters. The test requires successful control connections for native WebSocket
 on both loopback and the mapped hostname, and no new arrivals on the guarded listeners.
 
-The trial logs which constructors succeeded and which unguarded listeners received traffic. Without a
-positive control, zero guarded arrivals cannot establish that the proxy stopped WebSocketStream,
+The transport trial uses the live console. In the hosted “Slow tests and the data grid” job, look in
+`@beep/app-map:test:slow` for `Browser transport observations`. Each JSON line identifies the guarded
+or unguarded browser and the page or isolated world. It lists constructor outcomes and TCP or UDP
+arrivals by host and transport after removing the listener self-checks. Without a positive control,
+zero guarded arrivals cannot establish that the proxy stopped WebSocketStream,
 WebTransport, TURN over UDP or TCP, preconnect or prefetch. A browser may suppress speculative requests
 or lack a constructor. No claim of isolation covers those cases without the corresponding positive
 observation. These trials cover only the tested Chrome version and give no operating-system isolation.

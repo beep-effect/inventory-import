@@ -101,7 +101,7 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
           return HttpServerResponse.empty()
         }).pipe(Effect.scoped, Effect.orDie)
       )
-      const secondary = yield* originFor(Effect.succeed(HttpServerResponse.html("<main>sibling</main>")))
+      const secondary = yield* HttpServerResponse.html("<main>sibling</main>").pipe(Effect.succeed, originFor)
       const sibling = new URL(secondary)
       sibling.hostname = new URL(origin).hostname === "localhost" ? "127.0.0.1" : "localhost"
       const host = new URL(origin).host

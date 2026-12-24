@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1711d3aaf3e0e3d8af320fe499102f6f4a865485adeaa3d7107bbc1173ca66f",
+  "review_key": "similar-code:review:v1:42c73c6d62d98dcae7c57eaf44aa413f44f939b5af1f819d5f8066d12e90959e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "binding owns the context-wide ID registry, rejects commands from the wrong frame and dispatches navigation and teardown to matching entries. It creates one entry per Open. Each entry owns a single document receiver and serializes its events through close before removing its ID. Combining the two would mix context-wide routing with the lifetime and delivery queue of one socket."
+}
