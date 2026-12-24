@@ -1,7 +1,7 @@
 /**
  * The rows a person decided and had not saved, on an open import page whose import the server no longer finds: where
- * the server looked in the organization the rows belong to, they are let go and named in a notice; where it looked in
- * another organization, they stay as they were kept and nothing is said.
+ * the server looked in the organization the rows belong to, they are let go and named in a notice, and those of another
+ * import stay; where it looked in another organization, they stay as they were kept and nothing is said.
  *
  * @packageDocumentation
  */
@@ -17,6 +17,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
@@ -33,34 +34,42 @@ import { memberOf, memberStart } from "../support/session.ts"
 import { installTabStorage } from "../support/tabStorage.ts"
 
 const id = importNo(97)
+/** Another import of the same organization, which the server still has. */
+const otherId = importNo(98)
 const tab = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 const out = RowDecision.fromFlags({ out: true })
 
-/** Where this tab keeps Dana's waiting rows of the import, in Prairie. */
-const key = progressKey({
-  organizationId: OrganizationId.make("org_prairie"),
-  memberId: MemberId.make("mem_dana"),
-  screen: `import:${id}:waiting:${tab}`
-})
+/** Where this tab keeps Dana's waiting rows of one import, in Prairie. */
+const keyOf = (importId: ImportId) =>
+  progressKey({
+    organizationId: OrganizationId.make("org_prairie"),
+    memberId: MemberId.make("mem_dana"),
+    screen: `import:${importId}:waiting:${tab}`
+  })
+const key = keyOf(id)
+const otherKey = keyOf(otherId)
 
-/** Row 4 left out, and not saved yet. */
-const kept = toStored(
-  O.some(
-    Waiting.make({
-      rows: {
-        "row-4": Side.make({ decision: O.some(out), madeOn: 4, here: true, overtaken: false, refused: O.none() })
-      },
-      lines: {},
-      confirms: O.none(),
-      leftOver: O.none()
-    })
-  ),
-  O.some("items.csv")
-)
+/** One row of a file left out, and not saved yet. */
+const leftOut = ({ fileName, row }: { readonly row: string; readonly fileName: string }) =>
+  toStored(
+    O.some(
+      Waiting.make({
+        rows: {
+          [row]: Side.make({ decision: O.some(out), madeOn: 4, here: true, overtaken: false, refused: O.none() })
+        },
+        lines: {},
+        confirms: O.none(),
+        leftOver: O.none()
+      })
+    ),
+    O.some(fileName)
+  )
+const kept = leftOut({ row: "row-4", fileName: "items.csv" })
+const otherKept = leftOut({ row: "row-7", fileName: "fasteners.csv" })
 
 /**
- * Dana's page, signed in to Prairie, with row 4 kept by this tab. It opens the import, and the server answers that
- * `lookedIn` has no such import.
+ * Dana's page, signed in to Prairie, with row 4 of the import and row 7 of another kept by this tab. It opens the first
+ * import, and the server answers that `lookedIn` has no such import.
  */
 const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.fn.Return<
   {
@@ -70,6 +79,9 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
     /** Whether the page has read the server's refusal. */
     readonly refused: () => boolean
     readonly rows: () => typeof kept
+    /** The other import's rows and their text: as kept before the page asked, and now. */
+    readonly otherBefore: string | null
+    readonly other: () => { readonly rows: typeof kept; readonly text: string | null }
     readonly said: () => ReadonlyArray<unknown>
   },
   never,
@@ -96,7 +108,9 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
     watchedOn: O.some(quiet)
   })
   registry.set(waitingAtOf(key), kept)
+  registry.set(waitingAtOf(otherKey), otherKept)
   const before = storage.getItem(key)
+  const otherBefore = storage.getItem(otherKey)
   registry.mount(importPageViewOf(id))
   registry.mount(followRemovalOf(id))
   yield* settle
@@ -105,6 +119,8 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
     now: () => storage.getItem(key),
     refused: () => AsyncResult.isFailure(registry.get(importPageViewOf(id))),
     rows: () => registry.get(waitingAtOf(key)),
+    otherBefore,
+    other: () => ({ rows: registry.get(waitingAtOf(otherKey)), text: storage.getItem(otherKey) }),
     said: () =>
       A.map(registry.get(notices), ({ _tag, fileName, importId, rows }) => ({ _tag, fileName, importId, rows }))
   }
@@ -112,12 +128,14 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
 
 describe("an import found gone while this tab keeps rows for it", () => {
   it.effect(
-    "in the rows' own organization: the rows are let go, and a notice names each with its decision and the file",
+    "in the rows' own organization: the rows are let go and named with their file, and another import's stay",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* openedWhereGone("org_prairie")
       expect([t.before, t.refused()]).toEqual([expect.stringContaining("row-4"), true])
       expect(t.rows()).toEqual(O.none())
       expect(t.now()).not.toEqual(expect.stringContaining("row-4"))
+      expect(t.otherBefore).toEqual(expect.stringContaining("row-7"))
+      expect(t.other()).toEqual({ rows: otherKept, text: t.otherBefore })
       expect(t.said()).toEqual([
         { _tag: "Removed", fileName: O.some("items.csv"), importId: id, rows: { "row-4": O.some(out) } }
       ])

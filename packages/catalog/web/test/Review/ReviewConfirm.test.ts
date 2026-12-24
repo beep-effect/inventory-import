@@ -437,9 +437,10 @@ const refusedAs = (outcome: "Held" | "NotSaved") =>
   O.some(QueuedActRefused.make({ outcome, rejection: NotPermitted.make({ required: "editor" }) }))
 
 /**
- * Dana's Review step on an import the model holds, with its read held and `importViewOf` at that read's place, so the
- * tab's queue is all that can hold a press back. `queue` puts what the tab still has to save in place, and
- * `pressImport` does what the page's button does: it stops where `importBlocked` says so, and says whether it did.
+ * Dana's Review step on an import the model holds, with its read held at change 3 (so a view can stand on either side of
+ * it) and `importViewOf` at that read's place, so the tab's queue is all that can hold a press back. `queue` puts what
+ * the tab still has to save in place, and `pressImport` does what the page's button does: it stops where
+ * `importBlocked` says so, and says whether it did.
  */
 const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   {
@@ -461,7 +462,11 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   storage.setItem("inventory:tab", tab)
   const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
   const member = yield* model.memberAs(owner)
-  const t = yield* worldOver({ id, model: O.some(member) })
+  const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+    Effect.map(member.ImportReview(...args), (read) =>
+      Struct.assign(read, { place: Struct.assign(read.place, { change: 3 }) })
+    )
+  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
   const lookedFor: Array<string> = []
   vi.stubGlobal("CSS", { escape: (text: string) => text })
   vi.stubGlobal("document", {
@@ -546,13 +551,15 @@ describe("Import pressed while this tab still has a decision to save", () => {
     })
   )
 
-  it.effect(
-    "with the import's view behind the review read, asks for the view again and confirms only once it has caught up",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
-      const id = importNo(75)
+  it.effect.each([
+    { side: "behind", id: importNo(75), by: -1 },
+    { side: "ahead of", id: importNo(76), by: 1 }
+  ])(
+    "with the import's view $side the review read, asks for the view again and confirms only once the two agree",
+    Effect.fnUntraced(function* ({ by, id }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* pressing(id)
       t.queue(ReviewActEntry.Collection.empty)
-      t.page.registry.set(importViewOf(id), t.viewed({ revision: 10, seen: t.change + 1 }))
+      t.page.registry.set(importViewOf(id), t.viewed({ revision: 10, seen: t.change + by }))
       const asked = t.page.gets.length
       t.pressImport()
       yield* settle
