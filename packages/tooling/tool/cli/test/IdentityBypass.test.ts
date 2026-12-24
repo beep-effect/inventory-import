@@ -418,9 +418,9 @@ describe("identity evidence at the declaration", () => {
     })
 })
 
-// Processor time, not the clock: other tests share the runner, and the clock counts what they take from this one.
-it("checks a thousand small files with deferred prefixes in under seven seconds of processor time", () => {
-  const files = A.makeBy(1000, (index) =>
+/** A package of `count` small files, each with 14 classes whose names the law defers to the whole package. */
+const manyFiles = (count: number): ReadonlyArray<SourceFile> =>
+  A.makeBy(count, (index) =>
     fileIn(`File${index}.ts`)(
       composer +
         A.join(
@@ -433,11 +433,24 @@ it("checks a thousand small files with deferred prefixes in under seven seconds 
         )
     )
   )
-  const start = process.cpuUsage()
+
+/** How long the law takes over `files`, which it must accept. */
+const millisOver = (files: ReadonlyArray<SourceFile>): number => {
+  const start = performance.now()
   expect(rulesOf(files)).toEqual([])
-  const { system, user } = process.cpuUsage(start)
-  expect((user + system) / 1000).toBeLessThan(7000)
-})
+  return performance.now() - start
+}
+
+// Compared with a quarter of the package and not with a number of seconds: other tests share the runner, and slow both.
+// Four times the files take about four times as long. A step that reads the package again for each file takes sixteen.
+it("takes at most six times as long over a thousand small files as over a quarter of them", () => {
+  const quarter = manyFiles(250)
+  const before = millisOver(quarter)
+  const whole = millisOver(manyFiles(1000))
+  const after = millisOver(quarter)
+  expect(whole / Math.max(before, after)).toBeLessThan(6)
+  // Three reads of the law, on a runner that other tests crowd.
+}, 60_000)
 
 it("shows the exact literal to replace when the duplicated name uses single quotes", () => {
   const source = composer + "class Word extends S.Class<Word>($I.id('Word'))({}, {description:'word'}) {}"

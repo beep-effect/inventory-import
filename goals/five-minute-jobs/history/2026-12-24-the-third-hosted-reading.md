@@ -53,7 +53,11 @@ in both directions, so one run cannot say that a job of 280 seconds is safe.
 - **Three tests of the promises law** expected what the law has never said. TypeScript 7.0 and tsrs gave the same types
   and the same project for the same trees. With the trees corrected, the checker's half names every planted Promise.
 - **The identity law's time limit** counted the clock on a shared runner: 11.8 seconds against a limit of 7. The branch's
-  law is no slower than main's, 0.9 seconds against 1.1 for 200 files. The limit now counts processor time.
+  law is no slower than main's, 0.9 seconds against 1.1 for 200 files. The new cut of the CLI's tests moved the file from
+  a runner where it had one worker to one where four test processes share four cores. Counting processor time did not
+  help: the next run read 12.8 seconds of it. The test now compares 1,000 files with 250 in the same process and allows
+  six times. The law reads about three. A copy that scans the package again for each finding read 5.05 over 400 files
+  and 100, where the law read 3.09, and the gap widens with the package.
 
 ## The similar code job
 
