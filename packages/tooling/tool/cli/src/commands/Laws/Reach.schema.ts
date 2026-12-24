@@ -28,6 +28,7 @@ import { $I } from "../../internal/identity.ts"
  * repository the kit makes and is not there yet, `offered to beep-effect` when it fits every Effect codebase, `own`
  * when it is this app's alone.
  *
+ * @see {@link Reach.Encoded} for the `"kit" | "offered to the kit" | "offered to beep-effect" | "own"` input
  * @category models
  */
 // literal-case: the word people write by hand as `reach:` in a standard's frontmatter
@@ -44,6 +45,7 @@ export declare namespace Reach {
   /**
    * `Reach` encodes as `"kit"`, `"offered to the kit"`, `"offered to beep-effect"`, or `"own"`.
    *
+   * @see {@link Reach} for the schema that checks the `"kit" | "offered to the kit" | "offered to beep-effect" | "own"` input
    * @category models
    */
   export type Encoded = "kit" | "offered to the kit" | "offered to beep-effect" | "own"

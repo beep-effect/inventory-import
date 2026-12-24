@@ -66,6 +66,7 @@ const Comparison = LiteralKit(["===", "!==", "==", "!="])
  * How a `_tag` is told apart or built by hand: a comparison by its operator, a tag handed to a call, a method
  * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
  *
+ * @see {@link HowKind.Encoded} for the comparison operators and other usage kinds
  * @category models
  */
 export const HowKind = LiteralKit([
@@ -99,6 +100,7 @@ export declare namespace HowKind {
   /**
    * The encoded value of `HowKind`, written out.
    *
+   * @see {@link HowKind} for the schema that checks the comparison operators and other usage kinds
    * @category models
    */
   export type Encoded = "===" | "!==" | "==" | "!=" | "Argument" | "Method" | "Key" | "ObjectLiteral" | "IsTagged"
@@ -945,6 +947,7 @@ class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
  *
  * What reading one file gives: the places, or where and why the law stopped; and what it spent, either way.
  *
+ * @see {@link TagsRead.Encoded} for the input alternatives `Read.Encoded` and `Stopped.Encoded`
  * @category models
  */
 export const TagsRead = S.TaggedUnion({
@@ -1012,6 +1015,7 @@ export declare namespace TagsRead {
   /**
    * The encoded form accepted by the `TagsRead` schema.
    *
+   * @see {@link TagsRead} for the schema that distinguishes the cases `Read.Encoded` and `Stopped.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Stopped.Encoded

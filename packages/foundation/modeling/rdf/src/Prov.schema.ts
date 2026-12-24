@@ -80,6 +80,7 @@ const provDateTimeChecks = S.makeFilterGroup(
  * Result.isSuccess(ref) // => true
  * ```
  *
+ * @see {@link ObjectRef.Encoded} for the object ref supplied as a string
  * @category models
  */
 export const ObjectRef = S.String.check(provObjectRefChecks).pipe(
@@ -104,6 +105,7 @@ export declare namespace ObjectRef {
   /**
    * Wire shape of an {@link ObjectRef}.
    *
+   * @see {@link ObjectRef} for the schema that checks the object ref supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -123,6 +125,8 @@ export declare namespace ObjectRef {
  * Result.isSuccess(encoded) // => true
  * ```
  *
+ * @see {@link ProvDateTimeEncoded.Encoded} for the timestamp string before validation
+ * @see {@link ProvDateTime} for how the codec decodes the timestamp
  * @category models
  */
 export const ProvDateTimeEncoded = S.String.check(provDateTimeChecks).pipe(
@@ -147,6 +151,7 @@ export declare namespace ProvDateTimeEncoded {
   /**
    * Wire shape of a {@link ProvDateTimeEncoded}.
    *
+   * @see {@link ProvDateTimeEncoded} for the schema that checks the prov date time encoded supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -173,6 +178,8 @@ export declare namespace ProvDateTimeEncoded {
  * Result.isSuccess(instant) // => true
  * ```
  *
+ * @see {@link ProvDateTime.Encoded} for the timestamp string before conversion to UTC
+ * @see {@link ProvDateTimeEncoded} for the timestamp syntax with a four-digit year
  * @category models
  */
 export const ProvDateTime = ProvDateTimeEncoded.pipe(
@@ -197,6 +204,7 @@ export declare namespace ProvDateTime {
   /**
    * Wire shape of a {@link ProvDateTime}.
    *
+   * @see {@link ProvDateTime} for the schema that checks the prov date time supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -218,6 +226,7 @@ export declare namespace ProvDateTime {
  * Result.isSuccess(times) // => true
  * ```
  *
+ * @see {@link LifecycleTimes.Encoded} for fields such as `observedAt` and `publishedAt`
  * @category models
  */
 export class LifecycleTimes extends S.Opaque<LifecycleTimes, { readonly brand: unique symbol }>()(
@@ -251,6 +260,7 @@ export declare namespace LifecycleTimes {
   /**
    * Wire shape of {@link LifecycleTimes}.
    *
+   * @see {@link LifecycleTimes} for the schema that checks fields such as `observedAt` and `publishedAt`
    * @category models
    */
   export interface Encoded {
@@ -298,6 +308,7 @@ const constructMetadata = (options: {
  * Result.isSuccess(entity) // => true
  * ```
  *
+ * @see {@link Entity.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Entity extends S.Opaque<Entity, { readonly brand: unique symbol }>()(
@@ -333,6 +344,7 @@ export declare namespace Entity {
   /**
    * Wire shape of an {@link Entity}.
    *
+   * @see {@link Entity} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -367,6 +379,7 @@ export declare namespace Entity {
  * Result.isSuccess(activity) // => true
  * ```
  *
+ * @see {@link Activity.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol }>()(
@@ -395,6 +408,7 @@ export declare namespace Activity {
   /**
    * Wire shape of an {@link Activity}.
    *
+   * @see {@link Activity} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -451,6 +465,7 @@ const namedProvStruct = <const Tag extends string>(provType: Tag) =>
  * Result.isSuccess(agent) // => true
  * ```
  *
+ * @see {@link Agent.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Agent extends S.Opaque<Agent, { readonly brand: unique symbol }>()(
@@ -472,6 +487,7 @@ export declare namespace Agent {
   /**
    * Wire shape of an {@link Agent}.
    *
+   * @see {@link Agent} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -499,6 +515,7 @@ export declare namespace Agent {
  * Result.isSuccess(agent) // => true
  * ```
  *
+ * @see {@link SoftwareAgent.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class SoftwareAgent extends S.Opaque<SoftwareAgent, { readonly brand: unique symbol }>()(
@@ -520,6 +537,7 @@ export declare namespace SoftwareAgent {
   /**
    * Wire shape of a {@link SoftwareAgent}.
    *
+   * @see {@link SoftwareAgent} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -547,6 +565,7 @@ export declare namespace SoftwareAgent {
  * Result.isSuccess(plan) // => true
  * ```
  *
+ * @see {@link Plan.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Plan extends S.Opaque<Plan, { readonly brand: unique symbol }>()(
@@ -568,6 +587,7 @@ export declare namespace Plan {
   /**
    * Wire shape of a {@link Plan}.
    *
+   * @see {@link Plan} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -595,6 +615,7 @@ export declare namespace Plan {
  * Result.isSuccess(collection) // => true
  * ```
  *
+ * @see {@link Collection.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Collection extends S.Opaque<Collection, { readonly brand: unique symbol }>()(
@@ -620,6 +641,7 @@ export declare namespace Collection {
   /**
    * Wire shape of a {@link Collection}.
    *
+   * @see {@link Collection} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -647,6 +669,7 @@ export declare namespace Collection {
  * Result.isSuccess(person) // => true
  * ```
  *
+ * @see {@link Person.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>()(
@@ -668,6 +691,7 @@ export declare namespace Person {
   /**
    * Wire shape of a {@link Person}.
    *
+   * @see {@link Person} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -695,6 +719,7 @@ export declare namespace Person {
  * Result.isSuccess(organization) // => true
  * ```
  *
+ * @see {@link Organization.Encoded} for fields such as `provType` and `id`
  * @category models
  */
 export class Organization extends S.Opaque<Organization, { readonly brand: unique symbol }>()(
@@ -716,6 +741,7 @@ export declare namespace Organization {
   /**
    * Wire shape of an {@link Organization}.
    *
+   * @see {@link Organization} for the schema that checks fields such as `provType` and `id`
    * @category models
    */
   export interface Encoded {
@@ -758,6 +784,9 @@ const relationMetadata = (options: {
  * Result.isSuccess(usage) // => true
  * ```
  *
+ * @see {@link Usage.Encoded} for fields such as `provType` and `activity`
+ * @see {@link Entity} for the entity used by the activity
+ * @see {@link Activity} for the activity that used the entity
  * @category models
  */
 export class Usage extends S.Opaque<Usage, { readonly brand: unique symbol }>()(
@@ -782,6 +811,7 @@ export declare namespace Usage {
   /**
    * Wire shape of a {@link Usage}.
    *
+   * @see {@link Usage} for the schema that checks fields such as `provType` and `activity`
    * @category models
    */
   export interface Encoded {
@@ -810,6 +840,9 @@ export declare namespace Usage {
  * Result.isSuccess(generation) // => true
  * ```
  *
+ * @see {@link Generation.Encoded} for fields such as `provType` and `entity`
+ * @see {@link Activity} for the activity that produced the entity
+ * @see {@link Entity} for the entity produced
  * @category models
  */
 export class Generation extends S.Opaque<Generation, { readonly brand: unique symbol }>()(
@@ -834,6 +867,7 @@ export declare namespace Generation {
   /**
    * Wire shape of a {@link Generation}.
    *
+   * @see {@link Generation} for the schema that checks fields such as `provType` and `entity`
    * @category models
    */
   export interface Encoded {
@@ -863,6 +897,10 @@ export declare namespace Generation {
  * Result.isSuccess(association) // => true
  * ```
  *
+ * @see {@link Association.Encoded} for fields such as `provType` and `activity`
+ * @see {@link Plan} for the plan followed by the agent
+ * @see {@link Agent} for the agent responsible for the activity
+ * @see {@link Activity} for the activity assigned to the agent
  * @category models
  */
 export class Association extends S.Opaque<Association, { readonly brand: unique symbol }>()(
@@ -887,6 +925,7 @@ export declare namespace Association {
   /**
    * Wire shape of an {@link Association}.
    *
+   * @see {@link Association} for the schema that checks fields such as `provType` and `activity`
    * @category models
    */
   export interface Encoded {
@@ -915,6 +954,9 @@ export declare namespace Association {
  * Result.isSuccess(attribution) // => true
  * ```
  *
+ * @see {@link Attribution.Encoded} for fields such as `provType` and `entity`
+ * @see {@link Agent} for the agent credited for the entity
+ * @see {@link Entity} for the entity attributed to the agent
  * @category models
  */
 export class Attribution extends S.Opaque<Attribution, { readonly brand: unique symbol }>()(
@@ -938,6 +980,7 @@ export declare namespace Attribution {
   /**
    * Wire shape of an {@link Attribution}.
    *
+   * @see {@link Attribution} for the schema that checks fields such as `provType` and `entity`
    * @category models
    */
   export interface Encoded {
@@ -966,6 +1009,7 @@ export declare namespace Attribution {
  * Result.isSuccess(delegation) // => true
  * ```
  *
+ * @see {@link Delegation.Encoded} for fields such as `provType` and `delegate`
  * @category models
  */
 export class Delegation extends S.Opaque<Delegation, { readonly brand: unique symbol }>()(
@@ -990,6 +1034,7 @@ export declare namespace Delegation {
   /**
    * Wire shape of a {@link Delegation}.
    *
+   * @see {@link Delegation} for the schema that checks fields such as `provType` and `delegate`
    * @category models
    */
   export interface Encoded {
@@ -1018,6 +1063,7 @@ export declare namespace Delegation {
  * Result.isSuccess(derivation) // => true
  * ```
  *
+ * @see {@link Derivation.Encoded} for fields such as `provType` and `generatedEntity`
  * @category models
  */
 export class Derivation extends S.Opaque<Derivation, { readonly brand: unique symbol }>()(
@@ -1041,6 +1087,7 @@ export declare namespace Derivation {
   /**
    * Wire shape of a {@link Derivation}.
    *
+   * @see {@link Derivation} for the schema that checks fields such as `provType` and `generatedEntity`
    * @category models
    */
   export interface Encoded {
@@ -1068,6 +1115,7 @@ export declare namespace Derivation {
  * Result.isSuccess(source) // => true
  * ```
  *
+ * @see {@link PrimarySource.Encoded} for fields such as `provType` and `entity`
  * @category models
  */
 export class PrimarySource extends S.Opaque<PrimarySource, { readonly brand: unique symbol }>()(
@@ -1091,6 +1139,7 @@ export declare namespace PrimarySource {
   /**
    * Wire shape of a {@link PrimarySource}.
    *
+   * @see {@link PrimarySource} for the schema that checks fields such as `provType` and `entity`
    * @category models
    */
   export interface Encoded {
@@ -1118,6 +1167,7 @@ export declare namespace PrimarySource {
  * Result.isSuccess(quotation) // => true
  * ```
  *
+ * @see {@link Quotation.Encoded} for fields such as `provType` and `entity`
  * @category models
  */
 export class Quotation extends S.Opaque<Quotation, { readonly brand: unique symbol }>()(
@@ -1141,6 +1191,7 @@ export declare namespace Quotation {
   /**
    * Wire shape of a {@link Quotation}.
    *
+   * @see {@link Quotation} for the schema that checks fields such as `provType` and `entity`
    * @category models
    */
   export interface Encoded {
@@ -1168,6 +1219,7 @@ export declare namespace Quotation {
  * Result.isSuccess(revision) // => true
  * ```
  *
+ * @see {@link Revision.Encoded} for fields such as `provType` and `entity`
  * @category models
  */
 export class Revision extends S.Opaque<Revision, { readonly brand: unique symbol }>()(
@@ -1191,6 +1243,7 @@ export declare namespace Revision {
   /**
    * Wire shape of a {@link Revision}.
    *
+   * @see {@link Revision} for the schema that checks fields such as `provType` and `entity`
    * @category models
    */
   export interface Encoded {
@@ -1219,6 +1272,7 @@ export declare namespace Revision {
  * Result.isSuccess(start) // => true
  * ```
  *
+ * @see {@link Start.Encoded} for fields such as `provType` and `activity`
  * @category models
  */
 export class Start extends S.Opaque<Start, { readonly brand: unique symbol }>()(
@@ -1243,6 +1297,7 @@ export declare namespace Start {
   /**
    * Wire shape of a {@link Start}.
    *
+   * @see {@link Start} for the schema that checks fields such as `provType` and `activity`
    * @category models
    */
   export interface Encoded {
@@ -1272,6 +1327,7 @@ export declare namespace Start {
  * Result.isSuccess(end) // => true
  * ```
  *
+ * @see {@link End.Encoded} for fields such as `provType` and `activity`
  * @category models
  */
 export class End extends S.Opaque<End, { readonly brand: unique symbol }>()(
@@ -1296,6 +1352,7 @@ export declare namespace End {
   /**
    * Wire shape of an {@link End}.
    *
+   * @see {@link End} for the schema that checks fields such as `provType` and `activity`
    * @category models
    */
   export interface Encoded {
@@ -1342,6 +1399,7 @@ const provRecordMembers = [
  * Result.isSuccess(decoded) && S.is(Agent)(decoded.success) // => true
  * ```
  *
+ * @see {@link ProvRecord.Encoded} for the input alternatives including `Entity.Encoded` and `Activity.Encoded`
  * @category models
  */
 export const ProvRecord = S.Union(provRecordMembers).pipe(
@@ -1366,6 +1424,7 @@ export declare namespace ProvRecord {
   /**
    * Wire shape of a {@link ProvRecord}.
    *
+   * @see {@link ProvRecord} for the schema that distinguishes the cases including `Entity.Encoded` and `Activity.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1404,6 +1463,7 @@ export declare namespace ProvRecord {
  * Result.isSuccess(bundle) // => true
  * ```
  *
+ * @see {@link ProvBundle.Encoded} for the `records` and `lifecycle` fields
  * @category models
  */
 export class ProvBundle extends S.Opaque<ProvBundle, { readonly brand: unique symbol }>()(
@@ -1453,6 +1513,7 @@ export declare namespace ProvBundle {
   /**
    * Wire shape of a {@link ProvBundle}.
    *
+   * @see {@link ProvBundle} for the schema that checks the `records` and `lifecycle` fields
    * @category models
    */
   export interface Encoded {
@@ -1475,6 +1536,7 @@ export declare namespace ProvBundle {
  * Result.isSuccess(provenance) && S.is(ProvBundle)(provenance.success) // => true
  * ```
  *
+ * @see {@link ProvO.Encoded} for the input alternatives `ProvBundle.Encoded` and `ProvRecord.Encoded`
  * @category models
  */
 export const ProvO = S.Union([ProvBundle, ...provRecordMembers]).pipe(
@@ -1499,6 +1561,7 @@ export declare namespace ProvO {
   /**
    * Wire shape of a {@link ProvO}.
    *
+   * @see {@link ProvO} for the schema that distinguishes the cases `ProvBundle.Encoded` and `ProvRecord.Encoded`
    * @category models
    */
   export type Encoded = ProvBundle.Encoded | ProvRecord.Encoded

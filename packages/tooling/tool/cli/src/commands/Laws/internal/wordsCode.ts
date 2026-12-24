@@ -57,6 +57,7 @@ import { child, declarationOf, isNode, lawReadOf, nameOf, namespaceImports, node
  * The kinds of place the law refuses: a function named `...Words`, a value named `...Words` that is no table, a table
  * named `...Words` outside a `.data.ts`, and a function named `...Sentence` outside a `.rules.ts`.
  *
+ * @see {@link WordsKind.Encoded} for the input alternatives including `"FunctionWords"` and `"ValueWords"`
  * @category models
  */
 export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsideData", "SentenceOutsideRules"]).pipe(
@@ -69,6 +70,7 @@ export declare namespace WordsKind {
   /**
    * `WordsKind` encodes as `"FunctionWords"`, `"ValueWords"`, `"TableOutsideData"`, or `"SentenceOutsideRules"`.
    *
+   * @see {@link WordsKind} for the schema that distinguishes the cases including `"FunctionWords"` and `"ValueWords"`
    * @category models
    */
   export type Encoded = "FunctionWords" | "ValueWords" | "TableOutsideData" | "SentenceOutsideRules"

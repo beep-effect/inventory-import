@@ -53,6 +53,7 @@ import { $I } from "./identity.ts"
 /**
  * Before a field
  *
+ * @see {@link FieldStart.Encoded} for the `mode` field
  * @category models
  */
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
@@ -63,6 +64,7 @@ export declare namespace FieldStart {
   /**
    * `FieldStart` on the wire.
    *
+   * @see {@link FieldStart} for the schema that checks the `mode` field
    * @category models
    */
   export interface Encoded {
@@ -76,6 +78,7 @@ export declare namespace FieldStart {
  *
  * Inside a field that did not start with a quote.
  *
+ * @see {@link Unquoted.Encoded} for the `mode` field
  * @category models
  */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
@@ -86,6 +89,7 @@ export declare namespace Unquoted {
   /**
    * `Unquoted` on the wire.
    *
+   * @see {@link Unquoted} for the schema that checks the `mode` field
    * @category models
    */
   export interface Encoded {
@@ -95,6 +99,7 @@ export declare namespace Unquoted {
 /**
  * Inside a quoted field
  *
+ * @see {@link Quoted.Encoded} for the `mode` field
  * @category models
  */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
@@ -105,6 +110,7 @@ export declare namespace Quoted {
   /**
    * `Quoted` on the wire.
    *
+   * @see {@link Quoted} for the schema that checks the `mode` field
    * @category models
    */
   export interface Encoded {
@@ -118,6 +124,7 @@ export declare namespace Quoted {
  *
  * Just after a quote inside a quoted field: it closes the field or starts a doubled quote.
  *
+ * @see {@link QuoteInQuoted.Encoded} for the `mode` field
  * @category models
  */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
@@ -130,6 +137,7 @@ export declare namespace QuoteInQuoted {
   /**
    * `QuoteInQuoted` on the wire.
    *
+   * @see {@link QuoteInQuoted} for the schema that checks the `mode` field
    * @category models
    */
   export interface Encoded {
@@ -143,6 +151,7 @@ export declare namespace QuoteInQuoted {
  *
  * Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule).
  *
+ * @see {@link AfterQuoteSpaces.Encoded} for the `mode` and `spaces` fields
  * @category models
  */
 export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly brand: unique symbol }>()(
@@ -156,6 +165,7 @@ export declare namespace AfterQuoteSpaces {
   /**
    * `AfterQuoteSpaces` on the wire.
    *
+   * @see {@link AfterQuoteSpaces} for the schema that checks the `mode` and `spaces` fields
    * @category models
    */
   export interface Encoded {
@@ -169,6 +179,7 @@ const Mode = LiteralKit(["FieldStart", "Unquoted", "Quoted", "QuoteInQuoted", "A
 /**
  * Where the machine is in a record
  *
+ * @see {@link MachineMode.Encoded} for the input alternatives including `FieldStart.Encoded` and `Unquoted.Encoded`
  * @category models
  */
 export const MachineMode = Mode.mapMembers(() =>
@@ -180,6 +191,7 @@ export declare namespace MachineMode {
   /**
    * The encoded form accepted by the `MachineMode` schema.
    *
+   * @see {@link MachineMode} for the schema that distinguishes the cases including `FieldStart.Encoded` and `Unquoted.Encoded`
    * @category models
    */
   export type Encoded =
@@ -201,6 +213,7 @@ const point = CsvIndex
 /**
  * The parser's state between chunks
  *
+ * @see {@link MachineState.Encoded} for fields such as `mode` and `cells`
  * @category models
  */
 export class MachineState extends S.Opaque<MachineState, { readonly brand: unique symbol }>()(
@@ -294,6 +307,7 @@ export declare namespace MachineState {
   /**
    * `MachineState` on the wire.
    *
+   * @see {@link MachineState} for the schema that checks fields such as `mode` and `cells`
    * @category models
    */
   export interface Encoded {
@@ -329,6 +343,7 @@ export declare namespace MachineState {
  *
  * A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow.
  *
+ * @see {@link RawRecord.Encoded} for fields such as `cells` and `record`
  * @category models
  */
 export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symbol }>()(
@@ -352,6 +367,7 @@ export declare namespace RawRecord {
   /**
    * `RawRecord` on the wire.
    *
+   * @see {@link RawRecord} for the schema that checks fields such as `cells` and `record`
    * @category models
    */
   export interface Encoded {
@@ -365,6 +381,7 @@ export declare namespace RawRecord {
 /**
  * The parser rules with the chosen delimiter
  *
+ * @see {@link MachineConfig.Encoded} for fields such as `delimiter` and `quotes`
  * @category models
  */
 export class MachineConfig extends S.Opaque<
@@ -391,6 +408,7 @@ export declare namespace MachineConfig {
   /**
    * `MachineConfig` on the wire.
    *
+   * @see {@link MachineConfig} for the schema that checks fields such as `delimiter` and `quotes`
    * @category models
    */
   export interface Encoded {

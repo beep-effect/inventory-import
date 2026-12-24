@@ -52,6 +52,7 @@ import { PropsType, uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
  * What is wrong with an exported component's props type: an inline type literal, another type written in place, a
  * type of another name, `<Component>Props` declared in another file, or a component with no name to give its type.
  *
+ * @see {@link PropsFault.Encoded} for the input alternatives including `"Inline"` and `"Written"`
  * @category models
  */
 export const PropsFault = LiteralKit(["Inline", "Written", "Misnamed", "Elsewhere", "Anonymous"]).pipe(
@@ -64,6 +65,7 @@ export declare namespace PropsFault {
   /**
    * `PropsFault` encodes as `"Inline"`, `"Written"`, `"Misnamed"`, `"Elsewhere"`, or `"Anonymous"`.
    *
+   * @see {@link PropsFault} for the schema that distinguishes the cases including `"Inline"` and `"Written"`
    * @category models
    */
   export type Encoded = "Inline" | "Written" | "Misnamed" | "Elsewhere" | "Anonymous"

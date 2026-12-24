@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * A.join(CachingPackageManager.literals, ",")
  * ```
  *
+ * @see {@link CachingPackageManager.Encoded} for the input alternatives including `"npm"` and `"pnpm"`
  * @category models
  */
 // literal-case: package manager CLI and release-line names
@@ -49,6 +50,7 @@ export declare namespace CachingPackageManager {
   /**
    * `CachingPackageManager` as it is encoded.
    *
+   * @see {@link CachingPackageManager} for the schema that distinguishes the cases including `"npm"` and `"pnpm"`
    * @category models
    */
   export type Encoded = "npm" | "pnpm" | "yarn-classic" | "yarn-berry" | "bun"
@@ -70,6 +72,7 @@ export declare namespace CachingPackageManager {
  * PackageManagerCache.defaultDirectory("pnpm", options)
  * ```
  *
+ * @see {@link DefaultCacheDirectoryOptions.Encoded} for the `platform` and `home` fields
  * @category models
  */
 export class DefaultCacheDirectoryOptions extends S.Opaque<
@@ -101,6 +104,7 @@ export declare namespace DefaultCacheDirectoryOptions {
   /**
    * `DefaultCacheDirectoryOptions` as it is encoded.
    *
+   * @see {@link DefaultCacheDirectoryOptions} for the schema that checks the `platform` and `home` fields
    * @category models
    */
   export interface Encoded {

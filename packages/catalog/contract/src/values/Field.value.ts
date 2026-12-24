@@ -20,6 +20,7 @@ import { $I } from "../internal/identity.ts"
  *
  * `decodeUnknownOption` gives `None` for any value that is not one of the listed fields.
  *
+ * @see {@link Field.Encoded} for the input alternatives including `"sku"` and `"name"`
  * @category models
  */
 // literal-case: item field and D1 column names
@@ -60,6 +61,7 @@ export declare namespace Field {
   /**
    * The encoded form accepted by the `Field` schema.
    *
+   * @see {@link Field} for the schema that distinguishes the cases including `"sku"` and `"name"`
    * @category models
    */
   export type Encoded =
@@ -87,6 +89,7 @@ export declare namespace Field {
  *
  * What the screens and the reasons know of one field: its label, its word in a sentence, and whether it is required.
  *
+ * @see {@link FieldInfo.Encoded} for fields such as `label` and `word`
  * @category models
  */
 export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symbol }>()(
@@ -110,6 +113,7 @@ export declare namespace FieldInfo {
   /**
    * `FieldInfo` in memory: the same fields.
    *
+   * @see {@link FieldInfo} for the schema that checks fields such as `label` and `word`
    * @category models
    */
   export interface Encoded {

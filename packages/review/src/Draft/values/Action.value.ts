@@ -20,6 +20,7 @@ import { CellText } from "./CellText.value.ts"
  *
  * Whether a fix taken out of force was one made for the person (`Undo`) or a proposal they turned down (`Reject`).
  *
+ * @see {@link RevertHow.Encoded} for the input alternatives `"Undo"` and `"Reject"`
  * @category models
  */
 export const RevertHow = LiteralKit(["Undo", "Reject"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace RevertHow {
   /**
    * `RevertHow` as it is encoded.
    *
+   * @see {@link RevertHow} for the schema that distinguishes the cases `"Undo"` and `"Reject"`
    * @category models
    */
   export type Encoded = "Undo" | "Reject"
@@ -44,6 +46,7 @@ export declare namespace RevertHow {
  *
  * The eleven things a person can do on the review.
  *
+ * @see {@link ActionType.Encoded} for the input alternatives including `"Accept"` and `"AcceptGroup"`
  * @category models
  */
 export const ActionType = LiteralKit([
@@ -65,6 +68,7 @@ export declare namespace ActionType {
   /**
    * `ActionType` as it is encoded.
    *
+   * @see {@link ActionType} for the schema that distinguishes the cases including `"Accept"` and `"AcceptGroup"`
    * @category models
    */
   export type Encoded =
@@ -96,6 +100,9 @@ const except = S.Array(S.String).pipe(
  * proposed value and types it elsewhere. `Revert` takes one fix on one row out of force: a fix made for the person
  * undone, or a proposal rejected. `Redo` puts the last step taken back in force again.
  *
+ * @see {@link Action.Encoded} for the input alternatives including `Accept.Encoded` and `AcceptGroup.Encoded`
+ * @see {@link ActionType} for the full list of action types
+ * @see {@link RevertHow} for the two ways to reverse a change
  * @category models
  */
 export const Action = ActionType.toTaggedUnion("type")({
@@ -188,6 +195,7 @@ export declare namespace Action {
   /**
    * The encoded form accepted by the `Action` schema.
    *
+   * @see {@link Action} for the schema that distinguishes the cases including `Accept.Encoded` and `AcceptGroup.Encoded`
    * @category models
    */
   export type Encoded =

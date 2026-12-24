@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFalse } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -22,6 +23,7 @@ import {
   HostReadings,
   HostRun,
   Width,
+  WidthText,
   ceilingWidths,
   checkWidths,
   runWidths,
@@ -63,6 +65,7 @@ describe("the widths' schemas", () => {
     new TestSchema.Asserts(CeilingText).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Ceilings).arbitrary().verifyGeneration()
     new TestSchema.Asserts(HostRun).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(WidthText).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Width).arbitrary().verifyGeneration()
     new TestSchema.Asserts(HostReadings).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CheckWidths).arbitrary().verifyGeneration()
@@ -73,6 +76,18 @@ describe("the widths' schemas", () => {
   )
   it.effect("HostRun encodes and decodes back to itself", () => new TestSchema.Asserts(HostRun).verifyRoundTripEffect())
   it.effect("Width encodes and decodes back to itself", () => new TestSchema.Asserts(Width).verifyRoundTripEffect())
+
+  it("preserves percentage spellings in environment widths and rejects nonpositive or nonfinite shares", () => {
+    const encode = S.encodeOption(Width)
+    const decode = S.decodeOption(Width)
+    for (const text of ["50.5%", "0.5%", ".75%", "5e1%", "100.00%"]) {
+      const width = Width.cases.Environment.make({ variable: "TURBO_CONCURRENCY", text })
+      expect(O.flatMap(encode(width), decode)).toEqual(O.some(width))
+    }
+    for (const text of ["0%", "0.0%", "-1%", "NaN%", "Infinity%", "1e999%", "1e-999%"]) {
+      assertFalse(S.is(WidthText)(text), text)
+    }
+  })
 
   it.effect("a shared width written before lanes came reads as one lane", () =>
     new TestSchema.Asserts(S.fromJsonString(Width))

@@ -59,6 +59,7 @@ import {
  *
  * The document types whose schemas the repository checks.
  *
+ * @see {@link DocumentTypeName.Encoded} for the input alternatives including `"Decision"` and `"History"`
  * @category models
  */
 export const DocumentTypeName = LiteralKit([
@@ -91,6 +92,7 @@ export declare namespace DocumentTypeName {
   /**
    * The encoded value of `DocumentTypeName`, written out.
    *
+   * @see {@link DocumentTypeName} for the schema that distinguishes the cases including `"Decision"` and `"History"`
    * @category models
    */
   export type Encoded =
@@ -157,6 +159,7 @@ export const identifierCases = identifiers.cases
  *
  * The written identifier decoded to its kind and address.
  *
+ * @see {@link DocumentIdentifier.Encoded} for the document identifier supplied as a string
  * @category models
  */
 export const DocumentIdentifier = S.Union([
@@ -222,6 +225,7 @@ export declare namespace DocumentIdentifier {
   /**
    * The written identifier.
    *
+   * @see {@link DocumentIdentifier} for the schema that checks the document identifier supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -314,6 +318,7 @@ export const linkFields = [
  *
  * The frontmatter fields the graph reads.
  *
+ * @see {@link LinkField.Encoded} for the field names from the link definitions
  * @category models
  */
 // literal-case: the Markdown frontmatter field names.
@@ -325,6 +330,7 @@ export declare namespace LinkField {
   /**
    * The encoded form accepted by the `LinkField` schema.
    *
+   * @see {@link LinkField} for the schema that checks the field names from the link definitions
    * @category models
    */
   export type Encoded = (typeof linkFields)[number]["name"]
@@ -367,6 +373,7 @@ const reach = Reach.pipe(
  *
  * A lane's record of a goal's step: what it measured, what it left, what waits on whom.
  *
+ * @see {@link HistoryFrontmatter.Encoded} for the `History` record with `title` and `description`
  * @category models
  */
 export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly brand: unique symbol }>()(
@@ -387,6 +394,7 @@ export declare namespace HistoryFrontmatter {
   /**
    * The encoded value of `HistoryFrontmatter`, written out.
    *
+   * @see {@link HistoryFrontmatter} for the schema that checks the `History` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -405,6 +413,7 @@ export declare namespace HistoryFrontmatter {
  *
  * A page to look things up in: a list, a table, an inventory, a scope.
  *
+ * @see {@link ReferenceFrontmatter.Encoded} for the `Reference` record with `title` and `description`
  * @category models
  */
 export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { readonly brand: unique symbol }>()(
@@ -422,6 +431,7 @@ export declare namespace ReferenceFrontmatter {
   /**
    * The encoded value of `ReferenceFrontmatter`, written out.
    *
+   * @see {@link ReferenceFrontmatter} for the schema that checks the `Reference` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -441,6 +451,7 @@ export declare namespace ReferenceFrontmatter {
  *
  * A numbered research report of an exploration.
  *
+ * @see {@link ResearchFrontmatter.Encoded} for the `Research` record with `title` and `description`
  * @category models
  */
 export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonly brand: unique symbol }>()(
@@ -457,6 +468,7 @@ export declare namespace ResearchFrontmatter {
   /**
    * The encoded value of `ResearchFrontmatter`, written out.
    *
+   * @see {@link ResearchFrontmatter} for the schema that checks the `Research` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -475,6 +487,7 @@ export declare namespace ResearchFrontmatter {
  *
  * A goal's plan: its steps and their status.
  *
+ * @see {@link PlanFrontmatter.Encoded} for the `Plan` record with `title` and `description`
  * @category models
  */
 export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand: unique symbol }>()(
@@ -490,6 +503,7 @@ export declare namespace PlanFrontmatter {
   /**
    * The encoded value of `PlanFrontmatter`, written out.
    *
+   * @see {@link PlanFrontmatter} for the schema that checks the `Plan` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -507,6 +521,7 @@ export declare namespace PlanFrontmatter {
  *
  * A goal's specification: work with a definition of done, where it stands and where it comes from.
  *
+ * @see {@link GoalFrontmatter.Encoded} for the `Goal` record with `title` and `description`
  * @category models
  */
 export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand: unique symbol }>()(
@@ -529,6 +544,7 @@ export declare namespace GoalFrontmatter {
   /**
    * The encoded value of `GoalFrontmatter`, written out.
    *
+   * @see {@link GoalFrontmatter} for the schema that checks the `Goal` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -549,6 +565,7 @@ export declare namespace GoalFrontmatter {
  *
  * A standard: the rules of one subject, each with its check.
  *
+ * @see {@link StandardFrontmatter.Encoded} for the `Standard` record with `title` and `description`
  * @category models
  */
 export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonly brand: unique symbol }>()(
@@ -568,6 +585,7 @@ export declare namespace StandardFrontmatter {
   /**
    * The encoded value of `StandardFrontmatter`, written out.
    *
+   * @see {@link StandardFrontmatter} for the schema that checks the `Standard` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -589,6 +607,7 @@ export declare namespace StandardFrontmatter {
  *
  * An exploration's brief: the problem, the appetite, the sketch and the map of goals.
  *
+ * @see {@link BriefFrontmatter.Encoded} for the `Brief` record with `title` and `description`
  * @category models
  */
 export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly brand: unique symbol }>()(
@@ -604,6 +623,7 @@ export declare namespace BriefFrontmatter {
   /**
    * The encoded value of `BriefFrontmatter`, written out.
    *
+   * @see {@link BriefFrontmatter} for the schema that checks the `Brief` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -621,6 +641,7 @@ export declare namespace BriefFrontmatter {
  *
  * An exploration's README: the question, where it stands, how far it is shaped and what comes next.
  *
+ * @see {@link ExplorationFrontmatter.Encoded} for the `Exploration` record with `title` and `description`
  * @category models
  */
 export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { readonly brand: unique symbol }>()(
@@ -646,6 +667,7 @@ export declare namespace ExplorationFrontmatter {
   /**
    * The encoded value of `ExplorationFrontmatter`, written out.
    *
+   * @see {@link ExplorationFrontmatter} for the schema that checks the `Exploration` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -666,6 +688,7 @@ export declare namespace ExplorationFrontmatter {
  *
  * An exploration's capture: the owner's words, kept as said.
  *
+ * @see {@link CaptureFrontmatter.Encoded} for the `Capture` record with `title` and `description`
  * @category models
  */
 export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly brand: unique symbol }>()(
@@ -684,6 +707,7 @@ export declare namespace CaptureFrontmatter {
   /**
    * The encoded value of `CaptureFrontmatter`, written out.
    *
+   * @see {@link CaptureFrontmatter} for the schema that checks the `Capture` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -701,6 +725,7 @@ export declare namespace CaptureFrontmatter {
  *
  * A frozen log of decisions, written before each decision became a file of its own.
  *
+ * @see {@link DecisionsFrontmatter.Encoded} for the `Decisions` record with `title` and `description`
  * @category models
  */
 export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { readonly brand: unique symbol }>()(
@@ -719,6 +744,7 @@ export declare namespace DecisionsFrontmatter {
   /**
    * The encoded value of `DecisionsFrontmatter`, written out.
    *
+   * @see {@link DecisionsFrontmatter} for the schema that checks the `Decisions` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -736,6 +762,7 @@ export declare namespace DecisionsFrontmatter {
  *
  * A folder's README that says how its packets are laid out; not the reserved `index.md`, which names no type.
  *
+ * @see {@link IndexFrontmatter.Encoded} for the `Index` record with `title` and `description`
  * @category models
  */
 export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly brand: unique symbol }>()(
@@ -754,6 +781,7 @@ export declare namespace IndexFrontmatter {
   /**
    * The encoded value of `IndexFrontmatter`, written out.
    *
+   * @see {@link IndexFrontmatter} for the schema that checks the `Index` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -771,6 +799,7 @@ export declare namespace IndexFrontmatter {
  *
  * A page that shows how to do or find something: a walk-through, a playbook, a folder's guide, a lesson.
  *
+ * @see {@link GuideFrontmatter.Encoded} for the `Guide` record with `title` and `description`
  * @category models
  */
 export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly brand: unique symbol }>()(
@@ -795,6 +824,7 @@ export declare namespace GuideFrontmatter {
   /**
    * The encoded value of `GuideFrontmatter`, written out.
    *
+   * @see {@link GuideFrontmatter} for the schema that checks the `Guide` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -817,6 +847,7 @@ export declare namespace GuideFrontmatter {
  *
  * A note: what to send upstream, or a record kept beside the work.
  *
+ * @see {@link NoteFrontmatter.Encoded} for the `Note` record with `title` and `description`
  * @category models
  */
 export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
@@ -834,6 +865,7 @@ export declare namespace NoteFrontmatter {
   /**
    * The encoded value of `NoteFrontmatter`, written out.
    *
+   * @see {@link NoteFrontmatter} for the schema that checks the `Note` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -853,6 +885,7 @@ export declare namespace NoteFrontmatter {
  *
  * The glossary of the trade's words.
  *
+ * @see {@link GlossaryFrontmatter.Encoded} for the `Glossary` record with `title` and `description`
  * @category models
  */
 export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonly brand: unique symbol }>()(
@@ -869,6 +902,7 @@ export declare namespace GlossaryFrontmatter {
   /**
    * The encoded value of `GlossaryFrontmatter`, written out.
    *
+   * @see {@link GlossaryFrontmatter} for the schema that checks the `Glossary` record with `title` and `description`
    * @category models
    */
   export interface Encoded {
@@ -889,6 +923,7 @@ const termText = DocumentText.check(S.isPattern(/\S/)).pipe(S.annotate({ expecte
  *
  * A word with its definition and the heading under which the glossary prints it.
  *
+ * @see {@link TermFrontmatter.Encoded} for the title and the optional description and vocabulary fields
  * @category models
  */
 export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand: unique symbol }>()(
@@ -940,6 +975,7 @@ export declare namespace TermFrontmatter {
   /**
    * The encoded value of TermFrontmatter.
    *
+   * @see {@link TermFrontmatter} for how the schema requires exactly one of `description` and `vocabulary`
    * @category models
    */
   export interface Encoded {
@@ -961,6 +997,7 @@ export declare namespace TermFrontmatter {
  *
  * A document's frontmatter decoded by the schema of its `type`: one of the sixteen, closed on `type`.
  *
+ * @see {@link DocumentFrontmatter.Encoded} for the input alternatives including `DecisionFrontmatter.Encoded` and `HistoryFrontmatter.Encoded`
  * @category models
  */
 export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
@@ -997,6 +1034,7 @@ export declare namespace DocumentFrontmatter {
   /**
    * The encoded value of `DocumentFrontmatter`, written out.
    *
+   * @see {@link DocumentFrontmatter} for the schema that distinguishes the cases including `DecisionFrontmatter.Encoded` and `HistoryFrontmatter.Encoded`
    * @category models
    */
   export type Encoded =

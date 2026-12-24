@@ -41,6 +41,7 @@ class CaseAssessment extends S.Opaque<CaseAssessment, { readonly brand: unique s
  *
  * The runner derives counts and dates from the evidence.
  *
+ * @see {@link LoopAssessment.Encoded} for fields such as `kind` and `path`
  * @category models
  */
 export class LoopAssessment extends S.Opaque<LoopAssessment, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace LoopAssessment {
   /**
    * The assessment as it is read from the private file.
    *
+   * @see {@link LoopAssessment} for the schema that checks fields such as `kind` and `path`
    * @category models
    */
   export interface Encoded {

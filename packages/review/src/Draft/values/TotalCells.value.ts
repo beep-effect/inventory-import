@@ -42,6 +42,7 @@ const text: {
  *
  * The constructor fills missing columns and records ownership. A sparse row cannot be used until it is completed.
  *
+ * @see {@link TotalCells.Encoded} for the `Completed` input
  * @category models
  */
 export const TotalCells = S.declare<Completed>(
@@ -108,6 +109,7 @@ export declare namespace TotalCells {
   /**
    * The completed row the schema accepts at its boundary.
    *
+   * @see {@link TotalCells} for the schema that checks the `Completed` input
    * @category models
    */
   export type Encoded = Completed

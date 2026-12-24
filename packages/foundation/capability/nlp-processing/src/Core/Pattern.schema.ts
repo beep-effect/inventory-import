@@ -51,6 +51,7 @@ const renderBracketString = (values: ReadonlyArray<string>): string => `[${A.joi
  * UniversalPOSTag.is.NOUN("NOUN") // => true
  * ```
  *
+ * @see {@link UniversalPOSTag.Encoded} for the input alternatives including `"ADJ"` and `"ADP"`
  * @category models
  */
 // literal-case: the Universal Dependencies part-of-speech tags, as wink-nlp reads and writes them
@@ -85,6 +86,7 @@ export declare namespace UniversalPOSTag {
   /**
    * Encoded representation of {@link UniversalPOSTag}.
    *
+   * @see {@link UniversalPOSTag} for the schema that distinguishes the cases including `"ADJ"` and `"ADP"`
    * @category models
    */
   // literal-case: the Universal Dependencies part-of-speech tags
@@ -122,6 +124,7 @@ const isUniversalPOSTag = S.is(UniversalPOSTag)
  * NamedEntityType.is.DATE("DATE") // => true
  * ```
  *
+ * @see {@link NamedEntityType.Encoded} for the input alternatives including `"DATE"` and `"ORDINAL"`
  * @category models
  */
 // literal-case: the entity type labels wink-nlp gives the entities it recognises
@@ -151,6 +154,7 @@ export declare namespace NamedEntityType {
   /**
    * Encoded representation of {@link NamedEntityType}.
    *
+   * @see {@link NamedEntityType} for the schema that distinguishes the cases including `"DATE"` and `"ORDINAL"`
    * @category models
    */
   // literal-case: the entity type labels of wink-nlp
@@ -196,6 +200,7 @@ const DisambiguatedLiteralPatternOptionChoice = S.makeFilter(
  * S.is(POSPatternOption)([""]) // => false
  * ```
  *
+ * @see {@link POSPatternOption.Encoded} for the nonempty sequence of part-of-speech tags or empty strings
  * @category models
  */
 export const POSPatternOption = S.NonEmptyArray(S.Union([UniversalPOSTag, EmptyPatternChoice]))
@@ -212,6 +217,7 @@ export declare namespace POSPatternOption {
   /**
    * Encoded representation of {@link POSPatternOption}.
    *
+   * @see {@link POSPatternOption} for the schema that checks the nonempty sequence of part-of-speech tags or empty strings
    * @category models
    */
   export type Encoded = readonly [UniversalPOSTag.Encoded | "", ...ReadonlyArray<UniversalPOSTag.Encoded | "">]
@@ -229,6 +235,7 @@ export declare namespace POSPatternOption {
  * S.is(EntityPatternOption)(["DATE", "TIME"]) // => true
  * ```
  *
+ * @see {@link EntityPatternOption.Encoded} for the nonempty sequence of entity types or empty strings
  * @category models
  */
 export const EntityPatternOption = S.NonEmptyArray(S.Union([NamedEntityType, EmptyPatternChoice]))
@@ -245,6 +252,7 @@ export declare namespace EntityPatternOption {
   /**
    * Encoded representation of {@link EntityPatternOption}.
    *
+   * @see {@link EntityPatternOption} for the schema that checks the nonempty sequence of entity types or empty strings
    * @category models
    */
   export type Encoded = readonly [NamedEntityType.Encoded | "", ...ReadonlyArray<NamedEntityType.Encoded | "">]
@@ -263,6 +271,7 @@ export declare namespace EntityPatternOption {
  * S.is(LiteralPatternOption)(["DATE"]) // => false
  * ```
  *
+ * @see {@link LiteralPatternOption.Encoded} for the nonempty list of literal strings
  * @category models
  */
 export const LiteralPatternOption = S.NonEmptyArray(S.Union([S.NonEmptyString, EmptyPatternChoice]))
@@ -280,6 +289,7 @@ export declare namespace LiteralPatternOption {
   /**
    * Encoded representation of {@link LiteralPatternOption}.
    *
+   * @see {@link LiteralPatternOption} for how the schema checks a list of one or more strings
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]
@@ -296,6 +306,7 @@ export declare namespace LiteralPatternOption {
  * POSPatternElement.make({ value: ["ADJ", "NOUN"] })._tag // => "PosPatternElement"
  * ```
  *
+ * @see {@link POSPatternElement.Encoded} for the `_tag` and `value` fields
  * @category models
  */
 export class POSPatternElement extends S.Opaque<POSPatternElement, { readonly brand: unique symbol }>()(
@@ -312,6 +323,7 @@ export declare namespace POSPatternElement {
   /**
    * Encoded representation of {@link POSPatternElement}.
    *
+   * @see {@link POSPatternElement} for the schema that checks the `_tag` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -331,6 +343,7 @@ export declare namespace POSPatternElement {
  * EntityPatternElement.make({ value: ["DATE"] })._tag // => "EntityPatternElement"
  * ```
  *
+ * @see {@link EntityPatternElement.Encoded} for the `_tag` and `value` fields
  * @category models
  */
 export class EntityPatternElement extends S.Opaque<EntityPatternElement, { readonly brand: unique symbol }>()(
@@ -347,6 +360,7 @@ export declare namespace EntityPatternElement {
   /**
    * Encoded representation of {@link EntityPatternElement}.
    *
+   * @see {@link EntityPatternElement} for the schema that checks the `_tag` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -366,6 +380,7 @@ export declare namespace EntityPatternElement {
  * LiteralPatternElement.make({ value: ["Apple"] })._tag // => "LiteralPatternElement"
  * ```
  *
+ * @see {@link LiteralPatternElement.Encoded} for the `_tag` and `value` fields
  * @category models
  */
 export class LiteralPatternElement extends S.Opaque<LiteralPatternElement, { readonly brand: unique symbol }>()(
@@ -382,6 +397,7 @@ export declare namespace LiteralPatternElement {
   /**
    * Encoded representation of {@link LiteralPatternElement}.
    *
+   * @see {@link LiteralPatternElement} for the schema that checks the `_tag` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -401,6 +417,7 @@ export declare namespace LiteralPatternElement {
  * PatternElement.guards.LiteralPatternElement(LiteralPatternElement.make({ value: ["Apple"] })) // => true
  * ```
  *
+ * @see {@link PatternElement.Encoded} for the input alternatives including `POSPatternElement.Encoded` and `EntityPatternElement.Encoded`
  * @category models
  */
 export const PatternElement = S.Union([POSPatternElement, EntityPatternElement, LiteralPatternElement]).pipe(
@@ -416,6 +433,7 @@ export declare namespace PatternElement {
   /**
    * Encoded representation of {@link PatternElement}.
    *
+   * @see {@link PatternElement} for the schema that distinguishes the cases including `POSPatternElement.Encoded` and `EntityPatternElement.Encoded`
    * @category models
    */
   export type Encoded = POSPatternElement.Encoded | EntityPatternElement.Encoded | LiteralPatternElement.Encoded
@@ -432,6 +450,7 @@ export declare namespace PatternElement {
  * PatternId.make("money-amount") // => "money-amount"
  * ```
  *
+ * @see {@link PatternId.Encoded} for the pattern id supplied as a string
  * @category models
  */
 export const PatternId = S.NonEmptyString.pipe(
@@ -447,6 +466,7 @@ export declare namespace PatternId {
   /**
    * Encoded representation of {@link PatternId}.
    *
+   * @see {@link PatternId} for the schema that checks the pattern id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -464,6 +484,7 @@ export declare namespace PatternId {
  * S.is(MarkRange)([0, 1]) // => true
  * ```
  *
+ * @see {@link MarkRange.Encoded} for the pair of numeric range bounds
  * @category models
  */
 export const MarkRange = S.Tuple([S.Natural, S.Natural]).pipe(
@@ -478,6 +499,7 @@ export declare namespace MarkRange {
   /**
    * Encoded representation of {@link MarkRange}.
    *
+   * @see {@link MarkRange} for the schema that checks the pair of numeric range bounds
    * @category models
    */
   export type Encoded = readonly [number, number]
@@ -505,6 +527,10 @@ export declare namespace MarkRange {
  * pattern.id // => "effect-token"
  * ```
  *
+ * @see {@link Pattern.Encoded} for fields such as `_tag` and `elements`
+ * @see {@link LiteralPatternElement} for matching literal text
+ * @see {@link EntityPatternElement} for matching by entity type
+ * @see {@link POSPatternElement} for matching by part of speech
  * @category models
  */
 export class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }>()(
@@ -711,6 +737,7 @@ export declare namespace Pattern {
   /**
    * Encoded representation of {@link Pattern}.
    *
+   * @see {@link Pattern} for the schema that checks fields such as `_tag` and `elements`
    * @category models
    */
   export interface Encoded {

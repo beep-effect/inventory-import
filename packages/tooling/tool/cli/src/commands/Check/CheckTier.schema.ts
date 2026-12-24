@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * tier's package tasks and every root law; `bun run beep check packages` runs its package tasks alone) or `full`
  * (`bun run check:full`, before a release).
  *
+ * @see {@link CheckTier.Encoded} for the input alternatives including `"loop"` and `"ci"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
@@ -64,6 +65,7 @@ export declare namespace CheckTier {
   /**
    * `CheckTier` encodes as `"loop"`, `"ci"`, or `"full"`.
    *
+   * @see {@link CheckTier} for the schema that distinguishes the cases including `"loop"` and `"ci"`
    * @category models
    */
   export type Encoded = "loop" | "ci" | "full"
@@ -78,6 +80,7 @@ export declare namespace CheckTier {
  * (`check build`). Each keeps the tasks its line gave turbo, and takes the host's widths as every run of the check's
  * runner does.
  *
+ * @see {@link RootRun.Encoded} for the input alternatives including `"tests"` and `"lint"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check tests|lint|build`, the root package.json's test, lint and build)
@@ -109,6 +112,7 @@ export declare namespace RootRun {
   /**
    * `RootRun` as it is written.
    *
+   * @see {@link RootRun} for the schema that distinguishes the cases including `"tests"` and `"lint"`
    * @category models
    */
   export type Encoded = "tests" | "lint" | "build"

@@ -80,6 +80,7 @@ const storedFlag = S.optionalKey(
  * another row with the same SKU, proposals accepted or undone by field, values typed by field, and, for a row whose
  * SKU is stored with other values, whether the stored item stays or the file's row replaces it.
  *
+ * @see {@link RowDecisionFlags.Encoded} for fields such as `out` and `kept`
  * @category models
  */
 export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly brand: unique symbol }>()(
@@ -138,6 +139,7 @@ export declare namespace RowDecisionFlags {
   /**
    * A row's flags as they are written and sent: only the flags that say something.
    *
+   * @see {@link RowDecisionFlags} for the schema that checks fields such as `out` and `kept`
    * @category models
    */
   export interface Encoded {
@@ -287,10 +289,11 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
  *
  * **Details**
  *
- * The codec reads and writes the flags a draft has always held (`RowDecisionFlags`), so an older saved decision still reads.
+ * The codec reads and writes the flags a draft has always held ({@link RowDecisionFlags}), so an older saved decision still reads.
  *
  *
  *
+ * @see {@link RowDecision.Encoded} for the saved flags defined by {@link RowDecisionFlags.Encoded}
  * @category models
  */
 export const RowDecision = RowDecisionFlags.pipe(
@@ -324,6 +327,7 @@ export declare namespace RowDecision {
   /**
    * `RowDecision` on the wire.
    *
+   * @see {@link RowDecision} for the schema that checks the saved flags defined by {@link RowDecisionFlags.Encoded}
    * @category models
    */
   export type Encoded = RowDecisionFlags.Encoded

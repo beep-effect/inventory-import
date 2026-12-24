@@ -949,6 +949,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           AUTH_PREVIEW_RESEND_KEY: ${{ secrets.AUTH_PREVIEW_RESEND_KEY }}
           AUTH_PREVIEW_FROM: ${{ secrets.AUTH_PREVIEW_FROM }}
+          DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
           bunx alchemy deploy --stage "$STAGE" --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
@@ -960,6 +962,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           AUTH_PREVIEW_RESEND_KEY: ${{ secrets.AUTH_PREVIEW_RESEND_KEY }}
           AUTH_PREVIEW_FROM: ${{ secrets.AUTH_PREVIEW_FROM }}
+          DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: bunx alchemy deploy --stage "$STAGE" --yes
       # The preview's people become facts of the model: the operator founds both organizations and each first admin
       # adds the people already stored, under their stored ids. A second run adds nothing, and a person a tester

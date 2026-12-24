@@ -29,6 +29,7 @@ const FileSize = S.ByteSizeFromNumber.annotate({
  *
  * The file the person chose, so the screen can say which one and read it again from IndexedDB.
  *
+ * @see {@link StoredFile.Encoded} for fields such as `name` and `size`
  * @category models
  */
 export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace StoredFile {
   /**
    * `StoredFile` as it is stored.
    *
+   * @see {@link StoredFile} for the schema that checks fields such as `name` and `size`
    * @category models
    */
   export interface Encoded {

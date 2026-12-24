@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * A hook refused what Better Auth was about to do (make an account for an email nobody invited). `message` is what
  * the person reads; Better Auth answers 403 with it.
  *
+ * @see {@link HookRefused.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: unique symbol }>($I.id("HookRefused"))(
@@ -62,6 +63,7 @@ export declare namespace HookRefused {
   /**
    * The refusal's tag and message.
    *
+   * @see {@link HookRefused} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

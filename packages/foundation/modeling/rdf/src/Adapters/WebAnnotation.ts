@@ -61,6 +61,7 @@ const adapterMetadata = (options: { readonly canonicalName: string; readonly ove
  * Result.isSuccess(selector) // => true
  * ```
  *
+ * @see {@link WebAnnotationTextQuoteSelector.Encoded} for the `TextQuoteSelector` record with `exact` and `prefix`
  * @category models
  */
 export class WebAnnotationTextQuoteSelector extends S.Opaque<
@@ -87,6 +88,7 @@ export declare namespace WebAnnotationTextQuoteSelector {
   /**
    * Wire shape of a {@link WebAnnotationTextQuoteSelector}.
    *
+   * @see {@link WebAnnotationTextQuoteSelector} for the schema that checks the `TextQuoteSelector` record with `exact` and `prefix`
    * @category models
    */
   export interface Encoded {
@@ -115,6 +117,7 @@ export declare namespace WebAnnotationTextQuoteSelector {
  * Result.isSuccess(selector) // => true
  * ```
  *
+ * @see {@link WebAnnotationTextPositionSelector.Encoded} for the `TextPositionSelector` record with `start` and `end`
  * @category models
  */
 export class WebAnnotationTextPositionSelector extends S.Opaque<
@@ -140,6 +143,7 @@ export declare namespace WebAnnotationTextPositionSelector {
   /**
    * Wire shape of a {@link WebAnnotationTextPositionSelector}.
    *
+   * @see {@link WebAnnotationTextPositionSelector} for the schema that checks the `TextPositionSelector` record with `start` and `end`
    * @category models
    */
   export interface Encoded {
@@ -166,6 +170,7 @@ export declare namespace WebAnnotationTextPositionSelector {
  * Result.isSuccess(selector) // => true
  * ```
  *
+ * @see {@link WebAnnotationFragmentSelector.Encoded} for the `FragmentSelector` record with `value` and `conformsTo`
  * @category models
  */
 export class WebAnnotationFragmentSelector extends S.Opaque<
@@ -191,6 +196,7 @@ export declare namespace WebAnnotationFragmentSelector {
   /**
    * Wire shape of a {@link WebAnnotationFragmentSelector}.
    *
+   * @see {@link WebAnnotationFragmentSelector} for the schema that checks the `FragmentSelector` record with `value` and `conformsTo`
    * @category models
    */
   export interface Encoded {
@@ -218,6 +224,7 @@ export declare namespace WebAnnotationFragmentSelector {
  * Result.isSuccess(selector) // => true
  * ```
  *
+ * @see {@link WebAnnotationSelector.Encoded} for the input alternatives including `WebAnnotationTextQuoteSelector.Encoded` and `WebAnnotationTextPositionSelector.Encoded`
  * @category models
  */
 export const WebAnnotationSelector = S.Union([
@@ -237,6 +244,7 @@ export declare namespace WebAnnotationSelector {
   /**
    * Wire shape of a {@link WebAnnotationSelector}.
    *
+   * @see {@link WebAnnotationSelector} for the schema that distinguishes the cases including `WebAnnotationTextQuoteSelector.Encoded` and `WebAnnotationTextPositionSelector.Encoded`
    * @category models
    */
   export type Encoded =
@@ -268,6 +276,7 @@ export declare namespace WebAnnotationSelector {
  * Result.isSuccess(target) // => true
  * ```
  *
+ * @see {@link WebAnnotationTarget.Encoded} for the `source` and `selector` fields
  * @category models
  */
 export class WebAnnotationTarget extends S.Opaque<WebAnnotationTarget, { readonly brand: unique symbol }>()(
@@ -289,6 +298,7 @@ export declare namespace WebAnnotationTarget {
   /**
    * Wire shape of a {@link WebAnnotationTarget}.
    *
+   * @see {@link WebAnnotationTarget} for the schema that checks the `source` and `selector` fields
    * @category models
    */
   export interface Encoded {
@@ -319,6 +329,7 @@ export declare namespace WebAnnotationTarget {
  * Result.isSuccess(annotation) // => true
  * ```
  *
+ * @see {@link WebAnnotation.Encoded} for the `Annotation` record with `id` and `bodyValue`
  * @category models
  */
 export class WebAnnotation extends S.Opaque<WebAnnotation, { readonly brand: unique symbol }>()(
@@ -342,6 +353,7 @@ export declare namespace WebAnnotation {
   /**
    * Wire shape of a {@link WebAnnotation}.
    *
+   * @see {@link WebAnnotation} for the schema that checks the `Annotation` record with `id` and `bodyValue`
    * @category models
    */
   export interface Encoded {
@@ -372,6 +384,8 @@ export declare namespace WebAnnotation {
  * WebAnnotationAnchorRefusal.is.SelectorConflict("SelectorConflict") // => true
  * ```
  *
+ * @see {@link WebAnnotationAnchorRefusal.Encoded} for the input alternatives including `"SplitBoundary"` and `"OutOfRange"`
+ * @see {@link WebAnnotationAnchorRefused} for the error that carries this reason
  * @category models
  */
 export const WebAnnotationAnchorRefusal = LiteralKit([
@@ -399,6 +413,7 @@ export declare namespace WebAnnotationAnchorRefusal {
   /**
    * Wire shape of a {@link WebAnnotationAnchorRefusal}.
    *
+   * @see {@link WebAnnotationAnchorRefusal} for the schema that distinguishes the cases including `"SplitBoundary"` and `"OutOfRange"`
    * @category models
    */
   export type Encoded =
@@ -424,6 +439,7 @@ export declare namespace WebAnnotationAnchorRefusal {
  * refused.reason // => "Ambiguous"
  * ```
  *
+ * @see {@link WebAnnotationAnchorRefused.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class WebAnnotationAnchorRefused extends S.TaggedError<
@@ -445,6 +461,7 @@ export declare namespace WebAnnotationAnchorRefused {
   /**
    * Wire shape of a {@link WebAnnotationAnchorRefused}.
    *
+   * @see {@link WebAnnotationAnchorRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

@@ -44,6 +44,7 @@ export const dayOf = (at: DateTime.Utc): DateTime.Utc => DateTime.startOf(at, "d
  *
  * An encoded day decodes to UTC midnight.
  *
+ * @see {@link UtcDay.Encoded} for the utc day supplied as a number
  * @category models
  */
 export const UtcDay = EpochDay.pipe(
@@ -78,6 +79,7 @@ export declare namespace UtcDay {
   /**
    * A UTC midnight encoded as a signed number of days since the Unix epoch.
    *
+   * @see {@link UtcDay} for the schema that checks the utc day supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -90,6 +92,7 @@ const Status = LiteralKit(["Fresh", "Counting", "Closed"]).annotate({
 /**
  * An allowance no call was taken from yet
  *
+ * @see {@link Fresh.Encoded} for the `status` field
  * @category models
  */
 export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
@@ -101,6 +104,7 @@ export declare namespace Fresh {
   /**
    * An allowance with no call recorded, carrying the Fresh status.
    *
+   * @see {@link Fresh} for the schema that checks the `status` field
    * @category models
    */
   export interface Encoded {
@@ -115,6 +119,7 @@ export declare namespace Fresh {
  *
  * A day that has passed is not reset: the next call names its own day and counts 1.
  *
+ * @see {@link Counting.Encoded} for fields such as `status` and `organizationId`
  * @category models
  */
 export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol }>()(
@@ -133,6 +138,7 @@ export declare namespace Counting {
   /**
    * The organization, encoded UTC day, and count stored after at least one call.
    *
+   * @see {@link Counting} for the schema that checks fields such as `status` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +158,7 @@ export declare namespace Counting {
  * a call that still lands on the closed day (a clock behind it) opens it again, one more than it closed with, to be
  * closed again with its new total.
  *
+ * @see {@link Closed.Encoded} for fields such as `status` and `organizationId`
  * @category models
  */
 export class Closed extends S.Opaque<Closed, { readonly brand: unique symbol }>()(
@@ -170,6 +177,7 @@ export declare namespace Closed {
   /**
    * The organization, encoded UTC day, and count stored once the day of the last call is closed.
    *
+   * @see {@link Closed} for the schema that checks fields such as `status` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -188,6 +196,7 @@ export declare namespace Closed {
  * Where an organization's allowance is: no call taken yet, the day of its last call with how many it has taken that
  * day, or that day closed into the history with its total.
  *
+ * @see {@link State.Encoded} for the input alternatives including `Fresh.Encoded` and `Counting.Encoded`
  * @category models
  */
 export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting, Closed)).pipe(
@@ -202,6 +211,7 @@ export declare namespace State {
   /**
    * The fresh, counting or closed allowance distinguished by its status field.
    *
+   * @see {@link State} for the schema that distinguishes the cases including `Fresh.Encoded` and `Counting.Encoded`
    * @category models
    */
   export type Encoded = Fresh.Encoded | Counting.Encoded | Closed.Encoded

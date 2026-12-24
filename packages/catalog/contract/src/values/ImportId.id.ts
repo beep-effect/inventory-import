@@ -19,6 +19,7 @@ import { Uuid } from "./Uuid.value.ts"
  *
  * An import: the id its upload was given, kept once the upload has finished.
  *
+ * @see {@link ImportId.Encoded} for the import id supplied as a string
  * @category models
  */
 export const ImportId = Uuid.pipe(
@@ -34,6 +35,7 @@ export declare namespace ImportId {
   /**
    * The import ID encoded as UUID text.
    *
+   * @see {@link ImportId} for the schema that checks the import id supplied as a string
    * @category models
    */
   export type Encoded = string

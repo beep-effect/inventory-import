@@ -61,6 +61,7 @@ export const sweptSpecs: ReadonlyArray<ListedSpec> = [
 /**
  * What the sweep's tools find
  *
+ * @see {@link SweepFinding.Encoded} for the cases tagged `Place` and `Lowered` among others
  * @category models
  */
 export const SweepFinding = S.TaggedUnion({
@@ -121,6 +122,7 @@ export declare namespace SweepFinding {
   /**
    * The encoded form accepted by the `SweepFinding` schema.
    *
+   * @see {@link SweepFinding} for the schema that checks the cases tagged `Place` and `Lowered` among others
    * @category models
    */
   export type Encoded =

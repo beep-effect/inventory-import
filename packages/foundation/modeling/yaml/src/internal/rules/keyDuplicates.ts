@@ -42,6 +42,7 @@ const isSeq = S.is(YamlSeq)
  * options.severity // => "warning"
  * ```
  *
+ * @see {@link keyDuplicatesOptions.Encoded} for the `severity` field
  * @category models
  */
 export class keyDuplicatesOptions extends S.Opaque<keyDuplicatesOptions, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace keyDuplicatesOptions {
   /**
    * `keyDuplicatesOptions` as it is encoded.
    *
+   * @see {@link keyDuplicatesOptions} for the schema that checks the `severity` field
    * @category models
    */
   export interface Encoded {

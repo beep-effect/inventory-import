@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A `PreToolUse` payload for a Bash call, as far as the hook reads it: the command, and the folder it starts in.
  *
+ * @see {@link PrHookInput.Encoded} for fields such as `tool_name` and `tool_input`
  * @category models
  */
 export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique symbol }>()(
@@ -40,6 +41,7 @@ export declare namespace PrHookInput {
   /**
    * The encoded form accepted by the `PrHookInput` schema.
    *
+   * @see {@link PrHookInput} for the schema that checks fields such as `tool_name` and `tool_input`
    * @category models
    */
   export interface Encoded {
@@ -57,6 +59,7 @@ export declare namespace PrHookInput {
  * A ref reserved for the repository owner: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
+ * @see {@link KeptRef.Encoded} for the input alternatives including `Main.Encoded` and `ReleaseBranch.Encoded`
  * @category models
  */
 export const KeptRef = S.TaggedUnion({
@@ -150,6 +153,7 @@ export declare namespace KeptRef {
   /**
    * The encoded form accepted by the `KeptRef` schema.
    *
+   * @see {@link KeptRef} for the schema that distinguishes the cases including `Main.Encoded` and `ReleaseBranch.Encoded`
    * @category models
    */
   export type Encoded = Main.Encoded | ReleaseBranch.Encoded | Tag.Encoded

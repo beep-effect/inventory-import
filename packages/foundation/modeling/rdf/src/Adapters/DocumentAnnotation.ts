@@ -97,6 +97,7 @@ type CitoIri = `${typeof CITO_NAMESPACE}${(typeof CITO_TERMS)[number]}`
  * decoded.predicate // => "http://purl.org/spar/cito/citesAsEvidence"
  * ```
  *
+ * @see {@link DocumentCitation.Encoded} for fields such as `type` and `subject`
  * @category models
  */
 export class DocumentCitation extends S.Opaque<DocumentCitation, { readonly brand: unique symbol }>()(
@@ -117,6 +118,7 @@ export declare namespace DocumentCitation {
   /**
    * Wire shape of a {@link DocumentCitation}.
    *
+   * @see {@link DocumentCitation} for the schema that checks fields such as `type` and `subject`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +154,7 @@ export declare namespace DocumentCitation {
  * decoded.type[0] // => "http://purl.org/spar/doco/Title"
  * ```
  *
+ * @see {@link DocumentAnnotationBody.Encoded} for fields such as `type` and `discourseType`
  * @category models
  */
 export class DocumentAnnotationBody extends S.Opaque<DocumentAnnotationBody, { readonly brand: unique symbol }>()(
@@ -173,6 +176,7 @@ export declare namespace DocumentAnnotationBody {
   /**
    * Wire shape of a {@link DocumentAnnotationBody}.
    *
+   * @see {@link DocumentAnnotationBody} for the schema that checks fields such as `type` and `discourseType`
    * @category models
    */
   export interface Encoded {
@@ -229,6 +233,7 @@ class NodeTarget extends S.Opaque<NodeTarget, { readonly brand: unique symbol }>
  * decoded.target.selector.value // => "md-v1/b/2"
  * ```
  *
+ * @see {@link DocumentAnnotation.Encoded} for the `Annotation` record with `id` and `target`
  * @category models
  */
 export class DocumentAnnotation extends S.Opaque<DocumentAnnotation, { readonly brand: unique symbol }>()(
@@ -299,6 +304,7 @@ export declare namespace DocumentAnnotation {
   /**
    * Plain OA JSON-LD representation accepted and emitted by the annotation codec.
    *
+   * @see {@link DocumentAnnotation} for the schema that checks the `Annotation` record with `id` and `target`
    * @category models
    */
   export interface Encoded {

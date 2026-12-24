@@ -62,6 +62,7 @@ export interface Facts {
 /**
  * Which kind of rule of an ontology the facts break.
  *
+ * @see {@link ViolationRule.Encoded} for the `"SubClassOf" | "DisjointClasses" | "Range" | "Functional" | "InverseFunctional" | "Asymmetric" | "Irreflexive"` input
  * @category schemas
  */
 export const ViolationRule = LiteralKit([
@@ -85,6 +86,7 @@ export declare namespace ViolationRule {
   /**
    * A kind of rule as it is encoded.
    *
+   * @see {@link ViolationRule} for the schema that distinguishes the cases including `"SubClassOf"` and `"DisjointClasses"`
    * @category models
    */
   export type Encoded =
@@ -100,6 +102,7 @@ export declare namespace ViolationRule {
 /**
  * A rule of the ontology that the facts break.
  *
+ * @see {@link Violation.Encoded} for fields such as `term` and `rule`
  * @category models
  */
 export class Violation extends S.Opaque<Violation, { readonly brand: unique symbol }>()(
@@ -119,6 +122,7 @@ export declare namespace Violation {
   /**
    * A violation as it is encoded.
    *
+   * @see {@link Violation} for the schema that checks fields such as `term` and `rule`
    * @category models
    */
   export interface Encoded {

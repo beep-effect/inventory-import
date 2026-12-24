@@ -28,6 +28,7 @@ const drawnBy = (name: string) => ColumnDrawing.cases.Cell.make({ name: CellName
  * Match opens with: the item field (with its Required badge), the file column picker, how it was matched and three
  * example values, in that order, how it was matched a quick filter and the field always shown.
  *
+ * @see {@link MatchRow.Encoded} for fields such as `field` and `columnIndex`
  * @category models
  */
 export class MatchRow extends S.Opaque<MatchRow, { readonly brand: unique symbol }>()(
@@ -93,6 +94,7 @@ export declare namespace MatchRow {
   /**
    * `MatchRow` encoded: it is never sent, so this is the schema's own encoded side.
    *
+   * @see {@link MatchRow} for the schema that checks fields such as `field` and `columnIndex`
    * @category models
    */
   export interface Encoded {

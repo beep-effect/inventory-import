@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(SemanticSchemaMetadataKind)("Unknown") // => false
  * ```
  *
+ * @see {@link SemanticSchemaMetadataKind.Encoded} for the input alternatives including `"Identifier"` and `"VocabularyTerm"`
  * @category models
  */
 export const SemanticSchemaMetadataKind = LiteralKit([
@@ -58,6 +59,7 @@ export declare namespace SemanticSchemaMetadataKind {
   /**
    * Wire shape of a {@link SemanticSchemaMetadataKind}.
    *
+   * @see {@link SemanticSchemaMetadataKind} for the schema that distinguishes the cases including `"Identifier"` and `"VocabularyTerm"`
    * @category models
    */
   export type Encoded =
@@ -84,6 +86,7 @@ export declare namespace SemanticSchemaMetadataKind {
  * S.is(SemanticSchemaStatus)("Draft") // => false
  * ```
  *
+ * @see {@link SemanticSchemaStatus.Encoded} for the input alternatives including `"Experimental"` and `"Stable"`
  * @category models
  */
 export const SemanticSchemaStatus = LiteralKit(["Experimental", "Stable", "Deprecated"]).pipe(
@@ -98,6 +101,7 @@ export declare namespace SemanticSchemaStatus {
   /**
    * Wire shape of a {@link SemanticSchemaStatus}.
    *
+   * @see {@link SemanticSchemaStatus} for the schema that distinguishes the cases including `"Experimental"` and `"Stable"`
    * @category models
    */
   export type Encoded = "Experimental" | "Stable" | "Deprecated"
@@ -116,6 +120,7 @@ export declare namespace SemanticSchemaStatus {
  * Result.isSuccess(S.decodeResult(SemanticSchemaSpecificationDisposition)("Normative")) // => true
  * ```
  *
+ * @see {@link SemanticSchemaSpecificationDisposition.Encoded} for the input alternatives `"Normative"` and `"Informative"`
  * @category models
  */
 export const SemanticSchemaSpecificationDisposition = LiteralKit(["Normative", "Informative"]).pipe(
@@ -130,6 +135,7 @@ export declare namespace SemanticSchemaSpecificationDisposition {
   /**
    * Wire shape of a {@link SemanticSchemaSpecificationDisposition}.
    *
+   * @see {@link SemanticSchemaSpecificationDisposition} for the schema that distinguishes the cases `"Normative"` and `"Informative"`
    * @category models
    */
   export type Encoded = "Normative" | "Informative"
@@ -148,6 +154,7 @@ export declare namespace SemanticSchemaSpecificationDisposition {
  * S.is(SemanticRepresentationKind)("CSV") // => false
  * ```
  *
+ * @see {@link SemanticRepresentationKind.Encoded} for the `"RDF/JS" | "JSON-LD" | "Turtle" | "TriG" | "RDF/XML" | "JSON Schema"` input
  * @category models
  */
 // literal-case: external W3C and JSON format names kept as published
@@ -170,6 +177,7 @@ export declare namespace SemanticRepresentationKind {
   /**
    * Wire shape of a {@link SemanticRepresentationKind}.
    *
+   * @see {@link SemanticRepresentationKind} for the schema that checks the `"RDF/JS" | "JSON-LD" | "Turtle" | "TriG" | "RDF/XML" | "JSON Schema"` input
    * @category models
    */
   export type Encoded = "RDF/JS" | "JSON-LD" | "Turtle" | "TriG" | "RDF/XML" | "JSON Schema"
@@ -193,6 +201,7 @@ export declare namespace SemanticRepresentationKind {
  * Result.isSuccess(specification) // => true
  * ```
  *
+ * @see {@link SemanticSchemaSpecification.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class SemanticSchemaSpecification extends S.Opaque<
@@ -226,6 +235,7 @@ export declare namespace SemanticSchemaSpecification {
   /**
    * Wire shape of a {@link SemanticSchemaSpecification}.
    *
+   * @see {@link SemanticSchemaSpecification} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {
@@ -267,6 +277,7 @@ export declare namespace SemanticSchemaSpecification {
  * Result.isSuccess(representation) // => true
  * ```
  *
+ * @see {@link SemanticRepresentation.Encoded} for the `kind` and `note` fields
  * @category models
  */
 export class SemanticRepresentation extends S.Opaque<SemanticRepresentation, { readonly brand: unique symbol }>()(
@@ -284,6 +295,7 @@ export declare namespace SemanticRepresentation {
   /**
    * Wire shape of a {@link SemanticRepresentation}.
    *
+   * @see {@link SemanticRepresentation} for the schema that checks the `kind` and `note` fields
    * @category models
    */
   export interface Encoded {
@@ -313,6 +325,7 @@ export declare namespace SemanticRepresentation {
  * Result.isSuccess(metadata) // => true
  * ```
  *
+ * @see {@link SemanticSchemaMetadata.Encoded} for fields such as `kind` and `canonicalName`
  * @category models
  */
 export class SemanticSchemaMetadata extends S.Opaque<SemanticSchemaMetadata, { readonly brand: unique symbol }>()(
@@ -368,6 +381,7 @@ export declare namespace SemanticSchemaMetadata {
   /**
    * Wire shape of a {@link SemanticSchemaMetadata}.
    *
+   * @see {@link SemanticSchemaMetadata} for the schema that checks fields such as `kind` and `canonicalName`
    * @category models
    */
   export interface Encoded {

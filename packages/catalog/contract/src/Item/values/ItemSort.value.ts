@@ -13,6 +13,7 @@ import { ItemSortColumn } from "./ItemSortColumn.value.ts"
 /**
  * One column of the order: its id, and whether it runs from high to low
  *
+ * @see {@link ItemSort.Encoded} for the `id` and `desc` fields
  * @category models
  */
 export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace ItemSort {
   /**
    * `ItemSort` on the wire.
    *
+   * @see {@link ItemSort} for the schema that checks the `id` and `desc` fields
    * @category models
    */
   export interface Encoded {

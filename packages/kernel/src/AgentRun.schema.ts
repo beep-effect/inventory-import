@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
  *
  * An agent's permissions are limited by both the signed-in person's role and the run's `maxRole`. A run stores no id, so its ontology marks describe the agent's name and role cap without producing a separate run record.
  *
+ * @see {@link AgentRun.Encoded} for the `agent` and `maxRole` fields
  * @category models
  */
 export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol }>()(
@@ -89,6 +90,7 @@ export declare namespace AgentRun {
   /**
    * An agent's display name and role cap before decoding.
    *
+   * @see {@link AgentRun} for the schema that checks the `agent` and `maxRole` fields
    * @category models
    */
   export interface Encoded {

@@ -82,6 +82,7 @@ const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
  *
  * One count of a summary line: a class or a trial's holder, and how many.
  *
+ * @see {@link Count.Encoded} for the `name` and `count` fields
  * @category models
  */
 export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
@@ -93,6 +94,7 @@ export declare namespace Count {
   /**
    * `Count` as it is written.
    *
+   * @see {@link Count} for the schema that checks the `name` and `count` fields
    * @category models
    */
   export interface Encoded {
@@ -108,6 +110,7 @@ export declare namespace Count {
  *
  * `mutantsSentence` prints the failing cases (`BaselineFails`, `Failed`, `Unknown`, `Duplicated`, `NothingLeft`, `NoVitest`, `Usage`) as errors and every other case as ordinary output.
  *
+ * @see {@link MutantsFinding.Encoded} for the input alternatives including `Listed.Encoded` and `LeftOut.Encoded`
  * @category models
  */
 export const MutantsFinding = S.TaggedUnion({
@@ -641,6 +644,7 @@ export declare namespace MutantsFinding {
   /**
    * The encoded form accepted by the `MutantsFinding` schema.
    *
+   * @see {@link MutantsFinding} for the schema that distinguishes the cases including `Listed.Encoded` and `LeftOut.Encoded`
    * @category models
    */
   export type Encoded =

@@ -67,6 +67,7 @@ const npmPurlOf = ({ name, version }: { readonly name: string; readonly version:
  * SbomMetadataOptions.is({ timestamp: "2026-01-01T00:00:00Z" }) // => true
  * ```
  *
+ * @see {@link SbomMetadataOptions.Encoded} for fields such as `supplier` and `authors`
  * @category models
  */
 export class SbomMetadataOptions extends S.Opaque<SbomMetadataOptions, { readonly brand: unique symbol }>()(
@@ -127,6 +128,7 @@ export declare namespace SbomMetadataOptions {
   /**
    * `SbomMetadataOptions` as it is encoded.
    *
+   * @see {@link SbomMetadataOptions} for the schema that checks fields such as `supplier` and `authors`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +153,7 @@ export declare namespace SbomMetadataOptions {
  * ComponentInput.is({ name: "@acme/core" }) // => true
  * ```
  *
+ * @see {@link ComponentInput.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class ComponentInput extends S.Opaque<ComponentInput, { readonly brand: unique symbol }>()(
@@ -184,6 +187,7 @@ export declare namespace ComponentInput {
   /**
    * `ComponentInput` as it is encoded.
    *
+   * @see {@link ComponentInput} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {
@@ -206,6 +210,7 @@ export declare namespace ComponentInput {
  * CopyrightYears.is({ startYear: 2020, year: 2026 }) // => true
  * ```
  *
+ * @see {@link CopyrightYears.Encoded} for the `startYear` and `year` fields
  * @category models
  */
 export class CopyrightYears extends S.Opaque<CopyrightYears, { readonly brand: unique symbol }>()(
@@ -234,6 +239,7 @@ export declare namespace CopyrightYears {
   /**
    * `CopyrightYears` as it is encoded.
    *
+   * @see {@link CopyrightYears} for the schema that checks the `startYear` and `year` fields
    * @category models
    */
   export interface Encoded {

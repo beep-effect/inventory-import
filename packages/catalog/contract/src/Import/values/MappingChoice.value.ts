@@ -21,6 +21,7 @@ import { Field } from "../../values/Field.value.ts"
  *
  * A column the person chose for a field. `column` none (null on the wire) means none, on purpose.
  *
+ * @see {@link MappingChoice.Encoded} for fields such as `field` and `column`
  * @category models
  */
 export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace MappingChoice {
   /**
    * `MappingChoice` on the wire.
    *
+   * @see {@link MappingChoice} for the schema that checks fields such as `field` and `column`
    * @category models
    */
   export interface Encoded {

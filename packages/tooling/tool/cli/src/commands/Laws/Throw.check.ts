@@ -85,6 +85,7 @@ const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-throw[\w-]*|only
  *
  * What `laws throw` finds: nothing, or a refusal and each `throw` statement; and what keeps it from being sure.
  *
+ * @see {@link ThrowFinding.Encoded} for the cases tagged `Clean` and `Refused` among others
  * @category models
  */
 export const ThrowFinding = S.TaggedUnion({
@@ -134,6 +135,7 @@ export declare namespace ThrowFinding {
   /**
    * The encoded form accepted by the `ThrowFinding` schema.
    *
+   * @see {@link ThrowFinding} for the schema that checks the cases tagged `Clean` and `Refused` among others
    * @category models
    */
   export type Encoded =

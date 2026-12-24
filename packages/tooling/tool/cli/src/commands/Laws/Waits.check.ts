@@ -99,6 +99,7 @@ export const waitsExceptions: ReadonlyArray<WaitsException> = [
  * What `laws waits` finds: nothing; a refusal and each place, with its kind; a listed file whose number moved; what the
  * ledger says; and a file or an exception it could not read.
  *
+ * @see {@link WaitsFinding.Encoded} for the cases tagged `Clean` and `At`
  * @category models
  */
 export const WaitsFinding = S.TaggedUnion({
@@ -120,6 +121,7 @@ export declare namespace WaitsFinding {
   /**
    * The encoded form accepted by the `WaitsFinding` schema.
    *
+   * @see {@link WaitsFinding} for the schema that checks the cases tagged `Clean` and `At`
    * @category models
    */
   export type Encoded =

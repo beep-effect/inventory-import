@@ -44,6 +44,7 @@ const GuardIdentity = S.toEncoded(ProcessIdentity).pipe(S.decodeTo(ProcessIdenti
 /**
  * What a guard is told: whose death to watch for, which child to end, and how
  *
+ * @see {@link GuardOrder.Encoded} for fields such as `owner` and `launcher`
  * @category models
  */
 export class GuardOrder extends S.Opaque<GuardOrder, { readonly brand: unique symbol }>()(
@@ -83,6 +84,7 @@ export declare namespace GuardOrder {
   /**
    * `GuardOrder` as it is written.
    *
+   * @see {@link GuardOrder} for the schema that checks fields such as `owner` and `launcher`
    * @category models
    */
   export interface Encoded {
@@ -129,6 +131,7 @@ export const guardWordsOf = (order: GuardOrder): ReadonlyArray<string> => [
 /**
  * Why a guard stopped on its own: no tracked processes left, kill rounds spent, or an unverified group
  *
+ * @see {@link GuardEnd.Encoded} for the input alternatives including `"RunEnded"` and `"KillsSent"`
  * @category models
  */
 export const GuardEnd = LiteralKit(["RunEnded", "KillsSent", "UnverifiedGroup"]).pipe(
@@ -143,6 +146,7 @@ export declare namespace GuardEnd {
   /**
    * `GuardEnd` as it is written.
    *
+   * @see {@link GuardEnd} for the schema that distinguishes the cases including `"RunEnded"` and `"KillsSent"`
    * @category models
    */
   export type Encoded = "RunEnded" | "KillsSent" | "UnverifiedGroup"

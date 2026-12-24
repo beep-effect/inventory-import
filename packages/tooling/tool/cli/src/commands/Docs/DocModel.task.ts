@@ -47,6 +47,7 @@ const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model'
  *
  * What `docs model` reports: the compiler input hash written, the model written, the model already current, and each link that resolves to no record.
  *
+ * @see {@link ModelFinding.Encoded} for the input alternatives including `Inputs.Encoded` and `Written.Encoded`
  * @category models
  */
 export const ModelFinding = S.TaggedUnion({
@@ -195,6 +196,7 @@ export declare namespace ModelFinding {
   /**
    * The encoded form accepted by the `ModelFinding` schema.
    *
+   * @see {@link ModelFinding} for the schema that distinguishes the cases including `Inputs.Encoded` and `Written.Encoded`
    * @category models
    */
   export type Encoded = Inputs.Encoded | Written.Encoded | Current.Encoded | Unresolved.Encoded

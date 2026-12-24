@@ -289,7 +289,7 @@ describe("the root laws' partitions", () => {
       A.findFirst(partitions, (partition) => partition.id === "laws-heavy").pipe(
         O.flatMap((partition) => partition.runner.concurrency)
       )
-    ).toEqual(O.some(4))
+    ).toEqual(O.some(3))
     expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining([schema])))
     expect(A.some(byRunner, (group) => A.contains(group, configs) && A.contains(group, schema))).toBe(false)
   })
@@ -297,7 +297,7 @@ describe("the root laws' partitions", () => {
   it("caps each turbo run by the tightest partition that actually supplies a law to it", () => {
     const parts = ["laws-heavy", "laws-root", "laws-ledgers"] as const
     const width = (group: ReadonlyArray<string>) => lawWidth({ table: partitions, parts, laws: group })
-    expect(width([...unnamed, "@beep/repo-cli#record-counts:check"])).toEqual(O.some(4))
+    expect(width([...unnamed, "@beep/repo-cli#record-counts:check"])).toEqual(O.some(3))
     expect(width(["@beep/repo-cli#promises:check"])).toEqual(O.some(10))
     expect(width(unnamed)).toEqual(O.some(10))
     expect(lawWidth({ table: partitions, parts: [], laws })).toEqual(O.none())

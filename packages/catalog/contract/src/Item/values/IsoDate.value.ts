@@ -73,6 +73,7 @@ const UtcDay = S.declare(
  *
  * The decoded value holds midnight UTC on the written day.
  *
+ * @see {@link IsoDate.Encoded} for the iso date supplied as a string
  * @category models
  */
 export const IsoDate = DayText.pipe(
@@ -94,6 +95,7 @@ export declare namespace IsoDate {
   /**
    * The encoded value of `IsoDate`, written out.
    *
+   * @see {@link IsoDate} for the schema that checks the iso date supplied as a string
    * @category models
    */
   export type Encoded = string

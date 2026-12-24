@@ -77,6 +77,7 @@ export const JOIN_OPERATORS = ["and", "or"] as const
 /**
  * The kinds of controls a data table uses to filter a column.
  *
+ * @see {@link FilterVariants.Encoded} for the `FilterVariant` input
  * @category models
  */
 export const FilterVariants = LiteralKit(FILTER_VARIANTS).pipe(
@@ -88,6 +89,7 @@ export declare namespace FilterVariants {
   /**
    * The filter names used in table configuration.
    *
+   * @see {@link FilterVariants} for the schema that checks the `FilterVariant` input
    * @category models
    */
   export type Encoded = FilterVariant
@@ -96,6 +98,7 @@ export declare namespace FilterVariants {
 /**
  * The comparisons a data table can apply to a cell when filtering.
  *
+ * @see {@link FilterOperators.Encoded} for the `FilterOperator` input
  * @category models
  */
 export const FilterOperators = LiteralKit([
@@ -121,6 +124,7 @@ export declare namespace FilterOperators {
   /**
    * The operator names used in table configuration.
    *
+   * @see {@link FilterOperators} for the schema that checks the `FilterOperator` input
    * @category models
    */
   export type Encoded = FilterOperator
@@ -129,6 +133,8 @@ export declare namespace FilterOperators {
 /**
  * The four operators that put a cell before or after a value.
  *
+ * @see {@link OrderingOperators.Encoded} for the four ordering comparisons
+ * @see {@link FilterOperators} for the full set from which the ordering operators are selected
  * @category models
  */
 export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"]).pipe(
@@ -140,6 +146,7 @@ export declare namespace OrderingOperators {
   /**
    * The four ordering operators used in table configuration.
    *
+   * @see {@link OrderingOperators} for the schema that checks the four ordering comparisons
    * @category models
    */
   // literal-case: The operator names in the data table's configuration.

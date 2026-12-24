@@ -18,6 +18,7 @@ import { HistoryStep } from "./HistoryStep.value.ts"
  *
  * Undo and Redo offers, each in newest-first order.
  *
+ * @see {@link ReviewHistory.Encoded} for the `undo` and `redo` fields
  * @category models
  */
 export class ReviewHistory extends S.Opaque<ReviewHistory, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace ReviewHistory {
   /**
    * The encoded form accepted by the `ReviewHistory` schema, with `undo`, `redo`.
    *
+   * @see {@link ReviewHistory} for the schema that checks the `undo` and `redo` fields
    * @category models
    */
   export interface Encoded {

@@ -161,16 +161,20 @@ describe("PastImports and ImportChanges on the catalog's model, served by Catalo
   )
 
   it.effect(
-    "after a take-back the import is still listed, with no item stored from it",
+    "reconnecting after a take-back replaces the old item count and keeps one entry for the import",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const host = yield* hosted()
       const id = yield* confirmed(host)
+      const before = yield* Effect.scoped(host.clientAs(sessionAs(actorOf(marcus))).pipe(Effect.flatMap(answersOf)))
+      expect(before.past).toMatchObject({ imports: [{ id, items: 3 }], older: 0 })
       const imports = yield* importsEndpoints.pipe(Effect.provide(host.twins))
       yield* imports
         .takeBack({ params: { id }, payload: takeBackPress() })
         .pipe(as(marcus), Effect.provide(host.twins), Effect.orDie)
       const asMarcus = yield* host.clientAs(sessionAs(actorOf(marcus)))
       const after = yield* answersOf(asMarcus)
+      const again = yield* answersOf(asMarcus)
+      expect(again).toEqual(after)
       const held = yield* stored(host)
       expect(after).toEqual(held)
       expect(after.past).toMatchObject({ imports: [{ id, items: 0 }], older: 0 })

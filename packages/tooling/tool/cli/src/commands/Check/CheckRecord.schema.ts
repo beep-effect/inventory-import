@@ -57,6 +57,7 @@ const Bytes = S.ByteSizeFromNumber.check(
  *
  * The id a run's two lines share: its start in base-36 epoch milliseconds, a dash, and a base-36 random number.
  *
+ * @see {@link RecordId.Encoded} for the record id supplied as a string
  * @category models
  */
 export const RecordId = S.String.check(
@@ -69,6 +70,7 @@ export declare namespace RecordId {
   /**
    * `RecordId` as it is written.
    *
+   * @see {@link RecordId} for the schema that checks the record id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -82,6 +84,7 @@ export declare namespace RecordId {
  * A label a person gives runs through `BEEP_CHECK_LABEL`, such as `baseline-2026-12-05`: lower-case letters, digits
  * and dashes, at most 64.
  *
+ * @see {@link RunLabel.Encoded} for the run label supplied as a string
  * @category models
  */
 export const RunLabel = S.String.check(
@@ -102,6 +105,7 @@ export declare namespace RunLabel {
   /**
    * `RunLabel` as it is written.
    *
+   * @see {@link RunLabel} for the schema that checks the run label supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -114,6 +118,7 @@ export declare namespace RunLabel {
  *
  * Which laws `check laws` ran.
  *
+ * @see {@link LawShard.Encoded} for the input alternatives including `"all"` and `"root"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check laws --shard all|root|documentation`)
@@ -127,6 +132,7 @@ export declare namespace LawShard {
   /**
    * `LawShard` as it is written.
    *
+   * @see {@link LawShard} for the schema that distinguishes the cases including `"all"` and `"root"`
    * @category models
    */
   export type Encoded = "all" | "root" | "documentation"
@@ -139,6 +145,7 @@ export declare namespace LawShard {
  *
  * What started a push's checks: git push's hook, or `ci preflight` run by hand.
  *
+ * @see {@link PushVia.Encoded} for the input alternatives `"Hook"` and `"Preflight"`
  * @category models
  */
 export const PushVia = LiteralKit(["Hook", "Preflight"]).pipe(
@@ -151,6 +158,7 @@ export declare namespace PushVia {
   /**
    * `PushVia` as it is written.
    *
+   * @see {@link PushVia} for the schema that distinguishes the cases `"Hook"` and `"Preflight"`
    * @category models
    */
   export type Encoded = "Hook" | "Preflight"
@@ -163,6 +171,7 @@ export declare namespace PushVia {
  *
  * Which checkout a push's step ran in: the prospective merge, or untouched main on the draft path.
  *
+ * @see {@link PushCheckout.Encoded} for the input alternatives `"Merge"` and `"Main"`
  * @category models
  */
 export const PushCheckout = LiteralKit(["Merge", "Main"]).pipe(
@@ -175,6 +184,7 @@ export declare namespace PushCheckout {
   /**
    * `PushCheckout` as it is written.
    *
+   * @see {@link PushCheckout} for the schema that distinguishes the cases `"Merge"` and `"Main"`
    * @category models
    */
   export type Encoded = "Merge" | "Main"
@@ -185,8 +195,9 @@ export declare namespace PushCheckout {
  *
  * **Details**
  *
- * The kinds of run a record names, each a case of `RunSubject`: what `check history --kind` takes.
+ * The kinds of run a record names, each a case of {@link RunSubject}: what `check history --kind` takes.
  *
+ * @see {@link RunKind.Encoded} for the input alternatives including `"Tier"` and `"Changed"`
  * @category models
  */
 export const RunKind = LiteralKit([
@@ -208,6 +219,7 @@ export declare namespace RunKind {
   /**
    * `RunKind` as it is written.
    *
+   * @see {@link RunKind} for the schema that distinguishes the cases including `"Tier"` and `"Changed"`
    * @category models
    */
   export type Encoded =
@@ -232,6 +244,7 @@ export declare namespace RunKind {
  * packages`, `check types`, `check proofs`, one of the root's test, lint and build (`check tests`, `check lint`,
  * `check build`), a command given to `check run`, a whole push, or one step of one.
  *
+ * @see {@link RunSubject.Encoded} for the input alternatives including `Tier.Encoded` and `Changed.Encoded`
  * @category models
  */
 export const RunSubject = S.TaggedUnion({
@@ -498,6 +511,7 @@ export declare namespace RunSubject {
   /**
    * `RunSubject` as it is written.
    *
+   * @see {@link RunSubject} for the schema that distinguishes the cases including `Tier.Encoded` and `Changed.Encoded`
    * @category models
    */
   export type Encoded =
@@ -522,6 +536,7 @@ export declare namespace RunSubject {
  * where it came from, and the keys later steps may add. `Width` gains cases and fields; this shape does not lose a
  * line written before they came, and a source this reader does not know is still its name.
  *
+ * @see {@link RecordWidth.Encoded} for fields such as `text` and `count`
  * @category models
  */
 export class RecordWidth extends S.Opaque<RecordWidth, { readonly brand: unique symbol }>()(
@@ -558,6 +573,7 @@ export declare namespace RecordWidth {
   /**
    * `RecordWidth` as it is written.
    *
+   * @see {@link RecordWidth} for the schema that checks fields such as `text` and `count`
    * @category models
    */
   export interface Encoded {
@@ -610,6 +626,7 @@ export const recordWidthOf = (width: Width): RecordWidth => {
  * Turbo's counts for one run, from its summary's `execution`: tasks started or replayed, replayed from the cache, and
  * failed.
  *
+ * @see {@link TurboCounts.Encoded} for fields such as `attempted` and `cached`
  * @category models
  */
 export class TurboCounts extends S.Opaque<TurboCounts, { readonly brand: unique symbol }>()(
@@ -624,6 +641,7 @@ export declare namespace TurboCounts {
   /**
    * `TurboCounts` as it is written.
    *
+   * @see {@link TurboCounts} for the schema that checks fields such as `attempted` and `cached`
    * @category models
    */
   export interface Encoded {
@@ -640,6 +658,7 @@ export declare namespace TurboCounts {
  *
  * The part of turbo's own summary of a run that a record reads: its counts.
  *
+ * @see {@link TurboRunCounts.Encoded} for the `execution` field
  * @category models
  */
 export class TurboRunCounts extends S.Opaque<TurboRunCounts, { readonly brand: unique symbol }>()(
@@ -658,6 +677,7 @@ export declare namespace TurboRunCounts {
   /**
    * `TurboRunCounts` as it is written.
    *
+   * @see {@link TurboRunCounts} for the schema that checks the `execution` field
    * @category models
    */
   export interface Encoded {
@@ -674,6 +694,7 @@ export declare namespace TurboRunCounts {
  * host's budget counted when it started, and turbo's counts. A run stopped while turbo ran notes that turbo run too,
  * `stopped`, with no counts.
  *
+ * @see {@link TurboNote.Encoded} for fields such as `words` and `turbo`
  * @category models
  */
 export class TurboNote extends S.Opaque<TurboNote, { readonly brand: unique symbol }>()(
@@ -727,6 +748,7 @@ export declare namespace TurboNote {
   /**
    * `TurboNote` as it is written.
    *
+   * @see {@link TurboNote} for the schema that checks fields such as `words` and `turbo`
    * @category models
    */
   export interface Encoded {
@@ -749,6 +771,7 @@ export declare namespace TurboNote {
  * The host when a run started: the CPUs this process may use, its memory, what was available, swap in use, the load
  * and the memory pressure.
  *
+ * @see {@link HostLoad.Encoded} for fields such as `cpus` and `memory`
  * @category models
  */
 export class HostLoad extends S.Opaque<HostLoad, { readonly brand: unique symbol }>()(
@@ -771,6 +794,7 @@ export declare namespace HostLoad {
   /**
    * `HostLoad` as it is written.
    *
+   * @see {@link HostLoad} for the schema that checks fields such as `cpus` and `memory`
    * @category models
    */
   export interface Encoded {
@@ -790,6 +814,7 @@ export declare namespace HostLoad {
  *
  * The host at its worst while a run went, from the samples: least memory available, most swap in use, most pressure.
  *
+ * @see {@link HostSpan.Encoded} for fields such as `leastAvailable` and `mostSwapUsed`
  * @category models
  */
 export class HostSpan extends S.Opaque<HostSpan, { readonly brand: unique symbol }>()(
@@ -807,6 +832,7 @@ export declare namespace HostSpan {
   /**
    * `HostSpan` as it is written.
    *
+   * @see {@link HostSpan} for the schema that checks fields such as `leastAvailable` and `mostSwapUsed`
    * @category models
    */
   export interface Encoded {
@@ -824,6 +850,7 @@ export declare namespace HostSpan {
  * One program of a run's tree at its heaviest: its most processes at once, its largest process, and its most threads
  * in one process.
  *
+ * @see {@link ProgramPeak.Encoded} for fields such as `program` and `processesMost`
  * @category models
  */
 export class ProgramPeak extends S.Opaque<ProgramPeak, { readonly brand: unique symbol }>()(
@@ -839,6 +866,7 @@ export declare namespace ProgramPeak {
   /**
    * `ProgramPeak` as it is written.
    *
+   * @see {@link ProgramPeak} for the schema that checks fields such as `program` and `processesMost`
    * @category models
    */
   export interface Encoded {
@@ -856,6 +884,7 @@ export declare namespace ProgramPeak {
  *
  * The CPU a run's process tree used, or why it was not measured.
  *
+ * @see {@link CpuUsage.Encoded} for the input alternatives `Measured.Encoded` and `NotMeasured.Encoded`
  * @category models
  */
 export const CpuUsage = S.TaggedUnion({
@@ -917,6 +946,7 @@ export declare namespace CpuUsage {
   /**
    * `CpuUsage` as it is written.
    *
+   * @see {@link CpuUsage} for the schema that distinguishes the cases `Measured.Encoded` and `NotMeasured.Encoded`
    * @category models
    */
   export type Encoded = Measured.Encoded | NotMeasured.Encoded
@@ -929,6 +959,7 @@ export declare namespace CpuUsage {
  *
  * The memory a run's process tree held, sampled, or why it was not measured.
  *
+ * @see {@link MemoryUsage.Encoded} for the input alternatives `Measured.Encoded` and `NotMeasured.Encoded`
  * @category models
  */
 export const MemoryUsage = S.TaggedUnion({
@@ -1020,6 +1051,7 @@ export declare namespace MemoryUsage {
   /**
    * `MemoryUsage` as it is written.
    *
+   * @see {@link MemoryUsage} for the schema that distinguishes the cases `Measured.Encoded` and `NotMeasured.Encoded`
    * @category models
    */
   export type Encoded = Measured.Encoded | NotMeasured.Encoded
@@ -1034,6 +1066,7 @@ export declare namespace MemoryUsage {
  * check runs the host's budget counted beside it. The budget counts the run files under `$HOME`, and a hook step's
  * child runs with the clone's own HOME, so the checks a push runs are not among them; history's Overlap counts them.
  *
+ * @see {@link MeterReading.Encoded} for fields such as `cpu` and `memory`
  * @category models
  */
 export class MeterReading extends S.Opaque<MeterReading, { readonly brand: unique symbol }>()(
@@ -1057,6 +1090,7 @@ export declare namespace MeterReading {
   /**
    * `MeterReading` as it is written.
    *
+   * @see {@link MeterReading} for the schema that checks fields such as `cpu` and `memory`
    * @category models
    */
   export interface Encoded {
@@ -1075,6 +1109,7 @@ export declare namespace MeterReading {
  * How a recorded run ended: passed, failed with its exit code, stopped by a failure that is not a check's, or
  * interrupted.
  *
+ * @see {@link RunOutcome.Encoded} for the input alternatives including `Passed.Encoded` and `Failed.Encoded`
  * @category models
  */
 export const RunOutcome = S.TaggedUnion({
@@ -1176,6 +1211,7 @@ export declare namespace RunOutcome {
   /**
    * `RunOutcome` as it is written.
    *
+   * @see {@link RunOutcome} for the schema that distinguishes the cases including `Passed.Encoded` and `Failed.Encoded`
    * @category models
    */
   export type Encoded = Passed.Encoded | Failed.Encoded | Stopped.Encoded | Interrupted.Encoded
@@ -1200,6 +1236,7 @@ export const coveredPathsKept = 100
  * rest: 100 paths of about 80 characters is some 8 KB, so a wide change never fills the 8 MiB file a host rotates,
  * while most changes are kept whole.
  *
+ * @see {@link CoveredPaths.Encoded} for the `count` and `paths` fields
  * @category models
  */
 export class CoveredPaths extends S.Opaque<CoveredPaths, { readonly brand: unique symbol }>()(
@@ -1215,6 +1252,7 @@ export declare namespace CoveredPaths {
   /**
    * `CoveredPaths` as it is written.
    *
+   * @see {@link CoveredPaths} for the schema that checks the `count` and `paths` fields
    * @category models
    */
   export interface Encoded {
@@ -1260,6 +1298,7 @@ export const ofAChange = RunSubject.isAnyOf(["Changed", "Push", "PushStep"])
  * 1` and the run's id. `Started` holds the recording process's pid and its start time, so a pid the kernel gave to
  * another process later is never taken for the run.
  *
+ * @see {@link CheckRecordLine.Encoded} for the input alternatives `Started.Encoded` and `Ended.Encoded`
  * @category models
  */
 export const CheckRecordLine = S.TaggedUnion({
@@ -1399,6 +1438,7 @@ export declare namespace CheckRecordLine {
   /**
    * `CheckRecordLine` as it is written.
    *
+   * @see {@link CheckRecordLine} for the schema that distinguishes the cases `Started.Encoded` and `Ended.Encoded`
    * @category models
    */
   export type Encoded = Started.Encoded | Ended.Encoded
@@ -1412,6 +1452,8 @@ export declare namespace CheckRecordLine {
  * A line of the records file as text: one JSON line that decodes to a `CheckRecordLine`. A reader decodes each with
  * `S.decodeUnknownOption`, so a broken line or one of a later version is counted and passed over.
  *
+ * @see {@link CheckRecordText.Encoded} for the check record text supplied as a string
+ * @see {@link CheckRecordLine} for the record decoded from a line of text
  * @category models
  */
 export const CheckRecordText = S.fromJsonString(CheckRecordLine).pipe(
@@ -1430,6 +1472,7 @@ export declare namespace CheckRecordText {
   /**
    * `CheckRecordText` as it is written.
    *
+   * @see {@link CheckRecordText} for the schema that checks the check record text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -1443,6 +1486,8 @@ export declare namespace CheckRecordText {
  * A recorded run as history shows it: both lines; only `Started` while the process that wrote it lives; or only
  * `Started` once it is gone, killed or cut off.
  *
+ * @see {@link HistoryRun.Encoded} for the input alternatives including `Finished.Encoded` and `Going.Encoded`
+ * @see {@link CheckRecordLine} for the start and end entries that make up a run
  * @category models
  */
 export const HistoryRun = S.TaggedUnion({
@@ -1535,6 +1580,7 @@ export declare namespace HistoryRun {
   /**
    * `HistoryRun` as it is written.
    *
+   * @see {@link HistoryRun} for the schema that distinguishes the cases including `Finished.Encoded` and `Going.Encoded`
    * @category models
    */
   export type Encoded = Finished.Encoded | Going.Encoded | Unended.Encoded
@@ -1548,6 +1594,8 @@ export declare namespace HistoryRun {
  * The process that wrote a `Started` line, as a reader asks whether it still lives: its pid and, where `/proc` gave
  * one, its start time.
  *
+ * @see {@link RecordingProcess.Encoded} for the `pid` and `startTicks` fields
+ * @see {@link CheckRecordLine} for the started entry that supplies the process id and start ticks
  * @category models
  */
 export class RecordingProcess extends S.Opaque<RecordingProcess, { readonly brand: unique symbol }>()(
@@ -1561,6 +1609,7 @@ export declare namespace RecordingProcess {
   /**
    * `RecordingProcess` as it is written.
    *
+   * @see {@link RecordingProcess} for the schema that checks the `pid` and `startTicks` fields
    * @category models
    */
   export interface Encoded {
@@ -1601,6 +1650,7 @@ export const historyRuns = (input: {
  * Which recorded runs `check history` prints: the newest `last` after the rest of the filter, started at or after
  * `since`, of one kind, in one worktree, under one label, and a push's steps only when `steps` says so.
  *
+ * @see {@link HistoryFilter.Encoded} for fields such as `last` and `since`
  * @category models
  */
 export class HistoryFilter extends S.Opaque<HistoryFilter, { readonly brand: unique symbol }>()(
@@ -1618,6 +1668,7 @@ export declare namespace HistoryFilter {
   /**
    * `HistoryFilter` as it is written.
    *
+   * @see {@link HistoryFilter} for the schema that checks fields such as `last` and `since`
    * @category models
    */
   export interface Encoded {
@@ -1638,6 +1689,7 @@ export declare namespace HistoryFilter {
  * What starts a recording: what runs, the words it was given, and where; none: the recorder reads the repository's
  * root and `git rev-parse HEAD`. The hook names its own (the source worktree and the pushed head).
  *
+ * @see {@link RunStart.Encoded} for fields such as `subject` and `args`
  * @category models
  */
 export class RunStart extends S.Opaque<RunStart, { readonly brand: unique symbol }>()(
@@ -1658,6 +1710,7 @@ export declare namespace RunStart {
   /**
    * `RunStart` as it is written.
    *
+   * @see {@link RunStart} for the schema that checks fields such as `subject` and `args`
    * @category models
    */
   export interface Encoded {

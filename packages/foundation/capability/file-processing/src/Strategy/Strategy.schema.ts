@@ -25,6 +25,7 @@ import { $I } from "../internal/identity.ts"
  * FileProcessingOperationKind.is.Process("Process") // => true
  * ```
  *
+ * @see {@link FileProcessingOperationKind.Encoded} for the input alternatives including `"Detect"` and `"Extract"`
  * @category models
  */
 export const FileProcessingOperationKind = LiteralKit(["Detect", "Extract", "ExportArchive", "Process"]).pipe(
@@ -39,6 +40,7 @@ export declare namespace FileProcessingOperationKind {
   /**
    * Encoded representation of {@link FileProcessingOperationKind}.
    *
+   * @see {@link FileProcessingOperationKind} for the schema that distinguishes the cases including `"Detect"` and `"Extract"`
    * @category models
    */
   export type Encoded = "Detect" | "Extract" | "ExportArchive" | "Process"
@@ -55,6 +57,7 @@ export declare namespace FileProcessingOperationKind {
  * FileProcessingEngineFamily.is.Tika("Tika") // => true
  * ```
  *
+ * @see {@link FileProcessingEngineFamily.Encoded} for the input alternatives including `"Auto"` and `"Tika"`
  * @category models
  */
 export const FileProcessingEngineFamily = LiteralKit(["Auto", "Tika", "Libpff", "Test"]).pipe(
@@ -69,6 +72,7 @@ export declare namespace FileProcessingEngineFamily {
   /**
    * Encoded representation of {@link FileProcessingEngineFamily}.
    *
+   * @see {@link FileProcessingEngineFamily} for the schema that distinguishes the cases including `"Auto"` and `"Tika"`
    * @category models
    */
   export type Encoded = "Auto" | "Tika" | "Libpff" | "Test"
@@ -85,6 +89,7 @@ export declare namespace FileProcessingEngineFamily {
  * FileProcessingCapability.is.ExportChildren("ExportChildren") // => true
  * ```
  *
+ * @see {@link FileProcessingCapability.Encoded} for the input alternatives including `"Detect"` and `"ExtractText"`
  * @category models
  */
 export const FileProcessingCapability = LiteralKit(["Detect", "ExtractText", "ExtractMetadata", "ExportChildren"]).pipe(
@@ -99,6 +104,7 @@ export declare namespace FileProcessingCapability {
   /**
    * Encoded representation of {@link FileProcessingCapability}.
    *
+   * @see {@link FileProcessingCapability} for the schema that distinguishes the cases including `"Detect"` and `"ExtractText"`
    * @category models
    */
   export type Encoded = "Detect" | "ExtractText" | "ExtractMetadata" | "ExportChildren"
@@ -140,6 +146,8 @@ const fileFormatFamilies = [
  * FileFormatFamily.processCapability("ImageMetadata") // => "ExtractMetadata"
  * ```
  *
+ * @see {@link FileFormatFamily.Encoded} for the input alternatives including `"Doc"` and `"Docx"`
+ * @see {@link FileProcessingCapability} for the operations available for a format
  * @category models
  */
 export const FileFormatFamily = LiteralKit(fileFormatFamilies).pipe(
@@ -181,6 +189,7 @@ export declare namespace FileFormatFamily {
   /**
    * Encoded representation of {@link FileFormatFamily}.
    *
+   * @see {@link FileFormatFamily} for the schema that distinguishes the cases including `"Doc"` and `"Docx"`
    * @category models
    */
   export type Encoded =
@@ -213,6 +222,7 @@ export declare namespace FileFormatFamily {
  * FileProcessingSupportDisposition.is.Deferred("Deferred") // => true
  * ```
  *
+ * @see {@link FileProcessingSupportDisposition.Encoded} for the input alternatives including `"Supported"` and `"Deferred"`
  * @category models
  */
 export const FileProcessingSupportDisposition = LiteralKit(["Supported", "Deferred", "Unsupported"]).pipe(
@@ -227,6 +237,7 @@ export declare namespace FileProcessingSupportDisposition {
   /**
    * Encoded representation of {@link FileProcessingSupportDisposition}.
    *
+   * @see {@link FileProcessingSupportDisposition} for the schema that distinguishes the cases including `"Supported"` and `"Deferred"`
    * @category models
    */
   export type Encoded = "Supported" | "Deferred" | "Unsupported"
@@ -243,6 +254,7 @@ export declare namespace FileProcessingSupportDisposition {
  * FileProcessingSkipReason.is.OperationNotRequired("OperationNotRequired") // => true
  * ```
  *
+ * @see {@link FileProcessingSkipReason.Encoded} for the input alternatives including `"EngineUnavailable"` and `"EncryptedSource"`
  * @category models
  */
 export const FileProcessingSkipReason = LiteralKit([
@@ -266,6 +278,7 @@ export declare namespace FileProcessingSkipReason {
   /**
    * Encoded representation of {@link FileProcessingSkipReason}.
    *
+   * @see {@link FileProcessingSkipReason} for the schema that distinguishes the cases including `"EngineUnavailable"` and `"EncryptedSource"`
    * @category models
    */
   export type Encoded =
@@ -290,6 +303,7 @@ export declare namespace FileProcessingSkipReason {
  * StrategyPreference.make({ engine: "Auto" }).engine // => "Auto"
  * ```
  *
+ * @see {@link StrategyPreference.Encoded} for the `engine` field
  * @category models
  */
 export class StrategyPreference extends S.Opaque<StrategyPreference, { readonly brand: unique symbol }>()(
@@ -306,6 +320,7 @@ export declare namespace StrategyPreference {
   /**
    * Encoded representation of {@link StrategyPreference}.
    *
+   * @see {@link StrategyPreference} for the schema that checks the `engine` field
    * @category models
    */
   export interface Encoded {
@@ -330,6 +345,7 @@ export declare namespace StrategyPreference {
  * strategy.disposition // => "Supported"
  * ```
  *
+ * @see {@link SupportedSelectedStrategy.Encoded} for fields such as `disposition` and `engine`
  * @category models
  */
 export class SupportedSelectedStrategy extends S.Opaque<SupportedSelectedStrategy, { readonly brand: unique symbol }>()(
@@ -349,6 +365,7 @@ export declare namespace SupportedSelectedStrategy {
   /**
    * Encoded representation of {@link SupportedSelectedStrategy}.
    *
+   * @see {@link SupportedSelectedStrategy} for the schema that checks fields such as `disposition` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -377,6 +394,7 @@ export declare namespace SupportedSelectedStrategy {
  * strategy.skipReason // => "EngineUnavailable"
  * ```
  *
+ * @see {@link DeferredSelectedStrategy.Encoded} for fields such as `disposition` and `engine`
  * @category models
  */
 export class DeferredSelectedStrategy extends S.Opaque<DeferredSelectedStrategy, { readonly brand: unique symbol }>()(
@@ -397,6 +415,7 @@ export declare namespace DeferredSelectedStrategy {
   /**
    * Encoded representation of {@link DeferredSelectedStrategy}.
    *
+   * @see {@link DeferredSelectedStrategy} for the schema that checks fields such as `disposition` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -426,6 +445,7 @@ export declare namespace DeferredSelectedStrategy {
  * strategy.format // => "Xls"
  * ```
  *
+ * @see {@link UnsupportedSelectedStrategy.Encoded} for fields such as `disposition` and `engine`
  * @category models
  */
 export class UnsupportedSelectedStrategy extends S.Opaque<
@@ -449,6 +469,7 @@ export declare namespace UnsupportedSelectedStrategy {
   /**
    * Encoded representation of {@link UnsupportedSelectedStrategy}.
    *
+   * @see {@link UnsupportedSelectedStrategy} for the schema that checks fields such as `disposition` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -478,6 +499,7 @@ export declare namespace UnsupportedSelectedStrategy {
  * SelectedStrategy.guards.Deferred(strategy) // => true
  * ```
  *
+ * @see {@link SelectedStrategy.Encoded} for the input alternatives including `SupportedSelectedStrategy.Encoded` and `DeferredSelectedStrategy.Encoded`
  * @category models
  */
 export const SelectedStrategy = S.Union([
@@ -497,6 +519,7 @@ export declare namespace SelectedStrategy {
   /**
    * Encoded representation of {@link SelectedStrategy}.
    *
+   * @see {@link SelectedStrategy} for the schema that distinguishes the cases including `SupportedSelectedStrategy.Encoded` and `DeferredSelectedStrategy.Encoded`
    * @category models
    */
   export type Encoded =
@@ -529,6 +552,7 @@ export declare namespace SelectedStrategy {
  * descriptor.matchesPreference("Auto") // => true
  * ```
  *
+ * @see {@link FileProcessingEngineDescriptor.Encoded} for fields such as `capabilities` and `engine`
  * @category models
  */
 export class FileProcessingEngineDescriptor extends S.Class<
@@ -563,6 +587,7 @@ export declare namespace FileProcessingEngineDescriptor {
   /**
    * Encoded representation of {@link FileProcessingEngineDescriptor}.
    *
+   * @see {@link FileProcessingEngineDescriptor} for the schema that checks fields such as `capabilities` and `engine`
    * @category models
    */
   export interface Encoded {

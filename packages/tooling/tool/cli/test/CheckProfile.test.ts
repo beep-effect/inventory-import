@@ -52,7 +52,7 @@ import {
   unmappedRootFiles,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
-import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
+import { LeftOutReason, MatrixJob, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { jobOf } from "../src/commands/Check/CiPlan.rules.ts"
 import {
@@ -523,6 +523,44 @@ it.effect("reads root globs from ordinary and just-in-time Turbo inputs", () =>
   )
 )
 
+const partitionsOf = (job: MatrixJob) => A.filter(partitions, (partition) => O.contains(jobOf(partition), job))
+
+/** Each job starts at its key and ends at the next job's key. Include setup and uploads in the name check. */
+const workflowJob = (text: string) => {
+  const sections = Str.split(/^ {2}(?=[a-z-]+:$)/m)(text)
+  return (job: MatrixJob) => {
+    const section = A.join(A.filter(sections, Str.startsWith(`${job}:`)), "\n")
+    const mentions = Str.matchAll(/contains\(matrix\.partitions, '([a-z-]+)'\)/g)(section)
+    const named = A.flatMap(A.fromIterable(mentions), (found) => O.toArray(A.get(found, 1)))
+    return { section, mentioned: A.dedupe(named) }
+  }
+}
+
+const expectLawSelectors = (section: string) => {
+  // A setup step may name a partition even when its work is missing. Require the guard and its command
+  // together. The root command receives each selected id and excludes only the documentation partition.
+  const verified = "if: ${{ !cancelled() && steps.verified.outcome == 'success' && "
+  const docs = "contains(matrix.partitions, 'laws-documentation') }}"
+  expect(section).toContain(
+    verified +
+      "!" +
+      docs +
+      "\n        run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }}"
+  )
+  expect(section).toContain(verified + docs + "\n        run: bun run beep check laws --shard documentation")
+  const laws = partitionsOf("laws")
+  expect(
+    A.map(
+      A.filter(laws, (p) => PartitionWork.guards.Laws(p.work) && p.work.shard === "Documentation"),
+      (p) => p.id
+    )
+  ).toEqual(["laws-documentation"])
+  for (const part of laws) {
+    if (part.id !== "laws-documentation")
+      expect(PartitionWork.guards.Laws(part.work) && part.work.shard === "Root", part.id).toBe(true)
+  }
+}
+
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("on this repository", (it) => {
@@ -803,27 +841,22 @@ layer(here)("on this repository", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
-      // Each job's lines, from its key to the next job's; a step runs a partition when the runner holds it.
-      const sections = Str.split(/^ {2}(?=[a-z-]+:$)/m)(text)
-      const named = (job: MatrixJob): ReadonlyArray<string> =>
-        A.flatMap(
-          A.filter(sections, (section: string) => Str.startsWith(`${job}:`)(section)),
-          (section: string) =>
-            A.flatMap(A.fromIterable(Str.matchAll(/contains\(matrix\.partitions, '([a-z-]+)'\)/g)(section)), (found) =>
-              O.toArray(A.get(found, 1))
-            )
-        )
+      const readJob = workflowJob(text)
       for (const job of MatrixJob.literals) {
-        const expected = A.map(
-          A.filter(partitions, (partition) => O.contains(jobOf(partition), job)),
-          (partition) => partition.id
-        )
+        const { section, mentioned } = readJob(job)
+        const expected = A.map(partitionsOf(job), (partition) => partition.id)
         expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)
         // The coverage guard above checks the work step, including root laws selected by exclusion.
         expect(
-          A.filter(named(job), (name) => !A.some(expected, (id) => id === name)),
+          A.filter(mentioned, (name) => !A.some(expected, (id) => id === name)),
           job
         ).toEqual([])
+        if (job === "reason") {
+          expect(expected).toEqual(["reason"])
+          expect(section).toContain("run: bunx turbo run reason --filter=@inventory/ontology")
+        } else if (job === "laws") {
+          expectLawSelectors(section)
+        }
       }
     })
   )

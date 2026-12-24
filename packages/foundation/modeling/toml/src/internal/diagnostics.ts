@@ -165,6 +165,7 @@ export type TomlErrorCodeRaw =
  * S.is(RawDiagnostic)(diagnostic) // => true
  * ```
  *
+ * @see {@link RawDiagnostic.Encoded} for fields such as `code` and `message`
  * @category models
  */
 export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: unique symbol }>()(
@@ -188,6 +189,7 @@ export declare namespace RawDiagnostic {
   /**
    * `RawDiagnostic` as it is encoded.
    *
+   * @see {@link RawDiagnostic} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {
@@ -216,6 +218,7 @@ export declare namespace RawDiagnostic {
  * error.diagnostic.code // => "ExpectedKey"
  * ```
  *
+ * @see {@link RawTomlError.Encoded} for fields such as `_tag` and `code`
  * @category errors
  */
 export class RawTomlError extends S.TaggedError<RawTomlError, { readonly brand: unique symbol }>($I.id("RawTomlError"))(
@@ -270,6 +273,7 @@ export declare namespace RawTomlError {
   /**
    * `RawTomlError` as it is encoded.
    *
+   * @see {@link RawTomlError} for the schema that checks fields such as `_tag` and `code`
    * @category models
    */
   export interface Encoded {
@@ -294,6 +298,7 @@ export declare namespace RawTomlError {
  * TomlFormatInvariantError.is(error) // => true
  * ```
  *
+ * @see {@link TomlFormatInvariantError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class TomlFormatInvariantError extends S.TaggedError<
@@ -334,6 +339,7 @@ export declare namespace TomlFormatInvariantError {
   /**
    * `TomlFormatInvariantError` as it is encoded.
    *
+   * @see {@link TomlFormatInvariantError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

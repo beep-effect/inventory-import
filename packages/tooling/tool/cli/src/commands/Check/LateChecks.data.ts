@@ -20,6 +20,7 @@ import { PressureStage } from "./Pressure.schema.ts"
 /**
  * One late check: its name, the stage that first refuses it, and its share of the before week's refusals
  *
+ * @see {@link LateCheck.Encoded} for fields such as `check` and `stage`
  * @category models
  */
 export class LateCheck extends S.Opaque<LateCheck, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace LateCheck {
   /**
    * `LateCheck` as it is written.
    *
+   * @see {@link LateCheck} for the schema that checks fields such as `check` and `stage`
    * @category models
    */
   export interface Encoded {

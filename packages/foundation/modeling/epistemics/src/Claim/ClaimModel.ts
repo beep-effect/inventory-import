@@ -50,6 +50,7 @@ const ExtractorObservation = S.Union([Measurement, ReportedConfidence]).pipe(
  * BasisDigest.is(Str.repeat(64)("a")) // => true
  * ```
  *
+ * @see {@link BasisDigest.Encoded} for the basis digest supplied as a string
  * @category models
  */
 export const BasisDigest = S.String.check(
@@ -65,6 +66,7 @@ export declare namespace BasisDigest {
   /**
    * Encoded representation of {@link BasisDigest}.
    *
+   * @see {@link BasisDigest} for the schema that checks the basis digest supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -86,6 +88,7 @@ export declare namespace BasisDigest {
  * ValidTime.cases.Unknown.make({})._tag // => "Unknown"
  * ```
  *
+ * @see {@link ValidTime.Encoded} for the input alternatives `Unknown.Encoded` and `Interval.Encoded`
  * @category models
  */
 export const ValidTime = S.TaggedUnion({
@@ -151,6 +154,7 @@ export declare namespace ValidTime {
   /**
    * Encoded representation of {@link ValidTime}.
    *
+   * @see {@link ValidTime} for the schema that distinguishes the cases `Unknown.Encoded` and `Interval.Encoded`
    * @category models
    */
   export type Encoded = Unknown.Encoded | Interval.Encoded
@@ -273,6 +277,7 @@ const ReviewStateShape = S.TaggedUnion(reviewStateCases({ assertion: S.NonEmptyS
  * ReviewTag.is.Accepted("Accepted") // => true
  * ```
  *
+ * @see {@link ReviewTag.Encoded} for the input alternatives including `"Proposed"` and `"Accepted"`
  * @category models
  */
 export const ReviewTag = LiteralKit([
@@ -286,6 +291,7 @@ export declare namespace ReviewTag {
   /**
    * Encoded representation of {@link ReviewTag}.
    *
+   * @see {@link ReviewTag} for the schema that distinguishes the cases including `"Proposed"` and `"Accepted"`
    * @category models
    */
   export type Encoded = "Proposed" | "Accepted" | "Rejected" | "Disputed" | "Retracted"

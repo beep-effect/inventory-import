@@ -23,7 +23,11 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
-/** The three events a watch reports, each built by its case's constructor. */
+/**
+ * The three events a watch reports, each built by its case's constructor.
+ *
+ * @see {@link WatchEventCase.Encoded} for the `Create.Encoded | Update.Encoded | Remove.Encoded` input
+ */
 export const WatchEventCase = S.TaggedUnion({
   Create: { path: S.String },
   Update: { path: S.String },
@@ -54,6 +58,12 @@ export declare namespace WatchEventCase {
       readonly path: string
     }
   }
+  /**
+   * The input representation of `WatchEventCase`.
+   *
+   * @see {@link WatchEventCase} for the schema that checks the `Create.Encoded | Update.Encoded | Remove.Encoded` input
+   * @category models
+   */
   export type Encoded = Create.Encoded | Update.Encoded | Remove.Encoded
 }
 

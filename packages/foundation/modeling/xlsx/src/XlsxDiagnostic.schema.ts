@@ -29,6 +29,7 @@ const whole = (description: string) =>
  *
  * What the first bytes and the names inside say a file is.
  *
+ * @see {@link XlsxContainer.Encoded} for the input alternatives including `"Workbook"` and `"MacroWorkbook"`
  * @category models
  */
 export const XlsxContainer = LiteralKit([
@@ -71,6 +72,7 @@ export declare namespace XlsxContainer {
   /**
    * `XlsxContainer` on the wire.
    *
+   * @see {@link XlsxContainer} for the schema that distinguishes the cases including `"Workbook"` and `"MacroWorkbook"`
    * @category models
    */
   export type Encoded =
@@ -93,6 +95,7 @@ export declare namespace XlsxContainer {
  *
  * The file is not a workbook this package reads.
  *
+ * @see {@link NotAWorkbook.Encoded} for the `kind` and `container` fields
  * @category models
  */
 export class NotAWorkbook extends S.Opaque<NotAWorkbook, { readonly brand: unique symbol }>()(
@@ -106,6 +109,7 @@ export declare namespace NotAWorkbook {
   /**
    * `NotAWorkbook` on the wire.
    *
+   * @see {@link NotAWorkbook} for the schema that checks the `kind` and `container` fields
    * @category models
    */
   export interface Encoded {
@@ -121,6 +125,7 @@ export declare namespace NotAWorkbook {
  *
  * A part a workbook must have is not in the archive.
  *
+ * @see {@link MissingPart.Encoded} for the `kind` and `path` fields
  * @category models
  */
 export class MissingPart extends S.Opaque<MissingPart, { readonly brand: unique symbol }>()(
@@ -133,6 +138,7 @@ export declare namespace MissingPart {
   /**
    * `MissingPart` on the wire.
    *
+   * @see {@link MissingPart} for the schema that checks the `kind` and `path` fields
    * @category models
    */
   export interface Encoded {
@@ -148,6 +154,7 @@ export declare namespace MissingPart {
  *
  * The archive holds one path twice, so two readers could be shown two different workbooks.
  *
+ * @see {@link DuplicatePart.Encoded} for the `kind` and `path` fields
  * @category models
  */
 export class DuplicatePart extends S.Opaque<DuplicatePart, { readonly brand: unique symbol }>()(
@@ -160,6 +167,7 @@ export declare namespace DuplicatePart {
   /**
    * `DuplicatePart` on the wire.
    *
+   * @see {@link DuplicatePart} for the schema that checks the `kind` and `path` fields
    * @category models
    */
   export interface Encoded {
@@ -175,6 +183,7 @@ export declare namespace DuplicatePart {
  *
  * How an archive is damaged, in the words of Effect's zip reader.
  *
+ * @see {@link XlsxArchiveDamage.Encoded} for the input alternatives including `"InvalidHeader"` and `"InvalidData"`
  * @category models
  */
 export const XlsxArchiveDamage = LiteralKit([
@@ -193,6 +202,7 @@ export declare namespace XlsxArchiveDamage {
   /**
    * `XlsxArchiveDamage` on the wire.
    *
+   * @see {@link XlsxArchiveDamage} for the schema that distinguishes the cases including `"InvalidHeader"` and `"InvalidData"`
    * @category models
    */
   export type Encoded =
@@ -212,6 +222,7 @@ export declare namespace XlsxArchiveDamage {
  *
  * The archive itself is damaged, cut short, or uses something this package does not read, such as encryption.
  *
+ * @see {@link DamagedArchive.Encoded} for fields such as `kind` and `damage`
  * @category models
  */
 export class DamagedArchive extends S.Opaque<DamagedArchive, { readonly brand: unique symbol }>()(
@@ -226,6 +237,7 @@ export declare namespace DamagedArchive {
   /**
    * `DamagedArchive` on the wire.
    *
+   * @see {@link DamagedArchive} for the schema that checks fields such as `kind` and `damage`
    * @category models
    */
   export interface Encoded {
@@ -238,6 +250,7 @@ export declare namespace DamagedArchive {
 /**
  * A part is not well-formed XML
  *
+ * @see {@link DamagedXml.Encoded} for fields such as `kind` and `path`
  * @category models
  */
 export class DamagedXml extends S.Opaque<DamagedXml, { readonly brand: unique symbol }>()(
@@ -254,6 +267,7 @@ export declare namespace DamagedXml {
   /**
    * `DamagedXml` on the wire.
    *
+   * @see {@link DamagedXml} for the schema that checks fields such as `kind` and `path`
    * @category models
    */
   export interface Encoded {
@@ -268,6 +282,7 @@ export declare namespace DamagedXml {
 /**
  * Which cap a read ran into
  *
+ * @see {@link XlsxLimit.Encoded} for the input alternatives including `"InputBytes"` and `"InflatedBytes"`
  * @category models
  */
 export const XlsxLimit = LiteralKit([
@@ -310,6 +325,7 @@ export declare namespace XlsxLimit {
   /**
    * `XlsxLimit` on the wire.
    *
+   * @see {@link XlsxLimit} for the schema that distinguishes the cases including `"InputBytes"` and `"InflatedBytes"`
    * @category models
    */
   export type Encoded =
@@ -328,6 +344,7 @@ export declare namespace XlsxLimit {
 /**
  * The file went past one of its caps
  *
+ * @see {@link LimitExceeded.Encoded} for fields such as `kind` and `limit`
  * @category models
  */
 export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: unique symbol }>()(
@@ -342,6 +359,7 @@ export declare namespace LimitExceeded {
   /**
    * `LimitExceeded` on the wire.
    *
+   * @see {@link LimitExceeded} for the schema that checks fields such as `kind` and `limit`
    * @category models
    */
   export interface Encoded {
@@ -361,6 +379,7 @@ export declare namespace LimitExceeded {
  *
  * decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
  *
+ * @see {@link XlsxPartProblem.Encoded} for the input alternatives `"NotAWorksheet"` and `"SharedBySheets"`
  * @category models
  */
 export const XlsxPartProblem = LiteralKit(["NotAWorksheet", "SharedBySheets"]).pipe(
@@ -373,6 +392,7 @@ export declare namespace XlsxPartProblem {
   /**
    * `XlsxPartProblem` on the wire.
    *
+   * @see {@link XlsxPartProblem} for the schema that distinguishes the cases `"NotAWorksheet"` and `"SharedBySheets"`
    * @category models
    */
   export type Encoded = "NotAWorksheet" | "SharedBySheets"
@@ -385,6 +405,7 @@ export declare namespace XlsxPartProblem {
  *
  * A part is not what the workbook says it is, so no reading of it would be the sheet the file means.
  *
+ * @see {@link MalformedPart.Encoded} for fields such as `kind` and `path`
  * @category models
  */
 export class MalformedPart extends S.Opaque<MalformedPart, { readonly brand: unique symbol }>()(
@@ -399,6 +420,7 @@ export declare namespace MalformedPart {
   /**
    * `MalformedPart` on the wire.
    *
+   * @see {@link MalformedPart} for the schema that checks fields such as `kind` and `path`
    * @category models
    */
   export interface Encoded {
@@ -416,6 +438,7 @@ export declare namespace MalformedPart {
  * The read options are outside the bounds `XlsxReadOptions` sets (a cap past a worksheet's own, a choice of sheets
  * that is none of the three): they reach a read only from code that skipped the schema, and no read is made with them.
  *
+ * @see {@link InvalidOptions.Encoded} for the `kind` field
  * @category models
  */
 export class InvalidOptions extends S.Opaque<InvalidOptions, { readonly brand: unique symbol }>()(
@@ -428,6 +451,7 @@ export declare namespace InvalidOptions {
   /**
    * `InvalidOptions` on the wire.
    *
+   * @see {@link InvalidOptions} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -442,6 +466,7 @@ export declare namespace InvalidOptions {
  *
  * The workbook names no sheet.
  *
+ * @see {@link NoSheets.Encoded} for the `kind` field
  * @category models
  */
 export class NoSheets extends S.Opaque<NoSheets, { readonly brand: unique symbol }>()(
@@ -452,6 +477,7 @@ export declare namespace NoSheets {
   /**
    * `NoSheets` on the wire.
    *
+   * @see {@link NoSheets} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -466,6 +492,7 @@ export declare namespace NoSheets {
  *
  * Why a cell could not be read.
  *
+ * @see {@link XlsxUnreadableReason.Encoded} for the input alternatives including `"SharedString"` and `"Number"`
  * @category models
  */
 export const XlsxUnreadableReason = LiteralKit(["SharedString", "Number", "Boolean", "ErrorCode", "Date"]).pipe(
@@ -492,6 +519,7 @@ export declare namespace XlsxUnreadableReason {
   /**
    * `XlsxUnreadableReason` on the wire.
    *
+   * @see {@link XlsxUnreadableReason} for the schema that distinguishes the cases including `"SharedString"` and `"Number"`
    * @category models
    */
   export type Encoded = "SharedString" | "Number" | "Boolean" | "ErrorCode" | "Date"
@@ -504,6 +532,7 @@ export declare namespace XlsxUnreadableReason {
  *
  * A cell the file itself gets wrong: a text index that points nowhere, text where a number belongs.
  *
+ * @see {@link UnreadableCell.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class UnreadableCell extends S.Opaque<UnreadableCell, { readonly brand: unique symbol }>()(
@@ -519,6 +548,7 @@ export declare namespace UnreadableCell {
   /**
    * `UnreadableCell` on the wire.
    *
+   * @see {@link UnreadableCell} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -536,6 +566,7 @@ export declare namespace UnreadableCell {
  *
  * A cell or a row whose reference cannot be read, or that repeats one; it was placed after the one before it.
  *
+ * @see {@link BadAddress.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class BadAddress extends S.Opaque<BadAddress, { readonly brand: unique symbol }>()(
@@ -551,6 +582,7 @@ export declare namespace BadAddress {
   /**
    * `BadAddress` on the wire.
    *
+   * @see {@link BadAddress} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -568,6 +600,7 @@ export declare namespace BadAddress {
  *
  * A row numbered lower than the one before it; it was put in its place.
  *
+ * @see {@link RowOutOfOrder.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class RowOutOfOrder extends S.Opaque<RowOutOfOrder, { readonly brand: unique symbol }>()(
@@ -582,6 +615,7 @@ export declare namespace RowOutOfOrder {
   /**
    * `RowOutOfOrder` on the wire.
    *
+   * @see {@link RowOutOfOrder} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -598,6 +632,7 @@ export declare namespace RowOutOfOrder {
  *
  * A cell names a style the workbook does not have; it was read as General.
  *
+ * @see {@link UnknownStyle.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class UnknownStyle extends S.Opaque<UnknownStyle, { readonly brand: unique symbol }>()(
@@ -610,6 +645,7 @@ export declare namespace UnknownStyle {
   /**
    * `UnknownStyle` on the wire.
    *
+   * @see {@link UnknownStyle} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -627,6 +663,7 @@ export declare namespace UnknownStyle {
  *
  * A number format whose displayed text is not worked out, and how many cells of a sheet have it.
  *
+ * @see {@link FormatNotShown.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class FormatNotShown extends S.Opaque<FormatNotShown, { readonly brand: unique symbol }>()(
@@ -642,6 +679,7 @@ export declare namespace FormatNotShown {
   /**
    * `FormatNotShown` on the wire.
    *
+   * @see {@link FormatNotShown} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -659,6 +697,7 @@ export declare namespace FormatNotShown {
  *
  * A formula with no saved result: the cell reads as blank.
  *
+ * @see {@link FormulaWithoutResult.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class FormulaWithoutResult extends S.Opaque<FormulaWithoutResult, { readonly brand: unique symbol }>()(
@@ -671,6 +710,7 @@ export declare namespace FormulaWithoutResult {
   /**
    * `FormulaWithoutResult` on the wire.
    *
+   * @see {@link FormulaWithoutResult} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -687,6 +727,7 @@ export declare namespace FormulaWithoutResult {
  *
  * A date cell holds serial 60 of the 1900 system: 29 February 1900, a day that never was.
  *
+ * @see {@link FictitiousLeapDay.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class FictitiousLeapDay extends S.Opaque<FictitiousLeapDay, { readonly brand: unique symbol }>()(
@@ -699,6 +740,7 @@ export declare namespace FictitiousLeapDay {
   /**
    * `FictitiousLeapDay` on the wire.
    *
+   * @see {@link FictitiousLeapDay} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -715,6 +757,7 @@ export declare namespace FictitiousLeapDay {
  *
  * The extent a sheet declares is not the extent of its cells.
  *
+ * @see {@link DeclaredExtentWrong.Encoded} for fields such as `kind` and `sheet`
  * @category models
  */
 export class DeclaredExtentWrong extends S.Opaque<DeclaredExtentWrong, { readonly brand: unique symbol }>()(
@@ -730,6 +773,7 @@ export declare namespace DeclaredExtentWrong {
   /**
    * `DeclaredExtentWrong` on the wire.
    *
+   * @see {@link DeclaredExtentWrong} for the schema that checks fields such as `kind` and `sheet`
    * @category models
    */
   export interface Encoded {
@@ -743,6 +787,7 @@ export declare namespace DeclaredExtentWrong {
 /**
  * What a read goes past
  *
+ * @see {@link XlsxWarningFinding.Encoded} for the input alternatives including `UnreadableCell.Encoded` and `BadAddress.Encoded`
  * @category models
  */
 export const XlsxWarningFinding = LiteralKit([
@@ -775,6 +820,7 @@ export declare namespace XlsxWarningFinding {
   /**
    * `XlsxWarningFinding` on the wire.
    *
+   * @see {@link XlsxWarningFinding} for the schema that distinguishes the cases including `UnreadableCell.Encoded` and `BadAddress.Encoded`
    * @category models
    */
   export type Encoded =
@@ -804,6 +850,7 @@ const XlsxFatalKind = LiteralKit([
 /**
  * What stops a read
  *
+ * @see {@link XlsxFatalFinding.Encoded} for the input alternatives including `NotAWorkbook.Encoded` and `MissingPart.Encoded`
  * @category models
  */
 export const XlsxFatalFinding = XlsxFatalKind.mapMembers(() =>
@@ -826,6 +873,7 @@ export declare namespace XlsxFatalFinding {
   /**
    * `XlsxFatalFinding` on the wire.
    *
+   * @see {@link XlsxFatalFinding} for the schema that distinguishes the cases including `NotAWorkbook.Encoded` and `MissingPart.Encoded`
    * @category models
    */
   export type Encoded =
@@ -843,6 +891,7 @@ export declare namespace XlsxFatalFinding {
 /**
  * An oddity the read went past
  *
+ * @see {@link XlsxWarning.Encoded} for the `severity` and `finding` fields
  * @category models
  */
 export class XlsxWarning extends S.Opaque<XlsxWarning, { readonly brand: unique symbol }>()(
@@ -856,6 +905,7 @@ export declare namespace XlsxWarning {
   /**
    * `XlsxWarning` on the wire.
    *
+   * @see {@link XlsxWarning} for the schema that checks the `severity` and `finding` fields
    * @category models
    */
   export interface Encoded {
@@ -867,6 +917,7 @@ export declare namespace XlsxWarning {
 /**
  * A problem that stopped the read
  *
+ * @see {@link XlsxFatal.Encoded} for the `severity` and `finding` fields
  * @category models
  */
 export class XlsxFatal extends S.Opaque<XlsxFatal, { readonly brand: unique symbol }>()(
@@ -880,6 +931,7 @@ export declare namespace XlsxFatal {
   /**
    * `XlsxFatal` on the wire.
    *
+   * @see {@link XlsxFatal} for the schema that checks the `severity` and `finding` fields
    * @category models
    */
   export interface Encoded {
@@ -895,6 +947,7 @@ export declare namespace XlsxFatal {
  *
  * One finding and how serious it is.
  *
+ * @see {@link XlsxDiagnostic.Encoded} for the input alternatives `XlsxWarning.Encoded` and `XlsxFatal.Encoded`
  * @category models
  */
 export const XlsxDiagnostic = LiteralKit(["Warning", "Fatal"])
@@ -907,6 +960,7 @@ export declare namespace XlsxDiagnostic {
   /**
    * `XlsxDiagnostic` on the wire.
    *
+   * @see {@link XlsxDiagnostic} for the schema that distinguishes the cases `XlsxWarning.Encoded` and `XlsxFatal.Encoded`
    * @category models
    */
   export type Encoded = XlsxWarning.Encoded | XlsxFatal.Encoded

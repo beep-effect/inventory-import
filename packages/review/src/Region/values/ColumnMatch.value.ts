@@ -19,6 +19,7 @@ import { ColumnCandidate } from "./ColumnCandidate.value.ts"
  *
  * The two ways a column of ours stands against the file: found in it, or not.
  *
+ * @see {@link ColumnMatchState.Encoded} for the input alternatives `"Matched"` and `"Unmatched"`
  * @category models
  */
 export const ColumnMatchState = LiteralKit(["Matched", "Unmatched"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace ColumnMatchState {
   /**
    * The encoded value of `ColumnMatchState`, written out.
    *
+   * @see {@link ColumnMatchState} for the schema that distinguishes the cases `"Matched"` and `"Unmatched"`
    * @category models
    */
   export type Encoded = "Matched" | "Unmatched"
@@ -42,6 +44,7 @@ export declare namespace ColumnMatchState {
  *
  * Who found a matched column: the heading's name, or a model.
  *
+ * @see {@link ColumnMatchSource.Encoded} for the input alternatives `"Name"` and `"Model"`
  * @category models
  */
 export const ColumnMatchSource = LiteralKit(["Name", "Model"]).pipe(
@@ -53,6 +56,7 @@ export declare namespace ColumnMatchSource {
   /**
    * The encoded value of `ColumnMatchSource`, written out.
    *
+   * @see {@link ColumnMatchSource} for the schema that distinguishes the cases `"Name"` and `"Model"`
    * @category models
    */
   export type Encoded = "Name" | "Model"
@@ -84,6 +88,7 @@ class UnmatchedColumn extends S.Opaque<UnmatchedColumn, { readonly brand: unique
  * How a column of ours was found in the file. `Unmatched` blocks the import until the person picks a source. Branch
  * with `ColumnMatch.match`.
  *
+ * @see {@link ColumnMatch.Encoded} for the input alternatives `Matched.Encoded` and `Unmatched.Encoded`
  * @category models
  */
 export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedColumn, UnmatchedColumn)).pipe(
@@ -108,6 +113,7 @@ export declare namespace ColumnMatch {
   /**
    * The encoded form accepted by the `ColumnMatch` schema.
    *
+   * @see {@link ColumnMatch} for the schema that distinguishes the cases `Matched.Encoded` and `Unmatched.Encoded`
    * @category models
    */
   export type Encoded = Matched.Encoded | Unmatched.Encoded

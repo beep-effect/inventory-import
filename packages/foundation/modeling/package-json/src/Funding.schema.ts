@@ -132,6 +132,7 @@ const FieldValue = S.Union([EntryValue, S.Array(EntryValue)])
  * entry.url // => "https://example.com/sponsor"
  * ```
  *
+ * @see {@link Funding.Encoded} for fields such as `type` and `url`
  * @category models
  */
 export class Funding extends S.Class<Funding, { readonly brand: unique symbol }>($I.id("Funding"))(
@@ -349,6 +350,7 @@ export declare namespace Funding {
   /**
    * `Funding` as it is encoded.
    *
+   * @see {@link Funding} for the schema that checks fields such as `type` and `url`
    * @category models
    */
   export interface Encoded {

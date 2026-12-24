@@ -33,6 +33,7 @@ import { YamlTokenKind } from "../token.ts"
  * options.present // => false
  * ```
  *
+ * @see {@link documentStartOptions.Encoded} for the `severity` and `present` fields
  * @category models
  */
 export class documentStartOptions extends S.Opaque<documentStartOptions, { readonly brand: unique symbol }>()(
@@ -58,6 +59,7 @@ export declare namespace documentStartOptions {
   /**
    * `documentStartOptions` as it is encoded.
    *
+   * @see {@link documentStartOptions} for the schema that checks the `severity` and `present` fields
    * @category models
    */
   export interface Encoded {

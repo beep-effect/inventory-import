@@ -835,6 +835,7 @@ class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()
  *
  * Cloudflare's answer to the workers.dev subdomain question.
  *
+ * @see {@link Answered.Encoded} for fields such as `success` and `errors`
  * @category models
  */
 export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
@@ -853,6 +854,7 @@ export declare namespace Answered {
   /**
    * `Answered` as it is written.
    *
+   * @see {@link Answered} for the schema that checks fields such as `success` and `errors`
    * @category models
    */
   export interface Encoded {

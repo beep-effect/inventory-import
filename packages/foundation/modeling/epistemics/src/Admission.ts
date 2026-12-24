@@ -107,6 +107,7 @@ const BindingFailure = LiteralKit([
  * TrustedClaimBinding.cases.Unavailable.make({ reason: "Missing" })._tag // => "Unavailable"
  * ```
  *
+ * @see {@link TrustedClaimBinding.Encoded} for the cases tagged `Claim` and `ClaimSet` among others
  * @category models
  */
 export const TrustedClaimBinding = S.TaggedUnion({
@@ -129,6 +130,7 @@ export declare namespace TrustedClaimBinding {
   /**
    * Encoded representation of {@link TrustedClaimBinding}.
    *
+   * @see {@link TrustedClaimBinding} for the schema that checks the cases tagged `Claim` and `ClaimSet` among others
    * @category models
    */
   export type Encoded =
@@ -164,6 +166,7 @@ export declare namespace TrustedClaimBinding {
  * SourceResolution.cases.Unavailable.make({})._tag // => "Unavailable"
  * ```
  *
+ * @see {@link SourceResolution.Encoded} for the cases tagged `Resolved` and `Missing` among others
  * @category models
  */
 export const SourceResolution = S.TaggedUnion({
@@ -185,6 +188,7 @@ export declare namespace SourceResolution {
   /**
    * Encoded representation of {@link SourceResolution}.
    *
+   * @see {@link SourceResolution} for the schema that checks the cases tagged `Resolved` and `Missing` among others
    * @category models
    */
   export type Encoded =
@@ -222,6 +226,7 @@ export declare namespace SourceResolution {
  * DateTime.toEpochMillis(fact.at) // => 8
  * ```
  *
+ * @see {@link GenerationFact.Encoded} for the `activity` and `at` fields
  * @category models
  */
 export class GenerationFact extends S.Opaque<GenerationFact, { readonly brand: unique symbol }>()(
@@ -239,6 +244,7 @@ export declare namespace GenerationFact {
   /**
    * Encoded representation of {@link GenerationFact}.
    *
+   * @see {@link GenerationFact} for the schema that checks the `activity` and `at` fields
    * @category models
    */
   export interface Encoded {
@@ -265,6 +271,7 @@ export declare namespace GenerationFact {
  * AdmissionRefused.cases.EmptyGrounding.make({ claim })._tag // => "EmptyGrounding"
  * ```
  *
+ * @see {@link AdmissionRefused.Encoded} for the cases tagged `EmptyGrounding` and `InvalidClaim` among others
  * @category models
  */
 export const AdmissionRefused = S.TaggedUnion({
@@ -292,6 +299,7 @@ export declare namespace AdmissionRefused {
   /**
    * Encoded representation of {@link AdmissionRefused}.
    *
+   * @see {@link AdmissionRefused} for the schema that checks the cases tagged `EmptyGrounding` and `InvalidClaim` among others
    * @category models
    */
   export type Encoded =
@@ -469,6 +477,7 @@ type UnknownReason = typeof UnknownReason.Type
  * ClaimEligibility.cases.Ineligible.make({ reasons: ["NotSelected"] })._tag // => "Ineligible"
  * ```
  *
+ * @see {@link ClaimEligibility.Encoded} for the cases tagged `Eligible` and `Ineligible` among others
  * @category models
  */
 export const ClaimEligibility = S.TaggedUnion({
@@ -487,6 +496,7 @@ export declare namespace ClaimEligibility {
   /**
    * Encoded representation of {@link ClaimEligibility}.
    *
+   * @see {@link ClaimEligibility} for the schema that checks the cases tagged `Eligible` and `Ineligible` among others
    * @category models
    */
   export type Encoded =
@@ -519,6 +529,7 @@ export declare namespace ClaimEligibility {
  * ClaimViewResult.cases.InvalidLog.make({ claim })._tag // => "InvalidLog"
  * ```
  *
+ * @see {@link ClaimViewResult.Encoded} for the cases tagged `Viewed` and `AmbiguousStance` among others
  * @category models
  */
 export const ClaimViewResult = S.TaggedUnion({
@@ -545,6 +556,7 @@ export declare namespace ClaimViewResult {
   /**
    * Encoded representation of {@link ClaimViewResult}.
    *
+   * @see {@link ClaimViewResult} for the schema that checks the cases tagged `Viewed` and `AmbiguousStance` among others
    * @category models
    */
   export type Encoded =

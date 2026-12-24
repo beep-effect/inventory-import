@@ -42,6 +42,7 @@ const isYamlSeq = S.is(YamlSeq)
  * fields.spaceBefore // => true
  * ```
  *
+ * @see {@link CommentFields.Encoded} for fields such as `commentBefore` and `comment`
  * @category models
  */
 export class CommentFields extends S.Opaque<CommentFields, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace CommentFields {
   /**
    * `CommentFields` as it is encoded.
    *
+   * @see {@link CommentFields} for the schema that checks fields such as `commentBefore` and `comment`
    * @category models
    */
   export interface Encoded {
@@ -143,6 +145,7 @@ export const leadingCommentFields: {
  * pending.text // => " note"
  * ```
  *
+ * @see {@link PendingComment.Encoded} for fields such as `offset` and `text`
  * @category models
  */
 export class PendingComment extends S.Opaque<PendingComment, { readonly brand: unique symbol }>()(
@@ -161,6 +164,7 @@ export declare namespace PendingComment {
   /**
    * `PendingComment` as it is encoded.
    *
+   * @see {@link PendingComment} for the schema that checks fields such as `offset` and `text`
    * @category models
    */
   export interface Encoded {
@@ -918,6 +922,7 @@ export const columnAt: {
  * comment.offset // => 24
  * ```
  *
+ * @see {@link EscapedComment.Encoded} for the `text` and `offset` fields
  * @category models
  */
 export class EscapedComment extends S.Opaque<EscapedComment, { readonly brand: unique symbol }>()(
@@ -931,6 +936,7 @@ export declare namespace EscapedComment {
   /**
    * `EscapedComment` as it is encoded.
    *
+   * @see {@link EscapedComment} for the schema that checks the `text` and `offset` fields
    * @category models
    */
   export interface Encoded {

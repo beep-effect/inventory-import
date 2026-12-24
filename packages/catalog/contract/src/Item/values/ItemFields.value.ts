@@ -98,6 +98,7 @@ const ReorderAtCount = Count.pipe(
  * What one item needs before it can be stored. A row of the file becomes this only when every value was read without
  * a doubt; the server decodes each row through it again before writing.
  *
+ * @see {@link ItemFields.Encoded} for fields such as `sku` and `name`
  * @category models
  */
 export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique symbol }>()(
@@ -258,6 +259,7 @@ export declare namespace ItemFields {
   /**
    * `ItemFields` on the wire.
    *
+   * @see {@link ItemFields} for the schema that checks fields such as `sku` and `name`
    * @category models
    */
   export interface Encoded {

@@ -28,6 +28,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Which way the file is wrong as a whole.
  *
+ * @see {@link FileProblemKind.Encoded} for the input alternatives including `"WrongType"` and `"Empty"`
  * @category models
  */
 export const FileProblemKind = LiteralKit([
@@ -43,6 +44,7 @@ export declare namespace FileProblemKind {
   /**
    * The encoded value of `FileProblemKind`, written out.
    *
+   * @see {@link FileProblemKind} for the schema that distinguishes the cases including `"WrongType"` and `"Empty"`
    * @category models
    */
   export type Encoded = "WrongType" | "Empty" | "NoHeaderRow" | "TooLarge" | "Unreadable" | "Incomplete"
@@ -57,6 +59,7 @@ export declare namespace FileProblemKind {
  * not an error: the reader fails with it in the browser, and a server step answers it as the failure of a
  * `StagingOutcome`.
  *
+ * @see {@link FileProblem.Encoded} for fields such as `_tag` and `kind`
  * @category models
  */
 export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
@@ -78,6 +81,7 @@ export declare namespace FileProblem {
   /**
    * The encoded value of `FileProblem`, written out.
    *
+   * @see {@link FileProblem} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -154,6 +158,7 @@ export const fileProblemTitles: R.ReadonlyRecord<FileProblemKind, string> = {
  *
  * Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes.
  *
+ * @see {@link LongPart.Encoded} for the input alternatives `"Cells"` and `"Headings"`
  * @category models
  */
 export const LongPart = LiteralKit(["Cells", "Headings"]).pipe(
@@ -166,6 +171,7 @@ export declare namespace LongPart {
   /**
    * The encoded value of `LongPart`, written out.
    *
+   * @see {@link LongPart} for the schema that distinguishes the cases `"Cells"` and `"Headings"`
    * @category models
    */
   export type Encoded = "Cells" | "Headings"
@@ -178,6 +184,7 @@ export declare namespace LongPart {
  *
  * How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent.
  *
+ * @see {@link Incompleteness.Encoded} for the input alternatives including `"Missing"` and `"Order"`
  * @category models
  */
 export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).pipe(
@@ -191,6 +198,7 @@ export declare namespace Incompleteness {
   /**
    * The encoded value of `Incompleteness`, written out.
    *
+   * @see {@link Incompleteness} for the schema that distinguishes the cases including `"Missing"` and `"Order"`
    * @category models
    */
   export type Encoded = "Missing" | "Order" | "Unsent"

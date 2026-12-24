@@ -188,6 +188,7 @@ const BlankNodeLabel = S.String.check(BlankNodeLabelChecks).pipe(
  * Result.isSuccess(S.decodeResult(PrefixLabel)("")) // => true
  * ```
  *
+ * @see {@link PrefixLabel.Encoded} for the prefix label supplied as a string
  * @category models
  */
 export const PrefixLabel = S.String.check(PrefixLabelChecks).pipe(
@@ -216,6 +217,7 @@ export declare namespace PrefixLabel {
   /**
    * Wire shape of a {@link PrefixLabel}.
    *
+   * @see {@link PrefixLabel} for the schema that checks the prefix label supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -258,6 +260,7 @@ const PrefixMapKeyChecks = S.makeFilterGroup(
  * Result.isSuccess(S.decodeResult(LanguageTag)("en-US")) // => true
  * ```
  *
+ * @see {@link LanguageTag.Encoded} for the language tag supplied as a string
  * @category models
  */
 export const LanguageTag = S.String.pipe(
@@ -287,6 +290,7 @@ export declare namespace LanguageTag {
   /**
    * Wire shape of a {@link LanguageTag}.
    *
+   * @see {@link LanguageTag} for the schema that checks the language tag supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -309,6 +313,7 @@ export declare namespace LanguageTag {
  * Result.isSuccess(node) // => true
  * ```
  *
+ * @see {@link NamedNode.Encoded} for the `termType` and `value` fields
  * @category models
  */
 export class NamedNode extends S.Opaque<NamedNode, { readonly brand: unique symbol }>()(
@@ -331,6 +336,7 @@ export declare namespace NamedNode {
   /**
    * Wire shape of a {@link NamedNode}.
    *
+   * @see {@link NamedNode} for the schema that checks the `termType` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -356,6 +362,7 @@ export declare namespace NamedNode {
  * Result.isSuccess(node) // => true
  * ```
  *
+ * @see {@link BlankNode.Encoded} for the `termType` and `value` fields
  * @category models
  */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
@@ -391,6 +398,7 @@ export declare namespace BlankNode {
   /**
    * Wire shape of a {@link BlankNode}.
    *
+   * @see {@link BlankNode} for the schema that checks the `termType` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -414,6 +422,7 @@ const RDF_LANG_STRING_IRI = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langStri
  * SimpleLiteralForm.is(form) // => true
  * ```
  *
+ * @see {@link SimpleLiteralForm.Encoded} for the `_tag` field
  * @category models
  */
 export class SimpleLiteralForm extends S.Opaque<SimpleLiteralForm, { readonly brand: unique symbol }>()(
@@ -430,6 +439,7 @@ export declare namespace SimpleLiteralForm {
   /**
    * Wire shape of a {@link SimpleLiteralForm}.
    *
+   * @see {@link SimpleLiteralForm} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -469,6 +479,7 @@ const TypedLiteralFormChecks = S.makeFilterGroup(
  * form.datatype.value // => "http://www.w3.org/2001/XMLSchema#integer"
  * ```
  *
+ * @see {@link TypedLiteralForm.Encoded} for the `_tag` and `datatype` fields
  * @category models
  */
 export class TypedLiteralForm extends S.Opaque<TypedLiteralForm, { readonly brand: unique symbol }>()(
@@ -488,6 +499,7 @@ export declare namespace TypedLiteralForm {
   /**
    * Wire shape of a {@link TypedLiteralForm}.
    *
+   * @see {@link TypedLiteralForm} for the schema that checks the `_tag` and `datatype` fields
    * @category models
    */
   export interface Encoded {
@@ -510,6 +522,7 @@ export declare namespace TypedLiteralForm {
  * Result.isSuccess(form) // => true
  * ```
  *
+ * @see {@link LangTaggedLiteralForm.Encoded} for the `_tag` and `language` fields
  * @category models
  */
 export class LangTaggedLiteralForm extends S.Opaque<LangTaggedLiteralForm, { readonly brand: unique symbol }>()(
@@ -528,6 +541,7 @@ export declare namespace LangTaggedLiteralForm {
   /**
    * Wire shape of a {@link LangTaggedLiteralForm}.
    *
+   * @see {@link LangTaggedLiteralForm} for the schema that checks the `_tag` and `language` fields
    * @category models
    */
   export interface Encoded {
@@ -551,6 +565,7 @@ export declare namespace LangTaggedLiteralForm {
  * }) // => "simple"
  * ```
  *
+ * @see {@link LiteralForm.Encoded} for the input alternatives including `SimpleLiteralForm.Encoded` and `TypedLiteralForm.Encoded`
  * @category models
  */
 export const LiteralForm = S.Union([SimpleLiteralForm, TypedLiteralForm, LangTaggedLiteralForm]).pipe(
@@ -566,6 +581,7 @@ export declare namespace LiteralForm {
   /**
    * Wire shape of a {@link LiteralForm}.
    *
+   * @see {@link LiteralForm} for the schema that distinguishes the cases including `SimpleLiteralForm.Encoded` and `TypedLiteralForm.Encoded`
    * @category models
    */
   export type Encoded = SimpleLiteralForm.Encoded | TypedLiteralForm.Encoded | LangTaggedLiteralForm.Encoded
@@ -588,6 +604,8 @@ export declare namespace LiteralForm {
  * error.value // => "x"
  * ```
  *
+ * @see {@link LiteralFormRefused.Encoded} for fields such as `_tag` and `value`
+ * @see {@link Literal.fromParts} for the constructor that reports this error
  * @category errors
  */
 export class LiteralFormRefused extends S.TaggedError<LiteralFormRefused, { readonly brand: unique symbol }>(
@@ -608,6 +626,7 @@ export declare namespace LiteralFormRefused {
   /**
    * Wire shape of a {@link LiteralFormRefused}.
    *
+   * @see {@link LiteralFormRefused} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {
@@ -630,6 +649,8 @@ export declare namespace LiteralFormRefused {
  * parts.value // => "1"
  * ```
  *
+ * @see {@link LiteralParts.Encoded} for fields such as `value` and `datatype`
+ * @see {@link Literal.fromParts} for how to build a literal from these fields
  * @category models
  */
 export class LiteralParts extends S.Opaque<LiteralParts, { readonly brand: unique symbol }>()(
@@ -648,6 +669,7 @@ export declare namespace LiteralParts {
   /**
    * Wire shape of {@link LiteralParts}.
    *
+   * @see {@link LiteralParts} for the schema that checks fields such as `value` and `datatype`
    * @category models
    */
   export interface Encoded {
@@ -715,6 +737,13 @@ const noLanguage = constant(O.none<LanguageTag>())
  * literal.value // => "Alice"
  * ```
  *
+ * @see {@link Literal.Encoded} for fields such as `termType` and `value`
+ * @see {@link Literal.languageOf} for how to read the language
+ * @see {@link Literal.datatypeOf} for how to read the datatype
+ * @see {@link LiteralFormRefused} for invalid combinations of language and datatype
+ * @see {@link Literal.fromParts} for how to construct a literal from separate fields
+ * @see {@link LiteralParts} for the fields supplied to the constructor
+ * @see {@link LiteralForm} for the allowed combinations of datatype and language
  * @category models
  */
 export class Literal extends S.Opaque<Literal, { readonly brand: unique symbol }>()(
@@ -874,6 +903,7 @@ export declare namespace Literal {
   /**
    * Wire shape of a {@link Literal}.
    *
+   * @see {@link Literal} for the schema that checks fields such as `termType` and `value`
    * @category models
    */
   export interface Encoded {
@@ -900,6 +930,7 @@ export declare namespace Literal {
  * Result.isSuccess(graph) // => true
  * ```
  *
+ * @see {@link DefaultGraph.Encoded} for the `termType` and `value` fields
  * @category models
  */
 export class DefaultGraph extends S.Opaque<DefaultGraph, { readonly brand: unique symbol }>()(
@@ -931,6 +962,7 @@ export declare namespace DefaultGraph {
   /**
    * Wire shape of a {@link DefaultGraph}.
    *
+   * @see {@link DefaultGraph} for the schema that checks the `termType` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -956,6 +988,7 @@ export declare namespace DefaultGraph {
  * Result.isSuccess(term) // => true
  * ```
  *
+ * @see {@link Term.Encoded} for the input alternatives including `NamedNode.Encoded` and `BlankNode.Encoded`
  * @category models
  */
 export const Term = S.Union([NamedNode, BlankNode, Literal, DefaultGraph]).pipe(
@@ -987,6 +1020,7 @@ export declare namespace Term {
   /**
    * Wire shape of a {@link Term}.
    *
+   * @see {@link Term} for the schema that distinguishes the cases including `NamedNode.Encoded` and `BlankNode.Encoded`
    * @category models
    */
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded | Literal.Encoded | DefaultGraph.Encoded
@@ -1009,6 +1043,7 @@ export declare namespace Term {
  * Result.isSuccess(subject) // => true
  * ```
  *
+ * @see {@link Subject.Encoded} for the input alternatives `NamedNode.Encoded` and `BlankNode.Encoded`
  * @category models
  */
 export const Subject = S.Union([NamedNode, BlankNode]).pipe(
@@ -1022,6 +1057,7 @@ export declare namespace Subject {
   /**
    * Wire shape of a {@link Subject}.
    *
+   * @see {@link Subject} for the schema that distinguishes the cases `NamedNode.Encoded` and `BlankNode.Encoded`
    * @category models
    */
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded
@@ -1040,6 +1076,7 @@ export declare namespace Subject {
  * Result.isSuccess(S.decodeResult(ObjectTerm)(makeLiteral("Alice"))) // => true
  * ```
  *
+ * @see {@link ObjectTerm.Encoded} for the input alternatives including `NamedNode.Encoded` and `BlankNode.Encoded`
  * @category models
  */
 export const ObjectTerm = S.Union([NamedNode, BlankNode, Literal]).pipe(
@@ -1055,6 +1092,7 @@ export declare namespace ObjectTerm {
   /**
    * Wire shape of an {@link ObjectTerm}.
    *
+   * @see {@link ObjectTerm} for the schema that distinguishes the cases including `NamedNode.Encoded` and `BlankNode.Encoded`
    * @category models
    */
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded | Literal.Encoded
@@ -1077,6 +1115,7 @@ export declare namespace ObjectTerm {
  * Result.isSuccess(graph) // => true
  * ```
  *
+ * @see {@link GraphTerm.Encoded} for the input alternatives including `NamedNode.Encoded` and `BlankNode.Encoded`
  * @category models
  */
 export const GraphTerm = S.Union([NamedNode, BlankNode, DefaultGraph]).pipe(
@@ -1092,6 +1131,7 @@ export declare namespace GraphTerm {
   /**
    * Wire shape of a {@link GraphTerm}.
    *
+   * @see {@link GraphTerm} for the schema that distinguishes the cases including `NamedNode.Encoded` and `BlankNode.Encoded`
    * @category models
    */
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded | DefaultGraph.Encoded
@@ -1113,6 +1153,7 @@ export declare namespace GraphTerm {
  * quad.predicate.value // => "https://schema.org/name"
  * ```
  *
+ * @see {@link Quad.Encoded} for fields such as `subject` and `predicate`
  * @category models
  */
 export class Quad extends S.Opaque<Quad, { readonly brand: unique symbol }>()(
@@ -1133,6 +1174,7 @@ export declare namespace Quad {
   /**
    * Wire shape of a {@link Quad}.
    *
+   * @see {@link Quad} for the schema that checks fields such as `subject` and `predicate`
    * @category models
    */
   export interface Encoded {
@@ -1182,6 +1224,7 @@ const QuadSet = Quad.pipe(
  * HashSet.size(dataset.quads) // => 1
  * ```
  *
+ * @see {@link Dataset.Encoded} for the `quads` field
  * @category models
  */
 export class Dataset extends S.Opaque<Dataset, { readonly brand: unique symbol }>()(
@@ -1201,6 +1244,7 @@ export declare namespace Dataset {
   /**
    * Wire shape of a {@link Dataset}.
    *
+   * @see {@link Dataset} for the schema that checks the `quads` field
    * @category models
    */
   export interface Encoded {
@@ -1225,6 +1269,7 @@ export declare namespace Dataset {
  * Result.isSuccess(binding) // => true
  * ```
  *
+ * @see {@link NamespaceBinding.Encoded} for the `prefix` and `namespace` fields
  * @category models
  */
 export class NamespaceBinding extends S.Opaque<NamespaceBinding, { readonly brand: unique symbol }>()(
@@ -1243,6 +1288,7 @@ export declare namespace NamespaceBinding {
   /**
    * Wire shape of a {@link NamespaceBinding}.
    *
+   * @see {@link NamespaceBinding} for the schema that checks the `prefix` and `namespace` fields
    * @category models
    */
   export interface Encoded {
@@ -1267,6 +1313,7 @@ export declare namespace NamespaceBinding {
  * Result.isSuccess(prefixes) // => true
  * ```
  *
+ * @see {@link PrefixMap.Encoded} for the IRIs indexed by prefix
  * @category models
  */
 export const PrefixMap = S.Record(S.String, IRI).pipe(
@@ -1297,6 +1344,7 @@ export declare namespace PrefixMap {
   /**
    * Wire shape of a {@link PrefixMap}.
    *
+   * @see {@link PrefixMap} for the schema that checks the IRIs indexed by prefix
    * @category models
    */
   export type Encoded = R.ReadonlyRecord<string, IRI.Encoded>
@@ -1404,6 +1452,9 @@ export const makeLiteral = (value: string): Literal =>
  * options.object.termType // => "NamedNode"
  * ```
  *
+ * @see {@link MakeQuadOptions.Encoded} for the `object` and `graph` fields
+ * @see {@link MakeQuadOptionsInput} for the inputs before the options are decoded
+ * @see {@link makeQuad} for how to construct a quad with these options
  * @category models
  */
 export class MakeQuadOptions extends S.Opaque<MakeQuadOptions, { readonly brand: unique symbol }>()(
@@ -1421,6 +1472,7 @@ export declare namespace MakeQuadOptions {
   /**
    * Wire shape of {@link MakeQuadOptions}.
    *
+   * @see {@link MakeQuadOptions} for the schema that checks the `object` and `graph` fields
    * @category models
    */
   export interface Encoded {
@@ -1443,6 +1495,9 @@ export declare namespace MakeQuadOptions {
  * options.object.termType // => "NamedNode"
  * ```
  *
+ * @see {@link MakeQuadOptionsInput.Encoded} for the `object` and `graph` fields
+ * @see {@link MakeQuadOptions} for the decoded options
+ * @see {@link makeQuad} for how a caller supplies the options
  * @category models
  */
 export class MakeQuadOptionsInput extends S.Opaque<MakeQuadOptionsInput, { readonly brand: unique symbol }>()(
@@ -1460,6 +1515,7 @@ export declare namespace MakeQuadOptionsInput {
   /**
    * Wire shape of {@link MakeQuadOptionsInput}.
    *
+   * @see {@link MakeQuadOptionsInput} for the schema that checks the `object` and `graph` fields
    * @category models
    */
   export interface Encoded {

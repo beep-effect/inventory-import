@@ -22,6 +22,7 @@ import { $I } from "../internal/identity.ts"
  * An `AnsweredBy` value.
  * The encoded value of `AnsweredBy`, and each of its cases with its own.
  *
+ * @see {@link AnsweredBy.Encoded} for the input alternatives `Model.Encoded` and `Rules.Encoded`
  * @category models
  */
 export const AnsweredBy = S.TaggedUnion({
@@ -87,6 +88,7 @@ export declare namespace AnsweredBy {
   /**
    * The encoded form accepted by the `AnsweredBy` schema.
    *
+   * @see {@link AnsweredBy} for the schema that distinguishes the cases `Model.Encoded` and `Rules.Encoded`
    * @category models
    */
   export type Encoded = Model.Encoded | Rules.Encoded

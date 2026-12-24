@@ -29,6 +29,7 @@ export const stopwatch = Clock.monotonicTimeNanos.pipe(
 /**
  * A duration carried as finite seconds.
  *
+ * @see {@link Seconds.Encoded} for the seconds supplied as a number
  * @category models
  */
 export const Seconds = S.Finite.pipe(
@@ -43,6 +44,7 @@ export declare namespace Seconds {
   /**
    * Finite seconds in a CLI report or runner request.
    *
+   * @see {@link Seconds} for the schema that checks the seconds supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -51,6 +53,7 @@ export declare namespace Seconds {
 /**
  * A measured duration reported in whole milliseconds.
  *
+ * @see {@link WholeMillis.Encoded} for the whole millis supplied as a number
  * @category models
  */
 export const WholeMillis = S.Natural.pipe(
@@ -68,6 +71,7 @@ export declare namespace WholeMillis {
   /**
    * Nonnegative whole milliseconds in a documentation report.
    *
+   * @see {@link WholeMillis} for the schema that checks the whole millis supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -76,6 +80,7 @@ export declare namespace WholeMillis {
 /**
  * A calendar day at UTC midnight.
  *
+ * @see {@link CivilDay.Encoded} for the civil day supplied as a string
  * @category models
  */
 export const CivilDay = CalendarDay.pipe(
@@ -113,6 +118,7 @@ export declare namespace CivilDay {
   /**
    * A valid YYYY-MM-DD calendar label in a document.
    *
+   * @see {@link CivilDay} for the schema that checks the civil day supplied as a string
    * @category models
    */
   export type Encoded = string

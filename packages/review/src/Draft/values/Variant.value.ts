@@ -12,6 +12,7 @@ import { Count } from "./Count.value.ts"
 /**
  * A file's spelling of a value and how many rows have it
  *
+ * @see {@link Variant.Encoded} for the `from` and `count` fields
  * @category models
  */
 export const Variant = S.Struct({
@@ -24,6 +25,7 @@ export declare namespace Variant {
   /**
    * `Variant` as it is encoded.
    *
+   * @see {@link Variant} for the schema that checks the `from` and `count` fields
    * @category models
    */
   export interface Encoded {

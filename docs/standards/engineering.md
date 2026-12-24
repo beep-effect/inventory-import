@@ -163,7 +163,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
   the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
   Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
-  The CLI caps the schema partition at four concurrent scans on four cores. With ten scans together the runner had
+  The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
   stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
   when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
@@ -222,9 +222,13 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   GiB; turbo starts about its square root (at least two) and each vitest run shares the rest. A 12-CPU host with 48 GiB
   runs three tasks at once with three workers each; four CPUs run two with one. Turbo's own ten at once, each test
   run with a worker per core, drove a 12-CPU host to a load of 27 (2026-12-03). The first line of the run says each
-  width and where it came from. Those widths are for a run alone: check runs at the same time on one host share them.
-  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run goes; one whose process
-  is gone, or older than two hours, is removed by the next reader), and a run that starts beside others takes its part
+  width and where it came from. Those widths are for a run that holds a host slot. Where the budget file names both
+  `agent_pool_cpus` and `run_cpus`, the host has `max(1, floor(agent_pool_cpus / run_cpus))` slots, shared with
+  beep-effect: the oldest runs hold them and a later one waits, saying so, for at most an hour. A run that waited the
+  hour out, and every run on a host whose budget names no such counts, shares the widths instead. CI never waits.
+  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run waits or goes, touched every
+  five minutes; one whose process is gone, or untouched for two hours, is removed by the next reader), and a run
+  without a slot that starts beside others takes its part
   of turbo's width times vitest's, so two runs on that 12-CPU host start two tasks with two workers each and four
   start two with one. A width is never raised, a run whose caller named turbo's width is taken as it is, and a run
   already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
@@ -235,8 +239,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
   clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
   `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file
-  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. None of the four variables is in a `turbo.json`
-  list, so none reaches a task or a hash. Four runs each as wide as the host kept its CPU pressure above 75%
+  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. `BEEP_HOST_SLOT` repeats the
+  file of a run that holds a slot, so its steps keep the full widths and never wait. Turbo lets these three through
+  unhashed (`passThroughEnv`); the two ceilings are in no `turbo.json` list. Four runs each as wide as the host kept its CPU pressure above 75%
   under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
