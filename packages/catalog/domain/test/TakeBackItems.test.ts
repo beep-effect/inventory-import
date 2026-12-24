@@ -31,6 +31,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import { Story, type StoryFailure } from "@alchemy.run/domain/Story"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -55,8 +56,13 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import type { CatalogueEntry } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import { CatalogueEntry, CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
+import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -67,6 +73,7 @@ import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceIte
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
@@ -301,6 +308,58 @@ const walkedAfter = Effect.fnUntraced(function* (
     replaced
   }
 })
+
+class HistoryAfterCutover extends Domain.Model("HistoryAfterCutover", {
+  aggregates: [Import, Item],
+  projections: [ItemRows],
+  sagas: [TakeBackItems],
+  policies: [TakeBackItemsOnTakenBack]
+}) {}
+
+it.effect(
+  "records a new take-back of an older import without copying its earlier completion",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const story = Story.make(HistoryAfterCutover, {
+      layer: Layer.mergeAll(TakeBackItemsLive, ItemRowsLive, TakeBackItemsOnTakenBackLive).pipe(
+        Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+        Layer.provide(ConfirmPlanStoreMemory)
+      ),
+      stub: [CatalogueHistory]
+    })
+    const life = Import.ref(importId)
+    const totals = { removed: 0, restored: 0, kept: 0, keptReplaced: 0 }
+    const entry = CatalogueEntry.make({
+      key: CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change: 2 }),
+      actions: [],
+      result: ImportNotice.cases.ImportTakenBack.make(totals)
+    })
+    yield* story(
+      Story.given(
+        life,
+        ImportStaged.Event.make({ organizationId, by, rows: 1, fileName: "earlier.csv", columns: "by heading" }),
+        ImportConfirmed.Event.make({
+          change: 1,
+          plan: confirmId,
+          by,
+          created: 0,
+          updated: 0,
+          already: 1,
+          notImported: 0
+        }),
+        ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
+      ),
+      Story.provide(CurrentActor, owner),
+      Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
+      Story.then(
+        life,
+        ImportTakenBack.Event.make({ ...totals, by, change: 2, since: 0 }),
+        ItemsTakenBack.Event.make({ ...totals, by, takeBack: 2, keptRows: [] })
+      ),
+      Story.call(CatalogueHistory.write, { entry }),
+      Story.succeed(CatalogueHistory.write, { commit: "1234567890123456789012345678901234567890" })
+    )
+  })
+)
 
 describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
