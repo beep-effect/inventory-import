@@ -6,7 +6,7 @@
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
  * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
- * fixed in test/support/SlowSets.data.ts so timings cannot move files between runners. WriteLimits starts the first
+ * fixed in `slowSets` so timings cannot move files between runners. WriteLimits starts the first
  * half and Stack starts the second, which shares its runner with the live test. Unset, every file runs.
  *
  * @packageDocumentation
