@@ -48,7 +48,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, memoize } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -154,12 +154,19 @@ const walkDepthFirst = <T>(roots: ReadonlyArray<T>) =>
     }
   }
 
+const walkedNodes = (root: Node): ReadonlyArray<Node> => A.fromIterable(walkDepthFirst([root])(children))
+
+/** A whole file's nodes, kept as long as its tree is: the readers of one tree each ask for them. */
+const programNodes = memoize(walkedNodes)
+
 /**
  * Every node of a tree once, with the last child visited first.
  *
  * @category getters
  */
-export const nodesOf = (program: Node): ReadonlyArray<Node> => A.fromIterable(walkDepthFirst([program])(children))
+export const nodesOf = (program: Node): ReadonlyArray<Node> =>
+  // A part of a tree is walked afresh: lists kept for parts would hold a node once for every part around it.
+  program.type === "Program" ? programNodes(program) : walkedNodes(program)
 
 /** A named module member; unrelated libraries' similarly named helpers do not qualify. */
 const moduleMember: {
@@ -190,15 +197,16 @@ const localValue: {
     (candidate) =>
       candidate.type === "VariableDeclarator" &&
       candidate.start < node.start &&
+      isNode(candidate["id"]) &&
+      candidate["id"]["name"] === node["name"] &&
+      // The scopes come last: they are looked for among every node of the file, so only for a declaration of this name.
       A.every(
         all,
         (scope) =>
           scope.type !== "BlockStatement" ||
           !(scope.start < candidate.start && candidate.end < scope.end) ||
           (scope.start < node.start && node.end < scope.end)
-      ) &&
-      isNode(candidate["id"]) &&
-      candidate["id"]["name"] === node["name"]
+      )
   )
   return O.flatMap(
     A.head(
@@ -552,17 +560,20 @@ const declaratorNotDual = (node: Node): boolean => {
  *
  * @category getters
  */
-export const helpersNotDual = (program: Node): ReadonlyArray<number> => {
-  const all = nodesOf(program)
-  return A.dedupe([
-    ...servicesNotDual(all),
-    ...A.flatMap(all, (node) => {
-      if (node.type === "FunctionDeclaration" && namesSubject(node)) return [node.start]
-      if (node.type !== "VariableDeclarator") return []
-      return declaratorNotDual(node) ? [node.start] : []
-    })
-  ])
-}
+export const helpersNotDual: (program: Node) => ReadonlyArray<number> = memoize(
+  // Kept as long as the tree is: the readers of the other helpers each leave out what this one found.
+  (program: Node): ReadonlyArray<number> => {
+    const all = nodesOf(program)
+    return A.dedupe([
+      ...servicesNotDual(all),
+      ...A.flatMap(all, (node) => {
+        if (node.type === "FunctionDeclaration" && namesSubject(node)) return [node.start]
+        if (node.type !== "VariableDeclarator") return []
+        return declaratorNotDual(node) ? [node.start] : []
+      })
+    ])
+  }
+)
 
 /** Whether a module declaration augments another's types: `declare global`, or `declare module "…"` named by a string. */
 const augments = (node: Node): boolean =>

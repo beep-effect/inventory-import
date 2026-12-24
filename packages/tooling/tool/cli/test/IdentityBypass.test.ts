@@ -471,6 +471,62 @@ it("prints a working annotation line with the existing description", () => {
   expect(rulesOf([fileIn("A.ts")(composer + replacement)])).toEqual([])
 })
 
+describe("a declaration found again under a wrapper, a spread or a like one", () => {
+  const findingsOf = (body: string) =>
+    readPackage({ package: pkg, files: [identityFile, fileIn("A.ts")(body)] }).findings
+
+  it("reports a schema an exported object reaches by its name once, where it is wrapped", () => {
+    const found = findingsOf(
+      "const Hidden = (S.String.check(S.isMinLength(1)) as unknown)\nexport const schemas = { Hidden }"
+    )
+    expect(A.map(found, ({ rule, line }) => [rule, line])).toEqual([["R5", 4]])
+  })
+
+  it("reports a schema once when two exported objects spread the object that holds it", () => {
+    const found = findingsOf(
+      "const shared = { Word: S.String }\nexport const first = { ...shared }\nexport const second = { ...shared, Extra: S.Number }"
+    )
+    expect(A.map(found, ({ rule, line }) => [rule, line])).toEqual([
+      ["R5", 4],
+      ["R5", 6]
+    ])
+  })
+
+  it("finds a schema past spreads that lead into each other", () => {
+    const found = findingsOf("const a = { Word: S.String, ...b }\nconst b = { ...a }\nexport const Word = b.Word")
+    expect(A.map(found, ({ rule, line }) => [rule, line])).toEqual([["R5", 4]])
+  })
+
+  it("refuses each of two anonymous service keys alike in text, and not the key of a class", () => {
+    const found = findingsOf(
+      `const one = { service: Context.Service<Gate>("Gate") }
+const two = { service: Context.Service<Gate>("Gate") }
+class Gate extends (Context.Service<Gate>()("Gate")) {}`
+    )
+    const anonymous = A.filter(found, ({ message }) => message === "a service key needs a named declaration")
+    expect(A.map(anonymous, ({ line }) => line)).toEqual([4, 5])
+  })
+
+  it("gives each misplaced identifier the record it stands in, less the identifier", () => {
+    const found = findingsOf(
+      `${composer}const first = { identifier: $I.id("One"), description: "one" }
+const second = { identifier: $I.id("Two"), description: "two" }`
+    )
+    const misplaced = A.filter(found, ({ message }) => message === "$I.id belongs in an identifier argument")
+    expect(A.map(misplaced, ({ instead }) => instead)).toEqual([`{ description: "one" }`, `{ description: "two" }`])
+  })
+
+  it("moves the composer's annotation after the step that drops the name, and writes it once", () => {
+    const found = findingsOf(
+      `${composer}const other = { brand: () => () => S.Number }
+export const Word = S.String.pipe($I.annotate("Word", { description: "word" }), other.brand())`
+    )
+    expect(A.map(found, ({ rule, instead }) => [rule, instead])).toEqual([
+      ["R7", `S.String.pipe(other.brand()).pipe($I.annotate("Word", { description: "word" }))`]
+    ])
+  })
+})
+
 describe("service key ownership", () => {
   const domain = composer + 'import * as D from "@alchemy.run/domain"\n'
   const actor =

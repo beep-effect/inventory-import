@@ -10,6 +10,8 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -20,7 +22,8 @@ import { $I } from "../../../internal/identity.ts"
 import { LawRead, Unread } from "./budget.ts"
 import { silencings } from "./directives.ts"
 import { codeFiles } from "./listed.ts"
-import type { StatementAt, StatementsRead } from "./tryCode.ts"
+import type { Finder, StatementAt, StatementsRead } from "./tryCode.ts"
+import { readStatements } from "./tryCode.ts"
 
 /**
  * Whether `file`, from the root, is one of `leftOut`: a folder by its closing slash, a file by its whole path.
@@ -118,6 +121,23 @@ export interface StatementLaw<Finding, Form> {
   }
 }
 
+/**
+ * What a file's text must hold for a law to find anything in it, by the law's name. A law with no entry walks every
+ * file; a law with one reads its files with `readStatements`.
+ *
+ * A keyword touches no other letter, and only a `\u` escape could write it another way. The throw law also finds its
+ * helper's package by a name that ends in the keyword. That name is a string, so an escape for any of the keyword's
+ * letters, or a line that ends in a backslash, could hide the word there.
+ */
+const neededText: R.ReadonlyRecord<string, RegExp> = {
+  "Switch.statements": /\bswitch\b|\\u/,
+  "Throw.throwStatements": /\bthrow\b|\\[uxhow0-7\r\n\u2028\u2029]/,
+  "Try.tryStatements": /\btry\b|\\u/
+}
+
+/** Looks for no statement: it leaves out a file's walks and nothing else. */
+const findsNothing: Finder<never> = { inTree: A.empty, inScan: A.empty }
+
 /** What one file gives `law`: each comment that would turn it off, then each statement, or where it stopped. */
 const findingsIn: {
   (read: {
@@ -138,7 +158,15 @@ const findingsIn: {
     const comments = A.map(silencings({ text: source, silences: law.silences }), ({ directive, line }) =>
       law.make.silenced({ place: `${file}:${line}`, directive })
     )
-    const statements = law.read(read)
+    const mayHold = O.match(R.get(neededText, law.name), {
+      onNone: () => true,
+      onSome: (needed) => needed.test(source)
+    })
+    // A file with nothing to find is still scanned and parsed, and so are its examples: one that cannot be read is
+    // refused.
+    const statements: StatementsRead<Form> = mayHold
+      ? law.read(read)
+      : readStatements<Form>({ ...read, find: findsNothing })
     // A file the law did not read is refused once, where it stopped, in words that say why.
     const said = LawRead.$match(statements, {
       Read: ({ found }): ReadonlyArray<Finding> => A.flatMap(found, (statement) => law.found({ file, statement })),

@@ -64,6 +64,28 @@ describe("laws switch", () => {
   )
 
   it.effect(
+    "refuses a switch with no blank around it, and a file or an example it cannot read that does not hold the word",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const deep = `${Str.repeat(1200)("[")}1${Str.repeat(1200)("]")}`
+      const report = yield* inTree(
+        {
+          "packages/a/src/Broken.ts": "export const x = {\n",
+          "packages/a/src/Deep.ts": `export const x = ${deep}\n`,
+          "packages/a/src/DeepExample.ts": `/**\n * @example\n * const x = ${deep}\n */\nexport const y = 1\n`,
+          "packages/a/src/Held.ts": "export const x = (y: number) => {;switch(y){}}\n"
+        },
+        run()
+      )
+      expect(A.drop(report, 1)).toEqual([
+        expect.stringMatching(/^err: packages\/a\/src\/Broken\.ts:\d+ {2}the file could not be parsed \(/),
+        expect.stringMatching(/^err: packages\/a\/src\/Deep\.ts:1 {2}the code here is nested too deep to read/),
+        expect.stringMatching(/^err: packages\/a\/src\/DeepExample\.ts:3 {2}the code here is nested too deep to read/),
+        expect.stringMatching(/^err: packages\/a\/src\/Held\.ts:1 {2}a switch statement/)
+      ])
+    })
+  )
+
+  it.effect(
     "passes switch as a name, key or text, and keeps the agreed exclusions",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(

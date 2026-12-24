@@ -116,6 +116,21 @@ export class Runner {
     expect(places(source)).toEqual([8, 12, 17])
   })
 
+  // Each is a file of its own: one name written plainly would have the whole file read.
+  it("refuses an end whose name is written with an escape, wherever the name can stand", () => {
+    const escaped = [
+      "process.ex\\u0069t(1)",
+      "process.\\u{65}xitCode = 1",
+      'process["ex\\x69t"](1)',
+      'process["ex\\it"](1)',
+      "process[`ex\\u0069t`](1)",
+      'const { "ex\\x69t": leave } = process',
+      'import { ex\\u0069t as leave } from "node:process"',
+      'import { "ex\\x69t" as leave } from "node:process"'
+    ]
+    expect(A.map(escaped, places)).toEqual(A.map(escaped, () => [6]))
+  })
+
   it("passes a read of the status, a child's status, the crash fixture's signal and Effect's own exits", () => {
     const source = `import * as Effect from "effect/Effect"
 import process from "node:process"
