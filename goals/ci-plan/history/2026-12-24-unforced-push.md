@@ -133,3 +133,128 @@ and both browser journeys still matter even with perfect replay. The two journey
 each on each event. Keep their coverage and measure their setup separately before changing them.
 No estimate above establishes a path to 89.6 with the current mix. Start the seven-day reading
 only after both the cache branch and the relevance series land and CI is stable.
+
+## Time from a pull request push to both gates
+
+**The four recent code answers met both timing thresholds as a sample. The two green runs
+alone missed the median. No documents-only pull request ran with the new inputs.** The cache
+branch alone gives no evidence of a three-minute documents median or a ten-minute green code median.
+
+I used the saved December 16–24 job records, joined to the workflow listings and pull request
+lifetimes, with final changed paths classified by the repository's document rule. This reproduces
+the [earlier census](../../check-selection/history/2026-12-24-step-6-before-ci-changes.md)
+counts and both total percentiles. I included first attempts that answered both required names
+with success or failure and excluded cancellations. The newer cohort starts with the first
+push of #2348 and ends with #2349. The latter branched from `643fe156f7`, before #2348 landed.
+The newer cohort therefore contains three runs with the proposed inputs and one contemporary
+control. The three #2348 runs alone give a median of 585 seconds and a p90 of 669.
+No PR had yet started from the merged #2348 base at the listing.
+
+Each cell is **median / p90 in seconds**, nearest rank. Follow the gate that completed last
+back through its last finishing prerequisite. Count that job's running time, or zero when the
+plan fed the gate directly. A longer job that finished earlier does not determine the answer.
+Runner wait sums creation to start on that path, including push to plan start. Dispatch covers
+the remaining transitions between jobs. The summary is the later gate's own execution. The
+other gate can finish in parallel. Percentiles of parts do not add to percentiles of totals.
+
+| Cohort | Answers | Runner wait | Dispatch | Plan and first stage | Last job | Summary | Both gates |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| December 16–24 code | 400 | 83 / 1,641 | 0 / 1 | 106 / 119 | 990 / 1,332 | 3 / 5 | 1,338 / 2,966 |
+| December 16–24 documents | 96 | 57 / 902 | 0 / 1 | 206 / 263 | 42 / 51 | 3 / 4 | 345 / 1,178 |
+| December 24 code, #2348 and #2349 | 4 | 50 / 91 | 0 / 1 | 61 / 74 | 479 / 599 | 3 / 4 | 585 / 753 |
+| December 24 earlier documents, before #2348 | 4 | 28 / 429 | 0 / 1 | 192 / 241 | 38 / 76 | 2 / 5 | 313 / 711 |
+
+The four earlier documents runs were [2319](https://github.com/beep-effect/inventory-import/actions/runs/51516469385),
+[2323](https://github.com/beep-effect/inventory-import/actions/runs/51530190687),
+[2333](https://github.com/beep-effect/inventory-import/actions/runs/51556124983) and
+[2336](https://github.com/beep-effect/inventory-import/actions/runs/51568423420). They straddle
+a workflow change. Only #2336 already ran affected-domain verification in the plan and avoided
+the two unrelated saved-caller suites. No timing improvement from #2348 is inferred from them.
+
+| Code run | Wait plus dispatch | Plan | Last job | Summary | Both gates |
+| --- | ---: | ---: | --- | ---: | ---: |
+| [#2348 first](https://github.com/beep-effect/inventory-import/actions/runs/51611577400) | 48 | 74 | Site 425 | 4 | 551 |
+| [#2348 second](https://github.com/beep-effect/inventory-import/actions/runs/51613857129) | 51 | 51 | Site 479 | 4 | 585 |
+| [#2348 final](https://github.com/beep-effect/inventory-import/actions/runs/51615555424) | 79 | 68 | Promises and ledgers 519 | 3 | 669 |
+| [#2349](https://github.com/beep-effect/inventory-import/actions/runs/51621473088) | 91 | 61 | Site 599 | 2 | 753 |
+
+The first run failed similar-code review outside these two gates. The second failed required
+checks. The two successful workflows took 669 and 753 seconds. For #2349 the run was created at
+16:07:57 UTC, the later gate ended at 16:20:30 and the workflow updated at 16:20:31. That last
+second accounts for the difference between 12m33s to both gates and 12m34s for the workflow.
+
+### What determined the answer
+
+The old code sample ended on documentation laws 331 times out of 400 (1,066 s median job time
+when last), the plan directly 26 times, configs and schemas 14 (619 s), model search 13 (815 s),
+the three longest root laws four, root laws and the site three each, scratch tests and CLI with
+catalog two each, and CLI second set and app slow second half once each. Documents ended on
+domain verification 89 times out of 96 (43 s median) and the plan directly seven times.
+
+The recent code sample ended on the site three times and promises and ledgers once. Here are
+the observed job ranges across the three #2348 runs, followed by the expectation for the
+reviewed `ci-cache/same-hash-everywhere` snapshot `8bdd7d39ab`. These are planning ranges
+for comparable inputs. There is no hosted timing for that snapshot in this sample.
+
+| Job | #2348 seconds | With the cache branch |
+| --- | ---: | --- |
+| Site | 425–479 | Budget the same on a miss, up to 599 on #2349. No site input change in the snapshot |
+| Promises and ledgers | 358–519 | Budget the same. Promises still loads full projects. With a promises hit and fresh ledgers, the main push took 141 s for this job |
+| Documentation and companion links, now separate | 348–415 and 264–369 | Budget the slower parallel job. The extractor changes roots, but both the workspace preparation and link scan still execute |
+| Configs and schemas, now separate | 302–425 and 283–330 | Configs still reads Git. Some schema tasks may replay on matching inputs. A warm schema job took 115 s on main |
+| Model search | 50–54 | Four verification hits each time. No cold search estimate from this sample |
+| Documents first stage | No observation | Budget the 154 s seen in #2336 until measured. Domain verification took one second inline |
+
+### Why the site did not replay on #2349
+
+The plan selected only the build and its patch prerequisite. The latter always runs. The
+[site job](https://github.com/beep-effect/inventory-import/actions/runs/51621473088/job/159558835299)
+missed on `859f93697e5cee64`. Comparing Turbo artifacts 17783840465 and the
+[actual base run](https://github.com/beep-effect/inventory-import/actions/runs/51606107783)
+shows exactly two differences among 9,184 build inputs. Both `Transport.slow.test.ts` and
+`fixtures/Transport.fixture.ts` match the broad TypeScript glob in
+[the site configuration](../../../apps/docs/turbo.json). The two Markdown edits did not enter
+that difference. The previous build hash was `134c4d20645f7331`. The worker's 916-task
+record contains the site's checks and tests but no `@inventory/docs#build` entry to prime it.
+The build itself took 496.6 seconds and the separate reference test another 36.
+
+The same two files changed the promises hash from `9d7c4a69548a5b4d` to `3b43273179dbb4f7`.
+The worker had `cfbd21da34285e80` with 10,198 additional paths. The promises task took
+429.5 seconds, overlapping the uncached 145.8-second ledger task. The cache branch deliberately
+keeps full-project inputs here. A site hit alone would still have left #2349 at about 690 seconds
+with the observed scheduling, because the combined job finished 681 seconds after the push and the gate
+needed nine more seconds to start and finish.
+
+### What would meet the time budgets
+
+1. **Keep the present checks for code and measure the green paths separately.** The four answers
+   already give 585 / 753 seconds against 600 / 1,200. The older p90 runner wait alone was
+   1,641 seconds. No job optimization can guarantee the target if that contention returns.
+   With all waiting removed and all jobs starting after the plan, the observed parallel work
+   gives 534 / 664 seconds across the four runs, and 590 and 664 seconds on the two green runs.
+   This is an optimistic schedule with the measured work held fixed.
+2. **For a green #2349-shaped push at its observed wait, shorten both the site and promises.**
+   To finish within 600 seconds the site needs at most 446 seconds and promises at most 393.
+   Either alone leaves the other late. The best observed times were 425 and 358. Capping the two
+   at 445 and 390 while keeping the other jobs, starts and summary delay fixed gives 599 seconds
+   on #2349 and 624 on #2348 final. The nearest-rank median of those two is 599. This is a
+   feasibility calculation, not a prediction that both best times will coincide. First measure a
+   site build primed on the exact merge tree with the hosted environment and outputs. For promises,
+   profile the compiler work and preserve project roots, ambient types and imports. Do not exclude
+   tests by folder. Prove the input closure before depending on a hit. Coordinate any CLI input or
+   extractor changes with the cache branch.
+3. **For documents, keep inline verification and reduce dispatch delays.** On #2336, the plan took
+   154 seconds including 103 seconds of root laws. The later gate ran for five seconds. The floor
+   with this work is 159 seconds, leaving 21 seconds for all waits. The observed wait plus dispatch
+   was 187 seconds. Neither a faster site nor promises changes this path. As a sensitivity check,
+   substitute the observed one-second inline verification for the separate domain job and the two
+   saved-caller suites only where the current planner proves them irrelevant. Holding other work
+   fixed and capping path delays at 20 seconds gives 172, 165, 208 and 179 seconds in chronological
+   order, a 172-second median. Only 23 of the older 96 document runs had delays that low. With
+   the older 57-second median wait and a five-second gate, the plan budget falls to 118 seconds,
+   36 below #2336. Measure the already-planned relevance changes and runner availability before
+   promising either reduction. Keep both summaries and all applicable checks.
+
+These scenarios identify the work and queue budgets. They do not demonstrate a sustained
+three-minute documents median or justify removing a check. The seven-day reading still waits
+for the cache and relevance changes.
