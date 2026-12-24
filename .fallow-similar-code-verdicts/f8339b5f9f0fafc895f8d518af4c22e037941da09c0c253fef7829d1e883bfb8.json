@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8339b5f9f0fafc895f8d518af4c22e037941da09c0c253fef7829d1e883bfb8",
+  "review_key": "similar-code:review:v1:3d7b683847b11226ac1c40183bf22c843e42b360370d4ab00e0293e6930361f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "covers delegates every law partition to coversLaw and handles the reasoner, named steps and journey fallback itself. Only coversLaw matches the root command that forwards the matrix selection and the separate documentation shard command. The caller and its helper share step inputs, with a single implementation of the law rules."
+}

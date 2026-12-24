@@ -206,6 +206,7 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
     "commands/Check/LockReach.rules.ts",
     "commands/Ci/CiPlan.command.ts",
     "commands/Ci/CiPlan.task.ts",
+    "commands/Ci/WorkflowCoverage.rules.ts",
     "commands/Ci/Census.schema.ts",
     "commands/Ci/Ci.schema.ts",
     "commands/Ci/Runner.service.ts",
@@ -2154,6 +2155,29 @@ const restProfileOfRead = (read: ChangeRead.Read): ProfileInput =>
     changedFiles: read.changedFiles,
     lock: read.lock
   })
+
+/**
+ * Saved read callers exercise the app and its dependencies. A missing graph or an unclassified path keeps
+ * both suites. The workflow always runs them in a merge group regardless of this pull-request decision.
+ *
+ * @category predicates
+ */
+export const savedCallersReached = (read: ChangeRead): boolean => {
+  if (ChangeRead.guards.Unread(read) || A.isReadonlyArrayEmpty(read.changedFiles)) return true
+  const input = restProfileOfRead(read)
+  if (O.isSome(runsEverything(input)) || !A.some(read.packages, (pkg) => pkg.name === "@inventory/app")) return true
+  const reached = reachedFrom(read.packages)(["@inventory/app"])
+  return A.some(
+    A.map(read.changedFiles, place(input)),
+    Placed.match({
+      Unknown: () => true,
+      Document: () => false,
+      Code: (entry) => entry.everyone || A.some(entry.touches, (name) => A.contains(reached, name)),
+      Setting: (entry) =>
+        A.contains(entry.kinds, "Test") || A.some(entry.touches, (touch) => A.contains(reached, touch.workspace))
+    })
+  )
+}
 
 const summarizeSettings = (
   settings: ReadonlyArray<Extract<Placed, { readonly _tag: "Setting" }>>

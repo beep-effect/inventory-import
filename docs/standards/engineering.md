@@ -131,9 +131,14 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay --last 100`, from the branch that holds it).
-- **The package checks on CI run two tasks at a time, with one test worker each.** The entry point
+  Saved callers run in Domain verification when the app is reached or the change is unreadable and for every merge group.
+  On a documents-only pull request the plan runs domain verification itself. The gate accepts a skipped job only after
+  that step succeeds. Matrix jobs check their selectors against HEAD on main and origin/main on other refs.
+  When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
+  the earlier version of the called workflow.
+- **Package checks run two tasks at a time.** The CLI and catalog domain pair and the mutant sample use two test workers per task. Other package checks use one. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
-  `--concurrency=2`, `VITEST_MAX_WORKERS=1` and `--continue` so a failed task leaves the others running.
+  `--concurrency=2` and `--continue` so a failed task leaves the others running.
   Slow tests use two workers per task. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups

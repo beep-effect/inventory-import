@@ -65,6 +65,7 @@ import {
   workspaceTaskReached
 } from "../src/commands/Check/TaskInputs.schema.ts"
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
+import { fleetRevision, uncoveredPartitions } from "../src/commands/Ci/WorkflowCoverage.rules.ts"
 import { planLine } from "./support/plan.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -535,15 +536,6 @@ const workflowJob = (text: string) => {
   }
 }
 
-const workSelectors = (section: string) => {
-  // An install or an upload can name the same row. Count only the selector on a work command.
-  const work = Str.matchAll(
-    /if: \$\{\{ !cancelled\(\) && steps\.verified\.outcome == 'success' && contains\(matrix\.partitions, '([a-z-]+)'\) \}\}\n        run: (?:bunx turbo run |bun run beep check packages |bun run beep app journey )/g
-  )(section)
-  const selected = A.flatMap(A.fromIterable(work), (found) => O.toArray(A.get(found, 1)))
-  return A.sort(A.dedupe(selected), Str.Order)
-}
-
 const expectLawSelectors = (section: string) => {
   // A setup step may name a partition even when its work is missing. Require the guard and its command
   // together. The root command receives each selected id and excludes only the documentation partition.
@@ -780,6 +772,34 @@ layer(here)("on this repository", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
+      expect(uncoveredPartitions({ workflow: text, partitions })).toEqual([])
+      const missing = Str.replaceAll("contains(matrix.partitions, 'rest-longest')", "false")(text)
+      expect(A.map(uncoveredPartitions({ workflow: missing, partitions }), (part) => part.id)).toEqual(["rest-longest"])
+      // Exercise the real journey fallback with a known row before journeys-second joins the table.
+      const fallback = Str.replaceAll(
+        "contains(matrix.partitions, 'journeys-second')",
+        "contains(matrix.partitions, 'rest-longest')"
+      )(missing)
+      const selected = A.filter(partitions, (part) => part.id === "rest-longest")
+      expect(uncoveredPartitions({ workflow: fallback, partitions: selected })).toEqual([])
+      const unsafe = Str.replaceAll(
+        "!contains(fromJSON(needs.plan.outputs.check)",
+        "contains(fromJSON(needs.plan.outputs.check)"
+      )(fallback)
+      expect(uncoveredPartitions({ workflow: unsafe, partitions: selected })).toEqual(selected)
+      expect(fleetRevision({ event: "pull_request", ref: "refs/heads/main" })).toBe("origin/main")
+      expect(fleetRevision({ event: "merge_group", ref: "refs/heads/main" })).toBe("origin/main")
+      expect(fleetRevision({ event: "push", ref: "refs/heads/main" })).toBe("HEAD")
+      expect(fleetRevision({ event: "schedule", ref: "refs/heads/main" })).toBe("HEAD")
+      expect(fleetRevision({ event: "workflow_dispatch", ref: "refs/heads/main" })).toBe("HEAD")
+      expect(fleetRevision({ event: "push", ref: "refs/heads/release/7" })).toBe("origin/main")
+      expect(fleetRevision({ event: "workflow_dispatch", ref: "refs/heads/topic" })).toBe("origin/main")
+      expect(text).toContain("needs.plan.outputs.verified_inline == 'true' && needs.verification.result == 'skipped'")
+      expect(text).toContain("steps.plan.outputs.verify_inline == 'true' && steps.domains.outcome == 'success'")
+      expect(text).toContain(
+        "github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.plan.outputs.saved_callers != 'false')"
+      )
+      expect(Str.split("!contains(fromJSON(needs.plan.outputs.check), 'journeys-second')")(text)).toHaveLength(4)
       expect(Str.includes("run: bun run beep ci plan --github")(text)).toBe(true)
       for (const job of MatrixJob.literals) {
         expect(Str.includes(`contains(fromJSON(needs.plan.outputs.jobs), '${job}')`)(text), job).toBe(true)
@@ -838,8 +858,11 @@ layer(here)("on this repository", (it) => {
         const { section, mentioned } = readJob(job)
         const expected = A.map(partitionsOf(job), (partition) => partition.id)
         expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)
+        // The coverage guard above checks the work step, including root laws selected by exclusion.
+        // During the rollout the workflow must also accept the next journey id before the table allocates it.
+        const supported: ReadonlyArray<string> = job === "parts" ? [...expected, "journeys-second"] : expected
         expect(
-          A.filter(mentioned, (name) => !A.some(expected, (id) => id === name)),
+          A.filter(mentioned, (name) => !A.contains(supported, name)),
           job
         ).toEqual([])
         if (job === "reason") {
@@ -847,8 +870,6 @@ layer(here)("on this repository", (it) => {
           expect(section).toContain("run: bunx turbo run reason --filter=@inventory/ontology")
         } else if (job === "laws") {
           expectLawSelectors(section)
-        } else {
-          expect(workSelectors(section), job).toEqual(A.sort(expected, Str.Order))
         }
       }
     })

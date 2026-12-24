@@ -22,6 +22,7 @@ import {
   changeTaskScope,
   changedSettingReach,
   profileOfRead,
+  savedCallersReached,
   skipsWork
 } from "./CheckProfile.schema.ts"
 import { CheckTier } from "./CheckTier.schema.ts"
@@ -737,6 +738,18 @@ export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: 
   ChangeRead.guards.Read(input.change) &&
   A.isReadonlyArrayNonEmpty(input.plan.leftOut) &&
   A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+
+/**
+ * A merge group still runs both caller suites. Only a readable documents-only pull request can finish domain
+ * verification in the plan, and only if it needs neither caller suite.
+ *
+ * @category getters
+ */
+export const verificationSelection = (input: { readonly plan: CiPlan; readonly change: ChangeRead }) => {
+  const savedCallers =
+    input.plan.event === "merge_group" || (input.plan.event === "pull_request" && savedCallersReached(input.change))
+  return { savedCallers, inline: runsLawsInPlan(input) && !savedCallers }
+}
 
 /**
  * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
