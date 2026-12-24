@@ -99,6 +99,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly signInOnScreen?: boolean
   /** Publish a loopback relay only after the recording browser passes the landing check. */
   readonly driverEndpoint?: boolean
+  /** Both launches use owner-side transport for capture. */
+  readonly ownerTransport?: boolean
   readonly onDriverRefusal?: (reason: string) => void
   readonly onDirectory?: (directory: string) => void
   /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
@@ -132,6 +134,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
   > {
     const context = yield* openOwnedBrowser({
+      ownerTransport: input.ownerTransport === true,
       raw: directory,
       targetDirectory: input.targetDirectory,
       lease,

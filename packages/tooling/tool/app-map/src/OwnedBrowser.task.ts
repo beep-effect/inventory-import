@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as Net from "node:net"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -452,6 +454,40 @@ export const nameLaunchedOffline = Effect.fn("Map.nameLaunchedOffline")(function
   nameOfflineContext(context)
 })
 
+// Capture fulfills HTTP through the recorder. Chrome itself has no permitted destination, including
+// loopback. Keep the refusing listener bound until after Chrome exits. Never set Playwright's proxy
+// option, which would also intercept the recorder's own API requests.
+const denyBrowserTraffic = Effect.fnUntraced(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  string,
+  Scope.Scope
+> {
+  const server = Net.createServer((socket) => socket.destroy())
+  yield* Effect.acquireRelease(
+    Effect.callback<void, string>((resume) => {
+      const failed = () => resume(Effect.fail("Could not bind the capture browser's refusing proxy."))
+      server.once("error", failed)
+      server.listen({ host: "127.0.0.1", port: 0, exclusive: true }, () => {
+        server.off("error", failed)
+        resume(Effect.void)
+      })
+    }),
+    () =>
+      Effect.callback<void>((resume) => {
+        server.close(() => resume(Effect.void))
+      })
+  )
+  const bound = server.address()
+  if (bound === null || typeof bound === "string") return yield* Effect.fail("Missing capture proxy address.")
+  return [
+    "--proxy-server=http://127.0.0.1:" + bound.port,
+    "--proxy-bypass-list=<-loopback>",
+    "--disable-quic",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--webrtc-ip-handling-policy=disable_non_proxied_udp"
+  ]
+})
+
 /**
  * Launch the owned browser and register its identity before handing its context to the capture owner
  *
@@ -476,6 +512,8 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly offline: boolean
   readonly headless?: boolean
   readonly onScreen?: boolean
+  /** Capture delegates all admitted traffic to the owner process. */
+  readonly ownerTransport?: boolean
   /** Launch settings read before this process's display was pinned (`recordDisplays`), in place of reading them now. */
   readonly display?: {
     readonly env: R.ReadonlyRecord<string, string | undefined>
@@ -495,6 +533,8 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     input.display ?? (yield* launchSettings({ headless: input.headless ?? true, onScreen: input.onScreen ?? false }))
   const lease = input.lease ?? (yield* sessionLock(input))
   yield* lease.beforeLaunch
+  const restrictions = input.ownerTransport === true ? yield* denyBrowserTraffic() : []
+  const launchArgs = [...display.args, ...restrictions]
   const context = yield* Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>
@@ -502,7 +542,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
           headless: input.headless ?? true,
           executablePath,
           env: display.env,
-          args: [...display.args],
+          args: launchArgs,
           artifactsDir: raw,
           tracesDir: raw,
           serviceWorkers: "block",

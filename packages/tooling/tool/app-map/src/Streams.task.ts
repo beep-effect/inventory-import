@@ -18,12 +18,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { harUrlFilter } from "./Har.rules.ts"
+import { observeOwnerSockets } from "./OwnerSocket.task.ts"
 import type { StreamKind } from "./Scrub.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
@@ -48,7 +50,6 @@ interface Listener {
 interface FrameEvent {
   readonly kind: StreamKind
   readonly requestId: string
-  readonly timestamp: number
   readonly response: { readonly opcode: number; readonly payloadData: string }
 }
 
@@ -67,22 +68,39 @@ const observe: {
     if (isEventSourceResource(type)) remember({ id: requestId, url: response.url })
   })
   session.on("Network.webSocketCreated", ({ requestId, url }) => remember({ id: requestId, url }))
-  session.on("Network.eventSourceMessageReceived", ({ requestId, timestamp, eventName, eventId, data }) => {
+  session.on("Network.eventSourceMessageReceived", ({ requestId, eventName, eventId, data }) => {
     const url = MutableHashMap.get(urls, requestId)
     if (O.isSome(url))
-      emit({ source, requestId, url: url.value, timestamp, kind: "EventSource", eventName, eventId, data })
+      emit({
+        source,
+        requestId,
+        url: url.value,
+        timestamp: performance.now() / 1000,
+        kind: "EventSource",
+        eventName,
+        eventId,
+        data
+      })
   })
   const frame = (event: FrameEvent) => {
-    const { kind, requestId, timestamp, response } = event
+    const { kind, requestId, response } = event
     const url = MutableHashMap.get(urls, requestId)
     if (O.isSome(url))
-      emit({ source, requestId, url: url.value, timestamp, kind, opcode: response.opcode, data: response.payloadData })
+      emit({
+        source,
+        requestId,
+        url: url.value,
+        timestamp: performance.now() / 1000,
+        kind,
+        opcode: response.opcode,
+        data: response.payloadData
+      })
   }
-  session.on("Network.webSocketFrameSent", ({ requestId, timestamp, response }) =>
-    frame({ kind: "SocketSent", requestId, timestamp, response })
+  session.on("Network.webSocketFrameSent", ({ requestId, response }) =>
+    frame({ kind: "SocketSent", requestId, response })
   )
-  session.on("Network.webSocketFrameReceived", ({ requestId, timestamp, response }) =>
-    frame({ kind: "SocketReceived", requestId, timestamp, response })
+  session.on("Network.webSocketFrameReceived", ({ requestId, response }) =>
+    frame({ kind: "SocketReceived", requestId, response })
   )
   session.on("Network.webSocketClosed", ({ requestId }) => MutableHashMap.remove(urls, requestId))
   session.on("Network.loadingFinished", ({ requestId }) => MutableHashMap.remove(urls, requestId))
@@ -118,6 +136,12 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
         if (Result.isFailure(encoded) || !Queue.offerUnsafe(rows, encoded.success + "\n"))
           Queue.failCauseUnsafe(rows, Cause.fail("Stream evidence could not be retained in full."))
       }
+      yield* observeOwnerSockets({
+        context: input.context,
+        emit: (line) => {
+          if (filter.value.test(line.url)) emit(Struct.assign(line, { source: 0 }))
+        }
+      })
       yield* Effect.scoped(
         Effect.gen(function* () {
           const scope = yield* Effect.scope

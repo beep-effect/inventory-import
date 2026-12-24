@@ -548,12 +548,9 @@
     "RootDeclaration:Value:@beep/app-map/VerifiedSession.task.withVerifiedSession": "c9fa20785742b8217f4caff7cec766c82c21c0540111bdabd5d8300f81b90116:8a59daca0a1b4649913dbb4c419f0436fea809f5b5486200aceed79687e7f484",
     "RootDeclaration:Value:@beep/app-map/WorkerGuard.task.withWorkerGuard": "1bf3e6ba62697247ac1a63c93449fb2d625812749bb03cc5661551a0a2e616bd:d82a8d3f50e1b538dcd2c8923e1dea759b5aeee5cab2ba3a0c922b49da0df646",
     "RootDeclaration:Value:@beep/app-map/internal/identity.$I": "b59ec4e0102b314a57f10bad52a7d1f9bc72c6fc51ab243ee30d44de7482a349:1a710c1127bc071d851c10100a73def53918f43b45f1faa39267326c986307e3",
-    "RootDeclaration:Value:@beep/app-map/internal/locked.closingSocket": "97d2d1bb3ad6ff73bcd753a8b17656fff8fd26f48acebd5e962ad5691eb8868f:b428858e7489fb98902ae970dc2d0459a919dd5ce00c9d6478f076de53bcbb5c",
     "RootDeclaration:Value:@beep/app-map/internal/locked.contextHooks": "31100ccf1ece86671a1729ad7a1577a0111cdee9b07fb8a5318d6a7d03bd1e16:a5cd4714294bb4108b565916cab46eac18f9a6de7dce23d86f67b7fb5723fd34",
     "RootDeclaration:Value:@beep/app-map/internal/locked.gatedMethod": "b4305007047ed53a0e84589235e1643723f069da6d18e6065c733b22e2a0781b:985b79b364e1e6d481f0683fd3e45ebe97fd919253a6ab26cb7749978b3d7445",
     "RootDeclaration:Value:@beep/app-map/internal/locked.refusingMethod": "9fcc27ef9758f1aaf02ff2db89d9731524219d998a80f661a669d43984bbf5e6:687c3c1c4736ff7efe05b8be6415e85e9948210beedfe5cb4734413756f6f34e",
-    "RootDeclaration:Value:@beep/app-map/internal/routes.routeRequests": "6ca892834607a60e6924138f3eb9d3e9294189c4a955bbaa6d4a2131c6edb132:76014beccd3cb5b32d60378adfb35a2774b3ba04c576a30f2aac89d9afb87455",
-    "RootDeclaration:Value:@beep/app-map/internal/routes.routeWebSockets": "ba920576ba4f8d19dda91ddb56d228b6df80c3e0739f06c069a72b6cd5f4e57d:d55c91c987178623b5a0cf6fa094731e6f81baf9e9c9f5eac91a687a972906fa",
     "RootDeclaration:Value:@beep/app-map/playwright.expect": "d48bb88adfd3d705a6876580e59b25ce237e7c7ba5fe0823ac94a405a9339876:2730e8010285c3fa081dc2f22fe9e425d0ab5484e5c1492efedc0e68b0fdd44f",
     "RootDeclaration:Value:@beep/app-map/playwright.test": "22e5db09a1d7ebdc2fdd157181f58326ea48334bd8d06e6b2dd7624702ef43fd:c5e5fc2442eeabcd275e2bcb14791dff033039d0b7623dee6249b01eb1da8809"
   }

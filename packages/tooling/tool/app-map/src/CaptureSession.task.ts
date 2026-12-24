@@ -276,6 +276,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   const said = MutableHashSet.empty<string>()
   let run: string | undefined
   return yield* withVerifiedSession({
+    ownerTransport: true,
     target,
     targetDirectory,
     headless: input.headless,
