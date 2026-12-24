@@ -213,6 +213,21 @@ const foundOrganization = Effect.fnUntraced(function* (input: {
   return true
 })
 
+/** Only Better Auth's explicit non-membership refusal means the admin has no link yet. */
+const selectedSession = Effect.fnUntraced(function* (input: {
+  readonly cookies: Cookies.Cookies
+  readonly response: HttpClientResponse.HttpClientResponse
+  readonly what: string
+}): Effect.fn.Return<O.Option<Cookies.Cookies>, CommandFailed> {
+  const { cookies, response, what } = input
+  if (response.status === 200) return O.some(kept({ held: cookies, response }))
+  if (response.status === 403) {
+    const refusal = yield* refusalOf({ response, what })
+    if (AuthRefusalCode.is.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION(refusal.code)) return O.none()
+  }
+  return yield* failed(`${what} did not return HTTP 200 (got HTTP ${response.status}).`)
+})
+
 /** Open the first admin's organization if their account still belongs to it. */
 const openOrganization = Effect.fnUntraced(function* (input: {
   readonly acknowledged: boolean
@@ -239,16 +254,9 @@ const openOrganization = Effect.fnUntraced(function* (input: {
       path: "/api/auth/organization/set-active",
       body: { organizationId: organization.id }
     })
-    if (response.status === 200) return O.some(kept({ held: cookies, response }))
-    if (response.status === 403) {
-      const refusal = yield* refusalOf({ response, what })
-      if (AuthRefusalCode.is.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION(refusal.code)) {
-        if (remaining === 0) return O.none()
-        yield* Effect.sleep("1 second")
-        continue
-      }
-    }
-    return yield* failed(`${what} did not return HTTP 200 (got HTTP ${response.status}).`)
+    const session = yield* selectedSession({ cookies, response, what })
+    if (O.isSome(session) || remaining === 0) return session
+    yield* Effect.sleep("1 second")
   }
 })
 

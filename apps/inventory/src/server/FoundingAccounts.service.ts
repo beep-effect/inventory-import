@@ -107,7 +107,7 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
             )
             WHERE organization.id = ${organizationId}
           `
-          const reserved = reservedFirstAdmin(reservations, organizationId)
+          const reserved = reservedFirstAdmin({ accounts: reservations, organization: organizationId })
           if (O.isNone(reserved)) return linked
           const { memberId, userId, email } = reserved.value
           return sql`

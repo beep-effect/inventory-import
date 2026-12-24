@@ -277,7 +277,13 @@ const northlineAdminId = "mem_elena"
  *
  * @category getters
  */
-export const reservedFirstAdmin = (accounts: SeedList, organization: OrganizationId) =>
+export const reservedFirstAdmin = ({
+  accounts,
+  organization
+}: {
+  readonly accounts: SeedList
+  readonly organization: OrganizationId
+}) =>
   A.findFirst(accounts, (account) =>
     A.findFirst(
       account.memberships,

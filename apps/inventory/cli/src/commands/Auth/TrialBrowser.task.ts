@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -15,12 +16,28 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { Browser, Locator, Page, Response, Route } from "playwright-core"
+import { chromium } from "playwright-core"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { step } from "../Journey/Journey.service.ts"
 import { failed, retryAfterDelay } from "./TrialSite.task.ts"
+
+/**
+ * Launch headless Chromium from `CHROME_PATH` for live integration stage checks, closing it on scope release.
+ *
+ * @category programs
+ */
+export const launchTrialChromium = Effect.fn("TrialSite.launchTrialChromium")(function* (
+  refusal: string
+): Effect.fn.Return<Browser, CommandFailed | Config.ConfigError, Scope.Scope> {
+  const executablePath = yield* Config.String("CHROME_PATH")
+  return yield* Effect.acquireRelease(
+    step(refusal)(() => chromium.launch({ executablePath, args: ["--no-sandbox"] })),
+    (opened) => Effect.promise(() => opened.close())
+  )
+})
 
 const maxSignInAttempts = 3
 
