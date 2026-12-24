@@ -20,6 +20,7 @@ import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { AtLeastInput } from "@alchemy.run/domain/Query"
@@ -189,6 +190,15 @@ const recordedReopen = Effect.fn("test.recordedReopen")(function* (
   return { stream: position.stream, version: position.seq }
 })
 
+// The retry polls DraftRows on the handler's test clock. Give the projection a database turn between polls.
+const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    Effect.raceFirst(
+      effect,
+      TestClock.adjust("25 millis").pipe(Effect.andThen(sql`SELECT 1`.pipe(Effect.orDie)), Effect.forever)
+    )
+  )
+
 const overlap = heldReopen()
 layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is behind", (it) => {
   it.effect(
@@ -196,13 +206,13 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof confirmed>> | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>,
-      TestApiNeeds<"imports"> | Models | Scope.Scope
+      TestApiNeeds<"imports"> | Models | Scope.Scope | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const closed = yield* confirmed(client)
       const importId = closed.id
       const params = { id: importId }
-      const reopen = client.imports.reopen({ params }).pipe(acting, TestClock.withLive)
+      const reopen = client.imports.reopen({ params }).pipe(acting)
       yield* overlap.hold
       const first = yield* reopen.pipe(Effect.forkScoped)
       yield* recordedReopen(closed)
@@ -215,8 +225,7 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       expect(during.revision).toBe(closed.revision)
       expect(during.status).toBe("Imported")
       expect(pressOf(during.press).seen).toBe(pressOf(closed.press).seen)
-      const opened = yield* Fiber.join(first)
-      const again = yield* Fiber.join(second)
+      const [opened, again] = yield* delivering(Effect.all([Fiber.join(first), Fiber.join(second)]))
       expect(again).toEqual(opened)
       yield* expectOneReopen({ closed, opened })
     })
@@ -230,7 +239,7 @@ layer(late.app, { timeout: "60 seconds" })("a reopen that stays behind", (it) =>
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof confirmed>>,
-      TestApiNeeds<"imports"> | Models | Scope.Scope
+      TestApiNeeds<"imports"> | Models | Scope.Scope | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const closed = yield* confirmed(client)
@@ -245,10 +254,10 @@ layer(late.app, { timeout: "60 seconds" })("a reopen that stays behind", (it) =>
       const atLeast = yield* recordedReopen(closed)
       const retry = yield* reopen.pipe(Effect.forkScoped)
       yield* Effect.raceFirst(late.reading, Fiber.await(retry))
-      yield* TestClock.adjust("11 seconds")
+      const [initial, repeated] = yield* delivering(Effect.all([Fiber.join(first), Fiber.join(retry)]))
       const refused = DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) })
-      assertFailure(yield* Fiber.join(first), refused)
-      assertFailure(yield* Fiber.join(retry), refused)
+      assertFailure(initial, refused)
+      assertFailure(repeated, refused)
       const after = yield* read.pipe(Effect.ensuring(late.release))
       expect(after).toEqual(before)
       yield* member.ImportReview({ importId }, { headers, atLeast }).pipe(Effect.orDie)
