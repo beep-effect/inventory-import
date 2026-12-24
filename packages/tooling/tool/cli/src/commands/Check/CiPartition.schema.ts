@@ -38,6 +38,7 @@ export const PartitionId = LiteralKit([
   "rest-longest",
   "rest-catalog-domain",
   "cli-tests-second",
+  "cli-tests-third",
   "rest-drivers",
   "rest-modeling-heavy",
   "rest-modeling",
@@ -101,6 +102,7 @@ export declare namespace PartitionId {
     | "rest-longest"
     | "rest-catalog-domain"
     | "cli-tests-second"
+    | "cli-tests-third"
     | "rest-drivers"
     | "rest-modeling-heavy"
     | "rest-modeling"

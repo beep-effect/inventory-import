@@ -90,6 +90,7 @@ describe("workRun", () => {
       "rest-longest",
       "rest-catalog-domain",
       "cli-tests-second",
+      "cli-tests-third",
       "rest-drivers",
       "rest-modeling-heavy",
       "rest-modeling",

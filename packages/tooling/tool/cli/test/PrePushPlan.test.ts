@@ -211,7 +211,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
   const slowOptions = [...packageOptions, "--", "--no-cache"]
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) =>
-    task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second"], task)
+    task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second", "test:third"], task)
   )
   return [
     ...todaysLaws,
@@ -232,6 +232,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
           {
             name: "CI CLI tests (second set)",
             args: turbo(["test:second", "--filter=@beep/repo-cli", ...packageOptions]),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI CLI tests (third set)",
+            args: turbo(["test:third", "--filter=@beep/repo-cli", ...packageOptions]),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
@@ -470,6 +475,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI packages (CLI)": [2, 2],
   "CI packages (catalog domain)": [2, 2],
   "CI CLI tests (second set)": [2, 1],
+  "CI CLI tests (third set)": [2, 1],
   "CI packages (the app)": [2, 2],
   "CI packages (app companions and github-actions)": [2, 1],
   "CI packages (documentation site)": [2, 1],
@@ -648,7 +654,7 @@ describe("the push's plan", () => {
       const checks: ReadonlyArray<string> = ["check", "lint", "test"]
       const rows: ReadonlyArray<readonly [string, string, ReadonlyArray<string>, ReadonlyArray<string>]> = [
         ["@inventory/ontology", "packages/ontology", [...checks, "reason"], []],
-        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:slow"], []],
+        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:third", "test:slow"], []],
         ["@inventory/catalog-contract", "packages/catalog/contract", [...checks, "mutants:sample"], []],
         [
           "@inventory/catalog-domain",
@@ -706,13 +712,14 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 24 of 43 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 25 of 44 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
         "CI ONLY: CI packages (CLI)",
         "CI ONLY: CI packages (catalog domain)",
         "CI ONLY: CI CLI tests (second set)",
+        "CI ONLY: CI CLI tests (third set)",
         "CI ONLY: CI packages (the app)",
         "CI ONLY: CI packages (app companions and github-actions)",
         "CI ONLY: CI packages (documentation site)",
@@ -1196,6 +1203,7 @@ describe("the draft path", () => {
         "CI packages (CLI)",
         "CI packages (catalog domain)",
         "CI CLI tests (second set)",
+        "CI CLI tests (third set)",
         "CI packages (the app)",
         "CI packages (app companions and github-actions)",
         "CI packages (documentation site)",
@@ -1342,6 +1350,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI packages (CLI)", "2x2", "2x2"],
         ["CI packages (catalog domain)", "2x2", "2x2"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
+        ["CI CLI tests (third set)", "2x1", "2x1"],
         ["CI packages (the app)", "2x2", "2x2"],
         ["CI packages (app companions and github-actions)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
@@ -1384,7 +1393,7 @@ describe("the push's widths on this host's budget", () => {
   )
 
   it.effect(
-    "runs only narrowed tasks in `prePushPlan` and omits `CI static reference` and `cli-tests-second` when excluded",
+    "runs only narrowed tasks in `prePushPlan` and omits `CI static reference` and the CLI's other test sets when excluded",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const lintIds: ReadonlyArray<(typeof partitions)[number]["id"]> = [
         "rest-longest",
@@ -1462,6 +1471,7 @@ describe("the push's widths on this host's budget", () => {
       )
       const names = A.map(steps, (step) => step.name)
       expect(names).not.toContain("CI CLI tests (second set)")
+      expect(names).not.toContain("CI CLI tests (third set)")
       expect(names).not.toContain("CI static reference")
       const docsStep = A.findFirst(steps, (step) => step.name === "CI packages (documentation site)")
       expect(O.map(docsStep, (step) => checkedWords(step.args))).toEqual(

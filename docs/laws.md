@@ -470,13 +470,13 @@ copied tests included, with no override.
   with the shared report.
 - **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
   `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
-  workspace's task of the full tier (`check`, `lint`, `test`, `test:second`, `build`, `prove`, `verify`, `fold`,
-  `fold:second`, `mutants:sample`, `test:slow`, `test:slow:second`, `test:live`, `reason`) that it has a script for, each
-  half of the root laws, and every browser journey command on disk outside `localOnlyJourneys` is held by exactly one
-  partition of `packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`: whole, or by partitions that run
-  every set of it (`SLOW_SET`), each set once. It refuses a unit no partition holds, a unit held twice, a partition
-  that names a workspace, law or browser journey command the repository does not have, a profile rule that does not
-  exist or names one, and an id two partitions share. A package added to the repository lands in the partition that
+  workspace's task of the full tier (`check`, `lint`, `test`, `test:second`, `test:third`, `build`, `prove`, `verify`,
+  `fold`, `fold:second`, `mutants:sample`, `test:slow`, `test:slow:second`, `test:live`, `reason`) that it has a script
+  for, each half of the root laws, and every browser journey command on disk outside `localOnlyJourneys` is held by
+  exactly one partition of `packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`: whole, or by partitions
+  that run every set of it (`SLOW_SET`), each set once. It refuses a unit no partition holds, a unit held twice, a
+  partition that names a workspace, law or browser journey command the repository does not have, a profile rule that
+  does not exist or names one, and an id two partitions share. A package added to the repository lands in the partition that
   takes every package the others leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.
 - **Every program reaches its exit status through Effect** (`process-exits:check`, `bun run beep laws process-exits
   [file…]`; explorations/ideal-architecture/decisions/2026-12-05-process-exits-scope.md and

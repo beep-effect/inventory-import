@@ -25,6 +25,7 @@ describe("rootRunTasks", () => {
     expect(RootRun.rootRunTasks("tests")).toEqual([
       "test",
       "test:second",
+      "test:third",
       "prove",
       "verify",
       "test:slow",

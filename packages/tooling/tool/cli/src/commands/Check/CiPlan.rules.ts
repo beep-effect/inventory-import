@@ -226,6 +226,7 @@ const partitionTaskKindMap: R.ReadonlyRecord<string, TaskKind> = {
   lint: "Lint",
   test: "Test",
   "test:second": "Test",
+  "test:third": "Test",
   "test:slow": "Test",
   "test:slow:second": "Test",
   "test:live": "Test",

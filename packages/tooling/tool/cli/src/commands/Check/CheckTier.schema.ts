@@ -39,13 +39,14 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
      * ```
      */
     tierTasks: schema.match({
-      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "prove"],
+      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "test:third", "prove"],
       ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
       full: (): ReadonlyArray<string> => [
         "check",
         "lint",
         "test",
         "test:second",
+        "test:third",
         "prove",
         "verify",
         "fold",
@@ -104,6 +105,7 @@ export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
       tests: (): ReadonlyArray<string> => [
         "test",
         "test:second",
+        "test:third",
         "prove",
         "verify",
         "test:slow",

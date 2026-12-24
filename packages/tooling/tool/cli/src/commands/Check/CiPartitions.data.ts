@@ -23,9 +23,9 @@ import {
 
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
- * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second test set, the app, and
- * the catalog's screens, which take three. Thirty minutes: the documentation site alone takes about thirteen on a
- * two-core runner, and a limit close to a job's own time cancels it on a slow day.
+ * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second and third test sets, the
+ * app, and the catalog's screens, which take three. Thirty minutes: the documentation site alone takes about thirteen
+ * on a two-core runner, and a limit close to a job's own time cancels it on a slow day.
  */
 const packageChecks = ({
   times,
@@ -216,8 +216,14 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-longest",
-    ids: ["rest-longest", "rest-catalog-domain"],
+    ids: ["rest-longest", "rest-catalog-domain", "cli-tests-third"],
     name: "Check, test and build of the CLI and the catalog's domain"
+  },
+  { id: "rest-longest", ids: ["rest-longest", "cli-tests-third"], name: "Check, test and build of the CLI" },
+  {
+    id: "cli-tests-second",
+    ids: ["cli-tests-second", "cli-tests-third"],
+    name: "The CLI's tests, the second set"
   },
   {
     id: "rest-others",
@@ -267,7 +273,7 @@ export const previousPartitionNames: ReadonlyArray<{
 export const partitions: ReadonlyArray<Partition> = [
   Partition.make({
     id: "rest-longest",
-    name: "Check, test and build of the CLI",
+    name: "Check, test and build of the CLI, the first of three sets of tests",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: [repoCli] }),
@@ -275,7 +281,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-longest", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 200, // Estimate until the next census.
+    weight: 165, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -293,7 +299,7 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "cli-tests-second",
-    name: "The CLI's tests, the second set",
+    name: "The CLI's tests, the second of three sets",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:second"],
@@ -303,7 +309,22 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-cli-tests-second", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 180, // Measured hosted work with three test workers.
+    weight: 165, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "cli-tests-third",
+    name: "The CLI's tests, the third of three sets",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:third"],
+      selection: PackageSelection.cases.Named.make({ packages: [repoCli] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: packageChecks({ times: "turbo-runs-cli-tests-third", concurrency: 3, workers: 3 }),
+    reach: profiled("rest"),
+    weight: 57, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({

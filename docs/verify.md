@@ -468,9 +468,10 @@ Tracked root files outside workspaces that are not install-wide (`package.json`,
 merge-queue pushes onto `main` (`QUEUE_PUSH == 'true'`) select partitions and tasks by `rootSettings` and declared
 `turbo.json` task inputs and `dependsOn` closures (`TaskInputs.schema.ts`), leaving out unreached tests, builds,
 proofs, journeys, and deploys: for example, a change to `.oxlintrc.json` runs package `lint` across workspaces and the
-root laws (every part but `laws-companions`) with no `test`, `build`, proof, Fallow, or
-preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
-change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
+root laws (every part but `laws-companions`) and the CLI's third set of tests, which reads it, with no other test,
+`build`, proof, Fallow, or preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and
+unreached downstream packages. A change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its
+own declared task inputs.
 
 On a pull request, the CI plan skips the saved-caller tests only when it can rule out a change to the app or its
 dependencies. `beep check verification` skips root settings that reach no type check, test, build or proof unless a

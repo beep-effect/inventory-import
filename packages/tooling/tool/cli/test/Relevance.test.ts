@@ -288,6 +288,13 @@ describe("what a job is to a change", () => {
         "rest-catalog-domain",
         O.some("turbo-runs-rest-longest")
       ],
+      [
+        "Check, test and build of the CLI and the catalog's domain",
+        "cli-tests-third",
+        O.some("turbo-runs-rest-longest")
+      ],
+      ["Check, test and build of the CLI", "cli-tests-third", O.some("turbo-runs-rest-longest")],
+      ["The CLI's tests, the second set", "cli-tests-third", O.some("turbo-runs-cli-tests-second")],
       ["Check, test and build (all but the two longest)", "rest-modeling", O.some("turbo-runs-rest")],
       ["Slow tests and the data grid", "slow-app-map-attack", O.some("turbo-runs-slow")],
       ["Username and import series", "two-reviewers", O.none()],

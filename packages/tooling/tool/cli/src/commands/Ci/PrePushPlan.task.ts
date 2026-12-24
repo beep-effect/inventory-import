@@ -308,9 +308,12 @@ const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
 /** The tasks `web` runs when the plan carries no narrowed list for it. */
 const defaultWebTasks: ReadonlyArray<string> = ["check", "lint", "test"]
 
+/** The sets of the CLI's fast tests that have a partition of their own; the first runs with the CLI's other checks. */
+const cliTestSets: ReadonlyArray<PartitionId> = ["cli-tests-second", "cli-tests-third"]
+
 /** The package and follow-up partitions grouped into the non-document step block. */
 const restPartitions: ReadonlyArray<PartitionId> = A.map(
-  A.filter(partitions, ({ id, work }) => PartitionWork.guards.Packages(work) || id === "cli-tests-second"),
+  A.filter(partitions, ({ id, work }) => PartitionWork.guards.Packages(work) || A.contains(cliTestSets, id)),
   ({ id }) => id
 )
 
@@ -335,7 +338,7 @@ const packageStepArgs = (input: {
     onSome: (tasks) => checked([...tasks, ...input.filters, ...packageOptions])
   })
 
-/** The non-document `rest-*`, `cli-tests-second`, and static-reference steps selected by `plan`. */
+/** The non-document `rest-*`, CLI test set, and static-reference steps selected by `plan`. */
 const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
   plan: CiPlan
 ): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError> {
@@ -360,7 +363,24 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       }
     ] as const
   })
-  const cliSecondFilters = yield* filtersOf("cli-tests-second")
+  // A plan that runs every task of the CLI's checks takes the whole of its tests with them.
+  const runsWholeCli = runs("rest-longest") && O.isNone(partitionTasksOf({ plan, partition: "rest-longest" }))
+  const cliSetStep = Effect.fn("PrePush.cliSetStep")(function* (input: {
+    readonly partition: PartitionId
+    readonly task: string
+    readonly name: string
+  }): Effect.fn.Return<readonly [boolean, PrePushStep], RepoError> {
+    const filters = yield* filtersOf(input.partition)
+    return [
+      runsWholeCli || runs(input.partition),
+      {
+        name: input.name,
+        args: checked([input.task, ...filters, ...packageOptions]),
+        ceilings: oneWorker,
+        draftable: true
+      }
+    ] as const
+  })
   const runsAppTests = O.match(partitionTasksOf({ plan, partition: "rest-app" }), {
     onNone: () => true,
     onSome: (tasks) => A.contains(tasks, "test")
@@ -369,21 +389,11 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     onNone: () => true,
     onSome: (tasks) => A.contains(tasks, "build")
   })
-  const runsCliSecond =
-    runs("cli-tests-second") ||
-    (runs("rest-longest") && O.isNone(partitionTasksOf({ plan, partition: "rest-longest" })))
   const entries: ReadonlyArray<readonly [boolean, PrePushStep]> = [
     yield* packageStep({ partition: "rest-longest", name: "CI packages (CLI)" }),
     yield* packageStep({ partition: "rest-catalog-domain", name: "CI packages (catalog domain)" }),
-    [
-      runsCliSecond,
-      {
-        name: "CI CLI tests (second set)",
-        args: checked(["test:second", ...cliSecondFilters, ...packageOptions]),
-        ceilings: oneWorker,
-        draftable: true
-      }
-    ],
+    yield* cliSetStep({ partition: "cli-tests-second", task: "test:second", name: "CI CLI tests (second set)" }),
+    yield* cliSetStep({ partition: "cli-tests-third", task: "test:third", name: "CI CLI tests (third set)" }),
     yield* packageStep({ partition: "rest-app", name: "CI packages (the app)" }),
     yield* packageStep({
       partition: "rest-app-companions",
@@ -467,7 +477,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   }
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
     if (task === "prove") return !selected.prove
-    return selected.documents || !A.contains(["check", "lint", "test", "test:second"], task)
+    return selected.documents || !A.contains(["check", "lint", "test", "test:second", "test:third"], task)
   })
   const rest = !selected.documents && A.some(restPartitions, runs)
   const web = selected.web

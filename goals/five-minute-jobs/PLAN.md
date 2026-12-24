@@ -67,3 +67,7 @@ answers for it: if one is not refused there, the change moves to the third.
   companion of the app or of the two packages with slow tests beside the grid still runs the browser steps it ran. A
   forced merge group comes to 40 jobs. The weights are derived from earlier layouts, so the next hosted run answers for
   them. The CLI's own checks and its second set of tests stay over the packing ceiling until its tests are in three sets.
+- 2026-12-24. The CLI's tests are in three sets. The third holds the files starting with B, G, H and RunGuard, about 57
+  seconds of work, and shares a runner with the browser accounts, so a forced merge group stays at 40 jobs. The CLI's
+  checks and its second set are weighed at 165, under the packing ceiling. Those weights are derived from the files'
+  times in earlier runs, not read from a run of the three sets.

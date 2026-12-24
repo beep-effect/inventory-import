@@ -502,7 +502,7 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
   setting({
     path: ".oxlintrc.json",
     kinds: ["Lint", "Laws"],
-    why: "base oxlint configuration read by package lint and root laws"
+    why: "base oxlint configuration read by package lint, root laws and CLI tests"
   }),
   setting({
     path: ".oxlintrc.web.jsonc",
@@ -710,6 +710,7 @@ const rootTaskKindsMap: R.ReadonlyRecord<string, ReadonlyArray<TaskKind>> = {
   check: ["Types"],
   test: ["Test"],
   "test:second": ["Test"],
+  "test:third": ["Test"],
   "test:slow": ["Test"],
   "test:slow:second": ["Test"],
   "test:live": ["Test"],
@@ -752,7 +753,7 @@ export const jobTaskKinds: R.ReadonlyRecord<ProfileJob, ReadonlyArray<TaskKind>>
 }
 
 const jobTouchTasks: R.ReadonlyRecord<ProfileJob, ReadonlyArray<string>> = {
-  rest: ["check", "lint", "test", "test:second", "build"],
+  rest: ["check", "lint", "test", "test:second", "test:third", "build"],
   web: ["check", "lint", "test"],
   slow: ["test:slow", "test:slow:second", "test:live"],
   prove: ["prove"],

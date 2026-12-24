@@ -117,11 +117,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
   `vitest.shared.ts`, `.fallowrc.jsonc`, `alchemy.run.ts`, `tsconfig.json`, and the remaining root config files) are
   mapped in `rootSettings` (`CheckProfile.schema.ts`) to the task kinds (`TaskKind`) and explicit workspace tasks
-  (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint and the root laws without tests, builds,
-  proofs, or deploys; an unmapped root file still runs everything and is named by `bun run beep ci relevance`. Weekly CI
-  waste tracking (`bun run beep ci relevance-weekly`) warms its cache each `03:17 UTC` night under `--budget 800` and
-  opens or comments on an advisory `ci-relevance` issue on Mondays UTC if irrelevant minutes exceed 10% or
-  documents-only median exceeds 5 billed minutes. On
+  (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint, the root laws and the CLI's third set of
+  tests, which reads it, without other tests, builds, proofs, or deploys; an unmapped root file still runs everything
+  and is named by `bun run beep ci relevance`. Weekly CI waste tracking (`bun run beep ci relevance-weekly`) warms its
+  cache each `03:17 UTC` night under `--budget 800` and opens or comments on an advisory `ci-relevance` issue on Mondays
+  UTC if irrelevant minutes exceed 10% or documents-only median exceeds 5 billed minutes. On
   documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
   job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
   workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their
@@ -137,8 +137,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
 - **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
-  (`rest-catalog-domain`), the CLI's second test set (`cli-tests-second`), and the catalog's screens (`web`) run
-  three tasks and three test workers.
+  (`rest-catalog-domain`), the CLI's second and third test sets (`cli-tests-second`, `cli-tests-third`), and the
+  catalog's screens (`web`) run three tasks and three test workers.
   The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter reads each partition's width
   and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
@@ -153,9 +153,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`rest-app-companions`), the data table and the config file reader (`rest-short`) and the remaining packages
   (`rest-others`). A change that reaches a companion's fast tests also runs `rest-app`'s, so the `UiVerification`
   step runs for it.
-  The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
-  (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
-  checks that each file belongs to exactly one set.
+  The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
+  (`test:second` and `test:third`; the first, `test`, runs with `rest-longest`). The CLI's `vitest.config.ts` splits
+  tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set.
   Seven partitions cover the slow tests. Four split the app's files into named sets (`slow-app-first`, `slow-others`
   holding `second` and the live test, `slow-app-third`, and `slow-app-fourth`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all

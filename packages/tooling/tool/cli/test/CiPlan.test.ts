@@ -80,7 +80,7 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({
     name: "@beep/repo-cli",
     dir: "packages/tooling/tool/cli",
-    scripts: [...checks, "test:second", "test:slow"],
+    scripts: [...checks, "test:second", "test:third", "test:slow"],
     dependencies: ["@beep/schema"]
   }),
   pkg({ name: "@inventory/docs", dir: "apps/docs", scripts: [...checks, "build"], dependencies: [] }),
@@ -235,8 +235,15 @@ describe("domain verification", () => {
     })
   })
 
-  it("gives the CLI, catalog domain, CLI second set, app and catalog web three test workers, and mutants two", () => {
-    for (const id of ["rest-longest", "rest-catalog-domain", "cli-tests-second", "rest-app", "web"]) {
+  it("gives the CLI, catalog domain, the CLI's other two sets, app and catalog web three test workers, and mutants two", () => {
+    for (const id of [
+      "rest-longest",
+      "rest-catalog-domain",
+      "cli-tests-second",
+      "cli-tests-third",
+      "rest-app",
+      "web"
+    ]) {
       expect(
         A.findFirst(partitions, (part) => part.id === id).pipe(O.flatMap((part) => part.runner.vitestWorkers)),
         id
@@ -252,9 +259,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 40 parts of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(43)
-    expect(A.dedupe(everyId)).toHaveLength(43)
+  it("holds the 41 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(44)
+    expect(A.dedupe(everyId)).toHaveLength(44)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -548,7 +555,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(43)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(44)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -562,6 +569,7 @@ describe("the plan of a run", () => {
       "rest-longest",
       "rest-catalog-domain",
       "cli-tests-second",
+      "cli-tests-third",
       "rest-drivers",
       "rest-modeling-heavy",
       "rest-modeling",
@@ -720,8 +728,8 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 41 of 43 partitions allocated"))
-    expect(lines).toHaveLength(44)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 42 of 44 partitions allocated"))
+    expect(lines).toHaveLength(45)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
@@ -816,6 +824,7 @@ describe("the jobs of the workflow", () => {
           "rest-longest",
           "rest-catalog-domain",
           "cli-tests-second",
+          "cli-tests-third",
           "rest-drivers",
           "rest-modeling-heavy",
           "rest-modeling",
@@ -842,20 +851,20 @@ describe("the jobs of the workflow", () => {
     ])
   })
 
-  it("packs within a job by weight, heaviest first: at the table's weights only short root laws, short package checks, the browser accounts and the shorter model checks share a runner", () => {
+  it("packs within a job by weight, heaviest first: at the table's weights only short root laws, short package checks, the attack tests, the CLI's third set, the browser accounts and the shorter model checks share a runner", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["rest-docs"],
-      ["rest-longest"],
       ["journeys-second"],
-      ["cli-tests-second"],
       ["slow-cli-access"],
       ["rest-others"],
       ["slow-grid"],
       ["two-reviewers"],
+      ["rest-longest"],
+      ["cli-tests-second"],
       ["rest-app"],
       ["rest-app-companions"],
-      ["slow-app-map-attack"],
-      ["journeys-third", "rest-short"],
+      ["slow-app-map-attack", "rest-short"],
+      ["journeys-third", "cli-tests-third"],
       ["rest-catalog-domain", "web"],
       ["rest-drivers"],
       ["rest-modeling-heavy"],
@@ -885,7 +894,7 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-five runners for forty partitions.
+    // Thirty-five runners for forty-one partitions.
     expect(runners).toHaveLength(35)
   })
 
@@ -960,7 +969,7 @@ describe("the jobs of the workflow", () => {
       [["journeys-second"], ["ImportSeries", "ApiReference"]],
       [["two-reviewers"], ["TwoReviewers", "Username"]],
       [
-        ["journeys-third", "rest-short"],
+        ["journeys-third", "cli-tests-third"],
         ["BrowserAccounts", "BrowserHandoff"]
       ]
     ])
@@ -1138,7 +1147,8 @@ describe("the check an allocated job runs on its plan", () => {
       packages,
       taskReads: [
         TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test") }),
-        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:second") })
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:second") }),
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:third") })
       ],
       changedFiles: [".mcp.json"]
     })
@@ -1146,6 +1156,7 @@ describe("the check an allocated job runs on its plan", () => {
     expect(ids(mcpPlan)).toEqual([
       "rest-longest",
       "cli-tests-second",
+      "cli-tests-third",
       "laws-promises",
       "laws-ledgers",
       "laws-scratch",
@@ -1422,7 +1433,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(43)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(44)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
@@ -1502,7 +1513,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 43 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 44 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

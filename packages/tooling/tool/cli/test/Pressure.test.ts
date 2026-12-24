@@ -529,7 +529,7 @@ describe("a window's refusals", () => {
   })
 
   it("keeps the before week at job granularity and refuses new jobs and steps independently", () => {
-    expect(lateChecks).toHaveLength(43)
+    expect(lateChecks).toHaveLength(46)
     expect(A.reduce(lateChecks, 0, (sum, row) => sum + O.getOrElse(row.share, () => -1))).toBeCloseTo(1)
     const editStage = ByFileLaw.literals
     const findings = lateCheckFindings({
