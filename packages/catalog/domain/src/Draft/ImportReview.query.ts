@@ -6,9 +6,9 @@
  * under the file's keys, the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
  * it (the mapping, the columns no field reads, the progress); the press, what a Confirm pressed on this answer names
  * (the last change it includes and the digest of what every row becomes); and the place, the last change all of it
- * includes. It is one answer, not paged:
- * the screen reads the rows once, with their place (whether a file of 50,000 decided rows fits one answer is measured
- * on a stage, and the fallback is a paged query with the place on its first page).
+ * includes. It is one answer, not paged: the screen reads the rows once, with their place. The app's slow tests
+ * measure the bytes of this answer for a file of 50,000 decided rows, and what the read costs, on the local D1 and not
+ * on a stage. If that is more than a host carries, the fallback is a paged query with the place on its first page.
  *
  * **Details**
  *

@@ -233,6 +233,27 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const site = A.findFirst(files, (config) => config.file === "apps/docs/turbo.json").pipe(O.getOrThrow).decoded
       const build = site.tasks["build"]
       expect(build?.cache).toEqual(O.none())
+      // The four tool projects include only their sources and export no tests. Other projects include tests,
+      // reference test configs or export fixtures. A source folder named for tests can hold public modules.
+      expect(build?.inputs.pipe(O.getOrThrow)).toEqual([
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.*",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/{apps,packages}/**/.gitignore",
+        "$TURBO_ROOT$/{apps,packages}/**/src/**",
+        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,css}",
+        "$TURBO_ROOT$/{bun.lock,package.json,bunfig.toml,.bun-version,.tool-versions,turbo.json,tsconfig*.json}",
+        "$TURBO_ROOT$/packages/patches/**/*.patch",
+        "$TURBO_ROOT$/*.{ts,mts,cts,js,mjs,cjs}",
+        "!$TURBO_ROOT$/packages/tooling/tool/{agent-record,app-map,cli,doc-model}/test/*.test.ts",
+        "!$TURBO_ROOT$/packages/tooling/tool/{agent-record,app-map,cli,doc-model}/test/fixtures/*.fixture.ts",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/.fallow/**",
+        "!$TURBO_ROOT$/**/{.data,.turbo,.scratch,dist,coverage}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ])
       expect(build?.outputs.pipe(O.getOrThrow)).toEqual(
         expect.arrayContaining(["dist/**", "$TURBO_ROOT$/.data/docs/model.json"])
       )

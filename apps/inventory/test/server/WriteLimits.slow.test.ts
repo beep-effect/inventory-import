@@ -1,22 +1,29 @@
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
+import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { Pending } from "@beep/d1/D1"
 import type { D1Shape } from "@beep/d1/D1"
@@ -29,6 +36,7 @@ import { D1 } from "@beep/d1/D1"
 import * as English from "@beep/locale/English"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
+import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
@@ -43,17 +51,22 @@ import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
@@ -62,8 +75,9 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
-import { as, testAppAround } from "./support/app.ts"
+import { as, modelsDrafting, testAppAround, testAppOn } from "./support/app.ts"
 import { marcus } from "./support/members.ts"
 import { pressed } from "./support/press.ts"
 
@@ -86,30 +100,92 @@ const boundChecked = <A, E, R>(query: Pending<A, E, R>): Pending<A, E, R> =>
       : Effect.void
   })
 
+/** What a test does with each statement of a batch as it is built, before D1 is handed any of them. */
+type Checked = <A, E, R>(query: Pending<A, E, R>) => Pending<A, E, R>
+
 /**
  * Each statement of a batch counted as it is built; the tuple keeps the types of the statements as given. The first
  * signature is stated over the second, which is the one checked: it maps in place, so statement `i` stays at `i`, and
  * every test below decodes its answers by position (a batch handed on in another order fails all of them).
  */
-function countedEach<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(queries: Queries): Queries
-function countedEach<E, R>(queries: ReadonlyArray<Pending<unknown, E, R>>): ReadonlyArray<Pending<unknown, E, R>> {
-  return A.map(queries, boundChecked)
+function countedEach<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(input: {
+  readonly queries: Queries
+  readonly checked: Checked
+}): Queries
+function countedEach<E, R>(input: {
+  readonly queries: ReadonlyArray<Pending<unknown, E, R>>
+  readonly checked: Checked
+}): ReadonlyArray<Pending<unknown, E, R>> {
+  return A.map(input.queries, (query) => input.checked(query))
 }
+
+/** D1 as it is, each statement of a batch `checked` first and each batch `around` its own run, told its statements. */
+const watchedD1 = (input: {
+  readonly checked: Checked
+  readonly around: (statements: number) => <A, E, R>(batch: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+}) =>
+  Layer.effect(
+    D1,
+    Effect.gen(function* () {
+      const d1 = yield* D1
+      const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+        queries: Queries
+      ) => d1.batch(countedEach({ queries, checked: input.checked })).pipe(input.around(queries.length))
+      const run: D1Shape["run"] = d1.run
+      return D1.of({ run, batch })
+    })
+  )
 
 // D1 as it is, refusing a batch with a statement that binds more than the store says any does, whatever the file, or a
 // text of more bytes than D1 takes.
-const CountedD1 = Layer.effect(
-  D1,
-  Effect.gen(function* () {
-    const d1 = yield* D1
-    const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
-      queries: Queries
-    ) => d1.batch(countedEach(queries))
-    const run: D1Shape["run"] = d1.run
-    return D1.of({ run, batch })
-  })
-)
+const CountedD1 = watchedD1({ checked: boundChecked, around: () => (batch) => batch })
 const App = testAppAround(ImportStoreD1.pipe(Layer.fresh, Layer.provide(CountedD1)))
+
+/** The most of each thing D1 limits that `DraftRows`' batches held, and why a batch failed. */
+interface Most {
+  readonly statements: number
+  readonly bound: number
+  readonly boundBytes: number
+  readonly statementBytes: number
+  readonly failed: ReadonlyArray<string>
+}
+const nothingWritten: Most = { statements: 0, bound: 0, boundBytes: 0, statementBytes: 0, failed: [] }
+const most = MutableRef.make(nothingWritten)
+
+/** One statement, its size kept in `most` as it is built. */
+const measured: Checked = (query) =>
+  Effect.tap(query, (built) =>
+    Effect.sync(() => {
+      const [text, values] = built.statement.compile()
+      MutableRef.update(most, (held) => ({
+        ...held,
+        bound: Math.max(held.bound, values.length),
+        boundBytes: A.reduce(values, held.boundBytes, (longest, value) => Math.max(longest, bytesOf(value))),
+        statementBytes: Math.max(held.statementBytes, bytesOf(text))
+      }))
+    })
+  )
+
+// The rows `DraftRows` writes, through the store the model Worker uses on a D1 that keeps what its batches held.
+const MeasuredD1 = watchedD1({
+  checked: measured,
+  around: (statements) => (batch) =>
+    Effect.suspend(() => {
+      MutableRef.update(most, (held) => ({ ...held, statements: Math.max(held.statements, statements) }))
+      return Effect.tapCause(batch, (cause) =>
+        Effect.sync(() =>
+          MutableRef.update(most, (held) => ({ ...held, failed: A.append(held.failed, Cause.pretty(cause)) }))
+        )
+      )
+    })
+})
+const GroupApp = DraftStoreD1.pipe(
+  Layer.fresh,
+  Layer.provide(MeasuredD1),
+  Layer.provide(SecureRandom.layerWebCrypto),
+  modelsDrafting,
+  testAppOn
+)
 
 const org = OrganizationId.make("org_prairie")
 const at = "2026-11-21T00:00:00.000Z"
@@ -443,5 +519,145 @@ layer(App)("a confirm of a file of 50,000 rows", (it) => {
       const held = yield* savedFor(id)
       expect([refused.kind, done.kind, held]).toEqual(["ItemsChanged", "Confirmed", [[1, 0]]])
     })
+  )
+})
+
+/**
+ * The file `seeded` staged, sent back to where an upload is once its last piece arrived and before it is staged: its
+ * pieces waiting in `importUploadChunk` and no draft. Staging it is then the app's own, with no piece sent over HTTP.
+ */
+const uploadedAgain = Effect.fn("uploadedAgain")(function* (
+  id: ImportId
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`INSERT INTO importUpload (id, organizationId, actorId, actorName, requestKey, fileName, headJson, rowCount,
+      chunkCount, createdAt)
+    SELECT id, organizationId, actorId, actorName, id, fileName, headJson, rowCount,
+      (SELECT COUNT(*) FROM importChunk WHERE importId = ${id}), createdAt
+    FROM importDraft WHERE id = ${id}`
+  yield* sql`INSERT INTO importUploadChunk (organizationId, uploadId, seq, rowCount, rowsJson)
+    SELECT organizationId, importId, seq, json_array_length(rowsJson), rowsJson FROM importChunk WHERE importId = ${id}`
+  yield* sql`DELETE FROM importChunk WHERE importId = ${id}`
+  yield* sql`DELETE FROM importDraft WHERE id = ${id}`
+})
+
+/** A read of the database, which lets the host's deliveries run between a test's steps. */
+const tick = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`SELECT 1`.pipe(Effect.orDie)
+})
+
+/** Runs `effect` while the clock moves on by 25 ms at a time, with a read of the database between. */
+const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
+
+/** The import's stored decisions once there are `n` of them, or as they are once a batch of `DraftRows` failed. */
+const savedOnce = (input: { readonly id: ImportId; readonly n: number }) =>
+  savedFor(input.id).pipe(
+    Effect.repeat({
+      until: (held) =>
+        A.isReadonlyArrayNonEmpty(MutableRef.get(most).failed) || A.some(held, ([saved]) => saved === input.n)
+    })
+  )
+
+/** What `effect` answers, with the milliseconds it took by the machine's clock. */
+const timed = Effect.fnUntraced(function* <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.fn.Return<{ readonly answer: A; readonly millis: number }, E, R> {
+  const now = TestClock.withLive(Clock.currentTimeMillis)
+  const from = yield* now
+  const answer = yield* effect
+  const to = yield* now
+  return { answer, millis: to - from }
+})
+
+/** A line in the run's own output: the tests' console keeps what is logged to itself. */
+const printed = (line: string) => Console.log(line).pipe(Effect.provideService(Console.Console, globalThis.console))
+
+const [ImportReview] = Catalog.queries
+const reviewText = S.encodeEffect(S.fromJsonString(O.getOrThrow(O.fromUndefinedOr(ImportReview.definition.success))))
+
+layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
+  it.effect(
+    "every row is written within D1's limits, and the review that opens on them is measured",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError,
+      Models | SqlClient.SqlClient | Scope.Scope
+    > {
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000d0")
+      yield* seeded(id, 0)
+      yield* uploadedAgain(id)
+      const models = yield* Models
+      const server = yield* models.catalogServer
+      const member = yield* models.catalogMember
+      const headers = R.singleton(actingAsHeader, "mem_marcus")
+      const columns = yield* ColumnsText.encodeEffect(
+        fieldColumnsOf(matchColumns({ table: StagedTable.make(Struct.assign(head, { rows: [] })), choices: [] }))
+      )
+      yield* server
+        .BeginUpload({ uploadId: id, rows: maxStagedRows, pieces: maxStagedRows / 500 }, { headers })
+        .pipe(Effect.orDie)
+      const staged = yield* server
+        .StageImport(
+          { importId: id, fileName: head.fileName, rows: maxStagedRows, columns },
+          { commandId: id, headers }
+        )
+        .pipe(Effect.orDie)
+      yield* delivering(member.ImportReview({ importId: id }, { atLeast: staged.commits, headers }).pipe(Effect.orDie))
+
+      // The staging's own batch is not the one this test is about.
+      yield* Effect.sync(() => MutableRef.set(most, nothingWritten))
+      const rows = yield* GroupRows.encodeEffect([counted(maxStagedRows, (n) => `row-${n + 2}`)])
+      const decided = yield* member
+        .DecideGroup(
+          {
+            importId: id,
+            step: "leave-out-all",
+            opening: 0,
+            seen: 0,
+            madeOn: 0,
+            patch: '[{"kind":"LeaveOut"}]',
+            rows,
+            count: maxStagedRows,
+            label: "Leave out 50,000 rows",
+            redoes: O.none(),
+            notice: ""
+          },
+          { headers }
+        )
+        .pipe(Effect.orDie)
+      const written = yield* savedOnce({ id, n: maxStagedRows }).pipe(delivering, timed)
+      const wrote = MutableRef.get(most)
+      yield* printed(
+        `[measured] DecideGroup over ${maxStagedRows} rows: ${wrote.statements} statements in the largest batch, ` +
+          `${wrote.bound} values bound at most, the longest ${wrote.boundBytes} bytes, ` +
+          `the longest statement ${wrote.statementBytes} bytes, written in ${written.millis} ms`
+      )
+      expect([wrote.failed, written.answer]).toEqual([[], [[maxStagedRows, 0]]])
+      // D1's documented limits (https://developers.cloudflare.com/d1/platform/limits/): 100 bound values a statement,
+      // 100,000 bytes of SQL a statement, 2,000,000 bytes a stored value.
+      expect(wrote.bound).toBeLessThanOrEqual(100)
+      expect(wrote.statementBytes).toBeLessThanOrEqual(100_000)
+      expect(wrote.boundBytes).toBeLessThanOrEqual(longestBound)
+      // One statement a row and a few for the act itself. This is the store's own count, not a limit of D1: the same
+      // page allows 10,000 queries an invocation by default on the paid plan and does not say whether each statement
+      // of a batch is one.
+      expect(wrote.statements).toBeGreaterThanOrEqual(maxStagedRows)
+      expect(wrote.statements).toBeLessThanOrEqual(maxStagedRows + 20)
+
+      const review = yield* member
+        .ImportReview({ importId: id }, { atLeast: decided.commits, headers })
+        .pipe(Effect.orDie, delivering, timed)
+      const text = yield* reviewText(review.answer)
+      yield* printed(
+        `[measured] ImportReview of ${review.answer.decisions.length} decided rows: ${bytesOf(text)} bytes as JSON, ` +
+          `read in ${review.millis} ms`
+      )
+      expect(review.answer.decisions.length).toBe(maxStagedRows)
+      expect(A.every(review.answer.decisions, ({ decision }) => RowDecision.equivalence(decision, out))).toBe(true)
+    }, Effect.scoped),
+    // One file seeded, staged, decided and read twice. No run has timed it yet; the limit is the big confirm's.
+    240_000
   )
 })
