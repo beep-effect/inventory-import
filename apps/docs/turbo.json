@@ -4,14 +4,18 @@
   "tasks": {
     "build": {
       "dependsOn": ["transit"],
-      "cache": false,
+      "outputs": ["dist/**", "$TURBO_ROOT$/.data/docs/model.json"],
       "env": ["DOCS_WORKERS_DEV_HOSTNAME"],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "!test/**",
+        ".env",
+        ".env.*",
         "$TURBO_ROOT$/{apps,packages}/**/src/**",
-        "$TURBO_ROOT$/{apps,packages}/**/package.json",
-        "$TURBO_ROOT$/{apps,packages}/**/tsconfig.json",
+        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,css}",
+        "$TURBO_ROOT$/{bun.lock,package.json,bunfig.toml,.bun-version,.tool-versions,turbo.json,tsconfig*.json}",
+        "$TURBO_ROOT$/packages/patches/**/*.patch",
+        "$TURBO_ROOT$/*.{ts,mts,cts,js,mjs,cjs}",
+        "!$TURBO_ROOT$/**/{.data,.turbo,.scratch,dist,coverage}/**",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**"
       ]
