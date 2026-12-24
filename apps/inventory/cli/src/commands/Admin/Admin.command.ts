@@ -128,12 +128,16 @@ const found = Command.make(
   })
 )
 
+const accountHistory = "We keep the record of what operators did to people's accounts because it names no organization."
+
 const remove = Command.make(
   "remove-organization",
   {
     url: Flag.String("url").pipe(Flag.withSchema(S.URLFromString), Flag.withDescription("The inventory site URL")),
     organization: Flag.String("organization").pipe(Flag.withDescription("The organization id to erase")),
-    slug: Flag.String("slug").pipe(Flag.withDescription("Type the exact stored slug to confirm permanent deletion"))
+    slug: Flag.String("slug").pipe(
+      Flag.withDescription(`Type the exact stored slug to confirm permanent deletion. ${accountHistory}`)
+    )
   },
   Effect.fn("admin.removeOrganization")(function* (flags: {
     readonly url: URL
@@ -145,6 +149,7 @@ const remove = Command.make(
       !(flags.url.protocol === "http:" && A.contains(loopbackHosts, flags.url.hostname))
     )
       return yield* failed("Give an HTTPS site URL; plain HTTP is accepted only for localhost.")
+    yield* Console.log(accountHistory)
     const body = yield* DepartureRequest.decodeEffect({ organizationId: flags.organization, slug: flags.slug }).pipe(
       Effect.mapError(() => failed("Give the organization id and type its exact slug to confirm deletion."))
     )
@@ -170,7 +175,7 @@ const remove = Command.make(
       Effect.mapError(() => failed("The site did not return a departure report."))
     )
     yield* Console.log(
-      `Organization removed. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}.`
+      `Organization removed. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}. ${accountHistory}`
     )
   })
 ).pipe(

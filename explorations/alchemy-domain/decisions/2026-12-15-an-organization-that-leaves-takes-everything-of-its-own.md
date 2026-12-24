@@ -23,6 +23,8 @@ governs:
   - packages/catalog/domain/src/Upload/ForgetUpload.rewrite.ts#ForgetUpload
   - packages/knowledge/domain/src/WorkItem/ForgetWorkItem.rewrite.ts#ForgetWorkItem
   - packages/usage/domain/src/Allowance/ForgetAllowance.rewrite.ts#ForgetAllowance
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-24-keep-operator-account-history#operator activity on sign-in accounts"
 ---
 
 Asked as move 6 (people) began.

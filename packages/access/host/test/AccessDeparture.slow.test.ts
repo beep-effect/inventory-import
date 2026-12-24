@@ -85,6 +85,13 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       })
       expect(shared.status).toBe(200)
       yield* sql`UPDATE apikey SET metadata = 'invalid' WHERE name = 'Unknown'`.pipe(Effect.orDie)
+      yield* sql`INSERT INTO operatorActivity (id, operatorId, operatorName, memberId, memberName, action, createdAt)
+        VALUES ('action_one', 'usr_dana', 'Dana', 'usr_marcus', 'Marcus', 'ban', '2026-12-01T00:00:00.000Z')`.pipe(
+        Effect.orDie
+      )
+      const audit = sql`SELECT * FROM operatorActivity ORDER BY id`.pipe(Effect.orDie)
+      const before = yield* audit
+      expect(before.length).toBeGreaterThan(0)
       const premature = yield* sweep({ request, children: [] }).pipe(Effect.flip, Effect.orDie)
       expect(premature.during).toBe("Write")
       const closed = yield* records.close(request)
@@ -99,6 +106,8 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       }).pipe(Effect.flatMap(created), Effect.orDie)
       const unresolved = yield* sweep({ request, children: [] })
       expect(unresolved).toBe(1)
+      const after = yield* audit
+      expect(after).toEqual(before)
       const keys = yield* sql`SELECT name FROM apikey ORDER BY name`.pipe(Effect.orDie)
       expect(keys).toEqual([{ name: "North" }, { name: "Unknown" }])
       const memberships =

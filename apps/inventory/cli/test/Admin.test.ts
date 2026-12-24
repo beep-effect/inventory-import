@@ -156,7 +156,8 @@ it.effect(
     ])
     assertSuccess(answer.result, undefined)
     expect(answer.out).toEqual([
-      "Organization removed. Unassigned historical records retained: 2. Personal keys without readable ownership retained: 3."
+      "We keep the record of what operators did to people's accounts because it names no organization.",
+      "Organization removed. Unassigned historical records retained: 2. Personal keys without readable ownership retained: 3. We keep the record of what operators did to people's accounts because it names no organization."
     ])
   })
 )
