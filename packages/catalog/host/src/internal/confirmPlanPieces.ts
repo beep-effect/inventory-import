@@ -19,6 +19,7 @@ import { piece } from "./pieces.ts"
 /**
  * Which ordered list a stored plan piece belongs to
  *
+ * @see {@link PieceKind.Encoded} for the input alternatives `"Rows"` and `"Replacements"`
  * @category models
  */
 export const PieceKind = LiteralKit(["Rows", "Replacements"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace PieceKind {
   /**
    * The stored list discriminator, Rows or Replacements.
    *
+   * @see {@link PieceKind} for the schema that distinguishes the cases `"Rows"` and `"Replacements"`
    * @category models
    */
   export type Encoded = "Rows" | "Replacements"
