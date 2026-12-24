@@ -40,7 +40,10 @@ const shard = Flag.String("shard").pipe(
   Flag.withDescription("Run one slice of the chosen mutants, as <index>/<total> (e.g. 1/4)"),
   Flag.optional
 )
-const jobs = Flag.Int("jobs").pipe(Flag.withDescription("Mutants run at once"), Flag.withDefault(2))
+const jobs = Flag.Int("jobs").pipe(
+  Flag.withDescription("Copies run at once: the unchanged ones first, then the mutants"),
+  Flag.withDefault(2)
+)
 const keep = Flag.Boolean("keep").pipe(
   Flag.withDescription("Keep each copy, with its result.json and vitest.log, after it is classified"),
   Flag.withDefault(false)
