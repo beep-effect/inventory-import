@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
  * The chosen file could not be read any more: it was moved, renamed, deleted or changed on disk after it was chosen.
  * `cause` is what the browser rejected with (`NotReadableError`, `NotFoundError`), kept whole for the log.
  *
+ * @see {@link FileMoved.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique symbol }>($I.id("FileMoved"))(
@@ -41,6 +42,7 @@ export declare namespace FileMoved {
   /**
    * `FileMoved` as it is encoded.
    *
+   * @see {@link FileMoved} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {

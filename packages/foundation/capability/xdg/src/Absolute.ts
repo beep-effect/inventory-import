@@ -111,6 +111,7 @@ export const absolutePathPattern: RegExp = new RegExp(`${posixAbsolute.source}|$
  * AbsolutePosixPath.is("C:\\state") // => false
  * ```
  *
+ * @see {@link AbsolutePosixPath.Encoded} for the absolute posix path supplied as a string
  * @category models
  */
 export const AbsolutePosixPath = S.String.check(
@@ -129,6 +130,7 @@ export declare namespace AbsolutePosixPath {
   /**
    * {@link AbsolutePosixPath} as it is encoded.
    *
+   * @see {@link AbsolutePosixPath} for the schema that checks the absolute posix path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -153,6 +155,7 @@ export declare namespace AbsolutePosixPath {
  * AbsolutePath.is("relative") // => false
  * ```
  *
+ * @see {@link AbsolutePath.Encoded} for the absolute path supplied as a string
  * @category models
  */
 export const AbsolutePath = S.String.check(
@@ -171,6 +174,7 @@ export declare namespace AbsolutePath {
   /**
    * {@link AbsolutePath} as it is encoded.
    *
+   * @see {@link AbsolutePath} for the schema that checks the absolute path supplied as a string
    * @category models
    */
   export type Encoded = string

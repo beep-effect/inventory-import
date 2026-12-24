@@ -45,6 +45,7 @@ const to = S.String.pipe(S.annotateKey({ description: "The kept file the package
  *
  * What `patches carry` did with each package's patches: carried them, stopped on one, could not read them as one package's, or had nothing to do.
  *
+ * @see {@link PatchesCarryFinding.Encoded} for the input alternatives including `Nothing.Encoded` and `Carried.Encoded`
  * @category models
  */
 export const PatchesCarryFinding = S.TaggedUnion({
@@ -185,6 +186,7 @@ export declare namespace PatchesCarryFinding {
   /**
    * The encoded form accepted by the `PatchesCarryFinding` schema.
    *
+   * @see {@link PatchesCarryFinding} for the schema that distinguishes the cases including `Nothing.Encoded` and `Carried.Encoded`
    * @category models
    */
   export type Encoded = Nothing.Encoded | Carried.Encoded | Stopped.Encoded | Unread.Encoded

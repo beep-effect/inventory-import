@@ -48,6 +48,7 @@ export const PFFEXPORT_MESSAGES_SUFFIX = ".messages.jsonl"
  * relative to the export root (so it also says which target tree the item came from), and `body`, `eml` and
  * `attachments` reference the same child artifacts reported on the archive export result.
  *
+ * @see {@link PffexportMessageRecord.Encoded} for fields such as `attachments` and `body`
  * @category models
  */
 export class PffexportMessageRecord extends S.Opaque<PffexportMessageRecord, { readonly brand: unique symbol }>()(
@@ -127,6 +128,7 @@ export declare namespace PffexportMessageRecord {
   /**
    * Encoded representation of {@link PffexportMessageRecord}.
    *
+   * @see {@link PffexportMessageRecord} for the schema that checks fields such as `attachments` and `body`
    * @category models
    */
   export interface Encoded {

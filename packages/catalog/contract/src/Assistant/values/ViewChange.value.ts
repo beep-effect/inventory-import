@@ -29,6 +29,7 @@ export const Text = (max: number) => S.String.check(S.isMaxLength(max))
  *
  * Order the table by one column. It replaces the order the table had.
  *
+ * @see {@link SortChange.Encoded} for fields such as `kind` and `column`
  * @category models
  */
 export class SortChange extends S.Opaque<SortChange, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace SortChange {
   /**
    * `SortChange` on the wire.
    *
+   * @see {@link SortChange} for the schema that checks fields such as `kind` and `column`
    * @category models
    */
   export interface Encoded {
@@ -58,6 +60,7 @@ export declare namespace SortChange {
  *
  * Keep only the rows whose column passes a comparison. It replaces any filter the column had.
  *
+ * @see {@link FilterChange.Encoded} for fields such as `kind` and `column`
  * @category models
  */
 export class FilterChange extends S.Opaque<FilterChange, { readonly brand: unique symbol }>()(
@@ -79,6 +82,7 @@ export declare namespace FilterChange {
   /**
    * `FilterChange` on the wire.
    *
+   * @see {@link FilterChange} for the schema that checks fields such as `kind` and `column`
    * @category models
    */
   export interface Encoded {
@@ -104,6 +108,7 @@ export const maxSearchText = 200
  * Put words into the table's one search box, which finds each of them in any order. Only a table whose request
  * says it has a search box allows it.
  *
+ * @see {@link SearchChange.Encoded} for the `kind` and `text` fields
  * @category models
  */
 export class SearchChange extends S.Opaque<SearchChange, { readonly brand: unique symbol }>()(
@@ -125,6 +130,7 @@ export declare namespace SearchChange {
   /**
    * `SearchChange` on the wire.
    *
+   * @see {@link SearchChange} for the schema that checks the `kind` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -140,6 +146,7 @@ export declare namespace SearchChange {
  *
  * Show one column the view had hidden.
  *
+ * @see {@link ShowChange.Encoded} for the `kind` and `column` fields
  * @category models
  */
 export class ShowChange extends S.Opaque<ShowChange, { readonly brand: unique symbol }>()(
@@ -152,6 +159,7 @@ export declare namespace ShowChange {
   /**
    * `ShowChange` on the wire.
    *
+   * @see {@link ShowChange} for the schema that checks the `kind` and `column` fields
    * @category models
    */
   export interface Encoded {
@@ -167,6 +175,7 @@ export declare namespace ShowChange {
  *
  * Hide one column. A column the table always shows cannot be hidden: `checkCommand` refuses it.
  *
+ * @see {@link HideChange.Encoded} for the `kind` and `column` fields
  * @category models
  */
 export class HideChange extends S.Opaque<HideChange, { readonly brand: unique symbol }>()(
@@ -179,6 +188,7 @@ export declare namespace HideChange {
   /**
    * `HideChange` on the wire.
    *
+   * @see {@link HideChange} for the schema that checks the `kind` and `column` fields
    * @category models
    */
   export interface Encoded {
@@ -194,6 +204,7 @@ export declare namespace HideChange {
  *
  * Put part of the view back as the table opens: its filters, its order, its search, its columns, or all of them.
  *
+ * @see {@link ClearChange.Encoded} for the `kind` and `what` fields
  * @category models
  */
 export class ClearChange extends S.Opaque<ClearChange, { readonly brand: unique symbol }>()(
@@ -206,6 +217,7 @@ export declare namespace ClearChange {
   /**
    * `ClearChange` on the wire.
    *
+   * @see {@link ClearChange} for the schema that checks the `kind` and `what` fields
    * @category models
    */
   export interface Encoded {
@@ -221,6 +233,7 @@ export declare namespace ClearChange {
  *
  * The six changes a view can take.
  *
+ * @see {@link ViewChangeKind.Encoded} for the input alternatives including `"Sort"` and `"Filter"`
  * @category models
  */
 export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "Hide", "Clear"]).pipe(
@@ -233,6 +246,7 @@ export declare namespace ViewChangeKind {
   /**
    * `ViewChangeKind` on the wire.
    *
+   * @see {@link ViewChangeKind} for the schema that distinguishes the cases including `"Sort"` and `"Filter"`
    * @category models
    */
   export type Encoded = "Sort" | "Filter" | "Search" | "Show" | "Hide" | "Clear"
@@ -246,6 +260,7 @@ export declare namespace ViewChangeKind {
  * One change to a table's view, by `kind`. Branch with `ViewChange.match`. The description is given before
  * `S.toTaggedUnion`: annotating after it rebuilds the union without its `match` and `guards`.
  *
+ * @see {@link ViewChange.Encoded} for the input alternatives including `SortChange.Encoded` and `FilterChange.Encoded`
  * @category models
  */
 export const ViewChange = ViewChangeKind.mapMembers(() =>
@@ -261,6 +276,7 @@ export declare namespace ViewChange {
   /**
    * `ViewChange` on the wire.
    *
+   * @see {@link ViewChange} for the schema that distinguishes the cases including `SortChange.Encoded` and `FilterChange.Encoded`
    * @category models
    */
   export type Encoded =

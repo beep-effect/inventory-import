@@ -17,6 +17,7 @@ import { $I } from "../internal/identity.ts"
  * The sentence every error of the contract carries. Written for the person, so a screen can show it as it is; it
  * never repeats what the request sent.
  *
+ * @see {@link ReasonForPerson.Encoded} for the reason for person supplied as a string
  * @category models
  */
 export const ReasonForPerson = S.String.pipe(
@@ -29,6 +30,7 @@ export declare namespace ReasonForPerson {
   /**
    * `ReasonForPerson` on the wire.
    *
+   * @see {@link ReasonForPerson} for the schema that checks the reason for person supplied as a string
    * @category models
    */
   export type Encoded = string

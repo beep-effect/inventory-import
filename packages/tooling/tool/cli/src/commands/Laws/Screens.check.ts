@@ -30,6 +30,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What `laws screens` finds: every package with screens in both lists, or a refusal and each thing missing.
  *
+ * @see {@link ScreensFinding.Encoded} for the input alternatives including `Listed.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const ScreensFinding = S.TaggedUnion({
@@ -243,6 +244,7 @@ export declare namespace ScreensFinding {
   /**
    * The encoded form accepted by the `ScreensFinding` schema.
    *
+   * @see {@link ScreensFinding} for the schema that distinguishes the cases including `Listed.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

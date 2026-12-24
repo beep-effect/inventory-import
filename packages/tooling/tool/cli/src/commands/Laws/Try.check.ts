@@ -65,6 +65,7 @@ const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-try[\w-]*)$/)
  *
  * What `laws try` finds: nothing, or a refusal and each `try` statement; and what keeps it from being sure.
  *
+ * @see {@link TryFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const TryFinding = S.TaggedUnion({
@@ -243,6 +244,7 @@ export declare namespace TryFinding {
   /**
    * The encoded form accepted by the `TryFinding` schema.
    *
+   * @see {@link TryFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

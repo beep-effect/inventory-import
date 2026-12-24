@@ -184,6 +184,7 @@ const outputLimitFailure = libpffFailure("OutputLimit")
  * PffexportMode.is.items("items") // => true
  * ```
  *
+ * @see {@link PffexportMode.Encoded} for the input alternatives including `"all"` and `"items"`
  * @category models
  */
 export const PffexportMode =
@@ -200,6 +201,7 @@ export declare namespace PffexportMode {
   /**
    * Encoded representation of {@link PffexportMode}.
    *
+   * @see {@link PffexportMode} for the schema that distinguishes the cases including `"all"` and `"items"`
    * @category models
    */
   export type Encoded = "all" | "items" | "recovered"
@@ -216,6 +218,7 @@ export declare namespace PffexportMode {
  * PffexportFormat.is.html("html") // => true
  * ```
  *
+ * @see {@link PffexportFormat.Encoded} for the input alternatives including `"all"` and `"html"`
  * @category models
  */
 export const PffexportFormat =
@@ -232,6 +235,7 @@ export declare namespace PffexportFormat {
   /**
    * Encoded representation of {@link PffexportFormat}.
    *
+   * @see {@link PffexportFormat} for the schema that distinguishes the cases including `"all"` and `"html"`
    * @category models
    */
   export type Encoded = "all" | "html" | "rtf" | "text"
@@ -249,6 +253,7 @@ export declare namespace PffexportFormat {
  * PffexportExistingExportPolicy.is.Replace("Replace") // => true
  * ```
  *
+ * @see {@link PffexportExistingExportPolicy.Encoded} for the input alternatives `"Fail"` and `"Replace"`
  * @category models
  */
 export const PffexportExistingExportPolicy = LiteralKit(["Fail", "Replace"]).pipe(
@@ -264,6 +269,7 @@ export declare namespace PffexportExistingExportPolicy {
   /**
    * Encoded representation of {@link PffexportExistingExportPolicy}.
    *
+   * @see {@link PffexportExistingExportPolicy} for the schema that distinguishes the cases `"Fail"` and `"Replace"`
    * @category models
    */
   export type Encoded = "Fail" | "Replace"
@@ -272,6 +278,10 @@ export declare namespace PffexportExistingExportPolicy {
 /**
  * Configuration for the pffexport engine: export root, program path, mode, format, existing-export policy, optional
  * sandbox, optional output ceiling and optional per-archive timeout.
+ *
+ * **Details**
+ *
+ * {@link PffexportFormat} selects the output format. {@link PffexportExistingExportPolicy} controls how to handle a previous export.
  *
  * **Example** (Take the defaults)
  *
@@ -283,6 +293,8 @@ export declare namespace PffexportExistingExportPolicy {
  * config.existingExportPolicy // => "Fail"
  * ```
  *
+ * @see {@link PffexportEngineConfig.Encoded} for fields such as `bwrapPath` and `existingExportPolicy`
+ * @see {@link PffexportMode} for which items the engine exports
  * @category models
  */
 export class PffexportEngineConfig extends S.Opaque<PffexportEngineConfig, { readonly brand: unique symbol }>()(
@@ -352,6 +364,7 @@ export declare namespace PffexportEngineConfig {
   /**
    * Encoded representation of {@link PffexportEngineConfig}.
    *
+   * @see {@link PffexportEngineConfig} for the schema that checks fields such as `bwrapPath` and `existingExportPolicy`
    * @category models
    */
   export interface Encoded {

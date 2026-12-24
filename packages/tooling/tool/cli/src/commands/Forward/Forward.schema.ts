@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The first argument selects the forwarded CLI: the agent record, the inventory app, the knowledge CLI, the app map or the ontology. The selected CLI parses the remaining arguments.
  *
+ * @see {@link Forwarded.Encoded} for the input alternatives including `"agents"` and `"app"`
  * @category models
  */
 // literal-case: typed on the command line: the group word of `bun run beep agents|app|knowledge|map|ontology`
@@ -33,6 +34,7 @@ export declare namespace Forwarded {
   /**
    * `Forwarded` encodes as `"agents"`, `"app"`, `"knowledge"`, `"map"`, or `"ontology"`.
    *
+   * @see {@link Forwarded} for the schema that distinguishes the cases including `"agents"` and `"app"`
    * @category models
    */
   export type Encoded = "agents" | "app" | "knowledge" | "map" | "ontology"
@@ -46,6 +48,7 @@ export declare namespace Forwarded {
  * Where a forwarded CLI lives: its package's folder from the root, where it runs as its `package.json` lines run it,
  * and its entry from that folder.
  *
+ * @see {@link ForwardTarget.Encoded} for fields such as `folder` and `entry`
  * @category models
  */
 export class ForwardTarget extends S.Class<ForwardTarget, { readonly brand: unique symbol }>($I.id("ForwardTarget"))(
@@ -60,6 +63,7 @@ export declare namespace ForwardTarget {
   /**
    * The encoded value of `ForwardTarget`, written out.
    *
+   * @see {@link ForwardTarget} for the schema that checks fields such as `folder` and `entry`
    * @category models
    */
   export interface Encoded {
@@ -77,6 +81,7 @@ export declare namespace ForwardTarget {
  * A forwarded CLI ended with an exit code other than 0. It has said why itself, so nothing more is printed; the code
  * becomes `beep`'s own.
  *
+ * @see {@link ForwardFailed.Encoded} for fields such as `_tag` and `cli`
  * @category errors
  */
 export class ForwardFailed extends S.TaggedError<ForwardFailed, { readonly brand: unique symbol }>(
@@ -95,6 +100,7 @@ export declare namespace ForwardFailed {
   /**
    * The encoded value of `ForwardFailed`, written out.
    *
+   * @see {@link ForwardFailed} for the schema that checks fields such as `_tag` and `cli`
    * @category models
    */
   export interface Encoded {

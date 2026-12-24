@@ -20,6 +20,7 @@ import { ColumnKey } from "./ColumnKey.value.ts"
  *
  * The six things one press can do to one row.
  *
+ * @see {@link PatchKind.Encoded} for the input alternatives including `"Accept"` and `"Edit"`
  * @category models
  */
 export const PatchKind = LiteralKit(["Accept", "Edit", "LeaveOut", "Keep", "PutBack", "Revert"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace PatchKind {
   /**
    * The encoded value of `PatchKind`, written out.
    *
+   * @see {@link PatchKind} for the schema that distinguishes the cases including `"Accept"` and `"Edit"`
    * @category models
    */
   export type Encoded = "Accept" | "Edit" | "LeaveOut" | "Keep" | "PutBack" | "Revert"
@@ -47,6 +49,7 @@ const patchColumn = ColumnKey.pipe(S.annotateKey({ description: "The column of t
  * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions
  * and would answer that differently later. Branch with `Patch.match`.
  *
+ * @see {@link Patch.Encoded} for the input alternatives including `Accept.Encoded` and `Edit.Encoded`
  * @category models
  */
 export const Patch = PatchKind.toTaggedUnion("kind")({
@@ -108,6 +111,7 @@ export declare namespace Patch {
   /**
    * The encoded form accepted by the `Patch` schema.
    *
+   * @see {@link Patch} for the schema that distinguishes the cases including `Accept.Encoded` and `Edit.Encoded`
    * @category models
    */
   export type Encoded =

@@ -98,6 +98,7 @@ import { $I } from "../internal/identity.ts"
  * OaProfileClass.is("oa:FragmentSelector") // => false
  * ```
  *
+ * @see {@link OaProfileClass.Encoded} for the annotation classes in the profile
  * @category models
  */
 // literal-case: these are W3C OA and PROV CURIEs, spelled as the registry declares them.
@@ -115,6 +116,7 @@ export declare namespace OaProfileClass {
   /**
    * A profile class CURIE as it is written.
    *
+   * @see {@link OaProfileClass} for the schema that checks the annotation classes in the profile
    * @category models
    */
   export type Encoded =
@@ -137,6 +139,7 @@ export declare namespace OaProfileClass {
  * OaProfileProperty.is("oa:refinedBy") // => false
  * ```
  *
+ * @see {@link OaProfileProperty.Encoded} for the annotation properties in the profile
  * @category models
  */
 // literal-case: these are W3C OA, PROV, DC and AS CURIEs, spelled as the registry declares them.
@@ -165,6 +168,7 @@ export declare namespace OaProfileProperty {
   /**
    * A profile property CURIE as it is written.
    *
+   * @see {@link OaProfileProperty} for the schema that checks the annotation properties in the profile
    * @category models
    */
   export type Encoded =
@@ -203,6 +207,7 @@ export declare namespace OaProfileProperty {
  * NifExportTerm.is("nif:isString") // => false
  * ```
  *
+ * @see {@link NifExportTerm.Encoded} for the NIF terms available to the exporter
  * @category models
  */
 // literal-case: these are NIF Core CURIEs, spelled as the registry declares them.
@@ -222,6 +227,7 @@ export declare namespace NifExportTerm {
   /**
    * A NIF export CURIE as it is written.
    *
+   * @see {@link NifExportTerm} for the schema that checks the NIF terms available to the exporter
    * @category models
    */
   export type Encoded =
@@ -254,6 +260,7 @@ export declare namespace NifExportTerm {
  * ImportedActivity.guards.Creator(creator) // => true
  * ```
  *
+ * @see {@link ImportedActivity.Encoded} for the input alternatives including `Activity.Encoded` and `Creator.Encoded`
  * @category models
  */
 export const ImportedActivity = S.TaggedUnion({
@@ -338,6 +345,7 @@ export declare namespace ImportedActivity {
   /**
    * An imported activity as it is written, encoded.
    *
+   * @see {@link ImportedActivity} for the schema that distinguishes the cases including `Activity.Encoded` and `Creator.Encoded`
    * @category models
    */
   export type Encoded = Activity.Encoded | Creator.Encoded | Generator.Encoded
@@ -387,6 +395,7 @@ export const ImportedActivityPreimage = definePreimage({
  * DateTime.toEpochMillis(imported.importedAt) // => 0
  * ```
  *
+ * @see {@link ImportActivity.Encoded} for the `importedAt` field
  * @category models
  */
 export class ImportActivity extends S.Opaque<ImportActivity, { readonly brand: unique symbol }>()(
@@ -399,6 +408,7 @@ export declare namespace ImportActivity {
   /**
    * An import activity as it is written, its time in epoch milliseconds.
    *
+   * @see {@link ImportActivity} for the schema that checks the `importedAt` field
    * @category models
    */
   export interface Encoded {
@@ -510,6 +520,7 @@ export const mintImportActivityId = Effect.fn("ImportActivity.mint")(function* (
  * OaAnnotationRefusal.is("time-conflict") // => false
  * ```
  *
+ * @see {@link OaAnnotationRefusal.Encoded} for the input alternatives including `"OtherSource"` and `"UnknownKind"`
  * @category models
  */
 export const OaAnnotationRefusal = LiteralKit([
@@ -526,6 +537,7 @@ export declare namespace OaAnnotationRefusal {
   /**
    * A rejection reason as it is written.
    *
+   * @see {@link OaAnnotationRefusal} for the schema that distinguishes the cases including `"OtherSource"` and `"UnknownKind"`
    * @category models
    */
   export type Encoded = "OtherSource" | "UnknownKind" | "BodyRefused" | "TargetRefused" | "TimeConflict"
@@ -551,6 +563,9 @@ export declare namespace OaAnnotationRefusal {
  * rejection.reason // => "UnknownKind"
  * ```
  *
+ * @see {@link OaRejection.Encoded} for the `subject` and `reason` fields
+ * @see {@link OaImport} for the residual containing the rejected triples
+ * @see {@link OaAnnotationRefusal} for the reason an annotation was refused
  * @category models
  */
 export class OaRejection extends S.Opaque<OaRejection, { readonly brand: unique symbol }>()(
@@ -564,6 +579,7 @@ export declare namespace OaRejection {
   /**
    * A rejection as it is written.
    *
+   * @see {@link OaRejection} for the schema that checks the `subject` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -590,6 +606,7 @@ export declare namespace OaRejection {
  * OaEncodeRefusal.is("SplitBoundary") // => true
  * ```
  *
+ * @see {@link OaEncodeRefusal.Encoded} for the input alternatives including `"CaptureMismatch"` and `"SplitBoundary"`
  * @category models
  */
 export const OaEncodeRefusal = LiteralKit(["CaptureMismatch", "SplitBoundary", "OutOfRange", "IllFormedText"]).pipe(
@@ -602,6 +619,7 @@ export declare namespace OaEncodeRefusal {
   /**
    * An encode refusal as it is written.
    *
+   * @see {@link OaEncodeRefusal} for the schema that checks the `"CaptureMismatch" | "SplitBoundary" | "OutOfRange" | "IllFormedText"` input
    * @category models
    */
   export type Encoded = "CaptureMismatch" | "SplitBoundary" | "OutOfRange" | "IllFormedText"
@@ -618,6 +636,8 @@ export declare namespace OaEncodeRefusal {
  * OaEncodeRefused.make({ reason: "CaptureMismatch" }).reason // => "CaptureMismatch"
  * ```
  *
+ * @see {@link OaEncodeRefused.Encoded} for the `_tag` and `reason` fields
+ * @see {@link OaEncodeRefusal} for which condition prevented encoding
  * @category errors
  */
 export class OaEncodeRefused extends S.TaggedError<OaEncodeRefused, { readonly brand: unique symbol }>(
@@ -632,6 +652,7 @@ export declare namespace OaEncodeRefused {
   /**
    * An encode refusal as it is written.
    *
+   * @see {@link OaEncodeRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -653,6 +674,8 @@ export declare namespace OaEncodeRefused {
  * when an accepted annotation that shares a target or an activity carries it
  * too. Nothing is dropped silently.
  *
+ * {@link ImportedActivity} describes an imported activity. Each {@link OaRejection} records why an annotation was refused.
+ *
  * **Example** (Read an import's parts)
  *
  * ```ts
@@ -661,6 +684,8 @@ export declare namespace OaEncodeRefused {
  * typeof OaImport.make // => "function"
  * ```
  *
+ * @see {@link OaImport.Encoded} for fields such as `document` and `importedActivities`
+ * @see {@link OaDocument} for the document containing the accepted annotations
  * @category models
  */
 export class OaImport extends S.Opaque<OaImport, { readonly brand: unique symbol }>()(
@@ -682,6 +707,7 @@ export declare namespace OaImport {
   /**
    * An import as it is written.
    *
+   * @see {@link OaImport} for the schema that checks fields such as `document` and `importedActivities`
    * @category models
    */
   export interface Encoded {

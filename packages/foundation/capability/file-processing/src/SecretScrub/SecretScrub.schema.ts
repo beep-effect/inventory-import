@@ -31,6 +31,7 @@ import { $I } from "../internal/identity.ts"
  * SecretCoverage.is.Known("Unknown") // => false
  * ```
  *
+ * @see {@link SecretCoverage.Encoded} for the input alternatives `"Known"` and `"Unknown"`
  * @category models
  */
 export const SecretCoverage = LiteralKit(["Known", "Unknown"]).pipe(
@@ -45,6 +46,7 @@ export declare namespace SecretCoverage {
   /**
    * Encoded representation of {@link SecretCoverage}.
    *
+   * @see {@link SecretCoverage} for the schema that distinguishes the cases `"Known"` and `"Unknown"`
    * @category models
    */
   export type Encoded = "Known" | "Unknown"
@@ -66,6 +68,7 @@ export declare namespace SecretCoverage {
  * SecretResidue.is.Clear("Unresolved") // => false
  * ```
  *
+ * @see {@link SecretResidue.Encoded} for the input alternatives including `"Clear"` and `"Present"`
  * @category models
  */
 export const SecretResidue = LiteralKit(["Clear", "Present", "Unresolved"]).pipe(
@@ -80,6 +83,7 @@ export declare namespace SecretResidue {
   /**
    * Encoded representation of {@link SecretResidue}.
    *
+   * @see {@link SecretResidue} for the schema that distinguishes the cases including `"Clear"` and `"Present"`
    * @category models
    */
   export type Encoded = "Clear" | "Present" | "Unresolved"
@@ -100,6 +104,7 @@ export declare namespace SecretResidue {
  * SecretRetentionClass.Enum.ScrubProof // => "ScrubProof"
  * ```
  *
+ * @see {@link SecretRetentionClass.Encoded} for the input alternatives including `"TransientRaw"` and `"ScrubProof"`
  * @category models
  */
 export const SecretRetentionClass = LiteralKit(["TransientRaw", "ScrubProof", "Audit"]).pipe(
@@ -114,6 +119,7 @@ export declare namespace SecretRetentionClass {
   /**
    * Encoded representation of {@link SecretRetentionClass}.
    *
+   * @see {@link SecretRetentionClass} for the schema that distinguishes the cases including `"TransientRaw"` and `"ScrubProof"`
    * @category models
    */
   export type Encoded = "TransientRaw" | "ScrubProof" | "Audit"
@@ -136,6 +142,7 @@ export declare namespace SecretRetentionClass {
  * SecretEvidenceState.is.residue("matched") // => false
  * ```
  *
+ * @see {@link SecretEvidenceState.Encoded} for the input alternatives including `"matched"` and `"residue"`
  * @category models
  */
 // literal-case: mirrors the credential pattern bank's match state words, carried into the evidence unchanged
@@ -152,6 +159,7 @@ export declare namespace SecretEvidenceState {
   /**
    * Encoded representation of {@link SecretEvidenceState}.
    *
+   * @see {@link SecretEvidenceState} for the schema that distinguishes the cases including `"matched"` and `"residue"`
    * @category models
    */
   export type Encoded = "matched" | "residue" | "unresolved"
@@ -181,6 +189,7 @@ const EpochMillis = S.Natural.check(S.isLessThanOrEqualTo(8_000_000_000_000_000)
  * SecretRetentionRecord.is(record) // => true
  * ```
  *
+ * @see {@link SecretRetentionRecord.Encoded} for fields such as `retentionClass` and `createdAtEpochMillis`
  * @category models
  */
 export class SecretRetentionRecord extends S.Opaque<SecretRetentionRecord, { readonly brand: unique symbol }>()(
@@ -215,6 +224,7 @@ export declare namespace SecretRetentionRecord {
   /**
    * Encoded representation of {@link SecretRetentionRecord}.
    *
+   * @see {@link SecretRetentionRecord} for the schema that checks fields such as `retentionClass` and `createdAtEpochMillis`
    * @category models
    */
   export interface Encoded {
@@ -240,6 +250,7 @@ export declare namespace SecretRetentionRecord {
  * SecretCategoryCount.make({ category: "jwt", count: 1 }).count // => 1
  * ```
  *
+ * @see {@link SecretCategoryCount.Encoded} for the `category` and `count` fields
  * @category models
  */
 export class SecretCategoryCount extends S.Opaque<SecretCategoryCount, { readonly brand: unique symbol }>()(
@@ -276,6 +287,7 @@ export declare namespace SecretCategoryCount {
   /**
    * Encoded representation of {@link SecretCategoryCount}.
    *
+   * @see {@link SecretCategoryCount} for the schema that checks the `category` and `count` fields
    * @category models
    */
   export interface Encoded {
@@ -300,6 +312,7 @@ export declare namespace SecretCategoryCount {
  * Effect.runSync(SecretEvidence.Collection.FromJson.encodeEffect([])) // => "[]"
  * ```
  *
+ * @see {@link SecretEvidence.Encoded} for fields such as `category` and `count`
  * @category models
  */
 export class SecretEvidence extends S.Opaque<SecretEvidence, { readonly brand: unique symbol }>()(
@@ -342,6 +355,7 @@ export declare namespace SecretEvidence {
   /**
    * Encoded representation of {@link SecretEvidence}.
    *
+   * @see {@link SecretEvidence} for the schema that checks fields such as `category` and `count`
    * @category models
    */
   export interface Encoded {
@@ -380,6 +394,7 @@ export declare namespace SecretEvidence {
  * proof.bankVersion // => "credential-pattern-bank/v1"
  * ```
  *
+ * @see {@link SecretScrubProof.Encoded} for fields such as `bankVersion` and `counts`
  * @category models
  */
 export class SecretScrubProof extends S.Opaque<SecretScrubProof, { readonly brand: unique symbol }>()(
@@ -401,6 +416,7 @@ export declare namespace SecretScrubProof {
   /**
    * Encoded representation of {@link SecretScrubProof}.
    *
+   * @see {@link SecretScrubProof} for the schema that checks fields such as `bankVersion` and `counts`
    * @category models
    */
   export interface Encoded {
@@ -428,6 +444,7 @@ export declare namespace SecretScrubProof {
  * SecretScrubInput.make({ text: "public text" }).coverage // => "Known"
  * ```
  *
+ * @see {@link SecretScrubInput.Encoded} for the `text` and `coverage` fields
  * @category models
  */
 export class SecretScrubInput extends S.Opaque<SecretScrubInput, { readonly brand: unique symbol }>()(
@@ -446,6 +463,7 @@ export declare namespace SecretScrubInput {
   /**
    * Encoded representation of {@link SecretScrubInput}.
    *
+   * @see {@link SecretScrubInput} for the schema that checks the `text` and `coverage` fields
    * @category models
    */
   export interface Encoded {
@@ -474,6 +492,7 @@ export declare namespace SecretScrubInput {
  * SecretScrubResult.is(result) // => true
  * ```
  *
+ * @see {@link SecretScrubResult.Encoded} for fields such as `sanitizedText` and `coverage`
  * @category models
  */
 export class SecretScrubResult extends S.Opaque<SecretScrubResult, { readonly brand: unique symbol }>()(
@@ -536,6 +555,7 @@ export declare namespace SecretScrubResult {
   /**
    * Encoded representation of {@link SecretScrubResult}.
    *
+   * @see {@link SecretScrubResult} for the schema that checks fields such as `sanitizedText` and `coverage`
    * @category models
    */
   export interface Encoded {

@@ -20,6 +20,7 @@ import { Generation, MachineName, RegisterAddress, RegisterUnitId } from "./Role
 /**
  * A T3 Code provider instance's id, as `t3 thread start --provider` takes it
  *
+ * @see {@link ProviderInstance.Encoded} for the provider instance supplied as a string
  * @category models
  */
 export const ProviderInstance = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
@@ -34,6 +35,7 @@ export declare namespace ProviderInstance {
   /**
    * The encoded form accepted by the `ProviderInstance` schema.
    *
+   * @see {@link ProviderInstance} for the schema that checks the provider instance supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -42,6 +44,7 @@ export declare namespace ProviderInstance {
 /**
  * A model's slug, as `t3 thread start --model` takes it
  *
+ * @see {@link ModelSlug.Encoded} for the model slug supplied as a string
  * @category models
  */
 export const ModelSlug = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
@@ -54,6 +57,7 @@ export declare namespace ModelSlug {
   /**
    * The encoded form accepted by the `ModelSlug` schema.
    *
+   * @see {@link ModelSlug} for the schema that checks the model slug supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -66,6 +70,7 @@ const optionKey = S.String.check(S.isPattern(/^(?:reasoningEffort=medium|effort=
 /**
  * One T3 thread to start in this clone: its title, its first message, and the account and model it runs on
  *
+ * @see {@link ThreadOpening.Encoded} for fields such as `title` and `message`
  * @category models
  */
 export class ThreadOpening extends S.Opaque<ThreadOpening, { readonly brand: unique symbol }>()(
@@ -87,6 +92,7 @@ export declare namespace ThreadOpening {
   /**
    * The encoded form accepted by the `ThreadOpening` schema.
    *
+   * @see {@link ThreadOpening} for the schema that checks fields such as `title` and `message`
    * @category models
    */
   export interface Encoded {
@@ -101,6 +107,7 @@ export declare namespace ThreadOpening {
 /**
  * The account and model a successor thread is started on
  *
+ * @see {@link SuccessorAccount.Encoded} for fields such as `provider` and `option`
  * @category models
  */
 export class SuccessorAccount extends S.Opaque<SuccessorAccount, { readonly brand: unique symbol }>()(
@@ -115,6 +122,7 @@ export declare namespace SuccessorAccount {
   /**
    * The encoded form accepted by the `SuccessorAccount` schema.
    *
+   * @see {@link SuccessorAccount} for the schema that checks fields such as `provider` and `option`
    * @category models
    */
   export interface Encoded {
@@ -139,6 +147,7 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or g
  * was claimed or released before the row was written; `Raced` when another session wrote the record first;
  * `RecordFailed` when the record could not be read or written; `StartFailed` when the T3 CLI could not start it.
  *
+ * @see {@link SuccessorOutcome.Encoded} for the cases tagged `Started` and `StartedUnrecorded` among others
  * @category models
  */
 export const SuccessorOutcome = S.TaggedUnion({
@@ -162,6 +171,7 @@ export declare namespace SuccessorOutcome {
   /**
    * What became of filling a lapsed lease, written out
    *
+   * @see {@link SuccessorOutcome} for the schema that checks the cases tagged `Started` and `StartedUnrecorded` among others
    * @category models
    */
   export type Encoded =

@@ -560,6 +560,7 @@ export const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]
  *
  * What a `try` statement has beside its block: a `catch`, a `finally`, or both.
  *
+ * @see {@link TryForm.Encoded} for the input alternatives including `"Catch"` and `"Finally"`
  * @category models
  */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
@@ -577,6 +578,7 @@ export declare namespace TryForm {
   /**
    * The encoded value of `TryForm`, written out.
    *
+   * @see {@link TryForm} for the schema that distinguishes the cases including `"Catch"` and `"Finally"`
    * @category models
    */
   export type Encoded = "Catch" | "Finally" | "Both"

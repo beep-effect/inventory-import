@@ -342,6 +342,7 @@ const isHookCall: {
  *
  * What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why.
  *
+ * @see {@link Verdict.Encoded} for the cases tagged `Steady` and `Prop` among others
  * @category models
  */
 export const Verdict = S.Union([
@@ -357,6 +358,7 @@ export declare namespace Verdict {
   /**
    * The encoded value of `Verdict`, written out.
    *
+   * @see {@link Verdict} for the schema that checks the cases tagged `Steady` and `Prop` among others
    * @category models
    */
   export type Encoded =
@@ -1167,6 +1169,7 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
  * What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look; or
  * where and why the law stopped. What it spent either way.
  *
+ * @see {@link ScreenRefs.Encoded} for the input alternatives `Read.Encoded` and `Stopped.Encoded`
  * @category models
  */
 export const ScreenRefs = S.TaggedUnion({
@@ -1242,6 +1245,7 @@ export declare namespace ScreenRefs {
   /**
    * The encoded form accepted by the `ScreenRefs` schema.
    *
+   * @see {@link ScreenRefs} for the schema that distinguishes the cases `Read.Encoded` and `Stopped.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Stopped.Encoded

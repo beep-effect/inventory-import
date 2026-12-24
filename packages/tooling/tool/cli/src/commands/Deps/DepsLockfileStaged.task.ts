@@ -44,6 +44,7 @@ export const resolvesLockfile = (path: string): boolean =>
  * What `deps lockfile --staged` did: nothing to do, bun.lock already current, bun.lock added to the commit, bun.lock
  * left alone, or bun could not resolve.
  *
+ * @see {@link LockfileStagedFinding.Encoded} for the cases tagged `Merging` and `Untouched` among others
  * @category models
  */
 export const LockfileStagedFinding = S.TaggedUnion({
@@ -85,6 +86,7 @@ export declare namespace LockfileStagedFinding {
   /**
    * The encoded form accepted by the `LockfileStagedFinding` schema.
    *
+   * @see {@link LockfileStagedFinding} for the schema that checks the cases tagged `Merging` and `Untouched` among others
    * @category models
    */
   export type Encoded =

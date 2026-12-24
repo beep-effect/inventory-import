@@ -39,6 +39,7 @@ import { $I } from "./internal/identity.ts"
  * XdgPlatform.is.win32("win32") // => true
  * ```
  *
+ * @see {@link XdgPlatform.Encoded} for the accepted xdg platform values
  * @category models
  */
 // literal-case: Node's process.platform values, which the host reports as written
@@ -62,6 +63,7 @@ export declare namespace XdgPlatform {
   /**
    * {@link XdgPlatform} as it is encoded.
    *
+   * @see {@link XdgPlatform} for the schema that checks the accepted xdg platform values
    * @category models
    */
   export type Encoded = XdgPlatform
@@ -116,6 +118,7 @@ export const currentPlatform: Effect.Effect<XdgPlatform> = Effect.map(HostProces
  * error.message // => "The HOME environment variable is not set to an absolute path"
  * ```
  *
+ * @see {@link XdgEnvError.Encoded} for fields such as `_tag` and `variable`
  * @category errors
  */
 export class XdgEnvError extends S.TaggedError<XdgEnvError, { readonly brand: unique symbol }>($I.id("XdgEnvError"))(
@@ -157,6 +160,7 @@ export declare namespace XdgEnvError {
   /**
    * {@link XdgEnvError} as it is encoded.
    *
+   * @see {@link XdgEnvError} for the schema that checks fields such as `_tag` and `variable`
    * @category models
    */
   export interface Encoded {
@@ -192,6 +196,7 @@ export declare namespace XdgEnvError {
  * O.isNone(paths.configHome) // => true
  * ```
  *
+ * @see {@link XdgPaths.Encoded} for fields such as `home` and `configHome`
  * @category models
  */
 export class XdgPaths extends S.Opaque<XdgPaths, { readonly brand: unique symbol }>()(
@@ -249,6 +254,7 @@ export declare namespace XdgPaths {
   /**
    * {@link XdgPaths} as it is encoded.
    *
+   * @see {@link XdgPaths} for the schema that checks fields such as `home` and `configHome`
    * @category models
    */
   export interface Encoded {

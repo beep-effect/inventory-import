@@ -45,6 +45,7 @@ import { constructWinkWithIntrinsicOwner } from "./internal/winkIntrinsicRuntime
  * // => "wink-engine-example-1"
  * ```
  *
+ * @see {@link InstanceId.Encoded} for the instance id supplied as a string
  * @category models
  */
 export const InstanceId = S.NonEmptyString.pipe(
@@ -65,6 +66,7 @@ export declare namespace InstanceId {
   /**
    * Encoded representation of {@link InstanceId}.
    *
+   * @see {@link InstanceId} for the schema that checks the instance id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -73,6 +75,7 @@ export declare namespace InstanceId {
 /**
  * Serializable metadata describing one live wink engine instance.
  *
+ * @see {@link WinkEngineState.Encoded} for the `customEntities` and `instanceId` fields
  * @category models
  */
 export class WinkEngineState extends S.Opaque<WinkEngineState, { readonly brand: unique symbol }>()(
@@ -94,6 +97,7 @@ export declare namespace WinkEngineState {
   /**
    * Encoded representation of {@link WinkEngineState}.
    *
+   * @see {@link WinkEngineState} for the schema that checks the `customEntities` and `instanceId` fields
    * @category models
    */
   export interface Encoded {

@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  * What a slider filter keeps of its column's bounds: `Unopened`, nothing yet (the bounds are read as the filter is
  * drawn), or `Opened`, the bounds as they were when the filter last opened (none when no row had a value).
  *
+ * @see {@link KeptBounds.Encoded} for the cases tagged `Unopened` and `Opened`
  * @category models
  */
 export const KeptBounds = S.TaggedUnion({
@@ -35,6 +36,7 @@ export declare namespace KeptBounds {
   /**
    * Encoded form of {@link KeptBounds}.
    *
+   * @see {@link KeptBounds} for the schema that checks the cases tagged `Unopened` and `Opened`
    * @category models
    */
   export type Encoded =

@@ -19,8 +19,9 @@ import { $I } from "../../internal/identity.ts"
  *
  * A law task, by its name in the `turbo.json` that declares it, that names no `inputs` because no set of globs holds
  * what it reads: any file of the tree, git's own index, or what is installed can change its answer. Its reason is in
- * `wholeTreeReasons`.
+ * {@link wholeTreeReasons}.
  *
+ * @see {@link WholeTreeLaw.Encoded} for the task names that require a full run
  * @category models
  */
 // literal-case: the names of turbo tasks, as the tooling package's turbo.json keys them
@@ -39,6 +40,7 @@ export declare namespace WholeTreeLaw {
   /**
    * `WholeTreeLaw` as it is written: a task's name in its `turbo.json`.
    *
+   * @see {@link WholeTreeLaw} for how the schema recognizes tasks that need the whole tree
    * @category models
    */
   export type Encoded =

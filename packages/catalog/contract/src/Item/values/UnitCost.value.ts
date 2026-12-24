@@ -79,6 +79,7 @@ const Cost = S.declare(isCost).pipe(
  * await cost.pipe(encode, Effect.runPromise) // => "12.5"
  * ```
  *
+ * @see {@link UnitCost.Encoded} for the unit cost supplied as a string
  * @category models
  */
 export const UnitCost = CostDigits.pipe(
@@ -105,6 +106,7 @@ export declare namespace UnitCost {
   /**
    * The encoded value of `UnitCost`, written out.
    *
+   * @see {@link UnitCost} for the schema that checks the unit cost supplied as a string
    * @category models
    */
   export type Encoded = string

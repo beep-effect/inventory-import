@@ -95,6 +95,7 @@ const ownCode = A.appendAll(
  *
  * What `laws tags` finds: nothing, or a refusal and each place a `_tag` is told apart or built by hand.
  *
+ * @see {@link TagsFinding.Encoded} for the `Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded` input
  * @category models
  */
 export const TagsFinding = S.TaggedUnion({
@@ -253,6 +254,7 @@ export declare namespace TagsFinding {
   /**
    * The encoded form accepted by the `TagsFinding` schema.
    *
+   * @see {@link TagsFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded

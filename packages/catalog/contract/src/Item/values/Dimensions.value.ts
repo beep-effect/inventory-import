@@ -17,6 +17,7 @@ const Measure = S.Finite.check(S.isGreaterThan(0))
  *
  * An item's size: all three measurements together, each above zero, in centimetres or inches.
  *
+ * @see {@link Dimensions.Encoded} for fields such as `length` and `width`
  * @category models
  */
 export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace Dimensions {
   /**
    * The encoded value of `Dimensions`, written out.
    *
+   * @see {@link Dimensions} for the schema that checks fields such as `length` and `width`
    * @category models
    */
   export interface Encoded {

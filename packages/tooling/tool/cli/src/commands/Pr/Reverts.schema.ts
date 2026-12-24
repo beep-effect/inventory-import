@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One change the base made to a file, and the copy the file had before it.
  *
+ * @see {@link EarlierCopy.Encoded} for fields such as `commit` and `subject`
  * @category models
  */
 export class EarlierCopy extends S.Class<EarlierCopy, { readonly brand: unique symbol }>($I.id("EarlierCopy"))(
@@ -34,6 +35,7 @@ export declare namespace EarlierCopy {
   /**
    * `EarlierCopy` as it is written.
    *
+   * @see {@link EarlierCopy} for the schema that checks fields such as `commit` and `subject`
    * @category models
    */
   export interface Encoded {
@@ -51,6 +53,7 @@ export declare namespace EarlierCopy {
  * A file the branch changes: its blob at the head and at the merge base, and its recent changes on the base, the
  * newest first.
  *
+ * @see {@link FileHistory.Encoded} for fields such as `file` and `head`
  * @category models
  */
 export class FileHistory extends S.Class<FileHistory, { readonly brand: unique symbol }>($I.id("FileHistory"))(
@@ -71,6 +74,7 @@ export declare namespace FileHistory {
   /**
    * `FileHistory` as it is written.
    *
+   * @see {@link FileHistory} for the schema that checks fields such as `file` and `head`
    * @category models
    */
   export interface Encoded {
@@ -88,6 +92,7 @@ export declare namespace FileHistory {
  *
  * A file the branch holds as it was before a change its base already has: merging the branch undoes that change.
  *
+ * @see {@link RevertedFile.Encoded} for fields such as `file` and `commit`
  * @category models
  */
 export class RevertedFile extends S.Class<RevertedFile, { readonly brand: unique symbol }>($I.id("RevertedFile"))(
@@ -103,6 +108,7 @@ export declare namespace RevertedFile {
   /**
    * `RevertedFile` as it is written.
    *
+   * @see {@link RevertedFile} for the schema that checks fields such as `file` and `commit`
    * @category models
    */
   export interface Encoded {

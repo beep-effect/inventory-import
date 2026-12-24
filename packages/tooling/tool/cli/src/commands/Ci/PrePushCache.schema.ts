@@ -23,6 +23,7 @@ import { TurboCounts } from "../Check/CheckRecord.schema.ts"
  *
  * It starts with `/`. A relative `TURBO_CACHE_DIR` would be read from the clone's root, a folder the clone removes.
  *
+ * @see {@link CacheFolder.Encoded} for the cache folder supplied as a string
  * @category models
  */
 export const CacheFolder = S.String.check(S.isPattern(/^\//)).pipe(
@@ -35,6 +36,7 @@ export declare namespace CacheFolder {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheFolder} for the schema that checks the cache folder supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -49,6 +51,8 @@ export declare namespace CacheFolder {
  * read and never write. `Own` is the clone's own folder, read and written and removed with the clone, when the hook's
  * environment names no absolute `TURBO_CACHE_DIR`.
  *
+ * @see {@link PushCache.Encoded} for the input alternatives `Shared.Encoded` and `Own.Encoded`
+ * @see {@link CacheFolder} for the absolute path required for a shared cache
  * @category models
  */
 export const PushCache = S.TaggedUnion({
@@ -106,6 +110,7 @@ export declare namespace PushCache {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link PushCache} for the schema that distinguishes the cases `Shared.Encoded` and `Own.Encoded`
    * @category models
    */
   export type Encoded = Shared.Encoded | Own.Encoded

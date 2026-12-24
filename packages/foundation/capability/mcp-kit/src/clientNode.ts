@@ -34,6 +34,7 @@ const encoder = new TextEncoder()
  *
  * A defect of the protocol layer.
  *
+ * @see {@link McpStdioHostFailed.Encoded} for fields such as `_tag` and `pipe`
  * @category errors
  */
 export class McpStdioHostFailed extends S.TaggedError<McpStdioHostFailed, { readonly brand: unique symbol }>(
@@ -53,6 +54,7 @@ export declare namespace McpStdioHostFailed {
   /**
    * Encoded representation of {@link McpStdioHostFailed}.
    *
+   * @see {@link McpStdioHostFailed} for the schema that checks fields such as `_tag` and `pipe`
    * @category models
    */
   export interface Encoded {

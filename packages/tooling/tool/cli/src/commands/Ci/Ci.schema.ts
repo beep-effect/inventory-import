@@ -32,6 +32,7 @@ const name = S.String.pipe(S.annotateKey({ description: "The variable's name, as
  * A line a step hands the runner (`name=value` in GITHUB_OUTPUT or GITHUB_ENV): a plain value, or a secret, which is
  * written as it is and never printed.
  *
+ * @see {@link RunnerLine.Encoded} for the input alternatives `Plain.Encoded` and `Secret.Encoded`
  * @category models
  */
 export const RunnerLine = S.TaggedUnion({
@@ -96,6 +97,7 @@ export declare namespace RunnerLine {
   /**
    * The encoded form accepted by the `RunnerLine` schema.
    *
+   * @see {@link RunnerLine} for the schema that distinguishes the cases `Plain.Encoded` and `Secret.Encoded`
    * @category models
    */
   export type Encoded = Plain.Encoded | Secret.Encoded
@@ -112,6 +114,7 @@ export declare namespace RunnerLine {
  *
  * What git said of one candidate for the ledgers' base.
  *
+ * @see {@link BaseCandidate.Encoded} for the input alternatives including `Missing.Encoded` and `InHistory.Encoded`
  * @category models
  */
 export const BaseCandidate = S.TaggedUnion({
@@ -203,6 +206,7 @@ export declare namespace BaseCandidate {
   /**
    * The encoded form accepted by the `BaseCandidate` schema.
    *
+   * @see {@link BaseCandidate} for the schema that distinguishes the cases including `Missing.Encoded` and `InHistory.Encoded`
    * @category models
    */
   export type Encoded = Missing.Encoded | InHistory.Encoded | Apart.Encoded
@@ -217,6 +221,7 @@ export declare namespace BaseCandidate {
  *
  * What staging's step says, and whether it stops.
  *
+ * @see {@link StagingSaid.Encoded} for the input alternatives `Says.Encoded` and `Stops.Encoded`
  * @category models
  */
 export const StagingSaid = S.TaggedUnion({
@@ -274,6 +279,7 @@ export declare namespace StagingSaid {
   /**
    * The encoded form accepted by the `StagingSaid` schema.
    *
+   * @see {@link StagingSaid} for the schema that distinguishes the cases `Says.Encoded` and `Stops.Encoded`
    * @category models
    */
   export type Encoded = Says.Encoded | Stops.Encoded
@@ -287,6 +293,7 @@ export declare namespace StagingSaid {
  * The base the bans' ledgers are compared with on a push: a candidate HEAD holds, where one HEAD does not hold meets
  * it, or none, and then the law takes its own.
  *
+ * @see {@link LedgerBase.Encoded} for the input alternatives including `Candidate.Encoded` and `Joined.Encoded`
  * @category models
  */
 export const LedgerBase = S.TaggedUnion({
@@ -387,6 +394,7 @@ export declare namespace LedgerBase {
   /**
    * The encoded form accepted by the `LedgerBase` schema.
    *
+   * @see {@link LedgerBase} for the schema that distinguishes the cases including `Candidate.Encoded` and `Joined.Encoded`
    * @category models
    */
   export type Encoded = Candidate.Encoded | Joined.Encoded | LawsOwn.Encoded
@@ -399,6 +407,7 @@ export declare namespace LedgerBase {
  *
  * The shared turbo cache's settings as the step is given them; an empty one is one not given.
  *
+ * @see {@link CacheSettings.Encoded} for fields such as `api` and `team`
  * @category models
  */
 export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: unique symbol }>()(
@@ -414,6 +423,7 @@ export declare namespace CacheSettings {
   /**
    * `CacheSettings` on the wire.
    *
+   * @see {@link CacheSettings} for the schema that checks fields such as `api` and `team`
    * @category models
    */
   export interface Encoded {
@@ -438,6 +448,7 @@ const pinValue = (key: string) =>
  *
  * The reasoner reads the release, JAR checksum and Java major version from the ontology package’s JSON lockfile.
  *
+ * @see {@link RobotPin.Encoded} for fields such as `release` and `sha256`
  * @category models
  */
 export class RobotPin extends S.Opaque<RobotPin, { readonly brand: unique symbol }>()(
@@ -452,6 +463,7 @@ export declare namespace RobotPin {
   /**
    * `RobotPin` on the wire.
    *
+   * @see {@link RobotPin} for the schema that checks fields such as `release` and `sha256`
    * @category models
    */
   export interface Encoded {
@@ -468,6 +480,7 @@ export declare namespace RobotPin {
  *
  * One security candidate fallow reports, as far as the comment shows it.
  *
+ * @see {@link SecurityFinding.Encoded} for fields such as `severity` and `category`
  * @category models
  */
 export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand: unique symbol }>()(
@@ -484,6 +497,7 @@ export declare namespace SecurityFinding {
   /**
    * `SecurityFinding` on the wire.
    *
+   * @see {@link SecurityFinding} for the schema that checks fields such as `severity` and `category`
    * @category models
    */
   export interface Encoded {
@@ -503,6 +517,8 @@ export declare namespace SecurityFinding {
  * `bunx fallow security --format json`, as far as the comment reads it: a list left out or `null` is none, as jq's
  * `.security_findings // []` read it.
  *
+ * @see {@link SecurityReport.Encoded} for the `security_findings` field
+ * @see {@link SecurityFinding} for the contents of each entry
  * @category models
  */
 export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: unique symbol }>()(
@@ -538,6 +554,7 @@ export declare namespace SecurityReport {
   /**
    * `SecurityReport` on the wire.
    *
+   * @see {@link SecurityReport} for the schema that checks the `security_findings` field
    * @category models
    */
   export interface Encoded {
@@ -559,6 +576,7 @@ const release = {
  * Whether production may deploy a release after its approval: git could not say where its branch and tag are, both
  * are still at the commit CI checked, or a later release took its place.
  *
+ * @see {@link ReleaseHead.Encoded} for the input alternatives including `Unknown.Encoded` and `Current.Encoded`
  * @category models
  */
 export const ReleaseHead = S.TaggedUnion({
@@ -664,6 +682,7 @@ export declare namespace ReleaseHead {
   /**
    * The encoded form accepted by the `ReleaseHead` schema.
    *
+   * @see {@link ReleaseHead} for the schema that distinguishes the cases including `Unknown.Encoded` and `Current.Encoded`
    * @category models
    */
   export type Encoded = Unknown.Encoded | Current.Encoded | Replaced.Encoded
@@ -676,6 +695,7 @@ export declare namespace ReleaseHead {
  *
  * One open item GitHub lists for a label: its number, and whether it is a pull request, which the list holds too.
  *
+ * @see {@link OpenIssue.Encoded} for the `number` and `pullRequest` fields
  * @category models
  */
 export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symbol }>()(
@@ -689,6 +709,7 @@ export declare namespace OpenIssue {
   /**
    * `OpenIssue` on the wire.
    *
+   * @see {@link OpenIssue} for the schema that checks the `number` and `pullRequest` fields
    * @category models
    */
   export interface Encoded {
@@ -704,6 +725,7 @@ export declare namespace OpenIssue {
  *
  * The body is Markdown. `PagesFromJson` decodes the JSON array of pages that GitHub's slurped pagination returns.
  *
+ * @see {@link IssueComment.Encoded} for the `id` and `body` fields
  * @category models
  */
 export class IssueComment extends S.Opaque<IssueComment, { readonly brand: unique symbol }>()(
@@ -727,6 +749,7 @@ export declare namespace IssueComment {
   /**
    * `IssueComment` on the wire.
    *
+   * @see {@link IssueComment} for the schema that checks the `id` and `body` fields
    * @category models
    */
   export interface Encoded {
@@ -748,6 +771,7 @@ const optionalCommit = (description: string) =>
  * What git said for the reference point's move: the commit a passing push run of main checked, where main and the
  * reference point are on `origin` (none when git listed no such branch), and which of the three histories holds which.
  *
+ * @see {@link ReferenceFacts.Encoded} for fields such as `checked` and `main`
  * @category models
  */
 export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: unique symbol }>()(
@@ -769,6 +793,7 @@ export declare namespace ReferenceFacts {
   /**
    * `ReferenceFacts` on the wire.
    *
+   * @see {@link ReferenceFacts} for the schema that checks fields such as `checked` and `main`
    * @category models
    */
   export interface Encoded {
@@ -789,6 +814,7 @@ export declare namespace ReferenceFacts {
  * What staging's guard was told of the commit CI checked: the head of main's last passing push run (none when GitHub
  * listed none), and which of the two histories holds the other.
  *
+ * @see {@link StagingFacts.Encoded} for fields such as `checked` and `passed`
  * @category models
  */
 export class StagingFacts extends S.Opaque<StagingFacts, { readonly brand: unique symbol }>()(
@@ -808,6 +834,7 @@ export declare namespace StagingFacts {
   /**
    * `StagingFacts` on the wire.
    *
+   * @see {@link StagingFacts} for the schema that checks fields such as `checked` and `passed`
    * @category models
    */
   export interface Encoded {
@@ -826,6 +853,7 @@ export declare namespace StagingFacts {
  * Whether staging deploys the commit CI checked: GitHub listed no passing run, the commit is the newest that passed,
  * a newer commit of main passed already, or the two histories went apart.
  *
+ * @see {@link StagingTurn.Encoded} for the input alternatives including `Unknown.Encoded` and `Newest.Encoded`
  * @category models
  */
 export const StagingTurn = S.TaggedUnion({
@@ -934,6 +962,7 @@ export declare namespace StagingTurn {
   /**
    * The encoded form accepted by the `StagingTurn` schema.
    *
+   * @see {@link StagingTurn} for the schema that distinguishes the cases including `Unknown.Encoded` and `Newest.Encoded`
    * @category models
    */
   export type Encoded = Unknown.Encoded | Newest.Encoded | Passed.Encoded | Apart.Encoded
@@ -948,6 +977,7 @@ export declare namespace StagingTurn {
  * main's history does not hold the commit, when the point already holds it, or when the two histories went apart;
  * otherwise the point is made at the commit, or moved forward to it.
  *
+ * @see {@link ReferenceMove.Encoded} for the input alternatives including `Unknown.Encoded` and `NotOnMain.Encoded`
  * @category models
  */
 export const ReferenceMove = S.TaggedUnion({
@@ -1133,6 +1163,7 @@ export declare namespace ReferenceMove {
   /**
    * The encoded form accepted by the `ReferenceMove` schema.
    *
+   * @see {@link ReferenceMove} for the schema that distinguishes the cases including `Unknown.Encoded` and `NotOnMain.Encoded`
    * @category models
    */
   export type Encoded =

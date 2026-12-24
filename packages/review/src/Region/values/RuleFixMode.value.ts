@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Whether rule fixes wait for acceptance or arrive in force.
  *
+ * @see {@link RuleFixMode.Encoded} for the input alternatives `"Propose"` and `"Apply"`
  * @category models
  */
 export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
@@ -28,6 +29,7 @@ export declare namespace RuleFixMode {
   /**
    * The encoded value of `RuleFixMode`, written out.
    *
+   * @see {@link RuleFixMode} for the schema that distinguishes the cases `"Propose"` and `"Apply"`
    * @category models
    */
   export type Encoded = "Propose" | "Apply"

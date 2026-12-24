@@ -25,6 +25,7 @@ import { Sha256Hex } from "../Ci/PrePushWorkflows.schema.ts"
 /**
  * Where a check refused
  *
+ * @see {@link PressureStage.Encoded} for the input alternatives including `"edit"` and `"commit"`
  * @category models
  */
 // literal-case: the stage words the report prints (edit, commit, push, ci)
@@ -38,6 +39,7 @@ export declare namespace PressureStage {
   /**
    * `PressureStage` as it is written.
    *
+   * @see {@link PressureStage} for the schema that distinguishes the cases including `"edit"` and `"commit"`
    * @category models
    */
   export type Encoded = "edit" | "commit" | "push" | "ci"
@@ -46,6 +48,7 @@ export declare namespace PressureStage {
 /**
  * Which harness ran the check
  *
+ * @see {@link PressureHarness.Encoded} for the input alternatives including `"claude-code"` and `"codex"`
  * @category models
  */
 // literal-case: the harness words of the edit record and of BEEP_EDIT_HARNESS
@@ -59,6 +62,7 @@ export declare namespace PressureHarness {
   /**
    * `PressureHarness` as it is written.
    *
+   * @see {@link PressureHarness} for the schema that distinguishes the cases including `"claude-code"` and `"codex"`
    * @category models
    */
   export type Encoded = "claude-code" | "codex" | "cursor" | "junie" | "grok" | "antigravity"
@@ -71,6 +75,7 @@ export declare namespace PressureHarness {
  *
  * At most 2^53 - 1 bytes, so it is written back as it was read.
  *
+ * @see {@link PeakBytes.Encoded} for the peak bytes supplied as a number
  * @category models
  */
 export const PeakBytes = S.ByteSizeFromNumber.check(
@@ -85,6 +90,7 @@ export declare namespace PeakBytes {
   /**
    * `PeakBytes` as it is written.
    *
+   * @see {@link PeakBytes} for the schema that checks the peak bytes supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -105,6 +111,7 @@ const instant = (description: string) =>
  * the check refused, and when the agent read that. A CI refusal leaves the harness and the write empty, and the read
  * too unless the tell sent it.
  *
+ * @see {@link Refusal.Encoded} for fields such as `check` and `stage`
  * @category models
  */
 export class Refusal extends S.Opaque<Refusal, { readonly brand: unique symbol }>()(
@@ -125,6 +132,7 @@ export declare namespace Refusal {
   /**
    * `Refusal` as it is written.
    *
+   * @see {@link Refusal} for the schema that checks fields such as `check` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -140,6 +148,7 @@ export declare namespace Refusal {
 /**
  * How many of a window's late refusals one check accounts for
  *
+ * @see {@link PressureShare.Encoded} for fields such as `check` and `count`
  * @category models
  */
 export class PressureShare extends S.Opaque<PressureShare, { readonly brand: unique symbol }>()(
@@ -154,6 +163,7 @@ export declare namespace PressureShare {
   /**
    * `PressureShare` as it is written.
    *
+   * @see {@link PressureShare} for the schema that checks fields such as `check` and `count`
    * @category models
    */
   export interface Encoded {
@@ -174,6 +184,7 @@ const duration = (description: string) =>
  * The first useful law in reply order wins. For a generic or unclassified reply the first refusing
  * law gives the group, with no claim that it gave a correction.
  *
+ * @see {@link FirstDiagnostic.Encoded} for the `refusal` and `useful` fields
  * @category models
  */
 export class FirstDiagnostic extends S.Opaque<FirstDiagnostic, { readonly brand: unique symbol }>()(
@@ -192,6 +203,7 @@ export declare namespace FirstDiagnostic {
   /**
    * A reply without any of the edited text.
    *
+   * @see {@link FirstDiagnostic} for the schema that checks the `refusal` and `useful` fields
    * @category models
    */
   export interface Encoded {
@@ -203,6 +215,7 @@ export declare namespace FirstDiagnostic {
 /**
  * Times of useful replies and the excluded observations
  *
+ * @see {@link DiagnosticTiming.Encoded} for fields such as `samples` and `generic`
  * @category models
  */
 export class DiagnosticTiming extends S.Opaque<DiagnosticTiming, { readonly brand: unique symbol }>()(
@@ -219,6 +232,7 @@ export declare namespace DiagnosticTiming {
   /**
    * Durations in milliseconds for one population.
    *
+   * @see {@link DiagnosticTiming} for the schema that checks fields such as `samples` and `generic`
    * @category models
    */
   export interface Encoded {
@@ -240,6 +254,7 @@ export declare namespace DiagnosticTiming {
  * `editPeak` are every edit call in the window, refused or not: the 95th percentile of the call's time, and the
  * highest peak memory the record holds.
  *
+ * @see {@link PressureReport.Encoded} for fields such as `diagnostics` and `useful`
  * @category models
  */
 export class PressureReport extends S.Opaque<PressureReport, { readonly brand: unique symbol }>()(
@@ -333,6 +348,7 @@ export declare namespace PressureReport {
   /**
    * `PressureReport` as it is written.
    *
+   * @see {@link PressureReport} for the schema that checks fields such as `diagnostics` and `useful`
    * @category models
    */
   export interface Encoded {
@@ -389,6 +405,8 @@ const weeklySample = LiteralKit([
  * the runs would read as the whole. `note` says what was left. `weekly` checks duration, elapsed time and sample
  * availability separately. A measured week still needs its coverage, percentiles and cost reviewed.
  *
+ * @see {@link PressureTake.Encoded} for fields such as `repository` and `span`
+ * @see {@link PressureReport} for the report produced from the sample
  * @category models
  */
 export class PressureTake extends S.Opaque<PressureTake, { readonly brand: unique symbol }>()(
@@ -418,6 +436,7 @@ export declare namespace PressureTake {
   /**
    * `PressureTake` as it is written.
    *
+   * @see {@link PressureTake} for the schema that checks fields such as `repository` and `span`
    * @category models
    */
   export interface Encoded {

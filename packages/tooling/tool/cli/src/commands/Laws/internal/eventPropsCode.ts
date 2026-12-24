@@ -73,6 +73,7 @@ import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
  *
  * What a prop named `on<X>` is when the law refuses it: an atom, or another type that is not a function.
  *
+ * @see {@link EventPropKind.Encoded} for the input alternatives `"Atom"` and `"NotFunction"`
  * @category models
  */
 export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
@@ -85,6 +86,7 @@ export declare namespace EventPropKind {
   /**
    * The encoded value of `EventPropKind`, written out.
    *
+   * @see {@link EventPropKind} for the schema that distinguishes the cases `"Atom"` and `"NotFunction"`
    * @category models
    */
   export type Encoded = "Atom" | "NotFunction"
@@ -108,6 +110,7 @@ export const eventPropFields = () => ({
  *
  * One prop named `on<X>` that is not a function: its line, its name, what it is, and its type as written.
  *
+ * @see {@link EventPropAt.Encoded} for fields such as `line` and `prop`
  * @category models
  */
 export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique symbol }>()(
@@ -121,6 +124,7 @@ export declare namespace EventPropAt {
   /**
    * The encoded value of `EventPropAt`, written out.
    *
+   * @see {@link EventPropAt} for the schema that checks fields such as `line` and `prop`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +155,7 @@ const followSteps = 8
 /**
  * An event prop's name, beginning with on and a capital letter
  *
+ * @see {@link EventPropName.Encoded} for the event prop name supplied as a string
  * @category models
  */
 export const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/)).pipe(
@@ -166,6 +171,7 @@ export declare namespace EventPropName {
   /**
    * The text of the prop's name.
    *
+   * @see {@link EventPropName} for the schema that checks the event prop name supplied as a string
    * @category models
    */
   export type Encoded = string

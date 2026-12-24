@@ -332,10 +332,11 @@ const DigitsNumber = S.String.check(
  *
  * **Details**
  *
- * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
+ * {@link ItemQuery} as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
  * JSON text, the way the data table kit writes them into a query string
  * (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and`).
  *
+ * @see {@link ItemQueryParams.Encoded} for fields such as `page` and `perPage`
  * @category models
  */
 export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand: unique symbol }>()(
@@ -387,6 +388,7 @@ export declare namespace ItemQueryParams {
   /**
    * `ItemQueryParams` on the wire.
    *
+   * @see {@link ItemQueryParams} for the schema that checks fields such as `page` and `perPage`
    * @category models
    */
   export interface Encoded {

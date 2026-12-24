@@ -71,6 +71,7 @@ export const SPEC_VERSION = "1.6" as const
  * ComponentType.is("library") // => true
  * ```
  *
+ * @see {@link ComponentType.Encoded} for the input alternatives including `"library"` and `"application"`
  * @category models
  */
 // literal-case: CycloneDX 1.6 component.type enum values
@@ -85,6 +86,7 @@ export declare namespace ComponentType {
   /**
    * `ComponentType` as it is encoded.
    *
+   * @see {@link ComponentType} for the schema that distinguishes the cases including `"library"` and `"application"`
    * @category models
    */
   export type Encoded = "library" | "application" | "framework"
@@ -106,6 +108,7 @@ export declare namespace ComponentType {
  * ExternalReferenceType.is("vcs") // => true
  * ```
  *
+ * @see {@link ExternalReferenceType.Encoded} for the input alternatives including `"vcs"` and `"issue-tracker"`
  * @category models
  */
 // literal-case: CycloneDX 1.6 externalReference.type enum values
@@ -120,6 +123,7 @@ export declare namespace ExternalReferenceType {
   /**
    * `ExternalReferenceType` as it is encoded.
    *
+   * @see {@link ExternalReferenceType} for the schema that distinguishes the cases including `"vcs"` and `"issue-tracker"`
    * @category models
    */
   export type Encoded = "vcs" | "issue-tracker" | "website" | "documentation"
@@ -140,6 +144,7 @@ export declare namespace ExternalReferenceType {
  * reference.url // => "https://example.com/source"
  * ```
  *
+ * @see {@link ExternalReference.Encoded} for the `type` and `url` fields
  * @category models
  */
 export class ExternalReference extends S.Opaque<ExternalReference, { readonly brand: unique symbol }>()(
@@ -164,6 +169,7 @@ export declare namespace ExternalReference {
   /**
    * `ExternalReference` as it is encoded.
    *
+   * @see {@link ExternalReference} for the schema that checks the `type` and `url` fields
    * @category models
    */
   export interface Encoded {
@@ -191,6 +197,7 @@ const ContactEmail = S.String.pipe(
  * author.name // => "Ada"
  * ```
  *
+ * @see {@link Contact.Encoded} for fields such as `name` and `email`
  * @category models
  */
 export class Contact extends S.Opaque<Contact, { readonly brand: unique symbol }>()(
@@ -215,6 +222,7 @@ export declare namespace Contact {
   /**
    * `Contact` as it is encoded.
    *
+   * @see {@link Contact} for the schema that checks fields such as `name` and `email`
    * @category models
    */
   export interface Encoded {
@@ -241,6 +249,7 @@ export declare namespace Contact {
  * supplier.name // => "Example Corp"
  * ```
  *
+ * @see {@link Supplier.Encoded} for fields such as `name` and `url`
  * @category models
  */
 export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
@@ -263,6 +272,7 @@ export declare namespace Supplier {
   /**
    * `Supplier` as it is encoded.
    *
+   * @see {@link Supplier} for the schema that checks fields such as `name` and `url`
    * @category models
    */
   export interface Encoded {
@@ -293,6 +303,7 @@ export declare namespace Supplier {
  * component.bomRef // => "pkg:npm/example-library@1.0.0"
  * ```
  *
+ * @see {@link Component.Encoded} for fields such as `type` and `name`
  * @category models
  */
 export class Component extends S.Opaque<Component, { readonly brand: unique symbol }>()(
@@ -358,6 +369,7 @@ export declare namespace Component {
   /**
    * `Component` as it is encoded.
    *
+   * @see {@link Component} for the schema that checks fields such as `type` and `name`
    * @category models
    */
   export interface Encoded {
@@ -388,6 +400,7 @@ export declare namespace Component {
  * metadata.timestamp // => "2026-01-01T00:00:00Z"
  * ```
  *
+ * @see {@link SbomMetadata.Encoded} for fields such as `timestamp` and `authors`
  * @category models
  */
 export class SbomMetadata extends S.Opaque<SbomMetadata, { readonly brand: unique symbol }>()(
@@ -424,6 +437,7 @@ export declare namespace SbomMetadata {
   /**
    * `SbomMetadata` as it is encoded.
    *
+   * @see {@link SbomMetadata} for the schema that checks fields such as `timestamp` and `authors`
    * @category models
    */
   export interface Encoded {
@@ -458,6 +472,7 @@ export declare namespace SbomMetadata {
  * A.length(document.components) // => 0
  * ```
  *
+ * @see {@link SbomDocument.Encoded} for fields such as `bomFormat` and `specVersion`
  * @category models
  */
 export class SbomDocument extends S.Opaque<SbomDocument, { readonly brand: unique symbol }>()(
@@ -486,6 +501,7 @@ export declare namespace SbomDocument {
   /**
    * `SbomDocument` as it is encoded.
    *
+   * @see {@link SbomDocument} for the schema that checks fields such as `bomFormat` and `specVersion`
    * @category models
    */
   export interface Encoded {

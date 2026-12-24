@@ -24,6 +24,7 @@ import { ComparedValue, recordedComparison } from "./ComparedValue.value.ts"
  *
  * A spreadsheet row and, when it holds several items, the file's label for this item.
  *
+ * @see {@link RowLocation.Encoded} for the `rowNumber` and `label` fields
  * @category models
  */
 export class RowLocation extends S.Opaque<RowLocation, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace RowLocation {
   /**
    * The encoded form accepted by the `RowLocation` schema, with `rowNumber`, `label`.
    *
+   * @see {@link RowLocation} for the schema that checks the `rowNumber` and `label` fields
    * @category models
    */
   export interface Encoded {
@@ -54,6 +56,7 @@ export declare namespace RowLocation {
  *
  * The dimensions a cell must give together.
  *
+ * @see {@link MeasurementKey.Encoded} for the input alternatives including `"length"` and `"width"`
  * @category models
  */
 // literal-case: length, width and height are JSON dimension field names.
@@ -67,6 +70,7 @@ export declare namespace MeasurementKey {
   /**
    * `MeasurementKey` encodes as `"length"`, `"width"`, or `"height"`.
    *
+   * @see {@link MeasurementKey} for the schema that distinguishes the cases including `"length"` and `"width"`
    * @category models
    */
   export type Encoded = "length" | "width" | "height"
@@ -108,6 +112,7 @@ const sku = CaseText.annotateKey({ description: "The SKU that links this row wit
 /**
  * The facts behind one reason in a row review
  *
+ * @see {@link RowReason.Encoded} for the input alternatives including `NoColumn.Encoded` and `Missing.Encoded`
  * @category models
  */
 export const RowReason = S.TaggedUnion({
@@ -1094,6 +1099,7 @@ export declare namespace RowReason {
   /**
    * The encoded form accepted by the `RowReason` schema.
    *
+   * @see {@link RowReason} for the schema that distinguishes the cases including `NoColumn.Encoded` and `Missing.Encoded`
    * @category models
    */
   export type Encoded =

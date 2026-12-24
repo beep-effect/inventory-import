@@ -23,6 +23,7 @@ const ruleKey = S.String.pipe(S.annotateKey({ description: "The rule's id, as it
  *
  * One line of a standard: its number and its text.
  *
+ * @see {@link StandardLine.Encoded} for the `line` and `text` fields
  * @category models
  */
 export class StandardLine extends S.Opaque<StandardLine, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace StandardLine {
   /**
    * The encoded value of `StandardLine`, written out.
    *
+   * @see {@link StandardLine} for the schema that checks the `line` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -52,6 +54,8 @@ export declare namespace StandardLine {
  * One numbered rule of a standard, as `docs check` reads it: its id and heading line, every line of it that starts
  * `Check:` or `Judged:` outside a code block, and its last line that is not blank.
  *
+ * @see {@link NumberedRule.Encoded} for fields such as `id` and `line`
+ * @see {@link StandardLine} for each closing line and the last nonblank line of the rule
  * @category models
  */
 export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: unique symbol }>()(
@@ -73,6 +77,7 @@ export declare namespace NumberedRule {
   /**
    * The encoded value of `NumberedRule`, written out.
    *
+   * @see {@link NumberedRule} for the schema that checks fields such as `id` and `line`
    * @category models
    */
   export interface Encoded {
@@ -90,6 +95,7 @@ export declare namespace NumberedRule {
  *
  * A rule's closing line, read: the commands that hold the rule, or who judges it.
  *
+ * @see {@link RuleClosing.Encoded} for the input alternatives `Check.Encoded` and `Judged.Encoded`
  * @category models
  */
 export const RuleClosing = S.TaggedUnion({
@@ -153,6 +159,7 @@ export declare namespace RuleClosing {
   /**
    * The encoded form accepted by the `RuleClosing` schema.
    *
+   * @see {@link RuleClosing} for the schema that distinguishes the cases `Check.Encoded` and `Judged.Encoded`
    * @category models
    */
   export type Encoded = Check.Encoded | Judged.Encoded
@@ -166,6 +173,7 @@ export declare namespace RuleClosing {
  * The commands a `Check:` may name: the scripts of the root's `package.json`, each run as `bun run <script>`, and the
  * path of every command of `beep`'s help after its root, `laws dual` for `bun run beep laws dual`.
  *
+ * @see {@link KnownCommands.Encoded} for the `scripts` and `beep` fields
  * @category models
  */
 export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: unique symbol }>()(
@@ -181,6 +189,7 @@ export declare namespace KnownCommands {
   /**
    * The encoded value of `KnownCommands`, written out.
    *
+   * @see {@link KnownCommands} for the schema that checks the `scripts` and `beep` fields
    * @category models
    */
   export interface Encoded {
@@ -197,6 +206,9 @@ export declare namespace KnownCommands {
  * What `docs check` finds of the numbered rules: a rule with no closing line, with more than one, with one that is not
  * its last line, with one of neither form, with a `Check:` that names no command there is, or every rule held.
  *
+ * @see {@link RuleChecksFinding.Encoded} for the input alternatives including `Missing.Encoded` and `Several.Encoded`
+ * @see {@link KnownCommands} for the commands a rule may cite
+ * @see {@link RuleClosing} for the closing line the check expects
  * @category models
  */
 export const RuleChecksFinding = S.TaggedUnion({
@@ -384,6 +396,7 @@ export declare namespace RuleChecksFinding {
   /**
    * The encoded form accepted by the `RuleChecksFinding` schema.
    *
+   * @see {@link RuleChecksFinding} for the schema that distinguishes the cases including `Missing.Encoded` and `Several.Encoded`
    * @category models
    */
   export type Encoded =

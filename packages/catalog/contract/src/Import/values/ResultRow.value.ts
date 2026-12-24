@@ -28,6 +28,7 @@ const drawnBy = (name: string) => ColumnDrawing.cases.Cell.make({ name: CellName
  * name, its outcome status, the reason it was already there or not imported, its SKU and its Excel row number (with
  * its split part when the row held several items), in that order, the status a quick filter and the name always shown.
  *
+ * @see {@link ResultRow.Encoded} for fields such as `id` and `part`
  * @category models
  */
 export class ResultRow extends S.Opaque<ResultRow, { readonly brand: unique symbol }>()(
@@ -102,6 +103,7 @@ export declare namespace ResultRow {
   /**
    * `ResultRow` encoded: it is never sent, so this is the schema's own encoded side.
    *
+   * @see {@link ResultRow} for the schema that checks fields such as `id` and `part`
    * @category models
    */
   export interface Encoded {

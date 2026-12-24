@@ -30,8 +30,9 @@ import { DomainTag } from "@beep/schema/ContentHash"
 import { $T } from "./identity.ts"
 
 /**
- * One step of a pipeline: how many entities it mints, and whether it fails instead.
+ * One step of a pipeline: how many entities it mints, or whether it fails
  *
+ * @see {@link Step.Encoded} for the `fanOut` and `fail` fields
  * @category models
  */
 export class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace Step {
   /**
    * `Step` as it is encoded.
    *
+   * @see {@link Step} for the schema that checks the `fanOut` and `fail` fields
    * @category models
    */
   export interface Encoded {
@@ -53,8 +55,14 @@ export declare namespace Step {
 }
 
 /**
- * A pipeline of one to five steps and the inputs it starts from.
+ * A pipeline of steps and the inputs it starts from
  *
+ * **Details**
+ *
+ * The fixture generates between one and five steps.
+ *
+ * @see {@link PipelineDescriptor.Encoded} for the `steps` and `inputs` fields
+ * @see {@link Step} for the operations in the pipeline
  * @category models
  */
 export class PipelineDescriptor extends S.Opaque<PipelineDescriptor, { readonly brand: unique symbol }>()(
@@ -68,6 +76,7 @@ export declare namespace PipelineDescriptor {
   /**
    * `PipelineDescriptor` as it is encoded.
    *
+   * @see {@link PipelineDescriptor} for the schema that checks the `steps` and `inputs` fields
    * @category models
    */
   export interface Encoded {
@@ -77,8 +86,13 @@ export declare namespace PipelineDescriptor {
 }
 
 /**
- * The millisecond readings a scripted clock answers, in turn and then again from the first.
+ * The millisecond readings a scripted clock answers in turn
  *
+ * **Details**
+ *
+ * After the final reading, the clock starts again at the first.
+ *
+ * @see {@link ClockScript.Encoded} for a nonempty sequence of clock readings
  * @category models
  */
 export const ClockScript = S.NonEmptyArray(S.Int.check(S.isBetween({ minimum: 0, maximum: 10_000 })))
@@ -91,14 +105,17 @@ export declare namespace ClockScript {
   /**
    * `ClockScript` as it is encoded.
    *
+   * @see {@link ClockScript} for the schema that checks a nonempty sequence of clock readings
    * @category models
    */
   export type Encoded = A.NonEmptyReadonlyArray<number>
 }
 
 /**
- * The typed failure of a failing step: its index in the pipeline.
+ * The typed failure of a failing step: its index in the pipeline
  *
+ * @see {@link StepFailure.Encoded} for the `_tag` and `step` fields
+ * @see {@link PipelineDescriptor} for how the pipeline orders its steps
  * @category models
  */
 export class StepFailure extends S.Opaque<StepFailure, { readonly brand: unique symbol }>()(
@@ -111,6 +128,7 @@ export declare namespace StepFailure {
   /**
    * `StepFailure` as it is encoded.
    *
+   * @see {@link StepFailure} for the schema that checks the `_tag` and `step` fields
    * @category models
    */
   export interface Encoded {

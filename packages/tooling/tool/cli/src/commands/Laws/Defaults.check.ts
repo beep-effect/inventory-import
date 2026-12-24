@@ -631,6 +631,7 @@ const heldOf = (line: BaselineLine): Held => line.held
  *
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
  *
+ * @see {@link DefaultsBaseline.Encoded} for fields such as `counts` and `reads`
  * @category models
  */
 export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly brand: unique symbol }>()(
@@ -659,6 +660,7 @@ export declare namespace DefaultsBaseline {
   /**
    * The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it.
    *
+   * @see {@link DefaultsBaseline} for the schema that checks fields such as `counts` and `reads`
    * @category models
    */
   export interface Encoded {
@@ -737,6 +739,7 @@ export const defaultsReads = (file: string): boolean =>
  * What the law says: the tree holds to the baseline, the baseline was lowered, or each file that holds more than it
  * may with the places to change.
  *
+ * @see {@link DefaultsFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Below.Encoded`
  * @category models
  */
 export const DefaultsFinding = S.TaggedUnion({
@@ -1048,6 +1051,7 @@ export declare namespace DefaultsFinding {
   /**
    * The encoded form accepted by the `DefaultsFinding` schema.
    *
+   * @see {@link DefaultsFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Below.Encoded`
    * @category models
    */
   export type Encoded =

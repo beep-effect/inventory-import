@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * fact's tag and no detail, beside a fact), the recorded fact and when the items it speaks of were written. It has no
  * agent or reference: the model's lines carry neither.
  *
+ * @see {@link ImportLine.Encoded} for fields such as `id` and `organizationId`
  * @category models
  */
 export class ImportLine extends S.Opaque<ImportLine, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace ImportLine {
   /**
    * The `ImportLine` shape as it is encoded.
    *
+   * @see {@link ImportLine} for the schema that checks fields such as `id` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -88,6 +90,7 @@ export declare namespace ImportLine {
  * `standIn` is every such line of the organization, not only the newest: a read that leaves them out of a page has to
  * read that many more of the trail to fill it.
  *
+ * @see {@link ImportLines.Encoded} for the `lines` and `standIn` fields
  * @category models
  */
 export class ImportLines extends S.Opaque<ImportLines, { readonly brand: unique symbol }>()(
@@ -109,6 +112,7 @@ export declare namespace ImportLines {
   /**
    * The `ImportLines` shape as it is encoded.
    *
+   * @see {@link ImportLines} for the schema that checks the `lines` and `standIn` fields
    * @category models
    */
   export interface Encoded {

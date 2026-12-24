@@ -22,6 +22,7 @@ export const fixtureText = (name: string): string =>
 /**
  * Plain string-keyed JSON object schema with its `FromJson` text codec attached.
  *
+ * @see {@link JsonRecord.Encoded} for the object with string keys and unknown values
  * @category models
  */
 export const JsonRecord = S.Record(S.String, S.Unknown).pipe(
@@ -44,6 +45,7 @@ export declare namespace JsonRecord {
   /**
    * `JsonRecord` as it is encoded.
    *
+   * @see {@link JsonRecord} for the schema that checks the object with string keys and unknown values
    * @category models
    */
   export type Encoded = R.ReadonlyRecord<string, unknown>

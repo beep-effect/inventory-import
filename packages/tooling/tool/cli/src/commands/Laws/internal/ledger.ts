@@ -79,6 +79,7 @@ const LedgerLineKind = LiteralKit(["Plain", "Carried"])
  *
  * The line of a file listed as its number of places alone.
  *
+ * @see {@link Plain.Encoded} for the `kind` and `places` fields
  * @category models
  */
 export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
@@ -91,6 +92,7 @@ export declare namespace Plain {
   /**
    * The encoded form accepted by the `Plain` schema, with `places`.
    *
+   * @see {@link Plain} for the schema that checks the `kind` and `places` fields
    * @category models
    */
   export interface Encoded {
@@ -107,6 +109,7 @@ export declare namespace Plain {
  * The line of a file main's ledger does not list, whose places were carried from files it does: a split, or a move git
  * does not see as one. `from` names those files, from the root, as main's ledger names them.
  *
+ * @see {@link Carried.Encoded} for fields such as `kind` and `places`
  * @category models
  */
 export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
@@ -124,6 +127,7 @@ export declare namespace Carried {
   /**
    * The encoded form accepted by the `Carried` schema, with `places`, `from`.
    *
+   * @see {@link Carried} for the schema that checks fields such as `kind` and `places`
    * @category models
    */
   export interface Encoded {
@@ -140,6 +144,8 @@ export declare namespace Carried {
  *
  * A carried line as its part writes it: its places and where they came from, with no kind.
  *
+ * @see {@link CarriedWritten.Encoded} for the `places` and `from` fields
+ * @see {@link Carried} for the line after decoding adds its kind
  * @category models
  */
 export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: unique symbol }>()(
@@ -152,6 +158,7 @@ export declare namespace CarriedWritten {
   /**
    * The encoded form accepted by the `CarriedWritten` schema, with `places`, `from`.
    *
+   * @see {@link CarriedWritten} for the schema that checks the `places` and `from` fields
    * @category models
    */
   export interface Encoded {
@@ -168,6 +175,10 @@ export declare namespace CarriedWritten {
  * One line of a ledger: written as the file's number alone, or as `{ "places": n, "from": [paths] }`, so every part
  * written before a line could be carried reads as it did; decoded into its kind.
  *
+ * @see {@link LedgerLine.Encoded} for the input alternatives `number` and `CarriedWritten.Encoded`
+ * @see {@link Carried} for the carried line after decoding
+ * @see {@link CarriedWritten} for the object form stored in the ledger
+ * @see {@link Plain} for the line decoded from a number
  * @category models
  */
 export const LedgerLine = LedgerLineKind.mapMembers(() =>
@@ -209,6 +220,7 @@ export declare namespace LedgerLine {
   /**
    * The encoded form accepted by the `LedgerLine` schema.
    *
+   * @see {@link LedgerLine} for the schema that distinguishes the cases `number` and `CarriedWritten.Encoded`
    * @category models
    */
   export type Encoded = number | CarriedWritten.Encoded
@@ -228,6 +240,7 @@ const placesOf = (line: LedgerLine): number => line.places
  * Which rules a ledger covers: each rule by the name the
  * law's code gives it, in the law's order, one at least.
  *
+ * @see {@link LedgerReads.Encoded} for the `reads` field
  * @category models
  */
 export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique symbol }>()(
@@ -247,6 +260,7 @@ export declare namespace LedgerReads {
   /**
    * The encoded form accepted by the `LedgerReads` schema, with `reads`.
    *
+   * @see {@link LedgerReads} for the schema that checks the `reads` field
    * @category models
    */
   export interface Encoded {
@@ -286,6 +300,7 @@ export const ledgerReadsFile = (shard: string): string =>
  * How a ledger stands against the rules its law reads: written for them, rising once because a base was written for
  * fewer, or refused, each refusal one sentence.
  *
+ * @see {@link ReadsStanding.Encoded} for the input alternatives including `Holds.Encoded` and `Rises.Encoded`
  * @category models
  */
 export const ReadsStanding = S.TaggedUnion({
@@ -375,6 +390,7 @@ export declare namespace ReadsStanding {
   /**
    * The encoded form accepted by the `ReadsStanding` schema.
    *
+   * @see {@link ReadsStanding} for the schema that distinguishes the cases including `Holds.Encoded` and `Rises.Encoded`
    * @category models
    */
   export type Encoded = Holds.Encoded | Rises.Encoded | Refused.Encoded
@@ -558,6 +574,7 @@ const carriedAgainst = (input: {
  *
  * How a listed file stands against its number: as it is, gained a place, lost one, or clean.
  *
+ * @see {@link Standing.Encoded} for the input alternatives including `Holds.Encoded` and `Grew.Encoded`
  * @category models
  */
 export const Standing = S.TaggedUnion({
@@ -671,6 +688,7 @@ export declare namespace Standing {
   /**
    * The encoded form accepted by the `Standing` schema.
    *
+   * @see {@link Standing} for the schema that distinguishes the cases including `Holds.Encoded` and `Grew.Encoded`
    * @category models
    */
   export type Encoded = Holds.Encoded | Grew.Encoded | Fell.Encoded | Clean.Encoded
@@ -795,7 +813,7 @@ export const ledgerShard = (law: string): string => `ledgers/${law}.json`
  *
  * **Details**
  *
- * Decode the root path into its law name, or encode the name with `ledgerShard`.
+ * Decode the root path into its law name, or encode the name with {@link ledgerShard}.
  *
  * **Example** (Recovering a law name from its root ledger filename)
  *
@@ -807,6 +825,7 @@ export const ledgerShard = (law: string): string => `ledgers/${law}.json`
  * S.decodeOption(LedgerShard)("ledgers/block-files.json") // => O.some("block-files")
  * ```
  *
+ * @see {@link LedgerShard.Encoded} for the ledger shard supplied as a string
  * @category models
  */
 export const LedgerShard = S.String.check(
@@ -830,6 +849,7 @@ export declare namespace LedgerShard {
   /**
    * The encoded value of `LedgerShard`, written out.
    *
+   * @see {@link LedgerShard} for the schema that checks the ledger shard supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -842,6 +862,7 @@ export declare namespace LedgerShard {
  *
  * One committed ledger part, taken apart: the package folder it is kept under (none at the root) and its file's name.
  *
+ * @see {@link LedgerPartParts.Encoded} for the `folder` and `name` fields
  * @category models
  */
 export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand: unique symbol }>()(
@@ -857,6 +878,7 @@ export declare namespace LedgerPartParts {
   /**
    * The encoded value of `LedgerPartParts`, written out.
    *
+   * @see {@link LedgerPartParts} for the schema that checks the `folder` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -894,6 +916,8 @@ const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
  * part.name // => "words.json"
  * ```
  *
+ * @see {@link LedgerPart.Encoded} for the path before decoding
+ * @see {@link LedgerPartParts} for the folder and filename decoded from the path
  * @category models
  */
 export const LedgerPart = S.String.check(
@@ -917,6 +941,7 @@ export declare namespace LedgerPart {
   /**
    * The encoded value of `LedgerPart`, written out.
    *
+   * @see {@link LedgerPart} for the schema that checks the ledger part supplied as a string
    * @category models
    */
   export type Encoded = string

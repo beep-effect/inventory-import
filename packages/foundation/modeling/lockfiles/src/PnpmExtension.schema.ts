@@ -24,6 +24,7 @@ import { lockfileStatics } from "./internal/statics.ts"
  * PnpmCatalogPin.is({ specifier: "^4.0.0", version: "4.0.2" }) // => true
  * ```
  *
+ * @see {@link PnpmCatalogPin.Encoded} for the `specifier` and `version` fields
  * @category models
  */
 export class PnpmCatalogPin extends S.Opaque<PnpmCatalogPin, { readonly brand: unique symbol }>()(
@@ -77,6 +78,7 @@ export declare namespace PnpmCatalogPin {
   /**
    * `PnpmCatalogPin` as it is encoded.
    *
+   * @see {@link PnpmCatalogPin} for the schema that checks the `specifier` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -100,6 +102,8 @@ export declare namespace PnpmCatalogPin {
  * PnpmCatalogs.is({ default: { effect: { specifier: "^4.0.0", version: "4.0.2" } } }) // => true
  * ```
  *
+ * @see {@link PnpmCatalogs.Encoded} for dependency pins grouped by catalog and package
+ * @see {@link PnpmCatalogPin} for the pin recorded for a package in a catalog
  * @category models
  */
 export const PnpmCatalogs = S.Record(S.String, S.Record(S.String, S.Union([S.String, PnpmCatalogPin]))).pipe(
@@ -115,6 +119,7 @@ export declare namespace PnpmCatalogs {
   /**
    * `PnpmCatalogs` as it is encoded.
    *
+   * @see {@link PnpmCatalogs} for the schema that checks dependency pins grouped by catalog and package
    * @category models
    */
   export type Encoded = {
@@ -143,6 +148,7 @@ export declare namespace PnpmCatalogs {
  * extension._tag // => "pnpm"
  * ```
  *
+ * @see {@link PnpmExtension.Encoded} for fields such as `_tag` and `publishDirTargets`
  * @category models
  */
 export class PnpmExtension extends S.Opaque<PnpmExtension, { readonly brand: unique symbol }>()(
@@ -222,6 +228,7 @@ export declare namespace PnpmExtension {
   /**
    * `PnpmExtension` as it is encoded.
    *
+   * @see {@link PnpmExtension} for the schema that checks fields such as `_tag` and `publishDirTargets`
    * @category models
    */
   export interface Encoded {
@@ -247,6 +254,9 @@ export declare namespace PnpmExtension {
  * LockfileExtension.is(PnpmExtension.make({})) // => true
  * ```
  *
+ * @see {@link LockfileExtension.Encoded} for the input alternatives `PnpmExtension.Encoded` and `BunExtension.Encoded`
+ * @see {@link BunExtension} for the metadata kept for Bun
+ * @see {@link PnpmExtension} for the metadata kept for pnpm
  * @category models
  */
 export const LockfileExtension = S.Union([PnpmExtension, BunExtension]).pipe(
@@ -263,6 +273,7 @@ export declare namespace LockfileExtension {
   /**
    * `LockfileExtension` as it is encoded.
    *
+   * @see {@link LockfileExtension} for the schema that distinguishes the cases `PnpmExtension.Encoded` and `BunExtension.Encoded`
    * @category models
    */
   export type Encoded = PnpmExtension.Encoded | BunExtension.Encoded

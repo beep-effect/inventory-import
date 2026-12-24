@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Reading the current version, applying a step, or writing the new version back.
  *
+ * @see {@link ConfigMigrationPhase.Encoded} for the input alternatives including `"ReadVersion"` and `"Apply"`
  * @category models
  */
 export const ConfigMigrationPhase = LiteralKit(["ReadVersion", "Apply", "WriteVersion"]).pipe(
@@ -40,6 +41,7 @@ export declare namespace ConfigMigrationPhase {
   /**
    * `ConfigMigrationPhase` as it is encoded.
    *
+   * @see {@link ConfigMigrationPhase} for the schema that distinguishes the cases including `"ReadVersion"` and `"Apply"`
    * @category models
    */
   export type Encoded = "ReadVersion" | "Apply" | "WriteVersion"
@@ -77,6 +79,8 @@ const phaseWords = ConfigMigrationPhase.match({
  * // => "Failed to read the config version"
  * ```
  *
+ * @see {@link ConfigMigrationError.Encoded} for fields such as `_tag` and `version`
+ * @see {@link ConfigMigrationPhase} for the stages at which a migration can fail
  * @category errors
  */
 export class ConfigMigrationError extends S.TaggedError<ConfigMigrationError, { readonly brand: unique symbol }>(
@@ -122,6 +126,7 @@ export declare namespace ConfigMigrationError {
   /**
    * `ConfigMigrationError` as it is encoded.
    *
+   * @see {@link ConfigMigrationError} for the schema that checks fields such as `_tag` and `version`
    * @category models
    */
   export interface Encoded {

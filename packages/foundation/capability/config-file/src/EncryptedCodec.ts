@@ -59,6 +59,7 @@ class CiphertextTooShortError extends S.TaggedError<CiphertextTooShortError, { r
  * // => "Config encryption failed during decrypt"
  * ```
  *
+ * @see {@link ConfigEncryptionError.Encoded} for fields such as `_tag` and `phase`
  * @category errors
  */
 export class ConfigEncryptionError extends S.TaggedError<ConfigEncryptionError, { readonly brand: unique symbol }>(
@@ -87,6 +88,7 @@ export declare namespace ConfigEncryptionError {
   /**
    * `ConfigEncryptionError` as it is encoded.
    *
+   * @see {@link ConfigEncryptionError} for the schema that checks fields such as `_tag` and `phase`
    * @category models
    */
   export interface Encoded {

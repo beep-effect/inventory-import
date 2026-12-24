@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  * match.dir // => "/repo"
  * ```
  *
+ * @see {@link ConfigMatch.Encoded} for fields such as `dir` and `filename`
  * @category models
  */
 export class ConfigMatch extends S.Opaque<ConfigMatch, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace ConfigMatch {
   /**
    * `ConfigMatch` as it is encoded.
    *
+   * @see {@link ConfigMatch} for the schema that checks fields such as `dir` and `filename`
    * @category models
    */
   export interface Encoded {
@@ -98,6 +100,7 @@ export declare namespace ConfigMatch {
  * probe.probed.length // => 2
  * ```
  *
+ * @see {@link ConfigProbe.Encoded} for the `match` and `probed` fields
  * @category models
  */
 export class ConfigProbe extends S.Opaque<ConfigProbe, { readonly brand: unique symbol }>()(
@@ -117,6 +120,7 @@ export declare namespace ConfigProbe {
   /**
    * `ConfigProbe` as it is encoded.
    *
+   * @see {@link ConfigProbe} for the schema that checks the `match` and `probed` fields
    * @category models
    */
   export interface Encoded {

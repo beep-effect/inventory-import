@@ -52,6 +52,7 @@ import { identifierName, isNode, lawReadOf, nodes, textOf } from "./tryCode.ts"
  *
  * Which form a place has: a discriminator compared by hand or a union of structs left open.
  *
+ * @see {@link UnionsForm.Encoded} for the input alternatives `"Compare"` and `"Union"`
  * @category models
  */
 export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
@@ -66,6 +67,7 @@ export declare namespace UnionsForm {
   /**
    * `UnionsForm` encodes as `"Compare"` or `"Union"`.
    *
+   * @see {@link UnionsForm} for the schema that distinguishes the cases `"Compare"` and `"Union"`
    * @category models
    */
   export type Encoded = "Compare" | "Union"

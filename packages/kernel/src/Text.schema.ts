@@ -22,6 +22,7 @@ import { $I } from "./internal/identity.ts"
  * A name people read: 1 to 200 characters with at least one that is not a space. Not unique and can change, so it
  * never decides a permission; people are told apart by id.
  *
+ * @see {@link DisplayName.Encoded} for the display name supplied as a string
  * @category models
  */
 export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), S.isPattern(/\S/)).pipe(
@@ -40,6 +41,7 @@ export declare namespace DisplayName {
   /**
    * The display name as text before validation.
    *
+   * @see {@link DisplayName} for the schema that checks the display name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -53,6 +55,7 @@ export declare namespace DisplayName {
  * A sentence for the person: what happened and what to do. A screen can show it as it is; it never repeats what a
  * request sent.
  *
+ * @see {@link Sentence.Encoded} for the sentence supplied as a string
  * @category models
  */
 export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.isPattern(/\S/)).pipe(
@@ -67,6 +70,7 @@ export declare namespace Sentence {
   /**
    * The words shown to the person, encoded as text.
    *
+   * @see {@link Sentence} for the schema that checks the sentence supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -109,6 +113,7 @@ const InstantText = S.String.check(
  * Decode an ISO date-time with an explicit zone into `DateTime.Utc`. The normalized year must have four digits.
  * Encoding uses UTC with millisecond precision so the text sorts in time order.
  *
+ * @see {@link Instant.Encoded} for the instant supplied as a string
  * @category models
  */
 export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
@@ -143,6 +148,7 @@ export declare namespace Instant {
   /**
    * An ISO 8601 instant in UTC, encoded as text.
    *
+   * @see {@link Instant} for the schema that checks the instant supplied as a string
    * @category models
    */
   export type Encoded = string

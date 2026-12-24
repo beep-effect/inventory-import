@@ -105,6 +105,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
  * ) // false
  * ```
  *
+ * @see {@link RequestSource.Encoded} for fields such as `method` and `fetchSite`
  * @category models
  */
 export class RequestSource extends S.Opaque<RequestSource, { readonly brand: unique symbol }>()(
@@ -170,6 +171,7 @@ export declare namespace RequestSource {
   /**
    * The request's method and origin headers before the cross-site check reads them.
    *
+   * @see {@link RequestSource} for the schema that checks fields such as `method` and `fetchSite`
    * @category models
    */
   export interface Encoded {
