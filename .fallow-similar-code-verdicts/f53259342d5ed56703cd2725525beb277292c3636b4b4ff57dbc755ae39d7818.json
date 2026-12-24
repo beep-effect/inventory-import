@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f53259342d5ed56703cd2725525beb277292c3636b4b4ff57dbc755ae39d7818",
+  "review_key": "similar-code:review:v1:47f9c72b61fd4c913a67f72f2dfcadc0d0bcdf5507f6cc950a130df07ac0b51b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeCompilerSession creates reusable file readers, a document registry and caches for a scan. compileConfig uses those readers to select roots and build one TypeScript program. Each program needs its own input map so its fingerprint cannot inherit files from another configuration."
+}

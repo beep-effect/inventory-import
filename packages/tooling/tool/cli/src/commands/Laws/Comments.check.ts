@@ -260,6 +260,19 @@ export const decisionFiles = Effect.fn("Comments.decisionFiles")(function* (): E
   )
 })
 
+const governedPathExists = ({
+  entry,
+  files
+}: {
+  readonly entry: GovernsLine
+  readonly files: HashSet.HashSet<string>
+}): boolean => {
+  if (HashSet.has(files, entry.file)) return true
+  if (O.isSome(entry.declaration)) return false
+  const folder = Str.endsWith("/")(entry.file) ? entry.file : `${entry.file}/`
+  return HashSet.some(files, Str.startsWith(folder))
+}
+
 /** What one `governs:` entry says against the tree: nothing when it holds, else why it does not. */
 const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
   readonly decision: DecisionAt
@@ -273,11 +286,7 @@ const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
   if (O.isNone(decoded))
     return O.some(`${place}  governs ${input.written}, which is no file: write <file> or <file>#<name>`)
   const entry = decoded.value
-  const folder = Str.endsWith("/")(entry.file) ? entry.file : `${entry.file}/`
-  if (
-    !HashSet.has(input.files, entry.file) &&
-    (O.isSome(entry.declaration) || !HashSet.some(input.files, Str.startsWith(folder)))
-  ) {
+  if (!governedPathExists({ entry, files: input.files })) {
     return O.some(`${place}  governs ${entry.file}, which is not there: name the file it governs now, from the root`)
   }
   if (O.isNone(entry.declaration)) return O.none()
