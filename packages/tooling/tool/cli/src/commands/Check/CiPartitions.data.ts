@@ -207,12 +207,12 @@ export const previousPartitionNames: ReadonlyArray<{
   { id: "laws-scratch", ids: ["laws-scratch"], name: "The root laws, the shared parse and the scratchpad" },
   {
     id: "slow-app-first",
-    ids: ["slow-app-first", "slow-others", "slow-app-third"],
+    ids: ["slow-app-first", "slow-others", "slow-app-third", "slow-app-fourth"],
     name: "The app's slow tests, the first half"
   },
   {
     id: "slow-others",
-    ids: ["slow-app-first", "slow-others", "slow-app-third"],
+    ids: ["slow-app-first", "slow-others", "slow-app-third", "slow-app-fourth"],
     name: "The app's slow tests, the second half"
   },
   {
@@ -590,7 +590,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-others", workers: 3 }),
     reach: profiled("slow"),
-    weight: 183, // Estimate until the next census.
+    weight: 140, // Estimate until the next census across four sets (~378 worker-seconds at 3 workers).
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
@@ -605,7 +605,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-2", workers: 3 }),
     reach: profiled("slow"),
-    weight: 183, // Estimate until the next census.
+    weight: 305, // Measured WriteLimits file in hosted run; short files finish alongside it.
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
@@ -620,7 +620,22 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-3", workers: 3 }),
     reach: profiled("slow"),
-    weight: 183, // Estimate until the next census.
+    weight: 140, // Estimate until the next census across four sets (~374 worker-seconds at 3 workers).
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
+  }),
+  Partition.make({
+    id: "slow-app-fourth",
+    name: "The app's slow tests, the fourth set",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:slow"],
+      selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
+      slowSet: O.some(SlowSet.make({ set: "fourth", package: "@inventory/app", task: "test:slow" })),
+      extras: []
+    }),
+    runner: slowTests({ times: "turbo-runs-slow-4", workers: 3 }),
+    reach: profiled("slow"),
+    weight: 140, // Estimate until the next census across four sets (~374 worker-seconds at 3 workers).
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({

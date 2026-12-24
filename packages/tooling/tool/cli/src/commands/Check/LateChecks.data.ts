@@ -136,6 +136,7 @@ const beforeWeek = [
   ["The root laws, the companion links", 0],
   ["Import series and API reference", 0],
   ["The app's slow tests, the third set", 0],
+  ["The app's slow tests, the fourth set", 0],
   ["The model against the review region, the second set", 0],
   ["The app-map attack slow tests", 0],
   ["Check, test and build of the catalog's domain", 0],

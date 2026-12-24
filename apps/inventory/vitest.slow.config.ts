@@ -5,9 +5,10 @@
  * In a fresh CI runner Vitest has no timing history. Starting WriteLimits sixth left it running alone at the
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
- * `SLOW_SET` (`first`, `second` or `third`) runs one set of the files: CI gives each set a runner of its own. The sets
- * are fixed in `slowSets` so timings cannot move files between runners. WriteLimits starts the first set, Stack the
- * second, which shares its runner with the live test, and MigrateLedger the third. Unset, every file runs.
+ * `SLOW_SET` (`first`, `second`, `third` or `fourth`) runs one set of the files: CI gives each set a runner of its own.
+ * The sets are fixed in `slowSets` so timings cannot move files between runners. WriteLimits starts the first set with
+ * only short files beside it, Stack the second (which shares its runner with the live test), MigrateLedger the third,
+ * and MigrationCommands the fourth. Unset, every file runs.
  *
  * @packageDocumentation
  */
@@ -28,22 +29,22 @@ import { leftOut, slowSets } from "./test/support/SlowSets.data.ts"
 import base from "./vitest.config.ts"
 
 /**
- * The slow files that take longest, longest first, with their times on GitHub's runner (runs 51622180845 and
- * 51604250638), so each set starts with its longest. A file named here that is gone or in another set is passed over.
+ * The slow files that take longest, longest first, from their measured hosted times, so each set starts with its
+ * longest. A file named here that is gone or in another set is passed over.
  */
 const slowFirst = [
-  "test/stack/Stack.slow.test.ts", // 274 to 275 s, its three expiry tests one after another
-  "test/server/WriteLimits.slow.test.ts", // 121 to 123 s
-  "cli/test/MigrateLedger.slow.test.ts", // 108 to 118 s
-  "test/server/MigrationCommands.slow.test.ts", // 81 to 94 s
-  "test/server/TakeBack.slow.test.ts", // 73 to 75 s
-  "test/server/MemberSocket.slow.test.ts", // 49 to 50 s
-  "test/server/ActivityModelLines.slow.test.ts", // 44 to 47 s
-  "test/server/Imports.slow.test.ts", // 33 to 35 s
-  "test/server/ConfirmRevision.slow.test.ts", // 28 to 33 s
-  "test/server/ReopenOverlap.slow.test.ts", // 29 s
-  "test/server/Auth.slow.test.ts", // 27 s
-  "test/server/TakeBackCutOff.slow.test.ts" // 25 to 28 s
+  "test/server/WriteLimits.slow.test.ts", // 305 s
+  "test/stack/Stack.slow.test.ts", // 145 s, its three expiry tests one after another
+  "cli/test/MigrateLedger.slow.test.ts", // 124 s
+  "test/server/MigrationCommands.slow.test.ts", // 98 s
+  "test/server/TakeBack.slow.test.ts", // 80 s
+  "test/server/MemberSocket.slow.test.ts", // 64 s
+  "test/server/ActivityModelLines.slow.test.ts", // 52 s
+  "test/server/Imports.slow.test.ts", // 49 s
+  "test/server/ConfirmRevision.slow.test.ts", // 31 s
+  "test/server/ReopenOverlap.slow.test.ts", // 31 s
+  "test/server/TakeBackCutOff.slow.test.ts", // 30 s
+  "test/server/Auth.slow.test.ts" // 25 s
 ] as const
 
 /**

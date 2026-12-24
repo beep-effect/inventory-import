@@ -62,6 +62,7 @@ export const PartitionId = LiteralKit([
   "slow-others",
   "slow-app-first",
   "slow-app-third",
+  "slow-app-fourth",
   "two-reviewers",
   "journeys-second",
   "journeys-third",
@@ -122,6 +123,7 @@ export declare namespace PartitionId {
     | "slow-others"
     | "slow-app-first"
     | "slow-app-third"
+    | "slow-app-fourth"
     | "two-reviewers"
     | "journeys-second"
     | "journeys-third"
@@ -307,7 +309,7 @@ export declare namespace PackageSelection {
  * @category models
  */
 // literal-case: SLOW_SET environment values read by the app's slow Vitest config
-export const SlowSetName = LiteralKit(["first", "second", "third"]).pipe(
+export const SlowSetName = LiteralKit(["first", "second", "third", "fourth"]).pipe(
   $I.annotate("SlowSetName", { description: "Which set of a package task's slow tests a partition runs" })
 )
 
@@ -320,7 +322,7 @@ export declare namespace SlowSetName {
    * @see {@link SlowSetName} for the schema that distinguishes the cases including `"first"` and `"second"`
    * @category models
    */
-  export type Encoded = "first" | "second" | "third"
+  export type Encoded = "first" | "second" | "third" | "fourth"
 }
 
 /**

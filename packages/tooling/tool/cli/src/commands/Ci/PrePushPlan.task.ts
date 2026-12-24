@@ -277,7 +277,12 @@ const filtersOf = Effect.fn("PrePush.filters")(function* (
 })
 
 /** The partitions that run the app's slow tests, one for each set of its files. */
-const slowSetPartitions: ReadonlyArray<PartitionId> = ["slow-app-first", "slow-others", "slow-app-third"]
+const slowSetPartitions: ReadonlyArray<PartitionId> = [
+  "slow-app-first",
+  "slow-others",
+  "slow-app-third",
+  "slow-app-fourth"
+]
 
 /** The step of one set of the app's slow tests: its workspaces and its `SLOW_SET`, as the table gives CI's job both. */
 const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (

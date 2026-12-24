@@ -141,8 +141,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter reads each partition's width
   and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
-  Slow tests use two workers per task, and the app's three named sets (`SLOW_SET`: `first`, `second`, `third`) use
-  three. With one worker the app ran its slow files one after another on
+  Slow tests use two workers per task, and the app's four named sets (`SLOW_SET`: `first`, `second`, `third`, `fourth`)
+  use three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for nine groups
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
@@ -152,13 +152,13 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
   checks that each file belongs to exactly one set.
-  Six partitions cover the slow tests. Three split the app's files into named sets (`slow-app-first`, `slow-others`
-  holding `second` and the live test, and `slow-app-third`).
+  Seven partitions cover the slow tests. Four split the app's files into named sets (`slow-app-first`, `slow-others`
+  holding `second` and the live test, `slow-app-third`, and `slow-app-fourth`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
-  three lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
+  four lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
   workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts`, the smaller packages, and the
   `DataGrid` extra) and
-  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). The sixth (`slow-app-map-attack`) runs
+  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). The seventh (`slow-app-map-attack`) runs
   `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second` with the `SystemChrome` extra, whose
   `test/SlowSets.test.ts` checks that each slow file belongs to exactly one set.
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,

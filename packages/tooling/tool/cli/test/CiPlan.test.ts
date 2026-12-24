@@ -252,9 +252,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 37 parts of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(40)
-    expect(A.dedupe(everyId)).toHaveLength(40)
+  it("holds the 38 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(41)
+    expect(A.dedupe(everyId)).toHaveLength(41)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -308,7 +308,7 @@ describe("the partition table", () => {
     expect(missing).toEqual([
       CiPartitionsFinding.cases.Missing.make({
         unit: "@inventory/app#test:slow",
-        held: ["slow-others", "slow-app-third"]
+        held: ["slow-others", "slow-app-third", "slow-app-fourth"]
       })
     ])
     const unknown = A.filter(
@@ -548,7 +548,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(40)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(41)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -585,6 +585,7 @@ describe("the plan of a run", () => {
       "slow-others",
       "slow-app-first",
       "slow-app-third",
+      "slow-app-fourth",
       "fallow-audit",
       "similar-code-review"
     ])
@@ -827,6 +828,7 @@ describe("the jobs of the workflow", () => {
           "slow-others",
           "slow-app-first",
           "slow-app-third",
+          "slow-app-fourth",
           "two-reviewers",
           "journeys-second",
           "journeys-third"
@@ -858,7 +860,8 @@ describe("the jobs of the workflow", () => {
       ["rest-modeling"],
       ["slow-others"],
       ["slow-app-first"],
-      ["slow-app-third"]
+      ["slow-app-third"],
+      ["slow-app-fourth"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
       ["prove"],
@@ -880,8 +883,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-five runners for thirty-seven partitions.
-    expect(runners).toHaveLength(35)
+    // Thirty-six runners for thirty-eight partitions.
+    expect(runners).toHaveLength(36)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -1379,7 +1382,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(40)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(41)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {

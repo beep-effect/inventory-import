@@ -374,6 +374,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "third" }
     },
     {
+      name: "CI slow tests (fourth)",
+      args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "fourth" }
+    },
+    {
       name: "CI slow tests (other workspaces)",
       args: turbo([
         "test:slow",
@@ -465,6 +470,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI slow tests (first)": [2, 2],
   "CI slow tests (second)": [2, 2],
   "CI slow tests (third)": [2, 2],
+  "CI slow tests (fourth)": [2, 2],
   "CI slow tests (other workspaces)": [2, 2],
   "CI slow tests (CLI and access host)": [2, 2],
   "CI slow tests (app-map attack)": [2, 2],
@@ -672,7 +678,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 23 of 40 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 23 of 41 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
