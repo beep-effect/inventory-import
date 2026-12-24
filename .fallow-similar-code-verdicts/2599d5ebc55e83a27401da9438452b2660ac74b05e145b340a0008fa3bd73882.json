@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2599d5ebc55e83a27401da9438452b2660ac74b05e145b340a0008fa3bd73882",
+  "review_key": "similar-code:review:v1:d397a3e28b73560b41f0fc15bd41aaacf2325f068d65b951d6bfc56651d7bb92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each names the sets that run a file of its own package. The CLI's sets have globs that take a file and globs that leave it out, read by the law's own matcher. The fold's sets have only endings of file names. The packages share no test support."
+}

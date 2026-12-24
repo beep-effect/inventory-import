@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b73aad9086a01b63c11a233a7774a08c25014b763a7d2d0235a06883a15791da",
+  "review_key": "similar-code:review:v1:0f03fa0a4636ef3740b8fec2ad9208159110509bf5fabd11100d5ded59684d67",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two readings of a partition's work. partitionTasks gives the turbo tasks of the whole partition. partitionExtrasFor gives its extra steps, then leaves out those whose task the plan did not select. The answers have different types and only the match on the kind of work is alike."
+}

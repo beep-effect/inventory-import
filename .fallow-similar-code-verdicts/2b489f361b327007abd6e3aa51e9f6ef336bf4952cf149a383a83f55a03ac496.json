@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b489f361b327007abd6e3aa51e9f6ef336bf4952cf149a383a83f55a03ac496",
+  "review_key": "similar-code:review:v1:fe4648df30f5bb1f6984c13229c8eb3bcc246adcc31f7ef6f83d66c6d1a340b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Runner settings of two kinds of job. slowTests runs two tasks and continues past a failure. laws takes its width and minutes from its caller, stops at a failure and reads earlier workflow runs."
+}

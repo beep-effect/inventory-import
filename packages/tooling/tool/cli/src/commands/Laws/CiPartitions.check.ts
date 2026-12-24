@@ -38,7 +38,7 @@ import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionExtra, PartitionId } from "../Check/CiPartition.schema.ts"
 import { PackageSelection, PartitionReach, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { lawNamesOf, lawsHeldBy, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
+import { journeysOf, lawNamesOf, lawsHeldBy, partitionExtrasFor, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
@@ -311,6 +311,10 @@ const extraJourneyName: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   JavaFromPin: O.none()
 }
 
+/** The browser journeys that extras run, by their command's stem. */
+const journeysOfExtras = (extras: ReadonlyArray<PartitionExtra>): ReadonlyArray<string> =>
+  A.getSomes(A.map(extras, (extra) => extraJourneyName[extra]))
+
 const extraJourneyHoldings = ({
   partition,
   extras
@@ -318,7 +322,7 @@ const extraJourneyHoldings = ({
   readonly partition: Partition
   readonly extras: ReadonlyArray<PartitionExtra>
 }): ReadonlyArray<Holding> =>
-  A.map(A.getSomes(A.map(extras, (extra) => extraJourneyName[extra])), (name): Holding => ({
+  A.map(journeysOfExtras(extras), (name): Holding => ({
     unit: `journey:${name}`,
     partition: partition.id,
     part: O.none()
@@ -442,14 +446,7 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
 
 /** The browser journey command stems referenced by a partition's journeys and extras. */
 const journeyNamesOf = (partition: Partition): ReadonlyArray<string> =>
-  PartitionWork.match({
-    Packages: ({ extras }) => A.getSomes(A.map(extras, (extra) => extraJourneyName[extra])),
-    Turbo: ({ extras }) => A.getSomes(A.map(extras, (extra) => extraJourneyName[extra])),
-    Laws: () => A.empty<string>(),
-    Journeys: ({ journeys, extras }) =>
-      A.appendAll(journeys, A.getSomes(A.map(extras, (extra) => extraJourneyName[extra]))),
-    Started: () => A.empty<string>()
-  })(partition.work)
+  A.appendAll(journeysOf(partition), journeysOfExtras(partitionExtrasFor({ partition, tasks: O.none() })))
 
 /** What is wrong with a partition's names and rule, among the workspace names, root laws, and journeys given. */
 const namingFindings =

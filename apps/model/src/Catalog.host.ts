@@ -39,6 +39,8 @@ import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewS
 import { TeamChannelFromSettings } from "@inventory/catalog-host/TeamChannel"
 import { TeamChannelSettingD1 } from "@inventory/catalog-host/TeamChannelSettingD1"
 
+import { NoticeMailersFromSettings } from "./Notices.layer.ts"
+
 /**
  * How the Worker hosts the catalog's model, apart from its handlers.
  *
@@ -134,7 +136,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
   ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
   CatalogSuggester,
   CatalogDecider,
-  CatalogTeamChannel
+  CatalogTeamChannel,
+  NoticeMailersFromSettings
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3b0331eaf4813a6f1544ecbe7ff53f643cc998c7447af879b05c268cfdfd256",
+  "review_key": "similar-code:review:v1:2607ad673728180b175e0c010c4e164fefe8652fad987bf6708dc62bb65a121a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain is for a job that starts no turbo run: no width, no workers, no shared cache and no times file. slowTests sets each of those and forces the tests to run."
+}

@@ -298,16 +298,24 @@ export declare namespace NumberOptions {
 }
 
 /**
- * The parts of a date shown: the day with its weekday, the year and month, the day with its time to the second, the
- * day with its time to the minute, or the time alone.
+ * The parts of a date shown: the day with its weekday, the year and month, the month and day, the day with its time to
+ * the second, the day with its time to the minute, the time alone, or the time to the minute on a 24-hour clock.
  *
  * @see {@link DateShape.Encoded} for the input alternatives including `"Day"` and `"YearAndMonth"`
  * @category models
  */
-export const DateShape = LiteralKit(["Day", "YearAndMonth", "DayAndTime", "DayAndShortTime", "Time"]).pipe(
+export const DateShape = LiteralKit([
+  "Day",
+  "YearAndMonth",
+  "MonthAndDay",
+  "DayAndTime",
+  "DayAndShortTime",
+  "Time",
+  "HourAndMinute"
+]).pipe(
   $I.annotate("DateShape", {
     description:
-      "The parts of a date shown: the day with its weekday, the year and month, the day with its time to the second, the day with its time to the minute, or the time alone."
+      "The parts of a date shown: the day with its weekday, the year and month, the month and day, the day with its time to the second, the day with its time to the minute, the time alone, or the time to the minute on a 24-hour clock."
   })
 )
 export type DateShape = typeof DateShape.Type
@@ -318,7 +326,14 @@ export declare namespace DateShape {
    * @see {@link DateShape} for the schema that distinguishes the cases including `"Day"` and `"YearAndMonth"`
    * @category models
    */
-  export type Encoded = "Day" | "YearAndMonth" | "DayAndTime" | "DayAndShortTime" | "Time"
+  export type Encoded =
+    | "Day"
+    | "YearAndMonth"
+    | "MonthAndDay"
+    | "DayAndTime"
+    | "DayAndShortTime"
+    | "Time"
+    | "HourAndMinute"
 }
 
 /**
@@ -785,9 +800,11 @@ const dayParts = { weekday: "short", year: "numeric", month: "short", day: "nume
 const dateShapes = {
   Day: dayParts,
   YearAndMonth: { year: "numeric", month: "long" },
+  MonthAndDay: { month: "long", day: "numeric" },
   DayAndTime: { ...dayParts, hour: "numeric", minute: "2-digit", second: "2-digit" },
   DayAndShortTime: { dateStyle: "medium", timeStyle: "short" },
-  Time: { timeStyle: "medium" }
+  Time: { timeStyle: "medium" },
+  HourAndMinute: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
 } as const satisfies Record<DateShape, Intl.DateTimeFormatOptions>
 
 const relativeUnits = {

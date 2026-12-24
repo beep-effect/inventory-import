@@ -62,28 +62,3 @@ answers for it: if one is not refused there, the change moves to the third.
   spare. The root laws and the schemas took 192 and 291 seconds for the same work, and are weighed again.
 - 2026-12-24. The similar code review was blamed on its halving. Its log says the first pass, which embeds the changed
   functions, took 141 of 189 seconds. The job is under the ceiling, so its part of the fourth pull request is dropped.
-- 2026-12-24. The second pull request's review is applied to its table. The search has a partition for the catalog's
-  model and one for the others, the data table and the config file reader have one of their own, and a change of a
-  companion of the app or of the two packages with slow tests beside the grid still runs the browser steps it ran. A
-  forced merge group comes to 40 jobs. The weights are derived from earlier layouts, so the next hosted run answers for
-  them. The CLI's own checks and its second set of tests stay over the packing ceiling until its tests are in three sets.
-- 2026-12-24. The CLI's tests are in three sets. The third holds the files starting with B, G, H and RunGuard, about 57
-  seconds of work, and shares a runner with the browser accounts, so a forced merge group stays at 40 jobs. The CLI's
-  checks and its second set are weighed at 165, under the packing ceiling. Those weights are derived from the files'
-  times in earlier runs, not read from a run of the three sets.
-- 2026-12-24. Each of the fold's three long properties is walked in two files, half of its 25 cases in each, and a set
-  has one half of each property. What each half does is not read yet: the four tallies in
-  `packages/catalog/web/test/support/reviewModelFoldHalves.ts` are zeros, so both fold jobs fail on the first hosted run
-  and print them. They are written in from that run before the pull request is merged, and must add up to the whole
-  properties' counts, which are unchanged. The fold's two weights still describe the sets before this.
-- 2026-12-24. Two comments of `fleet-ci.yml` wait for the next pull request that edits it: the search is two partitions and
-  starts nothing ahead, and `patches:prove` runs two vitest processes at a time, one worker each.
-- 2026-12-24. The third pull request, the documentation, is built on its branch. The seven documentation laws read every
-  package's model in one process after the one TypeScript pass, in place of a task for each package. The generated tests
-  of every package are written by one task, `@inventory/patches#generated:write`, whose hash names no package's sources.
-  The site's model reads the 2,533 files that packages export, of 4,245. No partition was added: a forced merge group
-  stays at 40 jobs.
-- 2026-12-24. The CLI's first set of tests holds the examples of its own doc blocks and did not wait for the task that
-  writes them, so a run could collect none of them. It waits now. An example that fails there was not run before.
-- 2026-12-24. The third pull request's weights are derived, not measured: 160 for the documentation laws and 155 for the
-  site, from the parts timed in step 1. The next forced run answers for them, and for the memory of the site's model.

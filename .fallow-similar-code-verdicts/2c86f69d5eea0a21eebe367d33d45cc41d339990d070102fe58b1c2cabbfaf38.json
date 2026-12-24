@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c86f69d5eea0a21eebe367d33d45cc41d339990d070102fe58b1c2cabbfaf38",
+  "review_key": "similar-code:review:v1:c91a9350799c6dd8d5c462d045daf2a1e76221c4246b7b9bf1b57e8082975305",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Runner settings of two kinds of job. packageChecks forces its tasks, bounds the test workers and shortens properties by its own rule. modelPart never forces, leaves the workers unset unless asked and takes the property setting from its caller."
+}

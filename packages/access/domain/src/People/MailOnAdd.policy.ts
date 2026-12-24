@@ -10,9 +10,7 @@ import * as O from "effect/Option"
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
 
-import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Organization } from "../Organization/Organization.aggregate.ts"
@@ -37,35 +35,33 @@ export class MailOnAdd extends Domain.Policy(
 ) {}
 
 /**
- * Resolve the joined account in its own organization and skip an unavailable address.
+ * Resolve the added member in their own organization and skip one who has no address there.
  *
  * @see {@link MailOnAdd} for the event that causes this call
  * @category layers
  */
-export const mailOnAdd = (
-  addressOf: (scope: {
-    readonly organizationId: OrganizationId
-    readonly userId: UserId
-  }) => Effect.Effect<O.Option<AccountEmail>, StorageUnavailable>
-) =>
-  MailOnAdd.toLayer(
-    Effect.gen(function* () {
-      const mailer = yield* Mailer
-      return Effect.fn("MailOnAdd.added")(function* ({
-        source,
-        event,
-        envelope
-      }: TriggerOf<typeof MailOnAdd>): Effect.fn.Return<void, never, Effect.Services<ReturnType<typeof mailer.added>>> {
-        const organizationId = source.id
-        const address = yield* addressOf({ organizationId, userId: event.userId }).pipe(storageInBackground)
-        if (O.isNone(address)) return
-        yield* mailer.added({
-          to: address.value,
-          organizationId,
-          role: event.role,
-          by: event.by,
-          key: `${envelope.stream}/${envelope.seq}`
-        })
+export const MailOnAddLive = MailOnAdd.toLayer(
+  Effect.gen(function* () {
+    const mailer = yield* Mailer
+    const recipients = yield* NoticeRecipients
+    return Effect.fn("MailOnAdd.added")(function* ({
+      source,
+      event,
+      envelope
+    }: TriggerOf<typeof MailOnAdd>): Effect.fn.Return<void, never, Effect.Services<ReturnType<typeof mailer.added>>> {
+      const organizationId = source.id
+      const recipient = yield* recipients
+        .recipientOf({ organizationId, memberId: event.memberId })
+        .pipe(storageInBackground)
+      if (O.isNone(recipient)) return
+      yield* mailer.added({
+        to: recipient.value.email,
+        organizationId,
+        organizationName: recipient.value.organizationName,
+        role: event.role,
+        by: event.by,
+        key: `${envelope.stream}/${envelope.seq}`
       })
     })
-  )
+  })
+)

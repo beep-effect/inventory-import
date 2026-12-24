@@ -286,6 +286,14 @@ const slowSetPartitions: ReadonlyArray<PartitionId> = A.getSomes(
   )
 )
 
+/** Every partition that runs slow tests: the app's sets, and the other workspaces' beside them. */
+const slowPartitions: ReadonlyArray<PartitionId> = [
+  ...slowSetPartitions,
+  "slow-grid",
+  "slow-cli-access",
+  "slow-app-map-attack"
+]
+
 /** The step of one set of the app's slow tests: its workspaces and its `SLOW_SET`, as the table gives CI's job both. */
 const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
   partition: PartitionId
@@ -465,8 +473,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow:
-      runs("slow-grid") || runs("slow-cli-access") || runs("slow-app-map-attack") || A.some(slowSetPartitions, runs),
+    slow: A.some(slowPartitions, runs),
     reviewers: A.some(["two-reviewers", "journeys-second", "journeys-third"] as const, runs),
     prove: runs("prove"),
     verify: A.some(["verify", "verify-others"] as const, runs),

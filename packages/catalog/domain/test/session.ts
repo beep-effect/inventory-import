@@ -28,9 +28,11 @@ import {
 } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
+import { NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
 
+import { MailOnConfirm } from "../src/Import/MailOnConfirm.policy.ts"
 import { TellTheChannel } from "../src/Import/TellTheChannel.policy.ts"
 import { SuggestOnAsk } from "../src/Suggestion/SuggestOnAsk.policy.ts"
 import { SuggestionDeadline } from "../src/Suggestion/SuggestionDeadline.policy.ts"
@@ -97,16 +99,18 @@ export const CatalogHandlersAnyone = stillInOverTwins.pipe(
  * Verify supplies the stores and the channel setting. Its story supplies every external system as a stub. A missing
  * stub therefore leaves a requirement on the replay instead of calling an adapter with a default answer.
  *
- * The search skips the policies that start and end a suggestion pass and the policy that posts notices. Their
- * handlers do nothing during replay because the search expects no events or calls from them. Dedicated stories
- * exercise the real policies, including a pass that misses its deadline and each team notice.
+ * The search skips the policies that start and end a suggestion pass and post to the channel, and records no event for
+ * the one that mails the confirmer. Their handlers do nothing during replay because the search expects no events or
+ * calls from them. Dedicated stories exercise the real policies, including a pass that misses its deadline and each
+ * notice.
  */
 export const CatalogHandlersSearched = Layer.mergeAll(
   stillInOverTwins.pipe(
-    Layer.provide(TeamChannelSettingEmpty),
+    Layer.provide(Layer.merge(TeamChannelSettingEmpty, NoticeRecipientsEmpty)),
     Layer.provide(Layer.provideMerge(SuggestionStoreOnDrafts, draftRowsMemory))
   ),
   SuggestOnAsk.toLayer(Effect.succeed(() => Effect.void)),
   SuggestionDeadline.toLayer(Effect.succeed(() => Effect.void)),
-  TellTheChannel.toLayer(Effect.succeed(() => Effect.void))
+  TellTheChannel.toLayer(Effect.succeed(() => Effect.void)),
+  MailOnConfirm.toLayer(Effect.succeed(() => Effect.void))
 )

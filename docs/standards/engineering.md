@@ -157,7 +157,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   step runs for it.
   The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
   (`test:second` and `test:third`; the first, `test`, runs with `rest-longest`). The CLI's `vitest.config.ts` splits
-  tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set.
+  tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set. The start-up
+  test runs last in `test:second`, alone, because its processor time grows with the tests beside it.
   Seven partitions cover the slow tests. Four split the app's files into named sets (`slow-app-first`, `slow-others`
   holding `second` and the live test, `slow-app-third`, and `slow-app-fourth`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all

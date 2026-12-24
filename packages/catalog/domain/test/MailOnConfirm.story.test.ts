@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -20,7 +22,10 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
-import { ImportNoticeRecipient } from "@inventory/catalog-domain/Import/ImportNoticeRecipient.view"
+import {
+  ImportNoticeRecipient,
+  ImportNoticeRecipientState
+} from "@inventory/catalog-domain/Import/ImportNoticeRecipient.view"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
@@ -37,8 +42,11 @@ import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWrite
 import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { NoticeRecipientsShape } from "@inventory/kernel/NoticeRecipients"
+import { NoticeRecipients, NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
+import { DisplayName } from "@inventory/kernel/Text"
 
-import { MailOnConfirm, mailOnConfirm } from "../src/Import/MailOnConfirm.policy.ts"
+import { MailOnConfirm, MailOnConfirmLive } from "../src/Import/MailOnConfirm.policy.ts"
 import { RowKey } from "../src/values/RowKey.id.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 
@@ -49,8 +57,14 @@ class ImportNotices extends Domain.Model("ImportNotices", {
 }) {}
 
 const organizationId = OrganizationId.make("org_prairie")
+const organizationName = DisplayName.make("Example Works (test)")
 const by = MemberId.make("ana")
+// Recorded history carries the time the story starts at. Each confirmation a story makes has a time of its own.
+const servedAt = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
+const pressedAt = DateTime.makeUnsafe("2026-01-01T14:05:00.000Z")
+const pressedAgainAt = DateTime.makeUnsafe("2026-01-02T08:30:00.000Z")
 const accepted = { delivery: "Sent" } as const
+const sent = Story.succeed(ImportMailer.send, accepted)
 const editor = S.decodeOption(Email)("ana@example.test")
 const otherEditor = S.decodeOption(Email)("bo@example.test")
 const importId = ImportId.make("00000000-0000-4000-8000-000000000046")
@@ -66,39 +80,44 @@ const written = {
   ]
 }
 const taker = MemberId.make("bo")
-const reversed = { removed: 144, restored: 2, kept: 1, keptReplaced: 0 }
+const walkCounts = { removed: 144, restored: 2, kept: 1, keptReplaced: 0 }
 const walked = {
   takeBack: 2,
-  ...reversed,
+  ...walkCounts,
   keptRows: [ItemKept.make({ row: RowKey.make("row-4"), why: "CreatedChangedSince" })]
 }
-const confirmation = [
-  Story.given(
-    life,
-    ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 151, columns: columnsByHeading, by })
-  ),
-  Story.provide(
-    CatalogActor.CurrentActor,
-    CatalogActor.Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-  ),
-  Story.when(
-    ConfirmImport.Command.make({
-      importId,
-      planId: written.plan,
-      seen: 0,
-      planAt: 0,
-      shown: "reviewed",
-      plan: "reviewed",
-      ...counts
-    })
-  ),
-  Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by, ...counts })),
-  Story.when(MarkItemsWritten.Command.make({ importId, ...written })),
-  Story.then(life, ItemsWritten.Event.make(written))
-] as const
+// The operator is empty text when Ana acts herself.
+const confirmedThrough = (operator: string) =>
+  [
+    Story.given(
+      life,
+      ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 151, columns: columnsByHeading, by })
+    ),
+    Story.provide(
+      CatalogActor.CurrentActor,
+      CatalogActor.Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none(), operator })
+    ),
+    Story.clock(pressedAt),
+    Story.when(
+      ConfirmImport.Command.make({
+        importId,
+        planId: written.plan,
+        seen: 0,
+        planAt: 0,
+        shown: "reviewed",
+        plan: "reviewed",
+        ...counts
+      })
+    ),
+    Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by, ...counts, operator })),
+    Story.when(MarkItemsWritten.Command.make({ importId, ...written })),
+    Story.then(life, ItemsWritten.Event.make(written))
+  ] as const
+const confirmation = confirmedThrough("")
 const notice = [
   Story.call(ImportMailer.send, {
     organizationId,
+    organizationName,
     to: O.getOrThrow(editor),
     key: `ImportNoticeRecipient/${importId}/1`,
     notice: ImportNotice.cases.ImportIn.make({ created: 145, updated: 2, already: 1, notImported: 3 })
@@ -106,10 +125,18 @@ const notice = [
   Story.succeed(ImportMailer.send, accepted)
 ] as const
 const address = (member: MemberId) => (member === by ? editor : member === taker ? otherEditor : O.none())
-const resolveImport = mailOnConfirm((scope) =>
-  Effect.succeed(scope.organizationId === organizationId ? address(scope.memberId) : O.none())
-)
-const imports = Story.make(ImportNotices, { layer: resolveImport, stub: [ImportMailer] })
+const recipientsBy = (addressOf: typeof address) =>
+  Layer.sync(NoticeRecipients, () => {
+    const recipientOf: NoticeRecipientsShape["recipientOf"] = (asked) =>
+      Effect.succeed(
+        asked.organizationId === organizationId
+          ? O.map(addressOf(asked.memberId), (email) => ({ email, organizationName }))
+          : O.none()
+      )
+    return NoticeRecipients.of({ recipientOf })
+  })
+const mailed = MailOnConfirmLive.pipe(Layer.provide(recipientsBy(address)))
+const imports = Story.make(ImportNotices, { layer: mailed, stub: [ImportMailer] })
 const correction = [
   Story.provide(
     CatalogActor.CurrentActor,
@@ -134,9 +161,10 @@ const correction = [
 const correctionNotice = [
   Story.call(ImportMailer.send, {
     organizationId,
+    organizationName,
     to: O.getOrThrow(editor),
     key: `ImportNoticeRecipient/${importId}/2/ana`,
-    notice: ImportNotice.cases.ImportTakenBack.make(reversed)
+    notice: ImportNotice.cases.ImportTakenBack.make({ confirmedAt: pressedAt, ...walkCounts })
   }),
   Story.succeed(ImportMailer.send, accepted)
 ] as const
@@ -144,10 +172,64 @@ const correctionNotice = [
 it.effect("mails Ana the final counts for her confirmation and Bo's take-back in order", () =>
   imports(...confirmation, ...notice, ...correction, ...correctionNotice)
 )
+it.effect("keeps who confirmed and when until the import is taken back", () =>
+  imports(
+    ...confirmation,
+    ...notice,
+    Story.view(ImportNoticeRecipient, life, (state) =>
+      expect(A.map(state.standing, (standing) => [standing.by, DateTime.formatIso(standing.at)])).toEqual([
+        [by, DateTime.formatIso(pressedAt)]
+      ])
+    ),
+    ...correction,
+    ...correctionNotice,
+    Story.view(ImportNoticeRecipient, life, (state) => expect(state.standing).toEqual([]))
+  )
+)
+it.effect("stores no operator name for a plan an operator confirmed as Ana, and mails her the same notice", () =>
+  imports(
+    ...confirmedThrough("Casey Operator"),
+    Story.view(ImportNoticeRecipient, life, (state) =>
+      expect(ImportNoticeRecipientState.encodeOption(state)).toEqual(
+        O.some({
+          organizationId,
+          confirmation: { plan: written.plan, by, ...counts },
+          standing: [{ by, at: DateTime.formatIso(pressedAt) }],
+          correction: null
+        })
+      )
+    ),
+    ...notice
+  )
+)
+it.effect(
+  "mails nothing about an import that finished before the policy was served, and corrects it when it is taken back later",
+  () =>
+    imports(
+      Story.given(
+        life,
+        ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 151, columns: columnsByHeading, by }),
+        ImportConfirmed.Event.make({ change: 1, plan: written.plan, by, ...counts }),
+        ItemsWritten.Event.make(written)
+      ),
+      Story.view(ImportNoticeRecipient, life, (state) =>
+        expect(A.map(state.standing, (standing) => standing.by)).toEqual([by])
+      ),
+      ...correction,
+      Story.call(ImportMailer.send, {
+        organizationId,
+        organizationName,
+        to: O.getOrThrow(editor),
+        key: `ImportNoticeRecipient/${importId}/2/ana`,
+        notice: ImportNotice.cases.ImportTakenBack.make({ confirmedAt: servedAt, ...walkCounts })
+      }),
+      sent
+    )
+)
 it.effect("redelivering the very same trigger gives the sender the same key", () => {
   const twice = MailOnConfirm.toLayer(
     Effect.map(MailOnConfirm, (handle) => (trigger) => handle(trigger).pipe(Effect.andThen(handle(trigger))))
-  ).pipe(Layer.provide(resolveImport))
+  ).pipe(Layer.provide(mailed))
   return Story.make(ImportNotices, { layer: twice, stub: [ImportMailer] })(
     ...confirmation,
     ...notice,
@@ -158,10 +240,10 @@ it.effect("redelivering the very same trigger gives the sender the same key", ()
   )
 })
 it.effect("skips an import when the member cannot be resolved in that organization", () =>
-  Story.make(ImportNotices, { layer: mailOnConfirm(() => Effect.succeedNone), stub: [ImportMailer] })(
-    ...confirmation,
-    ...correction
-  )
+  Story.make(ImportNotices, {
+    layer: MailOnConfirmLive.pipe(Layer.provide(NoticeRecipientsEmpty)),
+    stub: [ImportMailer]
+  })(...confirmation, ...correction)
 )
 
 // The next plan imports one more row. Its result belongs only to the member who pressed it.
@@ -188,6 +270,7 @@ const confirmAgain = ({
         agent: O.none()
       })
     ),
+    Story.clock(pressedAgainAt),
     Story.when(ReopenImport.Command.make({ importId, seen })),
     Story.then(life, ImportReopened.Event.make({ change: seen + 1, by: member })),
     Story.when(
@@ -206,6 +289,7 @@ const confirmAgain = ({
     Story.then(life, ItemsWritten.Event.make(completed)),
     Story.call(ImportMailer.send, {
       organizationId,
+      organizationName,
       to: O.getOrThrow(address(member)),
       key: `ImportNoticeRecipient/${importId}/${sequence}`,
       notice: ImportNotice.cases.ImportIn.make(totals)
@@ -252,24 +336,39 @@ const bothPlans = [
   ...confirmAgain({ member: taker, seen: 1, sequence: 2 }),
   ...reverseAll({ seen: 3, since: 0, removed: 146, restored: 2 })
 ] as const
-const bothCounts = ImportNotice.cases.ImportTakenBack.make({ removed: 146, restored: 2, kept: 0, keptReplaced: 0 })
+const bothCounts = { removed: 146, restored: 2, kept: 0, keptReplaced: 0 }
 const forAna = Story.call(ImportMailer.send, {
   organizationId,
+  organizationName,
   to: O.getOrThrow(editor),
   key: `ImportNoticeRecipient/${importId}/3/ana`,
-  notice: bothCounts
+  notice: ImportNotice.cases.ImportTakenBack.make({ confirmedAt: pressedAt, ...bothCounts })
 })
 const forBo = Story.call(ImportMailer.send, {
   organizationId,
+  organizationName,
   to: O.getOrThrow(otherEditor),
   key: `ImportNoticeRecipient/${importId}/3/bo`,
-  notice: bothCounts
+  notice: ImportNotice.cases.ImportTakenBack.make({ confirmedAt: pressedAgainAt, ...bothCounts })
 })
-const sent = Story.succeed(ImportMailer.send, accepted)
-
 it.effect("corrects both Ana's and Bo's results when one take-back reverses their two plans", () =>
   imports(...bothPlans, forAna, sent, forBo, sent)
 )
+
+it.effect("mails Ana nothing once she has left, sends nobody her copy, and still corrects Bo's result", () => {
+  // The lookup finds nobody for a member who left, as the access host's own test shows for a removed member.
+  const withoutAna = recipientsBy((member) => O.filter(address(member), () => member !== by))
+  return Story.make(ImportNotices, {
+    layer: MailOnConfirmLive.pipe(Layer.provide(withoutAna)),
+    stub: [ImportMailer]
+  })(
+    ...confirmation,
+    ...confirmAgain({ member: taker, seen: 1, sequence: 2 }),
+    ...reverseAll({ seen: 3, since: 0, removed: 146, restored: 2 }),
+    forBo,
+    sent
+  )
+})
 
 it.effect("sends Ana only one correction for two plans she confirmed", () =>
   imports(
@@ -292,16 +391,23 @@ it.effect("a second take-back corrects only Bo's new plan after Ana's was alread
     ...reverseAll({ seen: 4, since: 2, removed: 2, restored: 0 }),
     Story.call(ImportMailer.send, {
       organizationId,
+      organizationName,
       to: O.getOrThrow(otherEditor),
       key: `ImportNoticeRecipient/${importId}/4/bo`,
-      notice: ImportNotice.cases.ImportTakenBack.make({ removed: 2, restored: 0, kept: 0, keptReplaced: 0 })
+      notice: ImportNotice.cases.ImportTakenBack.make({
+        confirmedAt: pressedAgainAt,
+        removed: 2,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 0
+      })
     }),
     sent
   )
 )
 
 it.effect("tries Bo even when Ana's send fails and keeps both keys when the host retries", () => {
-  const retry = MailOnConfirm.toLayer(MailOnConfirm, { retry: Schedule.once }).pipe(Layer.provide(resolveImport))
+  const retry = MailOnConfirm.toLayer(MailOnConfirm, { retry: Schedule.once }).pipe(Layer.provide(mailed))
   return Story.make(ImportNotices, { layer: retry, stub: [ImportMailer] })(
     ...bothPlans,
     forAna,

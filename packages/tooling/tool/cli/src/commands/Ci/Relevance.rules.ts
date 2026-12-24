@@ -313,19 +313,14 @@ const reachedPartitionsNamed = (input: {
   readonly table: ReadonlyArray<Partition>
 }): ReadonlyArray<O.Option<ReadonlyArray<Partition>>> =>
   A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
-    O.orElse(
-      O.map(
-        A.findFirst(input.table, (partition) => partition.name === part),
-        (partition): ReadonlyArray<Partition> => [partition]
-      ),
-      () =>
-        O.flatMap(
-          A.findFirst(previousPartitionNames, (previous) => previous.name === part),
-          (previous) => {
-            const matched = A.filter(input.table, (partition) => A.contains(previous.ids, partition.id))
-            return A.isReadonlyArrayNonEmpty(matched) ? O.some(matched) : O.none()
-          }
+    A.findFirst(input.table, (partition) => partition.name === part).pipe(
+      O.map((partition): ReadonlyArray<Partition> => [partition]),
+      O.orElse(() =>
+        A.findFirst(previousPartitionNames, (previous) => previous.name === part).pipe(
+          O.map((previous) => A.filter(input.table, (partition) => A.contains(previous.ids, partition.id))),
+          O.filter(A.isReadonlyArrayNonEmpty)
         )
+      )
     )
   )
 
