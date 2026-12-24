@@ -289,7 +289,8 @@ layer(NodeServices.layer)("worker startup", (it) => {
       ])
       expect([popup, shared, service]).toEqual([true, true, true])
     }, Effect.scoped),
-    { timeout: 15000 }
+    // Temporary hosted experiment. Remove the repeats before merging.
+    { timeout: 15000, repeats: 39 }
   )
 })
 
