@@ -1,7 +1,8 @@
 /**
  * The CLI's fast tests are two sets of files, each its own Vitest project and turbo task (`test` and `test:second`,
- * vitest.config.ts), so CI runs them on two runners. A fast test file in neither set would run nowhere, and one in
- * both would run twice: each is held in exactly one here.
+ * vitest.config.ts), so CI runs them on two runners. The start-up test is a project of its own, which `test:second` runs
+ * after its set. A fast test file in none of them would run nowhere, and one in two would run twice: each is held in
+ * exactly one here.
  *
  * @packageDocumentation
  */
@@ -32,16 +33,17 @@ const setsOf = (file: string): ReadonlyArray<string> => {
 }
 
 layer(here)("the CLI's two sets of fast tests", (it) => {
-  it("reads a file by how its name starts: Doc in the second set, the doc blocks' examples in the first", () => {
+  it("reads a file by how its name starts: Doc in the second set, the doc blocks' examples in the first, the start-up alone", () => {
     for (const file of ["CiPlan", "DecisionsFrozen", "OxlintReport", "doc-examples/commands/Check/CiPlan.rules"])
       expect(setsOf(`test/${file}.test.ts`), file).toEqual(["first"])
     for (const file of ["DocStale", "DocsReadme", "DocumentationEdit", "PacketGoals", "Words"])
       expect(setsOf(`test/${file}.test.ts`), file).toEqual(["second"])
+    expect(setsOf("test/Startup.test.ts")).toEqual(["startup"])
     expect(setsOf("test/lowercase.test.ts")).toEqual([])
   })
 
   it.effect(
-    "holds every fast test file of the package in exactly one set, and leaves neither set empty",
+    "holds every fast test file of the package in exactly one set, and leaves no set empty",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const tree = yield* repo.tree(repo.join(repo.root, "packages/tooling/tool/cli/test"))

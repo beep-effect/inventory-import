@@ -148,7 +148,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   other long tests (`rest-app`) and the remaining packages (`rest-others`).
   The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
-  checks that each file belongs to exactly one set.
+  checks that each file belongs to exactly one set. The start-up test runs last in that task, alone, because its
+  processor time grows with the tests beside it.
   Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares both lists
   with the files on disk, so a missing or repeated file fails the fast tests. The third partition runs the other
