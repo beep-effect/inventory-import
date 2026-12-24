@@ -48,7 +48,7 @@ import type {
   DocTwin,
   DocTwinForm
 } from "@beep/doc-model/DocModel.schema"
-import { DocCategory, DocLinkResolution } from "@beep/doc-model/DocModel.schema"
+import { DocCategory, DocLinkResolution, DocSignatures } from "@beep/doc-model/DocModel.schema"
 
 import { memberOverloads } from "../Laws/DocOverloads.check.ts"
 import type { BlockProblem } from "./DocBlock.rules.ts"
@@ -866,7 +866,7 @@ const mergeTwins = (input: {
   readonly holders: HashMap.HashMap<string, number>
   readonly twinCandidates: ReadonlyArray<TwinCandidate>
   readonly checker: ts.TypeChecker
-  readonly typed: boolean
+  readonly printed: boolean
 }): ReadonlyArray<DocApi.Encoded> => {
   const folded = A.filter(input.twinCandidates, (candidate) => HashMap.has(input.holders, candidate.binding))
   if (A.isReadonlyArrayEmpty(folded)) return input.apis
@@ -879,7 +879,7 @@ const mergeTwins = (input: {
           const twin: DocTwin.Encoded = {
             form: candidate.form,
             signature:
-              !input.typed ||
+              !input.printed ||
               candidate.form === "Namespace" ||
               !(ts.isInterfaceDeclaration(candidate.node) || ts.isTypeAliasDeclaration(candidate.node))
                 ? null
@@ -953,13 +953,16 @@ const needsCategoryReview = (api: DocApi.Encoded): boolean =>
 interface ReadInput {
   readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
+  // Required, since a record whose signature was not asked for reads as one that has none.
+  readonly signatures: DocSignatures
   readonly captureFingerprints?: boolean
   readonly captureCompanions?: boolean
 }
 
-// One walk of a file for both readings. An untyped one prints no signature and reads no facet or overload.
+// One walk of a file for every reading. An untyped one prints no signature and reads no facet or overload.
 const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly typed: boolean }): SourceReading => {
   const { context, sourceFile, typed } = input
+  const printed = typed && DocSignatures.is.Every(input.signatures)
   const link: LinkContext = { sourceFile, symbolAt: input.symbolAt }
   const make = recordOf(context)
   let apis = Chunk.empty<DocApi.Encoded>()
@@ -1139,7 +1142,7 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
   const signature = signatureOf(context)
   // What the type-checker adds to a declaration's record.
   const typesOf = (root: Root) => (site: { readonly range: DocRange.Encoded; readonly lead: string | null }) => ({
-    signature: root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
+    signature: printed && root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
     facets: O.match(root.declaration, {
       onNone: () => noFacets,
       onSome: (declaration) =>
@@ -1338,7 +1341,7 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
     holders,
     twinCandidates: Chunk.toReadonlyArray(twinCandidates),
     checker: context.checker,
-    typed
+    printed
   })
   const companions =
     input.captureCompanions === true
@@ -1363,6 +1366,11 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
 /**
  * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
  * project's type-checker.
+ *
+ * **Details**
+ *
+ * `signatures` says which texts the type-checker prints. Everything else is the same for both answers: a dual's
+ * overloads keep their text, since the overload law counts the parameters written there.
  *
  * @category converting
  */
@@ -1402,6 +1410,7 @@ export const readNavigation = (input: Pick<ReadInput, "context" | "sourceFile">)
       MutableHashMap.set(written, found.node.pos, found)
       return O.none()
     },
+    signatures: "Overloads",
     typed: false
   })
   const symbolAt = linkSymbol(input.context)

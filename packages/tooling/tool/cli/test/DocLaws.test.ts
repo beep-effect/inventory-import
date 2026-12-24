@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 
 import { Project } from "ts-morph"
 
-import type { DocLink, DocModel } from "@beep/doc-model/DocModel.schema"
+import type { DocApi, DocLink, DocModel, DocSignatures } from "@beep/doc-model/DocModel.schema"
 
 import { linkResolver } from "../src/commands/Docs/DocLinks.rules.ts"
 import { readSource } from "../src/commands/Docs/DocSource.rules.ts"
@@ -23,48 +23,59 @@ import { docOverloads } from "../src/commands/Laws/DocOverloads.check.ts"
 import { docTags } from "../src/commands/Laws/DocTags.check.ts"
 
 const file = "src/Rows.ts"
-const modelOf = (
-  fixture: string | { readonly source: string; readonly implementation: string }
-): DocModel.Encoded & { readonly directions: ReadonlyArray<readonly [string, string]> } => {
-  const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { noLib: true, types: [] } })
-  const tree = project.createSourceFile(file, typeof fixture === "string" ? fixture : fixture.source)
-  if (typeof fixture !== "string") project.createSourceFile("src/Implementation.ts", fixture.implementation)
-  const program = project.getProgram().compilerObject
-  const read = readSource({
-    context: { root: "/", file, moduleName: "Rows", exported: true, checker: program.getTypeChecker(), program },
-    sourceFile: tree.compilerNode,
-    captureCompanions: true
-  })
-  const resolve = linkResolver(read.apis)
-  const apis = A.map(read.apis, (api) => {
-    const here = resolve(api)
-    const link = (l: DocLink.Encoded) => ({ ...l, resolution: here(l) })
-    return {
-      ...api,
-      links: A.map(api.links, link),
-      see: A.map(api.see, (tag) => ({ ...tag, links: A.map(tag.links, link) }))
-    }
-  })
-  return {
-    version: 1,
-    directions: read.companionDirections,
-    generatedBy: "@beep/repo-cli",
-    generatedAt: "2000-01-01T00:00:00Z",
-    inputHash: null,
-    apis,
-    modules: [
-      {
-        ...read.module,
-        file,
-        moduleName: "Rows",
-        packageName: "rows",
-        id: "module:Rows",
-        hash: "hash",
-        diagnostics: read.diagnostics
+const modelWith =
+  (signatures: DocSignatures) =>
+  (
+    fixture: string | { readonly source: string; readonly implementation: string }
+  ): DocModel.Encoded & { readonly directions: ReadonlyArray<readonly [string, string]> } => {
+    const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { noLib: true, types: [] } })
+    const tree = project.createSourceFile(file, typeof fixture === "string" ? fixture : fixture.source)
+    if (typeof fixture !== "string") project.createSourceFile("src/Implementation.ts", fixture.implementation)
+    const program = project.getProgram().compilerObject
+    const read = readSource({
+      context: { root: "/", file, moduleName: "Rows", exported: true, checker: program.getTypeChecker(), program },
+      sourceFile: tree.compilerNode,
+      signatures,
+      captureCompanions: true
+    })
+    const resolve = linkResolver(read.apis)
+    const apis = A.map(read.apis, (api) => {
+      const here = resolve(api)
+      const link = (l: DocLink.Encoded) => ({ ...l, resolution: here(l) })
+      return {
+        ...api,
+        links: A.map(api.links, link),
+        see: A.map(api.see, (tag) => ({ ...tag, links: A.map(tag.links, link) }))
       }
-    ]
+    })
+    return {
+      version: 1,
+      directions: read.companionDirections,
+      generatedBy: "@beep/repo-cli",
+      generatedAt: "2000-01-01T00:00:00Z",
+      inputHash: null,
+      signatures,
+      apis,
+      modules: [
+        {
+          ...read.module,
+          file,
+          moduleName: "Rows",
+          packageName: "rows",
+          id: "module:Rows",
+          hash: "hash",
+          diagnostics: read.diagnostics
+        }
+      ]
+    }
   }
-}
+
+/** The model as the laws are given it. */
+const modelOf = modelWith("Overloads")
+
+/** The records without the texts the laws' reading leaves out: all that remains must be equal in both readings. */
+const unsigned = (apis: ReadonlyArray<DocApi.Encoded>) =>
+  A.map(apis, (api) => ({ ...api, signature: null, twins: A.map(api.twins, (twin) => ({ ...twin, signature: null })) }))
 
 const block = (...lines: ReadonlyArray<string>) => A.join(["/**", ...A.map(lines, (line) => ` * ${line}`), " */"], "\n")
 const forms = (last: string) => (first: string) =>
@@ -281,6 +292,85 @@ describe("documentation laws", () => {
     expect(read('import { plus as add } from "Rows"; add(1, 2)')).toEqual([])
     expect(read('import { plus } from "Other"; plus(1, 2)')).toHaveLength(1)
     expect(read("const plus = (a: number, b: number) => 42; plus(1, 2)")).toHaveLength(1)
+  })
+
+  it("finds the same places in the laws' own reading as in one that prints every signature", () => {
+    const source = `import { dual } from "effect/Function"
+      /** A row, which {@link Missing} is not. */
+      export const Row = { size: 1 }
+      export type Row = typeof Row
+      /** Counts a row.
+       * @param row the row */
+      export function count(row: Row): number { return row.size }
+      export const bare = (row: Row) => row.size
+      /** Adds two numbers. */
+      export const plus: ${forms("plus(1, 2)")("plus(1)(2)")} = dual(2, (a: number, b: number) => a + b)`
+    const own = modelOf(source)
+    const whole = modelWith("Every")(source)
+    const texts = (model: DocModel.Encoded) =>
+      A.map(model.apis, (api) => [api.apiName, api.signature !== null, A.some(api.twins, (t) => t.signature !== null)])
+    expect(texts(whole)).toEqual([
+      ["Row", false, true],
+      ["count", true, false],
+      ["bare", true, false],
+      ["plus", true, false]
+    ])
+    expect(A.map(texts(own), A.drop(1))).toEqual(A.makeBy(4, () => [false, false]))
+    expect(unsigned(own.apis)).toEqual(unsigned(whole.apis))
+    expect(own.modules).toEqual(whole.modules)
+    expect(A.map([docBlocks, docLinks, docTags], (law) => law(own).length)).toEqual([1, 1, 1])
+    expect(docOverloads(own)).toHaveLength(2)
+    const laws = [docBlocks, docLayout, docLinks, docOverloads, docTags]
+    expect(A.map(laws, (law) => law(own))).toEqual(A.map(laws, (law) => law(whole)))
+    expect(companionLinks(own)).toEqual(companionLinks(whole))
+  })
+
+  it.each([
+    {
+      parameter: "an optional parameter",
+      first: ["(a: number, b?: number): number", "plus(1, 2)"],
+      last: ["(b?: number): (a: number) => number", "plus(2)(1)"]
+    },
+    {
+      parameter: "a rest parameter that is a tuple",
+      first: ["(a: number, ...rest: [number, number]): number", "plus(1, 2, 3)"],
+      last: ["(...rest: [number, number]): (a: number) => number", "plus(2, 3)(1)"]
+    },
+    {
+      parameter: "a this parameter",
+      first: ["(this: void, a: number, b: number): number", "plus(1, 2)"],
+      last: ["(this: void, b: number): (a: number) => number", "plus(2)(1)"]
+    },
+    {
+      parameter: "a type predicate",
+      first: ["(a: unknown, b: number): a is number", "plus(1, 2)"],
+      last: ["(b: number): (a: unknown) => a is number", "plus(2)(1)"]
+    },
+    {
+      parameter: "a parameter whose type has no name",
+      first: ["(a: A, b: number): number", "plus(1, 2)"],
+      last: ["(b: number): (a: A) => number", "plus(2)(1)"]
+    }
+  ] as const)("counts $parameter of a dual the same in the laws' own reading", ({ first, last }) => {
+    const overload = (form: string) => (call: string) =>
+      block(`${form}. Adds the rows.`, "", "**Example** (Adding)", "", "\x60\x60\x60ts", call, "\x60\x60\x60")
+    const source = `import { dual } from "effect/Function"
+      const nameless = new (class { size = 1 })()
+      interface Plus<A> {
+        ${overload("Data-first")(first[1])}
+        ${first[0]}
+        ${overload("Data-last")(last[1])}
+        ${last[0]}
+      }
+      /** Adds the rows. */
+      export const plus: Plus<typeof nameless> = dual(2, (a: number, b: number) => a + b)`
+    const own = modelOf(source)
+    const whole = modelWith("Every")(source)
+    expect(A.map(own.apis, (api) => [api.form, A.map(api.overloads, ({ form }) => form)])).toEqual([
+      ["Dual", ["DataFirst", "DataLast"]]
+    ])
+    expect(unsigned(own.apis)).toEqual(unsigned(whole.apis))
+    expect(docOverloads(own)).toEqual(docOverloads(whole))
   })
 })
 

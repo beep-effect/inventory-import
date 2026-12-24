@@ -220,7 +220,10 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
   // A full reading ties every link as it goes, so none is left to tie.
   const readRecords = group.navigation
     ? readNavigation
-    : (input: Parameters<typeof readNavigation>[0]): NavigationReading => ({ ...readSource(input), tie: identity })
+    : (input: Parameters<typeof readNavigation>[0]): NavigationReading => ({
+        ...readSource({ ...input, signatures: "Overloads" }),
+        tie: identity
+      })
   const read = yield* Effect.forEach(
     group.files,
     Effect.fnUntraced(function* (file): Effect.fn.Return<Reading, RepoError> {

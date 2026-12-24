@@ -60,6 +60,7 @@ it.effect(
       generatedBy: "@beep/repo-cli",
       generatedAt: "2026-12-04T12:00:00.000Z",
       inputHash: null,
+      signatures: "Every",
       modules: [
         { ...base, id: "module:@fixture/docs", moduleName: "@fixture/docs", file: "src/index.ts", public: true },
         {

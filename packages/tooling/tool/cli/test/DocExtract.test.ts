@@ -340,7 +340,7 @@ const hashAt = ({
 describe("docs model", () => {
   it.effect(
     "reuses the site fingerprint on a second read and preserves the model bytes on a forced write",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       yield* inTree(
         placed("site"),
         Effect.gen(function* () {
@@ -352,6 +352,9 @@ describe("docs model", () => {
             const path = repo.join(repo.root, ".data/docs/model.json")
             yield* docsModel(options)
             const first = yield* repo.text(path)
+            const site = yield* Effect.flatMap(DocModel.FromJson.decodeEffect(first), DocModel.encodeEffect)
+            expect(site.signatures).toBe("Every")
+            expect(A.map(site.apis, (api) => api.signature)).toEqual(["declare function made(): unknown"])
             const second = yield* docsModel(options)
             expect(A.some(second, ModelFinding.guards.Current)).toBe(true)
             yield* TestClock.adjust("1 hour")
@@ -442,6 +445,52 @@ describe("docs model", () => {
   )
 
   it.effect(
+    "prints only a dual's overloads in a package's own model, which says so and is written again when one changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const auxiliary = "packages/fixture/auxiliary.ts"
+      const calls = "export interface Calls {\n(a: number, b: number): number\n(b: number): (a: number) => number\n}"
+      const plus =
+        'import { dual } from "effect/Function"\nimport type { Calls } from "../auxiliary.ts"\nexport const plus: Calls = dual(2, (a: number, b: number) => a + b)'
+      yield* inTree(
+        { ...tree, [auxiliary]: calls, "packages/fixture/src/Plus.ts": plus },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const extractor = yield* Layer.build(DocExtractorLive)
+          const ownModel = Effect.gen(function* () {
+            yield* docsModel({ package: O.none(), force: false, workspaceInputsOnly: true })
+            const text = yield* repo.text(repo.join(repo.root, "packages/fixture/.data/docs/model.json"))
+            return yield* Effect.flatMap(DocModel.FromJson.decodeEffect(text), DocModel.encodeEffect)
+          }).pipe(Effect.provideContext(extractor))
+          const overloads = (model: DocModel.Encoded) =>
+            A.flatMap(model.apis, (api) => A.map(api.overloads, (overload) => overload.signature))
+
+          const own = yield* ownModel
+          expect(own.signatures).toBe("Overloads")
+          expect(overloads(own)).toEqual([
+            "declare function plus(a: number, b: number): number",
+            "declare function plus(b: number): (a: number) => number"
+          ])
+          // A re-exported namespace keeps the text of its statement, which no type-checker prints.
+          expect(A.some(own.apis, (api) => api.scope !== "Namespace" && api.signature !== null)).toBe(false)
+
+          const whole = { package: O.some("packages/fixture"), force: false, inputsOnly: true }
+          yield* docsModel(whole).pipe(Effect.provideContext(extractor))
+          const wholeHash = yield* repo.text(repo.join(repo.root, ".data/docs/packages-fixture.sha256"))
+          expect(own.inputHash).not.toBe(wholeHash)
+
+          const wider = Str.replace("b: number): number", "b: number, c: number): number")(calls)
+          yield* repo.write(repo.join(repo.root, auxiliary), wider)
+          const after = yield* ownModel
+          expect(after.inputHash).not.toBe(own.inputHash)
+          assertSome(A.head(overloads(after)), "declare function plus(a: number, b: number, c: number): number")
+        })
+      )
+    }),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
     "invalidates a package model when a dual's imported signature example outside src changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const base = "node_modules/@fixture/compiler/base.json"
@@ -492,6 +541,7 @@ describe("docs model", () => {
       const model = yield* DocModel.FromJson.decodeEffect(text)
       const encoded = yield* DocModel.encodeEffect(model)
       const api = byName(encoded.apis)
+      expect(encoded.signatures).toBe("Every")
 
       expect(A.map(encoded.modules, (module) => module.moduleName)).toEqual([
         "@fixture/docs/Barrel",
