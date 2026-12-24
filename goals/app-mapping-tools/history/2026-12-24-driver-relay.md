@@ -22,7 +22,14 @@ That keeps shared workers out of Playwright's resume-before-detach path and serv
 resume path on the second connection. The owner still guards workers. An unsupported method stops recording.
 The session bridge relies on Playwright's internal session API, which needs another review when Playwright changes.
 
-The revised trial requires a working page inspector before it requests a source map in each context. Each run
-must end with a refusal and the server must see no map. A separate trial checks the shared worker's first line
-with the second client connected. It depends on the owner-side socket fix in #2332. These cases await CI.
-No local browser run or new reproduction of the old leak was performed for this correction.
+The revised trial requires a working page inspector in the owned context before it asks for a source map.
+The refusal must stop recording and the server must see no map. The real guard closes a page in a fresh
+driver context before it runs. Other trials cover shared worker startup, a named world's first line,
+an explicitly created isolated world and a frame and popup closing during evaluation. The branch includes
+the worker follow-up from `60c30562dd` that missed #2332. These cases await CI. No local browser run or
+new reproduction of the old leak was performed for this correction.
+
+The page's main world still uses Playwright's socket mock. Its connection methods can expose a native socket
+to page code. Capture also relies on that connection for admitted live reads and GraphQL subscriptions.
+The relay does not close this pre-existing gap. Moving the server connection outside the page needs a
+separate design for credentials, origin, subprotocols and frame handling.

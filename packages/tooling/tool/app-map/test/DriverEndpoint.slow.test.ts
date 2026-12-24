@@ -1,6 +1,6 @@
 /**
  * A second CDP client attaches to the owned browser through its published endpoint, as `playwright-cli attach --cdp`
- * and agent-browser `--cdp` do. The guard is a route on the owned context; the server's log says what got through.
+ * and agent-browser `--cdp` do. The browser guard holds the targets. The server logs what got through.
  *
  * Chrome uses its private pipe. Only the relay listens on loopback and an unsupported command stops recording.
  * @packageDocumentation
@@ -11,6 +11,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
@@ -31,7 +32,6 @@ import { holdBrowser } from "../src/BrowserGuard.task.ts"
 import type { DriverEndpoint } from "../src/DriverEndpoint.schema.ts"
 import { DriverRelayLive } from "../src/DriverRelay.layer.ts"
 import { DriverRelay } from "../src/DriverRelay.service.ts"
-import { routeRequests } from "../src/internal/routes.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
@@ -84,11 +84,9 @@ const loadResource = Effect.fnUntraced(function* (input: {
 })
 
 layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("driver endpoint", (it) => {
-  it.effect.each([{ fresh: false }, { fresh: true }])(
-    "permits routed visits but stops on Network.loadNetworkResource (fresh context=$fresh)",
-    Effect.fnUntraced(function* ({
-      fresh
-    }): Effect.fn.Return<
+  it.effect(
+    "only the owned context runs and Network.loadNetworkResource stops capture",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
@@ -105,21 +103,23 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("driver endpoin
       const routed: Array<string> = []
       const endpoint = yield* Effect.scoped(
         Effect.gen(function* () {
-          const { context, raw } = yield* fixtureBrowser()
+          const { context, raw } = yield* fixtureBrowser({ offline: true })
           const fs = yield* FileSystem.FileSystem
           const paths = yield* Path.Path
           const portFile = yield* fs.exists(paths.join(raw, "profile", "DevToolsActivePort"))
           expect(portFile).toBe(false)
-          yield* routeRequests({
-            context,
-            failure: "Could not install the test route",
-            handle: (route) => {
-              const url = new URL(route.request().url())
+          const targets: Array<string> = []
+          yield* holdBrowser({
+            owner: context,
+            handle: (request) => {
+              const url = new URL(request.url)
               routed.push(url.pathname)
-              const settle = Str.startsWith("/blocked")(url.pathname)
-                ? Effect.tryPromise({ try: () => route.abort("blockedbyclient"), catch: () => "settled" })
-                : Effect.tryPromise({ try: () => route.continue(), catch: () => "settled" })
-              return settle.pipe(Effect.ignore)
+              return url.origin === app && !Str.startsWith("/blocked")(url.pathname)
+                ? request.proceed
+                : Effect.fail("Outside the fixture policy")
+            },
+            onRefusal: (refusal) => {
+              if (refusal.method === "TARGET") targets.push(refusal.reason)
             }
           })
           const { endpoint: published, refused } = yield* openRelay(context)
@@ -140,29 +140,158 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("driver endpoin
           const ownedBlocked = yield* visit({ page, url: app + "/blocked-owned" })
           expect(ownedBlocked).toBe("refused")
 
-          // (b) A browser context of the driver's own. The owner's connection attaches to its page as well and files it
-          // under the owned context, so the route sees and refuses it.
+          // The browser guard closes a target in an unadmitted context before it can navigate.
           const extra = yield* Effect.promise(() => driver.newContext())
-          const other = yield* Effect.promise(() => extra.newPage())
-          const freshBlocked = yield* visit({ page: other, url: app + "/blocked-fresh" })
-          expect(freshBlocked).toBe("refused")
-          yield* visit({ page: other, url: app + "/fresh-allowed" })
+          const rejected = yield* Effect.tryPromise({
+            try: () => extra.newPage(),
+            catch: () => "closed"
+          }).pipe(
+            Effect.flatMap((other) =>
+              Effect.tryPromise({ try: () => other.goto(app + "/fresh"), catch: () => "closed" })
+            ),
+            Effect.isFailure
+          )
+          expect(rejected).toBe(true)
+          expect(targets).toContain("A page of a browser context the guard was not given; it was closed before it ran")
 
           // Get a working page session first. Only the forbidden command should end it.
-          const denied = yield* loadResource({ page: fresh ? other : page, url: app + "/blocked.js.map" })
+          const denied = yield* loadResource({ page, url: app + "/blocked.js.map" })
           expect(denied).toBe(true)
           const reason = yield* Effect.flip(refused)
-          expect(reason).toContain("capture stopped")
+          expect(reason).toContain("Network.loadNetworkResource")
+          expect(reason).not.toContain("blocked.js.map")
           return published
         })
       )
-      expect(routed).toEqual(["/owned", "/blocked-owned", "/blocked-fresh", "/fresh-allowed"])
+      expect(routed).toContain("/owned")
+      expect(routed).toContain("/blocked-owned")
+      expect(routed).not.toContain("/fresh")
       // Chrome sometimes asks for /favicon.ico on its own, past the route; that does not depend on a driver.
-      expect(A.filter(served, (path) => path !== "/favicon.ico")).toEqual(["/owned", "/fresh-allowed"])
+      expect(A.filter(served, (path) => path !== "/favicon.ico")).toEqual(["/owned"])
       // The port closes with the browser.
       const closed = yield* reached(new URL("/json/version", endpoint.cdpUrl).href)
       expect(closed).toBe(false)
     }),
+    { timeout: 30000 }
+  )
+
+  it.effect(
+    "locks a named script before its first line and a new isolated realm before returning its id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const served: Array<string> = []
+      const origin = yield* originFor(
+        HttpServerRequest.HttpServerRequest.pipe(
+          Effect.map((request) => {
+            served.push(request.url)
+            return HttpServerResponse.html("<title>Worlds</title>")
+          })
+        )
+      )
+      const { context } = yield* fixtureBrowser({ offline: true })
+      yield* holdBrowser({
+        owner: context,
+        handle: (request) =>
+          new URL(request.url).origin === origin ? request.proceed : Effect.fail("Outside fixture"),
+        onRefusal: () => undefined
+      })
+      const { endpoint, refused } = yield* openRelay(context)
+      const driver = yield* connect(endpoint)
+      const [owned] = driver.contexts()
+      if (owned === undefined) return yield* Effect.fail("Missing recording context")
+      const page = yield* Effect.promise(() => owned.newPage())
+      const cdp = yield* Effect.promise(() => owned.newCDPSession(page))
+      const attempt = `(() => {
+        try { new WebSocket(location.origin.replace("http:", "ws:") + "/socket"); return "opened" }
+        catch (error) { return error.name }
+      })()`
+      yield* Effect.promise(() => cdp.send("Page.enable"))
+      yield* Effect.promise(() =>
+        cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+          worldName: "early",
+          source:
+            "const early = " + attempt + "; document.addEventListener('DOMContentLoaded', () => document.title = early)"
+        })
+      )
+      yield* Effect.promise(() => page.goto(origin))
+      const first = yield* Effect.promise(() => page.title())
+      expect(first).toBe("SecurityError")
+      const tree = yield* Effect.promise(() => cdp.send("Page.getFrameTree"))
+      const realm = yield* Effect.promise(() =>
+        cdp.send("Page.createIsolatedWorld", { frameId: tree.frameTree.frame.id, worldName: "late" })
+      )
+      const answer = yield* Effect.promise(() =>
+        cdp.send("Runtime.evaluate", {
+          contextId: realm.executionContextId,
+          expression: attempt,
+          returnByValue: true
+        })
+      ).pipe(Effect.raceFirst(refused))
+      expect(answer.result.value).toBe("SecurityError")
+      yield* Effect.promise(() => page.goto(origin + "/after"))
+      expect(served).not.toContain("/socket")
+    }, Effect.scoped),
+    { timeout: 30000 }
+  )
+
+  it.effect(
+    "continues after a cross-site frame and a popup close with evaluations outstanding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const origin = yield* originFor(Effect.succeed(HttpServerResponse.html("<title>Frames</title>")))
+      const other = Str.replace(origin, "127.0.0.1", "localhost")
+      const { context } = yield* fixtureBrowser({ offline: true })
+      yield* holdBrowser({
+        owner: context,
+        handle: (request) =>
+          A.contains([origin, other], new URL(request.url).origin) ? request.proceed : Effect.fail("Outside fixture"),
+        onRefusal: () => undefined
+      })
+      const { endpoint, refused } = yield* openRelay(context)
+      const driver = yield* connect(endpoint)
+      const [owned] = driver.contexts()
+      if (owned === undefined) return yield* Effect.fail("Missing recording context")
+      const page = yield* Effect.promise(() => owned.newPage())
+      yield* Effect.promise(() => page.goto(origin))
+      yield* Effect.promise(() =>
+        page.evaluate(`new Promise(resolve => {
+        const frame = document.createElement("iframe")
+        frame.onload = () => resolve(true)
+        frame.src = "${other}/child"
+        document.body.append(frame)
+      })`)
+      )
+      const frame = page.frame({ url: other + "/child" })
+      if (frame === null) return yield* Effect.fail("Missing cross-site frame")
+      const created = yield* Effect.promise(() => page.waitForEvent("popup")).pipe(
+        Effect.forkScoped({ startImmediately: true })
+      )
+      yield* Effect.promise(() => page.evaluate('window.open("/popup"); void 0'))
+      const popup = yield* Fiber.join(created)
+      yield* Effect.promise(() => popup.waitForLoadState())
+      const pending = "globalThis.inFlight = true; new Promise(() => {})"
+      const outstanding = (send: () => Promise<unknown>) =>
+        Effect.tryPromise({ try: send, catch: () => "closed" }).pipe(
+          Effect.isFailure,
+          Effect.forkScoped({ startImmediately: true })
+        )
+      const child = yield* outstanding(() => frame.evaluate(pending))
+      const tab = yield* outstanding(() => popup.evaluate(pending))
+      yield* Effect.promise(() => frame.waitForFunction("globalThis.inFlight"))
+      yield* Effect.promise(() => popup.waitForFunction("globalThis.inFlight"))
+      yield* Effect.promise(() => page.evaluate('document.querySelector("iframe").remove()'))
+      yield* Effect.promise(() => popup.close())
+      const results = yield* Effect.all([Fiber.join(child), Fiber.join(tab)]).pipe(Effect.raceFirst(refused))
+      expect(results).toEqual([true, true])
+      const title = yield* Effect.promise(() => page.title()).pipe(Effect.raceFirst(refused))
+      expect(title).toBe("Frames")
+    }, Effect.scoped),
     { timeout: 30000 }
   )
 
