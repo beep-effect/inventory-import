@@ -29,7 +29,7 @@ A signed-in editor prepares a local test profile, closes the browser and loses t
 
 ## Acceptance
 
-Run `bun run beep app journey offline-import-draft` on Linux with Chromium available. The [journey](../../apps/inventory/cli/src/commands/Journey/OfflineImportDraft.command.ts) builds an isolated local app, prepares fresh profiles and reopens them offline. The [recovery record](history/2026-12-23-recovery.md) reports the screen, private history, traffic and shared counts. The [regression run](history/2026-12-22-journey.md) covers the separate online importer.
+Run `bun run beep app journey offline-import-draft` on Linux with Chromium available. The [journey](../../apps/inventory/cli/src/commands/Journey/OfflineImportDraft.command.ts) builds an isolated local app, prepares fresh profiles and reopens them offline. The [worker run](history/2026-12-23-recovery.md) and [recheck on merged main](history/2026-12-24-main.md) report the screens, private history, traffic and shared counts. The [regression run](history/2026-12-22-journey.md) covers the separate online importer.
 
 - [x] `bun run check:changed` and the [CLI boundary tests](../../packages/tooling/tool/cli/test/Boundaries.test.ts) accept the new local worker graph and reject screen SQL, browser-to-host, domain-to-storage and Node migration imports. The production build keeps the page policy strict and loads no database engine during ordinary online startup.
 - [x] The offline journey shows the enrollment disclosure, deadline and preparation result. Close every tab and restart the browser with network access blocked before navigation. The real Upload screen loads. An unprepared profile, expired grant or other membership exposes no rows. The app never serves a cached session or authenticated response.
