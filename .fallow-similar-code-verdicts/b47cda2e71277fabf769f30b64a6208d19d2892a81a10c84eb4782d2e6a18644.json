@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b47cda2e71277fabf769f30b64a6208d19d2892a81a10c84eb4782d2e6a18644",
+  "review_key": "similar-code:review:v1:c2ba95d2a0de3113faac3d43c876edde82983bd91121fad4f2e9990eb1d1c4a4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runsWork asks whether the steps run a package or turbo partition. coveredByTable decides by the kind of work, asks other things of the laws and the journeys, and calls runsWork for those two kinds. One is built on the other."
+}
