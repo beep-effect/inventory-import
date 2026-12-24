@@ -57,9 +57,13 @@ in both directions, so one run cannot say that a job of 280 seconds is safe.
 
 ## The similar code job
 
-It took 284 seconds, 189 of them in the scan. In 24 other runs that ended normally it took 55 to 130. The scan starts
-from one slice of all the changed files, 83 here, and halves it each time Fallow reaches its limit of comparisons. A
-larger change can pass 300 seconds. The fourth pull request starts from smaller slices.
+It took 284 seconds, 189 of them in the scan. The first pass took 141, nearly all of it to embed the functions this
+branch changed. The 14 passes after it, which halve the 83 changed files until Fallow's limit of comparisons is not
+reached, took 48 together. Smaller first slices would save part of the 48.
+
+Over 92 runs that ended, the job is under the ceiling: a p95 of 130 seconds on pull requests (44 runs, median 68.5) and
+103 in merge groups (48 runs, median 66.5). One run passed 300, at 3,675 seconds: #2354, which embedded every function
+again for Fallow 4. So the job needs no change for this goal.
 
 ## Two gaps of the promises law, on main as here
 
