@@ -59,6 +59,7 @@ type GitCall = typeof GitCall.Type
  * @category constructors
  */
 export const gitCalls = GitCall.cases
+// literal-case: Alchemy Git spells this RepoStatus value "ready".
 const ready = S.is(S.Literal("ready"))
 
 // Registry names ignore case. Hex preserves the distinction between two differently cased ids.

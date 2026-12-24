@@ -79,7 +79,7 @@ it.effect(
         Layer.build,
         Effect.provideService(WorkerEnvironment, { DB, CATALOGUE: { catalogue: vi.fn() } })
       )
-      yield* Effect.fromOption(Context.getOption(services, CatalogueHistory)).pipe(Effect.orDie)
+      yield* services.pipe(Context.getOption(CatalogueHistory), Effect.fromOption, Effect.orDie)
       const { fetch } = yield* modelsWorker.pipe(Effect.provideContext(services))
       expect(SQL.D1Layer).toHaveBeenCalledTimes(1)
       expect(prepare).not.toHaveBeenCalled()

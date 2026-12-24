@@ -95,6 +95,7 @@ it.effect(
     expect(retried).toEqual({ erased: false })
     expect(alarms).toBe(2)
     const outcome = yield* alarm
+    // literal-case: Alchemy Git returns the PurgeOutcome tag "done" after removing storage.
     expect(outcome).toEqual(S.TaggedStruct("done", {}).make({}))
     expect({ refs, pack }).toEqual({ refs: false, pack: false })
     // A prepared push lost its response and finished spilling after the alarm.
