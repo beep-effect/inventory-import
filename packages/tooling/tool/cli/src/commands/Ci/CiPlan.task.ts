@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
-import type { Repo } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
 import {
@@ -43,11 +43,13 @@ import {
   planSummaryMarkdown,
   runsLawsInPlan,
   skippedFor,
-  startedFor
+  startedFor,
+  verificationSelection
 } from "../Check/CiPlan.rules.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { CiGitHub, IssueRef, LabelChange, LabelRemoval } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
+import { fleetRevision, uncoveredPartitions } from "./WorkflowCoverage.rules.ts"
 
 /** The run's event, `GITHUB_EVENT_NAME`; a workstation, which names none, plans as a pull request does. */
 const eventOfRun = Config.schema(PlanEvent, "GITHUB_EVENT_NAME").pipe(Config.withDefault("pull_request"))
@@ -115,9 +117,11 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
  */
 const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (input: {
   readonly plan: CiPlan
+  readonly change: ChangeRead
   readonly lawsInPlan: boolean
 }): Effect.fn.Return<void, RepoError, Runner> {
   const { plan, lawsInPlan } = input
+  const verification = verificationSelection(input)
   const runner = yield* Runner
   const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions, lawsInPlan })).pipe(
     Effect.mapError(unwritten)
@@ -137,6 +141,8 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (input: {
   const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
     RunnerLine.cases.Plain.make({ name: "jobs", value: jobs }),
+    RunnerLine.cases.Plain.make({ name: "saved_callers", value: String(verification.savedCallers) }),
+    RunnerLine.cases.Plain.make({ name: "verify_inline", value: String(verification.inline) }),
     RunnerLine.cases.Plain.make({ name: "started", value: started }),
     ...matrices,
     RunnerLine.cases.Plain.make({ name: "check", value: check }),
@@ -224,7 +230,25 @@ const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
   readonly partitions: ReadonlyArray<PartitionId>
   readonly change: ChangeRead
   readonly selectPush: boolean
-}): Effect.fn.Return<void, RepoError | CheckFailed> {
+}): Effect.fn.Return<void, RepoError | CheckFailed, Repo> {
+  const repo = yield* Repo
+  const ref = yield* Config.String("GITHUB_REF").pipe(Config.withDefault(""), Effect.mapError(unreadSetting))
+  const source = `${fleetRevision({ event: input.derived.event, ref })}:.github/workflows/fleet-ci.yml`
+  const workflow = yield* repo.run("git", ["show", source])
+  if (workflow.code !== 0) return yield* RepoError.make({ path: source, message: workflow.stderr })
+  const uncovered = uncoveredPartitions({
+    workflow: workflow.stdout,
+    partitions: A.filter(partitions, (part) => A.contains(input.partitions, part.id))
+  })
+  if (A.isReadonlyArrayNonEmpty(uncovered)) {
+    return yield* RepoError.make({
+      path: source,
+      message: `Could not verify a work step for ${A.join(
+        A.map(uncovered, (part) => part.id),
+        ", "
+      )}. Check the selector and command against the supported forms. After landing workflow support, push again or rerun all jobs.`
+    })
+  }
   const published = yield* publishedPlan.pipe(Effect.mapError(unreadSetting))
   const plan = O.getOrElse(published, () => input.derived)
   const gaps = yield* Effect.forEach(
@@ -261,7 +285,11 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     discard: true
   })
   if (options.github) {
-    yield* writeOutputs({ plan, lawsInPlan: runsLawsInPlan({ plan, change }) })
+    yield* writeOutputs({
+      plan,
+      change,
+      lawsInPlan: runsLawsInPlan({ plan, change })
+    })
     if (event === "pull_request" && O.isSome(options.pr)) {
       yield* syncMarks({ plan, pr: options.pr.value })
     }

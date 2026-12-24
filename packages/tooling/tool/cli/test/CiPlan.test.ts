@@ -54,7 +54,8 @@ import {
   runsLawsInPlan,
   skippedFor,
   startedFor,
-  startedOf
+  startedOf,
+  verificationSelection
 } from "../src/commands/Check/CiPlan.rules.ts"
 import { TaskDep, TaskInputRule, TaskSpec } from "../src/commands/Check/TaskInputs.schema.ts"
 import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
@@ -159,6 +160,30 @@ const matrixIds = A.filter(everyId, (id) => !A.contains(startedIds, id))
 const pullRequestIds: ReadonlyArray<PartitionId> = ["preview", "fallow-audit"]
 const unchangedEvents: ReadonlyArray<PlanEvent> = ["push", "schedule", "workflow_dispatch"]
 const jobs = MatrixJob.literals
+
+describe("domain verification", () => {
+  const decide = (event: PlanEvent, change: ChangeRead) =>
+    verificationSelection({ plan: planFor({ event, change, table: partitions }), change })
+
+  it("keeps the caller suites on every group and uncertain or app-reaching pull request", () => {
+    const full = { inline: false, savedCallers: true }
+    expect(decide("merge_group", changeOf(["docs/ci.md"]))).toEqual(full)
+    expect(decide("pull_request", ChangeRead.cases.Unread.make({ why: "no base" }))).toEqual(full)
+    for (const file of ["apps/inventory/src/main.ts", "packages/review/src/x.ts", ".unknown", "turbo.json"]) {
+      expect(decide("pull_request", changeOf([file])), file).toEqual(full)
+    }
+    expect(decide("pull_request", changeOf(["docs/ci.md"]))).toEqual({ inline: true, savedCallers: false })
+    expect(decide("pull_request", changeOf([".oxlintrc.json"]))).toEqual({ inline: false, savedCallers: false })
+  })
+
+  it("gives the longest package pair and mutants two test workers", () => {
+    for (const id of ["rest-longest", "mutants"]) {
+      expect(
+        A.findFirst(partitions, (part) => part.id === id).pipe(O.flatMap((part) => part.runner.vitestWorkers))
+      ).toEqual(O.some(2))
+    }
+  })
+})
 
 describe("the partition table", () => {
   it("holds the 24 jobs of the check and the 3 started jobs, each id once", () => {
