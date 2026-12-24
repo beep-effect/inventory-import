@@ -52,11 +52,12 @@ import { HostMemory } from "./ProcessTable.schema.ts"
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
 // Turbo 2.11.17, crates/turborepo-run-opts/src/lib.rs, parse_concurrency.
+// Keep the pattern visible to schema-derived generators. A nonzero digit in the mantissa excludes zero.
+// The numeric filter also rejects decimal exponents that overflow or underflow a finite positive number.
+const widthPattern = /^(?:[1-9][0-9]*|\+?(?:0*[1-9][0-9]*(?:\.[0-9]*)?|0*\.0*[1-9][0-9]*)(?:[eE][+-]?[0-9]+)?%)$/
 const positivePercent = S.decodeOption(S.FiniteFromString.check(S.isGreaterThan(0)))
 const percentageOf = (text: string): O.Option<number> =>
-  /^\+?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?%$/.test(text)
-    ? positivePercent(Str.slice(0, -1)(text))
-    : O.none()
+  Str.endsWith("%")(text) && widthPattern.test(text) ? positivePercent(Str.slice(0, -1)(text)) : O.none()
 
 /**
  * A width as Turbo reads --concurrency or TURBO_CONCURRENCY
@@ -68,7 +69,8 @@ const percentageOf = (text: string): O.Option<number> =>
  * @category models
  */
 export const WidthText = S.String.check(
-  S.makeFilter((text: string) => /^[1-9][0-9]*$/.test(text) || O.isSome(percentageOf(text)), {
+  S.isPattern(widthPattern),
+  S.makeFilter((text: string) => !Str.endsWith("%")(text) || O.isSome(percentageOf(text)), {
     expected: "a count of at least 1, or a finite positive percentage such as 50.5%"
   })
 ).pipe($I.annotate("WidthText", { description: "A Turbo task count or positive percentage of available CPUs" }))

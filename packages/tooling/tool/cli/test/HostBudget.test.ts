@@ -1157,6 +1157,7 @@ describe("the check runner's widths", () => {
     expect(words(["--concurrency", "10"])).toEqual(capped)
     expect(words(["--concurrency=50%"])).toEqual(capped)
     expect(words(["--concurrency=50.5%"])).toEqual(capped)
+    expect(words(["--concurrency=5e1%"])).toEqual(capped)
     // 32.9% of twelve is 3.948. Truncation preserves the caller's spelling at the limit.
     expect(words(["--concurrency=32.9%"])).toContain("--concurrency=32.9%")
     expect(words(["--concurrency=0.5%"])).toContain("--concurrency=0.5%")
