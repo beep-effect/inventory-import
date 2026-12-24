@@ -470,12 +470,6 @@
       // depends on the other, and `laws plural-helpers` refuses a new plural helper anywhere: both stay listed debt
       // until plural words come from the message catalog.
       "dup:199575be6fbe5e8e:2",
-      // The Better Auth relations, D1's `defineRelations` in access-host Auth.relations.ts and the PostgreSQL trial's
-      // `defineRelationsPart` in TrialSchema.config.ts, over different table sets. A builder generic over both schemas
-      // erases drizzle's relation types (`r.member.userId` stops existing), which is why main took the shared
-      // groupRelations helper out (b925964ce); each dialect keeps its own typed relations.
-      // the user's relations
-      // the session, account, organization, team, role, member and invitation relations
       // The Better Auth column kinds of each database, d1ColumnKinds (sqlite-core's text and integer) and
       // trialColumnKinds (pg-core's), which the shared table columns in access-host internal/authColumns.ts are built
       // from. The chains read alike but call each dialect's own builder: PgColumnBuilder does not extend drizzle's
@@ -496,10 +490,7 @@
       // The decision "the new table's search box has its own narrow contract" keeps them apart: the new box takes only
       // the search's text and its change, the kit's takes a TanStack table, and TableSearch is left as it is until
       // Items moves to the new table, when it goes.
-      // the box's pause, its keys and the caret
-      // the box drawn from the input group
       "dup:b4b8e17a8f9cf779:2", // a typed text read against the search it was typed over
-      // the slash and Ctrl+K shortcuts
       "dup:e95da4a9e8c7e689:2", // a change from elsewhere drops the draft
       "dup:3d4023ae6e45295e:2", // the field's text schema and the shortcut key's
       "dup:f4ac449ce63ee991:2", // what the box shows
@@ -509,7 +500,6 @@
       "dup:96b7926691b0644a:2", // the ask after the pause
       "dup:e26559eec3604b18:2", // the box drawn from the input group
       "dup:99753a32e4e2970b:2", // the slash and Ctrl+K shortcuts focus the field
-      // the shortcut key read in any case, after main reworded TableSearch's description of it
       // Order.rules.ts: shownOrder and groupOrder, two exported duals of one shape. The documentation law asks each
       // calling form of each export for its own block and example, so each declares its overloads in full.
       "dup:e6e96207e72aa51d:2",
@@ -523,9 +513,6 @@
       // file among its inputs (turbo.json); neither domain package depends on the other, and the kernel holds no
       // helper of a model's blocks.
       "dup:367881fd772dafed:2",
-      // JoinCounted and RoleChangeCounted (access-domain Organization/events): each event's own `evolve` over the
-      // organization's count of admins, alike but for the event read. The prover reads an `evolve` as it is written
-      // in its own file, so the count is written out in each and not through a shared helper.
       // RoleChangeCounted (access-domain Organization/events) and the RoleChanged case of MemberRowWrite
       // (People/values): the event a decision records and the write MemberRows makes of it carry the same four
       // fields. The event is one of the model's blocks and the write a value of the store's port; an exported set of
