@@ -84,7 +84,7 @@ const CodeBlock = <M>({ h, code }: { readonly h: Html.H<M>; readonly code: strin
 
 // Prose from the model is Markdown: `inline code` and paragraphs, rendered by effect/ui's own Markdown views.
 const Prose = <M>({ h, text }: { readonly h: Html.H<M>; readonly text: string }) =>
-  Markdown.view(h, MarkdownParser.parseMarkdown(text), {
+  Markdown.view(h, MarkdownParser.parseMarkdownLenient(text).document, {
     views: {
       InlineCode: (h, code) => h.code.class("rounded bg-muted px-1 font-mono text-[0.9em]").children(code.value),
       Paragraph: (h, _paragraph, content) => h.p.class("leading-7").children(content)
