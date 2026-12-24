@@ -198,7 +198,7 @@ const clearApprovals = Drizzle.statement({
     )
 })
 
-// Authorization grants use referenceId. The roster and local projections use organizationId.
+// Authorization grants use referenceId. Local projections use organizationId.
 const ownedRows = Effect.forEach(
   [
     oauthAccessToken,
@@ -208,8 +208,7 @@ const ownedRows = Effect.forEach(
     subscription,
     activity,
     accessProjectionMarker,
-    organizationWriter,
-    member
+    organizationWriter
   ] as const,
   (table) => {
     const owner = "referenceId" in table ? table.referenceId : table.organizationId
@@ -221,6 +220,13 @@ const ownedRows = Effect.forEach(
   },
   { concurrency: 1 }
 )
+
+// Keep each protected table explicit so auth-table-writes can check all three deletes.
+const clearRoster = Drizzle.statement({
+  Request: OrganizationId,
+  Result: NoRows,
+  build: ({ db, request }) => db.delete(member).where(eq(member.organizationId, request))
+})
 
 const remove = Drizzle.statement({
   Request: OrganizationId,
@@ -247,6 +253,7 @@ export const accessDeparture = Effect.gen(function* () {
     yield* clearDevices,
     yield* clearApprovals,
     ...(yield* ownedRows),
+    yield* clearRoster,
     yield* remove
   ]
   return Effect.fn("OrganizationRecords.sweep")(function* ({

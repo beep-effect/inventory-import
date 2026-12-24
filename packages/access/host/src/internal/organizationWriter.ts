@@ -13,7 +13,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "./identity.ts"
 
 /**
- * An admitted operation that must finish before deletion.
+ * An admitted operation that must finish before deletion
  *
  * @see {@link Writer.Encoded} for the stored fields
  * @category models

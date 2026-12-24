@@ -2,6 +2,8 @@
  * The PostgreSQL side of departure. The browser edits the slug here, while D1 owns the roster.
  * Keep its lock while closing admission in D1. An exact retry may find this transaction already committed.
  *
+ * **Details**
+ *
  * decision: 2026-12-24-only-departure-deletes-the-organizations-auth-rows
  *
  * @packageDocumentation

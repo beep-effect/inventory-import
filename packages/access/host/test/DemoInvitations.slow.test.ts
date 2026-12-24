@@ -6,7 +6,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
@@ -325,7 +325,7 @@ layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
       yield* Deferred.await(started)
       yield* TestClock.adjust(Duration.minutes(5))
       const failure = yield* Fiber.join(session)
-      expect(failure._tag).toBe("StorageUnavailable")
+      assertTrue(StorageUnavailable.is(failure))
       const tickets = yield* sql`SELECT ticket FROM organizationWriter WHERE organizationId=${organizationId}`
       expect(tickets).toHaveLength(1)
       const closed = yield* records.close(request)
