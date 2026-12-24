@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:ee6e9f7a6771fe9d7cd4d043f47d8397e21a3757d87ced8876399d09a4af490d",
-  "review_key": "similar-code:review:v1:a70d7659d354e055737daba79fcb25d637dfdf7923fcd534bb57f1ea8ab73f45",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "Both read a runner's joined name against the table. partitionsNamed gives each part the one partition that did its work, for a name from an earlier layout the one named as its successor. reachedPartitionsNamed gives every partition that now holds the old part's work, so a red old job answers for all of them. Each is used where the other answer would be wrong."
-}
