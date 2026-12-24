@@ -11,6 +11,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The app's repository name
  *
+ * @see {@link AppId.Encoded} for the app id supplied as a string
  * @category models
  */
 export const AppId = S.String.check(S.isPattern(/^[a-z0-9][a-z0-9-]{1,62}$/)).pipe(
@@ -22,6 +23,7 @@ export declare namespace AppId {
   /**
    * The repository name on the wire.
    *
+   * @see {@link AppId} for the schema that checks the app id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -30,6 +32,7 @@ export declare namespace AppId {
 /**
  * The commit serving one app version
  *
+ * @see {@link AppVersion.Encoded} for the app version supplied as a string
  * @category models
  */
 export const AppVersion = S.String.check(S.isPattern(/^[0-9a-f]{40}$/)).pipe(
@@ -41,6 +44,7 @@ export declare namespace AppVersion {
   /**
    * The hexadecimal object name.
    *
+   * @see {@link AppVersion} for the schema that checks the app version supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -49,6 +53,7 @@ export declare namespace AppVersion {
 /**
  * The published ref or one isolated draft
  *
+ * @see {@link AppBranch.Encoded} for the app branch supplied as a string
  * @category models
  */
 export const AppBranch = S.String.check(S.isPattern(/^(main|draft\/[a-z0-9][a-z0-9-]{0,62})$/)).pipe(
@@ -60,6 +65,7 @@ export declare namespace AppBranch {
   /**
    * The short Git branch name.
    *
+   * @see {@link AppBranch} for the schema that checks the app branch supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -72,6 +78,7 @@ export declare namespace AppBranch {
  *
  * Provider credentials never appear in this error.
  *
+ * @see {@link HistoryUnavailable.Encoded} for the `_tag` and `app` fields
  * @category errors
  */
 export class HistoryUnavailable extends S.TaggedError<HistoryUnavailable, { readonly brand: unique symbol }>(
@@ -89,6 +96,7 @@ export declare namespace HistoryUnavailable {
   /**
    * The failed app lookup.
    *
+   * @see {@link HistoryUnavailable} for the schema that checks the `_tag` and `app` fields
    * @category models
    */
   export interface Encoded {

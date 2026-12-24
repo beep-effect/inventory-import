@@ -20,6 +20,7 @@ import { $I } from "./identity.ts"
  *
  *
  *
+ * @see {@link NonBlankSecret.Encoded} for the non blank secret supplied as a string
  * @category models
  */
 export const NonBlankSecret = S.String.check(S.isPattern(/\S/)).pipe(
@@ -36,6 +37,7 @@ export declare namespace NonBlankSecret {
   /**
    * `NonBlankSecret` on the wire.
    *
+   * @see {@link NonBlankSecret} for the schema that checks the non blank secret supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The name of production's stage: `prod`, and no other.
  *
+ * @see {@link ProductionStageName.Encoded} for the `"prod"` input for ProductionStageName
  * @category models
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
@@ -40,6 +41,7 @@ export declare namespace ProductionStageName {
   /**
    * The production stage name accepted by Alchemy.
    *
+   * @see {@link ProductionStageName} for the schema that checks the `"prod"` input for ProductionStageName
    * @category models
    */
   // literal-case: the stage name people supply to Alchemy's --stage option
@@ -53,6 +55,7 @@ export declare namespace ProductionStageName {
  *
  *
  *
+ * @see {@link StagingStageName.Encoded} for the `"staging"` input for StagingStageName
  * @category models
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
@@ -69,6 +72,7 @@ export declare namespace StagingStageName {
   /**
    * The shared staging name accepted by Alchemy.
    *
+   * @see {@link StagingStageName} for the schema that checks the `"staging"` input for StagingStageName
    * @category models
    */
   // literal-case: the stage name people supply to Alchemy's --stage option
@@ -78,6 +82,7 @@ export declare namespace StagingStageName {
 /**
  * The isolated authentication trial.
  *
+ * @see {@link AuthIntegrationStageName.Encoded} for the `"auth-integration"` input for AuthIntegrationStageName
  * @category models
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
@@ -94,6 +99,7 @@ export declare namespace AuthIntegrationStageName {
   /**
    * The stage name passed to Alchemy.
    *
+   * @see {@link AuthIntegrationStageName} for the schema that checks the `"auth-integration"` input for AuthIntegrationStageName
    * @category models
    */
   // literal-case: the stage name people supply to Alchemy's --stage option
@@ -107,6 +113,7 @@ export declare namespace AuthIntegrationStageName {
  *
  * The name of a pull request's preview: `pr-` and the pull request's number.
  *
+ * @see {@link PreviewStageName.Encoded} for the preview stage name supplied as a string
  * @category models
  */
 export const PreviewStageName = S.String.check(S.isPattern(/^pr-[1-9][0-9]{0,8}$/)).pipe(
@@ -119,6 +126,7 @@ export declare namespace PreviewStageName {
   /**
    * The encoded form accepted by the `PreviewStageName` schema.
    *
+   * @see {@link PreviewStageName} for the schema that checks the preview stage name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -161,6 +169,7 @@ export declare namespace PreviewIssueNumber {
  *
  * The name of a test stage, deployed by hand: `test_` and its owner's user name.
  *
+ * @see {@link TestStageName.Encoded} for the test stage name supplied as a string
  * @category models
  */
 export const TestStageName = S.String.check(S.isPattern(/^test_[a-z0-9][-_a-z0-9]{0,40}$/)).pipe(
@@ -173,6 +182,7 @@ export declare namespace TestStageName {
   /**
    * The encoded form accepted by the `TestStageName` schema.
    *
+   * @see {@link TestStageName} for the schema that checks the test stage name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -185,6 +195,7 @@ export declare namespace TestStageName {
  *
  * The name of a personal stage, one developer's machine: `dev_` and the user name.
  *
+ * @see {@link PersonalStageName.Encoded} for the personal stage name supplied as a string
  * @category models
  */
 export const PersonalStageName = S.String.check(S.isPattern(/^dev_[a-z0-9][-_a-z0-9]{0,40}$/)).pipe(
@@ -197,6 +208,7 @@ export declare namespace PersonalStageName {
   /**
    * The encoded form accepted by the `PersonalStageName` schema.
    *
+   * @see {@link PersonalStageName} for the schema that checks the personal stage name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -211,6 +223,7 @@ export declare namespace PersonalStageName {
  * takes any name of lower-case letters, digits, `-` and `_`; a name of none of the six kinds is refused, `live_<user>`
  * among them, which is what a deploy without `--stage` would use.
  *
+ * @see {@link StageName.Encoded} for the input alternatives including `ProductionStageName.Encoded` and `StagingStageName.Encoded`
  * @category models
  */
 export const StageName = S.Union([
@@ -230,6 +243,7 @@ export declare namespace StageName {
   /**
    * The encoded form accepted by the `StageName` schema.
    *
+   * @see {@link StageName} for the schema that distinguishes the cases including `ProductionStageName.Encoded` and `StagingStageName.Encoded`
    * @category models
    */
   export type Encoded =
@@ -250,6 +264,7 @@ export declare namespace StageName {
  *
  * A host name such as `inventory.beep-effect.com`.
  *
+ * @see {@link Hostname.Encoded} for the hostname supplied as a string
  * @category models
  */
 export const Hostname = S.String.check(S.isMaxLength(253), S.isPattern(/^([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/)).pipe(
@@ -262,6 +277,7 @@ export declare namespace Hostname {
   /**
    * The encoded form accepted by the `Hostname` schema.
    *
+   * @see {@link Hostname} for the schema that checks the hostname supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -274,6 +290,7 @@ export declare namespace Hostname {
  *
  * The name of an environment variable, as a deploy reads one.
  *
+ * @see {@link VariableName.Encoded} for the variable name supplied as a string
  * @category models
  */
 export const VariableName = S.String.check(S.isMaxLength(64), S.isPattern(/^[A-Z][A-Z0-9_]*$/)).pipe(
@@ -286,6 +303,7 @@ export declare namespace VariableName {
   /**
    * The encoded form accepted by the `VariableName` schema.
    *
+   * @see {@link VariableName} for the schema that checks the variable name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -300,6 +318,7 @@ export declare namespace VariableName {
  * request's; staging is main's head, deployed when its check passed (an older commit's check never puts it back);
  * production is the one people use. AuthIntegration holds the separate provider trial; AuthAccess holds the hosted access trial.
  *
+ * @see {@link StageKind.Encoded} for the input alternatives including `"Personal"` and `"Test"`
  * @category models
  */
 export const StageKind = LiteralKit([
@@ -318,6 +337,7 @@ export declare namespace StageKind {
   /**
    * The encoded form accepted by the `StageKind` schema.
    *
+   * @see {@link StageKind} for the schema that distinguishes the cases including `"Personal"` and `"Test"`
    * @category models
    */
   export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "AuthIntegration" | "AuthAccess" | "Production"
@@ -330,6 +350,7 @@ export declare namespace StageKind {
  *
  * A file of seed rows under the app's `seeds/` folder. Production never gets one.
  *
+ * @see {@link Seed.Encoded} for the input alternatives `"organizations"` and `"accounts"`
  * @category models
  */
 // literal-case: these members name SQL files in the seed directory
@@ -343,6 +364,7 @@ export declare namespace Seed {
   /**
    * The dataset name used to select seed SQL.
    *
+   * @see {@link Seed} for the schema that distinguishes the cases `"organizations"` and `"accounts"`
    * @category models
    */
   // literal-case: these members name SQL files in the seed directory
@@ -358,6 +380,7 @@ export declare namespace Seed {
  * machine with the password written in the repository. `Minted`: the stack makes one for the stage. `Given`: the
  * deploy is handed one, the same for every preview.
  *
+ * @see {@link TestPassword.Encoded} for the input alternatives including `"None"` and `"Minted"`
  * @category models
  */
 export const TestPassword = LiteralKit(["None", "Minted", "Given"]).pipe(
@@ -370,6 +393,7 @@ export declare namespace TestPassword {
   /**
    * `TestPassword` encodes as `"None"`, `"Minted"`, or `"Given"`.
    *
+   * @see {@link TestPassword} for the schema that distinguishes the cases including `"None"` and `"Minted"`
    * @category models
    */
   export type Encoded = "None" | "Minted" | "Given"
@@ -382,6 +406,7 @@ export declare namespace TestPassword {
  *
  * The stage answers at the address Cloudflare gives every Worker, on `workers.dev`.
  *
+ * @see {@link OnWorkersDev.Encoded} for the `at` field
  * @category models
  */
 export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: unique symbol }>()(
@@ -394,6 +419,7 @@ export declare namespace OnWorkersDev {
   /**
    * The encoded form accepted by the `OnWorkersDev` schema, with `at`.
    *
+   * @see {@link OnWorkersDev} for the schema that checks the `at` field
    * @category models
    */
   export interface Encoded {
@@ -408,6 +434,7 @@ export declare namespace OnWorkersDev {
  *
  * The stage answers at a host name on a zone the account already holds; the zone is looked up, never managed.
  *
+ * @see {@link OnHostname.Encoded} for fields such as `at` and `hostname`
  * @category models
  */
 export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique symbol }>()(
@@ -422,6 +449,7 @@ export declare namespace OnHostname {
   /**
    * The encoded form accepted by the `OnHostname` schema, with `at`, `hostname`, `zone`.
    *
+   * @see {@link OnHostname} for the schema that checks fields such as `at` and `hostname`
    * @category models
    */
   export interface Encoded {
@@ -434,6 +462,7 @@ export declare namespace OnHostname {
 /**
  * The trial hostname on the configured integration zone.
  *
+ * @see {@link IntegrationHostname.Encoded} for the `at` field
  * @category models
  */
 export class IntegrationHostname extends S.Opaque<IntegrationHostname, { readonly brand: unique symbol }>()(
@@ -446,6 +475,7 @@ export declare namespace IntegrationHostname {
   /**
    * The address policy recorded in the plan.
    *
+   * @see {@link IntegrationHostname} for the schema that checks the `at` field
    * @category models
    */
   export interface Encoded {
@@ -456,6 +486,7 @@ export declare namespace IntegrationHostname {
 /**
  * Where a stage answers
  *
+ * @see {@link StageAddress.Encoded} for the input alternatives including `OnWorkersDev.Encoded` and `OnHostname.Encoded`
  * @category models
  */
 export const StageAddress = LiteralKit(["WorkersDev", "Hostname", "IntegrationHostname"])
@@ -468,6 +499,7 @@ export declare namespace StageAddress {
   /**
    * The encoded form accepted by the `StageAddress` schema.
    *
+   * @see {@link StageAddress} for the schema that distinguishes the cases including `OnWorkersDev.Encoded` and `OnHostname.Encoded`
    * @category models
    */
   export type Encoded = OnWorkersDev.Encoded | OnHostname.Encoded | IntegrationHostname.Encoded
@@ -480,6 +512,7 @@ export declare namespace StageAddress {
  *
  * The stage has no such value: the app's own default holds (the rules answer; sign-up is closed).
  *
+ * @see {@link NotGiven.Encoded} for the `from` field
  * @category models
  */
 export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol }>()(
@@ -492,6 +525,7 @@ export declare namespace NotGiven {
   /**
    * The encoded form accepted by the `NotGiven` schema, with `from`.
    *
+   * @see {@link NotGiven} for the schema that checks the `from` field
    * @category models
    */
   export interface Encoded {
@@ -562,6 +596,7 @@ export const stagingAuthStoreVariable = "STAGING_AUTH_STORE"
  * also bind the Hyperdrive as `AUTH_DATABASE`, and Better Auth reads and writes there. A rollback deploys `Standby`
  * again; the store stays, protected.
  *
+ * @see {@link StagingAuthStore.Encoded} for the accepted staging auth store values
  * @category models
  */
 export const StagingAuthStore = LiteralKit(["D1", "Standby", "Postgres"]).pipe(
@@ -574,6 +609,7 @@ export declare namespace StagingAuthStore {
   /**
    * The phase as the deploy variable holds it.
    *
+   * @see {@link StagingAuthStore} for the schema that checks the accepted staging auth store values
    * @category models
    */
   export type Encoded = StagingAuthStore
@@ -616,6 +652,7 @@ const rehearsalSeeds = rehearsalSeedTuple.pipe(
  *
  * Cloudflare's own telemetry of a stage (its traces and logs of the Worker) leaves the account for nowhere.
  *
+ * @see {@link SendsNothing.Encoded} for the `to` field
  * @category models
  */
 export class SendsNothing extends S.Opaque<SendsNothing, { readonly brand: unique symbol }>()(
@@ -628,6 +665,7 @@ export declare namespace SendsNothing {
   /**
    * The encoded form accepted by the `SendsNothing` schema, with `to`.
    *
+   * @see {@link SendsNothing} for the schema that checks the `to` field
    * @category models
    */
   export interface Encoded {
@@ -643,6 +681,7 @@ export declare namespace SendsNothing {
  * Cloudflare's own telemetry of a stage goes to the collector two variables of the deploy name: its address, and the
  * `authorization` header it asks for. With the address unset the stack declares no destination.
  *
+ * @see {@link ToCollector.Encoded} for fields such as `to` and `address`
  * @category models
  */
 export class ToCollector extends S.Opaque<ToCollector, { readonly brand: unique symbol }>()(
@@ -663,6 +702,7 @@ export declare namespace ToCollector {
   /**
    * The encoded form accepted by the `ToCollector` schema, with `to`, `address`, `authorization`.
    *
+   * @see {@link ToCollector} for the schema that checks fields such as `to` and `address`
    * @category models
    */
   export interface Encoded {
@@ -681,6 +721,7 @@ export declare namespace ToCollector {
  *
  * Where Cloudflare's telemetry of a stage is sent. Branch on `to`.
  *
+ * @see {@link TelemetrySource.Encoded} for the input alternatives `SendsNothing.Encoded` and `ToCollector.Encoded`
  * @category models
  */
 export const TelemetrySource = LiteralKit(["Nowhere", "Collector"])
@@ -696,6 +737,7 @@ export declare namespace TelemetrySource {
   /**
    * The encoded form accepted by the `TelemetrySource` schema.
    *
+   * @see {@link TelemetrySource} for the schema that distinguishes the cases `SendsNothing.Encoded` and `ToCollector.Encoded`
    * @category models
    */
   export type Encoded = SendsNothing.Encoded | ToCollector.Encoded
@@ -727,6 +769,7 @@ const parsesAsUrl = S.makeFilter((address: string) => O.isSome(S.decodeOption(S.
  * read("http://otel.example.test") // => O.none()
  * ```
  *
+ * @see {@link CollectorAddress.Encoded} for the collector address supplied as a string
  * @category models
  */
 export const CollectorAddress = S.Trim.pipe(
@@ -749,6 +792,7 @@ export declare namespace CollectorAddress {
   /**
    * The encoded form accepted by the `CollectorAddress` schema.
    *
+   * @see {@link CollectorAddress} for the schema that checks the collector address supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -794,6 +838,7 @@ const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
  *
  * Validated setting text.
  *
+ * @see {@link SignUpSettingText.Encoded} for the sign up setting text supplied as a string
  * @category models
  */
 export const SignUpSettingText = S.String.check(
@@ -813,6 +858,7 @@ export declare namespace SignUpSettingText {
   /**
    * The setting as supplied by the operator.
    *
+   * @see {@link SignUpSettingText} for the schema that checks the sign up setting text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -841,6 +887,7 @@ export declare namespace SignUpSettingText {
  * A.map(emails, Redacted.value) // => ["ben@example.test", "qa@example.test"]
  * ```
  *
+ * @see {@link AccessEmails.Encoded} for the access emails supplied as a string
  * @category models
  */
 export const AccessEmails = S.String.check(S.isMaxLength(4000)).pipe(
@@ -863,6 +910,7 @@ export declare namespace AccessEmails {
   /**
    * The encoded form accepted by the `AccessEmails` schema.
    *
+   * @see {@link AccessEmails} for the schema that checks the access emails supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -951,6 +999,7 @@ const rehearsal = {
  *
  * Production: the real address on its zone, never seeded, its model key and sign-up list read at deploy.
  *
+ * @see {@link ProductionPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: unique symbol }>()(
@@ -990,6 +1039,7 @@ export declare namespace ProductionPlan {
   /**
    * The encoded form accepted by the `ProductionPlan` schema.
    *
+   * @see {@link ProductionPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -1022,6 +1072,7 @@ export declare namespace ProductionPlan {
 /**
  * The isolated provider trial.
  *
+ * @see {@link AuthIntegrationPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class AuthIntegrationPlan extends S.Opaque<AuthIntegrationPlan, { readonly brand: unique symbol }>()(
@@ -1046,6 +1097,7 @@ export declare namespace AuthIntegrationPlan {
   /**
    * The serialized trial plan.
    *
+   * @see {@link AuthIntegrationPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -1068,6 +1120,7 @@ export declare namespace AuthIntegrationPlan {
 /**
  * The isolated access trial on workers.dev.
  *
+ * @see {@link AuthAccessPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: unique symbol }>()(
@@ -1087,6 +1140,7 @@ export declare namespace AuthAccessPlan {
   /**
    * The settings for the dedicated stage without a sender.
    *
+   * @see {@link AuthAccessPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded extends Omit<AuthIntegrationPlan.Encoded, "kind" | "stage" | "address"> {
@@ -1106,6 +1160,7 @@ export declare namespace AuthAccessPlan {
  * list at deploy, so the owner can let a named person make a real account there (decision "staging, invited
  * sign-up"); with the variable unset or empty, sign-up stays closed.
  *
+ * @see {@link StagingPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique symbol }>()(
@@ -1128,6 +1183,7 @@ export declare namespace StagingPlan {
   /**
    * The encoded form accepted by the `StagingPlan` schema.
    *
+   * @see {@link StagingPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -1170,6 +1226,7 @@ export const previewAccessSource: PreviewPlan["access"] = previewAccess.make({})
  *
  * A pull request's preview: a rehearsal, deployed.
  *
+ * @see {@link PreviewPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique symbol }>()(
@@ -1187,6 +1244,7 @@ export declare namespace PreviewPlan {
   /**
    * The encoded form accepted by the `PreviewPlan` schema.
    *
+   * @see {@link PreviewPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -1213,6 +1271,7 @@ export declare namespace PreviewPlan {
  *
  * A test stage, deployed by hand: a rehearsal, deployed.
  *
+ * @see {@link TestPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class TestPlan extends S.Opaque<TestPlan, { readonly brand: unique symbol }>()(
@@ -1228,6 +1287,7 @@ export declare namespace TestPlan {
   /**
    * The encoded form accepted by the `TestPlan` schema.
    *
+   * @see {@link TestPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -1253,6 +1313,7 @@ export declare namespace TestPlan {
  *
  * A personal stage: a rehearsal on one developer's machine, never deployed.
  *
+ * @see {@link PersonalPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
 export class PersonalPlan extends S.Opaque<PersonalPlan, { readonly brand: unique symbol }>()(
@@ -1268,6 +1329,7 @@ export declare namespace PersonalPlan {
   /**
    * The encoded form accepted by the `PersonalPlan` schema.
    *
+   * @see {@link PersonalPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -1294,6 +1356,7 @@ export declare namespace PersonalPlan {
  * Everything that differs between stages, decided once from the stage's name: one case per kind, so a plan of one
  * kind cannot hold another's values (production seeded, a preview with a model key, a personal stage deployed).
  *
+ * @see {@link StagePlan.Encoded} for the input alternatives including `PersonalPlan.Encoded` and `TestPlan.Encoded`
  * @category models
  */
 export const StagePlan = StageKind.mapMembers(() =>
@@ -1313,6 +1376,7 @@ export declare namespace StagePlan {
   /**
    * The encoded form accepted by the `StagePlan` schema.
    *
+   * @see {@link StagePlan} for the schema that distinguishes the cases including `PersonalPlan.Encoded` and `TestPlan.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1333,6 +1397,7 @@ export declare namespace StagePlan {
  * A source a stage's plan reads a setting from: its model key, its sign-up list or its Access list. Each is nowhere,
  * or the one variable the plan names. Every plan's three sources are of this union, read with its own `match`.
  *
+ * @see {@link PlanSource.Encoded} for the `Nowhere` and `Environment` alternatives
  * @category models
  */
 export const PlanSource = LiteralKit(["Nowhere", "Environment"])
@@ -1353,6 +1418,7 @@ export declare namespace PlanSource {
   /**
    * The encoded form accepted by the `PlanSource` schema, with `from`, `variable`.
    *
+   * @see {@link PlanSource} for the schema that checks the `Nowhere` and `Environment` alternatives
    * @category models
    */
   export type Encoded = { readonly from: "Nowhere" } | { readonly from: "Environment"; readonly variable: string }

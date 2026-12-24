@@ -33,6 +33,7 @@ import { $I } from "./internal/identity.ts"
  *
  * One `NAME=value` line of an env file, read as its name and what follows the first `=`.
  *
+ * @see {@link EnvAssignment.Encoded} for the `name` and `value` fields
  * @category models
  */
 export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace EnvAssignment {
   /**
    * The encoded form accepted by the `EnvAssignment` schema, with `name`, `value`.
    *
+   * @see {@link EnvAssignment} for the schema that checks the `name` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -62,6 +64,7 @@ export declare namespace EnvAssignment {
  * An env-file line, its surrounding whitespace removed, read as a name and a value. A line with no `=` is none; a
  * commented line keeps its `#` in its name, so it names no variable.
  *
+ * @see {@link EnvLine.Encoded} for the env line supplied as a string
  * @category models
  */
 export const EnvLine = S.Trim.pipe(
@@ -85,6 +88,7 @@ export declare namespace EnvLine {
   /**
    * The encoded form accepted by the `EnvLine` schema.
    *
+   * @see {@link EnvLine} for the schema that checks the env line supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -129,6 +133,7 @@ const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\
  *
  * An env-file reference, with only enclosing quotes removed; encoded bare where it can be, else in its quotes.
  *
+ * @see {@link ReferenceValue.Encoded} for the reference value supplied as a string
  * @category models
  */
 export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
@@ -146,6 +151,7 @@ export declare namespace ReferenceValue {
   /**
    * The encoded form accepted by the `ReferenceValue` schema.
    *
+   * @see {@link ReferenceValue} for the schema that checks the reference value supplied as a string
    * @category models
    */
   export type Encoded = string
