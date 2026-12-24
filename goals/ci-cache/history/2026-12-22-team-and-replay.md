@@ -24,6 +24,31 @@ This observation covers the read token only. For writes to `inventory`, the
 to remote hits on [#735](https://github.com/beep-effect/inventory-import/actions/runs/47064500912).
 The check included 26 lint tasks, the Usage proof and verification, and three slow tests.
 
+Repeat reading on 2026-12-24 UTC — HTTP 403.
+
+Run this from a checkout containing the local reference file. Only the read
+reference goes to `op run`. The shell's built-in `printf` sends the header to
+curl on standard input. The command prints only the HTTP status.
+
+```sh
+(
+  set -eu
+  umask 077
+  ref=$(mktemp)
+  trap 'rm -f "$ref"' EXIT
+  grep '^TURBO_CACHE_READ_TOKEN=.*op://' packages/infra/env/op.env.local > "$ref"
+  test "$(wc -l < "$ref")" -eq 1
+  op run --env-file="$ref" -- sh -c '
+    set +x
+    test -n "$TURBO_CACHE_READ_TOKEN" || exit 1
+    printf "Authorization: Bearer %s\n" "$TURBO_CACHE_READ_TOKEN" |
+      curl -q --silent --show-error --max-time 20 --header @- \
+        --output /dev/null --write-out "%{http_code}\n" \
+        "https://beep-turbo-cache.beep-effect.workers.dev/v8/artifacts/status?slug=beep"
+  '
+)
+```
+
 ## Local and hosted results for PR 1014
 
 I searched the retained Turbo summaries in the main checkout and its worktrees,
@@ -147,7 +172,9 @@ dry runs finished between 16:36:46 and 16:55:10 UTC. I compared the 120
 prepared fingerprint files separately because the dry runs omitted the
 just-in-time inputs. All 120 matched byte for byte.
 
-Of 896 cacheable commands, 886 had the same dry-run hash, including all 120
+The 886-of-896 comparison was made at `8bdd7d39ab`, before the review fixes
+in [#2353](https://github.com/beep-effect/inventory-import/pull/2353).
+The matching dry-run hashes included all 120
 documentation models, all 120 findings tasks and the four domain proofs.
 The other ten were CLI tasks.
 
@@ -165,3 +192,29 @@ The earlier 157 differences compared a workstation run with hosted jobs.
 This comparison holds the commit and host fixed and varies the checkout
 state. Neither a dry-run match nor equal fingerprints prove that CI replayed
 an uploaded result. The proof criterion remains open.
+
+## Readings for acceptance
+
+The cross-team request above meets the 403 criterion. The replay criterion
+still needs two observations from pull request logs and Turbo summaries.
+
+1. A documents-only pull request replays every cacheable task in its check.
+   [#826](2026-12-03-step-7-readings.md) replayed 24 of 28. Four laws read
+   the changed Markdown and ran again. Count uncached tasks separately.
+2. A pull request on the exact commit that passed `bun run check` locally
+   replays those tasks and the proofs. Record the local finish time before
+   publication, the hosted “N cached” lines, and remote hits by task ID and
+   hash. Identify any omitted proofs or changed hashes. A proof already
+   cached locally cannot establish a workstation write.
+
+The first observation needs only hosted evidence. For the second, use a
+saved successful standard check on the same commit if one exists. Otherwise
+run the complete standard `bun run check` once on tbk-worker before publishing
+a commit whose PR plan includes the proofs. A dry run and a main push cannot
+supply that local result.
+
+## Post-merge reading
+
+**Pending.** Record the cache counts and task hashes from
+[main run 51637785101](https://github.com/beep-effect/inventory-import/actions/runs/51637785101)
+at `a198c6e6be` here. The forced merge-queue run cannot measure replay.

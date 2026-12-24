@@ -36,17 +36,20 @@ files it leaves alone, 24 of the 28 on #826 (run 47103556916). The numbers are i
 
 - The [December 22 curl results](history/2026-12-22-team-and-replay.md#team-boundary) show that `ci-pr`
   read the status of `inventory` and received 403 for `beep`. The earlier 403 covered a write to its own team.
-- Documents only: holds, as above. On December 3 we had no evidence of CI replaying a workstation result
-  after a local `bun run check`. The observed hits came from main.
+- Documents only: #826 replayed 24 of 28 cacheable laws. Four read the changed document.
+  [What remains to measure](history/2026-12-22-team-and-replay.md#readings-for-acceptance)
+  covers both the documents-only case and the commit checked on a workstation.
 - Main's push: holds (47061159701, 47099154406 and 47102823921 each `local:rw,remote:rw`, 0 cached; the pull
   requests after them replay its hashes from `REMOTE`).
 - `test:slow`: holds (#735 and #739 replayed three; #828 five of eight).
 
 The [December 21 comparison](history/2026-12-21-workstation-and-plan.md) matched the local check
 to #2202. CI replayed all 13 matching cacheable tasks. The four newly computed cacheable tasks
-and the proofs were outside that pull request's plan, so the workstation write remains unverified.
+and the proofs were outside that pull request's plan.
 [PR #1014](history/2026-12-22-team-and-replay.md#local-and-hosted-results-for-pr-1014)
 replayed both proofs, but all twelve cacheable tasks computed locally changed hash on the merge.
+[#2349](history/2026-12-22-team-and-replay.md#what-pull-request-2349-replayed) replayed six workstation
+writes. Its four domain proofs had already been remote hits on the workstation.
 
 **What was learned.**
 
