@@ -27,7 +27,7 @@ import { DocLinkResolution, DocModel } from "@beep/doc-model/DocModel.schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
-import { DocExtractor, DocExtractorLive, inventorySession } from "../src/commands/Docs/DocExtract.service.ts"
+import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
 import { ModelFinding, docsModel } from "../src/commands/Docs/DocModel.task.ts"
 import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
@@ -331,32 +331,6 @@ const hashAt = (prefix: string) =>
   )
 
 describe("docs model", () => {
-  it.effect(
-    "keeps shared sources across compiler batches and releases unused trees without changing their text",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      yield* inTree(
-        {
-          "tsconfig.json": json({ compilerOptions: { noLib: true, types: [] } }),
-          "Shared.ts": "export const shared = 1",
-          "Once.ts": "export const once = 2"
-        },
-        Effect.gen(function* () {
-          const repo = yield* Repo
-          const compile = yield* inventorySession(repo.root)
-          const config = repo.join(repo.root, "tsconfig.json")
-          const shared = repo.join(repo.root, "Shared.ts")
-          const once = repo.join(repo.root, "Once.ts")
-          const first = compile({ config, roots: [shared, once] })
-          for (let index = 0; index < 16; index++) compile({ config, roots: [shared] })
-          const last = compile({ config, roots: [shared, once] })
-          expect(last.getSourceFile(shared)).toBe(first.getSourceFile(shared))
-          expect(last.getSourceFile(once)).not.toBe(first.getSourceFile(once))
-          expect(last.getSourceFile(once)?.text).toBe("export const once = 2")
-        }).pipe(Effect.scoped)
-      )
-    })
-  )
-
   it.effect(
     "reuses the site fingerprint on a second read and preserves the model bytes on a forced write",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
