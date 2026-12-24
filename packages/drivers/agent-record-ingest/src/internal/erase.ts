@@ -66,7 +66,7 @@ const hashOf = (object: R2ObjectBody) =>
   )
 
 /**
- * Only an enrolled erase operator can start, replay or finish this journal.
+ * Starting, replaying or finishing this journal requires the configured erase secret and a valid operator identity.
  *
  * @see {@link EraseBatch} for the edits submitted for one erase
  * @category constructors

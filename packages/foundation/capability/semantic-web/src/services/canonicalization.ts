@@ -32,8 +32,9 @@ const contractMetadata = serviceContractMetadata({
  *
  * **Details**
  *
- * `rdfc-1.0` is the W3C algorithm, safe for semantic identity and fingerprints. `lexical-sort-v1` only orders lines,
- * for workflows that need a stable order and no graph identity.
+ * Both requests require an explicit `algorithm`. The default here is a recommendation for callers. Neither schema
+ * supplies a missing value. Choose the W3C algorithm `rdfc-1.0` for semantic identity and fingerprints.
+ * Use `lexical-sort-v1` only for stable line ordering where graph identity does not matter.
  *
  * **Example** (Check an algorithm name)
  *
@@ -317,7 +318,8 @@ export declare namespace CanonicalDatasetResult {
  *
  * **Details**
  *
- * `fingerprint` is the lowercase SHA-256 hex digest of `canonicalText`.
+ * The driver must supply the lowercase SHA-256 hex digest of `canonicalText` as `fingerprint`. The schema checks
+ * the digest format without recomputing it, so the placeholder below passes decoding.
  *
  * **Example** (Decode a fingerprint)
  *

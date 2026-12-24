@@ -1,5 +1,5 @@
 /**
- * {@link SparqlQueryService} accepts a query and returns one result per query profile. Until a driver
+ * {@link SparqlQueryService} returns one result matching the requested query profile. Until a driver
  * supplies an engine, {@link UnsupportedSparqlQueryServiceLive} refuses every query.
  *
  * @packageDocumentation
