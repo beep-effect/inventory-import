@@ -39,6 +39,8 @@ export const timerUnit = "beep-orchestrator-sweep.timer"
 /**
  * The request count from t3 thread show --json
  *
+ * @see {@link ThreadShow.Encoded} for the thread fields the CLI prints.
+ *
  * @category models
  */
 export class ThreadShow extends S.Opaque<ThreadShow, { readonly brand: unique symbol }>()(
@@ -58,6 +60,8 @@ export class ThreadShow extends S.Opaque<ThreadShow, { readonly brand: unique sy
 export declare namespace ThreadShow {
   /**
    * `ThreadShow` on the wire.
+   *
+   * @see {@link ThreadShow} for the count it decodes to, a whole number of zero or more.
    *
    * @category models
    */
