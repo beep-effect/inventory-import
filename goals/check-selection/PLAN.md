@@ -21,7 +21,7 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 | 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | nothing for the inputs and the by-file runs (3a to 3c); step 2 for the stage they run in | done [3c](history/2026-12-09-step-3c-laws-by-file.md) |
 | 4 | The run-everything list: a manifest as its own workspace on the union graph, `bun.lock` by workspace, the plan's rule files only, `decisions/` and `.agents/` markdown as documents, each after `check replay` reads 0 | about one run in four no longer runs everything | ci-plan step 3 | done [live runs](history/2026-12-17-step-4-live-verification.md) |
 | 5 | The local commands: `check:changed` and the pre-push hook run the first stage; the documents say so | a push in a minute or two | step 3 | done [timings](history/2026-12-15-step-5-timings.md) |
-| 6 | The "after" week against the targets, and the closing note | the goal's proof | steps 1 to 5 | todo |
+| 6 | The "after" week against the targets, and the closing note | the goal's proof | steps 1 to 5 | todo [December 24 recount](history/2026-12-24-step-6-before-ci-changes.md) |
 
 ## Blocker
 
@@ -85,6 +85,8 @@ Recorded from DankStation's check log on 2026-12-14 and 2026-12-15 ([timings](hi
 | pre-push hook (documents) | `1 h 25 min 47 s` | `1 min 12 s` (`58 s` to `3 min 31 s`, 8 runs; `58 s`–`1 min 16 s` warm) |
 | pre-push hook (code) | `1 h 25 min 47 s` | `6 min 52 s` (`4 min 51 s` to `8 min 2 s`, 4 runs; `4 min 51 s` uncontended) |
 
-The "after" week is written here by step 6.
+The "after" week is written here by step 6. Compare a reading from the corrected command with
+**160.2 billed minutes per merge** for December 1–8 ([December 24 recount](history/2026-12-24-step-6-before-ci-changes.md)).
+Half that rate is 80.1. The published target remains 89.6. The 179.3 above uses the original billing rule.
 
 Step 4 closed on `2026-12-17` after observing organic single-workspace `package.json` pull requests (`#1974`, `#1901`, `#1881`, `#2112`; [live runs](history/2026-12-17-step-4-live-verification.md)), while [step 6 shares the clean post-Dec-15 week](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`) with [ci-plan](../ci-plan/PLAN.md) step 5 and [check-relevance](../check-relevance/PLAN.md) step 6.
