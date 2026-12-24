@@ -72,6 +72,8 @@ export function read(value: string) { return value }
     const skip = exclusion(HashSet.make("kit/Owned.tsx"))
     expect(skip("kit/Owned.tsx")).toEqual(O.some("Hashed kit manifest"))
     expect(skip("src/generated/Data.ts")).toEqual(O.some("Generated module path"))
+    expect(skip("apps/inventory/test/server/supported/new.ts")).toEqual(O.some("Frozen deployed caller contract"))
+    expect(skip("apps/inventory/test/server/supported-next/new.ts")).toEqual(O.none())
     expect(skip("src/Handwritten.d.ts")).toEqual(O.none())
   })
 

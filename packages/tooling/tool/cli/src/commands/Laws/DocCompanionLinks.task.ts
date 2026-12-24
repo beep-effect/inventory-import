@@ -16,8 +16,10 @@ import * as O from "effect/Option"
 import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import type { CheckFailed } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
+import { emit, err } from "../../Report.schema.ts"
 import { DocExtractorLive } from "../Docs/DocExtract.service.ts"
 import { isInventoryFile } from "../Docs/DocInventory.rules.ts"
 import { companionBatches } from "../Docs/DocInventory.task.ts"
@@ -155,3 +157,37 @@ export const changedCompanions = (paths: ReadonlyArray<string>) => {
         )
       )
 }
+
+// Unresolved aliases and barrels are inventory leads. A proven candidate needs both endpoints.
+const evidenceProblem = (scan: Findings) => {
+  const problem = A.findFirst(scan.diagnostics, (item) =>
+    A.contains(
+      ["companion-type", "companion-record", "companion-owner", "companion-ambiguous", "companion-module"],
+      item.code
+    )
+  )
+  if (O.isSome(problem)) {
+    const { file, range, code, message } = problem.value
+    return O.some(`${file}:${range[0]} ${code} ${message}`)
+  }
+  return A.isReadonlyArrayNonEmpty(scan.deferred)
+    ? O.some("Missing or ambiguous companion endpoints.")
+    : O.none<string>()
+}
+
+/**
+ * Require both directions of every schema and encoded pair in the current workspace.
+ * An incomplete pair cannot establish a passing result.
+ *
+ * @category programs
+ */
+export const workspaceCompanions = Effect.fn("DocLaw.workspaceCompanions")(function* (
+  list: boolean
+): Effect.fn.Return<void, CheckFailed | RepoError, Repo> {
+  const scan = yield* reportCompanions({ changed: O.none(), list })
+  const problem = evidenceProblem(scan)
+  if (O.isSome(problem)) return yield* RepoError.make({ path: "doc-links", message: problem.value })
+  yield* emit((gap: Findings["missing"][number]) =>
+    err(`${gap.file}:${gap.offset} ${gap.code} ${gap.direction} ${gap.message}`)
+  )(scan.missing)
+})

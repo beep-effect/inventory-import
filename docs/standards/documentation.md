@@ -177,9 +177,12 @@ an inline mention or example cannot supply that direction. Keep the folded type 
 free of duplicate blocks. Other namespace members have no automatic link requirement.
 
 `bun run check:changed` reports affected directions and defers incomplete evidence. The workspace
-check compares each missing direction by file and declaration identities against the merge base.
-A move or rename creates a fresh obligation. Repairing one gap cannot offset another. An unavailable
-comparison fails the gate. Existing gaps remain visible until the rollout reaches zero.
+check fails on every missing direction in the current tree, even without a merge base. It also
+fails if a candidate pair lacks the evidence needed to verify its endpoints.
+
+The inventory lists modules under `apps/inventory/test/server/supported` as frozen deployed caller
+contracts and skips them. CI preserves these copies byte for byte, including their comments, so
+the compatibility tests keep exercising the requests and responses of deployed callers.
 
 Check: `bun run beep laws doc-links --list`
 
