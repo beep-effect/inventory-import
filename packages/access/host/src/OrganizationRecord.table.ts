@@ -4,13 +4,21 @@
  * @packageDocumentation
  */
 
-import { primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
+import * as S from "effect/Schema"
+
+import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 import { checksForRow } from "@beep/d1/ViolationRules"
 
-import { OrganizationRecordKey } from "@inventory/kernel/OrganizationRecords"
+import { HistoricalAddress } from "@inventory/kernel/OrganizationRecords"
 
-const checks = checksForRow({ table: "organizationRecord", row: OrganizationRecordKey })
+const checks = checksForRow({
+  table: "organizationRecord",
+  row: S.Struct({
+    ...HistoricalAddress.fields,
+    acknowledged: S.Natural.pipe(S.annotateKey({ description: "Last completed deletion pass" }))
+  })
+})
 
 /**
  * Model addresses retained until each delete rewrite has finished. Founding and its projection can arrive in
@@ -23,7 +31,8 @@ export const organizationRecord = sqliteTable(
   {
     organizationId: text("organizationId").notNull(),
     aggregate: text("aggregate").notNull(),
-    instance: text("instance").notNull()
+    instance: text("instance").notNull(),
+    acknowledged: integer("acknowledged").notNull().default(0)
   },
   (t) => [
     ...checks(t),

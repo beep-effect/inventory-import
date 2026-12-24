@@ -1,5 +1,5 @@
 /**
- * An internal, paged list of knowledge addresses from the events that first established ownership.
+ * A separate ownership key for each instance. Recover knowledge addresses from the events that first established ownership.
  * The host replays old histories on installation. A normal removal leaves the original address here.
  *
  * @packageDocumentation
@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { OwnedAggregate, prefixedPartition } from "@inventory/kernel/OrganizationRecords"
+import { directoryKey, OwnedAggregate, prefixedPartition } from "@inventory/kernel/OrganizationRecords"
 
 import { $I } from "../internal/identity.ts"
 import { WorkItem } from "./WorkItem.aggregate.ts"
@@ -39,7 +39,8 @@ export class KnowledgeRecords extends Domain.View(
       ProposalSubmitted: (count) => count + 1
     },
     keyOf: {
-      ProposalSubmitted: ({ event, source }) => prefixedPartition({ owner: event.organizationId, instance: source.id })
+      ProposalSubmitted: ({ event, source }) =>
+        directoryKey({ source, owner: prefixedPartition({ owner: event.organizationId, instance: source.id }) })
     },
     events: [KnowledgeAddressRecorded],
     emit: {

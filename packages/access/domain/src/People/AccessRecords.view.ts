@@ -1,5 +1,5 @@
 /**
- * An internal, paged list of access addresses from the events that first established ownership.
+ * A separate ownership key for each instance. Recover access addresses from the events that first established ownership.
  * The host replays old histories on installation. A normal removal leaves the original address here.
  *
  * @packageDocumentation
@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { OwnedAggregate, claimPartition, prefixedPartition } from "@inventory/kernel/OrganizationRecords"
+import { directoryKey, OwnedAggregate, claimPartition, prefixedPartition } from "@inventory/kernel/OrganizationRecords"
 
 import { Member } from "../Member/Member.aggregate.ts"
 import { MemberAccount } from "../MemberAccount/MemberAccount.aggregate.ts"
@@ -43,9 +43,10 @@ export class AccessRecords extends Domain.View(
       AccountClaimed: (count) => count + 1
     },
     keyOf: {
-      OrganizationFounded: ({ source }) => source.id,
-      MemberJoined: ({ source, event }) => prefixedPartition({ owner: event.organizationId, instance: source.id }),
-      AccountClaimed: ({ source }) => claimPartition(source.id)
+      OrganizationFounded: ({ source }) => directoryKey({ source, owner: source.id }),
+      MemberJoined: ({ source, event }) =>
+        directoryKey({ source, owner: prefixedPartition({ owner: event.organizationId, instance: source.id }) }),
+      AccountClaimed: ({ source }) => directoryKey({ source, owner: claimPartition(source.id) })
     },
     events: [AccessAddressRecorded],
     emit: {

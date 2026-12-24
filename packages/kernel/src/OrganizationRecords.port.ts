@@ -146,6 +146,49 @@ export declare namespace DepartureReport {
 }
 
 /**
+ * Partition for historical events that do not establish an owner. No OrganizationId contains a slash.
+ * Count these events separately so a departure can report them without guessing a tenant.
+ *
+ * @category constants
+ */
+export const unknownOwner = "/unresolved"
+
+/** Key each address separately so revising one never refolds the other rows of its import.
+ * Always supply keyOf. Only the scanner's ready pass guarantees that the view applied history.
+ * @category getters
+ */
+export const directoryKey = ({
+  owner,
+  source
+}: {
+  readonly owner: string
+  readonly source: { readonly aggregate: string; readonly id: string }
+}): string => `${recordPartition(owner)}|${source.aggregate}|${source.id}`
+
+/** The ownership directory also counts addresses whose owner is unknown. They cannot enter a deletion page.
+ * @category models
+ */
+export class HistoricalAddress extends S.Opaque<HistoricalAddress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...OrganizationRecordKey.fields,
+    organizationId: S.Union([OrganizationId, S.Literal(unknownOwner)]).pipe(
+      S.annotateKey({ description: "Verified tenant or the unassigned partition" })
+    )
+  }).pipe($I.annotate("HistoricalAddress", { description: "One address from the ownership history" }))
+) {}
+export declare namespace HistoricalAddress {
+  /** The verified address or a row that cannot be attributed to any organization.
+   * @see {@link HistoricalAddress}
+   * @category models
+   */
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded | "/unresolved"
+    readonly aggregate: OwnedAggregate.Encoded
+    readonly instance: string
+  }
+}
+
+/**
  * An active writer can finish before departure. Once closed, only an exact retry of the departure is admitted.
  *
  * @see {@link OrganizationRecords} for the shared store
@@ -153,7 +196,10 @@ export declare namespace DepartureReport {
  */
 export interface OrganizationRecordsShape {
   /** Record history, including on replay. Conflicting ownership must fail. */
-  readonly remember: (keys: ReadonlyArray<OrganizationRecordKey>) => Effect.Effect<void, StorageUnavailable>
+  readonly unresolved: Effect.Effect<number, StorageUnavailable>
+  readonly remember: (
+    keys: ReadonlyArray<HistoricalAddress | OrganizationRecordKey>
+  ) => Effect.Effect<void, StorageUnavailable>
   /** Run a write only while the organization exists and is open. None means the write was refused. */
   readonly write: <A, E, R>(input: {
     readonly organizationId: OrganizationId
@@ -186,14 +232,6 @@ export interface OrganizationRecordsShape {
 export class OrganizationRecords extends Context.Service<OrganizationRecords, OrganizationRecordsShape>()(
   $I.id("OrganizationRecords")
 ) {}
-
-/**
- * Partition for historical events that do not establish an owner. No OrganizationId contains a slash.
- * Count these events separately so a departure can report them without guessing a tenant.
- *
- * @category constants
- */
-export const unknownOwner = "/unresolved"
 
 /**
  * Partition a historical address only when its owner and its instance agree.

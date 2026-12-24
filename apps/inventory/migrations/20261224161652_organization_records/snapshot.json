@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "318346a4-d666-4c24-ae0a-324466e2219c",
+  "id": "937870a2-4930-4abc-adda-6ca7d0c169ad",
   "prevIds": [
     "d2691ec6-a922-4678-87e2-e717a1555792"
   ],
@@ -2513,6 +2513,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationRecord",
+      "name": "acknowledged",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },
@@ -11019,7 +11029,7 @@
     {
       "table": "organizationRecord",
       "name": "organizationRecord_organizationId_encoded",
-      "value": "typeof(\"organizationId\") = 'text'",
+      "value": "(typeof(\"organizationId\") = 'text' AND \"organizationId\" IN ('/unresolved')) OR typeof(\"organizationId\") = 'text'",
       "entityType": "checks"
     },
     {
@@ -11032,6 +11042,12 @@
       "table": "organizationRecord",
       "name": "organizationRecord_instance_encoded",
       "value": "typeof(\"instance\") = 'text' AND \"instance\" <> ''",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationRecord",
+      "name": "organizationRecord_acknowledged_encoded",
+      "value": "typeof(\"acknowledged\") = 'integer' AND \"acknowledged\" >= 0",
       "entityType": "checks"
     },
     {

@@ -72,7 +72,12 @@ const guard = Drizzle.statement({
             db
               .select({ id: organizationRecord.instance })
               .from(organizationRecord)
-              .where(eq(organizationRecord.organizationId, request.organizationId))
+              .where(
+                and(
+                  eq(organizationRecord.organizationId, request.organizationId),
+                  eq(organizationRecord.acknowledged, 0)
+                )
+              )
           )
         )
       )

@@ -39,10 +39,12 @@ CREATE TABLE `organizationRecord` (
 	`organizationId` text NOT NULL,
 	`aggregate` text NOT NULL,
 	`instance` text NOT NULL,
+	`acknowledged` integer DEFAULT 0 NOT NULL,
 	CONSTRAINT `organizationRecord_pk` PRIMARY KEY(`organizationId`, `aggregate`, `instance`),
-	CONSTRAINT "organizationRecord_organizationId_encoded" CHECK(typeof("organizationId") = 'text'),
+	CONSTRAINT "organizationRecord_organizationId_encoded" CHECK((typeof("organizationId") = 'text' AND "organizationId" IN ('/unresolved')) OR typeof("organizationId") = 'text'),
 	CONSTRAINT "organizationRecord_aggregate_encoded" CHECK(typeof("aggregate") = 'text' AND "aggregate" IN ('Row', 'Group', 'Upload', 'Item', 'Import', 'WorkItem', 'Allowance', 'MemberAccount', 'Member', 'Organization')),
-	CONSTRAINT "organizationRecord_instance_encoded" CHECK(typeof("instance") = 'text' AND "instance" <> '')
+	CONSTRAINT "organizationRecord_instance_encoded" CHECK(typeof("instance") = 'text' AND "instance" <> ''),
+	CONSTRAINT "organizationRecord_acknowledged_encoded" CHECK(typeof("acknowledged") = 'integer' AND "acknowledged" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE `organizationWriter` (

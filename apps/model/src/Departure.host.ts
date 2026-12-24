@@ -37,7 +37,7 @@ import { knowledgeDeparture } from "@inventory/knowledge-host/KnowledgeDeparture
 import type { catalogueOn } from "./CatalogueHistory.host.ts"
 import { eraseOn, eraseRecords } from "./EraseRecords.host.ts"
 import type { HostedModelsShape } from "./Models.host.ts"
-import { directoriesOf, fillRecords } from "./OrganizationRecords.host.ts"
+import { directoriesOf, fillRecords, historyReady } from "./OrganizationRecords.host.ts"
 
 const failed = () => StorageUnavailable.make({ during: "Write" })
 
@@ -142,6 +142,8 @@ export const departureOn = Effect.fn("Departure.build")(
             Effect.succeed({ close: records.close, sweep: (_request: DepartureRequest) => Effect.succeed(0) }),
           onSome: (connection) => trialDeparture(connection).pipe(Effect.provideContext(trialOn))
         })
+        const directories = directoriesOf(models)
+        if (!(yield* historyReady(directories))) return yield* failed()
         if (!(yield* authority.close(request))) return O.none()
         const organizationId = request.organizationId
         return yield* exclusive({
@@ -150,13 +152,16 @@ export const departureOn = Effect.fn("Departure.build")(
             holder,
             renew,
             abandoned,
+            unresolved: previous,
+            filled,
             recorded,
             repositoryId,
             saveRepository,
             checkpoint
           }): Effect.fn.Return<DepartureReport, StorageUnavailable> {
-            const unresolved = yield* fillRecords({ directories: directoriesOf(models), organizationId, records })
+            const unresolved = O.isSome(previous) ? previous : yield* fillRecords({ directories, records })
             if (O.isNone(unresolved)) return yield* failed()
+            if (O.isNone(previous)) yield* filled(unresolved.value)
             if (!recorded) {
               yield* records.remember([
                 OrganizationRecordKey.make({ organizationId, aggregate: "Organization", instance: organizationId })

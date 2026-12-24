@@ -23,6 +23,8 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import {
   DepartureRequest,
+  HistoricalAddress,
+  unknownOwner,
   OrganizationRecordKey,
   OrganizationRecords,
   OwnedAggregate
@@ -301,7 +303,7 @@ const writerStatements = Effect.gen(function* () {
 
 const recordStatements = Effect.gen(function* () {
   const rememberKeys = yield* Drizzle.statement({
-    Request: S.Array(OrganizationRecordKey),
+    Request: S.Array(S.Struct({ ...HistoricalAddress.fields })),
     Result: NoRows,
     // Ignore an exact replay only. The unique (aggregate, instance) index rejects an ownership change.
     build: ({ db, request }) =>
@@ -312,17 +314,31 @@ const recordStatements = Effect.gen(function* () {
           target: [organizationRecord.organizationId, organizationRecord.aggregate, organizationRecord.instance]
         })
   })
+  const count = yield* Drizzle.statement({
+    Request: S.Void,
+    Result: S.Array(S.Struct({ total: S.Natural })),
+    build: ({ db }) =>
+      db
+        .select({ total: sql<number>`count(*)`.as("total") })
+        .from(organizationRecord)
+        .where(eq(organizationRecord.organizationId, unknownOwner))
+  })
   const list = yield* Drizzle.statement({
     Request: S.Struct({ request: DepartureRequest, aggregate: OwnedAggregate }),
     Result: S.Array(OrganizationRecordKey),
     build: ({ db, request: { request, aggregate } }) =>
       db
-        .select()
+        .select({
+          organizationId: organizationRecord.organizationId,
+          aggregate: organizationRecord.aggregate,
+          instance: organizationRecord.instance
+        })
         .from(organizationRecord)
         .where(
           and(
             eq(organizationRecord.organizationId, request.organizationId),
             eq(organizationRecord.aggregate, aggregate),
+            eq(organizationRecord.acknowledged, 0),
             exists(sameDeparture({ db, request }))
           )
         )
@@ -334,7 +350,8 @@ const recordStatements = Effect.gen(function* () {
     Result: NoRows,
     build: ({ db, request: { request, key } }) =>
       db
-        .delete(organizationRecord)
+        .update(organizationRecord)
+        .set({ acknowledged: 1 })
         .where(
           and(
             eq(organizationRecord.organizationId, request.organizationId),
@@ -345,7 +362,7 @@ const recordStatements = Effect.gen(function* () {
           )
         )
   })
-  return { rememberKeys, list, forget }
+  return { rememberKeys, list, forget, count }
 })
 
 /**
@@ -358,7 +375,7 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
   Effect.gen(function* () {
     const { batch, run } = yield* D1
     const { admit, decide, found, leave, begin, confirmed } = yield* writerStatements
-    const { rememberKeys, list, forget } = yield* recordStatements
+    const { rememberKeys, list, forget, count } = yield* recordStatements
     const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding, decision }) =>
       Effect.suspend(() => {
         const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
@@ -380,9 +397,9 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
       )
       return A.isReadonlyArrayNonEmpty(rows)
     })
-    // Three parameters per address, under D1's limit of 100 per statement.
+    // At most four parameters per address, under D1's limit of 100 per statement.
     const remember: OrganizationRecordsShape["remember"] = (keys) =>
-      Effect.forEach(A.chunksOf(keys, 32), (part) => run(rememberKeys(part)), { concurrency: 1, discard: true }).pipe(
+      Effect.forEach(A.chunksOf(keys, 24), (part) => run(rememberKeys(part)), { concurrency: 1, discard: true }).pipe(
         writeRefused("OrganizationRecords.remember")
       )
     const page: OrganizationRecordsShape["page"] = (input) =>
@@ -391,6 +408,10 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
       run(forget(input)).pipe(writeRefused("OrganizationRecords.acknowledge"), Effect.asVoid)
     const closed: OrganizationRecordsShape["closed"] = (request) =>
       run(confirmed(request)).pipe(readRefused("OrganizationRecords.closed"), Effect.map(A.isReadonlyArrayNonEmpty))
-    return OrganizationRecords.of({ remember, write, close, closed, page, acknowledge })
+    const unresolved = run(count(undefined)).pipe(
+      readRefused("OrganizationRecords.count"),
+      Effect.map((rows) => A.reduce(rows, 0, (n, row) => n + row.total))
+    )
+    return OrganizationRecords.of({ unresolved, remember, write, close, closed, page, acknowledge })
   })
 ).pipe(Layer.provide(Drizzle.layer))

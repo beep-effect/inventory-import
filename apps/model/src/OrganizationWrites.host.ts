@@ -23,6 +23,8 @@ import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRec
 import { OrganizationRecordKey, OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { withDirectory } from "./OrganizationRecords.host.ts"
+
 const owned = S.is(OwnedAggregate)
 const refused = Effect.die(StorageUnavailable.make({ during: "Write" }))
 const ownerOf = (value: unknown) =>
@@ -167,8 +169,9 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
       Effect.map((store) => guardedStore({ aggregate: name, store, records }))
     )
   }
+  const view = withDirectory({ host, records })
   const build = O.fromUndefinedOr(host.decision)
-  if (O.isNone(build)) return { ...host, aggregate }
+  if (O.isNone(build)) return { ...host, aggregate, view }
   const decision: NonNullable<ModelHost["decision"]> = (definition, kit) =>
     build.value(definition, kit).pipe(
       Effect.map((store) => {
@@ -207,7 +210,7 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
         return { send }
       })
     )
-  return { ...host, aggregate, decision }
+  return { ...host, aggregate, view, decision }
 })
 
 /**

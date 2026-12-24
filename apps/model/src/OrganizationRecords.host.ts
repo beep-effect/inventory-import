@@ -9,13 +9,16 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { ViewKit, ModelHost } from "@alchemy.run/domain/Platform"
 
 import { AccessRecords } from "@inventory/access-domain/People/AccessRecords.view"
 import { CatalogRecords } from "@inventory/catalog-domain/Import/CatalogRecords.view"
-import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
-import { OrganizationRecordKey, unknownOwner } from "@inventory/kernel/OrganizationRecords"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { HistoricalAddress } from "@inventory/kernel/OrganizationRecords"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeRecords } from "@inventory/knowledge-domain/WorkItem/KnowledgeRecords.view"
 import { UsageRecords } from "@inventory/usage-domain/Allowance/UsageRecords.view"
 
@@ -23,7 +26,7 @@ import type { HostedModelsShape } from "./Models.host.ts"
 
 type Directory = Pick<
   Context.Service.Shape<typeof AccessRecords | typeof CatalogRecords | typeof KnowledgeRecords | typeof UsageRecords>,
-  "history" | "list" | "get"
+  "history"
 >
 
 /**
@@ -38,53 +41,57 @@ export const directoriesOf = (models: HostedModelsShape): ReadonlyArray<Director
   Context.get(models.usage, UsageRecords)
 ]
 
-/**
- * Run after writer exclusion. A retry copies surviving addresses again. D1 ignores an exact replay.
- * None means history is incomplete. Otherwise the number counts unresolved addresses across all
- * organizations. No malformed address may be used as a deletion target.
- *
+const addressOf = S.decodeUnknownEffect(
+  S.Struct({ aggregate: HistoricalAddress.fields.aggregate, instance: HistoricalAddress.fields.instance })
+)
+const verified = S.decodeUnknownEffect(HistoricalAddress)
+const directories = ["AccessRecords", "CatalogRecords", "UsageRecords", "KnowledgeRecords"]
+
+/** Link the D1 write to applying a view input, including a backfill. The command has already
+ * committed independently. A failed insert leaves the input for retry. Keep the wait short
+ * because the view holds its own transaction until apply returns.
+ * @category constructors
+ */
+export const withDirectory =
+  ({ host, records }: { readonly host: ModelHost; readonly records: OrganizationRecordsShape }): ModelHost["view"] =>
+  (view, kit) => {
+    if (!A.contains(directories, kit.name)) return host.view(view, kit)
+    const apply: ViewKit["apply"] = (key, snapshot, deliveries) =>
+      kit
+        .apply(key, snapshot, deliveries)
+        .pipe(
+          Effect.tap(({ entries }) =>
+            Effect.forEach(entries, ({ event }) =>
+              addressOf(event).pipe(
+                Effect.flatMap((address) =>
+                  verified({ ...address, organizationId: A.headNonEmpty(Str.split(key, "|")) })
+                )
+              )
+            ).pipe(Effect.flatMap(records.remember), Effect.timeout("2 seconds"), Effect.orDie)
+          )
+        )
+    return host.view(view, { ...kit, apply })
+  }
+
+/** Explicit keyOf routes take the scanner's ready pass. That pass waits for application
+ * of the last buffered delivery before the view can report complete.
+ * @category programs
+ */
+export const historyReady = (directories: ReadonlyArray<Directory>) =>
+  Effect.forEach(directories, (directory) => directory.history).pipe(
+    Effect.map((histories) => A.every(histories, (history) => history.complete))
+  )
+
+/** Recheck after closing. D1 already contains each address, including those under removed imports.
  * @category programs
  */
 export const fillRecords = Effect.fn("OrganizationRecords.fill")(function* ({
   directories,
-  organizationId,
   records
 }: {
   readonly directories: ReadonlyArray<Directory>
-  readonly organizationId: OrganizationId
   readonly records: OrganizationRecordsShape
 }): Effect.fn.Return<O.Option<number>, StorageUnavailable> {
-  for (const directory of directories) {
-    const history = yield* directory.history
-    if (!history.complete) return O.none()
-  }
-  let unresolved = 0
-  for (const directory of directories) {
-    for (const partition of [organizationId, unknownOwner]) {
-      const expected = yield* directory
-        .get(partition)
-        .pipe(Effect.catchTag("ConsistencyTimeout", () => Effect.fail(StorageUnavailable.make({ during: "Read" }))))
-      let seen = 0
-      let cursor = O.some(0)
-      while (O.isSome(cursor)) {
-        const page = yield* directory.list(partition, { after: cursor.value, take: 64 })
-        seen += page.entries.length
-        if (partition === unknownOwner) {
-          unresolved += page.entries.length
-        } else {
-          const keys = A.map(page.entries, ({ event }) =>
-            OrganizationRecordKey.make({
-              organizationId,
-              aggregate: event.aggregate,
-              instance: event.instance
-            })
-          )
-          yield* records.remember(keys)
-        }
-        cursor = O.fromNullOr(page.cursor)
-      }
-      if (O.isSome(expected) ? seen !== expected.value : seen !== 0) return O.none()
-    }
-  }
-  return O.some(unresolved)
+  if (!(yield* historyReady(directories))) return O.none()
+  return yield* Effect.asSome(records.unresolved)
 })

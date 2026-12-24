@@ -5,18 +5,22 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import type * as Rewrite from "@alchemy.run/domain/Rewrite"
 
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
 import { Member } from "@inventory/access-domain/Member/Member.aggregate"
+import { ForgetMemberAccount } from "@inventory/access-domain/MemberAccount/ForgetMemberAccount.rewrite"
 import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
 import * as AccountClaimed from "@inventory/access-domain/MemberAccount/events/AccountClaimed.event"
 import * as AccountReleased from "@inventory/access-domain/MemberAccount/events/AccountReleased.event"
@@ -26,22 +30,33 @@ import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecord
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import { CatalogRecords } from "@inventory/catalog-domain/Import/CatalogRecords.view"
+import { ForgetImport } from "@inventory/catalog-domain/Import/ForgetImport.rewrite"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { DepartureRequest, OrganizationRecordKey, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
+import {
+  directoryKey,
+  DepartureRequest,
+  OrganizationRecordKey,
+  OrganizationRecords
+} from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { eraseRecords } from "../src/EraseRecords.host.ts"
-import { fillRecords } from "../src/OrganizationRecords.host.ts"
+import { withDirectory, fillRecords } from "../src/OrganizationRecords.host.ts"
 
 const aggregates = [Organization, Member, MemberAccount, Import, Row, Group, Item, Upload] as const
 class Before extends Domain.Model("RecordReplay", { aggregates }) {}
-class After extends Domain.Model("RecordReplay", { aggregates, views: [AccessRecords, CatalogRecords] }) {}
+class After extends Domain.Model("RecordReplay", {
+  aggregates,
+  rewrites: [ForgetImport, ForgetMemberAccount],
+  views: [AccessRecords, CatalogRecords]
+}) {}
 
 const organizationId = OrganizationId.make("org_prairie")
 const request = DepartureRequest.make({ organizationId, slug: organizationId })
@@ -96,55 +111,126 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
       expect(closed).toBe(true)
       yield* Effect.scoped(
         Effect.gen(function* () {
-          const after = yield* Layer.build(After.layer(Layer.empty).pipe(Layer.provide(memory.layer))).pipe(
-            Effect.orDie
-          )
-          yield* memory.control.drain
-          const directories = [Context.get(after, AccessRecords), Context.get(after, CatalogRecords)]
-          const incomplete = yield* fillRecords({
-            directories: [
-              {
-                history: Effect.succeed({ complete: false }),
-                list: Context.get(after, CatalogRecords).list,
-                get: Context.get(after, CatalogRecords).get
+          const attempts = yield* Ref.make(0)
+          const provided = yield* Layer.build(memory.layer)
+          const platform = Context.get(provided, Domain.Platform)
+          const monitored = {
+            ...records,
+            remember: Effect.fnUntraced(function* (
+              keys: Parameters<typeof records.remember>[0]
+            ): Effect.fn.Return<void, StorageUnavailable> {
+              if (A.some(keys, (key) => key.instance === importId)) {
+                const attempt = yield* Ref.updateAndGet(attempts, Num.increment)
+                if (attempt === 1) return yield* StorageUnavailable.make({ during: "Write" })
               }
-            ],
-            organizationId,
-            records
+              yield* records.remember(keys)
+            })
+          }
+          const replay = Context.add(provided, Domain.Platform, {
+            ...platform,
+            model: (model) =>
+              platform
+                .model(model)
+                .pipe(Effect.map((host) => ({ ...host, view: withDirectory({ host, records: monitored }) })))
           })
-          expect(incomplete).toEqual(O.none())
-          const fill = fillRecords({ directories, organizationId, records })
+          const after = yield* Layer.build(After.layer(Layer.empty)).pipe(Effect.provideContext(replay), Effect.orDie)
+          const catalog = Context.get(after, CatalogRecords)
+          const directories = [Context.get(after, AccessRecords), catalog]
+          const fill = fillRecords({ directories, records })
+          const beforeFill = yield* fill
+          expect(beforeFill).toEqual(O.none())
+          yield* memory.control.drain
+          const tries = yield* Ref.get(attempts)
+          expect(tries).toBeGreaterThanOrEqual(2)
           const first = yield* fill
           const again = yield* fill
           expect(first).toEqual(O.some(1))
           expect(again).toEqual(first)
+          const importsClient = Context.get(after, Import)
+          const memberClient = Context.get(after, MemberAccount)
+          const erase = Effect.fnUntraced(function* (
+            key: OrganizationRecordKey
+          ): Effect.fn.Return<void, Rewrite.InvariantBroken | Domain.ConsistencyTimeout> {
+            const options = { rewriteId: "departure/retry" }
+            if (key.aggregate === "Import") {
+              const receipt = yield* importsClient.rewrite(importId, ForgetImport.make({}), options)
+              yield* memory.control.drain
+              yield* importsClient.rewritten(receipt)
+            } else {
+              const receipt = yield* memberClient.rewrite(key.instance, ForgetMemberAccount.make({}), options)
+              yield* memory.control.drain
+              yield* memberClient.rewritten(receipt)
+            }
+          })
+          const claims = yield* records.page({ request, aggregate: "MemberAccount" })
+          const imports = yield* records.page({ request, aggregate: "Import" })
+          expect(claims).toEqual([
+            OrganizationRecordKey.make({ organizationId, aggregate: "MemberAccount", instance: account })
+          ])
+          expect(imports).toEqual([
+            OrganizationRecordKey.make({ organizationId, aggregate: "Import", instance: importId })
+          ])
+          // The model finished the first rewrite but D1 lost its acknowledgement.
+          const interrupted = yield* eraseRecords({
+            request,
+            records: { ...records, acknowledge: () => Effect.fail(StorageUnavailable.make({ during: "Write" })) },
+            erase
+          }).pipe(Effect.flip, Effect.orDie)
+          expect(interrupted._tag).toBe("StorageUnavailable")
+          const retry = yield* records.page({ request, aggregate: "Import" })
+          expect(retry).toEqual(imports)
+          const erased = yield* Ref.make<ReadonlyArray<OrganizationRecordKey>>([])
+          yield* eraseRecords({
+            request,
+            records,
+            erase: (key) => erase(key).pipe(Effect.andThen(Ref.update(erased, (previous) => [...previous, key])))
+          }).pipe(Effect.orDie)
+          const acknowledged = yield* Ref.get(erased)
+          expect(acknowledged).toEqual([...imports, ...claims])
+          const remaining = yield* records.page({ request, aggregate: "MemberAccount" })
+          expect(remaining).toEqual([])
+          yield* records.remember([...imports, ...claims])
+          const reinstated = yield* records.page({ request, aggregate: "Import" })
+          expect(reinstated).toEqual([])
+          const state = yield* importsClient.get(importId)
+          expect(state.status).toBe("Unstaged")
+          const former = yield* catalog.list(
+            directoryKey({ source: { aggregate: "Import", id: importId }, owner: organizationId }),
+            { after: 0, take: 2 }
+          )
+          expect(former.entries).toEqual([])
+          const row = Context.get(after, Row)
+          const ids = A.makeBy(257, (n) => `${importId}/${n}`)
+          for (const id of ids) {
+            yield* row
+              .import(
+                Row.ref(id),
+                [
+                  RowDecided.Event.make({
+                    organizationId,
+                    importId,
+                    change: 1,
+                    by: memberId,
+                    step: "first",
+                    flags: "{}",
+                    madeOn: 1,
+                    label: "Keep"
+                  })
+                ],
+                { commandId: `import-${id}` }
+              )
+              .pipe(Effect.orDie)
+          }
+          yield* memory.control.drain
+          for (const id of ids) {
+            const page = yield* catalog.list(
+              directoryKey({ source: { aggregate: "Row", id }, owner: organizationId }),
+              { after: 0, take: 2 }
+            )
+            expect(page.entries).toHaveLength(1)
+          }
         })
       )
-      const claims = yield* records.page({ request, aggregate: "MemberAccount" })
-      const imports = yield* records.page({ request, aggregate: "Import" })
-      expect(claims).toEqual([
-        OrganizationRecordKey.make({ organizationId, aggregate: "MemberAccount", instance: account })
-      ])
-      expect(imports).toEqual([OrganizationRecordKey.make({ organizationId, aggregate: "Import", instance: importId })])
-      // The model finished the first rewrite but D1 lost its acknowledgement.
-      const interrupted = yield* eraseRecords({
-        request,
-        records: { ...records, acknowledge: () => Effect.fail(StorageUnavailable.make({ during: "Write" })) },
-        erase: () => Effect.void
-      }).pipe(Effect.flip, Effect.orDie)
-      expect(interrupted._tag).toBe("StorageUnavailable")
-      const retry = yield* records.page({ request, aggregate: "Import" })
-      expect(retry).toEqual(imports)
-      const erased = yield* Ref.make<ReadonlyArray<OrganizationRecordKey>>([])
-      yield* eraseRecords({
-        request,
-        records,
-        erase: (key) => Ref.update(erased, (previous) => [...previous, key])
-      }).pipe(Effect.orDie)
-      const acknowledged = yield* Ref.get(erased)
-      expect(acknowledged).toEqual([...imports, ...claims])
-      const remaining = yield* records.page({ request, aggregate: "MemberAccount" })
-      expect(remaining).toEqual([])
     })
   )
 })
