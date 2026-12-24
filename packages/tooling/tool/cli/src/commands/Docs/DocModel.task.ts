@@ -460,18 +460,20 @@ const canUsePreparedPackageFingerprint = Effect.fnUntraced(function* ({
   return yield* repo.exists(repo.join(repo.root, fingerprint))
 })
 
+interface ModelInputs {
+  readonly options: ModelOptions
+  readonly target: ModelTarget
+  readonly all: ReadonlyArray<DocPackage>
+  readonly fingerprint: string
+}
+
 /** The hash of the model's inputs: the prepared fingerprint, or one read from the packages now. */
 const inputHashOf = Effect.fnUntraced(function* ({
   options,
   target,
   all,
   fingerprint
-}: {
-  readonly options: ModelOptions
-  readonly target: ModelTarget
-  readonly all: ReadonlyArray<DocPackage>
-  readonly fingerprint: string
-}): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
+}: ModelInputs): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
   const repo = yield* Repo
   const extractor = yield* DocExtractor
   const prepared = options.usePreparedInputs === true
@@ -494,6 +496,29 @@ const inputHashOf = Effect.fnUntraced(function* ({
   }
   const workspaceHash = yield* prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all)
   return yield* extractor.inputHash({ packages: target.chosen, workspaceHash })
+})
+
+/** Keep the site's compiler programs for a cache miss. Package and fingerprint tasks only need the hash up front. */
+const prepareModel = Effect.fnUntraced(function* (input: ModelInputs): Effect.fn.Return<
+  {
+    readonly inputHash: string
+    readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
+  },
+  RepoError,
+  Repo | DocExtractor
+> {
+  const extractor = yield* DocExtractor
+  const { target, options, all } = input
+  const packages = target.chosen
+  if (O.isNone(target.one) && options.inputsOnly !== true && options.usePreparedInputs !== true) {
+    const workspaceHash = yield* extractor.workspaceHash(all)
+    return yield* extractor.prepareWorkspace({ packages, workspaceHash })
+  }
+  const inputHash = yield* inputHashOf(input)
+  return {
+    inputHash,
+    extract: (generatedAt: O.Option<DateTime.Utc>) => extractor.model({ packages, generatedAt, inputHash })
+  }
 })
 
 /** The model written before, when it was made from the same inputs. */
@@ -569,18 +594,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const target = yield* targetOf({ options, all })
   const { chosen, output } = target
   const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
-  // The site needs the whole workspace. Keep the programs behind its fingerprint until we know whether
-  // the stored model is current. Fingerprint-only and package tasks keep their existing paths.
-  const workspace =
-    O.isNone(target.one) && options.inputsOnly !== true && options.usePreparedInputs !== true
-      ? yield* extractor.workspaceHash(all).pipe(
-          Effect.flatMap((workspaceHash) => extractor.prepareWorkspace({ packages: chosen, workspaceHash })),
-          Effect.asSome
-        )
-      : O.none()
-  const hash = O.isSome(workspace)
-    ? workspace.value.inputHash
-    : yield* inputHashOf({ options, target, all, fingerprint })
+  const { inputHash: hash, extract } = yield* prepareModel({ options, target, all, fingerprint })
   if (options.inputsOnly === true) {
     yield* writeAtomicText({ file: repo.join(repo.root, fingerprint), text: hash })
     return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
@@ -591,9 +605,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   if (isCurrentModel({ stored, targetsReady, options })) return [ModelFinding.cases.Current.make({ output })]
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
-  const model = yield* O.isSome(workspace)
-    ? workspace.value.extract(generatedAt)
-    : extractor.model({ packages: chosen, generatedAt, inputHash: hash })
+  const model = yield* extract(generatedAt)
   const encoded = yield* writeModelArtifact({ path, output, model })
   yield* writeTargets({ target, encoded })
   const unresolved = yield* unresolvedFindings(encoded)
