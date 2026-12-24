@@ -40,6 +40,7 @@ import {
   Width,
   ciMemoryWaitLimit,
   hostRunEnv,
+  limitByPartition,
   memoryFloorOf,
   memoryPollEvery,
   memoryShort,
@@ -180,7 +181,18 @@ export const turboWords = (input: {
   const before = runnerWords(input.args)
   const after = A.drop(input.args, before.length)
   return [
-    ...A.filter(before, (arg) => !ownFlag(arg)),
+    // A partition ceiling can replace a caller width. Leave task flags after the separator alone.
+    ...A.filter(
+      before,
+      (arg, index) =>
+        !ownFlag(arg) &&
+        (A.isReadonlyArrayEmpty(input.widthArgs) ||
+          !(
+            Str.startsWith("--concurrency=")(arg) ||
+            arg === "--concurrency" ||
+            O.contains(A.get(before, index - 1), "--concurrency")
+          ))
+    ),
     "--continue",
     "--summarize",
     ...input.widthArgs,
@@ -275,6 +287,7 @@ interface CheckRunInput {
   readonly args: ReadonlyArray<string>
   readonly run?: HostRun
   readonly lanes?: number
+  readonly partitionWidth?: O.Option<number>
   readonly memory?: Gate
 }
 
@@ -291,13 +304,14 @@ const placeRun = Effect.fnUntraced(function* (
   const readings = yield* budget.readings
   const run = input.run ?? (yield* budget.joined)
   const gate = input.memory ?? (yield* memoryGate(readings))
-  const widths = runWidths({
+  const budgeted = runWidths({
     args: A.drop(input.args, 1),
     host: readings,
     run,
     lanes: input.lanes ?? 1,
     ...O.match(gate.start, { onNone: () => ({}), onSome: (memory) => ({ memory }) })
   })
+  const widths = limitByPartition({ widths: budgeted, limit: input.partitionWidth ?? O.none(), cpus: readings.cpus })
   yield* Console.log(widthsSentence({ widths, run }))
   return { host: O.some(readings), gate, run, widths: O.some(widths) }
 })

@@ -149,12 +149,16 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The `reason` matrix runs the ontology reasoner. The laws matrix gives the seven documentation ledgers
   a runner of their own.
   It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
-  The root laws are four partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
-  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the configs with the
-  schemas' laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
-  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
-  most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
-  all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
+  The root laws are five partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
+  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the
+  schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
+  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
+  Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
+  The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
+  just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
+  stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
+  when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
+  ten tasks at once. On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
   today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
   included. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
@@ -221,7 +225,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
   `BEEP_VITEST_CEILING`: maxima, applied after the sharing, so a run gets the lower of its ceiling and its part, and
   the environment, the budget file and the sharing may lower one and never raise it. A caller's `--concurrency` is still
-  an exact width, which nothing divides; it is CI's. `check laws` is one run whose two turbo runs split its part. The
+  protected from host sharing. For `check laws --part`, the CLI also caps each turbo invocation at the lowest
+  width among the partitions supplying its laws. A separate run of ledger laws keeps its own limit. The
   pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
   clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
   `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file

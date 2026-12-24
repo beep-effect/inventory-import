@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21b540ffb981db461d217f3a0a8c06591d608246c4cb0ed13020c0f90830b1b2",
+  "review_key": "similar-code:review:v1:29d7fff77bf93c1af7411006806030413260ec18c67c62440a006af8574f35ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad probe wraps a JSDoc name in an Effect Option for symbol resolution. The documentation inventory returns a TypeScript name or undefined for missing declaration diagnostics. They recognize the same tags but have different return contracts. Sharing the probe would give the repository CLI a scratchpad dependency."
+}

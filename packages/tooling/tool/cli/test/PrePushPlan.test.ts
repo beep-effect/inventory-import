@@ -145,7 +145,7 @@ const checked = (step: PrePushStep) => ({
 })
 
 /**
- * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's four
+ * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's five
  * and the documentation's one.
  */
 const todaysLaws: ReadonlyArray<PrePushStep> = [
@@ -182,6 +182,8 @@ const todaysLaws: ReadonlyArray<PrePushStep> = [
       "laws-scratch",
       "--part",
       "laws-heavy",
+      "--part",
+      "laws-configs",
       "--part",
       "laws-root",
       "--",
@@ -602,7 +604,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 16 of 26 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 17 of 27 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -1279,6 +1281,7 @@ describe("the push's widths on this host's budget", () => {
         "laws-ledgers",
         "laws-scratch",
         "laws-heavy",
+        "laws-configs",
         "laws-root",
         "web"
       ]
