@@ -374,9 +374,10 @@ copied tests included, with no override.
   has a block. The layout law (`doc-layout`) checks section order and titled examples with a `ts` or
   `ts check` fence. Only `@category`, `@see`, `@default` and `@deprecated` are declaration tags
   (`doc-tags`). A link resolves to a workspace record and
-  each `@see` says why to follow it (`doc-links`). The workspace check also compares missing
-  [schema and Encoded links](standards/documentation.md) against the merge base. Each new missing
-  direction fails independently. Inline links help readers but cannot satisfy that requirement. A dual has a shared lead and each overload names and
+  each `@see` says why to follow it (`doc-links`). The workspace check requires both
+  [schema and Encoded links](standards/documentation.md) for every eligible pair. It excludes frozen
+  deployed caller contracts under `apps/inventory/test/server/supported`. Inline links help readers
+  but cannot satisfy that requirement. A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
   command. Each package's `doc-findings` task extracts the findings of all seven documentation laws in one start of

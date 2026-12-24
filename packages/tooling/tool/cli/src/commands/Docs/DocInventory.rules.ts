@@ -45,13 +45,14 @@ export const inventoryOwner = (folders: ReadonlyArray<string>) => {
 }
 
 /**
- * Why a tracked module is left to the upstream owner or its generator.
+ * Why a tracked module is outside the editable documentation inventory.
  *
  * @category getters
  */
 export const exclusion =
   (kit: HashSet.HashSet<string>) =>
   (file: string): O.Option<string> => {
+    if (Str.startsWith("apps/inventory/test/server/supported/")(file)) return O.some("Frozen deployed caller contract")
     if (HashSet.has(kit, file)) return O.some("Hashed kit manifest")
     if (
       A.some([".agents/skills/design-taste-frontend/", ".agents/skills/extract-taste/"], (dir) =>
