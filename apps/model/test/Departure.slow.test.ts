@@ -35,6 +35,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -80,6 +81,7 @@ const catalogue = vi
   .fn()
   .mockResolvedValueOnce({ repositoryId })
   .mockResolvedValueOnce({ erased: false })
+  .mockResolvedValueOnce({ erased: true })
   .mockResolvedValueOnce({ erased: true })
   .mockResolvedValueOnce({ erased: true })
   .mockResolvedValueOnce({ repositoryId: lateId })
@@ -272,6 +274,13 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       expect(closed).toBe(true)
       expect(page).toMatchObject([{ instance: organizationId }])
       expect(blocked).toEqual(O.none())
+      // Fail the first rewrite after the Git purge. The real coordinator must release its
+      // lease, answer 503 and allow the same request to finish on a healthy host.
+      const rewrite = vi.fn(() => Effect.die(Invariant.make({ message: "Rewrite transport failed" })))
+      const usage = Context.add(models.usage, Allowance, { ...allowances, rewrite })
+      const failed = yield* depart({ models: { ...models, usage }, headers, request })
+      expect(rewrite).toHaveBeenCalledOnce()
+      expect(failed.status).toBe(503)
       const retry = yield* send
       expect(retry.status).toBe(202)
       const progress =
@@ -294,6 +303,7 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       })
       expect(catalogue.mock.calls).toEqual([
         [gitCalls.Locate.make({ organizationId })],
+        [gitCalls.Erase.make({ organizationId, repositoryId })],
         [gitCalls.Erase.make({ organizationId, repositoryId })],
         [gitCalls.Erase.make({ organizationId, repositoryId })],
         [gitCalls.Erase.make({ organizationId, repositoryId })],

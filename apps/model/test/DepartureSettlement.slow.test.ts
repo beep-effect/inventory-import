@@ -34,6 +34,7 @@ import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/Orga
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import { ForgetImport } from "@inventory/catalog-domain/Import/ForgetImport.rewrite"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -225,6 +226,89 @@ layer(services, { timeout: "60 seconds" })("Lost aggregate reply", (it) => {
       assertSome(erased, O.none())
       const afterErase = yield* client.get(organizationId)
       expect(afterErase).toMatchObject({ status: "Fresh" })
+    })
+  )
+})
+
+layer(services, { timeout: "60 seconds" })("A foreign import", (it) => {
+  it.effect(
+    "holds an ownerless nonempty state but settles a deleted import without claiming it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      Layer.Success<typeof services> | Scope.Scope
+    > {
+      const platform = yield* Domain.Platform
+      const definitions = {
+        aggregates: [Import],
+        rewrites: [ForgetImport],
+        views: [],
+        policies: [],
+        streams: [],
+        projections: []
+      }
+      const kernel = yield* Kernel.make(definitions)
+      const host = yield* platform.model({ modelName: "Foreign", id: definitions, sagas: [], legacyData: false })
+      const store = yield* host.aggregate(
+        Import,
+        kernel.aggregateKit(Import, () => Effect.void)
+      )
+      const append = store.import
+      const rewrite = store.rewrite
+      assertDefined(append)
+      assertDefined(rewrite)
+      const staged = yield* kernel.encodeEvent(
+        ImportStaged.Event.make({
+          organizationId: OrganizationId.make("org_northline"),
+          by: "ana",
+          rows: 1,
+          columns: "sku=A",
+          fileName: "other.csv"
+        })
+      )
+      const written = yield* append(importId, [staged], { expectedVersion: 0, commandId: "stage-foreign" })
+      assertTrue("receipt" in written)
+      const records = yield* OrganizationRecords
+      const stream = `Import/${importId}`
+      const lost = yield* records
+        .write({ organizationId, reads: [stream], run: Effect.fail("lost") })
+        .pipe(Effect.flip, Effect.orDie)
+      expect(lost).toBe("lost")
+      const input = yield* kernel.encodeRewrite(ForgetImport.make({}))
+      const removed = yield* rewrite(importId, { name: ForgetImport.rewriteName, input, rewriteId: "remove-foreign" })
+      expect(removed).toMatchObject({ changed: 1 })
+      const erased = yield* store.state(importId)
+      expect(erased).toEqual({ version: 1, state: null })
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`UPDATE organizationWriter SET admittedAt=unixepoch()-3601 WHERE organizationId=${organizationId}`.pipe(
+        Effect.orDie
+      )
+      const closed = yield* records.close(request)
+      expect(closed).toBe(true)
+      const stores = yield* settlementStores
+      const run = yield* departureRun
+      const settle = run({
+        request,
+        execute: ({ holder, renew }) => settlePending({ request, records, stores, holder, renew })
+      })
+      // A malformed nonempty snapshot at exactly the same version proves no ownership.
+      yield* Ref.update(stores, (current) =>
+        HashMap.set(current, "Import", {
+          import: append,
+          state: () => Effect.succeed({ version: erased.version, state: { status: "Open" } })
+        })
+      )
+      const held = yield* settle
+      expect(held).toMatchObject(O.some(O.some({ reason: "StillSettling", stream })))
+      yield* Ref.update(stores, (current) => HashMap.set(current, "Import", store))
+      const settled = yield* settle
+      assertSome(settled, O.none())
+      const addresses = yield* records.page({ request, aggregate: "Import" })
+      expect(addresses).toEqual([])
+      const tickets = yield* sql`SELECT stream FROM organizationWriter WHERE organizationId=${organizationId}`.pipe(
+        Effect.orDie
+      )
+      expect(tickets).toEqual([])
     })
   )
 })

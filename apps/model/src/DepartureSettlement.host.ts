@@ -120,6 +120,12 @@ const owns = Effect.fn("Departure.owns")(function* ({
   return addressAgrees(key) ? O.some(true) : O.none()
 })
 
+// Kernel.rewrite encodes a delete as null. Both hosts retain the stream version
+// and decode this sentinel as the aggregate's initial state. An arbitrary object
+// without an owner is not evidence of a successful rewrite.
+const emptyStream = ({ version, state }: { readonly version: number; readonly state: unknown }) =>
+  version === 0 || P.isNull(state)
+
 const resolve = Effect.fn("Departure.resolve")(function* ({
   stores,
   stream,
@@ -139,7 +145,7 @@ const resolve = Effect.fn("Departure.resolve")(function* ({
   if (O.isNone(store)) return false
   const result = yield* probe({ store: store.value, id: instance })
   if (O.isNone(result)) return false
-  if (result.value.version === 0) return true
+  if (emptyStream(result.value)) return true
   const key = OrganizationRecordKey.make({ organizationId: request.organizationId, aggregate, instance })
   const verified = yield* owns({ key, state: result.value.state, available })
   return yield* O.match(verified, {

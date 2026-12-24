@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -231,7 +232,13 @@ export const depart = Effect.fn("Departure.answer")(function* ({
         ? HttpServerResponse.schemaJson(DepartureStatus)(answer, { status: answer.reason === "More" ? 202 : 409 })
         : HttpServerResponse.schemaJson(DepartureReport)(answer)
     ),
-    Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 503 }))
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("Organization removal could not finish. Retry the same request.").pipe(
+            Effect.as(HttpServerResponse.empty({ status: 503 }))
+          )
+    )
   )
 })
 
