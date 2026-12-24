@@ -186,7 +186,9 @@ it.effect(
       CatalogueAction.cases.Removed.make({ sku: "AAA-0001", after: "first" })
     ])
     const file = yield* CatalogueEntry.encodeEffect(entry)
-    expect(file.result).toEqual({ _tag: "ImportTakenBack", removed: 1, restored: 1, kept: 0, keptReplaced: 1 })
+    expect(file.result).toStrictEqual(
+      CatalogueResult.cases.ImportTakenBack.make({ removed: 1, restored: 1, kept: 0, keptReplaced: 1 })
+    )
     expect(CatalogueEntry.decodeUnknownOption(file)).toEqual(O.some(entry))
   })
 )
