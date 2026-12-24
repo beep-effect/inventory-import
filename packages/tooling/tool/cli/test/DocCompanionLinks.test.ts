@@ -9,6 +9,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -76,6 +77,7 @@ describe("companion link callers", () => {
       },
       Effect.gen(function* () {
         const repo = yield* Repo
+        const extractor = yield* Layer.build(DocExtractorLive)
         const compare = Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
           const changed = O.none<ReadonlyArray<string>>()
           const legacy = yield* companionBatchesWith({
@@ -89,8 +91,8 @@ describe("companion link callers", () => {
               for (const file of roots) project.addSourceFileAtPathIfExists(file)
               return project.getProgram().compilerObject
             }
-          }).pipe(Effect.provide(DocExtractorLive))
-          const shared = yield* companionBatches(changed).pipe(Effect.provide(DocExtractorLive))
+          }).pipe(Effect.provideContext(extractor))
+          const shared = yield* companionBatches(changed).pipe(Effect.provideContext(extractor))
           expect(shared).toEqual(legacy)
           expect(A.flatMap(shared, (batch) => batch.directions)).toHaveLength(2)
           expect(A.flatMap(shared, (batch) => A.map(batch.files, (item) => item.file))).toEqual(
