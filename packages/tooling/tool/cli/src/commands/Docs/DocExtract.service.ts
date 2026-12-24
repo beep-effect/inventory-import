@@ -320,7 +320,7 @@ interface CompilerSession {
   readonly root: string
   readonly registry: ts.DocumentRegistry
   readonly fs: SessionFs
-  readonly parsedSources: MutableHashMap.MutableHashMap<string, ts.SourceFile>
+  readonly parsedSources: ReturnType<typeof sourceCache>
   readonly pathHashes: MutableHashMap.MutableHashMap<string, string>
 }
 
@@ -336,6 +336,38 @@ const cachedLookup = <V>(input: {
       return value
     })
   )
+
+// A serial scan needs the declarations shared by successive packages, but holding every
+// checked tree also pins the symbols of unrelated projects. Promote hits into the current
+// batch. The file texts and hashes still belong to the whole scan.
+const sourceCache = () => {
+  let current = MutableHashMap.empty<string, ts.SourceFile>()
+  let previous = MutableHashMap.empty<string, ts.SourceFile>()
+  let count = 0
+  return {
+    next: () => {
+      if (++count <= 8) return
+      previous = current
+      current = MutableHashMap.empty()
+      count = 1
+    },
+    clear: () => {
+      MutableHashMap.clear(current)
+      MutableHashMap.clear(previous)
+    },
+    get: (key: string) =>
+      MutableHashMap.get(current, key).pipe(
+        O.orElse(() => {
+          const hit = MutableHashMap.get(previous, key)
+          if (O.isSome(hit)) MutableHashMap.set(current, key, hit.value)
+          return hit
+        })
+      ),
+    put: (entry: { readonly key: string; readonly parsed: ts.SourceFile }) => {
+      MutableHashMap.set(current, entry.key, entry.parsed)
+    }
+  }
+}
 
 const makeCompilerSession = (root: string): CompilerSession => {
   const bundledProject = new Project({ useInMemoryFileSystem: true })
@@ -390,7 +422,7 @@ const makeCompilerSession = (root: string): CompilerSession => {
           O.match(O.fromUndefinedOr(ts.sys.realpath), { onNone: () => filePath, onSome: (fn) => fn(filePath) })
       })
     },
-    parsedSources: MutableHashMap.empty(),
+    parsedSources: sourceCache(),
     pathHashes: MutableHashMap.empty()
   }
 }
@@ -449,13 +481,13 @@ const sessionSourceFile = (input: {
   const { session, bucketKey, fileName, languageVersionOrOptions, fresh } = input
   const key = `${bucketKey}\u0000${sourceModeOf(languageVersionOrOptions)}\u0000${fileName}`
   if (!fresh) {
-    const existing = MutableHashMap.get(session.parsedSources, key)
+    const existing = session.parsedSources.get(key)
     if (O.isSome(existing)) return existing.value
   }
   return session.fs.readText(fileName).pipe(
     O.map((text) => {
       const parsed = ts.createSourceFile(fileName, text, languageVersionOrOptions, true)
-      MutableHashMap.set(session.parsedSources, key, parsed)
+      session.parsedSources.put({ key, parsed })
       return parsed
     }),
     O.getOrUndefined
@@ -525,16 +557,15 @@ export const inventorySession = (root: string) =>
     Effect.sync(() => makeCompilerSession(root)),
     (session) =>
       Effect.sync(() => {
-        MutableHashMap.clear(session.parsedSources)
+        session.parsedSources.clear()
         MutableHashMap.clear(session.pathHashes)
         session.releaseFiles()
       })
   ).pipe(
-    Effect.map(
-      (session) =>
-        ({ config, roots }: { readonly config: string; readonly roots: ReadonlyArray<string> }) =>
-          compileConfig({ session, config, roots }).program
-    )
+    Effect.map((session) => ({ config, roots }: { readonly config: string; readonly roots: ReadonlyArray<string> }) => {
+      session.parsedSources.next()
+      return compileConfig({ session, config, roots }).program
+    })
   )
 
 const unreadPackageModule = (input: {
@@ -934,6 +965,8 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         workspaceHash,
         compiled: MutableHashMap.values(programs)
       })
+      // The programs now own their sources until their final reader releases them.
+      session.parsedSources.clear()
       return { session, workspace: { programs, configs, last }, hash }
     })
 
@@ -1035,6 +1068,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         yield* Effect.forEach(
           input.packages,
           Effect.fnUntraced(function* (pkg): Effect.fn.Return<void, RepoError> {
+            session.parsedSources.next()
             const prepared = yield* preparedFromPkg({ session, workspaceHash: input.workspaceHash, pkg })
             yield* input.onPackage(prepared)
           }),
