@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65c24000697b37401f6bcf35fc3eaa88078a09646927075d62f3613c11312d21",
+  "review_key": "similar-code:review:v1:4a1bb5571e25d58fe34253ce85b8b519eabae4535c570d6a88011c451f43bd32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAccountSettings defines the two configuration readers shared by the reservation layer and authSettings. authSettings includes them alongside sign-up policy, secrets and provider settings. Using the full sign-in configuration to decide whether to offer reserved IDs would make that decision depend on unrelated provider settings."
+}

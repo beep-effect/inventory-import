@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:55a17794b0c5b5ae59fc2dc108c0a5cf7253b4fa86f46a90d49d56d1ff89a8ea",
+  "review_key": "similar-code:review:v1:ba0b1d8e490e57e67b28fc4c6cd4120d02b14c04d25315a78ff49aa8854f7e31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeRoutes assembles endpoints and middleware using the supplied identity and address limit. makeApp calls it, adds the purchasing route and supplies the services that answer those requests. Keeping the route definitions independent lets the in-memory fixture serve the same endpoints with its own storage and identity."
+}
