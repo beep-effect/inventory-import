@@ -63,14 +63,23 @@ const documentOrigin = (frame: Frame): string => {
   return URL.parse(address)?.origin ?? "null"
 }
 
+const sameSiteHost = (input: { readonly origin: string; readonly target: URL }): boolean => {
+  const site = URL.parse(input.origin)
+  return (
+    site !== null &&
+    site.hostname === input.target.hostname &&
+    site.protocol === Str.replace(input.target.protocol, /^ws/, "http")
+  )
+}
+
 const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return<Record<string, string>, string> {
   const target = URL.parse(page.url)
   if (
     target === null ||
     !A.contains(["ws:", "wss:"], target.protocol) ||
-    target.username ||
-    target.password ||
-    target.hash
+    Str.isNonEmpty(target.username) ||
+    Str.isNonEmpty(target.password) ||
+    Str.isNonEmpty(target.hash)
   )
     return yield* Effect.fail(unavailable)
   const origin = documentOrigin(page.frame)
@@ -87,11 +96,10 @@ const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return
   )
   const http = Str.replace(page.url, /^ws/, "http")
   const cookies = yield* Effect.tryPromise({ try: () => context.cookies(http), catch: () => unavailable })
-  const sameHost =
-    URL.parse(origin)?.hostname === target.hostname && URL.parse(page.frame.page().url())?.hostname === target.hostname
+  const sameHost = sameSiteHost({ origin, target }) && sameSiteHost({ origin: page.frame.page().url(), target })
   const cookie = pipe(
     cookies,
-    A.filter((entry) => sameHost || entry.sameSite === "None"),
+    A.filter((entry) => entry.partitionKey === undefined && (sameHost || entry.sameSite === "None")),
     A.map((entry) => entry.name + "=" + entry.value),
     A.join("; ")
   )

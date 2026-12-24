@@ -63,6 +63,23 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
     > {
       const { port, arrivals } = yield* transportProbe()
       expect(arrivals).toEqual(["tcp", "udp"])
+      // A second Chrome uses the same test resolver without the proxy. This catches a bad hostname mapping.
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const control = yield* fixtureBrowser({ probeHost: true })
+          const browser = yield* Effect.promise(() => control.context.newPage())
+          for (const host of ["127.0.0.1", "transport.test"]) {
+            yield* Effect.promise(() =>
+              browser.evaluate(`new Promise(resolve => {
+            const socket = new WebSocket("ws://${host}:${port}/control")
+            socket.onclose = () => resolve(true)
+          })`)
+            )
+          }
+        })
+      )
+      const controls = ["tcp", "udp", "tcp", "tcp"]
+      expect(arrivals).toEqual(controls)
       const { context } = yield* fixtureBrowser({ ownerTransport: true, probeHost: true })
       const refusals: string[] = []
       yield* installSocketGuard({
@@ -97,7 +114,7 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
           for (const name of ["WebSocket", "WebTransport", "udp", "tcp"])
             expect(result.result.value).toContain(name + " " + host)
         }
-        expect(arrivals).toEqual(["tcp", "udp"])
+        expect(arrivals).toEqual(controls)
       }
       expect(refusals).toHaveLength(2)
       yield* Effect.promise(() => session.detach())

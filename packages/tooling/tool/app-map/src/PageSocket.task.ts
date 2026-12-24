@@ -102,7 +102,7 @@ const entry = (input: {
       notify(
         P.isString(data) ? { type: "message", data } : { type: "message", binary: true, data: data.toString("base64") }
       ),
-    close: (code) => Effect.sync(() => ended({ code, reason: "", clean: true })),
+    close: (code, reason = "") => Effect.sync(() => ended({ code, reason, clean: true })),
     onMessage: (listener) => {
       onMessage = listener
     },

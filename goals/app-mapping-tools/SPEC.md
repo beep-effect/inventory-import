@@ -61,8 +61,11 @@ decision file of their own in this repository.
   the guard (`APIRequestContext.fetch`, bindings, routes, DevTools sessions, `connect`), and keeps Playwright's server
   side for the guard alone. The guard attaches to the browser over the DevTools protocol and holds every request of
   every target (page, popup, frame, dedicated, shared and service worker) until the policy releases it. A worker's
-  sockets and peer connections are refused before its script runs, and a page's by Playwright's `routeWebSocket` and
-  an init script (`WebSocketStream`, `WebTransport`, `RTCPeerConnection`, `RTCDataChannel` and the like). A target that
+  sockets and peer connections are refused before its script runs. A document gets a WebSocket stand-in and
+  refusals for `WebSocketStream`, `WebTransport`, `RTCPeerConnection`, `RTCDataChannel` and related constructors.
+  Only the capture owner can open admitted live reads and subscriptions
+  ([the guard opens page sockets](../../explorations/app-mapping-tools/decisions/2026-12-24-the-guard-opens-page-sockets.md)).
+  Read-only recording and tests close each attempt with code 1008. A target that
   cannot be set up is closed, and if the guard's session ends the browser goes with it
   ([the guard intercepts every browser target](../../explorations/app-mapping-tools/decisions/2026-12-05-the-guard-intercepts-every-browser-target.md)).
   The guard comes first: it installs with the context offline and refuses to install on a browser that already has a
