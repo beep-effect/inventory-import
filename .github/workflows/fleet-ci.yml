@@ -659,7 +659,15 @@ jobs:
         run: bunx turbo run fold --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
       - name: A sample of the models' mutants
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
-        run: bunx turbo run mutants:sample --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
+        run: |
+          # Start the longest sample immediately. The other slot takes the remaining domains in turn.
+          force="${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}"
+          bunx turbo run mutants:sample --filter=@inventory/catalog-domain --concurrency=1 --summarize $force &
+          catalog=$!
+          status=0
+          bunx turbo run mutants:sample --filter='!@inventory/catalog-domain' --concurrency=1 --continue --summarize $force || status=$?
+          wait "$catalog" || status=$?
+          exit "$status"
         env:
           VITEST_MAX_WORKERS: 2
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads

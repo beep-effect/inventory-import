@@ -820,10 +820,8 @@ layer(here)("on this repository", (it) => {
         )
         expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)
         // The coverage guard above checks the work step, including root laws selected by exclusion.
-        // During the rollout the workflow must also accept the next journey id before the table allocates it.
-        const supported: ReadonlyArray<string> = job === "parts" ? [...expected, "journeys-second"] : expected
         expect(
-          A.filter(named(job), (name) => !A.contains(supported, name)),
+          A.filter(named(job), (name) => !A.some(expected, (id) => id === name)),
           job
         ).toEqual([])
       }

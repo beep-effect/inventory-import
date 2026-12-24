@@ -140,7 +140,8 @@ const beforeWeek = [
   ["The model against the review region", 2],
   ["Check, test and build (heaviest modeling)", 1],
   ["Check, test and build (modeling)", 1],
-  ["The root laws, the configs", 0]
+  ["The root laws, the configs", 0],
+  ["Username and import series", 0]
 ] as const
 
 /**

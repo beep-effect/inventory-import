@@ -157,9 +157,9 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
   PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Named.make({ laws: names }) })
 
 /**
- * Every partition of CI's check, in the order the workflow lists its jobs. Each weight is the job's work in seconds at
+ * Every partition of CI's check, in the order the workflow lists its jobs. Except for rows marked as estimates, weights start at
  * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The CLI's
- * tests are cut in two by their files (its vitest.config.ts). The CLI's two halves and the two reviewers are weighed
+ * tests are cut in two by their files (its vitest.config.ts). Before the journey split the CLI and the reviewers were weighed
  * as each one's own job took on a pull request after that cut, its setup included: their work alone, 224 s and 241 s,
  * let the two share a runner whose job took 497 s, over the ceiling. The other workspaces' package checks and the
  * slow tests are cut by workspace from the jobs of a forced merge group, each weight the job it should take there,
@@ -267,7 +267,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-docs" }),
     reach: profiled("rest"),
-    weight: 420,
+    weight: 380, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -397,7 +397,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests("turbo-runs-slow-others"),
     reach: profiled("slow"),
-    weight: 419,
+    weight: 450, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -412,7 +412,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests("turbo-runs-slow-2"),
     reach: profiled("slow"),
-    weight: 417,
+    weight: 450, // Estimate until the next census.
     alone: O.some("the app's write-limits test takes most of this half on a cold run and is given the runner alone")
   }),
   Partition.make({
@@ -420,11 +420,21 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Two reviewers on one draft",
     required: "Check",
     work: PartitionWork.cases.Journeys.make({
-      journeys: ["TwoReviewers", "ApiReference", "BrowserAccounts", "Username", "BrowserHandoff", "ImportSeries"]
+      journeys: ["TwoReviewers", "ApiReference", "BrowserAccounts", "BrowserHandoff"]
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    weight: 273,
+    weight: 350, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "journeys-second",
+    name: "Username and import series",
+    required: "Check",
+    work: PartitionWork.cases.Journeys.make({ journeys: ["Username", "ImportSeries"] }),
+    runner: plain(15),
+    reach: profiled("two-reviewers"),
+    weight: 350, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -469,7 +479,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: modelPart({ times: "turbo-runs-mutants", propertyRuns: "Full", workers: O.some(2) }),
     reach: profiled("fold"),
-    weight: 389,
+    weight: 400, // Estimate until the next census.
     alone: O.some("the fold and the sample of mutants were given runners apart for their load")
   }),
   Partition.make({

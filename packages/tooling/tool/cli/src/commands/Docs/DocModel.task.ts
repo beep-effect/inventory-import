@@ -567,7 +567,18 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const target = yield* targetOf({ options, all })
   const { chosen, output } = target
   const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
-  const hash = yield* inputHashOf({ options, target, all, fingerprint })
+  // The site needs the whole workspace. Keep the programs behind its fingerprint until we know whether
+  // the stored model is current. Fingerprint-only and package tasks keep their existing paths.
+  const workspace =
+    O.isNone(target.one) && options.inputsOnly !== true && options.usePreparedInputs !== true
+      ? yield* extractor.workspaceHash(all).pipe(
+          Effect.flatMap((workspaceHash) => extractor.prepareWorkspace({ packages: chosen, workspaceHash })),
+          Effect.asSome
+        )
+      : O.none()
+  const hash = O.isSome(workspace)
+    ? workspace.value.inputHash
+    : yield* inputHashOf({ options, target, all, fingerprint })
   if (options.inputsOnly === true) {
     yield* writeAtomicText({ file: repo.join(repo.root, fingerprint), text: hash })
     return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
@@ -578,7 +589,9 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   if (isCurrentModel({ stored, targetsReady, options })) return [ModelFinding.cases.Current.make({ output })]
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
-  const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
+  const model = yield* O.isSome(workspace)
+    ? workspace.value.extract(generatedAt)
+    : extractor.model({ packages: chosen, generatedAt, inputHash: hash })
   const encoded = yield* writeModelArtifact({ path, output, model })
   yield* writeTargets({ target, encoded })
   const unresolved = yield* unresolvedFindings(encoded)

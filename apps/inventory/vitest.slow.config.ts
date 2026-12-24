@@ -6,9 +6,8 @@
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
  * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
- * dealt from the same order, one file to each in turn, so the longest files land on different runners and the two
- * halves are every file once. CI runs the first half, which holds WriteLimits, alone. The second shares a runner
- * with the live test, the other slow suites and the browser grid. Unset, every file runs.
+ * named below so previous timings cannot move a file between runners. WriteLimits starts the first half and Stack
+ * starts the second, which shares its runner with the live test. Unset, every file runs.
  *
  * @packageDocumentation
  */
@@ -35,6 +34,91 @@ const slowFirst = [
   "test/stack/Stack.slow.test.ts" // 169 to 183 s
 ] as const
 
+/** The two disjoint lists, relative to the app. SlowSets.test.ts checks coverage against the tree. */
+export const slowSets: ReadonlyArray<ReadonlyArray<string>> = [
+  [
+    "cli/test/AuthStoreCopy.slow.test.ts",
+    "cli/test/MigrateLedger.slow.test.ts",
+    "test/server/AddressLimit.slow.test.ts",
+    "test/server/Auth.slow.test.ts",
+    "test/server/AuthIndexes.slow.test.ts",
+    "test/server/AuthSchema.slow.test.ts",
+    "test/server/BrowserSignOut.slow.test.ts",
+    "test/server/ConfirmPlanStore.slow.test.ts",
+    "test/server/ConfirmReplaceChanged.slow.test.ts",
+    "test/server/ConfirmRevision.slow.test.ts",
+    "test/server/DemoMail.slow.test.ts",
+    "test/server/DraftRowsTwice.slow.test.ts",
+    "test/server/ExpiredUploads.slow.test.ts",
+    "test/server/FoundingRoster.slow.test.ts",
+    "test/server/ImportBatchStore.slow.test.ts",
+    "test/server/ImportLists.slow.test.ts",
+    "test/server/ItemChecks.slow.test.ts",
+    "test/server/ItemQueries.slow.test.ts",
+    "test/server/ItemRowsRebuilt.slow.test.ts",
+    "test/server/LongReasons.slow.test.ts",
+    "test/server/MemberStillIn.slow.test.ts",
+    "test/server/MigrationCommands.slow.test.ts",
+    "test/server/NewestFirst.slow.test.ts",
+    "test/server/OperatorRecovery.slow.test.ts",
+    "test/server/PeopleWritePath.slow.test.ts",
+    "test/server/RichSpans.slow.test.ts",
+    "test/server/ScimPostgres.slow.test.ts",
+    "test/server/SeedPeople.slow.test.ts",
+    "test/server/StagePassword.slow.test.ts",
+    "test/server/StorageRefused.slow.test.ts",
+    "test/server/TakeBackBatch.slow.test.ts",
+    "test/server/TakeBackOverlap.slow.test.ts",
+    "test/server/TakeBackSeeded.slow.test.ts",
+    "test/server/TeamChannelSetting.slow.test.ts",
+    "test/server/Tenancy.slow.test.ts",
+    "test/server/TrialMcp.slow.test.ts",
+    "test/server/UploadOnTheModel.slow.test.ts",
+    "test/server/WorkerFaults.slow.test.ts",
+    "test/server/WriteLimits.slow.test.ts"
+  ],
+  [
+    "cli/test/PostgresAuthSchema.slow.test.ts",
+    "test/server/ActivityModelLines.slow.test.ts",
+    "test/server/Assistant.slow.test.ts",
+    "test/server/AuthChecks.slow.test.ts",
+    "test/server/AuthReference.slow.test.ts",
+    "test/server/BrowserHandoff.slow.test.ts",
+    "test/server/ConfirmBehind.slow.test.ts",
+    "test/server/ConfirmRefusedAfterModel.slow.test.ts",
+    "test/server/ConfirmResult.slow.test.ts",
+    "test/server/Correlation.slow.test.ts",
+    "test/server/DemoWorkspace.slow.test.ts",
+    "test/server/DraftStore.slow.test.ts",
+    "test/server/FailedWrites.slow.test.ts",
+    "test/server/HeldItems.slow.test.ts",
+    "test/server/ImportBatchesHosted.slow.test.ts",
+    "test/server/Imports.slow.test.ts",
+    "test/server/ItemPages.slow.test.ts",
+    "test/server/ItemRowStore.slow.test.ts",
+    "test/server/ItemSearch.slow.test.ts",
+    "test/server/MemberSocket.slow.test.ts",
+    "test/server/MigrationsRehoused.slow.test.ts",
+    "test/server/ModelFallback.slow.test.ts",
+    "test/server/OauthColumnChecks.slow.test.ts",
+    "test/server/People.slow.test.ts",
+    "test/server/QueryPlans.slow.test.ts",
+    "test/server/ScimLifecycle.slow.test.ts",
+    "test/server/ScimUpgrade.slow.test.ts",
+    "test/server/SignUp.slow.test.ts",
+    "test/server/StagedTableHeld.slow.test.ts",
+    "test/server/TakeBack.slow.test.ts",
+    "test/server/TakeBackCutOff.slow.test.ts",
+    "test/server/TakeBackPreviewHosted.slow.test.ts",
+    "test/server/TeamChannelApi.slow.test.ts",
+    "test/server/Telemetry.slow.test.ts",
+    "test/server/TrialGroups.slow.test.ts",
+    "test/server/TrialOrganization.slow.test.ts",
+    "test/server/WhenLeft.slow.test.ts",
+    "test/stack/Stack.slow.test.ts"
+  ]
+]
+
 /**
  * The half of the files this run takes, from `SLOW_SHARD` (above); unset runs every file. Any other value stops the
  * run before it starts, with the value named.
@@ -46,8 +130,7 @@ const slowShard = Effect.runSync(
 
 /**
  * The files `first` names ahead, in its order; after them, as Vitest orders them from its record of the last run,
- * those that failed, then the longest. A file with no record keeps its place. A shard is dealt from that order, one
- * file to each shard in turn, so the longest files land on different shards.
+ * those that failed, then the longest. A file with no record keeps its place. The named sets decide membership before sorting.
  */
 const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
   class LongestFirst implements TestSequencer {
@@ -59,7 +142,9 @@ const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
       const shard = this.ctx.config.shard
       return shard === undefined
         ? files
-        : A.filter(this.ordered(files), (_, index) => index % shard.count === shard.index - 1)
+        : A.filter(files, (file) =>
+            A.some(slowSets[shard.index - 1] ?? [], (path) => file.moduleId === `${file.project.config.root}/${path}`)
+          )
     }
     sort(files: Array<TestSpecification>) {
       return this.ordered(files)

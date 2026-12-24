@@ -53,6 +53,7 @@ export const PartitionId = LiteralKit([
   "slow-others",
   "slow-app-first",
   "two-reviewers",
+  "journeys-second",
   "prove",
   "verify",
   "fold",
@@ -99,6 +100,7 @@ export declare namespace PartitionId {
     | "slow-others"
     | "slow-app-first"
     | "two-reviewers"
+    | "journeys-second"
     | "prove"
     | "verify"
     | "fold"
