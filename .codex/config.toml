@@ -61,12 +61,6 @@ env = { FIRECRAWL_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_FIRECRAWL_API_KEY
 [mcp_servers.ui-skills]
 url = "https://www.ui-skills.com/mcp"
 
-# Paper's design canvas (paper.design), through the CLI that Paper Desktop installs at ~/.paper/bin/paper.
-# On a machine without Paper Desktop only this server fails to start.
-[mcp_servers.paper]
-command = "sh"
-args = ["-c", "exec \"$HOME/.paper/bin/paper\" mcp"]
-
 # Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in
 # beep-effect's .codex/config.toml.
 [skills]
