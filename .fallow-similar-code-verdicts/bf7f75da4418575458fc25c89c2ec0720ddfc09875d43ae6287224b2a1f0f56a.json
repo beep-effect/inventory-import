@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf7f75da4418575458fc25c89c2ec0720ddfc09875d43ae6287224b2a1f0f56a",
+  "review_key": "similar-code:review:v1:75facc87771502b338b366f564b44de3be98ebe02c4c98d3ace16c0b4340e0ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "costsByHook groups edit calls by hook version and harness, and gives each group's call count, 95th percentile time and highest peak. costsByDigest groups by hook version alone, pooling harnesses, and gives percentiles of memory, stage times, type program counts and a split by file size. The groups and the rows differ; the shared count and time already come from editCost."
+}

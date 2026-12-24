@@ -54,6 +54,12 @@ const week = {
 const oldLine =
   '{"v":1,"at":"2026-12-05T10:00:00.000Z","hook":"edit","outcome":"Passed","fixEnd":"NotRun","passes":0,"deferred":0,"failed":[],"laws":[],"ms":{"fix":0,"total":10}}'
 
+/** The parts of a call on lines that recorded only the fixing. */
+const stagesOf = (fix: { readonly samples: number; readonly p95: number }) => [
+  { stage: "Fix", ...fix },
+  ...A.map(["Format", "Laws", "Types", "Advice"], (stage) => ({ stage, samples: 0 }))
+]
+
 const workflow = `jobs:
   one:
     name: The one check
@@ -75,7 +81,9 @@ describe("a window's refusals", () => {
       expect(line.peak).toEqual(O.none())
       expect(line.fileBytes).toEqual(O.none())
       expect(line.startRss).toEqual(O.none())
-      expect(line.ms.total).toBe(10)
+      expect(line.programBuilt).toEqual(O.none())
+      expect(line.ms).toEqual(EditTimes.make({ fix: 0, total: 10 }))
+      expect([line.ms.format, line.ms.laws, line.ms.types, line.ms.advice]).toEqual(A.makeBy(4, () => O.none()))
     })
   )
 
@@ -144,6 +152,49 @@ describe("a window's refusals", () => {
   )
 
   it.effect(
+    "times each part of the hook over the files that ran it, and counts the programs built",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const old = yield* EditRecord.FromJson.decodeEffect(oldLine)
+      const call = (at: Pick<EditRecord, "ms" | "programBuilt">) => EditRecord.make(Struct.assign(old, at))
+      const records = [
+        old,
+        call({
+          ms: EditTimes.make({ fix: 40, format: O.some(80), laws: O.some(300), types: O.some(90), total: 600 }),
+          programBuilt: O.some(false)
+        }),
+        call({
+          ms: EditTimes.make({ fix: 50, format: O.some(70), laws: O.some(200), advice: O.some(900), total: 1300 }),
+          programBuilt: O.some(true)
+        })
+      ]
+      const report = reportOf({ records, jobs: [], told: [], late: () => false })
+      expect(
+        A.map(report.byDigest, (row) => [
+          A.map(row.stages, ({ stage, samples, p95 }) => [stage, samples, O.map(p95, Duration.toMillis)]),
+          row.programsBuilt,
+          row.programsKnown
+        ])
+      ).toEqual([
+        [
+          [
+            ["Fix", 3, O.some(50)],
+            ["Format", 2, O.some(80)],
+            ["Laws", 2, O.some(300)],
+            ["Types", 1, O.some(90)],
+            ["Advice", 1, O.some(900)]
+          ],
+          1,
+          2
+        ]
+      ])
+      const said = A.join(pressureLines(pressureTakeOf({ ...week, report })), "\n")
+      expect(said).toMatch(
+        /  fix p95 .+ \(3\)  format p95 .+ \(2\)  laws .+ \(1\)  advice p95 .+ \(1\)  programs 1 of 2/
+      )
+    })
+  )
+
+  it.effect(
     "pools harnesses by digest and separates file sizes without counting missing measurements as zero",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const old = yield* EditRecord.FromJson.decodeEffect(oldLine)
@@ -173,12 +224,22 @@ describe("a window's refusals", () => {
               editP95: 19,
               peakP95: 119,
               startMedian: 10,
+              stages: stagesOf({ samples: 20, p95: 0 }),
+              programsBuilt: 0,
+              programsKnown: 0,
               bySize: expect.arrayContaining([
                 { band: "<16 KiB", samples: 19, peakP95: 119 },
                 { band: ">=128 KiB", samples: 1, peakP95: 120 }
               ])
             },
-            { editCalls: 1, editP95: 10, bySize: [{ band: "unknown", samples: 0 }] }
+            {
+              editCalls: 1,
+              editP95: 10,
+              stages: stagesOf({ samples: 1, p95: 0 }),
+              programsBuilt: 0,
+              programsKnown: 0,
+              bySize: [{ band: "unknown", samples: 0 }]
+            }
           ])
         }
       })

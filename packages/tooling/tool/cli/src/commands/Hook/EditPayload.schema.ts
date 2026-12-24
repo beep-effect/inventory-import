@@ -224,7 +224,12 @@ export declare namespace CursorEditReply {
   }
 }
 
-const separator = "\n\n"
+/**
+ * The blank line between two files' words when one reply carries the words of several.
+ *
+ * @category constants
+ */
+export const replySeparator = "\n\n"
 
 /**
  * The reply Cursor reads for the words of one call, cut to `cursorContextLimit` characters so Cursor keeps them; none
@@ -237,7 +242,7 @@ export const cursorReplyOf = (said: ReadonlyArray<string>): O.Option<string> =>
     onEmpty: () => O.none(),
     onNonEmpty: (words) =>
       CursorEditReply.FromJson.encodeOption(
-        CursorEditReply.make({ additional_context: Str.takeLeft(A.join(words, separator), cursorContextLimit) })
+        CursorEditReply.make({ additional_context: Str.takeLeft(A.join(words, replySeparator), cursorContextLimit) })
       )
   })
 
@@ -248,7 +253,7 @@ export const cursorReplyOf = (said: ReadonlyArray<string>): O.Option<string> =>
  * @category converting
  */
 export const cursorDeliveryOf = (answers: ReadonlyArray<O.Option<string>>) => {
-  const gap = Str.length(separator)
+  const gap = Str.length(replySeparator)
   const ends = A.scan(answers, -gap, (end, words) => (O.isSome(words) ? end + gap + Str.length(words.value) : end))
   return {
     line: cursorReplyOf(A.getSomes(answers)),
