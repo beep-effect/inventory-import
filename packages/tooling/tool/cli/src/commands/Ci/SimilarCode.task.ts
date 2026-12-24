@@ -330,8 +330,8 @@ export const unembedded = (discovery: SimilarCodeDiscovery): number =>
 
 /**
  * How many times `ci similar-code-scan` runs the discovery at most: each run embeds what the last one left, from the
- * vectors it cached. A cold cache of the whole repository, about 6,700 functions, embeds about 2,000 in each of
- * fallow's 15-minute runs.
+ * vectors it cached. A run embeds about 2,500 functions in fallow's 15 minutes, so four runs embed nearly all of the
+ * 10,000 functions fallow reads at most. A cold cache can need a fifth, which the scan after it starts with.
  *
  * @category constants
  */
