@@ -9,6 +9,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 
+import { limits } from "../../../../../vitest.shared.ts"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -537,7 +538,7 @@ describe("patches prove", () => {
   } = dual(
     2,
     (what: string, { how = "toBe" }: { readonly how?: "toBe" | "not.toBe" }) =>
-      `import { expect, it } from "vitest"\nimport { said } from "left"\n\nit("says it", () => {\n  expect(said).${how}("${what}")\n})\n`
+      `import { expect, it } from "vitest"\nimport { said } from "left"\n\nit("says it", ({ task }) => {\n  expect(task.timeout).toBe(${limits.testTimeout})\n  expect(said).${how}("${what}")\n})\n`
   )
   const two: {
     (files: Tree): (second: string) => Tree
@@ -557,6 +558,7 @@ describe("patches prove", () => {
       const lines = yield* inTree(
         two(header("1.0.0", {}) + otherDiff("x", "y"), {
           "node_modules/left/other.js": otherSays("y"),
+          "packages/patches/test/doc-examples/empty.txt": "",
           "packages/patches/test/left/SaysB.test.ts": expects("b", {})
         }),
         proved

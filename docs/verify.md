@@ -470,6 +470,10 @@ root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-configs`, `laws-r
 preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
 change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
 
+On a pull request, the CI plan skips the saved-caller tests only when it can rule out a change to the app or its
+dependencies. `beep check verification` skips root settings that reach no type check, test, build or proof unless a
+case lists the file as an input. The merge queue runs both caller suites and checks every enrolled domain.
+
 `bun run beep ci relevance-weekly` warms `~/.cache/beep/ci-census` and `~/.cache/beep/ci-relevance` incrementally within
 `--budget 800` during each `03:17 UTC` nightly run of `.github/workflows/ci.yml` (`relevance` job, `actions/cache`). On
 Mondays UTC (or when dispatched with `rehearse_relevance=true`, or passed `--emit` / `--rehearse`), it evaluates the

@@ -231,6 +231,8 @@ describe("each law over a tree", () => {
       const refused = yield* inTree(
         {
           "goals/ui-grammar/SPEC.md": "# x\n",
+          ".gitignore": "**/test/doc-examples/\n",
+          "packages/x/test/doc-examples/Example.1.ts": "// As ui-grammar asked.",
           "packages/x/src/a.ts": "// As ui-grammar asked.\nexport const a = 1\n",
           "packages/x/test/a.test.ts": "// Benjamin's case.\nexport const b = 1\n"
         },
@@ -330,6 +332,39 @@ export const other = () => 2
         })
         expect(said).toEqual([expect.stringContaining("out: decision-pointers:check OK")])
       }
+    })
+  )
+
+  it.effect(
+    "accepts a folder containing an untracked file that Git would commit and its declaration",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        { "decisions/2026-01-01-a-choice.md": decision(["src", "src/new.ts#make"]) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, "src/new.ts"), code)
+          return yield* pointersLaw
+        })
+      )
+      expect(said).toEqual([expect.stringContaining("out: decision-pointers:check OK")])
+    })
+  )
+
+  it.effect(
+    "refuses an ignored generated file and a folder containing only that file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/x/test/doc-examples/Example.ts"
+      const said = yield* run({
+        ".gitignore": "**/test/doc-examples/\n",
+        "decisions/2026-01-01-a-choice.md": decision([file, "packages/x/test/doc-examples/"]),
+        [file]: "export const example = 1"
+      })
+      expect(said).toEqual([
+        expect.stringContaining("err: decision-pointers:check FAIL"),
+        expect.stringContaining(`governs ${file}, which is not there`),
+        expect.stringContaining("governs packages/x/test/doc-examples/, which is not there")
+      ])
     })
   )
 

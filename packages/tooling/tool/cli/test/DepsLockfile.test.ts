@@ -21,7 +21,11 @@ const app = (deps: Record<string, string>) => json({ name: "@x/app", version: "0
 
 const run = (addDependency: boolean) =>
   inTree(
-    { "packages/kernel/package.json": kernel, "packages/app/package.json": app({}) },
+    {
+      "packages/patches/test/doc-examples/empty.txt": "",
+      "packages/kernel/package.json": kernel,
+      "packages/app/package.json": app({})
+    },
     Effect.gen(function* () {
       const repo = yield* Repo
       const made = yield* repo.run("bun", ["install", "--lockfile-only", "--offline"], { cwd: repo.root })

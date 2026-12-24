@@ -31,8 +31,10 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
    root `decisions/` and markdown under `.agents/`.
 5. **The local commands run the first stage** and nothing heavier.
 6. **A pull request carries its marks**, computed from ci-plan's plan.
-7. **The numbers.** From a push to both required gates, over a week of real runs: a code change in a median of 10
-   minutes and a p90 of 20, a documents-only change in 3; billed job-minutes for each merged pull request halved.
+7. **Speed decides whether the week passes.** Measure a full week of real runs from push to both required gates.
+   Code must meet a median of 10 minutes and a p90 of 20 minutes. Documents alone must meet a median of 3 minutes.
+   [Report the cost](../../explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed.md) against 89.6 billed job-minutes per merged pull request and explain the miss.
+   The cost comparison does not decide completion.
    ci-plan's own target, 15 minutes at p95 on every event, stands beside these.
 
 ## Non-goals
@@ -84,7 +86,8 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
       a documents run. Each read from a run, after `check replay` printed 0 for the rule.
 - [x] `bun run check:changed` and the pre-push hook run what the first stage runs: a documents push and a code push
       each timed on a host, written in PLAN.
-- [ ] The "after" week meets the numbers of the objective, written in PLAN beside the "before" week.
+- [ ] The full "after" week meets the speed targets in objective 7. Record the times in PLAN beside the "before"
+      week and report billed job-minutes per merge against 89.6 with the reason for the miss.
 - [x] `docs/commands.md`, `docs/publication.md`, `docs/verify.md` and `docs/standards/engineering.md` say what a
       change now runs.
 

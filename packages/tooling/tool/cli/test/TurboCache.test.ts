@@ -233,6 +233,27 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const site = A.findFirst(files, (config) => config.file === "apps/docs/turbo.json").pipe(O.getOrThrow).decoded
       const build = site.tasks["build"]
       expect(build?.cache).toEqual(O.none())
+      // The four tool projects include only their sources and export no tests. Other projects include tests,
+      // reference test configs or export fixtures. A source folder named for tests can hold public modules.
+      expect(build?.inputs.pipe(O.getOrThrow)).toEqual([
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.*",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/{apps,packages}/**/.gitignore",
+        "$TURBO_ROOT$/{apps,packages}/**/src/**",
+        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,css}",
+        "$TURBO_ROOT$/{bun.lock,package.json,bunfig.toml,.bun-version,.tool-versions,turbo.json,tsconfig*.json}",
+        "$TURBO_ROOT$/packages/patches/**/*.patch",
+        "$TURBO_ROOT$/*.{ts,mts,cts,js,mjs,cjs}",
+        "!$TURBO_ROOT$/packages/tooling/tool/{agent-record,app-map,cli,doc-model}/test/*.test.ts",
+        "!$TURBO_ROOT$/packages/tooling/tool/{agent-record,app-map,cli,doc-model}/test/fixtures/*.fixture.ts",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/.fallow/**",
+        "!$TURBO_ROOT$/**/{.data,.turbo,.scratch,dist,coverage}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ])
       expect(build?.outputs.pipe(O.getOrThrow)).toEqual(
         expect.arrayContaining(["dist/**", "$TURBO_ROOT$/.data/docs/model.json"])
       )
@@ -553,6 +574,41 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
+  it.effect(
+    "keeps the inputs that can break a law beside ignored examples and scratch dependencies",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const cli = A.findFirst(files, (config) => config.file === "packages/tooling/tool/cli/turbo.json").pipe(
+        O.getOrThrow
+      ).decoded
+      const inputs = (task: string) => cli.tasks[task]?.inputs.pipe(O.getOrThrow)
+      for (const task of ["patches:prove", "lockfile:check"]) {
+        expect(inputs(task)).toContain("$TURBO_ROOT$/packages/patches/**")
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt")
+      }
+      expect(inputs("lockfile:check")).toContain("$TURBO_ROOT$/packages/**/package.json")
+      expect(inputs("cycles:check")).toContain("$TURBO_ROOT$/**/.gitignore")
+      expect(inputs("cycles:check")).toContain("!$TURBO_ROOT$/.fallow/**")
+      expect(inputs("schema-operations:check")).toContain("!$TURBO_ROOT$/{apps,packages}/**/.turbo/**")
+      expect(inputs("config-sync:check")).toContain("!$TURBO_ROOT$/**/.data/docs/**")
+      expect(inputs("vendor:check")).toContain(
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}"
+      )
+      expect(inputs("typed-lint:check")).not.toContain(
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}"
+      )
+      for (const task of ["tags:check", "fallow-projects:check"]) {
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/scratchpad/**/node_modules/**")
+        expect(inputs(task)).toContain("$TURBO_ROOT$/**/.gitignore")
+      }
+      expect(inputs("tags:check")).toContain("$TURBO_ROOT$/packages/**/test/**/*.{ts,tsx}")
+      expect(inputs("fallow-projects:check")).toContain("$TURBO_ROOT$/**/tsconfig.*.json")
+      for (const task of ["tags:check", "process-exits:check", "conflict-markers:check", "keys:check"]) {
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts")
+      }
+    })
+  )
+
   // The cached laws keep their own inputs for direct runs. A code law reads the code git would commit, the kit's
   // manifests and the ignore files that decide what git lists; a law that reads any file's name or existence names
   // every file. Each waits for the CLI's `transit`, which folds in the kit and libraries it imports.
@@ -608,6 +664,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
             : ["$TURBO_ROOT$/**"]
         )
       )
+      if (reads === "code" || law === "scripts")
+        expect(inputs).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts")
       // Only the twenty identical tasks move into the shared run.
       expect(LedgerLaw.literals).not.toContain(law)
       const run = yield* lawTasks()

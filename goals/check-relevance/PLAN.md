@@ -61,5 +61,10 @@ The "after" reading (matching three whole days a week or more after steps 2 to 5
 
 Per Benjamin's 2026-12-15 decisions, [step 6 shares the clean post-Dec-15 week](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`, matching Wed/Sun/Wed days `2026-12-16`, `2026-12-20`, and `2026-12-23` against step 0), [SPEC Box 5 waits for an organic `.oxlintrc.json`-only PR through `~2026-12-22`](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md) (draft-PR fallback at step 6), [`.github/workflows/ci.yml` (`rehearse_relevance`)](../../explorations/check-selection/decisions/2026-12-15-leave-rehearse-relevance-coupled-during-measurement-week.md) and [`Relevance.rules.ts` unmapped-job notes](../../explorations/check-selection/decisions/2026-12-15-defer-local-line-and-unmapped-notes-until-step-6.md) stay untouched during the window, and no local-run waste line is set until after step 6's reading.
 
-The [first live run of a lint-settings change](history/2026-12-21-lint-settings-run.md) missed the open box: it ran the
-saved-caller tests and both verification domains. Both selections are narrowed after the week closes on 2026-12-24.
+The [December 21 lint-settings run](history/2026-12-21-lint-settings-run.md) ran both saved-caller suites and
+checked both domains. The [December 24 repeat](history/2026-12-24-lint-only-proof.md) skipped both suites and
+selected zero domains. That satisfies the lint-only criterion.
+
+The [December 16–23 readings](history/2026-12-24-relevance-readings.md) missed both targets at 17.0% irrelevant
+against 10% and 35 median billed minutes for documents-only changes against 5. Step 6 still needs seven
+undisturbed days after the cache and selection fixes landed on main.

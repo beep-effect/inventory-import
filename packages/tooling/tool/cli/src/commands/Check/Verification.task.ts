@@ -23,8 +23,8 @@ import { MutantsFinding, mutants } from "../Mutants/Mutants.task.ts"
 import type { Vitest } from "../Mutants/Vitest.service.ts"
 import { AffectsInput, AffectsVerdict, affectsVerdict } from "./CheckAffects.schema.ts"
 import { touchedSince, workspacePackages } from "./CheckChange.task.ts"
-import type { ProfilePackage } from "./CheckProfile.schema.ts"
-import { isDocument, ownerOf } from "./CheckProfile.schema.ts"
+import type { ProfilePackage, TaskKind } from "./CheckProfile.schema.ts"
+import { isDocument, ownerOf, rootSettingMatch } from "./CheckProfile.schema.ts"
 import { VerificationDomain, VerificationFolders } from "./Verification.schema.ts"
 
 const registry = "verification/domains.json"
@@ -180,6 +180,17 @@ const exercise = Effect.fn("Verification.exercise")(function* (
   yield* Console.log(`${folder} passed its three obligations and caught ${inventory.mutant}`)
 })
 
+/** The checks a domain's cases and mutant depend on. */
+const caseKinds: ReadonlyArray<TaskKind> = ["Types", "Test", "Build", "Proof"]
+
+/** Whether a file outside every workspace reaches the cases. One the settings table does not list always does. */
+const reachesCases = (path: string): boolean =>
+  !isDocument(path) &&
+  O.match(rootSettingMatch(path), {
+    onNone: () => true,
+    onSome: ({ kinds }) => A.some(kinds, (kind) => A.contains(caseKinds, kind))
+  })
+
 const selected = (options: {
   readonly inventory: Inventory
   readonly packages: ReadonlyArray<ProfilePackage>
@@ -189,7 +200,7 @@ const selected = (options: {
   const { inventory, packages, paths, base } = options
   const owner = ownerOf(packages)
   const inputs = A.flatMap(inventory.cases, (entry) => entry.obligation.inputs)
-  if (A.some(paths, (path) => A.contains(inputs, path) || (!isDocument(path) && O.isNone(owner(path))))) return true
+  if (A.some(paths, (path) => A.contains(inputs, path) || (O.isNone(owner(path)) && reachesCases(path)))) return true
   const workspaces = A.getSomes(A.map(inputs, owner))
   const subjects = [
     inventory.domain.name,

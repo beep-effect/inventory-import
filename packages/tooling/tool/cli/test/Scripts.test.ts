@@ -158,6 +158,8 @@ describe("laws scripts", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
+          ".gitignore": "**/test/doc-examples/\n",
+          "packages/x/test/doc-examples/scripts/Example.1.ts": "export const w = 1",
           "tools/run.sh": "echo hi\n",
           "tools/a.mjs": "export {}\n",
           "tools/b.py": "print(1)\n",
