@@ -125,7 +125,7 @@ describe("first attempts", () => {
     const { first, reruns } = firstAttempts(listed)
     expect(A.map(first, (run) => run.id)).toEqual([1, 3])
     expect(A.map(reruns, (run) => run.id)).toEqual([2])
-    expect(A.map(toMeasure(listed), (run) => run.id)).toEqual([1])
+    expect(A.map(toMeasure("ci.yml")(listed), (run) => run.id)).toEqual([1])
   })
 })
 
@@ -197,7 +197,7 @@ const fixture = () => {
 
 describe("the census", () => {
   const { listed, reads } = fixture()
-  const found = censusOf({ span, listed, reads })
+  const found = censusOf({ workflow: "ci.yml", span, listed, reads })
 
   it("counts every run read, and the reruns and other events apart", () => {
     expect(found.runsRead).toBe(7)
@@ -276,6 +276,7 @@ describe("the census", () => {
 
   it("says a window with no failed push of main was green", () => {
     const green = censusOf({
+      workflow: "ci.yml",
       span,
       listed: [runOf({ id: 9, made: "2026-12-01T01:00:00Z", event: "push", branch: "main" })],
       reads: A.empty()
@@ -287,6 +288,7 @@ describe("the census", () => {
     const unprefixed = runOf({ id: 10, made: "2026-12-01T10:00:00Z" })
     const fleet = runOf({ id: 11, made: "2026-12-01T11:00:00Z" })
     const mixed = censusOf({
+      workflow: "ci.yml",
       span,
       listed: [unprefixed, fleet],
       reads: [
@@ -336,6 +338,35 @@ describe("the census", () => {
   })
 })
 
+describe("another workflow's census", () => {
+  const pushed = runOf({ id: 20, made: "2026-12-01T10:00:00Z", event: "workflow_run", branch: "main" })
+  const asked = runOf({ id: 21, made: "2026-12-01T11:00:00Z", event: "workflow_dispatch", branch: "main" })
+  const moved = jobOf({
+    name: "Move the reference point",
+    started: "2026-12-01T10:00:00Z",
+    completed: "2026-12-01T10:02:00Z"
+  })
+  const found = censusOf({
+    workflow: "reference.yml",
+    span,
+    listed: [pushed, asked],
+    reads: [RunRead.make({ run: pushed, jobs: [moved] })]
+  })
+
+  it("counts the events that workflow runs on, and no other", () => {
+    expect(A.map(found.events, (tally) => [tally.event, tally.completed])).toEqual([["workflow_run", 1]])
+    expect(found.otherEventsLeftOut).toBe(1)
+    expect(A.map(found.jobs, (tally) => tally.name)).toEqual(["Move the reference point"])
+  })
+
+  it("names its workflow and leaves out main's pushes and the required names, which are ci.yml's", () => {
+    const printed = A.join(censusLines(found), "\n")
+    expect(printed).toContain("reference.yml runs made from")
+    expect(printed).not.toContain("Push runs to main")
+    expect(printed).not.toContain("required name")
+  })
+})
+
 // One day of runs of one job on every event, with the job's work in seconds for each run of a merge group.
 const dayOf = (input: { readonly merges: ReadonlyArray<number>; readonly answered: number }) => {
   const runs = (event: string) => (work: ReadonlyArray<number>) =>
@@ -358,7 +389,7 @@ const dayOf = (input: { readonly merges: ReadonlyArray<number>; readonly answere
 
 describe("the ceiling on a job's work", () => {
   const problems = (day: ReturnType<typeof dayOf>) =>
-    ceilingProblems({ census: censusOf({ span, ...day }), ceiling: Duration.seconds(300) })
+    ceilingProblems({ census: censusOf({ workflow: "ci.yml", span, ...day }), ceiling: Duration.seconds(300) })
   const merges = (slow: ReadonlyArray<number>) => [...A.makeBy(answeredFloor - slow.length, () => 200), ...slow]
 
   it("lets one run in twenty be slow, and a job take exactly the ceiling", () => {
@@ -397,6 +428,7 @@ layer(TestConsole.layer)("the ceiling through the command's program", (it) => {
       repo: O.some("owner/name"),
       budget,
       json: false,
+      workflow: "ci.yml",
       ceiling: O.some(Duration.seconds(300))
     }).pipe(
       Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
@@ -426,8 +458,10 @@ describe("the census program, against a stand-in GitHub", () => {
     "halves a window whose listing reached the cap and reads each half",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const asked = yield* Ref.make<ReadonlyArray<string>>(A.empty())
+      const workflows = yield* Ref.make<ReadonlyArray<string>>(A.empty())
       const runsIn: CiGitHubShape["runsIn"] = (query) =>
         Ref.update(asked, A.append(spanQuery(query.span))).pipe(
+          Effect.andThen(Ref.update(workflows, A.append(query.workflow))),
           Effect.as(
             spanQuery(query.span) === spanQuery(span)
               ? SpanListing.make({
@@ -449,13 +483,15 @@ describe("the census program, against a stand-in GitHub", () => {
           )
         )
       const found = yield* censusIn({
-        query: RunsQuery.make({ repository: "owner/name", span }),
+        query: RunsQuery.make({ repository: "owner/name", workflow: "hold.yml", span }),
         budget: O.none()
       }).pipe(
         Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn }, kept: O.none() })),
         Effect.provideService(CensusCache, emptyCache)
       )
       const listedSpans = yield* Ref.get(asked)
+      const workflowsAsked = yield* Ref.get(workflows)
+      expect(workflowsAsked).toEqual(["hold.yml", "hold.yml", "hold.yml"])
       expect(listedSpans).toEqual([
         "2026-12-01T00:00:00Z..2026-12-02T00:00:00Z",
         "2026-12-01T00:00:00Z..2026-12-01T12:00:00Z",
@@ -518,7 +554,7 @@ describe("the census program, against a stand-in GitHub", () => {
         Ref.update(read, A.append(attempt.id)).pipe(Effect.as(A.empty<WorkflowJob>()))
       const found = yield* runsWithJobs({
         query: RunsQuery.make({ repository: "owner/name", span }),
-        choose: toMeasure,
+        choose: toMeasure("ci.yml"),
         budget: O.some(3)
       }).pipe(
         Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),

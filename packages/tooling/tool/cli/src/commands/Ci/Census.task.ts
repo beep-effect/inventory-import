@@ -1,5 +1,5 @@
 /**
- * `ci census`'s program: reads the account's core quota, counts the completed runs of `ci.yml` made in a window and
+ * `ci census`'s program: reads the account's core quota, counts the completed runs of a workflow made in a window and
  * refuses a listing that alone would take more than the census may make, lists them through `gh` (halving a window
  * whose listing reached GitHub's cap until each half fits), counts the calls the jobs reads would take, refuses a
  * census that would take more than half of what remained (or reads part of it under `--budget`),
@@ -23,7 +23,7 @@ import type { CheckFailed } from "../../Cli.errors.ts"
 import { RepoError } from "../../Cli.errors.ts"
 import { emit, err } from "../../Report.schema.ts"
 import { ceilingProblems, censusLines, censusOf, halves, secondsWord, spanFits, toMeasure } from "./Census.rules.ts"
-import type { SpanListing, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
+import type { CensusWorkflow, SpanListing, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { Census, CensusSpan, RunRead } from "./Census.schema.ts"
 import { AttemptRef, CensusCache } from "./CensusCache.service.ts"
 import {
@@ -72,7 +72,7 @@ export interface CensusOptions {
 }
 
 /**
- * Every listing made of a window's completed runs of `ci.yml`: one when it fits, else that one (which reached
+ * Every listing made of a window's completed runs of a workflow: one when it fits, else that one (which reached
  * GitHub's cap and counts only for its calls) and each half's listings. A listing's runs count when it fits.
  *
  * @category programs
@@ -81,11 +81,12 @@ export const listingsOf = Effect.fn("Census.listingsOf")(function* (
   query: RunsQuery
 ): Effect.fn.Return<ReadonlyArray<SpanListing>, RepoError, CiGitHub> {
   const github = yield* CiGitHub
+  const { repository, workflow } = query
   const listing = yield* github.runsIn(query).pipe(ghAgain)
   if (spanFits(listing)) return A.of(listing)
   const [early, late] = halves(query.span)
-  const first = yield* listingsOf(RunsQuery.make({ repository: query.repository, span: early }))
-  const second = yield* listingsOf(RunsQuery.make({ repository: query.repository, span: late }))
+  const first = yield* listingsOf(RunsQuery.make({ repository, workflow, span: early }))
+  const second = yield* listingsOf(RunsQuery.make({ repository, workflow, span: late }))
   return pipe(A.of(listing), A.appendAll(first), A.appendAll(second))
 })
 
@@ -195,11 +196,10 @@ export const censusIn = Effect.fn("Census.censusIn")(function* (input: {
   readonly query: RunsQuery
   readonly budget: O.Option<number>
 }): Effect.fn.Return<CensusTake, RepoError, CiGitHub | CensusCache> {
-  const read = yield* runsWithJobs({ query: input.query, choose: toMeasure, budget: input.budget })
+  const { workflow, span } = input.query
+  const read = yield* runsWithJobs({ query: input.query, choose: toMeasure(workflow), budget: input.budget })
   const census =
-    read.plan.left > 0
-      ? O.none<Census>()
-      : O.some(censusOf({ span: input.query.span, listed: read.listed, reads: read.reads }))
+    read.plan.left > 0 ? O.none<Census>() : O.some(censusOf({ workflow, span, listed: read.listed, reads: read.reads }))
   return CensusTake.make({ census, read })
 })
 
@@ -282,19 +282,26 @@ export const censusRun = Effect.fn("Census.censusRun")(function* <A, R>(input: {
 })
 
 /**
- * `ci census`: the census of a window's runs, printed as tables, or as one JSON document with `--json`
+ * `ci census`: the census of a window's runs of one workflow, printed as tables, or as one JSON document with `--json`
  * (`censusRun`). With a ceiling it then fails, naming each job whose p95 is over it and each event with too few runs
  * to judge (`ceilingProblems`). A read that left runs for the next census is no verdict, so it fails too.
  *
  * @category programs
  */
 export const census = Effect.fn("Census.census")(function* (
-  options: CensusOptions & { readonly ceiling: O.Option<Duration.Duration> }
+  options: CensusOptions & {
+    readonly workflow: CensusWorkflow
+    readonly ceiling: O.Option<Duration.Duration>
+  }
 ): Effect.fn.Return<void, CheckFailed | RepoError, CiGitHub | CensusCache> {
   const printed = yield* censusRun({
     command: "ci census",
     options,
-    take: (query) => censusIn({ query, budget: options.budget }),
+    take: ({ repository, span }) =>
+      censusIn({
+        query: RunsQuery.make({ repository, workflow: options.workflow, span }),
+        budget: options.budget
+      }),
     json: Census.FromJson.encodeEffect,
     lines: censusLines
   })

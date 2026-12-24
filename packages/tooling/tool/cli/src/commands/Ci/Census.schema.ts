@@ -1,5 +1,5 @@
 /**
- * What `ci census` reads and what it finds, as schemas: a run of `ci.yml` and a job of one as GitHub's API gives them,
+ * What `ci census` reads and what it finds, as schemas: a run of a workflow and a job of one as GitHub's API gives them,
  * the window of time read, a page of each listing, and the census itself: each event's runs and how they ended, each
  * job's wait for a runner and its work, and the time from a run being made to each required name's answer.
  *
@@ -50,6 +50,63 @@ export declare namespace CiEvent {
 }
 
 /**
+ * An event a workflow the census counts runs on
+ *
+ * **Details**
+ *
+ * `workflow_run` is GitHub's word for a run started by another workflow's end, as the documentation's reference point is
+ * after a green push.
+ *
+ * @see {@link CensusEvent.Encoded} for the input alternatives including `"push"` and `"workflow_run"`
+ * @see {@link CiEvent} for the three of them `ci.yml` is counted on
+ * @category models
+ */
+// literal-case: GitHub's event names, as its API writes them
+export const CensusEvent = LiteralKit(["pull_request", "merge_group", "push", "workflow_run"]).pipe(
+  $I.annotate("CensusEvent", { description: "An event a workflow the census counts runs on" })
+)
+
+export type CensusEvent = typeof CensusEvent.Type
+
+export declare namespace CensusEvent {
+  /**
+   * `CensusEvent` as GitHub writes it.
+   *
+   * @see {@link CensusEvent} for the schema that distinguishes the cases including `"push"` and `"workflow_run"`
+   * @category models
+   */
+  export type Encoded = "pull_request" | "merge_group" | "push" | "workflow_run"
+}
+
+/**
+ * A workflow the census counts
+ *
+ * **Details**
+ *
+ * The file's name under `.github/workflows/`: the checks of a change, the hold a pull request can be given, Fallow's
+ * push to main and the documentation's reference point.
+ *
+ * @see {@link CensusWorkflow.Encoded} for the input alternatives including `"ci.yml"` and `"hold.yml"`
+ * @category models
+ */
+// literal-case: the files' names
+export const CensusWorkflow = LiteralKit(["ci.yml", "hold.yml", "fallow.yml", "reference.yml"]).pipe(
+  $I.annotate("CensusWorkflow", { description: "A workflow the census counts" })
+)
+
+export type CensusWorkflow = typeof CensusWorkflow.Type
+
+export declare namespace CensusWorkflow {
+  /**
+   * `CensusWorkflow` as its file is named.
+   *
+   * @see {@link CensusWorkflow} for the schema that distinguishes the cases including `"ci.yml"` and `"hold.yml"`
+   * @category models
+   */
+  export type Encoded = "ci.yml" | "hold.yml" | "fallow.yml" | "reference.yml"
+}
+
+/**
  * How a run or a job of GitHub Actions ended
  *
  * @see {@link Conclusion.Encoded} for the input alternatives including `"success"` and `"failure"`
@@ -95,11 +152,11 @@ const conclusion = Conclusion.pipe(
 )
 
 /**
- * A run of ci.yml
+ * A run of a workflow
  *
  * **Details**
  *
- * A run as `actions/workflows/ci.yml/runs` lists it. `run_attempt` is above 1 for a run started again; the listing
+ * A run as `actions/workflows/<file>/runs` lists it. `run_attempt` is above 1 for a run started again; the listing
  * shows its latest attempt.
  *
  * @see {@link WorkflowRun.Encoded} for fields such as `id` and `event`
@@ -118,7 +175,7 @@ export class WorkflowRun extends S.Opaque<WorkflowRun, { readonly brand: unique 
       S.annotateKey({ description: "Which attempt of the run this is, from 1" })
     ),
     created_at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the run was made" }))
-  }).pipe($I.annotate("WorkflowRun", { description: "A run of ci.yml" }))
+  }).pipe($I.annotate("WorkflowRun", { description: "A run of a workflow" }))
 ) {}
 
 export declare namespace WorkflowRun {
@@ -401,7 +458,7 @@ export declare namespace Spread {
  */
 export class EventTally extends S.Opaque<EventTally, { readonly brand: unique symbol }>()(
   S.Struct({
-    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    event: CensusEvent.pipe(S.annotateKey({ description: "The event" })),
     completed: count("Its completed first attempts in the window"),
     success: count("Of those, how many concluded success"),
     failure: count("Of those, how many concluded failure"),
@@ -418,7 +475,7 @@ export declare namespace EventTally {
    * @category models
    */
   export interface Encoded {
-    readonly event: CiEvent.Encoded
+    readonly event: CensusEvent.Encoded
     readonly completed: number
     readonly success: number
     readonly failure: number
@@ -442,7 +499,7 @@ export declare namespace EventTally {
  */
 export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol }>()(
   S.Struct({
-    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    event: CensusEvent.pipe(S.annotateKey({ description: "The event" })),
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
     runs: count("How many runs held the job"),
     leftOut: count("How many of those were cancelled, skipped or never ran, left out of the percentiles"),
@@ -459,7 +516,7 @@ export declare namespace JobTally {
    * @category models
    */
   export interface Encoded {
-    readonly event: CiEvent.Encoded
+    readonly event: CensusEvent.Encoded
     readonly name: string
     readonly runs: number
     readonly leftOut: number
@@ -483,7 +540,7 @@ export declare namespace JobTally {
  */
 export class AnswerTally extends S.Opaque<AnswerTally, { readonly brand: unique symbol }>()(
   S.Struct({
-    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    event: CensusEvent.pipe(S.annotateKey({ description: "The event" })),
     name: S.String.pipe(S.annotateKey({ description: "The required name" })),
     answered: count("How many runs it answered, success or failure"),
     unanswered: count("How many runs it did not answer"),
@@ -499,7 +556,7 @@ export declare namespace AnswerTally {
    * @category models
    */
   export interface Encoded {
-    readonly event: CiEvent.Encoded
+    readonly event: CensusEvent.Encoded
     readonly name: string
     readonly answered: number
     readonly unanswered: number
@@ -538,14 +595,16 @@ export declare namespace MainTally {
  *
  * **Details**
  *
- * What `ci census` found in a window of `ci.yml` runs: how many it read, the reruns and other events left out, each
- * event's runs, main's pushes, each required name's answer and each job's wait and work. First attempts only.
+ * What `ci census` found in a window of one workflow's runs: how many it read, the reruns and other events left out, each
+ * event's runs, main's pushes, each required name's answer and each job's wait and work. First attempts only. Only
+ * `ci.yml` answers a required name.
  *
  * @see {@link Census.Encoded} for fields such as `span` and `runsRead`
  * @category models
  */
 export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>()(
   S.Struct({
+    workflow: CensusWorkflow.pipe(S.annotateKey({ description: "The workflow whose runs were read" })),
     span: CensusSpan,
     runsRead: count("The completed runs the listing gave"),
     rerunsLeftOut: count("Runs started again (run_attempt above 1), left out"),
@@ -572,6 +631,7 @@ export declare namespace Census {
    * @category models
    */
   export interface Encoded {
+    readonly workflow: CensusWorkflow.Encoded
     readonly span: CensusSpan.Encoded
     readonly runsRead: number
     readonly rerunsLeftOut: number
