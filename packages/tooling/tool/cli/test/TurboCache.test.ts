@@ -233,8 +233,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const site = A.findFirst(files, (config) => config.file === "apps/docs/turbo.json").pipe(O.getOrThrow).decoded
       const build = site.tasks["build"]
       expect(build?.cache).toEqual(O.none())
-      // The four tool projects include only src and export no tests. Other projects include tests,
-      // reference test configs or export fixtures. Even src/test can contain public modules.
+      // The four tool projects include only their sources and export no tests. Other projects include tests,
+      // reference test configs or export fixtures. A source folder named for tests can hold public modules.
       expect(build?.inputs.pipe(O.getOrThrow)).toEqual([
         "$TURBO_DEFAULT$",
         ".env",
