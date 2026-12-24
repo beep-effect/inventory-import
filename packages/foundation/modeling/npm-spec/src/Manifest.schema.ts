@@ -35,6 +35,8 @@ import { $I } from "./internal/identity.ts"
  * void ManifestDecodeError.make({ cause: new Error("Invalid dependencies") }).message
  * ```
  *
+ * @see {@link ManifestDecodeError.Encoded} for the `_tag` and `cause` fields
+ * @see {@link Manifest} for the fields the decoder validates
  * @category errors
  */
 export class ManifestDecodeError extends S.TaggedError<ManifestDecodeError, { readonly brand: unique symbol }>(
@@ -90,6 +92,7 @@ export declare namespace ManifestDecodeError {
   /**
    * `ManifestDecodeError` as it is encoded.
    *
+   * @see {@link ManifestDecodeError} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -114,6 +117,7 @@ export declare namespace ManifestDecodeError {
  * }).message
  * ```
  *
+ * @see {@link UnresolvedDependencyError.Encoded} for fields such as `_tag` and `field`
  * @category errors
  */
 export class UnresolvedDependencyError extends S.TaggedError<
@@ -174,6 +178,7 @@ export declare namespace UnresolvedDependencyError {
   /**
    * `UnresolvedDependencyError` as it is encoded.
    *
+   * @see {@link UnresolvedDependencyError} for the schema that checks fields such as `_tag` and `field`
    * @category models
    */
   export interface Encoded {
@@ -232,6 +237,7 @@ const makeOpenRecordWireCodec = (
  * void program
  * ```
  *
+ * @see {@link Manifest.Encoded} for fields such as `dependencies` and `devDependencies`
  * @category models
  */
 export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I.id("Manifest"))(
@@ -410,6 +416,7 @@ export declare namespace Manifest {
   /**
    * `Manifest` as it is encoded.
    *
+   * @see {@link Manifest} for the schema that checks fields such as `dependencies` and `devDependencies`
    * @category models
    */
   export interface Encoded {

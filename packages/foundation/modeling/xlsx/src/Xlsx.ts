@@ -943,6 +943,7 @@ export const fromBytes = (options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Arr
  *
  * Uses the default options of {@link fromBytes}.
  *
+ * @see {@link XlsxFromBytes.Encoded} for the workbook bytes supplied as a `Uint8Array`
  * @category models
  */
 export const XlsxFromBytes = fromBytes(XlsxCodecOptions.default).pipe(
@@ -958,6 +959,7 @@ export declare namespace XlsxFromBytes {
   /**
    * The workbook file bytes.
    *
+   * @see {@link XlsxFromBytes} for the schema that checks the workbook bytes supplied as a `Uint8Array`
    * @category models
    */
   export type Encoded = Uint8Array

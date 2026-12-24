@@ -58,6 +58,7 @@ import { unescape as engineUnescape } from "./internal/unescape.ts"
  * error.reason // => "PatternTooLong"
  * ```
  *
+ * @see {@link GlobPatternError.Encoded} for fields such as `_tag` and `pattern`
  * @category errors
  */
 export class GlobPatternError extends S.TaggedError<GlobPatternError, { readonly brand: unique symbol }>(
@@ -128,6 +129,7 @@ export declare namespace GlobPatternError {
   /**
    * `GlobPatternError` as it is encoded.
    *
+   * @see {@link GlobPatternError} for the schema that checks fields such as `_tag` and `pattern`
    * @category models
    */
   export interface Encoded {
@@ -165,6 +167,7 @@ export declare namespace GlobPatternError {
  * pattern.matches(".env") // => true
  * ```
  *
+ * @see {@link GlobPatternOptions.Encoded} for fields such as `nobrace` and `nocomment`
  * @category models
  */
 export class GlobPatternOptions extends S.Opaque<GlobPatternOptions, { readonly brand: unique symbol }>()(
@@ -324,6 +327,7 @@ export declare namespace GlobPatternOptions {
   /**
    * `GlobPatternOptions` as it is encoded.
    *
+   * @see {@link GlobPatternOptions} for the schema that checks fields such as `nobrace` and `nocomment`
    * @category models
    */
   export interface Encoded {
@@ -436,6 +440,7 @@ const compilesUnderDefaultsElseGuardMessageAsValidationMessageNotBareFalse = (so
  * pattern.matches("src/index.ts") // => true
  * ```
  *
+ * @see {@link GlobPattern.Encoded} for the `source` field
  * @category models
  */
 export class GlobPattern extends S.Class<GlobPattern, { readonly brand: unique symbol }>($I.id("GlobPattern"))(
@@ -991,6 +996,7 @@ export declare namespace GlobPattern {
   /**
    * `GlobPattern` as it is encoded.
    *
+   * @see {@link GlobPattern} for the schema that checks the `source` field
    * @category models
    */
   export interface Encoded {

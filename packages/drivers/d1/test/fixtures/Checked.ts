@@ -31,7 +31,15 @@ export const checked = sqliteTable(
   ]
 )
 
-/** A row of `checked`, decoded. */
+/**
+ * A row of the fixture table with named checks
+ *
+ * **Details**
+ *
+ * The fixture reads these rows from `checked`.
+ *
+ * @see {@link Checked.Encoded} for input fields such as `id` and `body`
+ */
 export class Checked extends S.Opaque<Checked, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The row's key" })),
@@ -46,6 +54,12 @@ export class Checked extends S.Opaque<Checked, { readonly brand: unique symbol }
 
 /** The `checked` row as SQL answers it. */
 export declare namespace Checked {
+  /**
+   * The input representation of `Checked`.
+   *
+   * @see {@link Checked} for the schema that checks input fields such as `id` and `body`
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly body: string
@@ -55,7 +69,15 @@ export declare namespace Checked {
   }
 }
 
-/** What a test writes into `checked`: any text and any number, so a write can reach the table's checks. */
+/**
+ * A row to write that the table's checks may refuse
+ *
+ * **Details**
+ *
+ * What a test writes into `checked`: any text and any number, so a write can reach the table's checks.
+ *
+ * @see {@link CheckedInput.Encoded} for input fields such as `id` and `body`
+ */
 export class CheckedInput extends S.Opaque<CheckedInput, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The key to write, possibly too long for its check" })),
@@ -66,6 +88,12 @@ export class CheckedInput extends S.Opaque<CheckedInput, { readonly brand: uniqu
 
 /** `CheckedInput` as it is bound. */
 export declare namespace CheckedInput {
+  /**
+   * The input representation of `CheckedInput`.
+   *
+   * @see {@link CheckedInput} for the schema that checks input fields such as `id` and `body`
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly body: string

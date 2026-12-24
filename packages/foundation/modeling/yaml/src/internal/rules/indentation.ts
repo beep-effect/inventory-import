@@ -44,6 +44,7 @@ import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walk
  * options.spaces // => 2
  * ```
  *
+ * @see {@link indentationOptions.Encoded} for fields such as `indentSequences` and `severity`
  * @category models
  */
 export class indentationOptions extends S.Opaque<indentationOptions, { readonly brand: unique symbol }>()(
@@ -79,6 +80,7 @@ export declare namespace indentationOptions {
   /**
    * `indentationOptions` as it is encoded.
    *
+   * @see {@link indentationOptions} for the schema that checks fields such as `indentSequences` and `severity`
    * @category models
    */
   export interface Encoded {

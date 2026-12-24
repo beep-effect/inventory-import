@@ -31,6 +31,7 @@ const evidenceReference = S.String.check(S.isPattern(/^[A-Za-z0-9_-][A-Za-z0-9_.
 /**
  * The package or skill the briefing covers
  *
+ * @see {@link BriefingSubject.Encoded} for the `kind` and `name` fields
  * @category models
  */
 export class BriefingSubject extends S.Opaque<BriefingSubject, { readonly brand: unique symbol }>()(
@@ -52,6 +53,7 @@ export declare namespace BriefingSubject {
   /**
    * A briefing subject on the wire.
    *
+   * @see {@link BriefingSubject} for the schema that checks the `kind` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -63,6 +65,7 @@ export declare namespace BriefingSubject {
 /**
  * Subjects read in the session and coverage of its recorded tool calls
  *
+ * @see {@link SessionBriefingReads.Encoded} for the `subjects` and `complete` fields
  * @category models
  */
 export class SessionBriefingReads extends S.Opaque<SessionBriefingReads, { readonly brand: unique symbol }>()(
@@ -82,6 +85,7 @@ export declare namespace SessionBriefingReads {
   /**
    * The subjects and coverage recorded on disk.
    *
+   * @see {@link SessionBriefingReads} for the schema that checks the `subjects` and `complete` fields
    * @category models
    */
   export interface Encoded {
@@ -93,6 +97,7 @@ export declare namespace SessionBriefingReads {
 /**
  * A dated outcome with an evidence reference
  *
+ * @see {@link BriefingEvent.Encoded} for fields such as `kind` and `at`
  * @category models
  */
 export class BriefingEvent extends S.Opaque<BriefingEvent, { readonly brand: unique symbol }>()(
@@ -112,6 +117,7 @@ export declare namespace BriefingEvent {
   /**
    * A briefing event on the wire.
    *
+   * @see {@link BriefingEvent} for the schema that checks fields such as `kind` and `at`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +130,8 @@ export declare namespace BriefingEvent {
 /**
  * An outcome and its proposed subject before admission to the briefing
  *
+ * @see {@link BriefingCandidate.Encoded} for fields such as `repository` and `subject`
+ * @see {@link Briefing} for the briefing that lists admitted events
  * @category models
  */
 export class BriefingCandidate extends S.Opaque<BriefingCandidate, { readonly brand: unique symbol }>()(
@@ -150,6 +158,7 @@ export declare namespace BriefingCandidate {
   /**
    * A briefing candidate on the wire.
    *
+   * @see {@link BriefingCandidate} for the schema that checks fields such as `repository` and `subject`
    * @category models
    */
   export interface Encoded {
@@ -163,6 +172,7 @@ export declare namespace BriefingCandidate {
 /**
  * Coverage gaps reported with the briefing
  *
+ * @see {@link BriefingCoverage.Encoded} for the `unreadSessions` and `unlinkedMerges` fields
  * @category models
  */
 export class BriefingCoverage extends S.Opaque<BriefingCoverage, { readonly brand: unique symbol }>()(
@@ -176,6 +186,7 @@ export declare namespace BriefingCoverage {
   /**
    * Briefing coverage on the wire.
    *
+   * @see {@link BriefingCoverage} for the schema that checks the `unreadSessions` and `unlinkedMerges` fields
    * @category models
    */
   export interface Encoded {
@@ -187,6 +198,7 @@ export declare namespace BriefingCoverage {
 /**
  * The dated events and coverage for one briefing
  *
+ * @see {@link Briefing.Encoded} for fields such as `repository` and `subject`
  * @category models
  */
 export class Briefing extends S.Opaque<Briefing, { readonly brand: unique symbol }>()(
@@ -217,6 +229,7 @@ export declare namespace Briefing {
   /**
    * A briefing on the wire.
    *
+   * @see {@link Briefing} for the schema that checks fields such as `repository` and `subject`
    * @category models
    */
   export interface Encoded {
@@ -233,6 +246,7 @@ export declare namespace Briefing {
 /**
  * The subject inventory and outcome references from main
  *
+ * @see {@link BriefingEvidence.Encoded} for fields such as `through` and `subjects`
  * @category models
  */
 export class BriefingEvidence extends S.Opaque<BriefingEvidence, { readonly brand: unique symbol }>()(
@@ -258,6 +272,7 @@ export declare namespace BriefingEvidence {
   /**
    * The pinned evidence on the wire.
    *
+   * @see {@link BriefingEvidence} for the schema that checks fields such as `through` and `subjects`
    * @category models
    */
   export interface Encoded {

@@ -35,6 +35,7 @@ const defaultStartPositionEffect = Effect.succeed(1)
 /**
  * Pagination parameters for streaming QuickBooks Online Accounting query results
  *
+ * @see {@link QuickBooksQueryPagination.Encoded} for the `pageSize` and `startPosition` fields
  * @category models
  */
 export class QuickBooksQueryPagination extends S.Opaque<QuickBooksQueryPagination, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace QuickBooksQueryPagination {
   /**
    * Encoded query pagination options.
    *
+   * @see {@link QuickBooksQueryPagination} for the schema that checks the `pageSize` and `startPosition` fields
    * @category models
    */
   export interface Encoded {

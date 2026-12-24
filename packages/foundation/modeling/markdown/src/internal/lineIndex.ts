@@ -19,6 +19,7 @@ import { $I } from "./identity.ts"
 /**
  * Signals that a supplied line-start table is empty or does not begin at source offset zero.
  *
+ * @see {@link InvalidLineTableError.Encoded} for the `_tag` and `message` fields
  * @category errors
  
  */
@@ -44,8 +45,9 @@ export class InvalidLineTableError extends S.TaggedError<InvalidLineTableError, 
 
 export declare namespace InvalidLineTableError {
   /**
-   * The encoded form accepted by `InvalidLineTableError`.
+   * The encoded form accepted by {@link InvalidLineTableError}.
    *
+   * @see {@link InvalidLineTableError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -57,6 +59,7 @@ export declare namespace InvalidLineTableError {
 /**
  * A source position returned by the line index without an absolute offset field.
  *
+ * @see {@link LineColumn.Encoded} for the `line` and `column` fields
  * @category models
  
  */
@@ -75,6 +78,7 @@ export declare namespace LineColumn {
   /**
    * The plain line/column pair the index returns: a constructed {@link LineColumn} or an object literal with the same fields.
    *
+   * @see {@link LineColumn} for the schema that checks the `line` and `column` fields
    * @category models
    */
   export interface Encoded {

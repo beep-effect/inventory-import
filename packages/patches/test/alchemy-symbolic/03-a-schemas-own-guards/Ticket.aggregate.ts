@@ -22,7 +22,15 @@ export class Noted extends Domain.Event("Noted", {}) {}
 /** A ticket was closed by this person. */
 export class Closed extends Domain.Event("Closed", { by: S.String }) {}
 
-/** Every event of a ticket, told by its `_tag`. */
+/**
+ * An event recorded on a ticket
+ *
+ * **Details**
+ *
+ * The `_tag` field distinguishes the events.
+ *
+ * @see {@link TicketEvent.Encoded} for the cases tagged `Opened` and `Noted` among others
+ */
 export const TicketEvent = S.Union([Opened, Noted, Closed]).pipe(
   S.annotate({ identifier: "TicketEvent", description: "An event recorded on a ticket" }),
   S.toTaggedUnion("_tag")
@@ -31,6 +39,12 @@ export const TicketEvent = S.Union([Opened, Noted, Closed]).pipe(
 export type TicketEvent = typeof TicketEvent.Type
 /** `TicketEvent` on the wire. */
 export declare namespace TicketEvent {
+  /**
+   * The input representation of `TicketEvent`.
+   *
+   * @see {@link TicketEvent} for the schema that checks the cases tagged `Opened` and `Noted` among others
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Opened"; readonly title: string }
     | { readonly _tag: "Noted" }
@@ -64,16 +78,38 @@ export class Close extends Domain.Command("Close", {
   rejects: [NotNow]
 }) {}
 
-/** Who closed a ticket: a name, never the empty text. */
+/**
+ * A nonempty name
+ *
+ * **Details**
+ *
+ * The name identifies the person who closed the ticket.
+ *
+ * @see {@link Name.Encoded} for the name supplied as a string
+ */
 export const Name = S.String.check(S.isMinLength(1)).annotate({ identifier: "Name", description: "A nonempty name" })
 /** A name, as code holds it. */
 export type Name = typeof Name.Type
 /** `Name` on the wire. */
 export declare namespace Name {
+  /**
+   * The input representation of `Name`.
+   *
+   * @see {@link Name} for the schema that checks the name supplied as a string
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** Every command of a ticket, told by its `_tag`. */
+/**
+ * A command sent to a ticket
+ *
+ * **Details**
+ *
+ * The `_tag` field identifies the command.
+ *
+ * @see {@link TicketCommand.Encoded} for the cases tagged `Open` and `Note` among others
+ */
 export const TicketCommand = S.Union([Open, Note, Close]).pipe(
   S.annotate({ identifier: "TicketCommand", description: "A command sent to a ticket" }),
   S.toTaggedUnion("_tag")
@@ -82,6 +118,12 @@ export const TicketCommand = S.Union([Open, Note, Close]).pipe(
 export type TicketCommand = typeof TicketCommand.Type
 /** `TicketCommand` on the wire. */
 export declare namespace TicketCommand {
+  /**
+   * The input representation of `TicketCommand`.
+   *
+   * @see {@link TicketCommand} for the schema that checks the cases tagged `Open` and `Note` among others
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Open"; readonly ticketId: string; readonly title: string }
     | { readonly _tag: "Note"; readonly ticketId: string }
@@ -95,7 +137,16 @@ const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
   .annotate({ identifier: "Notes", description: "The number of notes on a ticket" })
   .pipe(S.annotateKey({ description: "The number of notes added to the ticket" }))
 
-/** What a ticket is: new, open under a title of at most 20 characters with at most 3 notes, or closed. */
+/**
+ * A new, open, or closed ticket
+ *
+ * **Details**
+ *
+ * A new ticket has only a status. {@link TicketState.Open} and {@link TicketState.Closed} share two
+ * private field schemas. `Title` allows at most 20 characters and `Notes` allows a count from 0 to 3.
+ *
+ * @see {@link TicketState.Encoded} for the new, open and closed ticket records
+ */
 export const TicketState = S.Union([
   S.Struct({ status: S.Literal("New").pipe(S.annotateKey({ description: "The ticket has yet to open" })) }),
   S.Struct({
@@ -120,6 +171,12 @@ export declare namespace TicketState {
   export type New = Extract<TicketState, { readonly status: "New" }>
   export type Open = Extract<TicketState, { readonly status: "Open" }>
   export type Closed = Extract<TicketState, { readonly status: "Closed" }>
+  /**
+   * The input representation of `TicketState`.
+   *
+   * @see {@link TicketState} for the schema that checks the new, open and closed ticket records
+   * @category models
+   */
   export type Encoded = New.Encoded | Open.Encoded | Closed.Encoded
   export namespace New {
     export type Encoded = { readonly status: "New" }

@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
  *
  * One object to keep: its key and its bytes.
  *
+ * @see {@link StoredObject.Encoded} for the `key` and `bytes` fields
  * @category models
  */
 export class StoredObject extends S.Opaque<StoredObject, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace StoredObject {
   /**
    * `StoredObject` on the wire.
    *
+   * @see {@link StoredObject} for the schema that checks the `key` and `bytes` fields
    * @category models
    */
   export interface Encoded {
@@ -48,6 +50,7 @@ export declare namespace StoredObject {
  *
  * An erase: the objects to delete, and the tombstone that says what went and why.
  *
+ * @see {@link EraseRequest.Encoded} for the `keys` and `tombstone` fields
  * @category models
  */
 export class EraseRequest extends S.Opaque<EraseRequest, { readonly brand: unique symbol }>()(
@@ -61,6 +64,7 @@ export declare namespace EraseRequest {
   /**
    * `EraseRequest` on the wire.
    *
+   * @see {@link EraseRequest} for the schema that checks the `keys` and `tombstone` fields
    * @category models
    */
   export interface Encoded {

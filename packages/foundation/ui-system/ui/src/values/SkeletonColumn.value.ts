@@ -19,6 +19,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A column of a skeleton table: its heading when the page knows it, and its width as the real table has it.
  *
+ * @see {@link SkeletonColumn.Encoded} for fields such as `label` and `width`
  * @category models
  */
 export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace SkeletonColumn {
   /**
    * A column as a page writes it: the heading as an Option, the width and the alignment left out when not given.
    *
+   * @see {@link SkeletonColumn} for the schema that checks fields such as `label` and `width`
    * @category models
    */
   export interface Encoded {

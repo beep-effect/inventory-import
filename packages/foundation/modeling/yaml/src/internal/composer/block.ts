@@ -388,6 +388,7 @@ const absorbBlankLinesAbove: {
  * item.kind // => "Key"
  * ```
  *
+ * @see {@link SemanticKey.Encoded} for the `kind` and `node` fields
  * @category models
  */
 export class SemanticKey extends S.Opaque<
@@ -413,6 +414,7 @@ export declare namespace SemanticKey {
   /**
    * `SemanticKey` as it is encoded.
    *
+   * @see {@link SemanticKey} for the schema that checks the `kind` and `node` fields
    * @category models
    */
   export interface Encoded {
@@ -439,6 +441,7 @@ export declare namespace SemanticKey {
  * item.kind // => "ValueSep"
  * ```
  *
+ * @see {@link SemanticValueSep.Encoded} for fields such as `offset` and `kind`
  * @category models
  */
 export class SemanticValueSep extends S.Opaque<
@@ -467,6 +470,7 @@ export declare namespace SemanticValueSep {
   /**
    * `SemanticValueSep` as it is encoded.
    *
+   * @see {@link SemanticValueSep} for the schema that checks fields such as `offset` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -489,6 +493,7 @@ export declare namespace SemanticValueSep {
  * item.kind // => "Node"
  * ```
  *
+ * @see {@link SemanticNode.Encoded} for the `kind` and `node` fields
  * @category models
  */
 export class SemanticNode extends S.Opaque<
@@ -507,6 +512,7 @@ export declare namespace SemanticNode {
   /**
    * `SemanticNode` as it is encoded.
    *
+   * @see {@link SemanticNode} for the schema that checks the `kind` and `node` fields
    * @category models
    */
   export interface Encoded {
@@ -527,6 +533,7 @@ export declare namespace SemanticNode {
  * item.kind // => "Comment"
  * ```
  *
+ * @see {@link SemanticComment.Encoded} for fields such as `offset` and `comment`
  * @category models
  */
 export class SemanticComment extends S.Opaque<
@@ -550,6 +557,7 @@ export declare namespace SemanticComment {
   /**
    * `SemanticComment` as it is encoded.
    *
+   * @see {@link SemanticComment} for the schema that checks fields such as `offset` and `comment`
    * @category models
    */
   export interface Encoded {
@@ -594,6 +602,9 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * carry a source offset, content tokens carry a YAML node, and comment tokens
  * carry raw comment text and its source offset.
  *
+ * {@link SemanticKey} marks a key and {@link SemanticValueSep} separates it from its value.
+ * {@link SemanticNode} carries content and {@link SemanticComment} carries a comment.
+ *
  * **Example** (Decode a structural value separator)
  *
  * ```ts
@@ -605,6 +616,7 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * item.kind // => "ValueSep"
  * ```
  *
+ * @see {@link SemanticItem.Encoded} for the input alternatives including `SemanticKey.Encoded` and `SemanticValueSep.Encoded`
  * @category models
  */
 export const SemanticItem = S.Union([SemanticKey, SemanticValueSep, SemanticNode, SemanticComment]).pipe(
@@ -620,6 +632,7 @@ export declare namespace SemanticItem {
   /**
    * `SemanticItem` as it is encoded.
    *
+   * @see {@link SemanticItem} for the schema that distinguishes the cases including `SemanticKey.Encoded` and `SemanticValueSep.Encoded`
    * @category models
    */
   export type Encoded = SemanticKey.Encoded | SemanticValueSep.Encoded | SemanticNode.Encoded | SemanticComment.Encoded

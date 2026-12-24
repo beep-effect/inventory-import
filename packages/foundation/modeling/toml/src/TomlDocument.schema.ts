@@ -73,6 +73,9 @@ const analyzeToDiagnostics: {
  * Effect.runSync(doc.toValue()) // => { name: "Alice" }
  * ```
  *
+ * @see {@link TomlDocument.Encoded} for fields such as `source` and `expressions`
+ * @see {@link TomlDiagnostic} for the problems reported while parsing
+ * @see {@link TomlExpression} for the expressions in source order
  * @category models
  */
 export class TomlDocument extends S.Class<TomlDocument, { readonly brand: unique symbol }>($I.id("TomlDocument"))(
@@ -230,6 +233,7 @@ export declare namespace TomlDocument {
   /**
    * `TomlDocument` as it is encoded.
    *
+   * @see {@link TomlDocument} for the schema that checks fields such as `source` and `expressions`
    * @category models
    */
   export interface Encoded {

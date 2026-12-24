@@ -292,6 +292,9 @@ jobs:
         run: bun run beep ci release-head "$BRANCH" "$TAG" "$CHECKED"
       # The plan, then the guard on it, as in the preview's job.
       - name: Show the plan
+        env:
+          DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
           bunx alchemy deploy --stage prod --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
@@ -299,4 +302,7 @@ jobs:
       - name: Stop a plan that loses the database
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
       - name: Deploy production
+        env:
+          DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: bunx alchemy deploy --stage prod --yes

@@ -38,6 +38,7 @@ import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./int
  * error.message // => "Invalid SPDX expression: \"unknown\""
  * ```
  *
+ * @see {@link InvalidSpdxExpressionError.Encoded} for the `_tag` and `input` fields
  * @category errors
  */
 export class InvalidSpdxExpressionError extends S.TaggedError<
@@ -91,6 +92,7 @@ export declare namespace InvalidSpdxExpressionError {
   /**
    * `InvalidSpdxExpressionError` as it is encoded.
    *
+   * @see {@link InvalidSpdxExpressionError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -143,6 +145,7 @@ const isLicenseRefId = S.is(LicenseRefId)
  * Effect.runSync(program) // => ["MIT", false]
  * ```
  *
+ * @see {@link License.Encoded} for the `id` and `deprecated` fields
  * @category models
  */
 export class License extends S.Class<License, { readonly brand: unique symbol }>($I.id("License"))(
@@ -517,6 +520,7 @@ export declare namespace License {
   /**
    * `License` as it is encoded.
    *
+   * @see {@link License} for the schema that checks the `id` and `deprecated` fields
    * @category models
    */
   export interface Encoded {

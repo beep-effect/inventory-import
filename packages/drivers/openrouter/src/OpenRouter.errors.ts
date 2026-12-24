@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
  * No model could answer. `trouble` says which kind; `retryable` whether trying again later may help. The provider's
  * own text went to the log, never into this error.
  *
+ * @see {@link ModelUnavailable.Encoded} for fields such as `_tag` and `trouble`
  * @category errors
  */
 export class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly brand: unique symbol }>(
@@ -36,6 +37,7 @@ export declare namespace ModelUnavailable {
   /**
    * The model refusal, with the kind of failure and whether it may be retried.
    *
+   * @see {@link ModelUnavailable} for the schema that checks fields such as `_tag` and `trouble`
    * @category models
    */
   export interface Encoded {
