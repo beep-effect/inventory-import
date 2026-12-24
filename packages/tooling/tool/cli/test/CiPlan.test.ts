@@ -162,18 +162,24 @@ const unchangedEvents: ReadonlyArray<PlanEvent> = ["push", "schedule", "workflow
 const jobs = MatrixJob.literals
 
 describe("domain verification", () => {
-  const decide = (event: PlanEvent, change: ChangeRead) =>
+  const decide = ({ event, change }: { readonly event: PlanEvent; readonly change: ChangeRead }) =>
     verificationSelection({ plan: planFor({ event, change, table: partitions }), change })
 
   it("keeps the caller suites on every group and uncertain or app-reaching pull request", () => {
     const full = { inline: false, savedCallers: true }
-    expect(decide("merge_group", changeOf(["docs/ci.md"]))).toEqual(full)
-    expect(decide("pull_request", ChangeRead.cases.Unread.make({ why: "no base" }))).toEqual(full)
+    expect(decide({ event: "merge_group", change: changeOf(["docs/ci.md"]) })).toEqual(full)
+    expect(decide({ event: "pull_request", change: ChangeRead.cases.Unread.make({ why: "no base" }) })).toEqual(full)
     for (const file of ["apps/inventory/src/main.ts", "packages/review/src/x.ts", ".unknown", "turbo.json"]) {
-      expect(decide("pull_request", changeOf([file])), file).toEqual(full)
+      expect(decide({ event: "pull_request", change: changeOf([file]) }), file).toEqual(full)
     }
-    expect(decide("pull_request", changeOf(["docs/ci.md"]))).toEqual({ inline: true, savedCallers: false })
-    expect(decide("pull_request", changeOf([".oxlintrc.json"]))).toEqual({ inline: false, savedCallers: false })
+    expect(decide({ event: "pull_request", change: changeOf(["docs/ci.md"]) })).toEqual({
+      inline: true,
+      savedCallers: false
+    })
+    expect(decide({ event: "pull_request", change: changeOf([".oxlintrc.json"]) })).toEqual({
+      inline: false,
+      savedCallers: false
+    })
   })
 
   it("gives the longest package pair and mutants two test workers", () => {
