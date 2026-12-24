@@ -41,7 +41,7 @@ import { CensusSpan, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
 import type { AttemptRef } from "./CensusCache.service.ts"
 import { CensusCache, CensusCacheLive } from "./CensusCache.service.ts"
 import { CoreQuota } from "./CensusQuota.schema.ts"
-import { IssueComment, OpenIssue } from "./Ci.schema.ts"
+import { IssueAuthor, IssueComment, OpenIssue } from "./Ci.schema.ts"
 import { PullRequestLabels } from "./Hold.schema.ts"
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
@@ -381,6 +381,7 @@ class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol 
   S.Struct({
     number: S.Int.pipe(S.annotateKey({ description: "The issue's number" })),
     body: S.OptionFromOptionalNullOr(body),
+    user: IssueAuthor.pipe(S.annotateKey({ description: "The issue author" }), S.OptionFromOptionalNullOr),
     pull_request: S.Unknown.pipe(
       S.annotateKey({ description: "Present only on a pull request" }),
       S.OptionFromOptionalKey
@@ -394,11 +395,17 @@ const OpenIssueFromWire = IssueOnWire.pipe(
     S.toType(OpenIssue),
     SchemaTransformation.transform({
       decode: (item: IssueOnWire) =>
-        OpenIssue.make({ number: item.number, body: item.body, pullRequest: O.isSome(item.pull_request) }),
+        OpenIssue.make({
+          number: item.number,
+          body: item.body,
+          user: item.user,
+          pullRequest: O.isSome(item.pull_request)
+        }),
       encode: (open: OpenIssue) =>
         IssueOnWire.make({
           number: open.number,
           body: open.body,
+          user: open.user,
           pull_request: open.pullRequest ? O.some({}) : O.none()
         })
     })

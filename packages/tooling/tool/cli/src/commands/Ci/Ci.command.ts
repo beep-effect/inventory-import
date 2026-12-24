@@ -389,7 +389,7 @@ export const ciNightlyFailedCommand = Command.make(
 export const ciNightGreenCommand = Command.make("night-green", {}, () => nightGreenStep()).pipe(
   Command.withShortDescription("Close the nightly issue after all required jobs pass on main"),
   Command.withDescription(
-    "For a scheduled or dispatched run on main, read `GITHUB_WORKFLOW` and the required job results in `NIGHT_RESULTS`. If all passed, comment with the run address and close the open `main-nightly` or `proofs-nightly` issue unless it records a newer run."
+    "For a scheduled or dispatched run on main, read `GITHUB_WORKFLOW` and the required job results in `NIGHT_RESULTS`. If all passed, comment with the run address and close each open `main-nightly` or `proofs-nightly` issue unless GitHub Actions reported a newer failure there."
   ),
   example({ does: "Records the passing run on the nightly issue and closes it" })
 )

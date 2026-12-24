@@ -200,7 +200,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
   The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
   to either issue. Once every required job passes, including all matrix shards, the workflow comments with the
-  passing run and closes its labelled issue unless the issue or its comments already record a newer run.
+  passing run and closes each labelled issue unless GitHub Actions reported a newer failure there.
   `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
   twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through

@@ -708,7 +708,7 @@ jobs:
     # A reporting outage must not block merges when every required job passed.
     continue-on-error: true
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, relevance, rehearsal]
+    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -740,7 +740,7 @@ jobs:
         if: needs.rehearsal.result == 'skipped' && !inputs.rehearse_red
         env:
           GH_TOKEN: ${{ github.token }}
-          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-review.result }},${{ needs.relevance.result }}
+          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-review.result }}
         run: bun run beep ci night-green
 
   # Weekly CI relevance cache warming and line check (goals/check-relevance, step 5; decision

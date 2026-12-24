@@ -630,21 +630,28 @@ export const nightGreenStep = Effect.fn("Ci.nightGreen")(function* (): Effect.fn
   const id = yield* nightId
   const repository = run.repository
   const open = yield* github.openWithLabel(LabelQuery.make({ repository, label: label.value }))
-  const issue = issueToComment(open)
-  if (O.isNone(issue)) return
-  const ref = IssueRef.make({ repository, number: issue.value.number })
-  const comments = yield* github.comments(ref)
-  const reports = A.appendAll(
-    O.toArray(issue.value.body),
-    A.map(comments, (comment) => comment.body)
-  )
-  if (newerNightReported({ reports, prefix: `${run.server}/${repository}/actions/runs/`, id })) return
-  yield* github.addComment(
-    NewComment.make({
-      repository,
-      number: ref.number,
-      body: `All required jobs passed on main. ${runAddress(run)}`
-    })
-  )
-  yield* github.closeIssue(ref)
+  // Parallel failed shards may each have opened an issue before seeing the others.
+  for (const issue of open) {
+    if (issue.pullRequest) continue
+    const ref = IssueRef.make({ repository, number: issue.number })
+    const comments = yield* github.comments(ref)
+    if (
+      newerNightReported({
+        issue,
+        comments,
+        label: label.value,
+        prefix: `${run.server}/${repository}/actions/runs/`,
+        id
+      })
+    )
+      continue
+    yield* github.addComment(
+      NewComment.make({
+        repository,
+        number: ref.number,
+        body: `All required jobs passed on main. ${runAddress(run)}`
+      })
+    )
+    yield* github.closeIssue(ref)
+  }
 })

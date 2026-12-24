@@ -689,6 +689,32 @@ export declare namespace ReleaseHead {
 }
 
 /**
+ * The account GitHub identifies as the writer of an issue or comment
+ *
+ * @category models
+ */
+export class IssueAuthor extends S.Opaque<IssueAuthor, { readonly brand: unique symbol }>()(
+  S.Struct({
+    login: S.String.pipe(S.annotateKey({ description: "The account's GitHub login" }))
+  }).pipe(
+    $I.annotate("IssueAuthor", { description: "The account GitHub identifies as the writer of an issue or comment" })
+  )
+) {}
+
+export declare namespace IssueAuthor {
+  /** The author fields returned by GitHub. */
+  export interface Encoded {
+    readonly login: string
+  }
+}
+
+const writer = IssueAuthor.pipe(
+  S.annotateKey({ description: "The writer, absent for a deleted account" }),
+  S.OptionFromOptionalNullOr,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+
+/**
  * An open issue or pull request with a label
  *
  * **Details**
@@ -706,6 +732,7 @@ export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symb
       S.OptionFromOptionalNullOr,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    user: writer,
     pullRequest: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a pull request" }))
   }).pipe($I.annotate("OpenIssue", { description: "An open issue or pull request with a label" }))
 ) {}
@@ -720,6 +747,7 @@ export declare namespace OpenIssue {
   export interface Encoded {
     readonly number: number
     readonly body?: string | null | undefined
+    readonly user?: IssueAuthor.Encoded | null | undefined
     readonly pullRequest: boolean
   }
 }
@@ -736,6 +764,7 @@ export declare namespace OpenIssue {
  */
 export class IssueComment extends S.Opaque<IssueComment, { readonly brand: unique symbol }>()(
   S.Struct({
+    user: writer,
     id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
     body: S.String.pipe(S.annotateKey({ description: "The comment's Markdown" }))
   }).pipe($I.annotate("IssueComment", { description: "A comment on an issue or a pull request" }))
@@ -759,6 +788,7 @@ export declare namespace IssueComment {
    * @category models
    */
   export interface Encoded {
+    readonly user?: IssueAuthor.Encoded | null | undefined
     readonly id: number
     readonly body: string
   }

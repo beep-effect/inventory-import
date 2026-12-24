@@ -33,7 +33,7 @@ import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
 import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
-import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
+import { IssueAuthor, IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { PullRequestLabels } from "../src/commands/Ci/Hold.schema.ts"
@@ -895,10 +895,12 @@ const ciNight = {
   ...run,
   GITHUB_EVENT_NAME: "schedule",
   GITHUB_WORKFLOW: "CI",
-  NIGHT_RESULTS: `${proofResults},success,success,success`
+  NIGHT_RESULTS: `${proofResults},success,success`
 }
-const reportAt = (id: number) => `Failed: https://github.com/o/r/actions/runs/${id}`
-const reportedIssue = (id: number) => OpenIssue.make({ number: 9, pullRequest: false, body: O.some(reportAt(id)) })
+const actionsAuthor = O.some(IssueAuthor.make({ login: "github-actions[bot]" }))
+const reportAt = (id: number) => `${sentence}: https://github.com/o/r/actions/runs/${id}`
+const reportedIssue = (id: number) =>
+  OpenIssue.make({ number: 9, pullRequest: false, user: actionsAuthor, body: O.some(reportAt(id)) })
 const labelledPull = OpenIssue.make({ number: 3, pullRequest: true })
 
 layer(TestConsole.layer)("ci night-green", (it) => {
@@ -915,7 +917,7 @@ layer(TestConsole.layer)("ci night-green", (it) => {
             vars,
             github: {
               openWithLabel: (query) => Effect.succeed(query.label === label ? [labelledPull, reportedIssue(39)] : []),
-              comments: () => Effect.succeed([IssueComment.make({ id: 1, body: reportAt(41) })])
+              comments: () => Effect.succeed([IssueComment.make({ id: 1, user: actionsAuthor, body: reportAt(41) })])
             }
           })
           expect(ran).toMatchObject({
@@ -926,6 +928,38 @@ layer(TestConsole.layer)("ci night-green", (it) => {
             ]
           })
         }
+      })
+    )
+  )
+
+  it.effect("clears duplicate reports, ignoring links in discussion but preserving a newer bot failure", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const person = O.some(IssueAuthor.make({ login: "reviewer" }))
+        const ran = yield* step({
+          args: ["night-green"],
+          vars: proofNight,
+          github: {
+            openWithLabel: () =>
+              Effect.succeed([
+                reportedIssue(39),
+                OpenIssue.make({ number: 10, pullRequest: false, user: actionsAuthor, body: O.some(reportAt(100)) }),
+                OpenIssue.make({ number: 11, pullRequest: false, user: actionsAuthor, body: O.some(reportAt(40)) })
+              ]),
+            comments: () =>
+              Effect.succeed([
+                IssueComment.make({ id: 1, user: person, body: reportAt(100) }),
+                IssueComment.make({ id: 2, user: actionsAuthor, body: "See https://github.com/o/r/actions/runs/101" })
+              ])
+          }
+        })
+        expect(ran.writes).toEqual([
+          "comment on #9 in o/r: All required jobs passed on main. https://github.com/o/r/actions/runs/42",
+          "close #9 in o/r",
+          "comment on #11 in o/r: All required jobs passed on main. https://github.com/o/r/actions/runs/42",
+          "close #11 in o/r"
+        ])
       })
     )
   )
@@ -980,6 +1014,30 @@ layer(TestConsole.layer)("ci night-green", (it) => {
     )
   )
 
+  it.effect("recognizes a newer red CI report by its first line", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["night-green"],
+          vars: ciNight,
+          github: {
+            openWithLabel: () => Effect.succeed([reportedIssue(39)]),
+            comments: () =>
+              Effect.succeed([
+                IssueComment.make({
+                  id: 1,
+                  user: actionsAuthor,
+                  body: "The nightly run of everything on main, every task forced, is red: https://github.com/o/r/actions/runs/100\n\nRed: laws."
+                })
+              ])
+          }
+        })
+        expect(ran).toMatchObject({ ended: "ok", writes: [] })
+      })
+    )
+  )
+
   it.effect("an older green run leaves a newer report in the issue or a comment alone", () =>
     inTree(
       {},
@@ -993,7 +1051,8 @@ layer(TestConsole.layer)("ci night-green", (it) => {
             vars: proofNight,
             github: {
               openWithLabel: () => Effect.succeed([reportedIssue(first)]),
-              comments: () => Effect.succeed([IssueComment.make({ id: 1, body: reportAt(latest) })])
+              comments: () =>
+                Effect.succeed([IssueComment.make({ id: 1, user: actionsAuthor, body: reportAt(latest) })])
             }
           })
           expect(ran).toMatchObject({ ended: "ok", writes: [] })
