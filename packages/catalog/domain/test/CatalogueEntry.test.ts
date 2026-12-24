@@ -30,7 +30,7 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { Step, Walked, WriteOutcome } from "../src/internal/catalogueSteps.ts"
+import { TakeBackStep, Walked, WriteOutcome } from "../src/internal/catalogueSteps.ts"
 import { confirmStock, reviewForConfirm } from "./confirmFixture.ts"
 
 const owner = {
@@ -173,9 +173,9 @@ it.effect(
       owner,
       key: next,
       steps: [
-        Step.cases.Restore.make({ ...first, after: "second", version: "first", fields: "{}" }),
-        Step.cases.Restore.make({ ...second, after: "third", version: "old", fields: "{}" }),
-        Step.cases.Remove.make({ ...first, after: "first" })
+        TakeBackStep.cases.Restore.make({ ...first, after: "second", version: "first", fields: "{}" }),
+        TakeBackStep.cases.Restore.make({ ...second, after: "third", version: "old", fields: "{}" }),
+        TakeBackStep.cases.Remove.make({ ...first, after: "first" })
       ],
       outcomes: [Walked.cases.Restored.make({}), Walked.cases.Kept.make({ detail }), Walked.cases.Removed.make({})],
       result: walk

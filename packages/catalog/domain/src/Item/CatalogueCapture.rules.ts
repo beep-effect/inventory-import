@@ -18,7 +18,7 @@ import type { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { CatalogueAction, CatalogueEntry } from "../Import/values/CatalogueEntry.value.ts"
 import { ImportNotice } from "../Import/values/ImportNotice.value.ts"
 import type { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
-import { Step, Walked, WriteOutcome } from "../internal/catalogueSteps.ts"
+import { TakeBackStep, Walked, WriteOutcome } from "../internal/catalogueSteps.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
@@ -95,7 +95,7 @@ export const takenBackEntry = Effect.fn("CatalogueCapture.takenBack")(function* 
 }: {
   readonly key: CatalogueKey
   readonly owner: Owner
-  readonly steps: ReadonlyArray<Step>
+  readonly steps: ReadonlyArray<TakeBackStep>
   readonly outcomes: ReadonlyArray<Walked>
   readonly result: TakeBackWalk
 }): Effect.fn.Return<CatalogueEntry> {
@@ -106,12 +106,12 @@ export const takenBackEntry = Effect.fn("CatalogueCapture.takenBack")(function* 
       const target = { sku: step.sku, after: step.after }
       if (Walked.guards.Kept(outcome)) {
         const why = outcome.detail.why
-        if (Step.guards.Remove(step) !== (why === "CreatedChangedSince")) return mismatched
+        if (TakeBackStep.guards.Remove(step) !== (why === "CreatedChangedSince")) return mismatched
         return Effect.succeed(CatalogueAction.cases.Kept.make({ ...target, why }))
       }
-      if (Step.guards.Restore(step) && Walked.guards.Restored(outcome))
+      if (TakeBackStep.guards.Restore(step) && Walked.guards.Restored(outcome))
         return Effect.succeed(CatalogueAction.cases.Restored.make({ ...target, version: step.version }))
-      if (Step.guards.Remove(step) && Walked.guards.Removed(outcome))
+      if (TakeBackStep.guards.Remove(step) && Walked.guards.Removed(outcome))
         return Effect.succeed(CatalogueAction.cases.Removed.make(target))
       return mismatched
     },

@@ -91,20 +91,20 @@ export declare namespace WriteOutcome {
 /**
  * The version to remove or restore for one row during a take-back
  *
- * @see {@link Step.Encoded} for the journal representation
+ * @see {@link TakeBackStep.Encoded} for the journal representation
  * @category models
  */
-export const Step = S.TaggedUnion({
+export const TakeBackStep = S.TaggedUnion({
   Remove: { item: ItemInstance, sku: SkuKey, after: Version, row: RowKey },
   Restore: { item: ItemInstance, sku: SkuKey, after: Version, fields: Fields, version: Version, row: RowKey }
-}).pipe($I.annotate("Step", { description: "The version to remove or restore for one row during a take-back" }))
-export type Step = typeof Step.Type
-export declare namespace Step {
-  /** The Remove case of {@link Step}.
+}).pipe($I.annotate("TakeBackStep", { description: "The version to remove or restore for one row during a take-back" }))
+export type TakeBackStep = typeof TakeBackStep.Type
+export declare namespace TakeBackStep {
+  /** The Remove case of {@link TakeBackStep}.
    *
    * @category models
    */
-  export type Remove = Extract<Step, { readonly _tag: "Remove" }>
+  export type Remove = Extract<TakeBackStep, { readonly _tag: "Remove" }>
   /** The journal format for Remove.
    *
    * @category models
@@ -122,11 +122,11 @@ export declare namespace Step {
       readonly row: RowKey.Encoded
     }
   }
-  /** The Restore case of {@link Step}.
+  /** The Restore case of {@link TakeBackStep}.
    *
    * @category models
    */
-  export type Restore = Extract<Step, { readonly _tag: "Restore" }>
+  export type Restore = Extract<TakeBackStep, { readonly _tag: "Restore" }>
   /** The journal format for Restore.
    *
    * @category models
@@ -146,7 +146,7 @@ export declare namespace Step {
       readonly row: RowKey.Encoded
     }
   }
-  /** The journal record for {@link Step}.
+  /** The journal record for {@link TakeBackStep}.
    *
    * @category models
    */

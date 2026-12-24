@@ -37,7 +37,7 @@ import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.comma
 import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
-import { Step, Walked } from "../internal/catalogueSteps.ts"
+import { TakeBackStep, Walked } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
@@ -56,7 +56,7 @@ import { CreateVersion } from "./values/CreateVersion.value.ts"
 import { ItemInstanceId } from "./values/ItemInstance.value.ts"
 import type { ItemRow } from "./values/ItemRow.value.ts"
 
-const steps = S.Array(Step)
+const steps = S.Array(TakeBackStep)
 const pieceResult = S.Array(Walked)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 
@@ -162,7 +162,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         )
 
       const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<
-        ReadonlyArray<Step>,
+        ReadonlyArray<TakeBackStep>,
         StorageUnavailable
       > {
         const state = yield* imports.get(Import.ref(importId))
@@ -212,7 +212,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
                 Effect.die(Invariant.make({ message: "A replacement of the import has no row in its confirm's plan" })),
               onSome: (planned) =>
                 Effect.map(skuOf(copy.item), (sku) =>
-                  Step.cases.Restore.make({
+                  TakeBackStep.cases.Restore.make({
                     item: copy.item,
                     sku,
                     after: copy.replacedBy,
@@ -229,7 +229,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           A.filter(reached.created, (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen >= change)),
           (row) =>
             Effect.zipWith(skuOf(row.item), versionOf(row), (sku, after) =>
-              Step.cases.Remove.make({
+              TakeBackStep.cases.Remove.make({
                 item: row.item,
                 sku,
                 after,
@@ -265,9 +265,9 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         )
       // One step sent to its item; the wait for its stored row is the piece's, once every step of it is sent.
       const send = Effect.fn("TakeBackItems.sendStep")(
-        function* (step: Step): Effect.fn.Return<Sent, WalkError, CurrentActor> {
+        function* (step: TakeBackStep): Effect.fn.Return<Sent, WalkError, CurrentActor> {
           const commandId = `takeback:${importId}:${change}:${step.item}:${step.after}`
-          if (Step.guards.Restore(step)) {
+          if (TakeBackStep.guards.Restore(step)) {
             return yield* answered({
               sending: items.send(
                 RestoreItem.Command.make({
@@ -306,7 +306,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       // events to the organization's key of `ItemRows` and holds until that key has handled them. What each step did
       // is kept in the walk's order.
       const walkPiece = Effect.fn("TakeBackItems.walkPiece")(function* (
-        piece: ReadonlyArray<Step>
+        piece: ReadonlyArray<TakeBackStep>
       ): Effect.fn.Return<ReadonlyArray<Walked>, Domain.ConsistencyTimeout> {
         const byItem = A.groupBy(
           A.map(piece, (step, place) => [place, step] as const),
