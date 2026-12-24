@@ -702,7 +702,12 @@ export class IssueAuthor extends S.Opaque<IssueAuthor, { readonly brand: unique 
 ) {}
 
 export declare namespace IssueAuthor {
-  /** The author fields returned by GitHub. */
+  /**
+   * The author fields returned by GitHub.
+   *
+   * @see {@link IssueAuthor} for the schema that checks the login
+   * @category models
+   */
   export interface Encoded {
     readonly login: string
   }
