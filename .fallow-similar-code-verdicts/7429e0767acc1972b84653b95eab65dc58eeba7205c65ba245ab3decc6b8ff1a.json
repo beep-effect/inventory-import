@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7429e0767acc1972b84653b95eab65dc58eeba7205c65ba245ab3decc6b8ff1a",
+  "review_key": "similar-code:review:v1:ae90270e007194b5cfe381eb0aed5db17fad795374caed7c5dad4d7854c4bb89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packageChecks fixes concurrency at two, continues after failures and uses ShortWhileNoCache properties without reading runs. laws takes the shard width, stops on failure, runs full properties and reads workflow runs for ledger baselines."
+}

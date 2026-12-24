@@ -775,6 +775,18 @@ layer(here)("on this repository", (it) => {
       expect(uncoveredPartitions({ workflow: text, partitions })).toEqual([])
       const missing = Str.replaceAll("contains(matrix.partitions, 'rest-longest')", "false")(text)
       expect(A.map(uncoveredPartitions({ workflow: missing, partitions }), (part) => part.id)).toEqual(["rest-longest"])
+      // Exercise the real journey fallback with a known row before journeys-second joins the table.
+      const fallback = Str.replaceAll(
+        "contains(matrix.partitions, 'journeys-second')",
+        "contains(matrix.partitions, 'rest-longest')"
+      )(missing)
+      const selected = A.filter(partitions, (part) => part.id === "rest-longest")
+      expect(uncoveredPartitions({ workflow: fallback, partitions: selected })).toEqual([])
+      const unsafe = Str.replaceAll(
+        "!contains(fromJSON(needs.plan.outputs.check)",
+        "contains(fromJSON(needs.plan.outputs.check)"
+      )(fallback)
+      expect(uncoveredPartitions({ workflow: unsafe, partitions: selected })).toEqual(selected)
       expect(fleetRevision({ event: "pull_request", ref: "refs/heads/main" })).toBe("origin/main")
       expect(fleetRevision({ event: "merge_group", ref: "refs/heads/main" })).toBe("origin/main")
       expect(fleetRevision({ event: "push", ref: "refs/heads/main" })).toBe("HEAD")
