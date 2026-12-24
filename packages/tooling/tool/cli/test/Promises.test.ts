@@ -331,14 +331,14 @@ export const d = go
           'import { promiseBox, remoteAliased, remoteCall, remoteLike, remoteMixedPromise, remoteNullablePromise, remoteThenable, remoteValue, unwrapBox } from "@fixture/remote"',
           "async function compute() { return 1 }",
           "export const fromAsync = compute()",
-          "export const fromRemoteValue = remoteValue",
+          "export const fromRemoteValue = [remoteValue]",
           "export const fromRemoteCall = remoteCall()",
-          "export const fromPromiseLike = remoteLike",
+          "export const fromPromiseLike = [remoteLike]",
           "if (remoteThenable) { void 0 }",
-          "export const fromNullableUnion = remoteNullablePromise",
+          "export const fromNullableUnion = [remoteNullablePromise]",
           "remoteMixedPromise",
-          "export const fromMixedUnion = remoteMixedPromise",
-          "export const fromAlias = remoteAliased",
+          "export const fromMixedUnion = [remoteMixedPromise]",
+          "export const fromAlias = [remoteAliased]",
           "export const fromGeneric = unwrapBox(promiseBox)",
           "export const fromAwait = await 1",
           "export const fromValue = Promise",
@@ -427,7 +427,11 @@ export const d = go
       const said = yield* inTree(
         {
           "tsconfig.json": json({ files: [], references: [{ path: "./packages/consumer/tsconfig.test.json" }] }),
-          "packages/consumer/tsconfig.json": json({ compilerOptions, include: ["src"] }),
+          "packages/consumer/tsconfig.json": json({
+            compilerOptions,
+            include: ["src"],
+            references: [{ path: "./tsconfig.test.json" }]
+          }),
           "packages/consumer/tsconfig.test.json": json({
             extends: "./tsconfig.json",
             compilerOptions: { paths: { "#test-only": ["./node_modules/@fixture/test-only/index.d.ts"] } },
@@ -443,6 +447,31 @@ export const d = go
       expect(said[0]).toContain("err: promises:check FAIL  a Promise is written")
       expect(said).toContain(
         `err: ${testFile}:2  a value typed as a Promise that no slot asks for (testOnlyRemote()): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a Promise of a package in a test file its package's own project leaves out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const testFile = "packages/consumer/test/left-out.test.ts"
+      const depDir = "packages/consumer/node_modules/@fixture/remote"
+      const compilerOptions = { noEmit: true, strict: true, module: "esnext", moduleResolution: "bundler" }
+      const said = yield* inTree(
+        {
+          "tsconfig.json": json({ files: [], references: [{ path: "./packages/consumer/tsconfig.test.json" }] }),
+          "packages/consumer/tsconfig.json": json({ compilerOptions, include: ["src"] }),
+          "packages/consumer/tsconfig.test.json": json({ compilerOptions, include: ["src", "test"] }),
+          [`${depDir}/package.json`]: json({ name: "@fixture/remote", types: "./index.d.ts" }),
+          [`${depDir}/index.d.ts`]: "export declare function remoteCall(): Promise<number>\n",
+          "packages/consumer/src/clean.ts": "export const clean = 1\n",
+          [testFile]: 'import { remoteCall } from "@fixture/remote"\nexport const leaked = remoteCall()\n'
+        },
+        checkedRepository
+      )
+      expect(said[0]).toContain("err: promises:check FAIL  a Promise is written")
+      expect(said).toContainEqual(
+        expect.stringContaining(`${testFile}:2  a value typed as a Promise that no slot asks for (remoteCall())`)
       )
     })
   )
@@ -475,7 +504,9 @@ export const d = go
       )
       const unreadSaid = yield* inTree({ "packages/x/src/broken.ts": "export const x = (\n" }, checkedRepository)
       expect(unreadSaid[0]).toContain("err: promises:check FAIL")
-      expect(unreadSaid).toContainEqual(expect.stringContaining("err: packages/x/src/broken.ts:1"))
+      expect(unreadSaid).toContainEqual(
+        expect.stringContaining("err: packages/x/src/broken.ts:2  the file could not be parsed")
+      )
       const loosenedSaid = yield* inTree(
         {
           [promisesProfile]: json({

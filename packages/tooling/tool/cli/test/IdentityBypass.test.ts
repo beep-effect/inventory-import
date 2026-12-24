@@ -418,7 +418,8 @@ describe("identity evidence at the declaration", () => {
     })
 })
 
-it("checks a thousand small files with deferred prefixes in under seven seconds", () => {
+// Processor time, not the clock: other tests share the runner, and the clock counts what they take from this one.
+it("checks a thousand small files with deferred prefixes in under seven seconds of processor time", () => {
   const files = A.makeBy(1000, (index) =>
     fileIn(`File${index}.ts`)(
       composer +
@@ -432,9 +433,10 @@ it("checks a thousand small files with deferred prefixes in under seven seconds"
         )
     )
   )
-  const start = performance.now()
+  const start = process.cpuUsage()
   expect(rulesOf(files)).toEqual([])
-  expect(performance.now() - start).toBeLessThan(7000)
+  const { system, user } = process.cpuUsage(start)
+  expect((user + system) / 1000).toBeLessThan(7000)
 })
 
 it("shows the exact literal to replace when the duplicated name uses single quotes", () => {
