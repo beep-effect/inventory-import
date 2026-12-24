@@ -147,6 +147,23 @@ model Worker must appear as `noop` or `update`. When the workflow deploys, Alche
 identities again in the plan it applies. A staging D1 export covers database rows only.
 Moving the models requires a separate verified transfer.
 
+When hosting resumes, staging alone will keep each organization’s new import completions in private Git
+storage. Earlier imports stay in the app. A new take-back gets its own entry even if its original import
+predates this history. An ordinary import removal leaves these files available.
+
+To verify a result, sign in on staging as an admin of the organization and select it. Open
+`/api/model/catalog/history` on the same origin. Match the import ID and change number in the list, then
+open `/api/model/catalog/history?commit=<hash>` with that entry’s 40-character hash. Check the counts,
+the item versions written in file order or the take-back outcomes in walk order. A new completion can
+appear after the app shows the result while the workflow retries delivery. Switching organizations,
+losing admin access or using an impersonated session makes the file unavailable. The mirror token and
+the operator list grant no access to these files.
+
+Organization removal closes history reads and writes before starting the Git purge. If removal reports
+that storage is unavailable during the purge, retry the same confirmed request. It can finish once Git
+releases the repository name. Keep the staging model’s private `CATALOGUE` binding on rollback so that
+deletion and any pending history deliveries still reach Git. Production requires separate review.
+
 The Git mirror also waits for hosting to resume. Before the first staging deployment, store a random 32-byte
 hex token in 1Password and put the same value in the staging environment secret `GIT_MIRROR_TOKEN`. Use it
 for the plan and deploy. Without a valid token the Git Worker has no public address and the mirror step fails.

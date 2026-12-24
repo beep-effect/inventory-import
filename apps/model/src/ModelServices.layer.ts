@@ -35,6 +35,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { AccessStoresD1 } from "./Access.host.ts"
 import { boundDatabase, receiptKeyBinding } from "./Bindings.rules.ts"
 import { CatalogStoresD1 } from "./Catalog.host.ts"
+import { catalogueOn } from "./CatalogueHistory.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { KnowledgeStoresD1 } from "./Knowledge.host.ts"
 import { departureOn, modelsOn } from "./Models.host.ts"
@@ -48,7 +49,7 @@ import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
  *
  * @category constructors
  */
-export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
+export const modelServices = <A, E, R>(platform: Layer.Layer<A | Domain.Platform, E, R>) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const env = yield* WorkerEnvironment
@@ -66,9 +67,11 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         })
       )
       const databaseContext = yield* Layer.build(sql)
-      const departure = yield* departureOn(() =>
-        O.isSome(R.get(env, "AUTH_DATABASE")) ? O.some(connection) : O.none()
-      ).pipe(Effect.provideContext(databaseContext))
+      const trial = () => (O.isSome(R.get(env, "AUTH_DATABASE")) ? O.some(connection) : O.none())
+      const departure = yield* departureOn({
+        trial,
+        history: O.map(R.get(env, "CATALOGUE"), () => catalogueOn(() => env["CATALOGUE"]))
+      }).pipe(Effect.provideContext(databaseContext))
       const signedIn = Layer.effectContext(
         Effect.gen(function* () {
           const primaryContext = yield* Layer.build(
@@ -133,7 +136,10 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         departure,
         platform,
         sessions: signedIn,
-        catalogStores: CatalogStoresD1,
+        catalogStores: O.match(departure.history, {
+          onNone: () => CatalogStoresD1,
+          onSome: (history) => Layer.merge(CatalogStoresD1, history.layer(departure.records))
+        }),
         accessStores: signedIn,
         demoClaims: { grant: (invitationId) => Effect.flatMap(database, (db) => demoClaims(db).grant(invitationId)) },
         knowledgeStores: KnowledgeStoresD1,

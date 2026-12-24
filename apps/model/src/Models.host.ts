@@ -16,6 +16,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import * as Domain from "@alchemy.run/domain"
 import * as DomainAi from "@alchemy.run/domain/Ai"
@@ -94,7 +95,7 @@ export { serveMemberRequest } from "./Session.layer.ts"
  * @category constants
  */
 export { depart, departureOn } from "./Departure.host.ts"
-export { departurePath, accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
+export { historyPath, departurePath, accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
 
 /**
  * Only the two item queries, using the headers of each request.
@@ -318,6 +319,14 @@ export const modelsWorker = Effect.gen(function* () {
       server: yield* Effect.provideContext(AccessServerApi, models.access)
     },
     accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access),
+    history: O.match(models.departure, {
+      onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+      onSome: ({ history, records }) =>
+        O.match(history, {
+          onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+          onSome: (git) => git.serve({ records, sessions: models.sessions })
+        })
+    }),
     departure: serveDeparture(models),
     demoFounding: serveDemoFounding(models.demoFounding.found),
     knowledge: {

@@ -36,6 +36,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
+import type { Platform } from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
@@ -158,6 +159,7 @@ import {
   depart,
   departureOn,
   departurePath,
+  historyPath,
   modelsOn,
   processReceiptKey,
   serveMemberRequest
@@ -277,6 +279,10 @@ export declare namespace ModelsUnreachable {
  * @category services
  */
 export interface ModelsShape {
+  /** The real binding alone can reach the private Git host. */
+  readonly history?: (
+    request: HttpServerRequest.HttpServerRequest
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
   /** The view call on the host of the catalog, using the site's provider when hosted in memory. */
   readonly assistant: (reader: ViewReaderShape) => ViewReaderShape["read"]
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
@@ -355,7 +361,7 @@ const answeredOver =
 /** A memory host `platform` and the catalog's `catalogStores`, which the models in this Worker's memory are hosted on. */
 type MemoryHost<A, E, R, E2, R2> = {
   readonly departure?: Effect.Success<ReturnType<typeof departureOn>>
-  readonly platform: Layer.Layer<A, E, R>
+  readonly platform: Layer.Layer<A | Platform, E, R>
   readonly catalogStores: Layer.Layer<
     | DraftStore
     | ItemRowStore
@@ -449,6 +455,12 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             )
           }
         )
+        const history: ModelsShape["history"] = (request) =>
+          O.match(HttpServerRequest.toURL(request), {
+            onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+            onSome: ({ search }) =>
+              answered(new Request(bound + historyPath + search, { headers: carriedOf(request.headers) }))
+          })
         const catalogMcp: ModelsShape["catalogMcp"] = (call) => answered(catalogMcpRequest(call))
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
@@ -467,6 +479,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         })
         const assistant: ModelsShape["assistant"] = () => remoteReader({ http, origin: bound, headers: carriedNow })
         return Models.of({
+          history,
           assistant,
           usageServer,
           catalogServer,
@@ -688,7 +701,7 @@ export const inMemoryHost = () => {
     )
   }).pipe(Effect.timeoutOption(settleLimit), Effect.asVoid)
   const models = Layer.unwrap(
-    departureOn(() => O.none()).pipe(
+    departureOn({ trial: () => O.none(), history: O.none() }).pipe(
       Effect.map((departure) => Models.inMemoryOn({ platform: made.layer, catalogStores: CatalogStoresD1, departure }))
     )
   )

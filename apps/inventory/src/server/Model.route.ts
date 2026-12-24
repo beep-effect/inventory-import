@@ -376,6 +376,19 @@ export const ModelRoute = withRouter(
     const accounts = yield* FoundingAccounts
     const answer = forward(models)
     const admin = forwardAdmin({ models, sessions, accounts })
+    yield* router.add(
+      "GET",
+      `${modelRoutePrefix}/catalog/history`,
+      O.match(O.fromUndefinedOr(models.history), {
+        onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+        onSome: (history) =>
+          Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+            Effect.flatMap(crossSiteRefusal(request), (refused) =>
+              O.isSome(refused) ? Effect.succeed(refused.value) : history(request)
+            )
+          )
+      })
+    )
     yield* router.add("*", adminRoute, admin("found"))
     yield* router.add("*", departureRoute, admin("remove"))
     yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))

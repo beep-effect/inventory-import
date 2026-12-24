@@ -55,7 +55,7 @@ const sessions = Layer.effect(
 ).pipe(Layer.provide(PeopleStillIn))
 
 const hosted = Layer.unwrap(
-  departureOn(() => O.none()).pipe(
+  departureOn({ trial: () => O.none(), history: O.none() }).pipe(
     Effect.map((departure) =>
       modelsOn({
         platform: Domain.InMemory,

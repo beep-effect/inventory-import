@@ -34,6 +34,7 @@ import {
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { knowledgeDeparture } from "@inventory/knowledge-host/KnowledgeDeparture"
 
+import type { catalogueOn } from "./CatalogueHistory.host.ts"
 import { eraseOn, eraseRecords } from "./EraseRecords.host.ts"
 import type { HostedModelsShape } from "./Models.host.ts"
 import { directoriesOf, fillRecords } from "./OrganizationRecords.host.ts"
@@ -72,6 +73,7 @@ type Trial = Parameters<typeof trialDeparture>[0]
  * @category models
  */
 export interface Departure {
+  readonly history: O.Option<ReturnType<typeof catalogueOn>>
   readonly records: OrganizationRecords["Service"]
   readonly run: (input: {
     readonly models: HostedModelsShape
@@ -88,13 +90,20 @@ const stores = Layer.merge(Drizzle.layer, OrganizationRecordsD1)
  * @category constructors
  */
 export const departureOn = Effect.fn("Departure.build")(
-  function* (trial: () => O.Option<Trial>): Effect.fn.Return<Departure, never, D1 | Drizzle | OrganizationRecords> {
+  function* ({
+    trial,
+    history
+  }: {
+    readonly trial: () => O.Option<Trial>
+    readonly history: Departure["history"]
+  }): Effect.fn.Return<Departure, never, D1 | Drizzle | OrganizationRecords> {
     const records = yield* OrganizationRecords
     const exclusive = yield* departureRun
     const sweep = yield* accessDeparture
     const children = [...(yield* catalogDeparture), ...(yield* knowledgeDeparture)]
     const trialOn = yield* Effect.context<Effect.Services<ReturnType<typeof trialDeparture>>>()
     return {
+      history,
       records,
       run: Effect.fn("Departure.run")(function* ({
         models,
@@ -127,6 +136,9 @@ export const departureOn = Effect.fn("Departure.build")(
               yield* record({ models, request, userId })
               yield* checkpoint
             }
+            // Purging the private Git objects can outlive this request. A retry must see
+            // the registry name released before it can remove the remaining stores.
+            if (O.isSome(history)) yield* history.value.erase(organizationId)
             yield* eraseRecords({ request, records, erase: eraseOn(models) }).pipe(Effect.mapError(failed))
             const trialMissing = yield* authority.sweep(request)
             const primaryMissing = yield* sweep({ request, children })
