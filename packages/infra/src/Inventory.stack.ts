@@ -44,7 +44,7 @@ import ModelWorker, {
   traceSamplingRate
 } from "@inventory/model-app/Worker"
 
-import GitWorker, { MirrorCredential } from "./GitWorker.main.ts"
+import GitWorker, { MirrorCredential } from "./GitWorker.stack.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"

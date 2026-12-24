@@ -5,6 +5,7 @@
     "": {
       "name": "inventory-import",
       "devDependencies": {
+        "@alchemy.run/aws": "2.0.0-beta.88-06c177d",
         "@alchemy.run/cloudflare": "2.0.0-beta.88-06c177d",
         "@alchemy.run/domain": "2.0.0-beta.88-06c177d",
         "@effect/ai-openrouter": "catalog:",
@@ -2176,6 +2177,7 @@
       },
       "devDependencies": {
         "@alchemy.run/aws": "2.0.0-beta.88-06c177d",
+        "@alchemy.run/test": "2.0.0-beta.88",
         "@beep/schema-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",

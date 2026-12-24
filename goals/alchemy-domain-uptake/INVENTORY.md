@@ -2630,7 +2630,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 ### host-34: A git host of the app's own in the stack: a Worker, its object classes and a bucket, holding a mirror of the repository _(not verified)_
 
 - **Block**: Alchemy Git (the brief's row; not a block of @alchemy.run/domain), ExternalSystem
-- **Where**: `packages/infra/src/Stage.schema.ts`, `packages/infra/src/Inventory.stack.ts`, `packages/infra/src/GitWorker.main.ts`, `packages/tooling/tool/cli/src/commands/Ci/MirrorSource.task.ts`, `.github/workflows/fleet-deploy.yml`
+- **Where**: `packages/infra/src/Stage.schema.ts`, `packages/infra/src/Inventory.stack.ts`, `packages/infra/src/GitWorker.stack.ts`, `packages/tooling/tool/cli/src/commands/Ci/MirrorSource.task.ts`, `.github/workflows/fleet-deploy.yml`
 - **Today**: Doing. [The pin](https://github.com/beep-effect/inventory-import/pull/2331) includes Git. The staging plan names a protected Worker with the Git registry, one Durable Object per repository, an inline hasher and a protected R2 bucket. Only the public source repository's Git protocol routes accept the staging credential.
 - **Becomes**: Once hosting resumes, the staging deployment copies the public branches and tags from GitHub. A fresh bare clone and incremental pushes avoid the Git importer’s 50 MiB limit. The final atomic mirror push removes the temporary branch. GitHub Actions remains the CI. The separate organization history is ops-10.
 - **Kind**: a capability the app does not have
@@ -2640,7 +2640,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 - **Size**: XL
 - **Fails without it**: A test that pushes one commit to the Git Worker under the library's local providers and reads it back by its hash, beside a test of the stage plan that fails when a stage whose plan names a git host gets a stack with no Git Worker.
 - **For the person**: Nothing on screen with the mirror alone: Benjamin gets a second remote he hosts. Must not lose: no customer's rows reach a git repository unless he answers 55 that way, and then only that organization's admins can read them; GitHub Actions stays the CI.
-- **Checks awaiting CI**: `packages/infra/test/StagePlan.test.ts`, `StackDeclarations.test.ts` and `AddedStorage.test.ts` cover the plan, Worker, object classes and storage. `apps/inventory/test/stack/Git.slow.test.ts` pushes two commits to a local Worker, clones and reads both by hash. It also checks denied requests. No hosted transfer or customer data is part of that test.
+- **Checks awaiting CI**: `packages/infra/test/StagePlan.test.ts`, `StackDeclarations.test.ts` and `AddedStorage.test.ts` cover the plan, Worker, object classes and storage. `packages/infra/test/GitWorker.test.ts` pushes two commits to a local Worker, clones and reads both by hash. It also checks denied requests. No hosted transfer or customer data is part of that test.
 
 ### host-35: The model's Worker gets a Vault, its keys kept one object per subject on the model's own host
 

@@ -43,9 +43,12 @@ export const MirrorCredential = Context.Reference<O.Option<Redacted.Redacted<str
   defaultValue: O.none
 })
 
+// Worker props also run inside the bundle, where the deployment context is absent.
+const development = Effect.serviceOption(Alchemy.AlchemyContext).pipe(
+  Effect.map((context) => O.exists(context, (value) => value.dev))
+)
 const objects = Effect.gen(function* () {
-  const context = yield* Effect.serviceOption(Alchemy.AlchemyContext)
-  const dev = O.exists(context, (value) => value.dev)
+  const dev = yield* development
   return yield* Cloudflare.R2.Bucket("GitObjects", { forceDestroy: dev }).pipe(Alchemy.RemovalPolicy.protect(!dev))
 })
 const validToken = S.is(S.String.check(S.isPattern(/^[A-Za-z0-9_-]{32,}$/)))
@@ -169,7 +172,7 @@ export default class GitWorker extends Cloudflare.Worker<GitWorker>()(
   Effect.gen(function* () {
     const configured = yield* MirrorCredential
     const credential = O.filter(configured, validCredential)
-    const { dev } = yield* Alchemy.AlchemyContext
+    const dev = yield* development
     return {
       ...GIT_WORKER_OPTIONS,
       main: import.meta.url,

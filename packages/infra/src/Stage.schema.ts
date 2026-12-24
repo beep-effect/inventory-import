@@ -956,7 +956,7 @@ const discordSource = DiscordSource.pipe(
 )
 
 /**
- * A Git Worker with a repository registry and its own bucket.
+ * A Git Worker with a repository registry and its own bucket
  *
  * @see {@link GitOnWorker.Encoded} for the location tag
  * @category models
@@ -985,7 +985,7 @@ const gitWorker = GitOnWorker.pipe(
 )
 
 /**
- * A stage without Git storage.
+ * A stage without Git storage
  *
  * @see {@link WithoutGit.Encoded} for the location tag
  * @category models
