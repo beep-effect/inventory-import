@@ -5,10 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertExitFailure } from "@effect/vitest/utils"
+import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -113,9 +113,9 @@ it.effect(
         result
       })
     )
-    assertExitFailure(
-      rejected,
-      Cause.die(Invariant.make({ message: "An import history result does not match its work" }))
+    assertSuccess(
+      Exit.findDefect(rejected),
+      Invariant.make({ message: "An import history result does not match its work" })
     )
     const received = yield* confirmedEntry({
       owner,
@@ -162,9 +162,9 @@ it.effect(
       CatalogueKey.make({ ...owner, importId: ImportId.make("00000000-0000-4000-8000-000000000099"), change: 2 })
     ]) {
       const rejected = yield* Effect.exit(takenBackEntry({ owner, key: wrong, steps: [], outcomes: [], result: walk }))
-      assertExitFailure(
-        rejected,
-        Cause.die(Invariant.make({ message: "An import history result does not match its work" }))
+      assertSuccess(
+        Exit.findDefect(rejected),
+        Invariant.make({ message: "An import history result does not match its work" })
       )
     }
     const first = { item: "org_prairie/AAA-0001", sku: "AAA-0001", row: RowId.make("row-2") }
