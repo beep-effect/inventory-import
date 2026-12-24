@@ -62,21 +62,19 @@ const slowTests = ({ times, workers = 2 }: { readonly times: string; readonly wo
     times: O.some(times)
   })
 
-/** The model's parts: two tasks at a time by default, three for verify which starts catalog-domain ahead, an hour. */
+/** The model's parts: two tasks at a time, an hour. */
 const modelPart = ({
   times,
   propertyRuns,
-  concurrency = 2,
   workers = O.none<number>()
 }: {
   readonly times: string
-  readonly concurrency?: number
   readonly workers?: O.Option<number>
   readonly propertyRuns: RunnerSettings["propertyRuns"]
 }) =>
   RunnerSettings.make({
     timeoutMinutes: 60,
-    concurrency: O.some(concurrency),
+    concurrency: O.some(2),
     vitestWorkers: workers,
     forced: false,
     sharedCache: true,
@@ -154,8 +152,7 @@ const heavyModeling = [
   "@beep/annotation",
   "@beep/rdf",
   "@beep/lockfiles",
-  "@beep/toml",
-  "@beep/epistemics"
+  "@beep/toml"
 ]
 // The workspaces that ran beside the app before it was given a runner of its own, joined by github-actions from
 // drivers to balance the two runners.
@@ -169,16 +166,18 @@ const appCompanions = [
   "@inventory/catalog-contract",
   githubActions
 ]
-// Workspaces moved out of `rest-others` into `rest-modeling` to balance both package-check runners.
+// Workspaces short enough to share the runner of another short partition.
+const shortPackages = ["@inventory/data-table", "@beep/config-file"]
+// Workspaces outside the modeling folder that run with the modeling packages, so `rest-others` keeps within a runner.
 const movedToModeling = [
-  "@inventory/data-table",
-  "@beep/config-file",
   "@beep/nlp-processing",
   "@beep/app-map",
   "@beep/file-processing",
   "@beep/langextract",
   "@beep/mcp-kit"
 ]
+// A modeling package that runs with the drivers, whose runner has room for it.
+const movedToDrivers = ["@beep/epistemics"]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
 const law = (name: string) => `@beep/repo-cli#${name}:check`
@@ -222,13 +221,23 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-others",
-    ids: ["rest-others", "rest-modeling"],
+    ids: ["rest-others", "rest-modeling", "rest-short"],
     name: "Check, test and build (all but the two longest)"
   },
   {
     id: "rest-app",
     ids: ["rest-app", "rest-app-companions"],
     name: "Check, test and build of the app and the longest tests"
+  },
+  {
+    id: "rest-drivers",
+    ids: ["rest-drivers", "rest-app-companions"],
+    name: "Check, test and build (drivers)"
+  },
+  {
+    id: "rest-modeling-heavy",
+    ids: ["rest-modeling-heavy", "rest-drivers"],
+    name: "Check, test and build (heaviest modeling)"
   },
   {
     id: "slow-grid",
@@ -239,7 +248,9 @@ export const previousPartitionNames: ReadonlyArray<{
     id: "journeys-second",
     ids: ["two-reviewers", "journeys-second"],
     name: "Username and import series"
-  }
+  },
+  { id: "verify", ids: ["verify", "verify-others"], name: "The search of the model" },
+  { id: "mutants", ids: ["mutants", "mutants-catalog"], name: "A sample of the models' mutants" }
 ]
 
 /**
@@ -264,7 +275,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-longest", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 155, // Estimate until the next census.
+    weight: 200, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -277,7 +288,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-catalog-domain", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 125, // Estimate until the next census.
+    weight: 75, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -292,25 +303,29 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-cli-tests-second", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 120, // Estimate until the next census.
+    weight: 180, // Measured hosted work with three test workers.
     alone: O.none()
   }),
   Partition.make({
     id: "rest-drivers",
-    name: "Check, test and build (drivers)",
+    name: "Check, test and build (drivers but github-actions)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.Under.make({ folders: [driversFolder], except: [githubActions] }),
+      selection: PackageSelection.cases.Under.make({
+        folders: [driversFolder],
+        except: [githubActions],
+        packages: movedToDrivers
+      }),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-rest-drivers" }),
     reach: profiled("rest"),
-    weight: 155, // Estimate until the next census.
+    weight: 167, // Estimate until the next census.
     alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
   }),
   Partition.make({
     id: "rest-modeling-heavy",
-    name: "Check, test and build (heaviest modeling)",
+    name: "Check, test and build (the slowest modeling packages)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: heavyModeling }),
@@ -318,7 +333,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy" }),
     reach: profiled("rest"),
-    weight: 165, // Estimate until the next census.
+    weight: 176, // Estimate until the next census.
     alone: O.some("its slowest modeling checks need their own runner under the ceiling")
   }),
   Partition.make({
@@ -328,14 +343,14 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Under.make({
         folders: [modelingFolder],
-        except: [vocabulary, ...heavyModeling],
+        except: [vocabulary, ...heavyModeling, ...movedToDrivers],
         packages: movedToModeling
       }),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-rest-modeling" }),
     reach: profiled("rest"),
-    weight: 160, // Estimate until the next census.
+    weight: 170, // Estimate until the next census.
     alone: O.some("its modeling checks stay off other runners so the rest stage balances cleanly")
   }),
   Partition.make({
@@ -344,14 +359,36 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.AllBut.make({
-        packages: [screens, repoCli, catalogDomain, docsSite, appPackage, ...appCompanions, ...movedToModeling],
+        packages: [
+          screens,
+          repoCli,
+          catalogDomain,
+          docsSite,
+          appPackage,
+          ...appCompanions,
+          ...movedToModeling,
+          ...shortPackages
+        ],
         folders: [driversFolder, modelingFolder]
       }),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-rest" }),
     reach: profiled("rest"),
-    weight: 165, // Estimate until the next census.
+    weight: 172, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "rest-short",
+    name: "Check, test and build of the data table and the config file reader",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: shortPackages }),
+      extras: []
+    }),
+    runner: packageChecks({ times: "turbo-runs-rest-short" }),
+    reach: profiled("rest"),
+    weight: 35, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -410,7 +447,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("ledger-laws")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-ledgers" }),
     reach: profiled("rest"),
-    weight: 90, // Measured together with laws-configs at 159 s of uncached forced work.
+    weight: 100, // From the processor time it takes beside laws-configs.
     alone: O.none()
   }),
   Partition.make({
@@ -426,7 +463,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
-    weight: 150, // Measured uncached forced work in hosted run.
+    weight: 175, // Median of three forced hosted runs: configs-tests ends each of them.
     alone: O.none()
   }),
   Partition.make({
@@ -448,7 +485,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-code" }),
     reach: profiled("rest"),
-    weight: 102, // About 100 s measured; keeps laws-heavy paired with laws-root (100 s).
+    weight: 95, // From its processor time in three hosted runs.
     alone: O.none()
   }),
   Partition.make({
@@ -460,11 +497,14 @@ export const partitions: ReadonlyArray<Partition> = [
       law("model-inputs"),
       law("collections"),
       law("deprecated"),
-      law("literal-case")
+      law("literal-case"),
+      law("utf8-byte-size"),
+      law("misused-spread"),
+      law("discarded-nested-effect")
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 49, // Measured together with laws-root at 149 s of uncached forced work.
+    weight: 70, // From its processor time in three hosted runs.
     alone: O.none()
   }),
   Partition.make({
@@ -484,7 +524,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("configs")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-configs" }),
     reach: profiled("rest"),
-    weight: 69, // Measured together with laws-ledgers at 159 s of uncached forced work.
+    weight: 59, // From the processor time it takes beside laws-ledgers.
     alone: O.none()
   }),
   Partition.make({
@@ -505,7 +545,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 100, // Measured together with laws-heavy at 149 s of uncached forced work.
+    weight: 163, // From its processor time in three hosted runs; patches:prove proves two patches at once.
     alone: O.none()
   }),
   Partition.make({
@@ -530,7 +570,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-web", workers: 3 }),
     reach: profiled("web"),
-    weight: 50, // Estimate until the next census with three workers.
+    weight: 73, // Its hosted work at one test worker, scaled to three workers.
     alone: O.none()
   }),
   Partition.make({
@@ -560,7 +600,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-cli-access" }),
     reach: profiled("slow"),
-    weight: 150, // Estimate until the next census.
+    weight: 178, // From the hosted times of both tasks, each beside other work.
     alone: O.none()
   }),
   Partition.make({
@@ -575,7 +615,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-app-map-attack" }),
     reach: profiled("slow"),
-    weight: 118, // Estimate from the file's hosted reading until the next census.
+    weight: 125, // Estimate from the file's hosted reading until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -590,7 +630,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-others", workers: 3 }),
     reach: profiled("slow"),
-    weight: 140, // Estimate until the next census across four sets (~378 worker-seconds at 3 workers).
+    weight: 160, // From its files' median hosted times on three workers.
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
@@ -605,7 +645,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-2", workers: 3 }),
     reach: profiled("slow"),
-    weight: 305, // Measured WriteLimits file in hosted run; short files finish alongside it.
+    weight: 156, // WriteLimits for most of it; the short files finish alongside it.
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
@@ -620,7 +660,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-3", workers: 3 }),
     reach: profiled("slow"),
-    weight: 140, // Estimate until the next census across four sets (~374 worker-seconds at 3 workers).
+    weight: 152, // From its files' median hosted times on three workers.
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
@@ -635,7 +675,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-4", workers: 3 }),
     reach: profiled("slow"),
-    weight: 140, // Estimate until the next census across four sets (~374 worker-seconds at 3 workers).
+    weight: 156, // From its files' median hosted times on three workers.
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
@@ -674,7 +714,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    weight: 112, // Estimate from the measured BrowserAccounts and BrowserHandoff steps.
+    weight: 107, // Measured BrowserAccounts and BrowserHandoff steps.
     alone: O.none()
   }),
   Partition.make({
@@ -684,24 +724,38 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
-    weight: 62, // Estimate until the next census.
+    weight: 45, // Measured hosted work. Above 45 it no longer fits beside verify-others and takes a runner more.
     alone: O.none()
   }),
   Partition.make({
     id: "verify",
-    name: "The search of the model",
+    name: "The search of the catalog's model",
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["verify"],
-      selection: all,
+      selection: PackageSelection.cases.Named.make({ packages: [catalogDomain] }),
       slowSet: O.none(),
-      ahead: O.some(catalogDomain),
       extras: []
     }),
-    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full", concurrency: 3 }),
+    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
     reach: profiled("verify"),
-    weight: 170, // Estimate until the next census with concurrency 3.
+    weight: 145, // Median hosted time of the search nearly alone on its runner.
     alone: O.some("it is one search of the model in one test file, which cannot be divided by file")
+  }),
+  Partition.make({
+    id: "verify-others",
+    name: "The search of the other models",
+    required: "Proofs",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["verify"],
+      selection: PackageSelection.cases.AllBut.make({ packages: [catalogDomain], folders: [] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: modelPart({ times: "turbo-runs-verify-others", propertyRuns: "Full" }),
+    reach: profiled("verify"),
+    weight: 125, // The access model's search, the longest of them, in one forced hosted run.
+    alone: O.none()
   }),
   Partition.make({
     id: "fold",
@@ -725,7 +779,7 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "mutants",
-    name: "A sample of the models' mutants",
+    name: "A sample of the other models' mutants",
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["mutants:sample"],

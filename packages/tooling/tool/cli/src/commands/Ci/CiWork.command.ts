@@ -39,10 +39,10 @@ export const ciWorkCommand = Command.make(
     "The package checks, tests and model checks of each partition a runner holds, as the partition table gives them"
   ),
   Command.withDescription(
-    "`ci.yml`, jobs `parts` and `model`: runs the turbo work of each partition named, one after another and after another's failure too, then names the ones that failed and exits 1. The partition table gives each its workspaces, how many tasks turbo starts at once, the workers of each test run (VITEST_MAX_WORKERS), its set of the app's slow tests (SLOW_SET), and the workspace whose tasks start ahead in a turbo run beside the others. The plan in PLAN gives the tasks; without one, every task of the partition runs. A partition of browser journeys is passed over, since each journey is a step of the workflow. A partition of laws is refused: `check laws --part` runs it."
+    "`ci.yml`, jobs `parts` and `model`: runs the turbo work of each partition named, one after another and after another's failure too, then names the ones that failed and exits 1. The partition table gives each its workspaces, how many tasks turbo starts at once, the workers of each test run (VITEST_MAX_WORKERS), and its set of the app's slow tests (SLOW_SET). The plan in PLAN gives the tasks; without one, every task of the partition runs. A partition of browser journeys is passed over, since each journey is a step of the workflow. A partition of laws is refused: `check laws --part` runs it."
   ),
   examples([
-    { words: "rest-app", does: "Checks, tests and builds the app and the workspaces that share its runner" },
+    { words: "rest-app", does: "Checks, tests and builds the app" },
     {
       words: "--force slow-others web",
       does: "Runs both partitions' tasks again, the second after a failure of the first too"

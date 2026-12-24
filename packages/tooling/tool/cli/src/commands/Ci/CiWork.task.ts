@@ -19,9 +19,9 @@ import { plannedTasks } from "../Check/CheckPackages.command.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { journeysOf, partitionOf, partitionTasks } from "../Check/CiPlan.rules.ts"
-import { workRuns } from "./CiWork.rules.ts"
+import { workRun } from "./CiWork.rules.ts"
 
-/** Runs one partition's turbo work, its runs side by side, and waits for every run before it fails. */
+/** Runs one partition's turbo work and fails when it does. */
 const partitionWork = Effect.fn("Ci.work.partition")(function* (input: {
   readonly id: PartitionId
   readonly force: boolean
@@ -35,17 +35,14 @@ const partitionWork = Effect.fn("Ci.work.partition")(function* (input: {
   if (A.isReadonlyArrayNonEmpty(journeysOf(partition)))
     return yield* Console.log(`ci work ${id}: ${partition.name}: browser journeys, each a step of the workflow`)
   const tasks = yield* plannedTasks({ part: id, whole: partitionTasks(partition) })
-  const runs = workRuns({ partition, tasks, force, shortProperties })
-  if (!A.isReadonlyArrayNonEmpty(runs))
+  const run = workRun({ partition, tasks, force, shortProperties })
+  if (O.isNone(run))
     return yield* RepoError.make({
       path: id,
       message: "The partition table gives this partition no package or turbo work; its own step runs it"
     })
   yield* Console.log(`ci work ${id}: ${partition.name}`)
-  const ended = yield* Effect.forEach(runs, (run) => runTool(run).pipe(Effect.scoped, Effect.result), {
-    concurrency: "unbounded"
-  })
-  yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
+  yield* Effect.scoped(runTool(run.value))
 })
 
 /**

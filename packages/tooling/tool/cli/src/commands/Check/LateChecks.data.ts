@@ -112,12 +112,12 @@ const beforeWeek = [
   ["Check, test and build of the app", 114],
   ["Slow tests (app-map, small packages and the data grid)", 68],
   ["The CLI's tests, the second set", 35],
-  ["The search of the model", 35],
+  ["The search of the catalog's model", 35],
   ["Check and test the catalog's screens", 32],
-  ["Check, test and build (drivers)", 32],
+  ["Check, test and build (drivers but github-actions)", 32],
   ["The app's slow tests, the first set", 30],
   ["The plan of this run", 28],
-  ["A sample of the models' mutants", 22],
+  ["A sample of the other models' mutants", 22],
   ["The model's proofs", 22],
   ["The app's slow tests, the second set", 20],
   ["The root laws, the shared parse, the scratchpad and the tests' configs", 20],
@@ -127,7 +127,7 @@ const beforeWeek = [
   ["Domain verification", 3],
   ["The reasoner on the vocabulary", 3],
   ["The model against the review region", 2],
-  ["Check, test and build (heaviest modeling)", 1],
+  ["Check, test and build (the slowest modeling packages)", 1],
   ["Check, test and build (modeling)", 1],
   ["The root laws, promises", 0],
   ["The root laws, the code", 0],
@@ -143,7 +143,9 @@ const beforeWeek = [
   ["Check, test and build of the app's companions and github-actions", 0],
   ["Slow tests (CLI and access host)", 0],
   ["Browser accounts and handoff", 0],
-  ["A sample of the catalog model's mutants", 0]
+  ["A sample of the catalog model's mutants", 0],
+  ["Check, test and build of the data table and the config file reader", 0],
+  ["The search of the other models", 0]
 ] as const
 
 /**

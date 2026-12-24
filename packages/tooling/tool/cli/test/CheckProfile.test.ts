@@ -989,6 +989,7 @@ const fakePlan = (documents: boolean) =>
           "rest-modeling-heavy",
           "rest-modeling",
           "rest-others",
+          "rest-short",
           "rest-docs",
           "rest-app",
           "rest-app-companions",

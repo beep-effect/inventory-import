@@ -75,6 +75,10 @@ export const partitionWorkspaces = (input: {
   readonly selection: PackageSelection
 }): ReadonlyArray<ProfilePackage> => A.filter(input.packages, (pkg) => selectionTakesPackage(pkg)(input.selection))
 
+/**
+ * Tasks of workspaces a partition does not hold whose reach also keeps one of its own tasks, for the extra step that
+ * task carries: the documentation site's static reference, the grid's typing and the app's kit and Result controls.
+ */
 const partitionExtraTargets: ReadonlyArray<{
   readonly partitionId: PartitionId
   readonly task: string
@@ -82,7 +86,16 @@ const partitionExtraTargets: ReadonlyArray<{
   readonly targetTask: string
 }> = [
   { partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" },
-  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/app", targetTask: "transit" }
+  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/app", targetTask: "transit" },
+  { partitionId: "slow-grid", task: "test:slow", workspace: "@beep/repo-cli", targetTask: "test:slow" },
+  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/access-host", targetTask: "test:slow" },
+  { partitionId: "rest-app", task: "test", workspace: "@beep/agent-record", targetTask: "test" },
+  { partitionId: "rest-app", task: "test", workspace: "@inventory/model-app", targetTask: "test" },
+  { partitionId: "rest-app", task: "test", workspace: "@inventory/patches", targetTask: "test" },
+  { partitionId: "rest-app", task: "test", workspace: "@inventory/review", targetTask: "test" },
+  { partitionId: "rest-app", task: "test", workspace: "@inventory/client", targetTask: "test" },
+  { partitionId: "rest-app", task: "test", workspace: "@beep/vocabulary", targetTask: "test" },
+  { partitionId: "rest-app", task: "test", workspace: "@inventory/catalog-contract", targetTask: "test" }
 ]
 
 const extraTaskTargets = (input: {

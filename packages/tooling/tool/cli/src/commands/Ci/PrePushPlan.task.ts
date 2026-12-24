@@ -27,7 +27,7 @@ import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
-import { CiPlan, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import {
   allocates,
@@ -276,13 +276,15 @@ const filtersOf = Effect.fn("PrePush.filters")(function* (
   return packageFilters(selection.value)
 })
 
-/** The partitions that run the app's slow tests, one for each set of its files. */
-const slowSetPartitions: ReadonlyArray<PartitionId> = [
-  "slow-app-first",
-  "slow-others",
-  "slow-app-third",
-  "slow-app-fourth"
-]
+/** The partitions that run the app's slow tests, one for each set of its files, in the sets' order. */
+const slowSetPartitions: ReadonlyArray<PartitionId> = A.getSomes(
+  A.map(SlowSetName.literals, (set) =>
+    A.findFirst(
+      partitions,
+      ({ work }) => PartitionWork.guards.Turbo(work) && O.exists(work.slowSet, (entry) => entry.set === set)
+    ).pipe(O.map(({ id }) => id))
+  )
+)
 
 /** The step of one set of the app's slow tests: its workspaces and its `SLOW_SET`, as the table gives CI's job both. */
 const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
@@ -307,18 +309,10 @@ const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
 const defaultWebTasks: ReadonlyArray<string> = ["check", "lint", "test"]
 
 /** The package and follow-up partitions grouped into the non-document step block. */
-const restPartitions: ReadonlyArray<PartitionId> = [
-  "rest-longest",
-  "rest-catalog-domain",
-  "rest-drivers",
-  "rest-modeling-heavy",
-  "rest-modeling",
-  "rest-others",
-  "rest-docs",
-  "rest-app",
-  "rest-app-companions",
-  "cli-tests-second"
-]
+const restPartitions: ReadonlyArray<PartitionId> = A.map(
+  A.filter(partitions, ({ id, work }) => PartitionWork.guards.Packages(work) || id === "cli-tests-second"),
+  ({ id }) => id
+)
 
 /** The tasks allocated to a partition in `plan`, when the plan carried a narrowed task list for it. */
 const partitionTasksOf = (input: {
@@ -399,6 +393,7 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
     yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
     yield* packageStep({ partition: "rest-modeling", name: "CI packages (modeling packages)" }),
+    yield* packageStep({ partition: "rest-short", name: "CI packages (the data table and the config file reader)" }),
     yield* packageStep({ partition: "rest-others", name: "CI packages (other workspaces)" }),
     [
       runs("rest-docs") && runsDocsBuild,
@@ -464,7 +459,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       runs("slow-grid") || runs("slow-cli-access") || runs("slow-app-map-attack") || A.some(slowSetPartitions, runs),
     reviewers: A.some(["two-reviewers", "journeys-second", "journeys-third"] as const, runs),
     prove: runs("prove"),
-    verify: runs("verify"),
+    verify: A.some(["verify", "verify-others"] as const, runs),
     fold: A.some(["fold", "fold-second", "mutants", "mutants-catalog"] as const, runs),
     reason: runs("reason"),
     fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),

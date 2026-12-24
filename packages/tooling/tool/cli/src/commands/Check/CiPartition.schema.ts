@@ -42,6 +42,7 @@ export const PartitionId = LiteralKit([
   "rest-modeling-heavy",
   "rest-modeling",
   "rest-others",
+  "rest-short",
   "rest-docs",
   "rest-app",
   "rest-app-companions",
@@ -68,6 +69,7 @@ export const PartitionId = LiteralKit([
   "journeys-third",
   "prove",
   "verify",
+  "verify-others",
   "fold",
   "fold-second",
   "mutants",
@@ -103,6 +105,7 @@ export declare namespace PartitionId {
     | "rest-modeling-heavy"
     | "rest-modeling"
     | "rest-others"
+    | "rest-short"
     | "rest-docs"
     | "rest-app"
     | "rest-app-companions"
@@ -129,6 +132,7 @@ export declare namespace PartitionId {
     | "journeys-third"
     | "prove"
     | "verify"
+    | "verify-others"
     | "fold"
     | "fold-second"
     | "mutants"
@@ -589,13 +593,10 @@ export declare namespace StartedJob {
  * **Details**
  *
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
- * of named tasks for the selected workspaces, with an optional `SLOW_SET` and an optional workspace that starts
- * `ahead`; `Laws` is the selected laws of one half of the root laws; `Journeys` is browser journeys, one after
- * another, with any extra steps run beside them; `Started` is a job of its own that runs its own steps, which the plan
- * starts or leaves out and no matrix holds. Each of the first two carries the steps it runs beside its main one.
- *
- * Turbo starts the tasks it is given in an order of its own, so a long task can start last and end the job alone. The
- * workspace `ahead` names starts at once in a turbo run of its own, one task at a time, beside the run of the others.
+ * of named tasks for the selected workspaces, with an optional `SLOW_SET`; `Laws` is the selected laws of one half of
+ * the root laws; `Journeys` is browser journeys, one after another, with any extra steps run beside them; `Started` is
+ * a job of its own that runs its own steps, which the plan starts or leaves out and no matrix holds. Each of the first
+ * two carries the steps it runs beside its main one.
  *
  * @see {@link PartitionWork.Encoded} for the input alternatives including `Packages.Encoded` and `Turbo.Encoded`
  * @category models
@@ -608,14 +609,6 @@ export const PartitionWork = S.TaggedUnion({
     ),
     selection: PackageSelection,
     slowSet: S.OptionFromNullOr(SlowSet),
-    ahead: S.NonEmptyString.pipe(
-      S.OptionFromNullOr,
-      S.annotateKey({
-        description:
-          "The workspace whose tasks start at once, in a turbo run beside the others; null runs them together"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
     extras
   },
   Laws: { shard: LawsShard, laws: LawSelection },
@@ -665,8 +658,7 @@ export declare namespace PartitionWork {
    */
   export namespace Turbo {
     /**
-     * The `Turbo` case of `PartitionWork` in its serialized form, with `tasks`, `selection`, `slowSet`, `ahead`,
-     * `extras`.
+     * The `Turbo` case of `PartitionWork` in its serialized form, with `tasks`, `selection`, `slowSet`, `extras`.
      *
      * @category models
      */
@@ -675,7 +667,6 @@ export declare namespace PartitionWork {
       readonly tasks: ReadonlyArray<string>
       readonly selection: PackageSelection.Encoded
       readonly slowSet: SlowSet.Encoded | null
-      readonly ahead: string | null
       readonly extras: ReadonlyArray<PartitionExtra.Encoded>
     }
   }

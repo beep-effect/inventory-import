@@ -252,9 +252,13 @@ describe("what a job is to a change", () => {
   it("is reached when the plan allocates a partition its name holds, and not otherwise", () => {
     expect(jobVerdict({ name: "The root laws", allocated, table: partitions })).toBe("Reached")
     expect(jobVerdict({ name: "Fleet / The root laws", allocated, table: partitions })).toBe("Reached")
-    expect(jobVerdict({ name: "The search of the model", allocated, table: partitions })).toBe("NotReached")
+    expect(jobVerdict({ name: "The search of the catalog's model", allocated, table: partitions })).toBe("NotReached")
     expect(
-      jobVerdict({ name: "The root laws + The search of the model", allocated: ["verify"], table: partitions })
+      jobVerdict({
+        name: "The root laws + The search of the catalog's model",
+        allocated: ["verify"],
+        table: partitions
+      })
     ).toBe("Reached")
     expect(jobVerdict({ name: "Fleet / The root laws + The documentation laws", allocated, table: partitions })).toBe(
       "Reached"
@@ -287,7 +291,12 @@ describe("what a job is to a change", () => {
       ["Check, test and build (all but the two longest)", "rest-modeling", O.some("turbo-runs-rest")],
       ["Slow tests and the data grid", "slow-app-map-attack", O.some("turbo-runs-slow")],
       ["Username and import series", "two-reviewers", O.none()],
-      ["The app's slow tests, the first half", "slow-app-third", O.some("turbo-runs-slow-2")]
+      ["The app's slow tests, the first half", "slow-app-third", O.some("turbo-runs-slow-2")],
+      ["Check, test and build (all but the two longest)", "rest-short", O.some("turbo-runs-rest")],
+      ["Check, test and build (drivers)", "rest-app-companions", O.some("turbo-runs-rest-drivers")],
+      ["Check, test and build (heaviest modeling)", "rest-drivers", O.some("turbo-runs-rest-modeling-heavy")],
+      ["The search of the model", "verify-others", O.some("turbo-runs-verify")],
+      ["A sample of the models' mutants", "mutants-catalog", O.some("turbo-runs-mutants")]
     ]
     for (const [name, child, artifact] of cases) {
       expect(jobVerdict({ name, allocated: [child], table: partitions }), `${name} -> ${child}`).toBe("Reached")
@@ -301,9 +310,9 @@ describe("what a job is to a change", () => {
     expect(
       timesArtifactOf({ name: "The model's proofs + The reasoner on the vocabulary", table: partitions })
     ).toStrictEqual(O.some("turbo-runs-prove"))
-    expect(timesArtifactOf({ name: "The model's proofs + The search of the model", table: partitions })).toStrictEqual(
-      O.some("turbo-runs-prove-verify")
-    )
+    expect(
+      timesArtifactOf({ name: "The search of the other models + The model's proofs", table: partitions })
+    ).toStrictEqual(O.some("turbo-runs-verify-others-prove"))
     expect(timesArtifactOf({ name: "Two reviewers on one draft", table: partitions })).toStrictEqual(O.none())
   })
 
@@ -373,7 +382,9 @@ describe("what a task is to a change", () => {
     expect(A.map(taskVerdicts({ tasks, forced: true }), tagOf)).toStrictEqual(["Reached", "Irrelevant:ForcedRun"])
     expect(forcedJob({ name: "The root laws", event: "merge_group", table: partitions })).toBe(true)
     expect(forcedJob({ name: "The root laws", event: "pull_request", table: partitions })).toBe(false)
-    expect(forcedJob({ name: "The search of the model", event: "merge_group", table: partitions })).toBe(false)
+    expect(forcedJob({ name: "The search of the catalog's model", event: "merge_group", table: partitions })).toBe(
+      false
+    )
   })
 
   it("follows a reach through a chain of tasks waited for", () => {

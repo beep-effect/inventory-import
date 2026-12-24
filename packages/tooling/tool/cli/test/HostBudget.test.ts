@@ -63,7 +63,7 @@ import {
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
-import { workRuns } from "../src/commands/Ci/CiWork.rules.ts"
+import { workRun } from "../src/commands/Ci/CiWork.rules.ts"
 import { pushHost } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { toolThreadArgs } from "../src/internal/toolThreads.ts"
 import { consoleMark, linesSince, printedSince } from "./support/console.ts"
@@ -1352,10 +1352,13 @@ layer(here)("CI's check", (it) => {
       // The package checks start from the partition table, through `ci work`.
       const packages = A.flatMap(partitions, (partition) =>
         PartitionWork.guards.Packages(partition.work)
-          ? A.map(workRuns({ partition, tasks: [], force: true, shortProperties: false }), ({ args, env }) => ({
-              run: A.join(args, " "),
-              env
-            }))
+          ? workRun({ partition, tasks: [], force: true, shortProperties: false }).pipe(
+              O.map(({ args, env }) => ({
+                run: A.join(args, " "),
+                env
+              })),
+              O.toArray
+            )
           : []
       )
       expect(packages.length).toBeGreaterThan(0)

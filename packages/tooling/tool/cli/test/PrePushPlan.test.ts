@@ -40,9 +40,9 @@ import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.t
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
-import { Allocation, CiPlan, LeftOut, LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
+import { Allocation, CiPlan, LeftOut, LeftOutReason, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import { planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
+import { packageFilters, planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
 import {
   Ceilings,
   HostBudgetFile,
@@ -102,6 +102,7 @@ const planWith = Effect.fn("planWith")(function* ({
                 "rest-modeling-heavy",
                 "rest-modeling",
                 "rest-others",
+                "rest-short",
                 "rest-docs",
                 "rest-app",
                 "rest-app-companions"
@@ -269,6 +270,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--",
               "--filter=./packages/drivers/**",
               "--filter=!@beep/github-actions",
+              "--filter=@beep/epistemics",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -286,7 +288,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@beep/rdf",
               "--filter=@beep/lockfiles",
               "--filter=@beep/toml",
-              "--filter=@beep/epistemics",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -307,13 +308,23 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/lockfiles",
               "--filter=!@beep/toml",
               "--filter=!@beep/epistemics",
-              "--filter=@inventory/data-table",
-              "--filter=@beep/config-file",
               "--filter=@beep/nlp-processing",
               "--filter=@beep/app-map",
               "--filter=@beep/file-processing",
               "--filter=@beep/langextract",
               "--filter=@beep/mcp-kit",
+              ...packageOptions
+            ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (the data table and the config file reader)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=@inventory/data-table",
+              "--filter=@beep/config-file",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -337,13 +348,13 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/vocabulary",
               "--filter=!@inventory/catalog-contract",
               "--filter=!@beep/github-actions",
-              "--filter=!@inventory/data-table",
-              "--filter=!@beep/config-file",
               "--filter=!@beep/nlp-processing",
               "--filter=!@beep/app-map",
               "--filter=!@beep/file-processing",
               "--filter=!@beep/langextract",
               "--filter=!@beep/mcp-kit",
+              "--filter=!@inventory/data-table",
+              "--filter=!@beep/config-file",
               "--filter=!./packages/drivers/**",
               "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
@@ -465,6 +476,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI packages (drivers)": [2, 1],
   "CI packages (heaviest modeling packages)": [2, 1],
   "CI packages (modeling packages)": [2, 1],
+  "CI packages (the data table and the config file reader)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
   "CI slow tests (first)": [2, 2],
@@ -615,6 +627,22 @@ describe("the push's plan", () => {
   )
 
   it.effect(
+    "has a step on the workspaces of every partition of package checks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const steps = yield* planWith({ documents: false, stage: "reached" })
+      for (const partition of partitions) {
+        if (!PartitionWork.guards.Packages(partition.work)) continue
+        const filters = packageFilters(partition.work.selection)
+        const holding = A.filter(
+          steps,
+          ({ args }) => A.contains(args, "packages") && A.every(filters, (filter) => A.contains(args, filter))
+        )
+        expect(holding, partition.id).toHaveLength(1)
+      }
+    })
+  )
+
+  it.effect(
     "agrees with ci plan on a single-package change, printing the plan in the hook's receipt and selecting only what it allocates",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const checks: ReadonlyArray<string> = ["check", "lint", "test"]
@@ -678,7 +706,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 23 of 41 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 24 of 43 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -691,6 +719,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI packages (drivers)",
         "CI ONLY: CI packages (heaviest modeling packages)",
         "CI ONLY: CI packages (modeling packages)",
+        "CI ONLY: CI packages (the data table and the config file reader)",
         "CI ONLY: CI packages (other workspaces)",
         "CI ONLY: CI static reference",
         "CI ONLY: CI kit and Result controls",
@@ -1173,6 +1202,7 @@ describe("the draft path", () => {
         "CI packages (drivers)",
         "CI packages (heaviest modeling packages)",
         "CI packages (modeling packages)",
+        "CI packages (the data table and the config file reader)",
         "CI packages (other workspaces)"
       ])
     })
@@ -1318,6 +1348,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI packages (drivers)", "2x1", "2x1"],
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
         ["CI packages (modeling packages)", "2x1", "2x1"],
+        ["CI packages (the data table and the config file reader)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI kit and Result controls", "no turbo", "no turbo"],
@@ -1325,16 +1356,17 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (first)", "2x2", "2x2"],
         ["CI slow tests (second)", "2x2", "2x2"],
         ["CI slow tests (third)", "2x2", "2x2"],
+        ["CI slow tests (fourth)", "2x2", "2x2"],
         ["CI slow tests (other workspaces)", "2x2", "2x2"],
         ["CI slow tests (CLI and access host)", "2x2", "2x2"],
         ["CI slow tests (app-map attack)", "2x2", "2x2"],
+        ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
         ["CI API reference", "no turbo", "no turbo"],
         ["CI browser accounts", "no turbo", "no turbo"],
         ["CI username", "no turbo", "no turbo"],
         ["CI browser handoff", "no turbo", "no turbo"],
         ["CI import series", "no turbo", "no turbo"],
-        ["CI data grid", "no turbo", "no turbo"],
         // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
@@ -1361,6 +1393,7 @@ describe("the push's widths on this host's budget", () => {
         "rest-modeling-heavy",
         "rest-modeling",
         "rest-others",
+        "rest-short",
         "rest-docs",
         "rest-app",
         "rest-app-companions",
@@ -1388,6 +1421,7 @@ describe("the push's widths on this host's budget", () => {
                 "rest-modeling-heavy",
                 "rest-modeling",
                 "rest-others",
+                "rest-short",
                 "rest-docs",
                 "rest-app",
                 "rest-app-companions",
