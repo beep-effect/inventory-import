@@ -693,10 +693,15 @@ const modelOf = (input: {
   readonly inputHash: string
 }): DocModel.Encoded => {
   const modules = A.dedupeWith(input.modules, (self, that) => self.moduleName === that.moduleName)
-  const unique = A.dedupeWith(
-    A.flatMap(input.modules, (module): ReadonlyArray<DocApi.Encoded> => module.apis),
-    (self: DocApi.Encoded, that: DocApi.Encoded) => self.id === that.id
-  )
+  // Keyed by id: comparing each record with every one kept takes seconds over the whole workspace. The map gives its
+  // values in the order they were first set.
+  const firstById = MutableHashMap.empty<string, DocApi.Encoded>()
+  for (const module of input.modules) {
+    for (const api of module.apis) {
+      if (!MutableHashMap.has(firstById, api.id)) MutableHashMap.set(firstById, api.id, api)
+    }
+  }
+  const unique = firstById.pipe(MutableHashMap.values, A.fromIterable)
   const byFqn = A.groupBy(unique, (api) => api.apiFqn)
   const counted = A.map(unique, (api) => ({
     ...api,

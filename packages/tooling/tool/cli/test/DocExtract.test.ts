@@ -4,8 +4,9 @@
  * its declarations, a re-export with its block above the statement and `export * as`), a block is split into its
  * sections, titled examples and tags (`@deprecated`, a member's `@default`), and each link resolves through an import
  * alias, a barrel's re-export and a member, also when it is written over two lines, or is listed as unresolved. A kit
- * file is no module. The model decodes against its schema, a second forced run an hour later writes the same bytes,
- * and a change to a config the package extends or to another package's file makes the model stale.
+ * file is no module. Of two files that share a module's name, the first keeps the records both declare. The model
+ * decodes against its schema, a second forced run an hour later writes the same bytes, and a change to a config the
+ * package extends or to another package's file makes the model stale.
  *
  * @packageDocumentation
  */
@@ -649,6 +650,37 @@ describe("docs model", () => {
         "unresolved-link",
         "see-purpose",
         "missing-description"
+      ])
+    })
+  )
+
+  it.effect(
+    "keeps the first record of an id that two files share, and every record in the order it was read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/fixture/src/Twin.ts"
+      const folder = "packages/fixture/src/Twin/index.ts"
+      const model = yield* inTree(
+        {
+          "packages/fixture/package.json": tree["packages/fixture/package.json"],
+          "packages/fixture/tsconfig.json": tree["packages/fixture/tsconfig.json"],
+          "tsconfig.base.json": tree["tsconfig.base.json"],
+          [file]: "export const zebra = 1\nexport const shared = 1\nexport const apple = 1\n",
+          [folder]: "export const mango = 2\nexport const shared = 2\nexport const banana = 2\n"
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          const extractor = yield* Layer.build(DocExtractorLive)
+          const docs = Context.get(extractor, DocExtractor)
+          const packages = yield* docs.packages
+          return yield* docs.model({ packages, generatedAt: O.none() })
+        })
+      )
+      expect(A.map(model.apis, (api) => [api.apiName, api.source.file])).toEqual([
+        ["zebra", file],
+        ["shared", file],
+        ["apple", file],
+        ["mango", folder],
+        ["banana", folder]
       ])
     })
   )
