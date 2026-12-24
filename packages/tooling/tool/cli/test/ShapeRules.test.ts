@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
+import { sharedSpecs, sharedTasks } from "../src/commands/Check/SharedLaws.task.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
@@ -29,7 +30,7 @@ import {
 } from "../src/commands/Laws/ShapeRules.check.ts"
 import { SweepFinding, sweepFiles, sweepLower, sweepPlaces, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
-import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
+import { listedLaw, listedSentence, listedTogether, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   clearSecretFields,
   generatorsNotDual,
@@ -558,3 +559,49 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 })
+
+it.effect(
+  "runs every shared law and reports exactly what the separate rules report",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    expect(sharedTasks).toEqual([
+      "cause-string:check",
+      "comment-paths:check",
+      "die:check",
+      "dual:check",
+      "empty-checks:check",
+      "fn-return:check",
+      "hazards:check",
+      "loggers:check",
+      "metrics:check",
+      "module-headers:check",
+      "native-arrays:check",
+      "opaque-structs:check",
+      "reporting:check",
+      "runs:check",
+      "schema-types:check",
+      "scopes:check",
+      "service-shape:check",
+      "span-keys:check",
+      "squash:check",
+      "swallow:check"
+    ])
+    expect(sharedSpecs).toHaveLength(24)
+    yield* inTree(
+      {
+        "packages/x/src/Login.ts": 'import * as S from "effect/Schema"\nconst Login = S.Struct({ password: S.String })',
+        "packages/x/test/File.test.ts": "export const pair = (first: string, second: string) => first + second"
+      },
+      Effect.gen(function* () {
+        yield* onMain()
+        const separate = yield* Effect.forEach(
+          sharedSpecs,
+          (spec) => Effect.map(listedLaw(spec), A.map(listedSentence(spec))),
+          { concurrency: 1 }
+        )
+        const together = yield* listedTogether(sharedSpecs)
+        expect(together).toEqual(A.flatten(separate))
+        expect(printed({ lines: together })).toContain(`err: packages/x/src/Login.ts:2  ${secretFieldsSpec.instead}`)
+      })
+    )
+  })
+)

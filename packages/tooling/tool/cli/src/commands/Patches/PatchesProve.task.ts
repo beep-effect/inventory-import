@@ -70,7 +70,12 @@ export const PatchesProveFinding = S.TaggedUnion({
   },
   Held: { patches: S.Int.pipe(S.annotateKey({ description: "How many patches were proved needed" })) },
   PassesWithout: { patch, test },
-  NotItsOwn: { patch, test, onTop },
+  NotItsOwn: {
+    patch,
+    test,
+    onTop,
+    said: S.String.pipe(S.annotateKey({ description: "The control run's test failure" }))
+  },
   DidNotRun: { patch, test, said: S.String.pipe(S.annotateKey({ description: "What the run said" })) },
   Unread: { folder: S.String.pipe(S.annotateKey({ description: "The package's folder of patches, from the root" })) },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many patches are not proved needed" })) }
@@ -101,9 +106,9 @@ export const PatchesProveFinding = S.TaggedUnion({
         err(
           `${file}: its test ${path} passes with this patch left out and the others applied. If the library fixed the defect, drop the patch (docs/patches.md, "Dropping a patch"); if not, the test does not test this patch`
         ),
-      NotItsOwn: ({ patch: file, test: path, onTop: later }) =>
+      NotItsOwn: ({ patch: file, test: path, onTop: later, said }) =>
         err(
-          `${file}: its test ${path} fails with this patch applied once ${listed(later)} is left out, so the test is of that later patch and shows nothing about this one. Give this patch a test of what it alone fixes`
+          `${file}: its test ${path} fails with this patch applied once ${listed(later)} is left out. The run did not isolate this patch.\n${said}`
         ),
       DidNotRun: ({ patch: file, test: path, said }) =>
         err(`${file}: its test ${path} did not run without the patch, so nothing is shown: ${said}`),
@@ -200,7 +205,7 @@ export declare namespace PatchesProveFinding {
    */
   export namespace NotItsOwn {
     /**
-     * The `NotItsOwn` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`, `onTop`.
+     * The `NotItsOwn` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`, `onTop`, `said`.
      *
      * @category models
      */
@@ -209,6 +214,7 @@ export declare namespace PatchesProveFinding {
       readonly patch: string
       readonly test: string
       readonly onTop: ReadonlyArray<string>
+      readonly said: string
     }
   }
   /**
@@ -393,6 +399,41 @@ export const withoutPatches: {
     return taken.code === 0 ? O.none<string>() : O.some(firstLine(taken.stderr))
   })
 )
+
+/** Only the failing control run needs the assertions. Their shape never decides the proof. */
+class FailureReport extends S.Opaque<FailureReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    testResults: S.Array(
+      S.Struct({
+        assertionResults: S.Array(
+          S.Struct({
+            fullName: S.String.pipe(S.annotateKey({ description: "The test and its enclosing suites" })),
+            failureMessages: S.Array(S.String).pipe(S.annotateKey({ description: "Vitest errors for this test" }))
+          })
+        ).pipe(S.annotateKey({ description: "The tests in one file" }))
+      })
+    ).pipe(S.annotateKey({ description: "The files Vitest ran" }))
+  }).pipe($I.annotate("FailureReport", { description: "The test failures in a Vitest JSON report" }))
+) {}
+
+const controlFailure = Effect.fnUntraced(function* (copy: string): Effect.fn.Return<string, never, Repo> {
+  const repo = yield* Repo
+  return yield* repo
+    .json(FailureReport)(repo.join(copy, ".result.json"))
+    .pipe(
+      Effect.match({
+        onFailure: (error) => error.message,
+        onSuccess: ({ testResults }) => {
+          const messages = A.flatMap(testResults, ({ assertionResults }) =>
+            A.flatMap(assertionResults, ({ fullName, failureMessages }) =>
+              A.map(failureMessages, (message) => `${fullName}: ${message}`)
+            )
+          )
+          return O.getOrElse(A.head(messages), () => "Vitest recorded a failed test without a message")
+        }
+      })
+    )
+})
 
 /**
  * What one test run beside a package came to: some test failed, with how many; none failed and some passed; or it
@@ -678,7 +719,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
       const later = A.map(left.refused, (other) => other.name)
       if (A.isReadonlyArrayEmpty(later)) return cases.Proved.make({ patch: file.file, failed, onTop: later })
 
-      // With this patch and without the later ones: the test has to pass, or its failure above was theirs.
+      // With this patch and without the later ones: the test has to pass, or the run does not isolate this patch.
       const beside = repo.join(root, `${stem}.with`)
       const kept = yield* put(beside, later)
       if (patchPreparation.isStopped(kept)) return notRun(kept.reason)
@@ -688,10 +729,13 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
         )
       }
       const withIt = yield* runIn(beside, testFile)
-      return RunOutcome.match(withIt, {
-        Unread: ({ said }) => notRun(said),
-        Failed: () => cases.NotItsOwn.make({ patch: file.file, test: from, onTop: later }),
-        Passed: () => cases.Proved.make({ patch: file.file, failed, onTop: later })
+      return yield* RunOutcome.match(withIt, {
+        Unread: ({ said }) => Effect.succeed(notRun(said)),
+        Failed: () =>
+          Effect.map(controlFailure(beside), (said) =>
+            cases.NotItsOwn.make({ patch: file.file, test: from, onTop: later, said })
+          ),
+        Passed: () => Effect.succeed(cases.Proved.make({ patch: file.file, failed, onTop: later }))
       })
     })
     return yield* Effect.forEach(set.patches, proveOne, { concurrency: 1 })

@@ -52,9 +52,8 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
 })
 
 /**
- * What turbo runs for the laws: every law of `rootLaws`, but the laws that compare their ledger with main, which run
- * together in the one task `ledger-laws:check` (`ledgerLaws`). Each of them
- * is still a law of `rootLaws` and a task of its own, run by hand by its name.
+ * Turbo runs the ledger comparisons together and the cached laws with identical inputs together.
+ * Their individual tasks remain available for a direct run by name.
  *
  * @category programs
  */
@@ -65,24 +64,26 @@ export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Retu
 > {
   const laws = yield* rootLaws()
   const together = A.map(LedgerLaw.literals, (law) => `${lawPackage}#${ledgerLawTask(law)}`)
-  // A repository built by a test may declare no such task: its ledger laws then run each in a task of its own.
-  return A.contains(laws, `${lawPackage}#ledger-laws:check`)
-    ? A.filter(laws, (law) => !A.contains(together, law))
-    : laws
+  // Smaller fixtures may declare only the individual tasks.
+  const grouped = A.contains(laws, `${lawPackage}#ledger-laws:check`) ? together : []
+  if (!A.contains(laws, `${lawPackage}#shared-laws:check`)) return A.filter(laws, (law) => !A.contains(grouped, law))
+  const { sharedTasks } = yield* Effect.promise(() => import("./SharedLaws.task.ts"))
+  const replaced = [...grouped, ...A.map(sharedTasks, (task) => `${lawPackage}#${task}`)]
+  return A.filter(laws, (law) => !A.contains(replaced, law))
 })
 
 /**
  * The laws that take longest, longest first, with their times in CI's laws job (ten laws at once on four cores).
  * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
  * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
- * passed over.
+ * passed over. Keep the remaining root laws in one Turbo run so its concurrency limit also covers the patch proofs.
  *
  * @category constants
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
   `${lawPackage}#ledger-laws:check`, // the 23 ledger laws, one after another
-  `${lawPackage}#dual:check` // 105 to 164 s inside ledger-laws:check before it became a task of its own
+  `${lawPackage}#shared-laws:check`
 ]
 
 /**

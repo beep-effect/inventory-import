@@ -186,7 +186,14 @@ export const runsOfPull = (input: {
 /** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
 const partitionsNamed = (input: { readonly name: string; readonly table: ReadonlyArray<Partition> }) =>
   A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
-    A.findFirst(input.table, (partition) => partition.name === part)
+    // A window can straddle a job rename. The partition ids and artifact names stayed the same.
+    A.findFirst(
+      input.table,
+      (partition) =>
+        partition.name === part ||
+        (partition.id === "laws-ledgers" && part === "The root laws, the three longest") ||
+        (partition.id === "laws-scratch" && part === "The root laws, the scratchpad's tests")
+    )
   )
 
 /**

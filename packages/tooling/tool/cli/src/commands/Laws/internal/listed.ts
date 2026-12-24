@@ -1473,3 +1473,47 @@ const listedRun = Effect.fn("listed.listedLawOf")(function* (law: {
  * @category programs
  */
 export const listedLaw = (spec: ListedSpec) => listedLawOf({ spec, only: [] })
+
+/**
+ * Run ledger-free laws in file order. Each source tree lives only while its readers run. Keep the
+ * findings in spec order, including separate results for every rule in a multi-rule command.
+ *
+ * @category programs
+ */
+export const listedTogether = Effect.fn("listed.together")(function* (
+  specs: ReadonlyArray<ListedSpec>
+): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const repo = yield* Repo
+  const hashedKit = yield* hashedKitFiles()
+  const reads = (file: string) => readsFileOf({ file, hashedKit })
+  const listed = yield* committedFiles((file) => A.some(specs, reads(file)))
+  if (Result.isFailure(listed)) {
+    const failed = refusedWith([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
+    return A.flatMap(specs, (spec) => A.map(failed, listedSentence(spec)))
+  }
+  const results = A.map(specs, (spec) => ({ spec, problems: A.empty<ListedFinding>() }))
+  yield* Effect.forEach(
+    listed.success,
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
+      const source = yield* repo.text(repo.join(repo.root, file))
+      const reader = listedReader({ file, source })
+      for (const { spec, problems } of results) {
+        if (!reads(file)(spec)) continue
+        const found = LawRead.$match(reader(spec.offsets), {
+          Stopped: ({ line, unread }) =>
+            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
+          Read: ({ found }) => heldTo({ spec, file, found, ledger: {}, quiet: false })
+        })
+        for (const finding of found) problems.push(finding)
+      }
+    }),
+    { concurrency: 1, discard: true }
+  )
+  return A.flatMap(results, ({ spec, problems }) => {
+    if (O.isSome(spec.ledger)) return [err(`${spec.check} needs a separate ledger comparison`)]
+    const findings = A.isReadonlyArrayNonEmpty(problems)
+      ? refusedWith(problems)
+      : A.of<ListedFinding>(ListedFinding.cases.Clean.make({}))
+    return A.map(findings, listedSentence(spec))
+  })
+})

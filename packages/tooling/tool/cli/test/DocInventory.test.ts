@@ -11,7 +11,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
-import { Project } from "ts-morph"
+import { Project, ts } from "ts-morph"
 
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
@@ -27,6 +27,28 @@ import { readSource } from "../src/commands/Docs/DocSource.rules.ts"
 import { inGitTree, json } from "./support/tree.ts"
 
 describe("documentation link inventory", () => {
+  it("reads import.meta in an ES module package without a CommonJS diagnostic", () => {
+    const project = new Project({
+      useInMemoryFileSystem: true,
+      compilerOptions: {
+        noLib: true,
+        types: [],
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext
+      }
+    })
+    project.getFileSystem().writeFileSync("/package.json", json({ type: "module" }))
+    const reader = project.createSourceFile("/src/Reader.ts", "export const source = import.meta.url")
+    const other = project.createSourceFile("/src/Other.ts", "export const value = 1")
+    const program = project.getProgram().compilerObject
+    for (const file of [reader, other]) {
+      expect(file.compilerNode.impliedNodeFormat).toBe(ts.ModuleKind.ESNext)
+      expect(A.map(program.getSemanticDiagnostics(file.compilerNode), (diagnostic) => diagnostic.code)).not.toContain(
+        1470
+      )
+    }
+  })
+
   it("separates consecutive blocks, signatures and private docs from text in strings", () => {
     const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { noLib: true, types: [] } })
     const file = "src/Read.ts"

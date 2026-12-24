@@ -450,20 +450,20 @@ copied tests included, with no override.
   (`private-paths`), what is installed (`patches:check`), or a container (`ledger-laws:check`). Whether a law's inputs
   are the files it really reads is not held: that is the review of its task. It reads nothing else, so turbo replays
   it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.
-- **Every ledger law that reads nothing of main is replayed, and the rest run together**
-  ([check-selection](../goals/check-selection/SPEC.md), step 3b; Benjamin, 2026-12-06,
-  explorations/check-selection/decisions/2026-12-06-ledger-laws-that-read-nothing-from-main-become-cached-tasks.md):
-  the 25 laws whose ledger is held against main's (`LedgerLaw`,
-  `packages/tooling/tool/cli/src/commands/Check/LedgerLaws.schema.ts`) run one after another in one process,
-  `ledger-laws:check`, which turbo never replays. The 21 that read no ledger and nothing of main are each a task of
-  their own that names what it reads, and turbo replays it while none of that changed: `cause-string`, `die`, `dual`,
-  `empty-checks`, `fn-return`, `hazards`, `loggers`, `metrics`, `module-headers`, `native-arrays`, `opaque-structs`,
-  `reporting`, `runs`, `schema-types`, `scopes`, `service-shape`, `span-keys`, `squash` and `swallow` read the code git
-  would commit, the kit's manifests, every `.gitignore` and `bun.lock`; `scripts` (a file's name) and
-  `decision-pointers` (a `governs:` entry names a file that must be there) read every file. Each names the CLI's
-  source and waits for its `transit`, which brings in the libraries the CLI imports. `dual`, the longest, starts first
-  beside `promises` and `ledger-laws`. `packages/tooling/tool/cli/test/TurboCache.test.ts` holds each to its inputs
-  and its cache.
+- **Every ledger comparison runs against main, and source laws with the same inputs share one parse**
+  ([check-selection](../goals/check-selection/SPEC.md), step 3b,
+  [Benjamin’s December 24 decision](../explorations/ci-sharding/decisions/2026-12-24-shared-law-parse.md)).
+  Turbo never replays `ledger-laws:check`. Its workers run the comparisons named by `LedgerLaw` in
+  `packages/tooling/tool/cli/src/commands/Check/LedgerLaws.schema.ts`.
+  The cached task `shared-laws:check` parses each file once and reports every rule separately for these twenty laws:
+  `cause-string`, `comment-paths`, `die`, `dual`, `empty-checks`, `fn-return`, `hazards`, `loggers`, `metrics`,
+  `module-headers`, `native-arrays`, `opaque-structs`, `reporting`, `runs`, `schema-types`, `scopes`, `service-shape`,
+  `span-keys`, `squash` and `swallow`. Its inputs include the code git would commit, the kit’s manifests,
+  every `.gitignore`, `bun.lock` and the CLI’s source and dependencies. The individual commands remain available.
+  `scripts` and `decision-pointers` each keep their own task because they read every file. `provenance` also keeps
+  its own task because it additionally reads the goal packets. `packages/tooling/tool/cli/test/TurboCache.test.ts`
+  checks the cache inputs and `packages/tooling/tool/cli/test/ShapeRules.test.ts` compares the separate results
+  with the shared report.
 - **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
   `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
   workspace's task of the full tier (`check`, `lint`, `test`, `build`, `prove`, `verify`, `fold`, `mutants:sample`,
