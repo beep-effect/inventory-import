@@ -53,6 +53,7 @@ const WorkflowRunCompletedStatus = LiteralKit(["completed"]).pipe(
  * run.conclusion // => "success"
  * ```
  *
+ * @see {@link WorkflowRunStatus.Encoded} for the `id`, `status`, `conclusion` and `url` fields
  * @category models
  */
 export class WorkflowRunStatus extends S.Class<WorkflowRunStatus, { readonly brand: unique symbol }>(
@@ -102,6 +103,7 @@ export declare namespace WorkflowRunStatus {
   /**
    * {@link WorkflowRunStatus} as it is encoded.
    *
+   * @see {@link WorkflowRunStatus} for the schema that checks the `id`, `status`, `conclusion` and `url` fields
    * @category models
    */
   export interface Encoded {
@@ -130,6 +132,7 @@ export declare namespace WorkflowRunStatus {
  * workflow.state // => "active"
  * ```
  *
+ * @see {@link WorkflowInfo.Encoded} for the `id`, `name`, `path` and `state` fields
  * @category models
  */
 export class WorkflowInfo extends S.Opaque<WorkflowInfo, { readonly brand: unique symbol }>()(
@@ -155,6 +158,7 @@ export declare namespace WorkflowInfo {
   /**
    * {@link WorkflowInfo} as it is encoded.
    *
+   * @see {@link WorkflowInfo} for the schema that checks the `id`, `name`, `path` and `state` fields
    * @category models
    */
   export interface Encoded {
@@ -184,6 +188,7 @@ export declare namespace WorkflowInfo {
  * Duration.isDuration(poll.interval) // => true
  * ```
  *
+ * @see {@link PollOptions.Encoded} for the `interval` and `timeout` fields
  * @category models
  */
 export class PollOptions extends S.Opaque<PollOptions, { readonly brand: unique symbol }>()(
@@ -207,6 +212,7 @@ export declare namespace PollOptions {
   /**
    * The plain polling options accepted by `WorkflowDispatch`, so a caller can pass an object literal.
    *
+   * @see {@link PollOptions} for the schema that checks the `interval` and `timeout` fields
    * @category models
    */
   export interface Encoded {
@@ -226,6 +232,7 @@ export declare namespace PollOptions {
  * WorkflowDispatchOptions.make({ inputs: { dryRun: "true" } }).inputs // => { dryRun: "true" }
  * ```
  *
+ * @see {@link WorkflowDispatchOptions.Encoded} for the `inputs` field
  * @category models
  */
 export class WorkflowDispatchOptions extends S.Opaque<WorkflowDispatchOptions, { readonly brand: unique symbol }>()(
@@ -244,6 +251,7 @@ export declare namespace WorkflowDispatchOptions {
   /**
    * {@link WorkflowDispatchOptions} as it is encoded: the plain object `dispatch` accepts.
    *
+   * @see {@link WorkflowDispatchOptions} for the schema that checks the `inputs` field
    * @category models
    */
   export interface Encoded {
@@ -265,6 +273,7 @@ export declare namespace WorkflowDispatchOptions {
  * Duration.isDuration(options.poll?.interval) // => true
  * ```
  *
+ * @see {@link WorkflowDispatchAndWaitOptions.Encoded} for the `inputs` and `poll` fields
  * @category models
  */
 export class WorkflowDispatchAndWaitOptions extends S.Opaque<
@@ -289,6 +298,7 @@ export declare namespace WorkflowDispatchAndWaitOptions {
   /**
    * {@link WorkflowDispatchAndWaitOptions} as it is encoded: the plain object `dispatchAndWait` accepts.
    *
+   * @see {@link WorkflowDispatchAndWaitOptions} for the schema that checks the `inputs` and `poll` fields
    * @category models
    */
   export interface Encoded {

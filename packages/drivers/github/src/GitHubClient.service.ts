@@ -410,6 +410,7 @@ export interface GitHubClientShape {
  * GitHubClientOptions.make({ token: Redacted.make("example-token"), retry: "Off" }).retry // => "Off"
  * ```
  *
+ * @see {@link GitHubClientOptions.Encoded} for fields such as `baseUrl` and `fetch`
  * @category models
  */
 export class GitHubClientOptions extends S.Opaque<GitHubClientOptions, { readonly brand: unique symbol }>()(
@@ -433,6 +434,7 @@ export declare namespace GitHubClientOptions {
   /**
    * {@link GitHubClientOptions} as it is encoded: the plain, unbranded options the client layers accept.
    *
+   * @see {@link GitHubClientOptions} for the schema that checks fields such as `baseUrl` and `fetch`
    * @category models
    */
   export interface Encoded {
@@ -457,6 +459,7 @@ export declare namespace GitHubClientOptions {
  * RecordedCallKind.is.paginate("paginate") // => true
  * ```
  *
+ * @see {@link RecordedCallKind.Encoded} for the input alternatives including `"request"` and `"requestDecoded"`
  * @category models
  */
 // literal-case: each word is the name of the GitHubClientShape member the call used
@@ -470,6 +473,7 @@ export declare namespace RecordedCallKind {
   /**
    * {@link RecordedCallKind} as it is encoded.
    *
+   * @see {@link RecordedCallKind} for the schema that distinguishes the cases including `"request"` and `"requestDecoded"`
    * @category models
    */
   export type Encoded = "request" | "requestDecoded" | "paginate" | "graphql"
@@ -486,6 +490,7 @@ export declare namespace RecordedCallKind {
  * RecordedCall.make({ kind: "request", route: "GET /repos/{owner}/{repo}", params: { owner: "o" } }).kind // => "request"
  * ```
  *
+ * @see {@link RecordedCall.Encoded} for the `kind`, `params`, `perPage` and `route` fields
  * @category models
  */
 export class RecordedCall extends S.Opaque<RecordedCall, { readonly brand: unique symbol }>()(
@@ -505,6 +510,7 @@ export declare namespace RecordedCall {
   /**
    * {@link RecordedCall} as it is encoded.
    *
+   * @see {@link RecordedCall} for the schema that checks the `kind`, `params`, `perPage` and `route` fields
    * @category models
    */
   export interface Encoded {
@@ -554,6 +560,7 @@ const CallRecorder = S.declare((u: unknown): u is (call: RecordedCall) => void =
  * UnstubbedPolicy.Enum.Empty // => "Empty"
  * ```
  *
+ * @see {@link UnstubbedPolicy.Encoded} for the input alternatives including `"Die"` and `"Fail"`
  * @category models
  */
 export const UnstubbedPolicy = LiteralKit(["Die", "Fail", "Empty"]).pipe(
@@ -566,6 +573,7 @@ export declare namespace UnstubbedPolicy {
   /**
    * {@link UnstubbedPolicy} as it is encoded.
    *
+   * @see {@link UnstubbedPolicy} for the schema that distinguishes the cases including `"Die"` and `"Fail"`
    * @category models
    */
   export type Encoded = "Die" | "Fail" | "Empty"
@@ -597,6 +605,7 @@ export declare namespace UnstubbedPolicy {
  * GitHubFixtures.make({ unstubbed: "Empty" }).unstubbed // => "Empty"
  * ```
  *
+ * @see {@link GitHubFixtures.Encoded} for fields such as `graphql` and `paginate`
  * @category models
  */
 export class GitHubFixtures extends S.Opaque<GitHubFixtures, { readonly brand: unique symbol }>()(
@@ -631,6 +640,7 @@ export declare namespace GitHubFixtures {
   /**
    * {@link GitHubFixtures} as it is encoded: the plain, unbranded table {@link GitHubClient.layerFixture} accepts.
    *
+   * @see {@link GitHubFixtures} for the schema that checks fields such as `graphql` and `paginate`
    * @category models
    */
   export interface Encoded {

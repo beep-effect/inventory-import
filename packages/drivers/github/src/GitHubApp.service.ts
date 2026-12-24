@@ -71,6 +71,7 @@ const refreshSkewWithinCeiling = (skew: Duration.Duration): boolean =>
  * GitHubAppErrorKind.is.Jwt("Jwt") // => true
  * ```
  *
+ * @see {@link GitHubAppErrorKind.Encoded} for the input alternatives including `"Jwt"` and `"Request"`
  * @category models
  */
 export const GitHubAppErrorKind = LiteralKit(["Jwt", "Request", "Token", "Revoke", "Identity", "Installation"]).pipe(
@@ -83,6 +84,7 @@ export declare namespace GitHubAppErrorKind {
   /**
    * {@link GitHubAppErrorKind} as it is encoded.
    *
+   * @see {@link GitHubAppErrorKind} for the schema that distinguishes the cases including `"Jwt"` and `"Request"`
    * @category models
    */
   export type Encoded = "Jwt" | "Request" | "Token" | "Revoke" | "Identity" | "Installation"
@@ -128,6 +130,7 @@ export interface GitHubAppErrorDetails {
  * GitHubAppError.make({ kind: "Jwt", reason: "invalid key" }).message // => "GitHub App jwt failed: invalid key"
  * ```
  *
+ * @see {@link GitHubAppError.Encoded} for the `_tag`, `kind`, `reason` and `cause` fields
  * @category errors
  */
 export class GitHubAppError extends S.TaggedError<GitHubAppError, { readonly brand: unique symbol }>(
@@ -209,6 +212,7 @@ export declare namespace GitHubAppError {
   /**
    * {@link GitHubAppError} as it is encoded.
    *
+   * @see {@link GitHubAppError} for the schema that checks the `_tag`, `kind`, `reason` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -250,6 +254,7 @@ const AppCredentialsFields = {
  * AppCredentials.make({ appId: "12345", privateKey: Redacted.make("example PEM") }).appId // => "12345"
  * ```
  *
+ * @see {@link AppCredentials.Encoded} for the `appId` and `privateKey` fields
  * @category models
  */
 export class AppCredentials extends S.Opaque<AppCredentials, { readonly brand: unique symbol }>()(
@@ -262,6 +267,7 @@ export declare namespace AppCredentials {
   /**
    * {@link AppCredentials} as it is encoded: the plain, unbranded credentials every app member accepts.
    *
+   * @see {@link AppCredentials} for the schema that checks the `appId` and `privateKey` fields
    * @category models
    */
   export interface Encoded {
@@ -288,6 +294,7 @@ export declare namespace AppCredentials {
  * PermissionName.is("Pull-Requests") // => false
  * ```
  *
+ * @see {@link PermissionName.Encoded} for the lowercase permission key with optional digits and underscores
  * @category models
  */
 export const PermissionName = S.NonEmptyString.check(S.isPattern(/^[a-z][a-z0-9_]*$/u)).pipe(
@@ -303,6 +310,7 @@ export declare namespace PermissionName {
   /**
    * {@link PermissionName} as it is encoded.
    *
+   * @see {@link PermissionName} for the schema that checks the lowercase permission key with optional digits and underscores
    * @category models
    */
   export type Encoded = string
@@ -350,6 +358,7 @@ const RequestedPermissions = S.Record(S.String, PermissionLevel)
  * RepositoryName.is("beep-effect/beep-effect") // => false
  * ```
  *
+ * @see {@link RepositoryName.Encoded} for the repository segment without slashes or whitespace
  * @category models
  */
 export const RepositoryName = S.NonEmptyString.check(S.isPattern(/^[^/\s]+$/u)).pipe(
@@ -365,6 +374,7 @@ export declare namespace RepositoryName {
   /**
    * {@link RepositoryName} as it is encoded.
    *
+   * @see {@link RepositoryName} for the schema that checks the repository segment without slashes or whitespace
    * @category models
    */
   export type Encoded = string
@@ -402,6 +412,7 @@ export declare namespace RepositoryName {
  * request.repositories // => ["beep-effect"]
  * ```
  *
+ * @see {@link TokenRequest.Encoded} for the app credentials, installation selector and optional scope
  * @category models
  */
 export class TokenRequest extends S.Opaque<TokenRequest, { readonly brand: unique symbol }>()(
@@ -453,6 +464,7 @@ export declare namespace TokenRequest {
    * {@link TokenRequest} as it is encoded: the plain, unbranded request `token`, `scopedToken` and `clientLayer`
    * accept.
    *
+   * @see {@link TokenRequest} for the schema that checks the app credentials, installation selector and optional scope
    * @category models
    */
   export interface Encoded extends AppCredentials.Encoded {
@@ -504,6 +516,7 @@ export interface TokenExpiryCheck {
  * token.installationId // => 42
  * ```
  *
+ * @see {@link InstallationToken.Encoded} for fields such as `token` and `expiresAt`
  * @category models
  */
 export class InstallationToken extends S.Class<InstallationToken, { readonly brand: unique symbol }>(
@@ -614,6 +627,7 @@ export declare namespace InstallationToken {
   /**
    * {@link InstallationToken} as it is encoded: the JSON a process boundary carries.
    *
+   * @see {@link InstallationToken} for the schema that checks fields such as `token` and `expiresAt`
    * @category models
    */
   export interface Encoded {
@@ -721,6 +735,7 @@ const CommitEmail = S.String.check(S.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u)).p
  * BotIdentity.githubActions.name // => "github-actions[bot]"
  * ```
  *
+ * @see {@link BotIdentity.Encoded} for the `name` and `email` fields
  * @category models
  */
 export class BotIdentity extends S.Class<BotIdentity, { readonly brand: unique symbol }>($I.id("BotIdentity"))(
@@ -804,6 +819,7 @@ export declare namespace BotIdentity {
   /**
    * {@link BotIdentity} as it is encoded.
    *
+   * @see {@link BotIdentity} for the schema that checks the `name` and `email` fields
    * @category models
    */
   export interface Encoded {
@@ -823,6 +839,7 @@ export declare namespace BotIdentity {
  * AppIdentity.make({ slug: "my-app", name: "My App" }).slug // => "my-app"
  * ```
  *
+ * @see {@link AppIdentity.Encoded} for the `slug`, `name` and `userId` fields
  * @category models
  */
 export class AppIdentity extends S.Class<AppIdentity, { readonly brand: unique symbol }>($I.id("AppIdentity"))(
@@ -865,6 +882,7 @@ export declare namespace AppIdentity {
   /**
    * {@link AppIdentity} as it is encoded.
    *
+   * @see {@link AppIdentity} for the schema that checks the `slug`, `name` and `userId` fields
    * @category models
    */
   export interface Encoded {
@@ -885,6 +903,7 @@ export declare namespace AppIdentity {
  * Installation.make({ id: 42, account: "my-org" }).account // => "my-org"
  * ```
  *
+ * @see {@link Installation.Encoded} for the `id` and `account` fields
  * @category models
  */
 export class Installation extends S.Opaque<Installation, { readonly brand: unique symbol }>()(
@@ -904,6 +923,7 @@ export declare namespace Installation {
   /**
    * {@link Installation} as it is encoded.
    *
+   * @see {@link Installation} for the schema that checks the `id` and `account` fields
    * @category models
    */
   export interface Encoded {
@@ -928,6 +948,7 @@ export declare namespace Installation {
  * GitHubAppOptions.make({ retry: "Off" }).retry // => "Off"
  * ```
  *
+ * @see {@link GitHubAppOptions.Encoded} for fields such as `baseUrl` and `fetch`
  * @category models
  */
 export class GitHubAppOptions extends S.Opaque<GitHubAppOptions, { readonly brand: unique symbol }>()(
@@ -962,6 +983,7 @@ export declare namespace GitHubAppOptions {
   /**
    * {@link GitHubAppOptions} as it is encoded: the plain, unbranded settings the app layers accept.
    *
+   * @see {@link GitHubAppOptions} for the schema that checks fields such as `baseUrl` and `fetch`
    * @category models
    */
   export interface Encoded {

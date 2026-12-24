@@ -54,6 +54,7 @@ const UNKNOWN_AUTHOR = "Unknown"
  * commit.subject // => "Fix parser"
  * ```
  *
+ * @see {@link CommitSummary.Encoded} for fields such as `sha` and `message`
  * @category models
  */
 export class CommitSummary extends S.Class<CommitSummary, { readonly brand: unique symbol }>($I.id("CommitSummary"))(
@@ -126,6 +127,7 @@ export declare namespace CommitSummary {
   /**
    * {@link CommitSummary} as it is encoded.
    *
+   * @see {@link CommitSummary} for the schema that checks fields such as `sha` and `message`
    * @category models
    */
   export interface Encoded {
@@ -149,6 +151,7 @@ export declare namespace CommitSummary {
  * FileStatus.is.renamed("renamed") // => true
  * ```
  *
+ * @see {@link FileStatus.Encoded} for the input alternatives including `"added"` and `"removed"`
  * @category models
  */
 // literal-case: GitHub's diff-entry status values, as its commits API reports them
@@ -168,6 +171,7 @@ export declare namespace FileStatus {
   /**
    * {@link FileStatus} as it is encoded.
    *
+   * @see {@link FileStatus} for the schema that distinguishes the cases including `"added"` and `"removed"`
    * @category models
    */
   export type Encoded = "added" | "removed" | "modified" | "renamed" | "copied" | "changed" | "unchanged"
@@ -191,6 +195,7 @@ export declare namespace FileStatus {
  * file.previousPath // => "src/old.ts"
  * ```
  *
+ * @see {@link CommitFile.Encoded} for fields such as `path` and `status`
  * @category models
  */
 export class CommitFile extends S.Opaque<CommitFile, { readonly brand: unique symbol }>()(
@@ -217,6 +222,7 @@ export declare namespace CommitFile {
   /**
    * {@link CommitFile} as it is encoded.
    *
+   * @see {@link CommitFile} for the schema that checks fields such as `path` and `status`
    * @category models
    */
   export interface Encoded {
@@ -240,6 +246,7 @@ export declare namespace CommitFile {
  * comparison.aheadBy // => 1
  * ```
  *
+ * @see {@link CommitComparison.Encoded} for fields such as `status` and `aheadBy`
  * @category models
  */
 export class CommitComparison extends S.Opaque<CommitComparison, { readonly brand: unique symbol }>()(
@@ -271,6 +278,7 @@ export declare namespace CommitComparison {
   /**
    * {@link CommitComparison} as it is encoded.
    *
+   * @see {@link CommitComparison} for the schema that checks fields such as `status` and `aheadBy`
    * @category models
    */
   export interface Encoded {
@@ -655,6 +663,7 @@ const summarize: {
  * RawFile.is({ filename: "src/parser.ts", status: "modified", additions: 3, deletions: 1 }) // => true
  * ```
  *
+ * @see {@link RawFile.Encoded} for fields such as `additions` and `deletions`
  * @category models
  */
 export class RawFile extends S.Opaque<RawFile, { readonly brand: unique symbol }>()(
@@ -680,6 +689,7 @@ export declare namespace RawFile {
   /**
    * The plain diff-entry shape accepted by {@link fileOf}, so a caller can pass a REST payload.
    *
+   * @see {@link RawFile} for the schema that checks fields such as `additions` and `deletions`
    * @category models
    */
   export interface Encoded {

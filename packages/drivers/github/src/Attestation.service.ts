@@ -51,6 +51,7 @@ const API_VERSION = "2026-03-10"
  * AttestationRecord.make({ id: 42, url: "https://github.com/example/project/attestations/42" }).id // => 42
  * ```
  *
+ * @see {@link AttestationRecord.Encoded} for the `id` and `url` fields
  * @category models
  */
 export class AttestationRecord extends S.Opaque<AttestationRecord, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace AttestationRecord {
   /**
    * {@link AttestationRecord} as it is encoded.
    *
+   * @see {@link AttestationRecord} for the schema that checks the `id` and `url` fields
    * @category models
    */
   export interface Encoded {
@@ -89,6 +91,7 @@ export declare namespace AttestationRecord {
  * entry.predicateType // => "https://slsa.dev/provenance/v1"
  * ```
  *
+ * @see {@link AttestationListEntry.Encoded} for the `url` and `predicateType` fields
  * @category models
  */
 export class AttestationListEntry extends S.Opaque<AttestationListEntry, { readonly brand: unique symbol }>()(
@@ -106,6 +109,7 @@ export declare namespace AttestationListEntry {
   /**
    * {@link AttestationListEntry} as it is encoded.
    *
+   * @see {@link AttestationListEntry} for the schema that checks the `url` and `predicateType` fields
    * @category models
    */
   export interface Encoded {
@@ -129,6 +133,7 @@ export declare namespace AttestationListEntry {
  * AttestationListOptions.make({ predicateType: "provenance" }).predicateType // => "provenance"
  * ```
  *
+ * @see {@link AttestationListOptions.Encoded} for the `predicateType` field
  * @category models
  */
 export class AttestationListOptions extends S.Opaque<AttestationListOptions, { readonly brand: unique symbol }>()(
@@ -144,6 +149,7 @@ export declare namespace AttestationListOptions {
   /**
    * {@link AttestationListOptions} as it is encoded.
    *
+   * @see {@link AttestationListOptions} for the schema that checks the `predicateType` field
    * @category models
    */
   export interface Encoded {

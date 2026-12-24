@@ -46,6 +46,7 @@ import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDou
  * MergeMethod.is.squash("squash") // => true
  * ```
  *
+ * @see {@link MergeMethod.Encoded} for the input alternatives including `"merge"` and `"squash"`
  * @category models
  */
 // literal-case: GitHub REST merge_method values
@@ -59,6 +60,7 @@ export declare namespace MergeMethod {
   /**
    * {@link MergeMethod} as it is encoded.
    *
+   * @see {@link MergeMethod} for the schema that distinguishes the cases including `"merge"` and `"squash"`
    * @category models
    */
   export type Encoded = "merge" | "squash" | "rebase"
@@ -104,6 +106,7 @@ const PullRequestState = LiteralKit(["open", "closed"]).pipe(
  * O.isNone(pullRequest.mergedAt) // => true
  * ```
  *
+ * @see {@link PullRequestInfo.Encoded} for fields such as `number` and `nodeId`
  * @category models
  */
 export class PullRequestInfo extends S.Opaque<PullRequestInfo, { readonly brand: unique symbol }>()(
@@ -170,6 +173,7 @@ export declare namespace PullRequestInfo {
   /**
    * {@link PullRequestInfo} as it is encoded.
    *
+   * @see {@link PullRequestInfo} for the schema that checks fields such as `number` and `nodeId`
    * @category models
    */
   export interface Encoded {
@@ -218,6 +222,7 @@ export declare namespace PullRequestInfo {
  * UpsertedPullRequest.make({ pullRequest, created: true }).created // => true
  * ```
  *
+ * @see {@link UpsertedPullRequest.Encoded} for the `pullRequest` and `created` fields
  * @category models
  */
 export class UpsertedPullRequest extends S.Opaque<UpsertedPullRequest, { readonly brand: unique symbol }>()(
@@ -239,6 +244,7 @@ export declare namespace UpsertedPullRequest {
   /**
    * {@link UpsertedPullRequest} as it is encoded.
    *
+   * @see {@link UpsertedPullRequest} for the schema that checks the `pullRequest` and `created` fields
    * @category models
    */
   export interface Encoded {
@@ -264,6 +270,7 @@ export declare namespace UpsertedPullRequest {
  * MergeQueueEntryState.is.AWAITING_CHECKS("AWAITING_CHECKS") // => true
  * ```
  *
+ * @see {@link MergeQueueEntryState.Encoded} for the input alternatives including `"AWAITING_CHECKS"` and `"LOCKED"`
  * @category models
  */
 // literal-case: GitHub GraphQL MergeQueueEntryState enum values
@@ -281,6 +288,7 @@ export declare namespace MergeQueueEntryState {
   /**
    * {@link MergeQueueEntryState} as it is encoded.
    *
+   * @see {@link MergeQueueEntryState} for the schema that distinguishes the cases including `"AWAITING_CHECKS"` and `"LOCKED"`
    * @category models
    */
   export type Encoded = "AWAITING_CHECKS" | "LOCKED" | "MERGEABLE" | "QUEUED" | "UNMERGEABLE"
@@ -318,6 +326,7 @@ export declare namespace MergeQueueEntryState {
  * entry.state // => "QUEUED"
  * ```
  *
+ * @see {@link MergeQueueEntry.Encoded} for fields such as `id` and `pullRequestNumber`
  * @category models
  */
 export class MergeQueueEntry extends S.Opaque<MergeQueueEntry, { readonly brand: unique symbol }>()(
@@ -352,6 +361,7 @@ export declare namespace MergeQueueEntry {
   /**
    * {@link MergeQueueEntry} as it is encoded.
    *
+   * @see {@link MergeQueueEntry} for the schema that checks fields such as `id` and `pullRequestNumber`
    * @category models
    */
   export interface Encoded {

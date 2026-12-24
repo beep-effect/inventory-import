@@ -43,6 +43,7 @@ import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
  * DiffSide.is.RIGHT("RIGHT") // => true
  * ```
  *
+ * @see {@link DiffSide.Encoded} for the input alternatives `"LEFT"` and `"RIGHT"`
  * @category models
  */
 // literal-case: GitHub GraphQL DiffSide enum values
@@ -56,6 +57,7 @@ export declare namespace DiffSide {
   /**
    * {@link DiffSide} as it is encoded.
    *
+   * @see {@link DiffSide} for the schema that distinguishes the cases `"LEFT"` and `"RIGHT"`
    * @category models
    */
   export type Encoded = "LEFT" | "RIGHT"
@@ -81,6 +83,7 @@ const ReviewThreadActorType = LiteralKit(["Bot"]).pipe(
  * ReviewThreadActor.make({ login: "greptile-apps", isBot: true }).isBot // => true
  * ```
  *
+ * @see {@link ReviewThreadActor.Encoded} for the `login` and `isBot` fields
  * @category models
  */
 export class ReviewThreadActor extends S.Opaque<ReviewThreadActor, { readonly brand: unique symbol }>()(
@@ -98,6 +101,7 @@ export declare namespace ReviewThreadActor {
   /**
    * {@link ReviewThreadActor} as it is encoded.
    *
+   * @see {@link ReviewThreadActor} for the schema that checks the `login` and `isBot` fields
    * @category models
    */
   export interface Encoded {
@@ -135,6 +139,7 @@ export declare namespace ReviewThreadActor {
  * comment.body // => "nit: rename"
  * ```
  *
+ * @see {@link ReviewThreadComment.Encoded} for fields such as `id` and `databaseId`
  * @category models
  */
 export class ReviewThreadComment extends S.Opaque<ReviewThreadComment, { readonly brand: unique symbol }>()(
@@ -163,6 +168,7 @@ export declare namespace ReviewThreadComment {
   /**
    * {@link ReviewThreadComment} as it is encoded.
    *
+   * @see {@link ReviewThreadComment} for the schema that checks fields such as `id` and `databaseId`
    * @category models
    */
   export interface Encoded {
@@ -211,6 +217,7 @@ export declare namespace ReviewThreadComment {
  * thread.isResolved // => false
  * ```
  *
+ * @see {@link ReviewThreadNode.Encoded} for fields such as `id` and `isResolved`
  * @category models
  */
 export class ReviewThreadNode extends S.Opaque<ReviewThreadNode, { readonly brand: unique symbol }>()(
@@ -246,6 +253,7 @@ export declare namespace ReviewThreadNode {
   /**
    * {@link ReviewThreadNode} as it is encoded.
    *
+   * @see {@link ReviewThreadNode} for the schema that checks fields such as `id` and `isResolved`
    * @category models
    */
   export interface Encoded {
@@ -277,6 +285,7 @@ export declare namespace ReviewThreadNode {
  * ReviewThreadPageInfo.make({ hasNextPage: false, endCursor: O.none() }).hasNextPage // => false
  * ```
  *
+ * @see {@link ReviewThreadPageInfo.Encoded} for the `hasNextPage` and `endCursor` fields
  * @category models
  */
 export class ReviewThreadPageInfo extends S.Opaque<ReviewThreadPageInfo, { readonly brand: unique symbol }>()(
@@ -290,6 +299,7 @@ export declare namespace ReviewThreadPageInfo {
   /**
    * {@link ReviewThreadPageInfo} as it is encoded.
    *
+   * @see {@link ReviewThreadPageInfo} for the schema that checks the `hasNextPage` and `endCursor` fields
    * @category models
    */
   export interface Encoded {
@@ -317,6 +327,7 @@ export declare namespace ReviewThreadPageInfo {
  * A.length(page.threads) // => 0
  * ```
  *
+ * @see {@link ReviewThreadPage.Encoded} for the `pullRequestAuthor`, `threads` and `pageInfo` fields
  * @category models
  */
 export class ReviewThreadPage extends S.Opaque<ReviewThreadPage, { readonly brand: unique symbol }>()(
@@ -333,6 +344,7 @@ export declare namespace ReviewThreadPage {
   /**
    * {@link ReviewThreadPage} as it is encoded.
    *
+   * @see {@link ReviewThreadPage} for the schema that checks the `pullRequestAuthor`, `threads` and `pageInfo` fields
    * @category models
    */
   export interface Encoded {
@@ -362,6 +374,7 @@ export declare namespace ReviewThreadPage {
  * A.length(read.threads) // => 0
  * ```
  *
+ * @see {@link ReviewThreads.Encoded} for the `pullRequestAuthor` and `threads` fields
  * @category models
  */
 export class ReviewThreads extends S.Opaque<ReviewThreads, { readonly brand: unique symbol }>()(
@@ -379,6 +392,7 @@ export declare namespace ReviewThreads {
   /**
    * {@link ReviewThreads} as it is encoded.
    *
+   * @see {@link ReviewThreads} for the schema that checks the `pullRequestAuthor` and `threads` fields
    * @category models
    */
   export interface Encoded {

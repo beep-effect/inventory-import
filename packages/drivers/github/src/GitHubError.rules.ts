@@ -60,6 +60,7 @@ import { $I } from "./internal/identity.ts"
  * GitHubErrorKind.is.NotFound("NotFound") // => true
  * ```
  *
+ * @see {@link GitHubErrorKind.Encoded} for the input alternatives including `"NotFound"` and `"AlreadyExists"`
  * @category models
  */
 export const GitHubErrorKind = LiteralKit([
@@ -78,6 +79,7 @@ export declare namespace GitHubErrorKind {
   /**
    * {@link GitHubErrorKind} as it is encoded.
    *
+   * @see {@link GitHubErrorKind} for the schema that distinguishes the cases including `"NotFound"` and `"AlreadyExists"`
    * @category models
    */
   export type Encoded =
@@ -122,6 +124,7 @@ const isRetryableKind = GitHubErrorKind.anyOf(["Transport", "RateLimited"])
  * GitHubValidationCode.is.missing_field("missing_field") // => true
  * ```
  *
+ * @see {@link GitHubValidationCode.Encoded} for the input alternatives including `"missing"` and `"missing_field"`
  * @category models
  */
 // literal-case: GitHub REST validation error codes (errors[].code of a 422)
@@ -144,6 +147,7 @@ export declare namespace GitHubValidationCode {
   /**
    * {@link GitHubValidationCode} as it is encoded.
    *
+   * @see {@link GitHubValidationCode} for the schema that distinguishes the cases including `"missing"` and `"missing_field"`
    * @category models
    */
   export type Encoded = "missing" | "missing_field" | "invalid" | "already_exists" | "unprocessable" | "custom"
@@ -169,6 +173,7 @@ export declare namespace GitHubValidationCode {
  * GitHubValidationEntry.make({ field: "tag_name", code: "future_code" }).code // => "future_code"
  * ```
  *
+ * @see {@link GitHubValidationEntry.Encoded} for the `resource`, `field`, `code` and `message` fields
  * @category models
  */
 export class GitHubValidationEntry extends S.Opaque<GitHubValidationEntry, { readonly brand: unique symbol }>()(
@@ -196,6 +201,7 @@ export declare namespace GitHubValidationEntry {
   /**
    * {@link GitHubValidationEntry} as it is encoded.
    *
+   * @see {@link GitHubValidationEntry} for the schema that checks the `resource`, `field`, `code` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -235,6 +241,7 @@ export interface GitHubErrorDecodeDetails {
  * GitHubError.notFound("GitBranch.get", "main").kind // => "NotFound"
  * ```
  *
+ * @see {@link GitHubError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class GitHubError extends S.TaggedError<GitHubError, { readonly brand: unique symbol }>($I.id("GitHubError"))(
@@ -614,6 +621,7 @@ export declare namespace GitHubError {
   /**
    * {@link GitHubError} as it is encoded.
    *
+   * @see {@link GitHubError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {
