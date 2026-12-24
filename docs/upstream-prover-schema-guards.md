@@ -8,8 +8,10 @@ tags: [tooling, dependencies, patches, verify]
 # For the authors of `@alchemy.run/domain`: let the prover read a schema's own guards
 
 Benjamin sent this on 2026-11-28 as https://github.com/alchemy-run/alchemy/issues/3862, shortened. It goes with
-`packages/patches/alchemy-domain/03-a-schemas-own-guards.patch`, a diff against commit `32b476f` of the library
-(`lib/Prove/internal/{Library,Symbolic}.js`, `lib/Prove/internal/Symbolic.d.ts` and the same two files under `src/`). Its header's `Upstream` line holds that address.
+`packages/patches/alchemy-symbolic/03-a-schemas-own-guards.patch`. It was written against commit `32b476f` of the library
+(`lib/Prove/internal/{Library,Symbolic}.js`, `lib/Prove/internal/Symbolic.d.ts` and the same two files under `src/`).
+Since the pin at `06c177d` those files are `lib/{Library,Symbolic}.js` and `src/{Library,Symbolic}.ts` of
+`@alchemy.run/symbolic`, and the patch is a diff of them. Its header's `Upstream` line holds that address.
 
 ## What happens today
 
@@ -99,7 +101,7 @@ read" for the same reason; `Schema.is(Name)` with `export const Name = …` is r
 
 ## How it was tested
 
-- `packages/patches/test/alchemy-domain/03-a-schemas-own-guards/`: a ticket (new, open, closed) whose every case is
+- `packages/patches/test/alchemy-symbolic/03-a-schemas-own-guards/`: a ticket (new, open, closed) whose every case is
   told by these functions. For each function one rule holds and is proved, and one is broken on purpose and comes back
   with the state and the command that break it. A second aggregate asks `Schema.is` of a pattern and has to come back
   "not supported". The test also asserts "Agreed with the real code" on all nine paths. Every event and rejection in the

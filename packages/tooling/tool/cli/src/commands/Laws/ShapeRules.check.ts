@@ -136,7 +136,7 @@ const patchTest: {
   (places: number): (path: string) => ListedException
   (path: string, places: number): ListedException
 } = dual(2, (path: string, places: number): ListedException => ({
-  file: `packages/patches/test/alchemy-domain/${path}`,
+  file: `packages/patches/test/alchemy-symbolic/${path}`,
   places,
   reason: "the patch's test reads this file as source and proves what a plain struct does"
 }))

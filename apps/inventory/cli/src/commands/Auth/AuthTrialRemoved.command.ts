@@ -114,18 +114,18 @@ const verify = Effect.gen(function* () {
     yield* confirmTrialRemoval({
       resource: `Worker ${worker}`,
       absentTag: "WorkerNotFound",
-      read: Workers.getScriptScriptAndVersionSetting({ accountId, scriptName: worker })
+      read: Workers.getLegacyScriptAndVersionSettings({ accountId, scriptName: worker })
     })
   }
   yield* confirmTrialRemoval({
     resource: `D1 ${databaseId}`,
     absentTag: "DatabaseNotFound",
-    read: D1.getDatabase({ accountId, databaseId })
+    read: D1.getD1({ accountId, databaseId })
   })
   yield* confirmTrialRemoval({
     resource: `Hyperdrive ${hyperdriveId}`,
     absentTag: "HyperdriveConfigNotFound",
-    read: Hyperdrive.getConfig({ accountId, hyperdriveId })
+    read: Hyperdrive.getHyperdrive({ accountId, hyperdriveId })
   })
   for (const branch of [child, parent]) {
     yield* confirmTrialRemoval({

@@ -163,13 +163,13 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/domain": "2.0.0-beta.88-06c177d",
     "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/commonmark": "0.27.10",
     "@types/node": "catalog:",
     "@types/pako": "2.0.4",
-    "alchemy": "2.0.0-beta.88-6f7c0aa",
+    "alchemy": "2.0.0-beta.88-06c177d",
     "oxlint": "catalog:",
     "vitest": "catalog:"
   },

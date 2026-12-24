@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy-06c177d.tgz
 Upstream: not yet reported
 Why: A state inspection outside CI may converge or upgrade the configured state store. Since f01970b, `state list`
  and `state read` open the store read-only, which refuses to initialize it, but a read still converges its settings

@@ -22,7 +22,7 @@ layer(NodeServices.layer)("a model whose evolve builds its state with a schema's
   it.effect(
     "has its rule proved: the make's refusal is a side no input reaches",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
-      const report = yield* Verify.report(Tallies, {
+      const report = yield* Verify.replayed(Tallies, {
         apis: [TallyApi],
         story: Story.make(Tallies),
         source: new URL("./Tally.model.ts", import.meta.url),
