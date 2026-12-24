@@ -99,6 +99,8 @@ const RecordingModels = Layer.sync(Models, () => {
   const knowledgeMember: ModelsShape["knowledgeMember"] = Effect.die(
     Invariant.make({ message: "The route never builds a knowledge client." })
   )
+  const removeOrganization: ModelsShape["removeOrganization"] = ({ request }) =>
+    Effect.succeed(HttpServerResponse.empty({ status: request.slug === "Harbor" ? 200 : 409 }))
   const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({
     command,
     commandId
@@ -120,6 +122,7 @@ const RecordingModels = Layer.sync(Models, () => {
     accessMember,
     knowledgeServer,
     knowledgeMember,
+    removeOrganization,
     found
   })
 })
@@ -347,6 +350,25 @@ layer(App)("the route a page reaches the models by", (it) => {
         })
         expect([read.status, read.forwarded]).toEqual([404, []])
       }
+    })
+  )
+
+  it.effect(
+    "only an operator can send an exact, unmixed departure over a safe request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const post = (headers: Record<string, string>, body = '{"organizationId":"org_harbor","slug":"Harbor"}') =>
+        sent("/api/model/access/admin/departure", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body
+        })
+      const bearer = { ...from("Other"), authorization: "Bearer operator" }
+      expect((yield* post({})).status).toBe(404)
+      expect((yield* post({ authorization: "Bearer member" })).status).toBe(404)
+      expect((yield* post({ ...bearer, cookie: "session=browser" })).status).toBe(403)
+      expect((yield* post(bearer, '{"organizationId":"org_harbor","slug":"Harbor","by":"forged"}')).status).toBe(400)
+      expect((yield* post(bearer, '{"organizationId":"org_harbor","slug":"harbor"}')).status).toBe(409)
+      expect((yield* post(bearer)).status).toBe(200)
     })
   )
 

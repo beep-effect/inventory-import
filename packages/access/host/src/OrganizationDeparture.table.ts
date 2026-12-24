@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
-import { primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import * as S from "effect/Schema"
+
+import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { checksForRow } from "@beep/d1/ViolationRules"
 
@@ -12,7 +14,14 @@ import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 
 import { organization } from "./Organization.table.ts"
 
-const checks = checksForRow({ table: "organizationDeparture", row: DepartureRequest })
+const checks = checksForRow({
+  table: "organizationDeparture",
+  row: S.Struct({
+    ...DepartureRequest.fields,
+    running: S.Literals([0, 1]).pipe(S.annotateKey({ description: "One coordinator holds the departure" })),
+    recorded: S.Literals([0, 1]).pipe(S.annotateKey({ description: "The operator command has committed" }))
+  })
+})
 
 /**
  * The operator's confirmation, kept until the organization is deleted.
@@ -25,7 +34,9 @@ export const organizationDeparture = sqliteTable(
     organizationId: text("organizationId")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
-    slug: text("slug").notNull()
+    slug: text("slug").notNull(),
+    running: integer("running").notNull(),
+    recorded: integer("recorded").notNull()
   },
   (t) => [...checks(t), primaryKey({ columns: [t.organizationId] })]
 )

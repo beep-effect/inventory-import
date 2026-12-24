@@ -9,6 +9,7 @@ import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -55,7 +56,12 @@ const beginAt = (trial: boolean) =>
         .insert(organizationDeparture)
         .select(
           db
-            .select({ organizationId: organization.id, slug: sql<string>`${request.slug}`.as("slug") })
+            .select({
+              organizationId: organization.id,
+              slug: sql<string>`${request.slug}`.as("slug"),
+              running: sql<number>`0`.as("running"),
+              recorded: sql<number>`0`.as("recorded")
+            })
             .from(organization)
             .where(
               and(
@@ -84,6 +90,66 @@ export const closeAtTrial = Effect.gen(function* () {
   const begin = yield* beginAt(true)
   return (request: DepartureRequest) =>
     run(begin(request)).pipe(writeRefused("OrganizationRecords.closeAtTrial"), Effect.asVoid)
+})
+
+/**
+ * Serialize retries. A retry after the final rewrite must never append a new departure event, even
+ * when the PostgreSQL or D1 sweep failed. The checkpoint disappears with the organization's anchor.
+ *
+ * @category constructors
+ */
+export const departureRun = Effect.gen(function* () {
+  const { run } = yield* D1
+  const matches = (request: DepartureRequest.Encoded) =>
+    and(eq(organizationDeparture.organizationId, request.organizationId), eq(organizationDeparture.slug, request.slug))
+  const take = yield* Drizzle.statement({
+    Request: DepartureRequest,
+    Result: S.Array(S.Struct({ recorded: S.Literals([0, 1]) })),
+    build: ({ db, request }) =>
+      db
+        .update(organizationDeparture)
+        .set({ running: 1 })
+        .where(and(matches(request), eq(organizationDeparture.running, 0)))
+        .returning({ recorded: organizationDeparture.recorded })
+  })
+  const update = (fields: { readonly running: 0 } | { readonly recorded: 1 }) =>
+    Drizzle.statement({
+      Request: DepartureRequest,
+      Result: NoRows,
+      build: ({ db, request }) =>
+        db
+          .update(organizationDeparture)
+          .set(fields)
+          .where(and(matches(request), eq(organizationDeparture.running, 1)))
+    })
+  const save = yield* update({ recorded: 1 })
+  const release = yield* update({ running: 0 })
+  return <Value, E, R>({
+    request,
+    execute
+  }: {
+    readonly request: DepartureRequest
+    readonly execute: (step: {
+      readonly recorded: boolean
+      readonly checkpoint: Effect.Effect<void, StorageUnavailable>
+    }) => Effect.Effect<Value, E, R>
+  }): Effect.Effect<O.Option<Value>, E | StorageUnavailable, R> =>
+    Effect.acquireUseRelease(
+      run(take(request)).pipe(writeRefused("OrganizationRecords.take"), Effect.map(A.head)),
+      (claimed) =>
+        O.isNone(claimed)
+          ? Effect.succeedNone
+          : Effect.asSome(
+              execute({
+                recorded: claimed.value.recorded === 1,
+                checkpoint: run(save(request)).pipe(writeRefused("OrganizationRecords.save"), Effect.asVoid)
+              })
+            ),
+      (claimed) =>
+        O.isNone(claimed)
+          ? Effect.void
+          : run(release(request)).pipe(writeRefused("OrganizationRecords.release"), Effect.asVoid)
+    )
 })
 
 const writerStatements = Effect.gen(function* () {

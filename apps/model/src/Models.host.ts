@@ -64,6 +64,8 @@ import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import { CatalogMcp, catalogMcpSession, itemReads } from "./CatalogMcp.layer.ts"
 import { serveDemoFounding } from "./DemoFounding.host.ts"
+import type { Departure } from "./Departure.host.ts"
+import { serveDeparture } from "./Departure.host.ts"
 import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
@@ -90,7 +92,8 @@ export { serveMemberRequest } from "./Session.layer.ts"
  *
  * @category constants
  */
-export { accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
+export { depart, departureOn } from "./Departure.host.ts"
+export { departurePath, accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
 
 /**
  * Only the two item queries, using the headers of each request.
@@ -153,6 +156,7 @@ export interface HostedModelsShape {
   /** The access model, its session and its internals. */
   readonly access: Context.Context<Layer.Success<typeof accessModel> | Domain.ReceiptKey>
   /** The access model's private operation for verified demo claims. */
+  readonly departure: O.Option<Departure>
   readonly demoFounding: DemoFoundingShape
   /** The knowledge model, its session and its internals. */
   readonly knowledge: Context.Context<Layer.Success<typeof knowledgeModel> | Domain.ReceiptKey>
@@ -196,6 +200,7 @@ type ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6> = {
   readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
   readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
   readonly knowledgeStores: Layer.Layer<KnowledgeModelPorts, E6, R6>
+  readonly departure?: Departure
   readonly demoClaims?: DemoClaimsShape
 }
 
@@ -264,7 +269,9 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const demoFounding: HostedModelsShape["demoFounding"] = { found }
       const knowledgeBuilt = yield* Layer.build(knowledgeModel).pipe(Effect.provideContext(shared))
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
+      const departure: HostedModelsShape["departure"] = O.fromUndefinedOr(host.departure)
       return HostedModels.of({
+        departure,
         assistant,
         reader,
         sessions,
@@ -302,6 +309,7 @@ export const modelsWorker = Effect.gen(function* () {
       server: yield* Effect.provideContext(AccessServerApi, models.access)
     },
     accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access),
+    departure: serveDeparture(models),
     demoFounding: serveDemoFounding(models.demoFounding.found),
     knowledge: {
       member: yield* Effect.provideContext(KnowledgeMember, models.knowledge),

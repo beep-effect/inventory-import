@@ -36,13 +36,21 @@ import * as FoundOrganization from "@inventory/access-domain/People/commands/Fou
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Sentence } from "@inventory/kernel/Text"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
-import { Founded, FoundingAsked, FoundingMessage, StoredFoundingAsked, adminRoute } from "../api/Founding.contract.ts"
+import {
+  Founded,
+  FoundingAsked,
+  FoundingMessage,
+  StoredFoundingAsked,
+  adminRoute,
+  departureRoute
+} from "../api/Founding.contract.ts"
 import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 import { FoundingAccounts } from "./FoundingAccounts.service.ts"
@@ -313,11 +321,9 @@ const forwardAdmin = ({
   readonly accounts: FoundingAccounts["Service"]
 }) => {
   const found = founding({ models, accounts })
-  return Effect.fnUntraced(function* (): Effect.fn.Return<
-    HttpServerResponse.HttpServerResponse,
-    never,
-    HttpServerRequest.HttpServerRequest
-  > {
+  return Effect.fnUntraced(function* (
+    operation: "found" | "remove"
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
     const request = yield* HttpServerRequest.HttpServerRequest
     if (request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
     const refused = yield* adminCrossSiteRefusal(request)
@@ -325,6 +331,13 @@ const forwardAdmin = ({
     const operator = yield* sessions.operatorOf(request.headers).pipe(Effect.orElseSucceed(() => O.none()))
     if (O.isNone(operator)) return HttpServerResponse.empty({ status: 404 })
     const headers = request.headers
+    if (operation === "remove") {
+      const input = yield* HttpServerRequest.schemaBodyJson(DepartureRequest, { onExcessProperty: "error" }).pipe(
+        Effect.option
+      )
+      if (O.isNone(input)) return HttpServerResponse.empty({ status: 400 })
+      return yield* models.removeOrganization({ request: input.value, headers })
+    }
     // The body is read once and kept, so each shape decodes it strictly: a body mixing the two fits neither.
     const stored = yield* HttpServerRequest.schemaBodyJson(StoredFoundingAsked, { onExcessProperty: "error" }).pipe(
       Effect.option
@@ -362,7 +375,9 @@ export const ModelRoute = withRouter(
     const sessions = yield* SessionLookup
     const accounts = yield* FoundingAccounts
     const answer = forward(models)
-    yield* router.add("*", adminRoute, forwardAdmin({ models, sessions, accounts })())
+    const admin = forwardAdmin({ models, sessions, accounts })
+    yield* router.add("*", adminRoute, admin("found"))
+    yield* router.add("*", departureRoute, admin("remove"))
     yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))
     yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer))
   })

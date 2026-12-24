@@ -568,15 +568,18 @@ export const AccessAdminSession = Layer.effect(
   AdminSessionMiddleware.AdminSession,
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
-    return AdminSessionMiddleware.AdminSession.of((effect, { headers }) =>
-      sessions.operatorOf(headers).pipe(
-        Effect.flatMap(
-          O.match({
-            onNone: () => Effect.fail(NotAnOperator.make({})),
-            onSome: (userId) => effect.pipe(Effect.provideService(CurrentOperator, Operator.make({ userId })))
-          })
-        )
-      )
+    return AdminSessionMiddleware.AdminSession.of((effect, { headers, rpc }) =>
+      // Departure needs the private coordinator's exact slug check and exclusive ticket.
+      rpc._tag === "RemoveOrganization"
+        ? Effect.fail(NotAnOperator.make({}))
+        : sessions.operatorOf(headers).pipe(
+            Effect.flatMap(
+              O.match({
+                onNone: () => Effect.fail(NotAnOperator.make({})),
+                onSome: (userId) => effect.pipe(Effect.provideService(CurrentOperator, Operator.make({ userId })))
+              })
+            )
+          )
     )
   })
 )

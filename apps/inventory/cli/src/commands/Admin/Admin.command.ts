@@ -17,13 +17,15 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { RequestId } from "@inventory/kernel/Ids"
+import { DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 
 import {
   Founded,
   FoundingAsked,
   FoundingMessage,
   StoredFoundingAsked,
-  adminRoute
+  adminRoute,
+  departureRoute
 } from "../../../../src/api/Founding.contract.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -126,9 +128,64 @@ const found = Command.make(
   })
 )
 
+const remove = Command.make(
+  "remove-organization",
+  {
+    url: Flag.String("url").pipe(Flag.withSchema(S.URLFromString), Flag.withDescription("The inventory site URL")),
+    organization: Flag.String("organization").pipe(Flag.withDescription("The organization id to erase")),
+    slug: Flag.String("slug").pipe(Flag.withDescription("Type the exact stored slug to confirm permanent deletion"))
+  },
+  Effect.fn("admin.removeOrganization")(function* (flags: {
+    readonly url: URL
+    readonly organization: string
+    readonly slug: string
+  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+    if (
+      flags.url.protocol !== "https:" &&
+      !(flags.url.protocol === "http:" && A.contains(loopbackHosts, flags.url.hostname))
+    )
+      return yield* failed("Give an HTTPS site URL; plain HTTP is accepted only for localhost.")
+    const body = yield* DepartureRequest.decodeEffect({ organizationId: flags.organization, slug: flags.slug }).pipe(
+      Effect.mapError(() => failed("Give the organization id and type its exact slug to confirm deletion."))
+    )
+    const token = yield* Config.Redacted("INVENTORY_OPERATOR_TOKEN").pipe(
+      Effect.mapError(() => failed("Set INVENTORY_OPERATOR_TOKEN to the operator's OAuth bearer."))
+    )
+    const request = yield* HttpClientRequest.post(new URL(departureRoute, flags.url)).pipe(
+      HttpClientRequest.schemaBodyJson(DepartureRequest)(body),
+      Effect.mapError(() => failed("The departure request could not be written."))
+    )
+    const response = yield* request.pipe(
+      HttpClientRequest.bearerToken(token),
+      HttpClient.execute,
+      Effect.mapError(() => failed("The site did not answer. Check the organization before retrying the same request."))
+    )
+    if (response.status === 409)
+      return yield* failed(
+        "Check the organization id and exact slug. An active write or removal can also prevent deletion."
+      )
+    if (response.status !== 200) return yield* failed(`The site did not confirm deletion (HTTP ${response.status}).`)
+    const report = yield* response.text.pipe(
+      Effect.flatMap(DepartureReport.decodeJsonEffect),
+      Effect.mapError(() => failed("The site did not return a departure report."))
+    )
+    yield* Console.log(
+      `Organization removed. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}.`
+    )
+  })
+).pipe(
+  Command.withDescription(
+    "Permanently delete one organization after typing its exact slug using INVENTORY_OPERATOR_TOKEN"
+  ),
+  example({
+    words: "--url https://inventory.example --organization org_harbor --slug harbor",
+    does: "Confirms permanent removal of the Harbor organization"
+  })
+)
+
 /** The operator's commands. @category programs */
 export const adminCommand = Command.make("admin").pipe(
   Command.withDescription("Manage organizations as a verified operator"),
   example({ words: "--help", does: "Lists the operator's commands" }),
-  Command.withSubcommands([found])
+  Command.withSubcommands([found, remove])
 )

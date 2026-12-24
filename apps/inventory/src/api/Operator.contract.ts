@@ -13,8 +13,16 @@ import * as OpenApi from "effect/http-api/OpenApi"
 
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 
-import { Founded, FoundingAsked, FoundingMessage, StoredFoundingAsked, adminRoute } from "./Founding.contract.ts"
+import {
+  Founded,
+  FoundingAsked,
+  FoundingMessage,
+  StoredFoundingAsked,
+  adminRoute,
+  departureRoute
+} from "./Founding.contract.ts"
 import { modelRoutePrefix } from "./Model.contract.ts"
 import { describeOperatorDocument } from "./v1/Document.rules.ts"
 
@@ -39,10 +47,24 @@ class Founding extends HttpApiGroup.make("access").add(
     "Only the operator can found an organization. Send either a name and founder account or a stored organization id. " +
       "Reuse the same idempotency key on retries. Requests with cookies must pass the site's origin check. " +
       "Without an operator credential the site returns an empty 404."
+  ),
+  HttpApiEndpoint.post("removeOrganization", departureRoute, {
+    payload: DepartureRequest,
+    success: DepartureReport,
+    error: [
+      CrossSiteRequest,
+      HttpApiSchema.Empty(400),
+      HttpApiSchema.Empty(404),
+      HttpApiSchema.Empty(409),
+      HttpApiSchema.Empty(503)
+    ]
+  }).annotate(
+    OpenApi.Description,
+    "An operator must type the exact stored slug. Deletion is permanent. A 409 means no matching organization, a wrong slug or an active operation. Retry an interrupted removal with the same id and slug."
   )
 ) {}
 
-/** The single founding operation documented for the operator's tools. @category models */
+/** Founding and departure documented for the operator's tools. @category models */
 export class OperatorApi extends HttpApi.make("operator")
   .add(Founding)
   .annotate(OpenApi.Title, "Operator API")

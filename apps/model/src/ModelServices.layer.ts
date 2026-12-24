@@ -37,7 +37,7 @@ import { boundDatabase, receiptKeyBinding } from "./Bindings.rules.ts"
 import { CatalogStoresD1 } from "./Catalog.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { KnowledgeStoresD1 } from "./Knowledge.host.ts"
-import { modelsOn } from "./Models.host.ts"
+import { departureOn, modelsOn } from "./Models.host.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
 import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
 
@@ -57,6 +57,18 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
       const sql = modelD1(database)
       // The session lookup and the access model's stores, over the site's database, or over the authentication
       // trial's when the stage binds one; each call is judged by the binding read then, so both answer alike.
+      const connection = trialConnection(
+        Effect.suspend(() => {
+          const binding = env["AUTH_DATABASE"]
+          return P.hasProperty(binding, "connectionString") && P.isString(binding.connectionString)
+            ? Effect.succeed(binding.connectionString)
+            : Effect.die(Invariant.make({ message: "The authentication trial has no PostgreSQL connection." }))
+        })
+      )
+      const databaseContext = yield* Layer.build(sql)
+      const departure = yield* departureOn(() =>
+        O.isSome(R.get(env, "AUTH_DATABASE")) ? O.some(connection) : O.none()
+      ).pipe(Effect.provideContext(databaseContext))
       const signedIn = Layer.effectContext(
         Effect.gen(function* () {
           const primaryContext = yield* Layer.build(
@@ -64,14 +76,6 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
               auth: authDatabaseOver(database),
               directory: MemberDirectoryD1,
               secureCookies
-            })
-          )
-          const connection = trialConnection(
-            Effect.suspend(() => {
-              const binding = env["AUTH_DATABASE"]
-              return P.hasProperty(binding, "connectionString") && P.isString(binding.connectionString)
-                ? Effect.succeed(binding.connectionString)
-                : Effect.die(Invariant.make({ message: "The authentication trial has no PostgreSQL connection." }))
             })
           )
           const integratedContext = yield* Layer.build(
@@ -126,6 +130,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
         })
       ).pipe(Layer.provide(ModelLogging))
       const models = modelsOn({
+        departure,
         platform,
         sessions: signedIn,
         catalogStores: CatalogStoresD1,

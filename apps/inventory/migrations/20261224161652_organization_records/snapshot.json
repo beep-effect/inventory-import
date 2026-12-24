@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "a1131f7f-5784-4a6c-863e-b0094bc811a3",
+  "id": "a7e63dbe-e2fd-4254-bd64-030e0d5ff911",
   "prevIds": [
     "d2691ec6-a922-4678-87e2-e717a1555792"
   ],
@@ -2420,6 +2420,26 @@
       "table": "organizationDeparture",
       "name": "slug",
       "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "running",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "recorded",
+      "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -10908,6 +10928,18 @@
       "table": "organizationDeparture",
       "name": "organizationDeparture_slug_encoded",
       "value": "typeof(\"slug\") = 'text' AND \"slug\" <> ''",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "organizationDeparture_running_encoded",
+      "value": "typeof(\"running\") = 'integer' AND \"running\" IN (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "organizationDeparture_recorded_encoded",
+      "value": "typeof(\"recorded\") = 'integer' AND \"recorded\" IN (0, 1)",
       "entityType": "checks"
     },
     {

@@ -831,6 +831,7 @@ Manage organizations as a verified operator
 | Command | What it does |
 | --- | --- |
 | `bun run beep app admin found-organization` | Found a new or stored organization using INVENTORY_OPERATOR_TOKEN |
+| `bun run beep app admin remove-organization` | Permanently delete one organization after typing its exact slug using INVENTORY_OPERATOR_TOKEN |
 
 ### `bun run beep app analytics`
 

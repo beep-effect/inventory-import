@@ -99,7 +99,10 @@ export class DepartureRequest extends S.Opaque<DepartureRequest, { readonly bran
   }).pipe(
     $I.annotate("DepartureRequest", { description: "An operator's confirmation of one organization's departure" })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeJsonEffect = S.encodeEffect(S.fromJsonString(this))
+}
 export declare namespace DepartureRequest {
   /**
    * The selected organization and typed confirmation.
@@ -110,6 +113,33 @@ export declare namespace DepartureRequest {
   export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly slug: string
+  }
+}
+
+/**
+ * Report only counts. Neither key contents nor unowned addresses belong in an operator response.
+ *
+ * @see {@link DepartureReport.Encoded} for both totals
+ * @category models
+ */
+export class DepartureReport extends S.Opaque<DepartureReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    unresolved: S.Natural.pipe(S.annotateKey({ description: "Historical addresses without a verified owner" })),
+    unreadableKeys: S.Natural.pipe(S.annotateKey({ description: "Personal keys with missing or unreadable ownership" }))
+  }).pipe($I.annotate("DepartureReport", { description: "Unassigned records retained during departure" }))
+) {
+  static readonly decodeJsonEffect = S.decodeEffect(S.fromJsonString(this))
+}
+export declare namespace DepartureReport {
+  /**
+   * The totals sent to the operator.
+   *
+   * @see {@link DepartureReport} for the decoded reply
+   * @category models
+   */
+  export interface Encoded {
+    readonly unresolved: number
+    readonly unreadableKeys: number
   }
 }
 

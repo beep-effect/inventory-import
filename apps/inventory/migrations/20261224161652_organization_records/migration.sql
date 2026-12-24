@@ -18,9 +18,13 @@ CREATE TABLE `demoReturn` (
 CREATE TABLE `organizationDeparture` (
 	`organizationId` text PRIMARY KEY NOT NULL,
 	`slug` text NOT NULL,
+	`running` integer NOT NULL,
+	`recorded` integer NOT NULL,
 	CONSTRAINT `fk_organizationDeparture_organizationId_organization_id_fk` FOREIGN KEY (`organizationId`) REFERENCES `organization`(`id`) ON DELETE CASCADE,
 	CONSTRAINT "organizationDeparture_organizationId_encoded" CHECK(typeof("organizationId") = 'text'),
-	CONSTRAINT "organizationDeparture_slug_encoded" CHECK(typeof("slug") = 'text' AND "slug" <> '')
+	CONSTRAINT "organizationDeparture_slug_encoded" CHECK(typeof("slug") = 'text' AND "slug" <> ''),
+	CONSTRAINT "organizationDeparture_running_encoded" CHECK(typeof("running") = 'integer' AND "running" IN (0, 1)),
+	CONSTRAINT "organizationDeparture_recorded_encoded" CHECK(typeof("recorded") = 'integer' AND "recorded" IN (0, 1))
 );
 --> statement-breakpoint
 CREATE TABLE `organizationRecord` (

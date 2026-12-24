@@ -35,10 +35,17 @@ const runWith = (env: { readonly INVENTORY_OPERATOR_TOKEN?: string }) => (words:
           HttpClient.make((request) => {
             expect(env.INVENTORY_OPERATOR_TOKEN).toBeDefined()
             expect(request.method).toBe("POST")
-            expect(request.url).toBe(`${site}/api/model/access/admin`)
+            const removing = A.contains(words, "remove-organization")
+            expect(request.url).toBe(`${site}/api/model/access/admin${removing ? "/departure" : ""}`)
             assertTrue(request.headers.authorization === "Bearer stand-in")
             assertTrue(request.body instanceof HttpBody.Uint8Array)
             const text = new TextDecoder().decode(request.body.body)
+            if (removing) {
+              expect(text).toBe('{"organizationId":"org_harbor","slug":"Harbor"}')
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(request, new Response('{"unresolved":2,"unreadableKeys":3}'))
+              )
+            }
             if (!A.contains(words, "--idempotency-key")) {
               const asked = FoundingAsked.decodeJsonOption(text)
               assertTrue(asked.pipe(O.exists((body) => RequestId.is(body.idempotencyKey))))
@@ -77,11 +84,12 @@ const runWith = (env: { readonly INVENTORY_OPERATOR_TOKEN?: string }) => (words:
 const run = runWith({ INVENTORY_OPERATOR_TOKEN: "stand-in" })
 
 it.effect(
-  "lists only found-organization in admin --help",
+  "lists founding and confirmed removal in admin --help",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const answer = yield* run(["--help"])
     expect(A.flatMap(adminCommand.subcommands, ({ commands }) => A.map(commands, (command) => command.name))).toEqual([
-      "found-organization"
+      "found-organization",
+      "remove-organization"
     ])
     expect(A.join(answer.out, " ")).toContain("found-organization")
   })
@@ -131,5 +139,24 @@ it.effect(
     )
     expect(answer.out).toEqual([])
     expect(answer.err).toEqual([])
+  })
+)
+
+it.effect(
+  "sends the exact typed slug and reports both categories of records left unassigned",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const answer = yield* run([
+      "remove-organization",
+      "--url",
+      site,
+      "--organization",
+      "org_harbor",
+      "--slug",
+      "Harbor"
+    ])
+    assertSuccess(answer.result, undefined)
+    expect(answer.out).toEqual([
+      "Organization removed. Unassigned historical records retained: 2. Personal keys without readable ownership retained: 3."
+    ])
   })
 )
