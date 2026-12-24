@@ -11,8 +11,11 @@ import * as O from "effect/Option"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
+import { D1Test } from "@beep/d1/D1Test"
+
 import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
 import { AccountMembership, PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { testAccountReservations } from "@inventory/access-host/Config"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -20,14 +23,17 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { FoundingAccounts, StoredFounding } from "../../src/server/FoundingAccounts.service.ts"
 import { TestAuth, TestDatabase, authStart, settingsLayer, testSettings } from "./support/app.ts"
 
-const App = Layer.mergeAll(FoundingAccounts.layer, PeopleStoreD1).pipe(
-  Layer.provide(TestAuth(authStart)),
-  Layer.provideMerge(TestDatabase),
-  Layer.provide(settingsLayer(testSettings))
-)
+const roster = (production: boolean) =>
+  Layer.mergeAll(FoundingAccounts.layer, PeopleStoreD1).pipe(
+    Layer.provide(testAccountReservations({ production })),
+    Layer.provide(TestAuth({ ...authStart, production })),
+    Layer.provideMerge(TestDatabase)
+  )
 
 const prairie = OrganizationId.make("org_prairie")
 const northline = OrganizationId.make("org_northline")
+
+const App = roster(false).pipe(Layer.provide(settingsLayer(testSettings)))
 
 layer(App)("the stored founding and membership roster", (it) => {
   it.effect(
@@ -102,7 +108,9 @@ layer(App)("the stored founding and membership roster", (it) => {
       // A reservation is available only to its own account, and only until removal.
       const elena = UserId.make("usr_elena")
       yield* sql`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES
-        (${elena}, 'Elena', 'elena@sample-supply.test', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+        (${elena}, 'Elena', 'elena@sample-supply.test', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+      expect(yield* accounts.storedFounding(northline)).toEqual(empty)
+      yield* sql`UPDATE "user" SET emailVerified = 1 WHERE id = ${elena}`
       const reservation = { organization: northline, userId: elena }
       expect(yield* people.membershipOfAccount(reservation)).toEqual(
         O.some(AccountMembership.make({ memberId: MemberId.make("mem_elena"), role: "admin", removed: false }))
@@ -122,3 +130,43 @@ layer(App)("the stored founding and membership roster", (it) => {
     })
   )
 })
+
+// Both builds have the same verified accounts and six never-linked reservations in D1.
+// Only the rehearsal has a stage password. Production must ignore even matching ids.
+const credentials = D1Test.seed(new URL("../../seeds/accounts.sql", import.meta.url)).pipe(
+  Layer.orDie,
+  Layer.provide(TestDatabase)
+)
+for (const rehearsal of [false, true]) {
+  const settings = rehearsal ? { ...testSettings, TEST_ACCOUNT_PASSWORD: "synthetic-rehearsal-password" } : testSettings
+  const stage = Layer.merge(roster(true), credentials).pipe(Layer.provide(settingsLayer(settings)))
+  layer(stage)(rehearsal ? "a rehearsal with a stage password" : "production with matching test rows", (it) => {
+    it.effect(
+      "offers the unlinked first admin only in rehearsal",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, FoundingAccounts> {
+        const accounts = yield* FoundingAccounts
+        expect(yield* accounts.storedFounding(prairie)).toEqual(
+          O.some(
+            StoredFounding.make({
+              name: OrganizationName.make("Example Works (test)"),
+              memberId: rehearsal ? O.some(MemberId.make("mem_dana")) : O.none(),
+              userId: rehearsal ? O.some(UserId.make("usr_dana")) : O.none()
+            })
+          )
+        )
+      })
+    )
+    it.effect(
+      "offers a reserved member id for an ordinary add only in rehearsal",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore> {
+        const people = yield* PeopleStore
+        const row = yield* people.membershipOfAccount({ organization: prairie, userId: UserId.make("usr_marcus") })
+        expect(row).toEqual(
+          rehearsal
+            ? O.some(AccountMembership.make({ memberId: MemberId.make("mem_marcus"), role: "editor", removed: false }))
+            : O.none()
+        )
+      })
+    )
+  })
+}

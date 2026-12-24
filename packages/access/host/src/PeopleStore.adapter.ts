@@ -53,7 +53,7 @@ import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { PeopleListD1 } from "./PeopleList.adapter.ts"
-import { decodedSeededAccounts } from "./TestAccounts.config.ts"
+import { ReservedTestAccounts } from "./TestAccounts.config.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
 import type { StoredMember, StoredUser } from "./internal/authRead.ts"
@@ -138,6 +138,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
   Effect.gen(function* () {
     const auth = yield* BetterAuth
     const people = yield* PeopleList
+    const reservations = yield* ReservedTestAccounts
     const { batch } = yield* D1
     const query = yield* drizzleReads
 
@@ -304,7 +305,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     // Founding and AddMember both adopt the reserved ids of a fresh rehearsal. A current
     // account link wins. Never offer a removed row or a row that belongs to another account.
     const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = (scope) => {
-      const reserved = A.findFirst(decodedSeededAccounts, (account) => account.userId === scope.userId).pipe(
+      const reserved = A.findFirst(reservations, (account) => account.userId === scope.userId).pipe(
         O.flatMap((account) => A.findFirst(account.memberships, (row) => row.organizationId === scope.organization)),
         O.map((row) => and(eq(member.id, row.memberId), isNull(member.userId), isNull(member.removedAt)))
       )

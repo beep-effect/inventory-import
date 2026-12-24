@@ -1,19 +1,18 @@
 /**
- * LOCAL TEST ACCOUNTS. Five real accounts in the two seeded organizations, all three roles, and one person in both,
- * so nobody who runs the app has to sign up to see it. `bun run dev` writes them into the local database (the
- * local database imports the credentials from `db accounts`, then a separate fixture links the reserved ids
- * from {@link seededAccounts}), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development;
- * off in a production build). They are ordinary Better Auth accounts with a scrypt password hash: nothing about
- * signing in as one differs from signing in as anyone else.
+ * Five test accounts share six memberships in two organizations. Local development imports credentials
+ * from `db accounts`, then a separate fixture links the reserved ids. Rehearsals link them through the
+ * signed-in seed. Each person signs in through Better Auth.
  *
  * **Details**
  *
- * The one thing not to break: the page offers only the accounts the database holds (`Members.testAccounts`), so a
- * database that was never seeded (a deployed one) offers none, whatever the setting says.
+ * The page offers only accounts with linked memberships, and only when TEST_ACCOUNTS is on and the
+ * stage has no test password. The roster can reserve ids under either test setting.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -261,6 +260,33 @@ export declare namespace SeedList {
 }
 
 /**
+ * The site's test accounts eligible to claim a reserved member id. Without a stage setting no id is reserved.
+ *
+ * @category services
+ */
+export const ReservedTestAccounts = Context.Reference<SeedList>($I.id("ReservedTestAccounts"), {
+  defaultValue: () => []
+})
+
+const prairieAdminId = "mem_dana"
+const northlineAdminId = "mem_elena"
+
+/**
+ * Find the first admin's account and member id together in the enabled seed list.
+ * A later change of role cannot turn another reserved person into the original admin.
+ *
+ * @category getters
+ */
+export const reservedFirstAdmin = (accounts: SeedList, organization: OrganizationId) =>
+  A.findFirst(accounts, (account) =>
+    A.findFirst(
+      account.memberships,
+      (row) =>
+        row.organizationId === organization && (row.memberId === prairieAdminId || row.memberId === northlineAdminId)
+    ).pipe(O.map(({ memberId }) => ({ memberId, userId: account.userId, email: account.email })))
+  )
+
+/**
  * The local test accounts decoded by {@link SeedList} in sign-in order, with each membership decoded to a
  * {@link MembershipAction}.
  *
@@ -272,7 +298,7 @@ export const decodedSeededAccounts = SeedList.decodeResult([
     name: "Dana Whitfield",
     email: "dana@example-works.test",
     memberships: [
-      { memberId: "mem_dana", organizationId: "org_prairie", role: null },
+      { memberId: prairieAdminId, organizationId: "org_prairie", role: null },
       { memberId: "mem_dana_northline", organizationId: "org_northline", role: "viewer" }
     ]
   },
@@ -292,7 +318,7 @@ export const decodedSeededAccounts = SeedList.decodeResult([
     userId: "usr_elena",
     name: "Elena Sokolova",
     email: "elena@sample-supply.test",
-    memberships: [{ memberId: "mem_elena", organizationId: "org_northline", role: null }]
+    memberships: [{ memberId: northlineAdminId, organizationId: "org_northline", role: null }]
   },
   {
     userId: "usr_tom",

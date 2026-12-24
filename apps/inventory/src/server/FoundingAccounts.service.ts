@@ -8,6 +8,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -15,6 +16,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 
 import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
+import { ReservedTestAccounts, reservedFirstAdmin } from "@inventory/access-host/TestAccounts"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -88,35 +90,39 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
         Result: S.Struct({ id: UserId }),
         execute: (id) => sql`SELECT id FROM "user" WHERE id = ${id} LIMIT 1`
       })
+      const reservations = yield* ReservedTestAccounts
       const rosterFounding = SqlSchema.findOneOption({
         Request: OrganizationId,
         Result: StoredFounding,
-        execute: (organizationId) => sql`
-          -- A linked admin always wins. Only the two reserved first admins can found from a
-          -- never-linked row. Check the matching test account too, including its verified address.
-          WITH reserved(organizationId, memberId, userId, email) AS (VALUES
-            ('org_prairie', 'mem_dana', 'usr_dana', 'dana@example-works.test'),
-            ('org_northline', 'mem_elena', 'usr_elena', 'elena@sample-supply.test')
-          )
-          SELECT organization.name, COALESCE(admin.id, pending.id) AS memberId,
-                 COALESCE(admin.userId, CASE WHEN pending.id IS NOT NULL THEN account.id END) AS userId
-          FROM organization
-          LEFT JOIN member AS admin ON admin.id = (
-            SELECT id FROM member
-            WHERE organizationId = organization.id AND role = 'admin'
-              AND removedAt IS NULL AND userId IS NOT NULL
-            ORDER BY createdAt, id
-            LIMIT 1
-          )
-          LEFT JOIN reserved ON reserved.organizationId = organization.id AND admin.id IS NULL
-          LEFT JOIN "user" AS account ON account.id = reserved.userId
-            AND account.email = reserved.email AND account.emailVerified = 1
-            AND NOT EXISTS (SELECT 1 FROM member WHERE organizationId = organization.id AND userId = reserved.userId)
-          LEFT JOIN member AS pending ON pending.id = reserved.memberId AND account.id IS NOT NULL
-            AND pending.organizationId = organization.id AND pending.role = 'admin'
-            AND pending.removedAt IS NULL AND pending.userId IS NULL
-          WHERE organization.id = ${organizationId}
-        `
+        execute: (organizationId) => {
+          const linked = sql`
+            SELECT organization.name, admin.id AS memberId, admin.userId
+            FROM organization
+            LEFT JOIN member AS admin ON admin.id = (
+              SELECT id FROM member
+              WHERE organizationId = organization.id AND role = 'admin'
+                AND removedAt IS NULL AND userId IS NOT NULL
+              ORDER BY createdAt, id
+              LIMIT 1
+            )
+            WHERE organization.id = ${organizationId}
+          `
+          const reserved = reservedFirstAdmin(reservations, organizationId)
+          if (O.isNone(reserved)) return linked
+          const { memberId, userId, email } = reserved.value
+          return sql`
+            WITH linked AS (${linked})
+            SELECT linked.name, COALESCE(linked.memberId, pending.id) AS memberId,
+                   COALESCE(linked.userId, CASE WHEN pending.id IS NOT NULL THEN account.id END) AS userId
+            FROM linked
+            LEFT JOIN "user" AS account ON linked.memberId IS NULL AND account.id = ${userId}
+              AND account.email = ${Redacted.value(email)} AND account.emailVerified = 1
+              AND NOT EXISTS (SELECT 1 FROM member WHERE organizationId = ${organizationId} AND userId = ${userId})
+            LEFT JOIN member AS pending ON pending.id = ${memberId} AND account.id IS NOT NULL
+              AND pending.organizationId = ${organizationId} AND pending.role = 'admin'
+              AND pending.removedAt IS NULL AND pending.userId IS NULL
+          `
+        }
       })
       const storedFounding: FoundingAccountsShape["storedFounding"] = (organizationId) =>
         rosterFounding(organizationId).pipe(

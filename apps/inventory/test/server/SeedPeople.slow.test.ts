@@ -110,7 +110,7 @@ const stopBefore = (input: { readonly path: string; readonly ordinal: number }) 
 // Both the seed command and the SQL snapshots use this one site's database.
 const site = signInApp({
   ...signInStart,
-  settings: { AUTH_OPERATOR_EMAILS: operatorEmail },
+  settings: { AUTH_OPERATOR_EMAILS: operatorEmail, TEST_ACCOUNTS: "true" },
   memberRowsD1: true,
   production: true
 })
