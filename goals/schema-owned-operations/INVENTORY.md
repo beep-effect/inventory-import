@@ -52,10 +52,10 @@ Run `bun run beep laws schema-operations` at the repository root to repeat the b
 
 ## Patch proof syntax controls
 
-The prover's [schema guard patch](../../packages/patches/alchemy-domain/03-a-schemas-own-guards.patch) reads the
-source expression `Schema.is(Schema)(value)`. Its [guard aggregates](../../packages/patches/test/alchemy-domain/03-a-schemas-own-guards/)
+The prover's [schema guard patch](../../packages/patches/alchemy-symbolic/03-a-schemas-own-guards.patch) reads the
+source expression `Schema.is(Schema)(value)`. Its [guard aggregates](../../packages/patches/test/alchemy-symbolic/03-a-schemas-own-guards/)
 exercise the native expression on classes, fields, checks, unions, tuples and deliberately unsupported values.
-The [UTC and identifier proof](../../packages/patches/test/alchemy-domain/09-utc-day-and-kernel-id/Stamp.aggregate.ts)
+The [UTC and identifier proof](../../packages/patches/test/alchemy-symbolic/09-utc-day-and-kernel-id/Stamp.aggregate.ts)
 also exercises the native expression for an anchored identifier check.
 
 Each retained guard has a `schema-operation-proof` block comment inside its schema argument. The comment names the

@@ -124,7 +124,7 @@ layer(NodeServices.layer)("Knowledge", (it) => {
       const file = yield* path.fromFileUrl(lock)
       const present = yield* fs.exists(file)
       expect(present, "Knowledge.lock.json must be committed").toBe(true)
-      const report = yield* Verify.report(Knowledge, {
+      const report = yield* Verify.replayed(Knowledge, {
         apis: [KnowledgeServer, KnowledgeMember],
         opaque: proofInputs,
         source: new URL("../src/Knowledge.model.ts", import.meta.url),

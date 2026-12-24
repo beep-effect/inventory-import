@@ -442,7 +442,7 @@ vendor/alchemy/         The Alchemy packages as files, one commit of the library
                         inside them rewritten so an install needs the library's registry for nothing. Its README says
                         why, and how the pin moves. Never edit a file there: `bun run beep vendor alchemy check`, part of `bun run check`, fails on a change.
 packages/patches/        @inventory/patches: the repository's patches to its dependencies, applied by bun at every
-                        install. One file a defect (alchemy-domain/01-computed-instance-id.patch) with a header that
+                        install. One file a defect (alchemy-domain/06-a-found-sequence-keeps-its-time.patch) with a header that
                         says what it applies to, where the defect is reported, why we need it and when it goes; the
                         file bun reads beside each folder, built from it (`bun run beep patches build`), never edited;
                         and under test/ the test of each patch, which fails without it. Before making, changing or

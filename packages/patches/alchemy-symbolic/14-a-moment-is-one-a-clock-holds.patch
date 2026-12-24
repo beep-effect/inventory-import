@@ -1,0 +1,61 @@
+Package: @alchemy.run/symbolic
+Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Upstream: not yet reported
+Why: The prover takes a date an input holds for any whole number of milliseconds. JavaScript holds none beyond a
+ hundred million days from 1970, so the solver may answer with a moment no command can carry. The real code cannot
+ be run on it, and a search of a whole model then says that the code disagrees with what it read.
+Remove-when: The dependency holds a date an input holds to the moments JavaScript's Date can hold.
+Test: test/alchemy-symbolic/14-a-moment-is-one-a-clock-holds/Moment.test.ts
+
+diff --git a/lib/Symbolic.js b/lib/Symbolic.js
+index 0b0265b..da116c1 100644
+--- a/lib/Symbolic.js
++++ b/lib/Symbolic.js
+@@ -168,6 +168,8 @@ const identifier = /^[A-Za-z0-9_-]{1,64}$/;
+ const identifierAlphabet = '(re.union (re.range "A" "Z") (re.range "a" "z") (re.range "0" "9") (str.to_re "_") (str.to_re "-"))';
+ const day = Duration.toMillis(Duration.days(1));
+ const lastMidnight = day * 100_000_000;
++/** The moments a clock can hold: a hundred million days before and after the epoch, as `Date` has it. */
++const momentFormula = (text) => `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}))`;
+ const midnightFormula = (text) => `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}) (= (mod ${text} ${day}) 0))`;
+ const literal = (sort, n) => (typeof n === "bigint" ? Smt.big(n) : sort === "Int" ? Smt.int(n) : Smt.real(n)).text;
+ /** What the checks say of a number or a string the solver holds, as formulas. */
+@@ -573,8 +575,9 @@ export const symbolic = (ast, name, run, brand) => {
+             switch (representationOf(ast.annotations)?.id) {
+                 case "effect/schema/DateTimeUtc": {
+                     const millis = run.constant(name, "Int");
+-                    if (checksOf(ast).utcMidnight)
+-                        run.assume(midnightFormula(millis.text));
++                    run.assume(checksOf(ast).utcMidnight
++                        ? midnightFormula(millis.text)
++                        : momentFormula(millis.text));
+                     return { _tag: "Time", millis };
+                 }
+                 // A duration of a whole number of milliseconds: the others are not read.
+diff --git a/src/Symbolic.ts b/src/Symbolic.ts
+index 2150644..a0e1a8d 100644
+--- a/src/Symbolic.ts
++++ b/src/Symbolic.ts
+@@ -219,6 +219,9 @@ const identifier = /^[A-Za-z0-9_-]{1,64}$/;
+ const identifierAlphabet = '(re.union (re.range "A" "Z") (re.range "a" "z") (re.range "0" "9") (str.to_re "_") (str.to_re "-"))';
+ const day = Duration.toMillis(Duration.days(1));
+ const lastMidnight = day * 100_000_000;
++/** The moments a clock can hold: a hundred million days before and after the epoch, as `Date` has it. */
++const momentFormula = (text: string): string =>
++  `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}))`;
+ const midnightFormula = (text: string): string =>
+   `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}) (= (mod ${text} ${day}) 0))`;
+ 
+@@ -693,7 +696,11 @@ export const symbolic = (ast: SchemaAST.AST, name: string, run: Run, brand?: Bra
+       switch (representationOf(ast.annotations)?.id) {
+         case "effect/schema/DateTimeUtc": {
+           const millis = run.constant(name, "Int");
+-          if (checksOf(ast).utcMidnight) run.assume(midnightFormula(millis.text));
++          run.assume(
++            checksOf(ast).utcMidnight
++              ? midnightFormula(millis.text)
++              : momentFormula(millis.text),
++          );
+           return { _tag: "Time", millis };
+         }
+         // A duration of a whole number of milliseconds: the others are not read.

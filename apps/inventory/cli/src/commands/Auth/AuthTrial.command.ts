@@ -98,7 +98,7 @@ const handMember = Effect.fn("auth.handMember")(function* (input: {
   const email = Redacted.value(configured.value)
   if (A.contains(input.fixtures, email)) return yield* failed(`The ${name} must differ from the other accounts.`)
   const userId = `usr_${id}`
-  const roster = yield* D1.queryDatabase({
+  const roster = yield* D1.queryD1({
     accountId: input.accountId,
     databaseId: input.databaseId,
     batch: [
@@ -146,7 +146,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
   readonly unverifiedMailbox: string
   readonly changedMailbox: string
 }): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
-  const roster = yield* D1.queryDatabase({
+  const roster = yield* D1.queryD1({
     accountId: input.accountId,
     databaseId: input.databaseId,
     batch: [

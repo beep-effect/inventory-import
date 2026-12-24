@@ -1,6 +1,6 @@
 # Effect module index
 
-Generated from effect 4.2.1 by `bun run beep effect-idioms index --write`. Do not edit by hand.
+Generated from effect 4.2.2 by `bun run beep effect-idioms index --write`. Do not edit by hand.
 
 Every public module of the installed `effect` package and every installed `@effect/*` package, grouped by the need it answers, so finding the module for a need is one lookup: `bun run beep effect-idioms lookup resilience`. A module that answers several needs is listed in each of their slices.
 
@@ -18,20 +18,20 @@ A summary is the first sentence of the module's leading documentation comment in
 | mutable state & transactions (Ref, Tx*) | [mutable-state.md](mutable-state.md) | 28 |
 | numbers, money & sizes | [numbers.md](numbers.md) | 6 |
 | text, formats & encoding | [text.md](text.md) | 37 |
-| comparison, hashing & identity | [comparison.md](comparison.md) | 16 |
+| comparison, hashing & identity | [comparison.md](comparison.md) | 19 |
 | streaming | [streaming.md](streaming.md) | 16 |
 | files, processes & terminal | [files-processes.md](files-processes.md) | 22 |
 | network, HTTP & RPC | [network.md](network.md) | 110 |
-| storage (sql, persistence, eventlog) | [storage.md](storage.md) | 44 |
+| storage (sql, persistence, eventlog) | [storage.md](storage.md) | 45 |
 | config & secrets | [config.md](config.md) | 10 |
 | crypto | [crypto.md](crypto.md) | 25 |
 | observability | [observability.md](observability.md) | 26 |
 | CLI | [cli.md](cli.md) | 16 |
-| AI | [ai.md](ai.md) | 33 |
+| AI | [ai.md](ai.md) | 34 |
 | distributed (cluster, workflow, workers) | [distributed.md](distributed.md) | 58 |
 | modeling (Schema, Brand, Match, Option, Result) | [modeling.md](modeling.md) | 39 |
 | wiring & runtime (Layer, Context, Scope) | [wiring.md](wiring.md) | 16 |
-| testing | [testing.md](testing.md) | 11 |
+| testing | [testing.md](testing.md) | 13 |
 
 ## Excluded modules
 

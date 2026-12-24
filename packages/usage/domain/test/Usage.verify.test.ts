@@ -146,7 +146,7 @@ layer(NodeServices.layer)("Usage", (it) => {
       // The allowance's ten rules: one invariant and nine transitions. A rule added or taken out on purpose changes
       // this number, with the lock.
       expect(proved.length).toBe(10)
-      const report = yield* Verify.report(Usage, {
+      const report = yield* Verify.replayed(Usage, {
         apis: [UsageServerApi, UsageMemberApi],
         story,
         source: new URL("../src/Usage.model.ts", import.meta.url),
