@@ -148,9 +148,9 @@ export declare namespace ModelAddressParts {
  *
  * **Details**
  *
- * A request's path read as the model and Api it names: `/usage/member` and `/usage/member/m-1` are usage's member Api,
- * `/usage/server` its server's. A path whose first segment is no hosted model, or whose second is neither Api, is
- * refused. Encoding writes the Api's own path, without a member's id.
+ * The decoded {@link ModelAddressParts} identify the model and Api. `/usage/member` and `/usage/member/m-1` are
+ * usage's member Api, `/usage/server` its server's. A path whose first segment is no hosted model, or whose second
+ * is neither Api, is refused. Encoding writes the Api's own path, without a member's id.
  *
  * **Example** (Reading the model and API from a member address)
  *

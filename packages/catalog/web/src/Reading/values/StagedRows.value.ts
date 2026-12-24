@@ -18,7 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- *
+ * Each entry in the chunk is a {@link StagedRow}.
  *
  * @see {@link StagedRows.Encoded} for the list of staged rows in one chunk
  * @category models

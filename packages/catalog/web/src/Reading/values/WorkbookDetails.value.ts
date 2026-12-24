@@ -19,7 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A workbook behind the upload, decoded once from the worker's nullable metadata.
+ * The page decodes the nullable metadata from {@link ReaderWorkbook} once per upload.
  *
  * @see {@link WorkbookDetails.Encoded} for the `sheets` and `chosen` fields
  * @category models

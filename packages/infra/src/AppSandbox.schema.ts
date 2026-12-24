@@ -22,7 +22,9 @@ export class PublishedApp extends S.Opaque<PublishedApp, { readonly brand: uniqu
   }).pipe($I.annotate("PublishedApp", { description: "An app pinned to a published commit" }))
 ) {}
 export declare namespace PublishedApp {
-  /** The publication on the wire.
+  /**
+   * The publication on the wire.
+   *
    * @see {@link PublishedApp} for the schema that checks the `app` and `version` fields
    * @category models
    */
@@ -48,7 +50,9 @@ export class SandboxLimits extends S.Opaque<SandboxLimits, { readonly brand: uni
   }).pipe($I.annotate("SandboxLimits", { description: "Execution budgets for a Dynamic Worker" }))
 ) {}
 export declare namespace SandboxLimits {
-  /** The invocation budgets on the wire.
+  /**
+   * The invocation budgets on the wire.
+   *
    * @see {@link SandboxLimits} for the schema that checks fields such as `cpuMs` and `subRequests`
    * @category models
    */
@@ -75,7 +79,9 @@ export class SandboxRefused extends S.TaggedError<SandboxRefused, { readonly bra
   static readonly is = S.is(this)
 }
 export declare namespace SandboxRefused {
-  /** The public failure.
+  /**
+   * The public failure.
+   *
    * @see {@link SandboxRefused} for the schema that checks the `_tag` field
    * @category models
    */

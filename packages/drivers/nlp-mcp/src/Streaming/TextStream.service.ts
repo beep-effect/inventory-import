@@ -171,6 +171,7 @@ export declare namespace TextReadOptions {
  * Streaming options that extend TextReadOptions with windowing controls.
  *
  * @see {@link TextStreamOptions.Encoded} for fields such as `encoding` and `maxLines`
+ * @see {@link TextReadOptions} for the inherited options for reading lines and decoding text
  * @category models
  */
 export class TextStreamOptions extends S.Opaque<TextStreamOptions, { readonly brand: unique symbol }>()(

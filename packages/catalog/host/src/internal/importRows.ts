@@ -90,6 +90,7 @@ export declare namespace Acting {
  *
  * A new upload as `importUpload` stores it: the id it is given, the browser's key for the file (a begin sent again
  * with the same key is the same upload), its head, how many rows and pieces will follow, and when it began.
+ * The organization and actor come from {@link Acting}.
  *
  * @see {@link UploadInsert.Encoded} for fields such as `org` and `actor`
  * @category models
@@ -261,7 +262,7 @@ export declare namespace ItemInsert {
  *
  * **Details**
  *
- * The items one confirm statement writes: a JSON array of one item or more, each with its key.
+ * The items one confirm statement writes: a JSON array of one or more {@link ItemInsert} records, each with its key.
  *
  * @see {@link ItemsPiece.Encoded} for the items piece supplied as a string
  * @category models
@@ -838,7 +839,7 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
  *
  * **Details**
  *
- * The outcome projection used by SQL, from the same permissive columns as OutcomeRow.
+ * The outcome projection used by SQL, from the same permissive columns as {@link OutcomeRow}.
  *
  * @see {@link OutcomeRead.Encoded} for the `OutcomeRow.Encoded` input for OutcomeRead
  * @category models
@@ -861,6 +862,7 @@ export declare namespace OutcomeRead {
    * The outcome columns used by the result screen and download.
    *
    * @see {@link OutcomeRead} for the schema that checks the `OutcomeRow.Encoded` input for OutcomeRead
+   * @see {@link OutcomeRow.Encoded} for the stored outcome columns this alias reuses
    * @category models
    */
   export type Encoded = OutcomeRow.Encoded

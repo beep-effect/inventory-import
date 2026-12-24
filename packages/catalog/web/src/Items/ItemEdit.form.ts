@@ -314,7 +314,7 @@ const editValues = {
  *
  * **Details**
  *
- * The values the item editor's boxes read into.
+ * The form decodes {@link ItemBoxes} into an {@link EditedItem}.
  *
  * @see {@link ItemEditForm.Encoded} for the `ItemBoxes.Encoded` input for ItemEditForm
  * @category models
@@ -331,7 +331,7 @@ export type ItemEditForm = typeof ItemEditForm.Type
 
 export declare namespace ItemEditForm {
   /**
-   * What the item editor holds as typed.
+   * The values as typed in the editor, with the fields of {@link ItemBoxes.Encoded}.
    *
    * @see {@link ItemEditForm} for the schema that checks the `ItemBoxes.Encoded` input for ItemEditForm
    * @category models

@@ -14,7 +14,7 @@ import { ViewFilter } from "./ViewFilter.value.ts"
  *
  * **Details**
  *
- * Which filters an undo puts back, read from the stored patch (`Patch.value.ts`).
+ * An undo can restore all filters, one column's filters or none, depending on the saved change.
  *
  * @see {@link FilterRestore.Encoded} for the input alternatives including `None.Encoded` and `Column.Encoded`
  * @category models

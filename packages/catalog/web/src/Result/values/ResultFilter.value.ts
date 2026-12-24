@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The rows the result shows: all of them, or those of one outcome.
+ * Choose `All` to show every row or an {@link OutcomeKind} to show only rows with that outcome.
  *
  * @see {@link ResultFilter.Encoded} for the input alternatives `"All"` and `OutcomeKind.Encoded`
  * @category models

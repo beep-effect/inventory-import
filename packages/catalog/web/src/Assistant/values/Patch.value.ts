@@ -66,6 +66,11 @@ class PatchModel extends S.Opaque<PatchModel, { readonly brand: unique symbol }>
 /**
  * A saved table change decoded with the historical undo precedence
  *
+ * **Details**
+ *
+ * The decoded {@link FilterRestore} uses the full filter list when present. Otherwise it restores one column
+ * if the patch names one, or leaves the filters alone.
+ *
  * @see {@link Patch.Encoded} for fields such as `sorting` and `column`
  * @category models
  */

@@ -18,8 +18,6 @@ import { $I } from "./identity.ts"
  *
  * Secret text with at least one non-whitespace character; its bytes are never trimmed.
  *
- *
- *
  * @see {@link NonBlankSecret.Encoded} for the non blank secret supplied as a string
  * @category models
  */

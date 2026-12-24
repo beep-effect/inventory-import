@@ -124,6 +124,7 @@ export declare namespace ActivityLine {
    * The stored audit line returned by an activity query.
    *
    * @see {@link ActivityLine} for the schema that checks the `Line.Encoded` input for ActivityLine
+   * @see {@link Line.Encoded} for the stored audit columns this alias reuses
    * @category models
    */
   export type Encoded = Line.Encoded

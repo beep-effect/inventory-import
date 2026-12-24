@@ -80,7 +80,7 @@ const fromV1 = (old: ConversationV1): Conversation =>
  *
  * **Details**
  *
- * The browser writes conversations in version 2.
+ * The browser writes the decoded {@link Conversation} in version 2.
  *
  * @see {@link ConversationFromV1.Encoded} for fields such as `version` and `entries`
  * @category models

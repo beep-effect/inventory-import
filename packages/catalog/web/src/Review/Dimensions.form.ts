@@ -105,9 +105,7 @@ export declare namespace DimensionsBoxes {
  *
  * **Details**
  *
- * The contract checks the dimensions after the form decodes its boxes.
- *
- * The item's dimensions the popover's boxes read into.
+ * The form decodes {@link DimensionsBoxes} into {@link Dimensions}, which the contract checks.
  *
  * @see {@link DimensionsForm.Encoded} for the `DimensionsBoxes.Encoded` input for DimensionsForm
  * @category models
@@ -121,7 +119,7 @@ export type DimensionsForm = typeof DimensionsForm.Type
 
 export declare namespace DimensionsForm {
   /**
-   * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
+   * The text of each measurement and the chosen unit, as held in {@link DimensionsBoxes.Encoded}.
    *
    * @see {@link DimensionsForm} for the schema that checks the `DimensionsBoxes.Encoded` input for DimensionsForm
    * @category models

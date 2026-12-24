@@ -185,7 +185,8 @@ export declare namespace ActNotSaved {
  *
  * **Details**
  *
- * An act and its place in the tab's sending and settlement.
+ * The {@link ReviewActState} tag selects one of four cases: {@link ActWaiting}, {@link ActSent},
+ * {@link ActHeld} or {@link ActNotSaved}.
  *
  * @see {@link ReviewActEntry.Encoded} for the input alternatives including `ActWaiting.Encoded` and `ActSent.Encoded`
  * @category models

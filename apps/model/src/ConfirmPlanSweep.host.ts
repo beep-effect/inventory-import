@@ -146,9 +146,8 @@ const stoppedD1 = "Confirm plan sweep stopped: D1 kept failing through the step'
  *
  * **Details**
  *
- * The step's attempt fails with it, where Alchemy's
- * workflow retries it; a defect is never retried. It holds text only, because the workflow engine keeps a step's
- * failure as data; the whole cause is logged where it is made.
+ * The step's attempt fails with it, where Alchemy's workflow retries it; a defect is never retried. It holds text
+ * only, because the workflow engine keeps a step's failure as data; the whole cause is logged where it is made.
  *
  * @see {@link SweepStepFailed.Encoded} for fields such as `_tag` and `step`
  * @category errors

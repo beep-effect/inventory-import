@@ -25,7 +25,7 @@ import { ReaderWorkbook } from "./WorkbookDetails.value.ts"
  *
  * **Details**
  *
- * The page decodes head and row codecs before staging.
+ * The page decodes {@link StagedHead} and each chunk of {@link StagedRows} before staging.
  *
  * @see {@link ReaderReply.Encoded} for the progress, header, chunk and other reply cases
  * @category models

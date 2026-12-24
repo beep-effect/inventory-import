@@ -14,8 +14,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The decoded row map.
- * The row map on the wire.
+ * Each row key maps to the integer revision the server assigned to that row.
  *
  * @see {@link RevisionByRow.Encoded} for the revision numbers keyed by row
  * @category models

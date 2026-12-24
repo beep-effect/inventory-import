@@ -17,8 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The decoded row map.
- * The row map on the wire.
+ * Each row key maps to a {@link RowDecision} or an empty option that clears the previous decision.
  *
  * @see {@link ReturnedRows.Encoded} for the optional decisions indexed by row
  * @category models

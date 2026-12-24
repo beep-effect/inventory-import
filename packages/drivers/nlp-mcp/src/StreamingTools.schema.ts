@@ -133,6 +133,7 @@ export declare namespace FileInfoOutput {
  * Aggregate line-length and byte statistics for a text file.
  *
  * @see {@link TextStatsOutput.Encoded} for fields such as `avgLineLength` and `maxLineLength`
+ * @see {@link TextStreamStats} for the definitions of the statistics in this result
  * @category models
  */
 export class TextStatsOutput extends S.Opaque<TextStatsOutput, { readonly brand: unique symbol }>()(
@@ -265,6 +266,7 @@ export declare namespace DatasetMetaOutput {
  * A loaded dataset payload returned with its provenance metadata.
  *
  * @see {@link DataOutput.Encoded} for the `data` and `meta` fields
+ * @see {@link DatasetMetaOutput} for the provenance metadata returned with the dataset
  * @category models
  */
 export class DataOutput extends S.Opaque<DataOutput, { readonly brand: unique symbol }>()(

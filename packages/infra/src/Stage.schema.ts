@@ -51,10 +51,6 @@ export declare namespace ProductionStageName {
 /**
  * Staging's stage name: staging
  *
- * **Details**
- *
- *
- *
  * @see {@link StagingStageName.Encoded} for the `"staging"` input for StagingStageName
  * @category models
  */
@@ -219,11 +215,15 @@ export declare namespace PersonalStageName {
  *
  * **Details**
  *
- * A stage's name, as this app has them: `prod`, `staging`, `auth-integration`, `auth-access`, `pr-<number>`, `test_<user>` or `dev_<user>`. Alchemy
- * takes any name of lower-case letters, digits, `-` and `_`; a name of none of the six kinds is refused, `live_<user>`
- * among them, which is what a deploy without `--stage` would use.
+ * The six named schemas cover `prod` ({@link ProductionStageName}), `staging` ({@link StagingStageName}),
+ * `auth-integration` ({@link AuthIntegrationStageName}), `pr-<number>` ({@link PreviewStageName}),
+ * `test_<user>` ({@link TestStageName}) and `dev_<user>` ({@link PersonalStageName}).
+ * The union also accepts the literal `auth-access` for the hosted access trial, giving seven alternatives in all.
  *
- * @see {@link StageName.Encoded} for the input alternatives including `ProductionStageName.Encoded` and `StagingStageName.Encoded`
+ * Alchemy accepts lowercase letters, digits, hyphens and underscores. The app rejects other names, including
+ * `live_<user>`, the default for a deploy without `--stage`.
+ *
+ * @see {@link StageName.Encoded} for the seven accepted stage name forms
  * @category models
  */
 export const StageName = S.Union([
@@ -678,7 +678,7 @@ export declare namespace SendsNothing {
  *
  * **Details**
  *
- * Cloudflare's own telemetry of a stage goes to the collector two variables of the deploy name: its address, and the
+ * Two deployment variables tell Cloudflare where to send telemetry. They supply the {@link CollectorAddress} and the
  * `authorization` header it asks for. With the address unset the stack declares no destination.
  *
  * @see {@link ToCollector.Encoded} for fields such as `to` and `address`
@@ -835,8 +835,6 @@ const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
  * **Details**
  *
  * The invitation setting, validated without changing the bytes the deploy binds.
- *
- * Validated setting text.
  *
  * @see {@link SignUpSettingText.Encoded} for the sign up setting text supplied as a string
  * @category models
@@ -1120,6 +1118,10 @@ export declare namespace AuthIntegrationPlan {
 /**
  * The isolated access trial on workers.dev.
  *
+ * **Details**
+ *
+ * The trial overrides `kind`, `stage` and `address` and takes the other fields from {@link AuthIntegrationPlan}.
+ *
  * @see {@link AuthAccessPlan.Encoded} for fields such as `kind` and `stage`
  * @category models
  */
@@ -1138,7 +1140,7 @@ export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: u
 
 export declare namespace AuthAccessPlan {
   /**
-   * The settings for the dedicated stage without a sender.
+   * The dedicated stage inherits all but `kind`, `stage` and `address` from {@link AuthIntegrationPlan.Encoded}.
    *
    * @see {@link AuthAccessPlan} for the schema that checks fields such as `kind` and `stage`
    * @category models

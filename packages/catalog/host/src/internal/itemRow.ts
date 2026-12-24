@@ -121,7 +121,7 @@ export const storedItem = (row: ItemRow): StoredItem => {
  *
  * **Details**
  *
- * An item row read as the item it holds, in one decode: every reader of items takes it as its result. Items are
+ * A single decode reads the item from an {@link ItemRow}. Every reader of items takes it as its result. Items are
  * written by their own insert and edit schemas, so this codec does not encode.
  *
  * @see {@link StoredItemFromRow.Encoded} for the `ItemRow.Encoded` input for StoredItemFromRow
@@ -142,6 +142,7 @@ export declare namespace StoredItemFromRow {
    * The selected item as SQLite stores it, before the item row is decoded.
    *
    * @see {@link StoredItemFromRow} for the schema that checks the `ItemRow.Encoded` input for StoredItemFromRow
+   * @see {@link ItemRow.Encoded} for the stored item columns this alias reuses
    * @category models
    */
   export type Encoded = ItemRow.Encoded

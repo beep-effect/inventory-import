@@ -61,7 +61,7 @@ export declare namespace EnvAssignment {
  *
  * **Details**
  *
- * An env-file line, its surrounding whitespace removed, read as a name and a value. A line with no `=` is none; a
+ * A trimmed env-file line becomes an {@link EnvAssignment} with a name and a value. A line with no `=` is none; a
  * commented line keeps its `#` in its name, so it names no variable.
  *
  * @see {@link EnvLine.Encoded} for the env line supplied as a string
