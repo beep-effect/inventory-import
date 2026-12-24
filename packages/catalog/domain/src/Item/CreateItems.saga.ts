@@ -40,6 +40,7 @@ import { WriteOutcome } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -112,16 +113,13 @@ export const CreateItemsLive = CreateItems.toLayer(
     const items = yield* Item
     const itemRows = yield* ItemRows.Progress
     const plans = yield* ConfirmPlanStore
-    return Effect.fn("CreateItems.run")(function* ({
-      importId,
+    type Press = { readonly organizationId: string; readonly importId: ImportKey; readonly confirmId: ConfirmId }
+    type Steps = RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+    const acceptedPress = Effect.fn("CreateItems.acceptedPress")(function* ({
       organizationId,
-      confirmId,
-      by
-    }): Effect.fn.Return<
-      S.Struct.Type<typeof result>,
-      never,
-      RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
-    > {
+      importId,
+      confirmId
+    }: Press): Effect.fn.Return<number, never, Steps> {
       // Keep the press number across retries. A later reopen, take-back or ordinary Remove may
       // change the import before the Git receipt arrives. The accepted plan itself is immutable.
       const press = imports
@@ -135,9 +133,55 @@ export const CreateItemsLive = CreateItems.toLayer(
               : Effect.die(Invariant.make({ message: "The confirmed import has no matching press" }))
           )
         )
-      const change = yield* O.isSome(history)
+      return yield* O.isSome(history)
         ? Activity.make({ name: "CreateItems.press", success: S.Natural, execute: press })
         : press
+    })
+    const appendHistory = Effect.fn("CreateItems.appendHistory")(function* ({
+      change,
+      organizationId,
+      importId,
+      confirmId,
+      plan,
+      outcomes,
+      final
+    }: Press & {
+      readonly change: number
+      readonly plan: ConfirmPlan
+      readonly outcomes: ReadonlyArray<WriteOutcome>
+      readonly final: S.Struct.Type<typeof result>
+    }): Effect.fn.Return<void, never, Steps> {
+      if (O.isSome(history) && change > 0) {
+        yield* savedResult(Effect.succeed(final))
+        const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
+        const entry = yield* confirmedEntry({
+          key,
+          owner: { organizationId: OrganizationId.make(organizationId), importId },
+          plan,
+          confirmId,
+          outcomes,
+          result: final
+        }).pipe(stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" }))
+        yield* retriedStep({
+          name: "CreateItems.history",
+          success: S.Void,
+          execute: history.value.write({ entry }).pipe(Effect.asVoid),
+          why: "the Git Worker did not acknowledge the confirmation",
+          schedule: historySchedule
+        })
+      }
+    })
+    return Effect.fn("CreateItems.run")(function* ({
+      importId,
+      organizationId,
+      confirmId,
+      by
+    }): Effect.fn.Return<
+      S.Struct.Type<typeof result>,
+      never,
+      RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+    > {
+      const change = yield* acceptedPress({ importId, organizationId, confirmId })
       const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
       const missing = Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
       if (O.isNone(staged)) {
@@ -288,25 +332,7 @@ export const CreateItemsLive = CreateItems.toLayer(
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
       })
-      if (O.isSome(history) && change > 0) {
-        yield* savedResult(Effect.succeed(final))
-        const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
-        const entry = yield* confirmedEntry({
-          key,
-          owner: { organizationId: OrganizationId.make(organizationId), importId },
-          plan: staged.value.plan,
-          confirmId,
-          outcomes,
-          result: final
-        }).pipe(stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" }))
-        yield* retriedStep({
-          name: "CreateItems.history",
-          success: S.Void,
-          execute: history.value.write({ entry }).pipe(Effect.asVoid),
-          why: "the Git Worker did not acknowledge the confirmation",
-          schedule: historySchedule
-        })
-      }
+      yield* appendHistory({ change, organizationId, importId, confirmId, plan: staged.value.plan, outcomes, final })
       return final
     })
   })

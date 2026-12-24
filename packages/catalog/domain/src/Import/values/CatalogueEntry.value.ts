@@ -101,6 +101,17 @@ export declare namespace CatalogueAction {
       }
 }
 
+const confirmedCounts = ({
+  result,
+  actions
+}: {
+  readonly result: ImportNotice.ImportIn
+  readonly actions: ReadonlyArray<CatalogueAction>
+}) =>
+  actions.length === result.created + result.updated &&
+  A.filter(actions, CatalogueAction.guards.Created).length === result.created &&
+  A.filter(actions, CatalogueAction.guards.Updated).length === result.updated
+
 const counted = ({
   result,
   actions
@@ -108,13 +119,7 @@ const counted = ({
   readonly result: ImportNotice
   readonly actions: ReadonlyArray<CatalogueAction>
 }) => {
-  if (ImportNotice.guards.ImportIn(result)) {
-    return (
-      actions.length === result.created + result.updated &&
-      A.filter(actions, CatalogueAction.guards.Created).length === result.created &&
-      A.filter(actions, CatalogueAction.guards.Updated).length === result.updated
-    )
-  }
+  if (ImportNotice.guards.ImportIn(result)) return confirmedCounts({ result, actions })
   const kept = A.filter(actions, CatalogueAction.guards.Kept)
   return (
     actions.length === result.removed + result.restored + result.kept + result.keptReplaced &&
