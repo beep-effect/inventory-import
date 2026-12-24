@@ -138,7 +138,8 @@ const inconsistentStatus = "The site returned an inconsistent removal status."
 
 const removalRefusals = {
   More: inconsistentStatus,
-  BusyWriter: "A write is active. Retry after it finishes.",
+  BusyWriter:
+    "Retry after the write finishes. An interrupted write can delay the start of removal for up to an hour. People can still write meanwhile.",
   BusyRemoval: "Another removal is running. Retry after it finishes.",
   RetainedCopy: "Staging keeps a second PostgreSQL copy. Deploy the Postgres phase and run the same command again.",
   Missing: "No organization has that id.",

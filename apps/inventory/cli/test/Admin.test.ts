@@ -194,7 +194,10 @@ it.effect(
   "distinguishes a refused removal from unavailable storage",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     for (const [body, message] of [
-      ['{"reason":"BusyWriter"}', "A write is active. Retry after it finishes."],
+      [
+        '{"reason":"BusyWriter"}',
+        "Retry after the write finishes. An interrupted write can delay the start of removal for up to an hour. People can still write meanwhile."
+      ],
       ['{"reason":"BusyRemoval"}', "Another removal is running. Retry after it finishes."],
       [
         '{"reason":"RetainedCopy"}',
