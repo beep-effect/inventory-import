@@ -14,7 +14,7 @@ import { $I } from "../internal/identity.ts"
 import { CatalogueEntry } from "./values/CatalogueEntry.value.ts"
 
 /**
- * Write the final result of an import or take-back to the owning organization's history.
+ * The organization's immutable import and take-back history
  *
  * **Details**
  *

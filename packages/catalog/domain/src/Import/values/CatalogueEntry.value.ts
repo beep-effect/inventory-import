@@ -18,6 +18,10 @@ import { ImportNotice } from "./ImportNotice.value.ts"
 import { ItemKeptReason } from "./TakeBackWalk.value.ts"
 
 /**
+ * The identity of one completed import operation
+ *
+ * **Details**
+ *
  * The change number of the press that led to this completed operation, scoped to its import and owner.
  *
  * @see {@link CatalogueKey.Encoded} for the three fields that stay identical on redelivery
@@ -54,6 +58,10 @@ const target = {
 }
 
 /**
+ * One item written or reached by the walk
+ *
+ * **Details**
+ *
  * One successful write in file order or one outcome in walk order. Only an imported write has a
  * payload. A kept item never contributes the values another person has since given it.
  *
@@ -118,6 +126,10 @@ const counted = ({
 }
 
 /**
+ * The final result and the item changes that account for it
+ *
+ * **Details**
+ *
  * The result and its ordered item changes. Repeated SKUs stay separate. A zero-write confirmation
  * has its own change number and an empty list.
  *

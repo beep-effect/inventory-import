@@ -34,6 +34,7 @@ import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.t
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
+import { WriteOutcome } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
@@ -66,8 +67,6 @@ const result = {
 const savedResult = (execute: Effect.Effect<S.Struct.Type<typeof result>>) =>
   Activity.make({ name: "CreateItems.result", success: S.Struct(result), execute })
 
-const WriteOutcome = S.TaggedUnion({ Created: {}, Updated: {}, Skipped: { detail: ItemWriteSkip } })
-type WriteOutcome = typeof WriteOutcome.Type
 const pieceResult = S.Array(WriteOutcome)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 

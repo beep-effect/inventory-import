@@ -17,6 +17,10 @@ import { $I } from "../../internal/identity.ts"
 import * as OrganizationLeft from "../events/OrganizationLeft.event.ts"
 
 /**
+ * Record that an organization has left
+ *
+ * **Details**
+ *
  * Only the operator coordinator sends this command. A stored organization can predate the model.
  *
  * @category models

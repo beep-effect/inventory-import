@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { directoryKey, OwnedAggregate, claimPartition, prefixedPartition } from "@inventory/kernel/OrganizationRecords"
+import { OwnedAggregate, claimPartition, directoryKey, prefixedPartition } from "@inventory/kernel/OrganizationRecords"
 
 import { Member } from "../Member/Member.aggregate.ts"
 import { MemberAccount } from "../MemberAccount/MemberAccount.aggregate.ts"
@@ -26,6 +26,10 @@ class AccessAddressRecorded extends Domain.Event(
 ) {}
 
 /**
+ * The access addresses of each organization
+ *
+ * **Details**
+ *
  * Read only from the model host. The view emits addresses without duplicating the original payload.
  *
  * @category models

@@ -14,6 +14,10 @@ import { $I } from "../../internal/identity.ts"
 import type * as OrganizationState from "../Organization.state.ts"
 
 /**
+ * An operator recorded that the organization left
+ *
+ * **Details**
+ *
  * The operator confirmed departure after the host excluded writers.
  *
  * @category models

@@ -39,6 +39,8 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -434,9 +436,21 @@ const answeredTo = Effect.fnUntraced(function* ({
   return { name, answers }
 })
 
+/**
+ * CatalogRecords indexes ownership for the model host. It asks for no session and neither client Api may serve it.
+ */
+const viewsNoClientReads = ["CatalogRecords"]
+
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
-    expect(A.sort(R.keys(everyCase), Order.String)).toEqual(A.sort(A.map(CatalogApi.serves, nameOf), Order.String))
+    expect(A.sort([...R.keys(everyCase), ...viewsNoClientReads], Order.String)).toEqual(
+      A.sort(A.map(CatalogApi.serves, nameOf), Order.String)
+    )
+  })
+
+  it("gives no client a view that only the host reads", () => {
+    const given = A.map([...CatalogMemberApi.serves, ...CatalogServerApi.serves], nameOf)
+    expect(A.intersection(viewsNoClientReads, given)).toEqual([])
   })
 
   it.effect(
@@ -591,13 +605,14 @@ describe("CatalogApi, served in process through Session", () => {
   )
 
   // Nothing is staged or begun first: a block without `Session` in front of it answers by its own rules, never this.
+  // The views no client reads are left out: they ask for no session, and the test above holds that no client is given one.
   it.effect(
-    "with no session every entry the Api serves is refused NotSignedIn, each way it is read, but an upload's deadline",
+    "with no session every entry the Api serves is refused NotSignedIn, but an upload's deadline and the views only the host reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { clientAs, control } = yield* hosted
       const nobody = yield* clientAs(noSession)
       const said = yield* Effect.forEach(
-        A.map(CatalogApi.serves, nameOf),
+        A.difference(A.map(CatalogApi.serves, nameOf), viewsNoClientReads),
         (name) => answeredTo({ name, client: nobody }),
         { concurrency: 1 }
       )

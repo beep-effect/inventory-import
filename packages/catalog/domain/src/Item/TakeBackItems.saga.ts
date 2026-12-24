@@ -37,37 +37,26 @@ import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.comma
 import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { Step, Walked } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import { RowKey } from "../values/RowKey.id.ts"
 import { takenBackEntry } from "./CatalogueCapture.rules.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
 import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
-import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
+import { itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
-import { ItemInstance, ItemInstanceId } from "./values/ItemInstance.value.ts"
+import { ItemInstanceId } from "./values/ItemInstance.value.ts"
 import type { ItemRow } from "./values/ItemRow.value.ts"
 
-// One item to walk: a create to take out, or a replace to put back. `after` is the version the import's write made,
-// which the item must still hold; `row` names the file's row it came from, as `CreateItems` names a row it skips.
-const Step = S.TaggedUnion({
-  Remove: { item: ItemInstance, sku: SkuKey, after: Version, row: RowKey },
-  Restore: { item: ItemInstance, sku: SkuKey, after: Version, fields: Fields, version: Version, row: RowKey }
-})
-type Step = typeof Step.Type
 const steps = S.Array(Step)
-
-// What one step did.
-const Walked = S.TaggedUnion({ Removed: {}, Restored: {}, Kept: { detail: ItemKept } })
-type Walked = typeof Walked.Type
 const pieceResult = S.Array(Walked)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 

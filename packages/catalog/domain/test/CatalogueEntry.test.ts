@@ -5,10 +5,12 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertExitFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -21,10 +23,14 @@ import {
   CatalogueKey
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
+import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { confirmedEntry, takenBackEntry } from "@inventory/catalog-domain/Item/CatalogueCapture.rules"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 
+import { Step, Walked, WriteOutcome } from "../src/internal/catalogueSteps.ts"
 import { confirmStock, reviewForConfirm } from "./confirmFixture.ts"
 
 const owner = {
@@ -44,7 +50,8 @@ it.effect(
       CatalogueAction.cases.Updated.make({ version: "plan/3/0", fields })
     ]
     const file = yield* CatalogueEntry.encodeEffect(CatalogueEntry.make({ key, result, actions }))
-    expect(A.map(file.actions, (action) => action._tag)).toEqual(["Created", "Updated"])
+    const encoded = yield* S.encodeEffect(S.Array(CatalogueAction))(actions)
+    expect(file.actions).toEqual(encoded)
     expect(file.actions).toMatchObject([
       { version: "plan/2/0", fields: { sku: fields.sku } },
       { version: "plan/3/0", fields: { sku: fields.sku } }
@@ -89,40 +96,58 @@ it.effect(
     const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
     const result = { created: 1, updated: 0, already: 1, notImported: 2 }
     const wrong = CatalogueKey.make({ ...owner, organizationId: OrganizationId.make("org_northline"), change: 1 })
+    const created = WriteOutcome.cases.Created.make({})
+    const skippedUpdate = WriteOutcome.cases.Skipped.make({
+      detail: ItemWriteSkip.make({ row: RowId.make("row-3"), why: "ChangedSince" })
+    })
+    const skippedCreate = WriteOutcome.cases.Skipped.make({
+      detail: ItemWriteSkip.make({ row: RowId.make("row-2"), why: "AlreadyThere" })
+    })
     const rejected = yield* Effect.exit(
       confirmedEntry({
         owner,
         key: wrong,
         plan,
         confirmId,
-        outcomes: [{ _tag: "Created" }, { _tag: "Skipped" }],
+        outcomes: [created, skippedUpdate],
         result
       })
     )
-    expect(rejected._tag).toBe("Failure")
+    assertExitFailure(
+      rejected,
+      Cause.die(Invariant.make({ message: "An import history result does not match its work" }))
+    )
     const received = yield* confirmedEntry({
       owner,
       key,
       plan,
       confirmId,
-      outcomes: [{ _tag: "Created" }, { _tag: "Skipped" }],
+      outcomes: [created, skippedUpdate],
       result
     })
-    expect(received.actions).toHaveLength(1)
-    expect(received.actions).toMatchObject([
-      { _tag: "Created", version: `${confirmId}/2/0`, fields: { sku: "AAA-0001", name: "Crate" } }
+    const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
+    expect(received.actions).toMatchObject([{ fields: { sku: "AAA-0001", name: "Crate" } }])
+    expect(received.actions).toEqual([
+      CatalogueAction.cases.Created.make({
+        version: `${confirmId}/2/0`,
+        fields: ready.item
+      })
     ])
     const replaced = yield* confirmedEntry({
       owner,
       key,
       plan,
       confirmId,
-      outcomes: [{ _tag: "Skipped" }, { _tag: "Updated" }],
+      outcomes: [skippedCreate, WriteOutcome.cases.Updated.make({})],
       result: { created: 0, updated: 1, already: 2, notImported: 1 }
     })
-    expect(replaced.actions).toHaveLength(1)
-    expect(replaced.actions).toMatchObject([
-      { _tag: "Updated", version: `${confirmId}/3/0`, fields: { sku: "AAA-0002", name: "Bolt" } }
+    const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+    expect(replaced.actions).toMatchObject([{ fields: { sku: "AAA-0002", name: "Bolt" } }])
+    expect(replaced.actions).toEqual([
+      CatalogueAction.cases.Updated.make({
+        version: `${confirmId}/3/0`,
+        fields: update.item
+      })
     ])
   })
 )
@@ -137,23 +162,28 @@ it.effect(
       CatalogueKey.make({ ...owner, importId: ImportId.make("00000000-0000-4000-8000-000000000099"), change: 2 })
     ]) {
       const rejected = yield* Effect.exit(takenBackEntry({ owner, key: wrong, steps: [], outcomes: [], result: walk }))
-      expect(rejected._tag).toBe("Failure")
+      assertExitFailure(
+        rejected,
+        Cause.die(Invariant.make({ message: "An import history result does not match its work" }))
+      )
     }
+    const first = { item: "org_prairie/AAA-0001", sku: "AAA-0001", row: RowId.make("row-2") }
+    const second = { item: "org_prairie/AAA-0002", sku: "AAA-0002", row: detail.row }
     const entry = yield* takenBackEntry({
       owner,
       key: next,
       steps: [
-        { _tag: "Restore", sku: "AAA-0001", after: "second", version: "first" },
-        { _tag: "Restore", sku: "AAA-0002", after: "third", version: "old" },
-        { _tag: "Remove", sku: "AAA-0001", after: "first" }
+        Step.cases.Restore.make({ ...first, after: "second", version: "first", fields: "{}" }),
+        Step.cases.Restore.make({ ...second, after: "third", version: "old", fields: "{}" }),
+        Step.cases.Remove.make({ ...first, after: "first" })
       ],
-      outcomes: [{ _tag: "Restored" }, { _tag: "Kept", detail }, { _tag: "Removed" }],
+      outcomes: [Walked.cases.Restored.make({}), Walked.cases.Kept.make({ detail }), Walked.cases.Removed.make({})],
       result: walk
     })
     expect(entry.actions).toEqual([
-      { _tag: "Restored", sku: "AAA-0001", after: "second", version: "first" },
-      { _tag: "Kept", sku: "AAA-0002", after: "third", why: "ReplacedChangedSince" },
-      { _tag: "Removed", sku: "AAA-0001", after: "first" }
+      CatalogueAction.cases.Restored.make({ sku: "AAA-0001", after: "second", version: "first" }),
+      CatalogueAction.cases.Kept.make({ sku: "AAA-0002", after: "third", why: "ReplacedChangedSince" }),
+      CatalogueAction.cases.Removed.make({ sku: "AAA-0001", after: "first" })
     ])
     expect(entry.result).not.toHaveProperty("keptRows")
   })

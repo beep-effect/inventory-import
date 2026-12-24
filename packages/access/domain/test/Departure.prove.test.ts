@@ -12,9 +12,9 @@ import type * as Path from "effect/Path"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
-import { ForgetMember } from "../src/Member/ForgetMember.rewrite.ts"
-import { ForgetMemberAccount } from "../src/MemberAccount/ForgetMemberAccount.rewrite.ts"
-import { ForgetOrganization } from "../src/Organization/ForgetOrganization.rewrite.ts"
+import { ForgetMember } from "@inventory/access-domain/Member/ForgetMember.rewrite"
+import { ForgetMemberAccount } from "@inventory/access-domain/MemberAccount/ForgetMemberAccount.rewrite"
+import { ForgetOrganization } from "@inventory/access-domain/Organization/ForgetOrganization.rewrite"
 
 layer(NodeServices.layer)("Departure", (it) => {
   it.effect(

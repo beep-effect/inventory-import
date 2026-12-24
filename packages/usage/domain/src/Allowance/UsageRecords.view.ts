@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { directoryKey, OwnedAggregate, unknownOwner } from "@inventory/kernel/OrganizationRecords"
+import { OwnedAggregate, directoryKey, unknownOwner } from "@inventory/kernel/OrganizationRecords"
 
 import { $I } from "../internal/identity.ts"
 import { Allowance } from "./Allowance.aggregate.ts"
@@ -24,6 +24,10 @@ class UsageAddressRecorded extends Domain.Event(
 ) {}
 
 /**
+ * The usage addresses of each organization
+ *
+ * **Details**
+ *
  * Read only from the model host. The view emits addresses without duplicating the original payload.
  *
  * @category models

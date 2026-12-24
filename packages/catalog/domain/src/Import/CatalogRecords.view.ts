@@ -11,8 +11,8 @@ import * as Str from "effect/String"
 import * as Domain from "@alchemy.run/domain"
 
 import {
-  directoryKey,
   OwnedAggregate,
+  directoryKey,
   prefixedPartition,
   recordPartition,
   unknownOwner
@@ -35,6 +35,10 @@ class CatalogAddressRecorded extends Domain.Event(
 ) {}
 
 /**
+ * The catalog addresses of each organization
+ *
+ * **Details**
+ *
  * Read only from the model host. The view emits addresses without duplicating the original payload.
  *
  * @category models
