@@ -186,8 +186,8 @@ What the starter held, now turned to the brief's inventory item:
   made to them and why they are kept here).
 - Two design lints in `bun run check` that hold every screen to the theme and its components.
 - `CLAUDE.md`, and the skills and agents my coding agent works from. Twenty-one skills come from my monorepo
-  beep-effect; the rest are vendored unchanged, and [.agents/skills/README.md](.agents/skills/README.md) credits each
-  author and licence.
+  beep-effect. Others were written here or come from other authors, some with changes.
+  [.agents/skills/README.md](.agents/skills/README.md) records where most of them come from and their licences.
 - Better Auth's six skills and its docs server (read only), for sign-in work. Their repository has no licence file.
 - `docs/`: my standards for this work, each rule with its check, and guides to the kit and the review region.
 - `explorations/` and `goals/`: plain-markdown packets for planned work, checked by `bun run beep docs check`.

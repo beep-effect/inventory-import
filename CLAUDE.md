@@ -224,7 +224,8 @@ goes wrong.
   before comparing (case and spaces; punctuation is kept, so SHH-9574 and SHH9574 are two items: Benjamin,
   2026-11-29). Whether a re-import of a changed row updates it, keeps what is stored or asks is Benjamin's decision
   (recorded in `DECISIONS.md`), and is said before Confirm.
-- **Money is whole cents read from the digits**, never `Math.round(Number(x) * 100)`: "1.005" becomes 100.
+- **A unit cost is an exact decimal read from the digits**, with up to four decimals, never through a float: "1.005"
+  stays 1.005 and "1.00005" is refused, never rounded. Totals add up exactly and are rounded to the cent only on screen.
 - **Check the domain rule, not just the type.** A quantity of 21.5 is a number and still wrong for an item counted
   in Each. Ask what each column means for this business before accepting it.
 - **The sample file is one click away.** The samples live in `public/samples/`. The first screen offers "Use the

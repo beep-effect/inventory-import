@@ -1,7 +1,7 @@
 {
   "name": "inventory",
   "private": true,
-  "description": "Bulk import of inventory items from a messy .csv or .xlsx, with a review you can trust",
+  "description": "A workspace where people operate and coding agents write the code, under strict laws and fast checks. The worked example is a bulk inventory importer.",
   "license": "MIT",
   "workspaces": [
     "apps/*",
