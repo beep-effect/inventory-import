@@ -76,6 +76,7 @@ export const act = {
 /**
  * A group no act was decided for
  *
+ * @see {@link Untouched.Encoded} for the `status` field
  * @category models
  */
 export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symbol }>()(
@@ -87,6 +88,7 @@ export declare namespace Untouched {
   /**
    * The `Untouched` shape as it is encoded.
    *
+   * @see {@link Untouched} for the schema that checks the `status` field
    * @category models
    */
   export interface Encoded {
@@ -128,6 +130,7 @@ export declare namespace Untouched {
  * undone.standing.kind === "Undone" && undone.standing.at // => 7
  * ```
  *
+ * @see {@link Decided.Encoded} for fields such as `status` and `importId`
  * @category models
  */
 export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
@@ -151,6 +154,7 @@ export declare namespace Decided {
   /**
    * The `Decided` shape as it is encoded.
    *
+   * @see {@link Decided} for the schema that checks fields such as `status` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -188,6 +192,7 @@ export const inForce = (group: Decided): boolean => ActStanding.guards.InForce(g
  *
  * A group holds nothing yet, or the act as it was decided, in force or taken back.
  *
+ * @see {@link State.Encoded} for the input alternatives `Untouched.Encoded` and `Decided.Encoded`
  * @category models
  */
 export const State = S.Union([Untouched, Decided]).pipe(
@@ -202,6 +207,7 @@ export declare namespace State {
   /**
    * The `State` shape as it is encoded.
    *
+   * @see {@link State} for the schema that distinguishes the cases `Untouched.Encoded` and `Decided.Encoded`
    * @category models
    */
   export type Encoded = Untouched.Encoded | Decided.Encoded

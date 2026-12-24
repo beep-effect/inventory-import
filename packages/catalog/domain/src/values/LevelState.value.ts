@@ -24,6 +24,7 @@ import { Level, letGo, noLevel } from "./Level.value.ts"
  *
  *
  *
+ * @see {@link LevelKind.Encoded} for the input alternatives including `"None"` and `"LetGo"`
  * @category models
  */
 export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).pipe(
@@ -36,6 +37,7 @@ export declare namespace LevelKind {
   /**
    * The `LevelKind` shape as it is encoded.
    *
+   * @see {@link LevelKind} for the schema that distinguishes the cases including `"None"` and `"LetGo"`
    * @category models
    */
   export type Encoded = "None" | "LetGo" | "Kept"
@@ -48,6 +50,7 @@ export declare namespace LevelKind {
  *
  * Nothing under a row's decision: it is the row's first.
  *
+ * @see {@link NoLevel.Encoded} for the `kind` field
  * @category models
  */
 export class NoLevel extends S.Opaque<NoLevel, { readonly brand: unique symbol }>()(
@@ -61,6 +64,7 @@ export declare namespace NoLevel {
   /**
    * The `NoLevel` shape as it is encoded.
    *
+   * @see {@link NoLevel} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -75,6 +79,7 @@ export declare namespace NoLevel {
  *
  * A level that was let go: an undo stops here and says so.
  *
+ * @see {@link LetGo.Encoded} for the `kind` field
  * @category models
  */
 export class LetGo extends S.Opaque<LetGo, { readonly brand: unique symbol }>()(
@@ -88,6 +93,7 @@ export declare namespace LetGo {
   /**
    * The `LetGo` shape as it is encoded.
    *
+   * @see {@link LetGo} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -106,6 +112,7 @@ const ChangeFromOne = Level.fields.change.check(S.isGreaterThanOrEqualTo(1))
  * A decision kept in full under the current one: the change that recorded it (from 1), who made it, in which step,
  * its flags, the matching it was made on, its label and the sizes of its texts.
  *
+ * @see {@link KeptLevel.Encoded} for fields such as `kind` and `change`
  * @category models
  */
 export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symbol }>()(
@@ -119,6 +126,7 @@ export declare namespace KeptLevel {
   /**
    * The `KeptLevel` shape as it is encoded.
    *
+   * @see {@link KeptLevel} for the schema that checks fields such as `kind` and `change`
    * @category models
    */
   export interface Encoded {
@@ -139,6 +147,7 @@ export declare namespace KeptLevel {
 /**
  * What lies under a row's decision, as a union read with its own `match` and `guards`.
  *
+ * @see {@link LevelState.Encoded} for the input alternatives including `NoLevel.Encoded` and `LetGo.Encoded`
  * @category models
  */
 export const LevelState = LevelKind.mapMembers(() => Tuple.make(NoLevel, LetGo, KeptLevel)).pipe(
@@ -152,6 +161,7 @@ export declare namespace LevelState {
   /**
    * The `LevelState` shape as it is encoded.
    *
+   * @see {@link LevelState} for the schema that distinguishes the cases including `NoLevel.Encoded` and `LetGo.Encoded`
    * @category models
    */
   export type Encoded = NoLevel.Encoded | LetGo.Encoded | KeptLevel.Encoded
@@ -255,6 +265,7 @@ declare namespace KeptFields {
  * The stored and sent level keeps its fields. The model's lock reads `under.change` as 0, -1 or a change as written:
  * family B moves those bodies to this union.
  *
+ * @see {@link LevelStateFromLevel.Encoded} for the `Level.Encoded` input for LevelStateFromLevel
  * @category models
  */
 export const LevelStateFromLevel = S.Union([
@@ -289,6 +300,7 @@ export declare namespace LevelStateFromLevel {
   /**
    * The `LevelStateFromLevel` shape as it is encoded.
    *
+   * @see {@link LevelStateFromLevel} for the schema that checks the `Level.Encoded` input for LevelStateFromLevel
    * @category models
    */
   export type Encoded = Level.Encoded

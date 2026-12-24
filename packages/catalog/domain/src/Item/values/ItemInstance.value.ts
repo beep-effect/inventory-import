@@ -21,6 +21,7 @@ import { OrganizationKey, SkuKey, itemKeyOf } from "../ItemText.schema.ts"
  *
  * The item a write is of: its instance's id, its organization and its SKU's key with a `/` between (`itemKeyOf`).
  *
+ * @see {@link ItemInstance.Encoded} for the item instance supplied as a string
  * @category models
  */
 export const ItemInstance = S.String.check(S.isMinLength(1), S.isMaxLength(129)).pipe(
@@ -33,6 +34,7 @@ export declare namespace ItemInstance {
   /**
    * The `ItemInstance` shape as it is encoded.
    *
+   * @see {@link ItemInstance} for the schema that checks the item instance supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -46,6 +48,7 @@ export declare namespace ItemInstance {
  * An item's instance read into its organization's id and its SKU's key, and written back as the same text
  * (`itemKeyOf`). The organization's id holds no `/`, so a SKU's key with a `/` in it still reads whole.
  *
+ * @see {@link ItemInstanceId.Encoded} for the organization id and SKU key joined by a slash
  * @category models
  */
 export const ItemInstanceId = S.TemplateLiteralParser([
@@ -67,6 +70,7 @@ export declare namespace ItemInstanceId {
   /**
    * The `ItemInstanceId` shape as it is encoded.
    *
+   * @see {@link ItemInstanceId} for the schema that checks the organization id and SKU key joined by a slash
    * @category models
    */
   export type Encoded = `${string}/${string}`

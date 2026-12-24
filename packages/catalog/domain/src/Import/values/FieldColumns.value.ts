@@ -30,6 +30,7 @@ import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
  *
  * The three things a field's column can be.
  *
+ * @see {@link FieldColumnKind.Encoded} for the input alternatives including `"Column"` and `"NoneOnPurpose"`
  * @category models
  */
 export const FieldColumnKind = LiteralKit(["Column", "NoneOnPurpose", "NotMatched"]).pipe(
@@ -42,6 +43,7 @@ export declare namespace FieldColumnKind {
   /**
    * The `FieldColumnKind` shape as it is encoded.
    *
+   * @see {@link FieldColumnKind} for the schema that distinguishes the cases including `"Column"` and `"NoneOnPurpose"`
    * @category models
    */
   export type Encoded = "Column" | "NoneOnPurpose" | "NotMatched"
@@ -50,6 +52,7 @@ export declare namespace FieldColumnKind {
 /**
  * A file column fills the field, whether its heading or a person gave it
  *
+ * @see {@link ColumnAt.Encoded} for the `kind` and `index` fields
  * @category models
  */
 export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol }>()(
@@ -66,6 +69,7 @@ export declare namespace ColumnAt {
   /**
    * The `ColumnAt` shape as it is encoded.
    *
+   * @see {@link ColumnAt} for the schema that checks the `kind` and `index` fields
    * @category models
    */
   export interface Encoded {
@@ -77,6 +81,7 @@ export declare namespace ColumnAt {
 /**
  * A person chose that no column fills the field
  *
+ * @see {@link NoneOnPurpose.Encoded} for the `kind` field
  * @category models
  */
 export class NoneOnPurpose extends S.Opaque<NoneOnPurpose, { readonly brand: unique symbol }>()(
@@ -88,6 +93,7 @@ export declare namespace NoneOnPurpose {
   /**
    * The `NoneOnPurpose` shape as it is encoded.
    *
+   * @see {@link NoneOnPurpose} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -98,6 +104,7 @@ export declare namespace NoneOnPurpose {
 /**
  * No heading names the field and nobody chose a column for it
  *
+ * @see {@link NotMatched.Encoded} for the `kind` field
  * @category models
  */
 export class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>()(
@@ -111,6 +118,7 @@ export declare namespace NotMatched {
   /**
    * The `NotMatched` shape as it is encoded.
    *
+   * @see {@link NotMatched} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -126,6 +134,7 @@ export declare namespace NotMatched {
  * What fills one field: a file column by its position, none on purpose, or none found. Who settled a column is not
  * here.
  *
+ * @see {@link FieldColumn.Encoded} for the input alternatives including `ColumnAt.Encoded` and `NoneOnPurpose.Encoded`
  * @category models
  */
 export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt, NoneOnPurpose, NotMatched)).pipe(
@@ -140,6 +149,7 @@ export declare namespace FieldColumn {
   /**
    * The `FieldColumn` shape as it is encoded.
    *
+   * @see {@link FieldColumn} for the schema that distinguishes the cases including `ColumnAt.Encoded` and `NoneOnPurpose.Encoded`
    * @category models
    */
   export type Encoded = ColumnAt.Encoded | NoneOnPurpose.Encoded | NotMatched.Encoded
@@ -153,6 +163,7 @@ export declare namespace FieldColumn {
  * Every one of the fifteen fields is there, and the text is written in the item's field order whatever order the
  * value was built in.
  *
+ * @see {@link FieldColumns.Encoded} for the column mapping keyed by item field
  * @category models
  */
 export const FieldColumns = S.Record(Field, FieldColumn).pipe(
@@ -168,6 +179,7 @@ export declare namespace FieldColumns {
   /**
    * The `FieldColumns` shape as it is encoded.
    *
+   * @see {@link FieldColumns} for the schema that checks the column mapping keyed by item field
    * @category models
    */
   export type Encoded = R.ReadonlyRecord<Field.Encoded, FieldColumn.Encoded>
@@ -181,6 +193,7 @@ export declare namespace FieldColumns {
  * The one encoder of an import's `Columns` text: what `StageImport` and `MatchColumn` carry and `ImportStaged` and
  * `ColumnMatched` record. The same value is always the same text, well under the 10,000 characters `Columns` takes.
  *
+ * @see {@link ColumnsText.Encoded} for the columns text supplied as a string
  * @category models
  */
 export const ColumnsText = S.String.pipe(
@@ -202,6 +215,7 @@ export declare namespace ColumnsText {
   /**
    * The `ColumnsText` shape as it is encoded.
    *
+   * @see {@link ColumnsText} for the schema that checks the columns text supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -124,6 +124,7 @@ declare namespace Staged {
  * initial.status // => "Unstaged"
  * ```
  *
+ * @see {@link Unstaged.Encoded} for the `status` field
  * @category models
  */
 export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol }>()(
@@ -135,6 +136,7 @@ export declare namespace Unstaged {
   /**
    * The `Unstaged` shape as it is encoded.
    *
+   * @see {@link Unstaged} for the schema that checks the `status` field
    * @category models
    */
   export interface Encoded {
@@ -165,6 +167,7 @@ export declare namespace Unstaged {
  * staged.suggestions // => 0
  * ```
  *
+ * @see {@link Open.Encoded} for fields such as `status` and `suggestions`
  * @category models
  */
 export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
@@ -222,6 +225,7 @@ export declare namespace Open {
   /**
    * The `Open` shape as it is encoded.
    *
+   * @see {@link Open} for the schema that checks fields such as `status` and `suggestions`
    * @category models
    */
   export interface Encoded extends Staged.Encoded {
@@ -242,6 +246,7 @@ export declare namespace Open {
  * No count has a constructor default: each is carried from the state before, so a field left out of `make` is a type
  * error, not a silent zero.
  *
+ * @see {@link Imported.Encoded} for fields such as `status` and `created`
  * @category models
  */
 export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol }>()(
@@ -258,6 +263,7 @@ export declare namespace Imported {
   /**
    * The `Imported` shape as it is encoded.
    *
+   * @see {@link Imported} for the schema that checks fields such as `status` and `created`
    * @category models
    */
   export interface Encoded extends Staged.Encoded {
@@ -282,6 +288,7 @@ export declare namespace Imported {
  * No count has a constructor default: each is carried from the state before, so a field left out of `make` is a type
  * error, not a silent zero.
  *
+ * @see {@link TakenBack.Encoded} for fields such as `status` and `removed`
  * @category models
  */
 export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
@@ -300,6 +307,7 @@ export declare namespace TakenBack {
   /**
    * The `TakenBack` shape as it is encoded.
    *
+   * @see {@link TakenBack} for the schema that checks fields such as `status` and `removed`
    * @category models
    */
   export interface Encoded extends Staged.Encoded {
@@ -327,6 +335,7 @@ export declare namespace TakenBack {
  * removed.organizationId // => "org-1"
  * ```
  *
+ * @see {@link Removed.Encoded} for fields such as `status` and `planHistory`
  * @category models
  */
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
@@ -340,6 +349,7 @@ export declare namespace Removed {
   /**
    * The `Removed` shape as it is encoded.
    *
+   * @see {@link Removed} for the schema that checks fields such as `status` and `planHistory`
    * @category models
    */
   export interface Encoded {
@@ -374,6 +384,7 @@ export declare namespace Removed {
  * summary(ImportState.Unstaged.make({})) // => "no file"
  * ```
  *
+ * @see {@link State.Encoded} for the input alternatives including `Unstaged.Encoded` and `Open.Encoded`
  * @category models
  */
 export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pipe(
@@ -390,6 +401,7 @@ export declare namespace State {
   /**
    * The `State` shape as it is encoded.
    *
+   * @see {@link State} for the schema that distinguishes the cases including `Unstaged.Encoded` and `Open.Encoded`
    * @category models
    */
   export type Encoded = Unstaged.Encoded | Open.Encoded | Imported.Encoded | TakenBack.Encoded | Removed.Encoded
@@ -451,6 +463,7 @@ export const isAnyOf = State.isAnyOf
  *
  * A read that shows where an import is takes its status from here, so it cannot name a status no case has.
  *
+ * @see {@link Status.Encoded} for the input alternatives including `"Unstaged"` and `"Open"`
  * @category models
  */
 export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).pipe(
@@ -466,6 +479,7 @@ export declare namespace Status {
   /**
    * The `Status` shape as it is encoded.
    *
+   * @see {@link Status} for the schema that distinguishes the cases including `"Unstaged"` and `"Open"`
    * @category models
    */
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"

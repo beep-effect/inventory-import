@@ -54,6 +54,7 @@ export const rowsOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
 /**
  * A row's own decision and the change that recorded it
  *
+ * @see {@link Own.Encoded} for the `change` and `decision` fields
  * @category models
  */
 export class Own extends S.Opaque<Own, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace Own {
   /**
    * The `Own` shape as it is encoded.
    *
+   * @see {@link Own} for the schema that checks the `change` and `decision` fields
    * @category models
    */
   export interface Encoded {
@@ -81,6 +83,7 @@ export declare namespace Own {
  *
  * One group act: its number, the change that took it back (0 while in force), and its parts.
  *
+ * @see {@link GroupUnit.Encoded} for fields such as `change` and `undoneAt`
  * @category models
  */
 export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symbol }>()(
@@ -99,6 +102,7 @@ export declare namespace GroupUnit {
   /**
    * The `GroupUnit` shape as it is encoded.
    *
+   * @see {@link GroupUnit} for the schema that checks fields such as `change` and `undoneAt`
    * @category models
    */
   export interface Encoded {
@@ -115,6 +119,7 @@ export declare namespace GroupUnit {
  *
  * The model's instances, decoded: each decided row's own decision, and every group act.
  *
+ * @see {@link Instances.Encoded} for the `own` and `groups` fields
  * @category models
  */
 export class Instances extends S.Opaque<Instances, { readonly brand: unique symbol }>()(
@@ -135,6 +140,7 @@ export declare namespace Instances {
   /**
    * The `Instances` shape as it is encoded.
    *
+   * @see {@link Instances} for the schema that checks the `own` and `groups` fields
    * @category models
    */
   export interface Encoded {

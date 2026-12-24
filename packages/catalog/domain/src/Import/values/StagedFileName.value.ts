@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  *
  *
+ * @see {@link StagedFileName.Encoded} for the staged file name supplied as a string
  * @category models
  */
 export const StagedFileName = S.String.pipe(
@@ -34,6 +35,7 @@ export declare namespace StagedFileName {
   /**
    * The `StagedFileName` shape as it is encoded.
    *
+   * @see {@link StagedFileName} for the schema that checks the staged file name supplied as a string
    * @category models
    */
   export type Encoded = string

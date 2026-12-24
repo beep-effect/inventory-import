@@ -57,6 +57,7 @@ const whoFields = {
  * Not a line of the history. It keeps who confirmed and what the review stated until the items are stored, when
  * `ImportHistoryConfirmed` is written from it and from what the write did. The time of the press is its envelope's.
  *
+ * @see {@link ConfirmPressed.Encoded} for fields such as `_tag` and `organizationId`
  * @category models
  */
 export class ConfirmPressed extends Domain.Event(
@@ -80,6 +81,7 @@ export declare namespace ConfirmPressed {
   /**
    * The `ConfirmPressed` shape as it is encoded.
    *
+   * @see {@link ConfirmPressed} for the schema that checks fields such as `_tag` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -104,6 +106,7 @@ export declare namespace ConfirmPressed {
  * write did (`ItemsWritten`); `already` and `notImported` are the review's, with each item the write found already
  * there or changed since added to them, as the import's own state counts them. `at` is when the confirm was pressed.
  *
+ * @see {@link Confirmed.Encoded} for fields such as `_tag` and `organizationId`
  * @category models
  */
 export class Confirmed extends Domain.Event(
@@ -125,6 +128,7 @@ export declare namespace Confirmed {
   /**
    * The `Confirmed` shape as it is encoded.
    *
+   * @see {@link Confirmed} for the schema that checks fields such as `_tag` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -149,6 +153,7 @@ export declare namespace Confirmed {
  * Not a line of the history. It keeps who took the import back until the walk of its items is done, when
  * `ImportHistoryTakenBack` is written from it and from what the walk did. The time of the press is its envelope's.
  *
+ * @see {@link TakeBackPressed.Encoded} for fields such as `_tag` and `organizationId`
  * @category models
  */
 export class TakeBackPressed extends Domain.Event(
@@ -168,6 +173,7 @@ export declare namespace TakeBackPressed {
   /**
    * The `TakeBackPressed` shape as it is encoded.
    *
+   * @see {@link TakeBackPressed} for the schema that checks fields such as `_tag` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -189,6 +195,7 @@ export declare namespace TakeBackPressed {
  * because someone had changed it since, whether a confirm created it or replaced it. `at` is when the take-back was
  * pressed.
  *
+ * @see {@link TakenBack.Encoded} for fields such as `_tag` and `organizationId`
  * @category models
  */
 export class TakenBack extends Domain.Event(
@@ -216,6 +223,7 @@ export declare namespace TakenBack {
   /**
    * The `TakenBack` shape as it is encoded.
    *
+   * @see {@link TakenBack} for the schema that checks fields such as `_tag` and `organizationId`
    * @category models
    */
   export interface Encoded {

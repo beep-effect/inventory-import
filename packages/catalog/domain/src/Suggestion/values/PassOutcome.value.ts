@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  * lines the person reads. `Failed` is a pass whose suggestions could not be read or stored after its tries: nothing
  * was made, and the person can ask again.
  *
+ * @see {@link PassOutcome.Encoded} for the cases tagged `Done` and `Failed`
  * @category models
  */
 export const PassOutcome = S.TaggedUnion({
@@ -41,6 +42,7 @@ export declare namespace PassOutcome {
   /**
    * The `PassOutcome` shape as it is encoded.
    *
+   * @see {@link PassOutcome} for the schema that checks the cases tagged `Done` and `Failed`
    * @category models
    */
   export type Encoded =
@@ -75,6 +77,7 @@ export declare namespace PassOutcome {
  * O.isNone(PassOutcomeText.decodeOption("")) // => true
  * ```
  *
+ * @see {@link PassOutcomeText.Encoded} for the pass outcome text supplied as a string
  * @category models
  */
 export const PassOutcomeText = S.fromJsonString(PassOutcome).pipe(
@@ -91,6 +94,7 @@ export declare namespace PassOutcomeText {
   /**
    * The `PassOutcomeText` shape as it is encoded.
    *
+   * @see {@link PassOutcomeText} for the schema that checks the pass outcome text supplied as a string
    * @category models
    */
   export type Encoded = string

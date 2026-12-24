@@ -80,6 +80,7 @@ import { DraftPlace } from "./values/DraftPlace.value.ts"
  *
  * How far an import's review is: the rows that needed the person when the file was staged, and now, by outcome.
  *
+ * @see {@link ReviewProgress.Encoded} for fields such as `needsAtStart` and `needs`
  * @category models
  */
 export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: unique symbol }>()(
@@ -112,6 +113,7 @@ export declare namespace ReviewProgress {
   /**
    * The `ReviewProgress` shape as it is encoded.
    *
+   * @see {@link ReviewProgress} for the schema that checks fields such as `needsAtStart` and `needs`
    * @category models
    */
   export interface Encoded {
@@ -144,6 +146,7 @@ export declare namespace ReviewProgress {
  * act on a group is two events that may arrive in either order, and the rows a group names are written when its rows
  * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
  *
+ * @see {@link ImportReviewRead.Encoded} for fields such as `place` and `press`
  * @category models
  */
 export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly brand: unique symbol }>()(
@@ -211,6 +214,7 @@ export declare namespace ImportReviewRead {
   /**
    * The `ImportReviewRead` shape as it is encoded.
    *
+   * @see {@link ImportReviewRead} for the schema that checks fields such as `place` and `press`
    * @category models
    */
   export interface Encoded {

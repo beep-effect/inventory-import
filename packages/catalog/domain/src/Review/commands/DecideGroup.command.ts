@@ -67,6 +67,7 @@ export class StepTaken extends Domain.Rejection(
  * had been confirmed when the act was made. `madeOn`: the import's matching it was made on. `rows` and `patch`: which
  * rows, and what the act does to each; `count`: how many rows that is.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -108,6 +109,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

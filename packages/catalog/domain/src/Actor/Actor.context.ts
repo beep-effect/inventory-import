@@ -36,6 +36,7 @@ const noOperator = ""
  * Empty text in the model and omitted on the wire when the person acts themselves, so commands do not branch on
  * `Option` in symbolic proofs; projections decode it to `O.Option<DisplayName>` at the boundary.
  *
+ * @see {@link OperatorField.Encoded} for the operator field supplied as a string
  * @category models
  */
 export const OperatorField = S.String.check(S.isMaxLength(200)).pipe(
@@ -52,6 +53,7 @@ export declare namespace OperatorField {
   /**
    * The operator display name as text on the wire when an operator acted.
    *
+   * @see {@link OperatorField} for the schema that checks the operator field supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -69,6 +71,7 @@ export declare namespace OperatorField {
  * context, not a second request context, because the prover reads it here and does not read `Effect.serviceOption`
  * of an optional context (research 10).
  *
+ * @see {@link Actor.Encoded} for fields such as `organizationId` and `memberId`
  * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
@@ -95,6 +98,7 @@ export declare namespace Actor {
   /**
    * The `Actor` shape as it is encoded.
    *
+   * @see {@link Actor} for the schema that checks fields such as `organizationId` and `memberId`
    * @category models
    */
   export interface Encoded {

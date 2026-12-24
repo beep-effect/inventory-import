@@ -24,6 +24,7 @@ import { Step } from "../../values/Step.value.ts"
  * the row holds after it with whose it is and its flags, who acted, and the matching. An undo names the decision it
  * put back under its maker (`by`), and the person who pressed it as `actor`.
  *
+ * @see {@link HistoryRow.Encoded} for fields such as `change` and `step`
  * @category models
  */
 export class HistoryRow extends S.Opaque<HistoryRow, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace HistoryRow {
   /**
    * The `HistoryRow` shape as it is encoded.
    *
+   * @see {@link HistoryRow} for the schema that checks fields such as `change` and `step`
    * @category models
    */
   export interface Encoded {

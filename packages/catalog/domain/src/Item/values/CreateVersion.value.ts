@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  *
  *
  *
+ * @see {@link CreatedRow.Encoded} for fields such as `confirm` and `row`
  * @category models
  */
 export class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace CreatedRow {
   /**
    * The `CreatedRow` shape as it is encoded.
    *
+   * @see {@link CreatedRow} for the schema that checks fields such as `confirm` and `row`
    * @category models
    */
   export interface Encoded {
@@ -70,6 +72,7 @@ const Digits = S.String.check(S.isPattern(/^(?:0|[1-9][0-9]*)$/, { expected: "a 
  * Effect.runSync(S.encodeEffect(CreateVersion)(row)) // => "c-1/12/0"
  * ```
  *
+ * @see {@link CreateVersion.Encoded} for the slash-separated confirm, row and part
  * @category models
  */
 export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLength(1)), "/", Digits, "/", Digits]).pipe(
@@ -90,6 +93,7 @@ export declare namespace CreateVersion {
   /**
    * The `CreateVersion` shape as it is encoded.
    *
+   * @see {@link CreateVersion} for the schema that checks the slash-separated confirm, row and part
    * @category models
    */
   export type Encoded = `${string}/${string}/${string}`

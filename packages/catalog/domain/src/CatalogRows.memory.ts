@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The in-memory upload record.
  *
+ * @see {@link MemUpload.Encoded} for fields such as `organizationId` and `actorId`
  * @category models
  */
 export class MemUpload extends S.Opaque<MemUpload, { readonly brand: unique symbol }>()(
@@ -53,6 +54,7 @@ export declare namespace MemUpload {
   /**
    * The `MemUpload` shape as it is encoded.
    *
+   * @see {@link MemUpload} for the schema that checks fields such as `organizationId` and `actorId`
    * @category models
    */
   export interface Encoded {
@@ -73,6 +75,7 @@ export declare namespace MemUpload {
 /**
  * The in-memory decision record.
  *
+ * @see {@link MemDecision.Encoded} for fields such as `rowId` and `json`
  * @category models
  */
 export class MemDecision extends S.Opaque<MemDecision, { readonly brand: unique symbol }>()(
@@ -91,6 +94,7 @@ export declare namespace MemDecision {
   /**
    * The `MemDecision` shape as it is encoded.
    *
+   * @see {@link MemDecision} for the schema that checks fields such as `rowId` and `json`
    * @category models
    */
   export interface Encoded {
@@ -115,6 +119,7 @@ export type MemSet = Pick<MemDecision, "rowId" | "json" | "decision">
 /**
  * The in-memory draft record.
  *
+ * @see {@link MemDraft.Encoded} for fields such as `organizationId` and `draft`
  * @category models
  */
 export class MemDraft extends S.Opaque<MemDraft, { readonly brand: unique symbol }>()(
@@ -130,6 +135,7 @@ export declare namespace MemDraft {
   /**
    * The `MemDraft` shape as it is encoded.
    *
+   * @see {@link MemDraft} for the schema that checks fields such as `organizationId` and `draft`
    * @category models
    */
   export interface Encoded {
@@ -145,6 +151,7 @@ export declare namespace MemDraft {
 /**
  * Who last changed an in-memory item, and when.
  *
+ * @see {@link MemUpdate.Encoded} for the `by` and `at` fields
  * @category models
  */
 export class MemUpdate extends S.Opaque<MemUpdate, { readonly brand: unique symbol }>()(
@@ -158,6 +165,7 @@ export declare namespace MemUpdate {
   /**
    * The `MemUpdate` shape as it is encoded.
    *
+   * @see {@link MemUpdate} for the schema that checks the `by` and `at` fields
    * @category models
    */
   export interface Encoded {
@@ -169,6 +177,7 @@ export declare namespace MemUpdate {
 /**
  * The in-memory item record.
  *
+ * @see {@link MemItem.Encoded} for fields such as `organizationId` and `item`
  * @category models
  */
 export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }>()(
@@ -186,6 +195,7 @@ export declare namespace MemItem {
   /**
    * The `MemItem` shape as it is encoded.
    *
+   * @see {@link MemItem} for the schema that checks fields such as `organizationId` and `item`
    * @category models
    */
   export interface Encoded {
@@ -203,6 +213,7 @@ export declare namespace MemItem {
 /**
  * The take-back of an in-memory confirm, with its counts.
  *
+ * @see {@link MemTakeBack.Encoded} for fields such as `withLine` and `id`
  * @category models
  */
 export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique symbol }>()(
@@ -221,6 +232,7 @@ export declare namespace MemTakeBack {
   /**
    * The `MemTakeBack` shape as it is encoded.
    *
+   * @see {@link MemTakeBack} for the schema that checks fields such as `withLine` and `id`
    * @category models
    */
   export interface Encoded {
@@ -238,6 +250,7 @@ export declare namespace MemTakeBack {
 /**
  * The in-memory confirm record.
  *
+ * @see {@link MemConfirm.Encoded} for fields such as `organizationId` and `importId`
  * @category models
  */
 export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique symbol }>()(
@@ -258,6 +271,7 @@ export declare namespace MemConfirm {
   /**
    * The `MemConfirm` shape as it is encoded.
    *
+   * @see {@link MemConfirm} for the schema that checks fields such as `organizationId` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -277,6 +291,7 @@ export declare namespace MemConfirm {
 /**
  * The in-memory outcome record.
  *
+ * @see {@link MemOutcome.Encoded} for fields such as `organizationId` and `importId`
  * @category models
  */
 export class MemOutcome extends S.Opaque<MemOutcome, { readonly brand: unique symbol }>()(
@@ -296,6 +311,7 @@ export declare namespace MemOutcome {
   /**
    * The `MemOutcome` shape as it is encoded.
    *
+   * @see {@link MemOutcome} for the schema that checks fields such as `organizationId` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -314,6 +330,7 @@ export declare namespace MemOutcome {
 /**
  * The in-memory change record.
  *
+ * @see {@link MemChange.Encoded} for fields such as `organizationId` and `importId`
  * @category models
  */
 export class MemChange extends S.Opaque<MemChange, { readonly brand: unique symbol }>()(
@@ -333,6 +350,7 @@ export declare namespace MemChange {
   /**
    * The `MemChange` shape as it is encoded.
    *
+   * @see {@link MemChange} for the schema that checks fields such as `organizationId` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -352,6 +370,7 @@ export declare namespace MemChange {
 /**
  * The in-memory replaced record.
  *
+ * @see {@link MemReplaced.Encoded} for fields such as `organizationId` and `importId`
  * @category models
  */
 export class MemReplaced extends S.Opaque<MemReplaced, { readonly brand: unique symbol }>()(
@@ -371,6 +390,7 @@ export declare namespace MemReplaced {
   /**
    * The `MemReplaced` shape as it is encoded.
    *
+   * @see {@link MemReplaced} for the schema that checks fields such as `organizationId` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -389,6 +409,7 @@ export declare namespace MemReplaced {
 /**
  * The in-memory suggestion record.
  *
+ * @see {@link MemSuggestion.Encoded} for fields such as `organizationId` and `importId`
  * @category models
  */
 export class MemSuggestion extends S.Opaque<MemSuggestion, { readonly brand: unique symbol }>()(
@@ -402,6 +423,7 @@ export declare namespace MemSuggestion {
   /**
    * The `MemSuggestion` shape as it is encoded.
    *
+   * @see {@link MemSuggestion} for the schema that checks fields such as `organizationId` and `importId`
    * @category models
    */
   export interface Encoded {

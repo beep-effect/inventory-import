@@ -20,6 +20,7 @@ import { DraftStanding } from "./DraftStanding.value.ts"
  * on a group is two events, the import's count and the group's rows, and the place passes its change only once both
  * are written.
  *
+ * @see {@link DraftPlace.Encoded} for the `change` and `standing` fields
  * @category models
  */
 export class DraftPlace extends S.Opaque<DraftPlace, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace DraftPlace {
   /**
    * The `DraftPlace` shape as it is encoded.
    *
+   * @see {@link DraftPlace} for the schema that checks the `change` and `standing` fields
    * @category models
    */
   export interface Encoded {

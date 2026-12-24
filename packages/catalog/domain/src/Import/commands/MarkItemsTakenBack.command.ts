@@ -28,6 +28,7 @@ import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
  * saga that walks the items sends it, as its last step, and only the server's Api serves it. Named as
  * `MarkItemsWritten` is: the confirm's items marked written, the take-back's items marked taken back.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -51,6 +52,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded extends TakeBackWalk.Encoded {

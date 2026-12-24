@@ -35,6 +35,7 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  *
  *
+ * @see {@link DraftWriteKindName.Encoded} for the input alternatives including `"Staged"` and `"Acted"`
  * @category models
  */
 export const DraftWriteKindName = LiteralKit(["Staged", "Acted", "Reopened", "Removed"]).pipe(
@@ -47,6 +48,7 @@ export declare namespace DraftWriteKindName {
   /**
    * The `DraftWriteKindName` shape as it is encoded.
    *
+   * @see {@link DraftWriteKindName} for the schema that distinguishes the cases including `"Staged"` and `"Acted"`
    * @category models
    */
   export type Encoded = "Staged" | "Acted" | "Reopened" | "Removed"
@@ -59,6 +61,7 @@ export declare namespace DraftWriteKindName {
  *
  * A write that stages the import: the draft's start, and whether staging must consume an unfinished upload.
  *
+ * @see {@link StagedWrite.Encoded} for fields such as `kind` and `start`
  * @category models
  */
 export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique symbol }>()(
@@ -72,6 +75,7 @@ export declare namespace StagedWrite {
   /**
    * The `StagedWrite` shape as it is encoded.
    *
+   * @see {@link StagedWrite} for the schema that checks fields such as `kind` and `start`
    * @category models
    */
   export interface Encoded {
@@ -88,6 +92,7 @@ export declare namespace StagedWrite {
  *
  * A write of an ordinary input: an act, an undo, a match, a confirm.
  *
+ * @see {@link ActedWrite.Encoded} for the `kind` field
  * @category models
  */
 export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique symbol }>()(
@@ -101,6 +106,7 @@ export declare namespace ActedWrite {
   /**
    * The `ActedWrite` shape as it is encoded.
    *
+   * @see {@link ActedWrite} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -115,6 +121,7 @@ export declare namespace ActedWrite {
  *
  * A write that reopens the import, with its Activity line.
  *
+ * @see {@link ReopenedWrite.Encoded} for the `kind` and `activity` fields
  * @category models
  */
 export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: unique symbol }>()(
@@ -127,6 +134,7 @@ export declare namespace ReopenedWrite {
   /**
    * The `ReopenedWrite` shape as it is encoded.
    *
+   * @see {@link ReopenedWrite} for the schema that checks the `kind` and `activity` fields
    * @category models
    */
   export interface Encoded {
@@ -142,6 +150,7 @@ export declare namespace ReopenedWrite {
  *
  * A write that removes the import: its Activity line, and the draft's stored rows cleared.
  *
+ * @see {@link RemovedWrite.Encoded} for the `kind` and `activity` fields
  * @category models
  */
 export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: unique symbol }>()(
@@ -154,6 +163,7 @@ export declare namespace RemovedWrite {
   /**
    * The `RemovedWrite` shape as it is encoded.
    *
+   * @see {@link RemovedWrite} for the schema that checks the `kind` and `activity` fields
    * @category models
    */
   export interface Encoded {
@@ -165,6 +175,7 @@ export declare namespace RemovedWrite {
 /**
  * Which kind of input a write is, with what that kind alone carries, read with the union's own `match` and `guards`.
  *
+ * @see {@link DraftWriteKind.Encoded} for the input alternatives including `StagedWrite.Encoded` and `ActedWrite.Encoded`
  * @category models
  */
 export const DraftWriteKind = DraftWriteKindName.mapMembers(() =>
@@ -181,6 +192,7 @@ export declare namespace DraftWriteKind {
   /**
    * The `DraftWriteKind` shape as it is encoded.
    *
+   * @see {@link DraftWriteKind} for the schema that distinguishes the cases including `StagedWrite.Encoded` and `ActedWrite.Encoded`
    * @category models
    */
   export type Encoded = StagedWrite.Encoded | ActedWrite.Encoded | ReopenedWrite.Encoded | RemovedWrite.Encoded
@@ -201,6 +213,7 @@ export declare namespace DraftWriteKind {
  *
  * `place` and `at` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
  *
+ * @see {@link DraftWrite.Encoded} for fields such as `importId` and `kind`
  * @category models
  */
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
@@ -245,6 +258,7 @@ export declare namespace DraftWrite {
   /**
    * The `DraftWrite` shape as it is encoded.
    *
+   * @see {@link DraftWrite} for the schema that checks fields such as `importId` and `kind`
    * @category models
    */
   export interface Encoded {

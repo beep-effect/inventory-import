@@ -19,6 +19,7 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * The item's instance, as the `Item` aggregate keys it, and the import whose confirm stored the record of it. An item
  * stored before the model is of an import the model has no record of, and is never read as one.
  *
+ * @see {@link ItemOrigin.Encoded} for the `item` and `importId` fields
  * @category models
  */
 export class ItemOrigin extends S.Opaque<ItemOrigin, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace ItemOrigin {
   /**
    * The `ItemOrigin` shape as it is encoded.
    *
+   * @see {@link ItemOrigin} for the schema that checks the `item` and `importId` fields
    * @category models
    */
   export interface Encoded {

@@ -17,6 +17,7 @@ import { Fields, Version, heldAisle } from "./ItemText.schema.ts"
 /**
  * An item no import created yet
  *
+ * @see {@link Absent.Encoded} for the `status` field
  * @category models
  */
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
@@ -26,6 +27,7 @@ export declare namespace Absent {
   /**
    * The `Absent` shape as it is encoded.
    *
+   * @see {@link Absent} for the schema that checks the `status` field
    * @category models
    */
   export interface Encoded {
@@ -41,6 +43,7 @@ export declare namespace Absent {
  * `createdBy` is a member's id, never a name: the record is kept for ever. `aisle` is beside the record, not in it:
  * after creation only an edit changes it, so a replace and a restore leave it as it is.
  *
+ * @see {@link Stored.Encoded} for fields such as `status` and `organizationId`
  * @category models
  */
 export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
@@ -57,6 +60,7 @@ export declare namespace Stored {
   /**
    * The `Stored` shape as it is encoded.
    *
+   * @see {@link Stored} for the schema that checks fields such as `status` and `organizationId`
    * @category models
    */
   export interface Encoded {
@@ -76,6 +80,7 @@ export declare namespace Stored {
  *
  *  Only a new create brings it back.
  *
+ * @see {@link Removed.Encoded} for the `status` and `organizationId` fields
  * @category models
  */
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
@@ -88,6 +93,7 @@ export declare namespace Removed {
   /**
    * The `Removed` shape as it is encoded.
    *
+   * @see {@link Removed} for the schema that checks the `status` and `organizationId` fields
    * @category models
    */
   export interface Encoded {
@@ -103,6 +109,7 @@ export declare namespace Removed {
  *
  * An item is not there yet, stored with its record and version, or removed by a take-back.
  *
+ * @see {@link State.Encoded} for the input alternatives including `Absent.Encoded` and `Stored.Encoded`
  * @category models
  */
 export const State = S.Union([Absent, Stored, Removed]).pipe(
@@ -114,6 +121,7 @@ export declare namespace State {
   /**
    * The `State` shape as it is encoded.
    *
+   * @see {@link State} for the schema that distinguishes the cases including `Absent.Encoded` and `Stored.Encoded`
    * @category models
    */
   export type Encoded = Absent.Encoded | Stored.Encoded | Removed.Encoded

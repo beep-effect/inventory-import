@@ -61,6 +61,7 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
  *
  * The chosen sheet's position, name and sheet count must agree with the listed sheets.
  *
+ * @see {@link WorkbookFormat.Encoded} for fields such as `_tag` and `sheets`
  * @category models
  */
 export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: unique symbol }>()(
@@ -95,6 +96,7 @@ export declare namespace WorkbookFormat {
   /**
    * The `WorkbookFormat` shape as it is encoded.
    *
+   * @see {@link WorkbookFormat} for the schema that checks fields such as `_tag` and `sheets`
    * @category models
    */
   export interface Encoded {

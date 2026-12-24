@@ -26,6 +26,7 @@ import * as UploadDiscarded from "../events/UploadDiscarded.event.ts"
  *
  * The fact is recorded first; the upload's pieces are deleted after it.
  *
+ * @see {@link Command.Encoded} for the `_tag` and `uploadId` fields
  * @category models
  */
 export class Command extends Domain.Command(
@@ -44,6 +45,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks the `_tag` and `uploadId` fields
    * @category models
    */
   export interface Encoded {

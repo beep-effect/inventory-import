@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
  *
  * Where a row stands. The four counts add up to the rows of the file. `Needs` splits into decision and cannot (`RowOutcome`).
  *
+ * @see {@link RowStatus.Encoded} for the input alternatives including `"Ready"` and `"Needs"`
  * @category models
  */
 export const RowStatus = LiteralKit(["Ready", "Needs", "Out", "Already"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace RowStatus {
   /**
    * The `RowStatus` shape as it is encoded.
    *
+   * @see {@link RowStatus} for the schema that distinguishes the cases including `"Ready"` and `"Needs"`
    * @category models
    */
   export type Encoded = "Ready" | "Needs" | "Out" | "Already"

@@ -61,6 +61,7 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * whoActed(SuggestionRecorded.Event.make({ by: "member-1", agent: O.none() })) // => "member-1"
  * ```
  *
+ * @see {@link ImportEvent.Encoded} for the cases tagged `ImportStaged` and `ColumnMatched` among others
  * @category models
  */
 export const ImportEvent = S.Union([
@@ -86,6 +87,7 @@ export declare namespace ImportEvent {
   /**
    * The `ImportEvent` shape as it is encoded.
    *
+   * @see {@link ImportEvent} for the schema that checks the cases tagged `ImportStaged` and `ColumnMatched` among others
    * @category models
    */
   export type Encoded =

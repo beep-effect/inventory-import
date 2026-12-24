@@ -34,6 +34,7 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  * replaced; the review counts a row an earlier confirm created as already there, so a test that sees them differ has
  * found such an item.
  *
+ * @see {@link TakeBackPreviewRead.Encoded} for fields such as `removable` and `restorable`
  * @category models
  */
 export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonly brand: unique symbol }>()(
@@ -95,6 +96,7 @@ export declare namespace TakeBackPreviewRead {
   /**
    * The `TakeBackPreviewRead` shape as it is encoded.
    *
+   * @see {@link TakeBackPreviewRead} for the schema that checks fields such as `removable` and `restorable`
    * @category models
    */
   export interface Encoded {

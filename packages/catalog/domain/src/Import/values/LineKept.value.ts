@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * `ByTheModel`: the model took the press, and `ImportBatches` keeps its line in `importLineRow` once the items are
  * written; the write puts none in `activity`.
  *
+ * @see {@link LineKept.Encoded} for the input alternatives `"WithTheWrite"` and `"ByTheModel"`
  * @category models
  */
 export const LineKept = LiteralKit(["WithTheWrite", "ByTheModel"]).pipe(
@@ -29,6 +30,7 @@ export declare namespace LineKept {
   /**
    * The `LineKept` shape as it is encoded.
    *
+   * @see {@link LineKept} for the schema that distinguishes the cases `"WithTheWrite"` and `"ByTheModel"`
    * @category models
    */
   export type Encoded = "WithTheWrite" | "ByTheModel"

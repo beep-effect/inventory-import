@@ -32,6 +32,7 @@ import * as ItemRemoved from "../events/ItemRemoved.event.ts"
  * What a removal answers: the item was removed, or it changed since the create, or is not stored, and was kept as
  * it is.
  *
+ * @see {@link Outcome.Encoded} for the input alternatives `"Removed"` and `"Kept"`
  * @category models
  */
 export const Outcome = LiteralKit(["Removed", "Kept"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace Outcome {
   /**
    * The `Outcome` shape as it is encoded.
    *
+   * @see {@link Outcome} for the schema that distinguishes the cases `"Removed"` and `"Kept"`
    * @category models
    */
   export type Encoded = "Removed" | "Kept"

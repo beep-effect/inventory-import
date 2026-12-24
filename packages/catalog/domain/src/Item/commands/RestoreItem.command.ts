@@ -32,6 +32,7 @@ import * as ItemRestored from "../events/ItemRestored.event.ts"
  * What a restore answers: the record was put back, or the item changed since the replace, or is not stored, and was
  * kept as it is.
  *
+ * @see {@link Outcome.Encoded} for the input alternatives `"Restored"` and `"Kept"`
  * @category models
  */
 export const Outcome = LiteralKit(["Restored", "Kept"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace Outcome {
   /**
    * The `Outcome` shape as it is encoded.
    *
+   * @see {@link Outcome} for the schema that distinguishes the cases `"Restored"` and `"Kept"`
    * @category models
    */
   export type Encoded = "Restored" | "Kept"

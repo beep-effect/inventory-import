@@ -91,6 +91,7 @@ class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: un
  *
  * One reviewed row and its stored comparison, as captured for the digest.
  *
+ * @see {@link ConfirmPictureRow.Encoded} for the five row states and their allowed boolean flags
  * @category models
  */
 export const ConfirmPictureRow = RowOutcome.mapMembers(() =>
@@ -123,6 +124,7 @@ export declare namespace ConfirmPictureRow {
   /**
    * The `ConfirmPictureRow` shape as it is encoded.
    *
+   * @see {@link ConfirmPictureRow} for the schema that checks the five row states and their allowed boolean flags
    * @category models
    */
   export type Encoded =

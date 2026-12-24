@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The two date fields: a cell of either reads as a day, written year-month-day once it is stored.
  *
+ * @see {@link DateField.Encoded} for the input alternatives `"firstReceivedOn"` and `"discontinuedOn"`
  * @category models
  */
 // literal-case: These members mirror the stored item field names.
@@ -33,6 +34,7 @@ export declare namespace DateField {
   /**
    * The `DateField` shape as it is encoded.
    *
+   * @see {@link DateField} for the schema that distinguishes the cases `"firstReceivedOn"` and `"discontinuedOn"`
    * @category models
    */
   export type Encoded = "firstReceivedOn" | "discontinuedOn"

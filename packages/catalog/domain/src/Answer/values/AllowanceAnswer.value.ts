@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  *
  *
+ * @see {@link AllowanceAnswerKind.Encoded} for the input alternatives including `"Taken"` and `"UsedUp"`
  * @category models
  */
 export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace AllowanceAnswerKind {
   /**
    * The `AllowanceAnswerKind` shape as it is encoded.
    *
+   * @see {@link AllowanceAnswerKind} for the schema that distinguishes the cases including `"Taken"` and `"UsedUp"`
    * @category models
    */
   export type Encoded = "Taken" | "UsedUp" | "Uncounted"
@@ -74,6 +76,7 @@ class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()
  *
  * Whether a call was taken: the catalog's own union of the usage context's three cases.
  *
+ * @see {@link AllowanceAnswer.Encoded} for the cases tagged `Taken` and `UsedUp` among others
  * @category models
  */
 export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
@@ -85,6 +88,7 @@ export declare namespace AllowanceAnswer {
   /**
    * The `AllowanceAnswer` shape as it is encoded.
    *
+   * @see {@link AllowanceAnswer} for the schema that checks the cases tagged `Taken` and `UsedUp` among others
    * @category models
    */
   export type Encoded =

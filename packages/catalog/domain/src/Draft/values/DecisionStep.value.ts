@@ -35,6 +35,7 @@ const fields = {
  *
  * A decision on a single row or a group. A group entry identifies the group by its step and change.
  *
+ * @see {@link DecisionStep.Encoded} for the input alternatives `Row.Encoded` and `Group.Encoded`
  * @category models
  */
 export const DecisionStep = S.TaggedUnion({
@@ -121,6 +122,7 @@ export declare namespace DecisionStep {
   /**
    * The `DecisionStep` shape as it is encoded.
    *
+   * @see {@link DecisionStep} for the schema that distinguishes the cases `Row.Encoded` and `Group.Encoded`
    * @category models
    */
   export type Encoded = Row.Encoded | Group.Encoded

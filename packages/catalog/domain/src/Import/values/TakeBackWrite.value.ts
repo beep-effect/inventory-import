@@ -25,6 +25,7 @@ import { LineKept } from "./LineKept.value.ts"
  * marks the take-back the server finished on a read or a reopen, after its request was cut off between the catalog's
  * model and D1: the batch stamps it on every confirm it marks and writes its line as a take-back finished late.
  *
+ * @see {@link TakeBackWrite.Encoded} for fields such as `draft` and `fileName`
  * @category models
  */
 export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace TakeBackWrite {
   /**
    * The `TakeBackWrite` shape as it is encoded.
    *
+   * @see {@link TakeBackWrite} for the schema that checks fields such as `draft` and `fileName`
    * @category models
    */
   export interface Encoded {

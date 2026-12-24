@@ -21,6 +21,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A `Level`'s `change` also uses -1 for a level let go.
  *
+ * @see {@link Change.Encoded} for the change supplied as a number
  * @category models
  */
 export const Change = S.Int.pipe(
@@ -34,6 +35,7 @@ export declare namespace Change {
   /**
    * The `Change` shape as it is encoded.
    *
+   * @see {@link Change} for the schema that checks the change supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -46,6 +48,7 @@ export declare namespace Change {
  *
  * A missing or undefined input key means no redo. Encoding omits the key when the change is absent.
  *
+ * @see {@link RedoneChange.Encoded} for the input alternatives `number` and `undefined`
  * @category models
  */
 export const RedoneChange = Change.pipe(
@@ -59,6 +62,7 @@ export declare namespace RedoneChange {
   /**
    * The optional change number on the wire.
    *
+   * @see {@link RedoneChange} for the schema that distinguishes the cases `number` and `undefined`
    * @category models
    */
   export type Encoded = number | undefined
@@ -78,6 +82,7 @@ const ChangeFromOne = Change.check(S.isGreaterThanOrEqualTo(1))
  * A change is numbered from 1, so 0 can only mean that the row holds no decision. The stored and sent `holds` keeps its
  * number; the decoded side is an `Option`.
  *
+ * @see {@link HeldChange.Encoded} for the held change supplied as a number
  * @category models
  */
 export const HeldChange = S.Union([
@@ -105,6 +110,7 @@ export declare namespace HeldChange {
   /**
    * The `HeldChange` shape as it is encoded.
    *
+   * @see {@link HeldChange} for the schema that checks the held change supplied as a number
    * @category models
    */
   export type Encoded = number

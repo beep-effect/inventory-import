@@ -25,6 +25,7 @@ import { FieldColumns, columnRead } from "./FieldColumns.value.ts"
  * One matching of an import: its number (0 as staged, one more at each match), the change that recorded it (0 for the
  * staging, which is no change) and what filled each field from then on.
  *
+ * @see {@link MatchingColumns.Encoded} for fields such as `matching` and `change`
  * @category models
  */
 export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand: unique symbol }>()(
@@ -40,6 +41,7 @@ export declare namespace MatchingColumns {
   /**
    * The `MatchingColumns` shape as it is encoded.
    *
+   * @see {@link MatchingColumns} for the schema that checks fields such as `matching` and `change`
    * @category models
    */
   export interface Encoded {
@@ -56,6 +58,7 @@ export declare namespace MatchingColumns {
  *
  * Every matching of one import, oldest first: the staging's, then one a match.
  *
+ * @see {@link ColumnsAt.Encoded} for the ordered list of column matches
  * @category models
  */
 export const ColumnsAt = S.Array(MatchingColumns).pipe(
@@ -68,6 +71,7 @@ export declare namespace ColumnsAt {
   /**
    * The `ColumnsAt` shape as it is encoded.
    *
+   * @see {@link ColumnsAt} for the schema that checks the ordered list of column matches
    * @category models
    */
   export type Encoded = ReadonlyArray<MatchingColumns.Encoded>

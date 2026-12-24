@@ -23,6 +23,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Which of the three a stored result is.
  *
+ * @see {@link StoredResultKind.Encoded} for the input alternatives including `"NotConfirmed"` and `"Writing"`
  * @category models
  */
 export const StoredResultKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).pipe(
@@ -35,6 +36,7 @@ export declare namespace StoredResultKind {
   /**
    * The `StoredResultKind` shape as it is encoded.
    *
+   * @see {@link StoredResultKind} for the schema that distinguishes the cases including `"NotConfirmed"` and `"Writing"`
    * @category models
    */
   export type Encoded = "NotConfirmed" | "Writing" | "Written"
@@ -53,6 +55,7 @@ const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).
  *
  * What the form-only rules changed in the rows a confirm wrote: each row once, each value once.
  *
+ * @see {@link FixedCounts.Encoded} for the `rows` and `cells` fields
  * @category models
  */
 export class FixedCounts extends S.Opaque<FixedCounts, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace FixedCounts {
   /**
    * The `FixedCounts` shape as it is encoded.
    *
+   * @see {@link FixedCounts} for the schema that checks the `rows` and `cells` fields
    * @category models
    */
   export interface Encoded {
@@ -80,6 +84,7 @@ export declare namespace FixedCounts {
 /**
  * No confirm of the import is stored for the organization
  *
+ * @see {@link NotConfirmedResult.Encoded} for the `kind` field
  * @category models
  */
 export class NotConfirmedResult extends S.Opaque<NotConfirmedResult, { readonly brand: unique symbol }>()(
@@ -93,6 +98,7 @@ export declare namespace NotConfirmedResult {
   /**
    * The `NotConfirmedResult` shape as it is encoded.
    *
+   * @see {@link NotConfirmedResult} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -107,6 +113,7 @@ export declare namespace NotConfirmedResult {
  *
  * The latest confirm is stored and its items are being written: who and when, and no outcome yet.
  *
+ * @see {@link WritingResult.Encoded} for fields such as `kind` and `importedBy`
  * @category models
  */
 export class WritingResult extends S.Opaque<WritingResult, { readonly brand: unique symbol }>()(
@@ -120,6 +127,7 @@ export declare namespace WritingResult {
   /**
    * The `WritingResult` shape as it is encoded.
    *
+   * @see {@link WritingResult} for the schema that checks fields such as `kind` and `importedBy`
    * @category models
    */
   export interface Encoded {
@@ -136,6 +144,7 @@ export declare namespace WritingResult {
  *
  * The latest confirm's items are written: who and when, every row's outcome, and what the rules changed.
  *
+ * @see {@link WrittenResult.Encoded} for fields such as `kind` and `importedBy`
  * @category models
  */
 export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: unique symbol }>()(
@@ -155,6 +164,7 @@ export declare namespace WrittenResult {
   /**
    * The `WrittenResult` shape as it is encoded.
    *
+   * @see {@link WrittenResult} for the schema that checks fields such as `kind` and `importedBy`
    * @category models
    */
   export interface Encoded {
@@ -169,6 +179,7 @@ export declare namespace WrittenResult {
 /**
  * What a store holds of an import's latest confirm, read with the union's own `match` and `guards`.
  *
+ * @see {@link StoredResult.Encoded} for the input alternatives including `NotConfirmedResult.Encoded` and `WritingResult.Encoded`
  * @category models
  */
 export const StoredResult = StoredResultKind.mapMembers(() =>
@@ -184,6 +195,7 @@ export declare namespace StoredResult {
   /**
    * The `StoredResult` shape as it is encoded.
    *
+   * @see {@link StoredResult} for the schema that distinguishes the cases including `NotConfirmedResult.Encoded` and `WritingResult.Encoded`
    * @category models
    */
   export type Encoded = NotConfirmedResult.Encoded | WritingResult.Encoded | WrittenResult.Encoded

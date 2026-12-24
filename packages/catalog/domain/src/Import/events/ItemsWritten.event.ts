@@ -21,6 +21,7 @@ import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
  *
  * The server finished writing every item in the staged plan.
  *
+ * @see {@link Event.Encoded} for the `_tag` and `plan` fields
  * @category models
  */
 export class Event extends Domain.Event(
@@ -39,6 +40,7 @@ export declare namespace Event {
   /**
    * The `Event` shape as it is encoded.
    *
+   * @see {@link Event} for the schema that checks the `_tag` and `plan` fields
    * @category models
    */
   export interface Encoded extends ItemWriteTotals.Encoded {

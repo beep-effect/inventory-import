@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * Who confirmed an import, as the member record held it at the press, and when. A reopened import keeps the stamp of
  * the confirm it was reopened from.
  *
+ * @see {@link DraftStamp.Encoded} for the `by` and `at` fields
  * @category models
  */
 export class DraftStamp extends S.Opaque<DraftStamp, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace DraftStamp {
   /**
    * The `DraftStamp` shape as it is encoded.
    *
+   * @see {@link DraftStamp} for the schema that checks the `by` and `at` fields
    * @category models
    */
   export interface Encoded {
@@ -47,6 +49,7 @@ export declare namespace DraftStamp {
  * The stamp as the host's import row reads it: the `importedBy` and `importedAt` columns selected as one JSON object,
  * or null for an import never confirmed.
  *
+ * @see {@link DraftStampJson.Encoded} for the draft stamp json supplied as a string
  * @category models
  */
 export const DraftStampJson = S.fromJsonString(DraftStamp).pipe(
@@ -59,6 +62,7 @@ export declare namespace DraftStampJson {
   /**
    * The `DraftStampJson` shape as it is encoded.
    *
+   * @see {@link DraftStampJson} for the schema that checks the draft stamp json supplied as a string
    * @category models
    */
   export type Encoded = string

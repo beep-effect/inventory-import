@@ -24,6 +24,7 @@ import { Change } from "../../values/Change.value.ts"
  * that change. `group` is the change of the act on a group that laid the part; none when it was the row's own
  * decision's.
  *
+ * @see {@link TakenBack.Encoded} for fields such as `rowId` and `field`
  * @category models
  */
 export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace TakenBack {
   /**
    * The `TakenBack` shape as it is encoded.
    *
+   * @see {@link TakenBack} for the schema that checks fields such as `rowId` and `field`
    * @category models
    */
   export interface Encoded {

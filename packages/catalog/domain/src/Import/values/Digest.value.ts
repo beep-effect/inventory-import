@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * write. The import compares the two and never reads inside them. It is a hash, never the rows themselves, so it is
  * bounded at 200 characters: a bound this model sets, as it does for `ImportKey` and `RowKey`.
  *
+ * @see {@link Digest.Encoded} for the digest supplied as a string
  * @category models
  */
 export const Digest = S.String.check(S.isMaxLength(200)).pipe(
@@ -29,6 +30,7 @@ export declare namespace Digest {
   /**
    * The `Digest` shape as it is encoded.
    *
+   * @see {@link Digest} for the schema that checks the digest supplied as a string
    * @category models
    */
   export type Encoded = string

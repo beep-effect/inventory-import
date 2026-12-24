@@ -23,6 +23,7 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
  *
  *
  *
+ * @see {@link DraftActivityKind.Encoded} for the input alternatives including `"Upload"` and `"Import"`
  * @category models
  */
 export const DraftActivityKind = LiteralKit(["Upload", "Import", "Match"]).pipe(
@@ -35,6 +36,7 @@ export declare namespace DraftActivityKind {
   /**
    * The `DraftActivityKind` shape as it is encoded.
    *
+   * @see {@link DraftActivityKind} for the schema that distinguishes the cases including `"Upload"` and `"Import"`
    * @category models
    */
   export type Encoded = "Upload" | "Import" | "Match"
@@ -43,6 +45,7 @@ export declare namespace DraftActivityKind {
 /**
  * An Activity line of a draft, read with the union's own `match` and `guards`.
  *
+ * @see {@link DraftActivityLine.Encoded} for the input alternatives including `DraftUploadActivity.Encoded` and `DraftActivity.Encoded`
  * @category models
  */
 export const DraftActivityLine = DraftActivityKind.mapMembers(() =>
@@ -58,6 +61,7 @@ export declare namespace DraftActivityLine {
   /**
    * The `DraftActivityLine` shape as it is encoded.
    *
+   * @see {@link DraftActivityLine} for the schema that distinguishes the cases including `DraftUploadActivity.Encoded` and `DraftActivity.Encoded`
    * @category models
    */
   export type Encoded = DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded
