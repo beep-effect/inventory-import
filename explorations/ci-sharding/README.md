@@ -4,7 +4,7 @@ title: CI sharding
 description: Whether and how the CI check is cut into shards as beep-effect's is, so a run answers sooner without waiting longer for a runner.
 status: graduated
 stage: graduated
-next: The goal ci-plan is started; its first slice is the census and the forced run moved to the merge group.
+next: Two goals run from here. ci-plan waits for its measured week, and five-minute-jobs goes first.
 ---
 
 # CI sharding
@@ -18,7 +18,7 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Twenty-three, all answered: twenty-one by Benjamin, each as recommended, and two by the orchestrating session on his
+Listed here from the packet's `decisions/`, all answered: all but two by Benjamin, each as recommended, and two by the orchestrating session on his
 delegation, each as recommended and since confirmed by him.
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
@@ -27,7 +27,7 @@ delegation, each as recommended and since confirmed by him.
 - [This packet owns CI](decisions/2026-12-05-this-packet-owns-ci.md)
 - [The merge group forces and writes](decisions/2026-12-05-the-merge-group-forces-and-writes.md)
 - [A plan job and a partition table](decisions/2026-12-05-a-plan-job-and-a-partition-table.md)
-- [A job is cut past eight minutes](decisions/2026-12-05-a-job-is-cut-past-eight-minutes.md)
+- [A job is cut past eight minutes](decisions/2026-12-05-a-job-is-cut-past-eight-minutes.md), superseded on 2026-12-24
 - [Short work is packed by weight](decisions/2026-12-05-short-work-is-packed-by-weight.md)
 - [The brief matches](decisions/2026-12-05-the-brief-matches-ci-plan-graduates.md)
 - [Only the merge queue creates its branches](decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
@@ -44,10 +44,15 @@ delegation, each as recommended and since confirmed by him.
 - [Fallow similar code review is the second indivisible exception](decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md)
 - [The pre-push box accepts the hosted receipt test and recorded Hook entries](decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md)
 - [Post-step-4 cuts on ubuntu-latest wait until the December 24 census](decisions/2026-12-18-hold-post-step-4-cuts-until-the-december-24-census.md) (2026-12-18)
+- [Every CI job counts, and the nights come second](decisions/2026-12-24-every-job-counts-and-the-nights-come-second.md) (2026-12-24)
+- [Each job's p95 is at most 300 seconds](decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes.md) (2026-12-24)
+- [Cheaper work first, then a split, on free runners](decisions/2026-12-24-cheaper-work-first-then-split-on-free-runners.md) (2026-12-24)
+- [The five-minute work goes before the measured week](decisions/2026-12-24-the-five-minute-work-goes-before-the-measured-week.md) (2026-12-24)
 
 ## Goal
 
-Graduated on 2026-12-05 to [ci-plan](../../goals/ci-plan/SPEC.md), from [the brief](BRIEF.md).
+Graduated on 2026-12-05 to [ci-plan](../../goals/ci-plan/SPEC.md), from [the brief](BRIEF.md). Benjamin opened
+[five-minute-jobs](../../goals/five-minute-jobs/SPEC.md) by name on 2026-12-24.
 
 ## Deferred
 
@@ -65,3 +70,5 @@ Graduated on 2026-12-05 to [ci-plan](../../goals/ci-plan/SPEC.md), from [the bri
   `ci-plan`.
 - 2026-12-05: two decisions the goal's step 2 asked for: a ruleset keeps the queue's branches to the queue before
   the cache-write environment admits them, and a release branch's push keeps reading.
+- 2026-12-24: Benjamin asked that every CI job finish in under five minutes. Four decisions by dialog, each as
+  recommended, opened `five-minute-jobs` and lowered the 8-minute ceiling to 300 seconds at p95.
