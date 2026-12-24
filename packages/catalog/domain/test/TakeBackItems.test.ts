@@ -50,11 +50,13 @@ import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/Stag
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import type { CatalogueEntry } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -107,6 +109,7 @@ const walkKey = `takeback:${importId}:2`
 
 /** What a run leaves to look at, read once the walk has run. */
 type Walked = {
+  readonly history: ReadonlyArray<CatalogueEntry>
   /** The walk's status, as the saga answers it. */
   readonly status: unknown
   /** The walk's status after the same take-back is started again. */
@@ -132,6 +135,16 @@ const walkedAfter = Effect.fnUntraced(function* (
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
+  const history = yield* Ref.make<ReadonlyArray<CatalogueEntry>>([])
+  const recorder = CatalogueHistory.toLayer(
+    Effect.succeed(
+      CatalogueHistory.of({
+        write: Effect.fn("CatalogueHistory.write")(({ entry }) =>
+          Ref.update(history, A.append(entry)).pipe(Effect.as({ commit: "1234567890123456789012345678901234567890" }))
+        )
+      })
+    )
+  )
   const model = yield* Layer.build(
     TakeBackModel.layer(
       Layer.mergeAll(
@@ -143,6 +156,7 @@ const walkedAfter = Effect.fnUntraced(function* (
         TakeBackItemsOnTakenBackLive
       )
     ).pipe(
+      Layer.provide(recorder),
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provideMerge(importBatchesMemory),
@@ -274,10 +288,42 @@ const walkedAfter = Effect.fnUntraced(function* (
   yield* Effect.repeat(memory.control.drain, { times: 3 })
   const restatus = yield* walker.get(walkKey).status
   const restartCommits = memory.control.commits.length - commits
-  return { status, restatus, restartCommits, life, rows, batches, pressedAt, created, replaced }
+  return {
+    history: yield* Ref.get(history),
+    status,
+    restatus,
+    restartCommits,
+    life,
+    rows,
+    batches,
+    pressedAt,
+    created,
+    replaced
+  }
 })
 
 describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
+  it.effect(
+    "writes one file per completed press and never repeats the walk on restart",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const run = yield* walkedAfter("Replaced")
+      expect(run.history).toMatchObject([
+        {
+          key: { organizationId, importId, change: 1 },
+          result: { _tag: "ImportIn", created: 1, updated: 1, already: 1, notImported: 1 },
+          actions: [{ _tag: "Created" }, { _tag: "Updated" }]
+        },
+        {
+          key: { organizationId, importId, change: 2 },
+          result: { _tag: "ImportTakenBack", removed: 1, restored: 0, kept: 0, keptReplaced: 1 },
+          actions: [
+            { _tag: "Kept", sku: run.replaced, why: "ReplacedChangedSince" },
+            { _tag: "Removed", sku: run.created }
+          ]
+        }
+      ])
+    })
+  )
   it.effect(
     "an edited replacement is kept and named by its row; the created item is removed; the numbers are the walk's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {

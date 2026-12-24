@@ -25,6 +25,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import { Story, type StoryFailure } from "@alchemy.run/domain/Story"
 
 import * as English from "@beep/locale/English"
 
@@ -44,6 +45,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
+import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -54,7 +56,10 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import { CatalogueEntry, CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
@@ -64,11 +69,13 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor as KernelCurrentActor } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
@@ -85,6 +92,83 @@ class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   sagas: [CreateItems],
   policies: [WriteOnConfirm]
 }) {}
+
+it.effect(
+  "a completed zero-write import retries the identical file after a lost Git acknowledgement",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const organizationId = OrganizationId.make("org_prairie")
+    const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
+    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
+    const ref = Import.ref(importId)
+    const by = "ana"
+    const rows = A.filter(
+      confirmPlan({ draft: importId, review: unstocked, authors: {} }).rows,
+      PlannedRow.guards.NotImported
+    )
+    expect(rows).toHaveLength(1)
+    const counts = { created: 0, updated: 0, already: 0, notImported: 1 }
+    const entry = CatalogueEntry.make({
+      key: CatalogueKey.make({ organizationId, importId, change: 1 }),
+      result: ImportNotice.cases.ImportIn.make(counts),
+      actions: []
+    })
+    const plans = ConfirmPlanStoreMemory.pipe(
+      Layer.tap((context) =>
+        Context.get(context, ConfirmPlanStore)
+          .stage({
+            organizationId,
+            plan: StagedConfirmPlan.make({
+              commandId: confirmId,
+              seen: 0,
+              planAt: 0,
+              shown: "reviewed",
+              digest: "reviewed",
+              replacements: [],
+              plan: ConfirmPlan.make({ draft: importId, rows })
+            })
+          })
+          .pipe(Effect.orDie)
+      )
+    )
+    const story = Story.make(CreateItemsModel, {
+      layer: Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive).pipe(
+        Layer.provide(Layer.merge(plans, itemRowsMemory))
+      ),
+      stub: [CatalogueHistory]
+    })
+    yield* story(
+      Story.given(
+        ref,
+        ImportStaged.Event.make({ organizationId, fileName: "confirm.csv", rows: 1, columns: "by heading", by })
+      ),
+      Story.provide(
+        CurrentActor,
+        Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
+      ),
+      Story.when(
+        ConfirmImport.Command.make({
+          importId,
+          planId: confirmId,
+          seen: 0,
+          planAt: 0,
+          shown: "reviewed",
+          plan: "reviewed",
+          ...counts
+        })
+      ),
+      Story.then(
+        ref,
+        ImportConfirmed.Event.make({ change: 1, plan: confirmId, by, ...counts }),
+        ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
+      ),
+      Story.call(CatalogueHistory.write, { entry }),
+      Story.fail(CatalogueHistory.write, StorageUnavailable.make({ during: "Write" })),
+      Story.advance(10_000),
+      Story.call(CatalogueHistory.write, { entry }),
+      Story.succeed(CatalogueHistory.write, { commit: "1234567890123456789012345678901234567890" })
+    )
+  })
+)
 
 it.effect(
   "writes each remaining ready item once when another import stored one of them first",

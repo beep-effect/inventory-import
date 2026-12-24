@@ -18,19 +18,24 @@ import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { StagedConfirmPlan } from "../Confirm/values/StagedConfirmPlan.value.ts"
+import { CatalogueHistory } from "../Import/CatalogueHistory.external.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.command.ts"
+import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
+import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
@@ -39,6 +44,7 @@ import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
+import { takenBackEntry } from "./CatalogueCapture.rules.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
@@ -125,6 +131,7 @@ export class TakeBackItems extends Domain.Saga(
  */
 export const TakeBackItemsLive = TakeBackItems.toLayer(
   Effect.gen(function* () {
+    const history = yield* Effect.serviceOption(CatalogueHistory)
     const imports = yield* Import
     const items = yield* Item
     const itemRows = yield* ItemRows.Progress
@@ -136,7 +143,11 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       change,
       since,
       by
-    }): Effect.fn.Return<TakeBackWalk, never, WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance> {
+    }): Effect.fn.Return<
+      TakeBackWalk,
+      never,
+      RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+    > {
       const actor = Actor.make({
         organizationId,
         memberId: by,
@@ -328,6 +339,26 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       // The read and each piece are tried again on `stepSchedule` when the store was not reached or `ItemRows` had not
       // written a piece's rows in its patience: a piece's sends carry their command ids, so a second try sends nothing
       // twice and waits again.
+      // An old command receipt can still contain the event. Remember whether the walk
+      // was outstanding before we began, even if we replay after its completion.
+      const pending =
+        O.isSome(history) &&
+        (yield* Activity.make({
+          name: "TakeBackItems.pending",
+          success: S.Boolean,
+          execute: imports
+            .get(Import.ref(importId))
+            .pipe(
+              Effect.map(
+                (state) =>
+                  !ImportState.guards.Unstaged(state) &&
+                  !ImportState.guards.Removed(state) &&
+                  state.organizationId === organizationId &&
+                  state.tookBackAt === change &&
+                  state.walkedAt !== change
+              )
+            )
+        }))
       const toWalk = yield* retriedStep({
         name: "TakeBackItems.read",
         success: steps,
@@ -356,18 +387,36 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         keptReplaced: A.filter(kept, ({ why }) => why === "ReplacedChangedSince").length,
         keptRows: kept
       })
-      yield* Activity.make({
-        name: "TakeBackItems.finished",
-        execute: imports
-          .send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
-            commandId: `items-taken-back/${importId}/${change}`
-          })
-          .pipe(
-            Effect.provideService(CurrentActor, actor),
-            stepDefect({ step: "TakeBackItems.finished", why: "the import refused being marked taken back" }),
-            Effect.asVoid
-          )
+      const finish = imports
+        .send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {
+          commandId: `items-taken-back/${importId}/${change}`
+        })
+        .pipe(
+          Effect.provideService(CurrentActor, actor),
+          stepDefect({ step: "TakeBackItems.finished", why: "the import refused being marked taken back" }),
+          Effect.map((receipt) => A.some(receipt.events, ItemsTakenBack.Event.is))
+        )
+      if (O.isNone(history)) {
+        yield* Activity.make({ name: "TakeBackItems.finished", execute: finish.pipe(Effect.asVoid) })
+        return done
+      }
+      // A stale walk can be accepted with no event. Only a recorded completion gets an entry.
+      const recorded = yield* Activity.make({
+        name: "TakeBackItems.finishForHistory",
+        success: S.Boolean,
+        execute: finish
       })
+      if (pending && recorded) {
+        const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
+        const entry = yield* takenBackEntry({ key, steps: toWalk, outcomes: walked, result: done })
+        yield* retriedStep({
+          name: "TakeBackItems.history",
+          success: S.Void,
+          execute: history.value.write({ entry }).pipe(Effect.asVoid),
+          why: "the Git Worker did not acknowledge the take-back",
+          schedule: stepSchedule
+        })
+      }
       return done
     })
   })

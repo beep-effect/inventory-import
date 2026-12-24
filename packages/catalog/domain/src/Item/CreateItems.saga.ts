@@ -15,20 +15,24 @@ import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
+import { CatalogueHistory } from "../Import/CatalogueHistory.external.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
+import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
@@ -37,6 +41,7 @@ import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
+import { confirmedEntry } from "./CatalogueCapture.rules.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
@@ -94,6 +99,7 @@ export class CreateItems extends Domain.Saga(
  */
 export const CreateItemsLive = CreateItems.toLayer(
   Effect.gen(function* () {
+    const history = yield* Effect.serviceOption(CatalogueHistory)
     const imports = yield* Import
     const items = yield* Item
     const itemRows = yield* ItemRows.Progress
@@ -106,17 +112,26 @@ export const CreateItemsLive = CreateItems.toLayer(
     }): Effect.fn.Return<
       S.Struct.Type<typeof result>,
       never,
-      WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+      RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > {
-      const accepted = yield* imports.get(Import.ref(importId))
+      // Keep the press number across retries. A later reopen, take-back or ordinary Remove may
+      // change the import before the Git receipt arrives. The accepted plan itself is immutable.
+      const press = imports
+        .get(Import.ref(importId))
+        .pipe(
+          Effect.flatMap((accepted) =>
+            (ImportState.guards.Imported(accepted) || ImportState.guards.Open(accepted)) &&
+            accepted.organizationId === organizationId &&
+            O.contains(accepted.confirmedPlan, confirmId)
+              ? Effect.succeed(accepted.writtenAt === accepted.confirmedAt ? 0 : accepted.confirmedAt)
+              : Effect.die(Invariant.make({ message: "The confirmed import has no matching press" }))
+          )
+        )
+      const change = yield* O.isSome(history)
+        ? Activity.make({ name: "CreateItems.press", success: S.Natural, execute: press })
+        : press
       const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
-      if (
-        (!ImportState.guards.Imported(accepted) && !ImportState.guards.Open(accepted)) ||
-        accepted.organizationId !== organizationId ||
-        !O.contains(accepted.confirmedPlan, confirmId) ||
-        O.isNone(staged) ||
-        staged.value.plan.draft !== importId
-      ) {
+      if (O.isNone(staged) || staged.value.plan.draft !== importId) {
         return yield* Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
       }
       const { rows } = staged.value.plan
@@ -243,10 +258,24 @@ export const CreateItemsLive = CreateItems.toLayer(
           )
       })
       const skipped = skippedWrites(totals)
-      return Struct.assign(totals, {
+      const final = Struct.assign(totals, {
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
       })
+      if (O.isSome(history) && change > 0) {
+        const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
+        const entry = yield* confirmedEntry({ key, plan: staged.value.plan, confirmId, outcomes, result: final }).pipe(
+          stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" })
+        )
+        yield* retriedStep({
+          name: "CreateItems.history",
+          success: S.Void,
+          execute: history.value.write({ entry }).pipe(Effect.asVoid),
+          why: "the Git Worker did not acknowledge the confirmation",
+          schedule: stepSchedule
+        })
+      }
+      return final
     })
   })
 )
