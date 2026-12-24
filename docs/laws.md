@@ -25,8 +25,8 @@ to see the failing path and repair. Reviewers check that examples and boundaries
 The Fallow pull-request audit fails newly introduced functions above 7 cyclomatic or 10 cognitive complexity.
 The limit applies to each function, including individual tagged-union handlers. A clone group the pull request
 introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
-clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
-give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
+clone group `fallow duplication` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
+give it a reasoned `duplication.ignoredClones` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
 candidate with no verdict in `.fallow-similar-code-verdicts/`, one file for each verdict named by its review key
 (`bun run beep ci similar-code`). A change with more pairs than fallow compares in one run is scanned again in halves
 of its files, so every pair it touches is compared unless one file alone reaches the limit; that, and what else
