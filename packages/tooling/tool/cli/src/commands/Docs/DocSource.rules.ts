@@ -1137,6 +1137,15 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
       addMembers({ ...owner, members: member.members, memberPath, sourcePath })
     })
   const signature = signatureOf(context)
+  // What the type-checker adds to a declaration's record.
+  const typesOf = (root: Root) => (site: { readonly range: DocRange.Encoded; readonly lead: string | null }) => ({
+    signature: root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
+    facets: O.match(root.declaration, {
+      onNone: () => noFacets,
+      onSome: (declaration) =>
+        facets({ nameNode: root.nameNode, declaration, dual: O.some({ ...site, name: root.name }) })
+    })
+  })
   const addDeclaration =
     (root: Root) =>
     (site: {
@@ -1161,18 +1170,13 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
         bucket: root.bucket,
         apiName,
         localName: root.name,
-        signature: typed && root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
         parentApiName,
         namespacePath,
         memberPath: [],
         sourcePath,
         range,
         block,
-        facets: O.match(typed ? root.declaration : O.none(), {
-          onNone: () => noFacets,
-          onSome: (declaration) =>
-            facets({ nameNode: root.nameNode, declaration, dual: O.some({ name: root.name, range, lead }) })
-        })
+        ...(typed ? typesOf(root)({ range, lead }) : { signature: null, facets: noFacets })
       })
       apis = Chunk.append(apis, api)
       if (input.captureFingerprints === true) {

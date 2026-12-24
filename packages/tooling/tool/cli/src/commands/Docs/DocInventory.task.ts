@@ -217,6 +217,10 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
   const repo = yield* Repo
   const program = yield* compiler(group)
   const checker = program.getTypeChecker()
+  // A full reading ties every link as it goes, so none is left to tie.
+  const readRecords = group.navigation
+    ? readNavigation
+    : (input: Parameters<typeof readNavigation>[0]): NavigationReading => ({ ...readSource(input), tie: identity })
   const read = yield* Effect.forEach(
     group.files,
     Effect.fnUntraced(function* (file): Effect.fn.Return<Reading, RepoError> {
@@ -231,10 +235,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
           moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc: Str.slice(`${pkg.dir}/src/`.length)(file) })
       })
       const context = { ...named, root: repo.root, file, checker, program }
-      const reading = group.navigation
-        ? readNavigation({ context, sourceFile })
-        : { ...readSource({ context, sourceFile }), tie: identity }
-      const { apis, module, tie } = reading
+      const { apis, module, tie } = readRecords({ context, sourceFile })
       const { blocks, errors } = group.review
         ? reviewBlocks({ source: sourceFile, checker, file, apis })
         : { blocks: [], errors: [] }
