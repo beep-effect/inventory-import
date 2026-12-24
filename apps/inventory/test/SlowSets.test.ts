@@ -10,7 +10,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { slowSets } from "../vitest.slow.config.ts"
+import { slowSets } from "./support/SlowSets.data.ts"
 
 const files = import.meta.glob(["/test/**/*.slow.test.ts", "/cli/test/**/*.slow.test.ts"])
 
