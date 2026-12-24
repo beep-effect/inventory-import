@@ -19,45 +19,119 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
-import { bareJobName } from "./CiPartition.schema.ts"
+import type { CiPlan, Partition, PartitionId } from "./CiPartition.schema.ts"
+import { PartitionReach, PartitionWork, bareJobName } from "./CiPartition.schema.ts"
+import { partitions, previousPartitionNames } from "./CiPartitions.data.ts"
+import { allocates } from "./CiPlan.rules.ts"
 
 /**
- * The names each job's checks carry on a commit, as its workflow names them: for CI's check, the names its partitions
- * have in the partition table (`CiPartitions.data.ts`), which the plan job gives the runners.
+ * One partition evaluated by replay, with the earlier check names whose primary settings it carries.
+ *
+ * @category models
+ */
+export interface ReplayPartition {
+  readonly job: ProfileJob
+  readonly partition: PartitionId
+  readonly name: string
+  readonly previousNames: ReadonlyArray<string>
+}
+
+/**
+ * One current partition or earlier split job name checked on a commit, paired with every partition its work reaches.
+ *
+ * @category models
+ */
+export interface ReplayTarget {
+  readonly job: ProfileJob
+  readonly ids: A.NonEmptyReadonlyArray<PartitionId>
+  readonly name: string
+}
+
+const profileJobOf = (partition: Partition): O.Option<ProfileJob> =>
+  PartitionWork.guards.Laws(partition.work)
+    ? O.none()
+    : PartitionReach.match({
+        Every: () => O.none<ProfileJob>(),
+        Profiled: ({ job }) => O.some(job),
+        PullRequests: ({ job }) => O.some(job),
+        GroupChange: ({ job }) => O.some(job)
+      })(partition.reach)
+
+/**
+ * Non-law partitions reached by a profile job, derived from the partition table and earlier job names so replay
+ * cannot drift from CI's matrix. Laws partitions are excluded from `rest` replay because every non-law change runs them
+ * alongside code checks.
+ *
+ * @category constants
+ */
+export const replayPartitions: ReadonlyArray<ReplayPartition> = A.flatMap(partitions, (partition) =>
+  O.match(profileJobOf(partition), {
+    onNone: () => A.empty<ReplayPartition>(),
+    onSome: (job) =>
+      A.of<ReplayPartition>({
+        job,
+        partition: partition.id,
+        name: partition.name,
+        previousNames: A.map(
+          A.filter(previousPartitionNames, (previous) => previous.id === partition.id),
+          (previous) => previous.name
+        )
+      })
+  })
+)
+
+/**
+ * Every current partition name and earlier split name replay reads on a commit, derived from `replayPartitions` and
+ * `previousPartitionNames`. An earlier name reaches every partition its work moved to.
+ *
+ * @category constants
+ */
+export const replayTargets: ReadonlyArray<ReplayTarget> = [
+  ...A.map(replayPartitions, (entry): ReplayTarget => ({
+    job: entry.job,
+    ids: [entry.partition],
+    name: entry.name
+  })),
+  ...A.flatMap(previousPartitionNames, (previous) =>
+    O.match(
+      A.findFirst(replayPartitions, (entry) => entry.partition === previous.id),
+      {
+        onNone: () => A.empty<ReplayTarget>(),
+        onSome: (primary) =>
+          A.of<ReplayTarget>({
+            job: primary.job,
+            ids: previous.ids,
+            name: previous.name
+          })
+      }
+    )
+  )
+]
+
+const namesFor = (job: ProfileJob): A.NonEmptyReadonlyArray<string> => {
+  const found = A.map(
+    A.filter(replayPartitions, (entry) => entry.job === job),
+    (entry) => entry.name
+  )
+  return A.isReadonlyArrayNonEmpty(found) ? found : [job]
+}
+
+/**
+ * The current partition check names belonging to each profile job, derived from `replayPartitions`.
  *
  * @category constants
  */
 export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray<string>> = {
-  rest: [
-    "Check, test and build (other workspaces)",
-    "Check, test and build of the CLI",
-    "Check, test and build of the catalog's domain",
-    "Check, test and build of the app",
-    "Check, test and build of the app's companions and github-actions"
-  ],
-  web: ["Check and test the catalog's screens"],
-  slow: [
-    "Slow tests (app-map, small packages and the data grid)",
-    "Slow tests (CLI and access host)",
-    "The app-map attack slow tests",
-    "The app's slow tests, the first set",
-    "The app's slow tests, the second set",
-    "The app's slow tests, the third set"
-  ],
-  prove: ["The model's proofs"],
-  verify: ["The search of the model"],
-  // Named "The model against the review region, and a sample of its mutants" while the sample shared its runner; the
-  // sample's own job asks this profile too. A replay over runs from before the split finds no fold job.
-  fold: [
-    "The model against the review region",
-    "The model against the review region, the second set",
-    "A sample of the models' mutants",
-    "A sample of the catalog model's mutants"
-  ],
-  reason: ["The reasoner on the vocabulary"],
-  "two-reviewers": ["Two reviewers on one draft", "Import series and API reference", "Browser accounts and handoff"],
-  preview: ["Preview"],
-  fallow: ["Fallow audit"]
+  rest: namesFor("rest"),
+  web: namesFor("web"),
+  slow: namesFor("slow"),
+  prove: namesFor("prove"),
+  verify: namesFor("verify"),
+  fold: namesFor("fold"),
+  reason: namesFor("reason"),
+  "two-reviewers": namesFor("two-reviewers"),
+  preview: namesFor("preview"),
+  fallow: namesFor("fallow")
 }
 
 /**
@@ -151,10 +225,30 @@ const Ended = LiteralKit(["success", "failure", "timed_out"])
 const Red = Ended.pick(["failure", "timed_out"])
 
 /**
- * How a job's check last ended on a commit: for each check name belonging to the job, the run of that name (or a
- * packed run that names it among its partitions) that ended latest; if any such latest run failed or timed out, that
- * conclusion wins so a passing set never hides a failing one; else `"success"` if any passed; else the last recorded
- * conclusion, or none when none ran.
+ * How one partition or earlier check name ended latest on a commit, among completed runs that contain that name.
+ *
+ * @category getters
+ */
+export const lastCheckConclusion = (options: {
+  readonly runs: ReadonlyArray<CheckRun>
+  readonly name: string
+}): O.Option<string> =>
+  O.flatMap(
+    A.last(
+      A.sort(
+        A.filter(options.runs, (run) => A.contains(namesIn(run), options.name) && O.isSome(run.completed_at)),
+        byEnd
+      )
+    ),
+    (run) => run.conclusion
+  )
+
+const isInconclusive = (conclusion: string): boolean => conclusion !== "success" && conclusion !== "skipped"
+
+/**
+ * How a job's checks last ended on a commit across every current and earlier check name belonging to the job: a red
+ * conclusion (`failure` or `timed_out`) wins first, then any inconclusive ending (such as `cancelled`) so a passing
+ * sibling never hides an unfinished or cancelled set, then `"success"`, else the last recorded conclusion.
  *
  * @category getters
  */
@@ -163,20 +257,15 @@ export const lastConclusion = (options: {
   readonly job: ProfileJob
 }): O.Option<string> => {
   const latest = A.getSomes(
-    A.map(jobCheckNames[options.job], (name) =>
-      O.flatMap(
-        A.last(
-          A.sort(
-            A.filter(options.runs, (run) => A.contains(namesIn(run), name) && O.isSome(run.completed_at)),
-            byEnd
-          )
-        ),
-        (run) => run.conclusion
-      )
+    A.map(
+      A.filter(replayTargets, (target) => target.job === options.job),
+      (target) => lastCheckConclusion({ runs: options.runs, name: target.name })
     )
   )
   return O.orElse(A.findFirst(latest, Red.is), () =>
-    O.orElse(A.findFirst(latest, Ended.is.success), () => A.last(latest))
+    O.orElse(A.findFirst(latest, isInconclusive), () =>
+      O.orElse(A.findFirst(latest, Ended.is.success), () => A.last(latest))
+    )
   )
 }
 
@@ -195,6 +284,11 @@ export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symb
     pull: S.Int.pipe(S.annotateKey({ description: "The pull request's number" })),
     commit: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit of the pull request the job ran on" })),
     job: ProfileJob.pipe(S.annotateKey({ description: "The job" })),
+    check: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The partition or earlier check name this row evaluated" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     skips: S.Boolean.pipe(
       S.annotateKey({ description: "True when the profile would skip the job's work, or rest's package tasks" })
     ),
@@ -223,6 +317,7 @@ export declare namespace ReplayRow {
     readonly pull: number
     readonly commit: string
     readonly job: ProfileJob.Encoded
+    readonly check?: string
     readonly skips: boolean
     readonly conclusion: string | null
     readonly resolvedBy?: string
@@ -274,6 +369,68 @@ export declare namespace ReplayLine {
     readonly skippedFlake: ReadonlyArray<string>
   }
 }
+
+/**
+ * Builds one replay row for each current partition or earlier split name that completed on a commit. A row skips only
+ * when the plan allocates none of the partitions that target's work reaches.
+ *
+ * @category constructors
+ */
+export const commitReplayRows = (input: {
+  readonly pull: number
+  readonly commit: string
+  readonly plan: CiPlan
+  readonly runs: ReadonlyArray<CheckRun>
+}): ReadonlyArray<ReplayRow> =>
+  A.flatMap(replayTargets, (target) =>
+    O.match(lastCheckConclusion({ runs: input.runs, name: target.name }), {
+      onNone: () => A.empty<ReplayRow>(),
+      onSome: (conclusion) =>
+        A.of(
+          ReplayRow.make({
+            pull: input.pull,
+            commit: input.commit,
+            job: target.job,
+            check: O.some(target.name),
+            skips: !A.some(target.ids, (id) => allocates({ plan: input.plan, partition: id })),
+            conclusion: O.some(conclusion)
+          })
+        )
+    })
+  )
+
+/**
+ * The partition ids whose allocation determines whether a replay row would run.
+ *
+ * @category getters
+ */
+export const rowTargetIds = (row: ReplayRow): ReadonlyArray<PartitionId> =>
+  O.match(row.check, {
+    onNone: () =>
+      A.map(
+        A.filter(replayPartitions, (entry) => entry.job === row.job),
+        (entry) => entry.partition
+      ),
+    onSome: (name) =>
+      O.match(
+        A.findFirst(replayTargets, (target) => target.name === name),
+        {
+          onNone: () => A.empty<PartitionId>(),
+          onSome: (target) => target.ids
+        }
+      )
+  })
+
+/**
+ * Whether a later commit's check run passed the same partition or earlier check name that a row tracks.
+ *
+ * @category predicates
+ */
+export const passesSameTarget = (input: { readonly row: ReplayRow; readonly runs: ReadonlyArray<CheckRun> }): boolean =>
+  O.match(input.row.check, {
+    onNone: () => O.contains(lastConclusion({ runs: input.runs, job: input.row.job }), "success"),
+    onSome: (name) => O.contains(lastCheckConclusion({ runs: input.runs, name }), "success")
+  })
 
 /**
  * Whether a replay row's last recorded check conclusion failed or timed out.

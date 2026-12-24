@@ -12,7 +12,6 @@ import * as Cache from "effect/Cache"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { readPullMerges } from "../../GitAnswer.schema.ts"
@@ -21,35 +20,24 @@ import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
 import type { TaskRead } from "./CheckProfile.schema.ts"
-import { ChangeRead, LockReach, ProfileJob, lockfile, unionPackages } from "./CheckProfile.schema.ts"
+import { ChangeRead, LockReach, lockfile, unionPackages } from "./CheckProfile.schema.ts"
 import type { CheckRun } from "./CheckReplay.schema.ts"
 import {
   CheckRunsPage,
   ReplayRow,
+  commitReplayRows,
   isRedRow,
-  lastConclusion,
+  passesSameTarget,
   replayLines,
-  replaySentence
+  replaySentence,
+  rowTargetIds
 } from "./CheckReplay.schema.ts"
-import type { PartitionId } from "./CiPartition.schema.ts"
+import type { CiPlan, PartitionId } from "./CiPartition.schema.ts"
 import { bareJobName } from "./CiPartition.schema.ts"
 import { partitions } from "./CiPartitions.data.ts"
 import { allocates, planFor, verificationSelection } from "./CiPlan.rules.ts"
 import { lockReach } from "./LockReach.rules.ts"
 import type { TaskSpec } from "./TaskInputs.schema.ts"
-
-const jobPartition: R.ReadonlyRecord<ProfileJob, PartitionId> = {
-  rest: "rest-others",
-  web: "web",
-  slow: "slow-grid",
-  prove: "prove",
-  verify: "verify",
-  fold: "fold",
-  reason: "reason",
-  "two-reviewers": "two-reviewers",
-  preview: "preview",
-  fallow: "fallow-audit"
-}
 
 interface EvaluatedCommit {
   readonly pull: number
@@ -77,7 +65,7 @@ const readLockReach = Effect.fnUntraced(function* (input: {
   return lockReach({ before, after })
 })
 
-const skipsForDiff = Effect.fnUntraced(function* (input: {
+const planForDiff = Effect.fnUntraced(function* (input: {
   readonly base: string
   readonly head: string
   readonly changedFiles: ReadonlyArray<string>
@@ -85,7 +73,7 @@ const skipsForDiff = Effect.fnUntraced(function* (input: {
   readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<
-  { readonly skips: (job: ProfileJob) => boolean; readonly selection: ReturnType<typeof verificationSelection> },
+  { readonly plan: CiPlan; readonly selection: ReturnType<typeof verificationSelection> },
   RepoError,
   Repo
 > {
@@ -103,7 +91,7 @@ const skipsForDiff = Effect.fnUntraced(function* (input: {
   })
   const plan = planFor({ event: "pull_request", change, table: partitions })
   return {
-    skips: (job: ProfileJob) => !allocates({ plan, partition: jobPartition[job] }),
+    plan,
     selection: verificationSelection({ plan, change })
   }
 })
@@ -111,15 +99,16 @@ const skipsForDiff = Effect.fnUntraced(function* (input: {
 const betweenSkips = Effect.fnUntraced(function* (input: {
   readonly from: string
   readonly to: string
-  readonly job: ProfileJob
+  readonly ids: ReadonlyArray<PartitionId>
   readonly taskReads: ReadonlyArray<TaskRead>
   readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<boolean, RepoError, Repo> {
+  if (!A.isReadonlyArrayNonEmpty(input.ids)) return false
   const diff = yield* runGit(["diff", "--name-only", "-z", input.from, input.to, "--"])
   const changedFiles = yield* readEntries(diff)
   if (!A.isReadonlyArrayNonEmpty(changedFiles)) return true
-  const { skips } = yield* skipsForDiff({
+  const { plan } = yield* planForDiff({
     base: input.from,
     head: input.to,
     changedFiles,
@@ -127,7 +116,7 @@ const betweenSkips = Effect.fnUntraced(function* (input: {
     taskSpecs: input.taskSpecs,
     blobText: input.blobText
   })
-  return skips(input.job)
+  return !A.some(input.ids, (id) => allocates({ plan, partition: id }))
 })
 
 const isAncestor = Effect.fnUntraced(function* (input: {
@@ -143,6 +132,7 @@ const isAncestor = Effect.fnUntraced(function* (input: {
 
 const findPassingLater = Effect.fnUntraced(function* (input: {
   readonly row: ReplayRow
+  readonly ids: ReadonlyArray<PartitionId>
   readonly candidates: ReadonlyArray<EvaluatedCommit>
   readonly index: number
   readonly taskReads: ReadonlyArray<TaskRead>
@@ -157,7 +147,7 @@ const findPassingLater = Effect.fnUntraced(function* (input: {
     (yield* betweenSkips({
       from: input.row.commit,
       to: later.value.commit,
-      job: input.row.job,
+      ids: input.ids,
       taskReads: input.taskReads,
       taskSpecs: input.taskSpecs,
       blobText: input.blobText
@@ -176,15 +166,24 @@ const resolveRow = Effect.fnUntraced(function* (input: {
   if (!row.skips || !isRedRow(row)) return row
   const candidates = A.filter(
     siblings,
-    (other) => other.commit !== row.commit && O.contains(lastConclusion({ runs: other.runs, job: row.job }), "success")
+    (other) => other.commit !== row.commit && passesSameTarget({ row, runs: other.runs })
   )
-  const resolvedBy = yield* findPassingLater({ row, candidates, index: 0, taskReads, taskSpecs, blobText })
+  const resolvedBy = yield* findPassingLater({
+    row,
+    ids: rowTargetIds(row),
+    candidates,
+    index: 0,
+    taskReads,
+    taskSpecs,
+    blobText
+  })
   return O.isNone(resolvedBy)
     ? row
     : ReplayRow.make({
         pull: row.pull,
         commit: row.commit,
         job: row.job,
+        check: row.check,
         skips: row.skips,
         conclusion: row.conclusion,
         resolvedBy
@@ -293,7 +292,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const base = yield* readLine(merge)
       const diff = yield* runGit(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const { skips, selection } = yield* skipsForDiff({
+      const { plan, selection } = yield* planForDiff({
         base,
         head: commit,
         changedFiles,
@@ -301,15 +300,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
         taskSpecs,
         blobText
       })
-      const rows = A.map(ProfileJob.literals, (job) =>
-        ReplayRow.make({
-          pull,
-          commit,
-          job,
-          skips: skips(job),
-          conclusion: lastConclusion({ runs, job })
-        })
-      )
+      const rows = commitReplayRows({ pull, commit, plan, runs })
       return O.some({ pull, commit, runs, rows, selection })
     }),
     { concurrency: 8 }
