@@ -35,6 +35,7 @@
     "clones:check": "bun src/bin.main.ts laws clones",
     "collections:check": "bun src/bin.main.ts laws collections",
     "comment-paths:check": "bun src/bin.main.ts laws comment-paths",
+    "companion-links:check": "beep-cli laws companion-links",
     "component-names:check": "bun src/bin.main.ts laws component-names",
     "config-sync:check": "bun src/bin.main.ts config-sync --check",
     "configs:check": "bun src/bin.main.ts laws configs",
