@@ -74,7 +74,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 - [x] The report of the 20 pull requests of report 05 agrees with its tables on #1436 and #1438, or says why not.
 - [x] `bun run beep check history` shows the changed paths of a `check:changed` run made after step 1, and the
       report prints a week of local runs.
-- [ ] A pull request that changes only `.oxlintrc.json` runs the lint tasks and no test, build or proof, after
+- [x] A pull request that changes only `.oxlintrc.json` runs the lint tasks and no test, build or proof, after
       `bun run beep check replay` printed 0 for the rule: read from its run.
 - [x] Every tracked root file outside a workspace is in the settings table with the task kinds it reaches or on the
       run-everything list by name. One in neither still runs everything, and the report names it.
