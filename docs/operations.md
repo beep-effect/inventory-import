@@ -161,10 +161,16 @@ leaves the organization free to start a take-back, another import or removal. Sw
 losing admin access or using an impersonated session makes the file unavailable. The mirror token and
 the operator list grant no access to these files.
 
-Organization removal closes history reads and writes before starting the Git purge. If removal reports
-that storage is unavailable during the purge, retry the same confirmed request. Git releases the name
-first. Each retry uses the saved repository ID to restart the purge until the repository object is gone
-and its storage prefix is empty. An organization without a repository skips this step.
+Organization removal closes history reads and writes before starting the Git purge. Git releases the
+name before it finishes erasing storage. Removal uses the saved repository ID to check that the
+repository has no metadata and its storage prefix is empty. An organization without a repository skips
+this step.
+
+If the metadata check hits a storage error, the Git Worker waits 15 seconds and tries once more.
+If removal still reports unavailable storage, leave the repository idle for three minutes before
+repeating the same confirmed request. Rapid retries can keep the old repository instance in memory.
+The wait gives Cloudflare time to unload it. Only a successful check lets removal continue.
+
 Roll staging back only to a revision that supports organization removal and import history. Keep the model’s
 private `CATALOGUE` binding. Older revisions ignore it, leave pending history undelivered and cannot finish a
 removal or keep the organization closed to writes. Production requires separate review.

@@ -80,7 +80,15 @@ The [confirmation](../../../packages/catalog/domain/test/CreateItems.test.ts) an
 from replay of an old result. Each attempt releases its ticket before waiting to retry.
 The [Git Worker test](../../../packages/infra/test/GitWorker.test.ts) covers redelivery and another organization's
 read by hash. The [purge case](../../../packages/infra/test/CataloguePurge.test.ts) fails a blob deletion after
-the name is free and retries by saved repository ID.
+the name is free and retries by saved repository ID. Reads use the current registry row because
+the Git engine can cache a live name for a minute. A deleted or absent row hides the history.
+
+The purge drops the repository's SQLite tables. The same instance can still receive a metadata
+request before its next startup recreates the tables. On a storage error the Git Worker waits
+15 seconds and tries once more by ID. An eligible [idle object](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)
+currently hibernates after ten seconds. The test clock covers the retry and a persistent fault.
+Only a missing repository followed by an empty blob listing proves erasure. The test does not
+exercise Cloudflare's actual hibernation timing.
 
 The [operations guide](../../../docs/operations.md) gives the staging readback steps. Production needs a
 separate review. The real Workers' crash timing, large-import costs and staging readback remain unverified.
