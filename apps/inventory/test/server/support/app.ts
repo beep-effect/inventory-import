@@ -234,6 +234,10 @@ const clockedPlatform = Layer.unwrap(
 /** The site's models on the fixture's D1, using the same projection adapters as the Worker. */
 export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
 
+/** `ModelsInMemory` with the rows `DraftRows` writes kept by `draftStore`, a store of a test's own on the fixture's D1. */
+export const modelsDrafting = <E, R>(draftStore: Layer.Layer<DraftStore, E, R>) =>
+  Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, draftStore) })
+
 /** Use the app's own session and the model Worker's D1 membership projection for seed and sign-in checks. */
 const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
   Models.overHosted().pipe(

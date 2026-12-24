@@ -4,10 +4,11 @@
  * nothing committed. Verify assumes the middleware lets every caller in and the stories provide `CurrentActor`
  * themselves, so this is where `Session` runs and where "another organization starts from nothing" is held for every
  * call a client can send. The item's four commands, which name an organization and no import, have their own cases
- * and their own refusal for another organization. Said plainly: a test of each served call, not a proof.
+ * and their own refusal for another organization. Each view, stream and query it serves is asked by nobody too, by
+ * every way its client reads it. Said plainly: a test of each served call, not a proof.
  *
- * The one thing not to break: the cases are the Api's own list. An entry the Api serves with no case here fails by
- * name, so a command served later cannot join untested.
+ * The one thing not to break: the cases are the Api's own list. The no-session test walks what the Api serves, and an
+ * entry with no case here fails by name, so a command or a read served later cannot join untested.
  *
  * @packageDocumentation
  */
@@ -23,12 +24,14 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -47,6 +50,7 @@ import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
@@ -259,6 +263,83 @@ const uploadCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<un
 /** The command an upload's deadline sends: no person's, so it has no case of who sends it. */
 const deadlineCommand = "ExpireUpload"
 
+/** The command a suggestion pass's deadline sends: it is refused only with no session, and has a test of its own below. */
+const passDeadlineCommand = "ExpireSuggestionPass"
+
+/** What a live read says first: its first frame, or what refused it. */
+const firstOf = <A, E>(frames: Stream.Stream<A, E>): Effect.Effect<unknown> =>
+  answer(frames.pipe(Stream.take(1), Stream.runDrain))
+
+/** The calls a case sends: never none, so no case is refused by having asked nothing. */
+type Calls = (client: Client) => A.NonEmptyReadonlyArray<Effect.Effect<unknown>>
+
+/**
+ * Every way a client asks for each read the Api serves, on the import `ana` staged, or on its organization where that
+ * is the read's key: a view's five, a stream's four and a query's one. What a signed-in member is answered is each read's
+ * own file (`ImportReview.api.test.ts` and the like).
+ */
+const readCases: R.ReadonlyRecord<string, Calls> = {
+  ImportStatus: ({ ImportStatus: view }) => [
+    answer(view.get(importId)),
+    answer(view.snapshot(importId)),
+    answer(view.list(importId)),
+    firstOf(view.watch(importId)),
+    firstOf(view.events(importId))
+  ],
+  // Nothing has settled there yet: `events` still says first that it is caught up, so no read here waits.
+  ItemsSettled: ({ ItemsSettled: view }) => [
+    answer(view.get(ana.organizationId)),
+    answer(view.snapshot(ana.organizationId)),
+    answer(view.list(ana.organizationId)),
+    firstOf(view.watch(ana.organizationId)),
+    firstOf(view.events(ana.organizationId))
+  ],
+  ImportActs: ({ ImportActs: stream }) => [
+    answer(stream.peek(importId)),
+    answer(stream.list(importId)),
+    firstOf(stream.watch(importId)),
+    firstOf(stream.events(importId))
+  ],
+  ImportHistory: ({ ImportHistory: stream }) => [
+    answer(stream.peek(importId)),
+    answer(stream.list(importId)),
+    firstOf(stream.watch(importId)),
+    firstOf(stream.events(importId))
+  ],
+  ImportReview: (client) => [answer(client.ImportReview({ importId }))],
+  MySteps: (client) => [answer(client.MySteps({ importId }))],
+  MyStepUnder: (client) => [answer(client.MyStepUnder({ importId, change: 1 }))],
+  ImportResultCounts: (client) => [answer(client.ImportResultCounts({ importId }))],
+  ImportOutcomes: (client) => [answer(client.ImportOutcomes({ importId }))],
+  TakeBackPreview: (client) => [answer(client.TakeBackPreview({ importId }))],
+  ItemsPage: (client) => [
+    answer(
+      client.ItemsPage(
+        ItemQuery.make({ page: 1, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" })
+      )
+    )
+  ],
+  ItemFacets: (client) => [answer(client.ItemFacets({}))],
+  ItemsBySku: (client) => [answer(client.ItemsBySku({}))],
+  PastImports: (client) => [answer(client.PastImports({}))],
+  ImportChanges: (client) => [answer(client.ImportChanges({}))]
+}
+
+/** A command's one call as the calls of a case. */
+const sentOnce =
+  (send: (client: Client) => Effect.Effect<unknown>): Calls =>
+  (client) => [send(client)]
+
+/** The calls of every entry the Api serves, by the entry's name. */
+const everyCase: R.ReadonlyRecord<string, Calls> = {
+  ...R.map(cases, sentOnce),
+  ...R.map(itemCases, sentOnce),
+  ...R.map(uploadCases, sentOnce),
+  [deadlineCommand]: (client) => [answer(client.ExpireUpload({ uploadId: pending }))],
+  [passDeadlineCommand]: (client) => [answer(client.ExpireSuggestionPass({ importId, pass: 1, outcome: "" }))],
+  ...readCases
+}
+
 /** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
 const nameOf = Match.type<Api.Servable>().pipe(
   Match.discriminatorsExhaustive("kind")({
@@ -345,51 +426,26 @@ const named = (said: unknown): string =>
         }
       )
 
-/**
- * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
- * not refused: `ImportStatus.api.test.ts`, `ItemsSettled.api.test.ts`, `ImportHistory.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
- * two, `ImportResultCounts.test.ts`, for what a take-back would do now, `TakeBackPreview.test.ts`, and for the Items
- * page's three, `ItemQueries.api.test.ts`, and for the two lists of imports, `ImportLists.api.test.ts`. A read served later with no test of its own still fails here by name.
- */
-const readsHeldElsewhere = [
-  "ImportStatus",
-  "ItemsSettled",
-  "ImportActs",
-  "ImportHistory",
-  "ImportReview",
-  "MySteps",
-  "MyStepUnder",
-  "ImportResultCounts",
-  "ImportOutcomes",
-  "TakeBackPreview",
-  "ItemsPage",
-  "ItemFacets",
-  "ItemsBySku",
-  "PastImports",
-  "ImportChanges"
-]
-
-/**
- * The command a suggestion pass's deadline sends: it refuses nobody, so it is not among the cases a sender is refused
- * by, and has a test of its own below.
- */
-const passDeadlineCommand = "ExpireSuggestionPass"
+/** What each call of the entry `name` answered `client`, named; an entry with no case fails by its name. */
+const answeredTo = Effect.fnUntraced(function* ({
+  name,
+  client
+}: {
+  readonly name: string
+  readonly client: Client
+}): Effect.fn.Return<{ readonly name: string; readonly answers: ReadonlyArray<string> }> {
+  const calls = yield* R.get(everyCase, name).pipe(
+    Effect.fromOption,
+    Effect.mapError(() => Invariant.make({ message: `the Api serves ${name}, which has no case here` })),
+    Effect.orDie
+  )
+  const answers = yield* Effect.forEach(calls(client), (call) => Effect.map(call, named), { concurrency: 1 })
+  return { name, answers }
+})
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
-    expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
-      A.sort(
-        [
-          ...R.keys(cases),
-          ...R.keys(uploadCases),
-          deadlineCommand,
-          ...R.keys(itemCases),
-          ...readsHeldElsewhere,
-          passDeadlineCommand
-        ],
-        Order.String
-      )
-    )
+    expect(A.sort(R.keys(everyCase), Order.String)).toEqual(A.sort(A.map(CatalogApi.serves, nameOf), Order.String))
   })
 
   it.effect(
@@ -541,6 +597,45 @@ describe("CatalogApi, served in process through Session", () => {
       expect(items).toEqual(R.map(itemCases, () => ({ refused: "NotSignedIn" })))
       expect(after).toBe(staged)
     })
+  )
+
+  // Nothing is staged or begun first: a block without `Session` in front of it answers by its own rules, never this.
+  it.effect(
+    "with no session every entry the Api serves is refused NotSignedIn, each way it is read, but an upload's deadline",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { clientAs, control } = yield* hosted
+      const nobody = yield* clientAs(noSession)
+      const said = yield* Effect.forEach(
+        A.map(CatalogApi.serves, nameOf),
+        (name) => answeredTo({ name, client: nobody }),
+        { concurrency: 1 }
+      )
+      // The deadline's command checks no permission and names no one, which is why no hosted Api serves it.
+      expect(A.filter(said, ({ answers }) => A.some(answers, (one) => one !== "NotSignedIn"))).toEqual([
+        { name: deadlineCommand, answers: ["accepted"] }
+      ])
+      expect(control.commits).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a member who is signed in is refused none of those reads as nobody",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs } = yield* hosted
+      const asAna = yield* clientAs(sessionAs(ana))
+      yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* asAna
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const said = yield* Effect.forEach(R.keys(readCases), (name) => answeredTo({ name, client: asAna }), {
+        concurrency: 1
+      })
+      expect(A.filter(said, ({ answers }) => A.contains(answers, "NotSignedIn"))).toEqual([])
+    }, Effect.scoped)
   )
 
   it.effect(
