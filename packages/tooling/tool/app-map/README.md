@@ -34,11 +34,13 @@ sets the Cross-Origin Embedder Policy reporter at commit and gives the worker fa
 fails if the reference is missing or expired, even for this fixture without a policy header.
 We did not instrument Chrome to verify that the reference was missing when these loads failed.
 
-The follow-up also tried starting the worker after the served popup page signaled readiness. With the guard,
-3 of 40 trials failed. Two requested the worker script and reported a load error without a recorded Chrome
-reason. One timed out before requesting the script, so we cannot tell whether the page loaded or its signal
-arrived. The cause of these failures is unknown. We have no evidence tying them to the first navigation
-commit, and we have not measured this case without the guard.
+The follow-up also saw 3 failures in 40 guarded trials with a served popup that signaled readiness
+before worker creation. In [160 alternating trials](https://github.com/beep-effect/inventory-import/actions/runs/51597036657/job/159480791017),
+4 of 80 guarded trials and 2 of 80 plain Playwright trials failed. The opener received the signal in
+all six. One guarded trial and two plain trials timed out without a script request. In the other three
+guarded failures, the opener saw a worker load error 3–5 ms after the server finished its HTTP 200 response.
+Three such errors with the guard and none without it are too few to identify the guard as the cause.
+Both failure modes remain unexplained. No probe reached the denied server in any guarded trial.
 
 ## Verify
 
