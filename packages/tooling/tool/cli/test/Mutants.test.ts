@@ -1644,6 +1644,315 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
   )
 })
 
+const tillFile = "test/Till.story.test.ts"
+
+/** The tree with a second story file, `sell-label` recorded as held by the stories told. */
+const withTill = (told: ReadonlyArray<string>) => ({
+  ...tree,
+  "packages/shop/domain/test/Till.story.test.ts": "// the till's stories\n",
+  "packages/shop/domain/mutants/mutants.json": mutantsJson(
+    MutantsFile.make({
+      stories: [storyFile, tillFile],
+      sample: [SampleEntry.make({ key: "sell-label", why: "field, story" })],
+      mutants: [sellNegative, Mutant.make(Struct.assign(sellLabel, { trialStories: told }))]
+    })
+  )
+})
+
+/** The stand-in with the till's stories too, which end as `till` says in the runs that are given their file. */
+const tillEnds =
+  (till: (one: InCopy) => TestCase): Answer =>
+  (one) => {
+    const known = reported(one, asTheTestsDo(one))
+    if (!A.contains(one.files, tillFile)) return Effect.succeed(known)
+    const test = till(one)
+    const status = test.status === "failed" ? "failed" : "passed"
+    const file = TestFile.make({ name: `${one.copy}/${tillFile}`, status, message: "", assertionResults: [test] })
+    return Effect.succeed(
+      Vitest.Answer.cases.Completed.make({
+        report: O.map(known.report, (report) => VitestReport.make({ testResults: A.append(report.testResults, file) })),
+        exit: status === "failed" ? 1 : 0,
+        tail: ""
+      })
+    )
+  }
+
+const tillPasses = tillEnds(() => passed("the till adds up"))
+const tillFails = tillEnds(() => failed("the till adds up", "AssertionError: expected 3 to be 4"))
+
+/** The answer of a run whose story file of the shop did not load, in the runs `when` picks. */
+const unloadedWhen =
+  (when: (one: InCopy) => boolean): Answer =>
+  (one) =>
+    Effect.map(tillPasses(one), (given) =>
+      when(one)
+        ? Vitest.Answer.cases.Completed.make({
+            report: O.map(given.report, (report) =>
+              VitestReport.make({
+                testResults: A.map(report.testResults, (file) =>
+                  Str.endsWith(storyFile)(file.name)
+                    ? TestFile.make({
+                        name: file.name,
+                        status: "failed",
+                        message: "SyntaxError: x",
+                        assertionResults: []
+                      })
+                    : file
+                )
+              })
+            ),
+            exit: 1,
+            tail: ""
+          })
+        : given
+    )
+
+const everyFile = [proofFile, storyFile, tillFile]
+const labelHeldByShop = ["Shop: a sale is labelled sold"]
+
+mutantTests("beep mutants: judged on the recorded evidence first", (it) => {
+  it.effect(
+    "a mutant its record holds runs that one file, which passed unchanged first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { all: true, judge: "evidence-first", jobs: 1 },
+        { files: withTill(labelHeldByShop), answer: tillPasses }
+      )
+      expect(result.files).toEqual([[proofFile], [storyFile], [proofFile], [storyFile]])
+      expect(A.map(result.copies, Str.includes("/baseline-"))).toEqual([true, true, false, false])
+      expect(A.filter(result.said, Str.startsWith("out: baseline"))).toEqual([
+        "out: baseline test/Shop.prove.test.ts pass alone, # s",
+        "out: baseline test/Shop.story.test.ts pass alone, # s"
+      ])
+      expect(result.report.failed).toBe(false)
+      expect(result.lines).toContain("out: class:   rule 1, story 1")
+    })
+  )
+
+  it.effect(
+    "a mutant whose record names the wrong file is named, and judged on every file, which passed unchanged first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { all: true, judge: "evidence-first", jobs: 1 },
+        { files: withTill(["Till: the till adds up"]), answer: tillPasses }
+      )
+      expect(result.files).toEqual([[proofFile], [tillFile], [proofFile], [tillFile], everyFile, everyFile])
+      expect(A.map(result.copies, Str.includes("/baseline-"))).toEqual([true, true, false, false, true, false])
+      expect(result.said).toContain("out: sell-label: not held by test/Till.story.test.ts alone, so every file runs")
+      expect(ranLine(result, "sell-label")).toEqual([
+        "out: sell-label                           neither      #s  neither     ",
+        "out: sell-label                           story        #s  same        Shop: a sale is labelled sold"
+      ])
+      expect(result.report.failed).toBe(false)
+    })
+  )
+
+  it.effect(
+    "a mutant with no story file on record is named, and judged on every file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), judge: "evidence-first", jobs: 1 },
+        { files: withTill(["a sale is labelled sold"]), answer: tillPasses }
+      )
+      expect(result.said).toContain("out: no file on record as holding them, so every file runs: sell-label")
+      expect(result.files).toEqual([everyFile, everyFile])
+      expect(result.report.failed).toBe(false)
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "the recorded file",
+      told: ["Till: the till adds up"],
+      files: [[proofFile], [tillFile]],
+      fails: "test/Till.story.test.ts alone"
+    },
+    {
+      name: "a file only the whole run reads",
+      told: ["a sale is labelled sold"],
+      files: [[proofFile], [proofFile], everyFile],
+      fails: "test/Shop.prove.test.ts"
+    }
+  ])(
+    "a story file that fails without the change never counts as catching it: $name",
+    Effect.fnUntraced(function* ({ told, files, fails }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { all: true, judge: "evidence-first", jobs: 1 },
+        { files: withTill(told), answer: tillFails }
+      )
+      expect(result.files).toEqual(files)
+      expect(ranLine(result, "sell-label")).toEqual([])
+      expect(result.lines).toEqual([
+        `err: BASELINE FAILS for ${fails} (# s): story Till: the till adds up\nevery mutant would look held; nothing more is run`
+      ])
+    })
+  )
+
+  it.effect(
+    "a recorded file that does not load holds nothing: every file runs, and there it is no result still",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), judge: "evidence-first", jobs: 1 },
+        { files: withTill(labelHeldByShop), answer: unloadedWhen((one) => one.labelChanged) }
+      )
+      expect(result.files).toEqual([[storyFile], [storyFile], everyFile, everyFile])
+      expect(result.report.failed).toBe(true)
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-label: no result"
+      ])
+    })
+  )
+
+  it.effect(
+    "a mutant nothing holds fails the run as it does with every file run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ only: O.some("sell-unread"), judge: "evidence-first" }, {})
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-unread: held by neither"
+      ])
+    })
+  )
+
+  it.effect.each([{ judge: "evidence-first" as const }, { judge: "compare" as const }])(
+    "the sample does not take $judge",
+    Effect.fnUntraced(function* ({ judge }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ sample: true, judge }, {})
+      expect(result.lines).toEqual(["err: --sample runs every file of each mutant: leave --judge out"])
+      expect(result.copies).toEqual([])
+    })
+  )
+
+  it.effect(
+    "without the flag every mutant runs every file, whatever its record says",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ all: true, jobs: 1 }, { files: withTill(labelHeldByShop), answer: tillPasses })
+      expect(result.files).toEqual([everyFile, everyFile, everyFile])
+      expect(result.left).toEqual(["results.tsv"])
+    })
+  )
+})
+
+mutantTests("beep mutants: both ways of judging compared", (it) => {
+  it.effect(
+    "says that every verdict agrees, and leaves what it saw beside the results",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { all: true, judge: "compare", jobs: 1 },
+        { files: withTill(["Till: the till adds up"]), answer: tillPasses }
+      )
+      expect(result.lines).toContain(
+        "out: recorded evidence first and every file give the same verdict for all 2 mutants"
+      )
+      expect(result.report.failed).toBe(false)
+      expect(A.sort(result.left, Order.String)).toEqual(["observed.json", "results.tsv"])
+    })
+  )
+
+  it.effect(
+    "a verdict that differs is printed, and fails the run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      // With the check gone the proof still breaks, and the shop's stories stop loading: only the whole run sees that.
+      const result = yield* run(
+        { only: O.some("sell-negative"), judge: "compare", jobs: 1 },
+        { files: withTill(labelHeldByShop), answer: unloadedWhen((one) => one.checkGone) }
+      )
+      expect(errors(result)).toContain(
+        "err: DIFFERS sell-negative: same by test/Shop.prove.test.ts alone, error with every file run"
+      )
+      expect(result.report.failed).toBe(true)
+    })
+  )
+
+  it.effect(
+    "a rule that now holds a story's mutant is a difference too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), judge: "compare", jobs: 1 },
+        {
+          files: withTill(labelHeldByShop),
+          answer: (one) =>
+            one.labelChanged
+              ? Effect.map(tillPasses(one), (given) => ({
+                  ...given,
+                  report: O.map(given.report, (report) =>
+                    VitestReport.make({
+                      testResults: A.map(report.testResults, (file) =>
+                        Str.endsWith(proofFile)(file.name)
+                          ? TestFile.make({
+                              name: file.name,
+                              status: "failed",
+                              message: "",
+                              assertionResults: [failed("Shop is proved", ruleBroke)]
+                            })
+                          : file
+                      )
+                    })
+                  )
+                }))
+              : tillPasses(one)
+        }
+      )
+      expect(errors(result)).toEqual([
+        "err: DIFFERS sell-label: same by test/Shop.story.test.ts alone, improvement with every file run"
+      ])
+    })
+  )
+})
+
+mutantTests("beep mutants: a part dealt by weight, and a turn", (it) => {
+  it.effect(
+    "each part names its mutants, and the parts have each of them once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const files = withTill(labelHeldByShop)
+      const one = yield* run(
+        { all: true, judge: "evidence-first", shard: O.some("1/2") },
+        { files, answer: tillPasses }
+      )
+      const two = yield* run(
+        { all: true, judge: "evidence-first", shard: O.some("2/2") },
+        { files, answer: tillPasses }
+      )
+      expect(one.said).toContain("out: part 1/2, 1 mutants: sell-negative")
+      expect(two.said).toContain("out: part 2/2, 1 mutants: sell-label")
+    })
+  )
+
+  it.effect(
+    "a part with no mutant says so, and does not fail",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), judge: "evidence-first", shard: O.some("1/2") },
+        { files: withTill(labelHeldByShop), answer: tillPasses }
+      )
+      expect(result.said).toEqual(["out: part 1/2, 0 mutants: none to run"])
+      expect(result.lines).toEqual([])
+      expect(result.report.failed).toBe(false)
+    })
+  )
+
+  it.effect(
+    "a turn runs its mutants with every file, and says which part it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { all: true, turn: O.some("2/2"), jobs: 1 },
+        { files: withTill(labelHeldByShop), answer: tillPasses }
+      )
+      expect(result.said).toContain("out: turn 2/2 of the rotation, 1 mutants: sell-negative")
+      expect(result.files).toEqual([everyFile, everyFile])
+    })
+  )
+
+  it.effect.each([{ turn: "0" }, { turn: "3/2" }, { turn: "tonight" }])(
+    "a turn that is none is refused: $turn",
+    Effect.fnUntraced(function* ({ turn }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ all: true, turn: O.some(turn) }, {})
+      expect(result.lines).toEqual([
+        `err: --turn must be <total>, or <index>/<total> with 1 <= index <= total (got "${turn}")`
+      ])
+    })
+  )
+})
+
 describe("beep mutants: vitest's report", () => {
   it.effect(
     "reads a test that failed with a value that has no message, which vitest writes as null",
