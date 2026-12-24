@@ -24,11 +24,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { HeldDirectoryChange } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
-import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import type { HeldDirectoryChangesShape } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
+import * as PeopleHandlers from "@inventory/access-domain/People/People.handler"
 import { peopleFounded } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
@@ -250,18 +250,18 @@ const writeStored = (change: HeldDirectoryChange) =>
     Deactivation: ({ memberId }) =>
       // The stored removal may have committed before the review transaction could record confirmation.
       // A missing membership with this ID already satisfies the removal.
-      accessHandlers.removeStoredPerson(memberId).pipe(Effect.catchTag("PersonNotFound", () => Effect.void)),
+      PeopleHandlers.removeStoredPerson(memberId).pipe(Effect.catchTag("PersonNotFound", () => Effect.void)),
     Reactivation: ({ userId, name, role }) =>
       Effect.fromOption(role).pipe(
         Effect.mapError(grantRequired),
         Effect.flatMap((granted) =>
-          accessHandlers.addStoredAccount({ account: Account.make({ userId, name }), role: granted })
+          PeopleHandlers.addStoredAccount({ account: Account.make({ userId, name }), role: granted })
         ),
         Effect.flatMap((outcome) =>
           Result.isFailure(outcome) ? Effect.fail(refused(outcome.failure.todo)) : Effect.void
         )
       ),
-    ViewerGrant: ({ memberId, role }) => accessHandlers.changeStoredRole({ member: memberId, role }).pipe(Effect.asVoid)
+    ViewerGrant: ({ memberId, role }) => PeopleHandlers.changeStoredRole({ member: memberId, role }).pipe(Effect.asVoid)
   }).pipe(
     Effect.catchTags({
       LastAdmin: (error) => Effect.fail(refused(error.reason)),
