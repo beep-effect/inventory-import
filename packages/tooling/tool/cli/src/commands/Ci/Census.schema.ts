@@ -13,6 +13,7 @@
  */
 
 import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -145,6 +146,12 @@ export class WorkflowJob extends S.Opaque<WorkflowJob, { readonly brand: unique 
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The job's name, as the list of checks shows it" })),
     conclusion,
+    runner_id: S.Int.pipe(
+      S.annotateKey({ description: "The assigned runner, zero or null if unassigned, absent in older caches" }),
+      S.OptionFromNullOr,
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     created_at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the job was made" })),
     started_at: S.DateTimeUtcFromString.pipe(
       S.annotateKey({ description: "When a runner took the job; null before" }),
@@ -167,6 +174,7 @@ export declare namespace WorkflowJob {
     readonly name: string
     readonly conclusion: Conclusion.Encoded | null
     readonly created_at: string
+    readonly runner_id?: number | null
     readonly started_at: string | null
     readonly completed_at: string | null
   }

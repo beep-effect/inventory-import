@@ -126,12 +126,26 @@ describe("a job's billed minutes", () => {
     expect(billedMinutes(jobOf({ name: "x", conclusion: "cancelled" }))).toBe(0)
   })
 
+  it("excludes unassigned cancellations even when GitHub supplies a start and end", () => {
+    const queued = jobOf({
+      name: "The plan of this run",
+      made: "2026-12-16T00:38:06Z",
+      started: "2026-12-16T00:38:06Z",
+      completed: "2026-12-16T00:39:39Z",
+      conclusion: "cancelled"
+    })
+    expect(billedMinutes(queued)).toBe(0)
+    expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(0)) }))).toBe(0)
+    expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(42)) }))).toBe(2)
+  })
+
   it("counts a cancelled job that started, since it held a runner", () => {
     expect(
       billedMinutes(
         jobOf({
           name: "x",
           started: "2026-12-01T00:00:00Z",
+          made: "2026-11-30T23:59:59Z",
           completed: "2026-12-01T00:02:30Z",
           conclusion: "cancelled"
         })
@@ -217,7 +231,7 @@ const fixture = () => {
   const push = runOf({ id: 7, made: "2026-12-01T16:00:00Z", event: "push", branch: "main" })
   const dispatched = runOf({ id: 8, made: "2026-12-01T17:00:00Z", event: "workflow_dispatch", branch: "main" })
   const minuteJob = (job: { readonly name: string; readonly conclusion?: Conclusion }) =>
-    jobOf({ ...job, started: "2026-12-01T00:00:00Z", completed: "2026-12-01T00:01:00Z" })
+    jobOf({ ...job, made: "2026-11-30T23:59:59Z", started: "2026-12-01T00:00:00Z", completed: "2026-12-01T00:01:00Z" })
   const reads = [
     // 10:00 to the later end, 10:12: 720 s, green; 17 billed minutes (5 and 12).
     RunRead.make({
