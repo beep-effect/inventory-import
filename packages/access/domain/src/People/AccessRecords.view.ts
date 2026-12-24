@@ -35,6 +35,13 @@ export class AccessRecords extends Domain.View(
   {
     from: [Organization, Member, MemberAccount],
     key: S.String,
+    state: S.Natural,
+    initial: 0,
+    evolve: {
+      OrganizationFounded: (count) => count + 1,
+      MemberJoined: (count) => count + 1,
+      AccountClaimed: (count) => count + 1
+    },
     keyOf: {
       OrganizationFounded: ({ source }) => source.id,
       MemberJoined: ({ source, event }) => prefixedPartition({ owner: event.organizationId, instance: source.id }),

@@ -184,7 +184,7 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
 export const ItemRowsLive = ItemRows.toLayer(
   Effect.gen(function* () {
     const store = yield* ItemRowStore
-    return Effect.fn("ItemRows.write")(function* (
+    const write = Effect.fn("ItemRows.write")(function* (
       batch: ReadonlyArray<ItemRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
       // One batch is one key's: its inputs are all of one organization.
@@ -192,6 +192,8 @@ export const ItemRowsLive = ItemRows.toLayer(
       if (O.isNone(first)) return
       yield* store.write(A.map(batch, writeOf), first.value.key)
     }, storageInBackground)
+    // Organization departure sweeps the rows and markers together after every model has settled.
+    return { write, rewrite: () => Effect.void }
   }),
   { version: 3, batch: { size: 100 } }
 )

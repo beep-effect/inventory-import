@@ -55,6 +55,7 @@ const change =
 export const VersionRowsLive = VersionRowsProjection.toLayer(
   Effect.gen(function* () {
     const store = yield* VersionRows
-    return writeBatch(store)(change)
+    // Organization departure sweeps the rows and markers together after every model has settled.
+    return { write: writeBatch(store)(change), rewrite: () => Effect.void }
   })
 )

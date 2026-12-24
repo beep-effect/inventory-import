@@ -9,6 +9,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -33,8 +34,9 @@ import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { DepartureRequest, OrganizationRecordKey, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { eraseRecords } from "../src/EraseRecords.host.ts"
 import { fillRecords } from "../src/OrganizationRecords.host.ts"
 
 const aggregates = [Organization, Member, MemberAccount, Import, Row, Group, Item, Upload] as const
@@ -101,7 +103,11 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
           const directories = [Context.get(after, AccessRecords), Context.get(after, CatalogRecords)]
           const incomplete = yield* fillRecords({
             directories: [
-              { history: Effect.succeed({ complete: false }), list: Context.get(after, CatalogRecords).list }
+              {
+                history: Effect.succeed({ complete: false }),
+                list: Context.get(after, CatalogRecords).list,
+                get: Context.get(after, CatalogRecords).get
+              }
             ],
             organizationId,
             records
@@ -120,6 +126,25 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
         OrganizationRecordKey.make({ organizationId, aggregate: "MemberAccount", instance: account })
       ])
       expect(imports).toEqual([OrganizationRecordKey.make({ organizationId, aggregate: "Import", instance: importId })])
+      // The model finished the first rewrite but D1 lost its acknowledgement.
+      const interrupted = yield* eraseRecords({
+        request,
+        records: { ...records, acknowledge: () => Effect.fail(StorageUnavailable.make({ during: "Write" })) },
+        erase: () => Effect.void
+      }).pipe(Effect.flip, Effect.orDie)
+      expect(interrupted._tag).toBe("StorageUnavailable")
+      const retry = yield* records.page({ request, aggregate: "Import" })
+      expect(retry).toEqual(imports)
+      const erased = yield* Ref.make<ReadonlyArray<OrganizationRecordKey>>([])
+      yield* eraseRecords({
+        request,
+        records,
+        erase: (key) => Ref.update(erased, (previous) => [...previous, key])
+      }).pipe(Effect.orDie)
+      const acknowledged = yield* Ref.get(erased)
+      expect(acknowledged).toEqual([...imports, ...claims])
+      const remaining = yield* records.page({ request, aggregate: "MemberAccount" })
+      expect(remaining).toEqual([])
     })
   )
 })

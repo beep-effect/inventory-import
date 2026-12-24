@@ -106,11 +106,13 @@ export const writeOf = (input: MemberRowsInput): MemberRowWrite => {
 export const MemberRowsLive = MemberRows.toLayer(
   Effect.gen(function* () {
     const store = yield* MemberRowStore
-    return Effect.fn("MemberRows.write")(function* (
+    const write = Effect.fn("MemberRows.write")(function* (
       batch: ReadonlyArray<MemberRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
       yield* Effect.forEach(batch, (input) => store.write(writeOf(input)), { concurrency: 1, discard: true })
     }, storageInBackground)
+    // Organization departure sweeps the rows and markers together after every model has settled.
+    return { write, rewrite: () => Effect.void }
   }),
   { version: 1, batch: { size: 1 } }
 )

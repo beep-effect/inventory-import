@@ -33,6 +33,11 @@ export class UsageRecords extends Domain.View(
   {
     from: [Allowance],
     key: S.String,
+    state: S.Natural,
+    initial: 0,
+    evolve: {
+      CallTaken: (count) => count + 1
+    },
     keyOf: {
       CallTaken: ({ event, source }) => (event.organizationId === source.id ? source.id : unknownOwner)
     },

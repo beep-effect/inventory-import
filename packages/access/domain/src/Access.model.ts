@@ -31,8 +31,11 @@ import {
 } from "./Access.rules.ts"
 import { AuditTrail, AuditTrailLive } from "./Activity/AuditTrail.query.ts"
 import type { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
+import { ForgetMember } from "./Member/ForgetMember.rewrite.ts"
 import { Member } from "./Member/Member.aggregate.ts"
+import { ForgetMemberAccount } from "./MemberAccount/ForgetMemberAccount.rewrite.ts"
 import { MemberAccount } from "./MemberAccount/MemberAccount.aggregate.ts"
+import { ForgetOrganization } from "./Organization/ForgetOrganization.rewrite.ts"
 import { Organization } from "./Organization/Organization.aggregate.ts"
 import { OrganizationRecord } from "./Organization/OrganizationRecord.view.ts"
 import { AccessRecords } from "./People/AccessRecords.view.ts"
@@ -67,6 +70,7 @@ export class Access extends Domain.Model(
   {
     aggregates: [Organization, Member, MemberAccount],
     decisions: [Founding, AddingMember, ChangingRole, RemovingMember],
+    rewrites: [ForgetOrganization, ForgetMember, ForgetMemberAccount],
     views: [AccessRecords, OrganizationRecord],
     projections: [MemberRows],
     queries: [People, AuditTrail],

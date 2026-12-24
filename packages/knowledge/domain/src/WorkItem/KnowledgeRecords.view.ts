@@ -33,6 +33,11 @@ export class KnowledgeRecords extends Domain.View(
   {
     from: [WorkItem],
     key: S.String,
+    state: S.Natural,
+    initial: 0,
+    evolve: {
+      ProposalSubmitted: (count) => count + 1
+    },
     keyOf: {
       ProposalSubmitted: ({ event, source }) => prefixedPartition({ owner: event.organizationId, instance: source.id })
     },

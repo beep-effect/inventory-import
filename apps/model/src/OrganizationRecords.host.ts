@@ -15,7 +15,7 @@ import { CatalogRecords } from "@inventory/catalog-domain/Import/CatalogRecords.
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { OrganizationRecordKey, unknownOwner } from "@inventory/kernel/OrganizationRecords"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeRecords } from "@inventory/knowledge-domain/WorkItem/KnowledgeRecords.view"
 import { UsageRecords } from "@inventory/usage-domain/Allowance/UsageRecords.view"
 
@@ -23,7 +23,7 @@ import type { HostedModelsShape } from "./Models.host.ts"
 
 type Directory = Pick<
   Context.Service.Shape<typeof AccessRecords | typeof CatalogRecords | typeof KnowledgeRecords | typeof UsageRecords>,
-  "history" | "list"
+  "history" | "list" | "get"
 >
 
 /**
@@ -61,9 +61,14 @@ export const fillRecords = Effect.fn("OrganizationRecords.fill")(function* ({
   let unresolved = 0
   for (const directory of directories) {
     for (const partition of [organizationId, unknownOwner]) {
+      const expected = yield* directory
+        .get(partition)
+        .pipe(Effect.catchTag("ConsistencyTimeout", () => Effect.fail(StorageUnavailable.make({ during: "Read" }))))
+      let seen = 0
       let cursor = O.some(0)
       while (O.isSome(cursor)) {
         const page = yield* directory.list(partition, { after: cursor.value, take: 64 })
+        seen += page.entries.length
         if (partition === unknownOwner) {
           unresolved += page.entries.length
         } else {
@@ -78,6 +83,7 @@ export const fillRecords = Effect.fn("OrganizationRecords.fill")(function* ({
         }
         cursor = O.fromNullOr(page.cursor)
       }
+      if (O.isSome(expected) ? seen !== expected.value : seen !== 0) return O.none()
     }
   }
   return O.some(unresolved)

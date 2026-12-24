@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import * as Domain from "@alchemy.run/domain"
 
 import type { EvidenceReader } from "./WorkItem/EvidenceReader.port.ts"
+import { ForgetWorkItem } from "./WorkItem/ForgetWorkItem.rewrite.ts"
 import { GetPendingProposal, GetPendingProposalLive } from "./WorkItem/GetPendingProposal.query.ts"
 import { GetPulse, GetPulseLive } from "./WorkItem/GetPulse.query.ts"
 import { GetReviewMeasures, GetReviewMeasuresLive } from "./WorkItem/GetReviewMeasures.query.ts"
@@ -39,6 +40,7 @@ export class Knowledge extends Domain.Model(
   "Knowledge",
   {
     aggregates: [WorkItem],
+    rewrites: [ForgetWorkItem],
     views: [KnowledgeRecords, GetWorkItemVersions],
     projections: [ProposalRowsProjection, VersionRowsProjection],
     queries: [

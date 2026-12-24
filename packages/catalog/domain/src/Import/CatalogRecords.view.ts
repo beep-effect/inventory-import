@@ -38,6 +38,15 @@ export class CatalogRecords extends Domain.View(
   {
     from: [Import, Group, Row, Item, Upload],
     key: S.String,
+    state: S.Natural,
+    initial: 0,
+    evolve: {
+      ImportStaged: (count) => count + 1,
+      GroupDecided: (count) => count + 1,
+      RowDecided: (count) => count + 1,
+      ItemCreated: (count) => count + 1,
+      UploadBegun: (count) => count + 1
+    },
     keyOf: {
       ImportStaged: ({ event }) => recordPartition(event.organizationId),
       GroupDecided: ({ event, source }) =>
