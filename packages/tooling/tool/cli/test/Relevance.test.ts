@@ -35,6 +35,7 @@ import {
   coveredPathsOf
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
+import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import type { WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
@@ -273,6 +274,26 @@ describe("what a job is to a change", () => {
       expect(jobVerdict({ name, allocated: ["laws-ledgers"], table: partitions }), name).toBe("Reached")
     expect(timesArtifactOf({ name: ledgers, table: partitions })).toEqual(O.some("turbo-runs-laws-ledgers"))
     expect(timesArtifactOf({ name: scratch, table: partitions })).toEqual(O.some("turbo-runs-laws-scratch"))
+  })
+
+  it("maps split historical job names to every target partition for verdict while keeping one primary artifact", () => {
+    const cases: ReadonlyArray<readonly [string, PartitionId, O.Option<string>]> = [
+      ["Check, test and build of the app and the longest tests", "rest-app-companions", O.some("turbo-runs-rest-app")],
+      [
+        "Check, test and build of the CLI and the catalog's domain",
+        "rest-catalog-domain",
+        O.some("turbo-runs-rest-longest")
+      ],
+      ["Check, test and build (all but the two longest)", "rest-modeling", O.some("turbo-runs-rest")],
+      ["Slow tests and the data grid", "slow-app-map-attack", O.some("turbo-runs-slow")],
+      ["Username and import series", "two-reviewers", O.none()],
+      ["The app's slow tests, the first half", "slow-app-third", O.some("turbo-runs-slow-2")]
+    ]
+    for (const [name, child, artifact] of cases) {
+      expect(jobVerdict({ name, allocated: [child], table: partitions }), `${name} -> ${child}`).toBe("Reached")
+      expect(jobVerdict({ name, allocated: ["prove"], table: partitions }), `${name} -> prove`).toBe("NotReached")
+      expect(timesArtifactOf({ name, table: partitions }), `${name} artifact`).toEqual(artifact)
+    }
   })
 
   it("finds the artifact a job's times are kept under", () => {

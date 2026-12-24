@@ -305,6 +305,31 @@ const partitionsNamed = (input: { readonly name: string; readonly table: Readonl
   )
 
 /**
+ * All partitions a job's name reaches: a current partition matching its name, or every partition an earlier split
+ * job's work moved to.
+ */
+const reachedPartitionsNamed = (input: {
+  readonly name: string
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<O.Option<ReadonlyArray<Partition>>> =>
+  A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
+    O.orElse(
+      O.map(
+        A.findFirst(input.table, (partition) => partition.name === part),
+        (partition): ReadonlyArray<Partition> => [partition]
+      ),
+      () =>
+        O.flatMap(
+          A.findFirst(previousPartitionNames, (previous) => previous.name === part),
+          (previous) => {
+            const matched = A.filter(input.table, (partition) => A.contains(previous.ids, partition.id))
+            return A.isReadonlyArrayNonEmpty(matched) ? O.some(matched) : O.none()
+          }
+        )
+    )
+  )
+
+/**
  * What a job is to a change: the planning job, a required gate, or by the partitions its name holds, reached when the
  * plan allocates one of them, not reached when it allocates none, and unmapped when the table holds a part not.
  *
@@ -318,9 +343,9 @@ export const jobVerdict = (input: {
   const bare = bareJobName(input.name)
   if (bare === planningJob) return JobVerdict.Enum.Planning
   if (A.contains(requiredNames, bare)) return JobVerdict.Enum.Gate
-  const named = partitionsNamed(input)
+  const named = reachedPartitionsNamed(input)
   if (!A.every(named, O.isSome)) return JobVerdict.Enum.Unmapped
-  return A.some(A.getSomes(named), (partition) => A.contains(input.allocated, partition.id))
+  return A.some(A.flatten(A.getSomes(named)), (partition) => A.contains(input.allocated, partition.id))
     ? JobVerdict.Enum.Reached
     : JobVerdict.Enum.NotReached
 }

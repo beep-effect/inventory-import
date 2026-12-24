@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import type * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import {
@@ -183,22 +184,60 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
   PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Named.make({ laws: names }) })
 
 /**
- * Earlier job names in reporting windows that span a rename. The partition ids stayed the same.
+ * Earlier job names in reporting windows that span a rename or split. `id` names the primary partition whose settings
+ * and times artifact the historical job answers to; `ids` names every partition the earlier job's work went to, so
+ * relevance and replay treat the job as reached whenever any of them is allocated.
  *
  * @category constants
  */
-export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"]; readonly name: string }> = [
-  { id: "laws-ledgers", name: "The root laws, the three longest" },
-  { id: "laws-ledgers", name: "The root laws, promises and the ledgers" },
-  { id: "laws-scratch", name: "The root laws, the scratchpad's tests" },
-  { id: "laws-scratch", name: "The root laws, the shared parse and the scratchpad" },
-  { id: "slow-app-first", name: "The app's slow tests, the first half" },
-  { id: "slow-others", name: "The app's slow tests, the second half" },
-  { id: "rest-longest", name: "Check, test and build of the CLI and the catalog's domain" },
-  { id: "rest-others", name: "Check, test and build (all but the two longest)" },
-  { id: "rest-app", name: "Check, test and build of the app and the longest tests" },
-  { id: "slow-grid", name: "Slow tests and the data grid" },
-  { id: "journeys-second", name: "Username and import series" }
+export const previousPartitionNames: ReadonlyArray<{
+  readonly id: Partition["id"]
+  readonly ids: A.NonEmptyReadonlyArray<Partition["id"]>
+  readonly name: string
+}> = [
+  {
+    id: "laws-ledgers",
+    ids: ["laws-ledgers", "laws-promises", "laws-scratch"],
+    name: "The root laws, the three longest"
+  },
+  { id: "laws-ledgers", ids: ["laws-ledgers", "laws-promises"], name: "The root laws, promises and the ledgers" },
+  { id: "laws-scratch", ids: ["laws-scratch"], name: "The root laws, the scratchpad's tests" },
+  { id: "laws-scratch", ids: ["laws-scratch"], name: "The root laws, the shared parse and the scratchpad" },
+  {
+    id: "slow-app-first",
+    ids: ["slow-app-first", "slow-others", "slow-app-third"],
+    name: "The app's slow tests, the first half"
+  },
+  {
+    id: "slow-others",
+    ids: ["slow-app-first", "slow-others", "slow-app-third"],
+    name: "The app's slow tests, the second half"
+  },
+  {
+    id: "rest-longest",
+    ids: ["rest-longest", "rest-catalog-domain"],
+    name: "Check, test and build of the CLI and the catalog's domain"
+  },
+  {
+    id: "rest-others",
+    ids: ["rest-others", "rest-modeling"],
+    name: "Check, test and build (all but the two longest)"
+  },
+  {
+    id: "rest-app",
+    ids: ["rest-app", "rest-app-companions"],
+    name: "Check, test and build of the app and the longest tests"
+  },
+  {
+    id: "slow-grid",
+    ids: ["slow-grid", "slow-cli-access", "slow-app-map-attack"],
+    name: "Slow tests and the data grid"
+  },
+  {
+    id: "journeys-second",
+    ids: ["two-reviewers", "journeys-second"],
+    name: "Username and import series"
+  }
 ]
 
 /**
