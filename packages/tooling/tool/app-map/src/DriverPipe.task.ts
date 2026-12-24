@@ -12,6 +12,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { BrowserContext } from "playwright-core"
 
@@ -35,6 +36,8 @@ interface Child {
 const attached = S.decodeUnknownOption(TargetAttached)
 const detached = S.decodeUnknownOption(TargetDetached)
 const page = S.is(DocumentTargetType)
+// literal-case: the browser target type reported by Chrome
+const browserTarget = S.is(S.Literal("browser"))
 const objectReply = S.is(S.JsonObject)
 const unavailable = "Could not attach the recording driver to the browser pipe."
 
@@ -76,7 +79,7 @@ const routing = (bridge: Bridge) => {
     const { targetInfo, sessionId } = input.event
     const document = page(targetInfo.type)
     // The filter excludes workers before Chrome creates a session. Never expose an unexpected one.
-    if (!document && targetInfo.type !== "browser") return false
+    if (!document && !browserTarget(targetInfo.type)) return false
     const child = call({
       session: input.parent,
       method: "createChildSession",
@@ -98,7 +101,7 @@ const routing = (bridge: Bridge) => {
     return true
   }
   const receive = (input: { readonly owner: object; readonly sessionId?: string; readonly event: PipeEvent }): void => {
-    const { method, params = {} } = input.event
+    const { method, params } = input.event
     if (method === "Target.attachedToTarget") {
       const event = attached(params)
       if (O.isNone(event) || !attach({ parent: input.owner, event: event.value })) return bridge.refuse()
@@ -108,7 +111,7 @@ const routing = (bridge: Bridge) => {
       if (O.isNone(event)) return bridge.refuse()
       drop(event.value.sessionId)
     }
-    bridge.emit({ method, params, ...address(input.sessionId) })
+    bridge.emit(addressed({ message: { method, params }, sessionId: input.sessionId }))
   }
   const closed = (command: DriverCommand) => {
     const { method, params = {} } = command
@@ -128,7 +131,8 @@ const routing = (bridge: Bridge) => {
           ? sessionGone
           : undefined
         : closed(command)
-      if (error !== undefined) return bridge.emit({ id: command.id, ...address(command.sessionId), error })
+      if (error !== undefined)
+        return bridge.emit(addressed({ message: { id: command.id, error }, sessionId: command.sessionId }))
       const reason =
         missing || Str.startsWith("Target.")(command.method)
           ? "unknown target or session for "
@@ -168,7 +172,9 @@ const routing = (bridge: Bridge) => {
         return Effect.succeed({ error: { code: -32000, message } })
       }),
       Effect.tap((reply) =>
-        Effect.sync(() => bridge.emit({ id: command.id, ...address(command.sessionId), ...reply }))
+        Effect.sync(() =>
+          bridge.emit(addressed({ message: Struct.assign(reply, { id: command.id }), sessionId: command.sessionId }))
+        )
       ),
       Effect.asVoid
     )
@@ -176,7 +182,8 @@ const routing = (bridge: Bridge) => {
   return { receive, forward, dispose: () => children.pipe(MutableHashMap.keys, A.fromIterable, A.forEach(drop)) }
 }
 
-const address = (sessionId: string | undefined): S.JsonObject => (sessionId === undefined ? {} : { sessionId })
+const addressed = (input: { readonly message: S.JsonObject; readonly sessionId: string | undefined }): S.JsonObject =>
+  input.sessionId === undefined ? input.message : Struct.assign(input.message, { sessionId: input.sessionId })
 
 const sessionGone = { code: -32001, message: "Session with given id not found." }
 const targetGone = { code: -32602, message: "No target with given id found" }
@@ -188,7 +195,7 @@ const chromeError = (cause: unknown) => {
 }
 
 const issue = (input: { readonly session: object; readonly method: string; readonly params: S.JsonObject }) =>
-  send({ ...input, failure: unavailable, onError: chromeError }).pipe(
+  send(Struct.assign(input, { failure: unavailable, onError: chromeError })).pipe(
     Effect.filterOrFail(objectReply, () => unavailable)
   )
 
@@ -206,7 +213,10 @@ export const driverPipe = Effect.fn("Map.driverPipe")(function* (
   if (browser === null) return yield* Effect.fail(unavailable)
   const client = yield* Effect.acquireRelease(
     Effect.tryPromise({ try: () => browser.newBrowserCDPSession(), catch: () => unavailable }),
-    (opened) => Effect.tryPromise({ try: () => opened.detach(), catch: () => unavailable }).pipe(Effect.ignore)
+    (opened) =>
+      Effect.tryPromise({ try: () => opened.detach(), catch: () => unavailable }).pipe(
+        Effect.ignore({ log: "Debug", message: "The driver session was already detached during relay shutdown" })
+      )
   )
   const { root, server } = yield* Effect.try({ try: () => serverSession(client), catch: () => unavailable }).pipe(
     Effect.flatMap(Effect.fromOption),

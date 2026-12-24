@@ -108,7 +108,7 @@ const route = (input: Connection & { readonly endpoint: DriverEndpoint }) => {
     }
     busy = true
     return request.upgrade.pipe(
-      Effect.flatMap((socket) => exchange({ ...input, socket }).pipe(Effect.scoped)),
+      Effect.flatMap((socket) => exchange({ context: input.context, stop: input.stop, socket }).pipe(Effect.scoped)),
       Effect.catchIf(Socket.isSocketError, () => Effect.void),
       Effect.tapError(() => Deferred.fail(input.stop, failure)),
       Effect.as(HttpServerResponse.empty()),
@@ -131,23 +131,22 @@ export const DriverRelayLive = Layer.effect(
   Effect.gen(function* () {
     const server = yield* HttpServer.HttpServer
     const origin = new URL(HttpServer.formatAddress(server.address))
-    return DriverRelay.of({
-      open: Effect.fn("DriverRelay.open")(function* (
-        context: BrowserContext
-      ): Effect.fn.Return<
-        { readonly endpoint: DriverEndpoint; readonly refused: Effect.Effect<never, string> },
-        string,
-        Scope.Scope
-      > {
-        if (origin.hostname !== "127.0.0.1") return yield* Effect.fail("The driver requires a loopback server.")
-        const stop = yield* Deferred.make<never, string>()
-        const endpoint = DriverEndpoint.make({
-          cdpUrl: origin,
-          webSocketUrl: new URL("ws://" + origin.host + "/devtools/browser/mapping")
-        })
-        yield* server.serve(route({ context, endpoint, stop }).pipe(Effect.interruptible))
-        return { endpoint, refused: Deferred.await(stop) }
+    const open = Effect.fn("DriverRelay.open")(function* (
+      context: BrowserContext
+    ): Effect.fn.Return<
+      { readonly endpoint: DriverEndpoint; readonly refused: Effect.Effect<never, string> },
+      string,
+      Scope.Scope
+    > {
+      if (origin.hostname !== "127.0.0.1") return yield* Effect.fail("The driver requires a loopback server.")
+      const stop = yield* Deferred.make<never, string>()
+      const endpoint = DriverEndpoint.make({
+        cdpUrl: origin,
+        webSocketUrl: new URL("ws://" + origin.host + "/devtools/browser/mapping")
       })
+      yield* server.serve(route({ context, endpoint, stop }).pipe(Effect.interruptible))
+      return { endpoint, refused: Deferred.await(stop) }
     })
+    return DriverRelay.of({ open })
   })
 )

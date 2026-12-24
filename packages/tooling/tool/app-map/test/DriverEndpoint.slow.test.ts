@@ -25,13 +25,13 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { BrowserContext, Page } from "playwright-core"
+import type { BrowserContext, Frame, Page } from "playwright-core"
 import { chromium } from "playwright-core"
 
 import { holdBrowser } from "../src/BrowserGuard.task.ts"
 import type { DriverEndpoint } from "../src/DriverEndpoint.schema.ts"
-import { DriverRelayLive } from "../src/DriverRelay.layer.ts"
 import { DriverRelay } from "../src/DriverRelay.service.ts"
+import { DriverRelayLive } from "../src/DriverRelay.task.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
@@ -214,13 +214,13 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("driver endpoin
       const popup = yield* Fiber.join(created)
       yield* Effect.promise(() => popup.waitForLoadState())
       const pending = "globalThis.inFlight = true; new Promise(() => {})"
-      const outstanding = (send: () => Promise<unknown>) =>
-        Effect.tryPromise({ try: send, catch: () => "closed" }).pipe(
+      const outstanding = (owner: Frame | Page) =>
+        Effect.tryPromise({ try: () => owner.evaluate(pending), catch: () => "closed" }).pipe(
           Effect.isFailure,
           Effect.forkScoped({ startImmediately: true })
         )
-      const child = yield* outstanding(() => frame.evaluate(pending))
-      const tab = yield* outstanding(() => popup.evaluate(pending))
+      const child = yield* outstanding(frame)
+      const tab = yield* outstanding(popup)
       yield* Effect.promise(() => frame.waitForFunction("globalThis.inFlight"))
       yield* Effect.promise(() => popup.waitForFunction("globalThis.inFlight"))
       yield* Effect.promise(() => page.evaluate('document.querySelector("iframe").remove()'))

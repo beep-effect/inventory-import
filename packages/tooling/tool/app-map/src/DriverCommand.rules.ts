@@ -26,7 +26,7 @@ const known = (input: { readonly ids: ReadonlyArray<string>; readonly id: S.Json
 /**
  * The arguments the relay may forward, or none for a target outside the driver's page sessions.
  *
- * @category filtering
+ * @category getters
  */
 export const driverArguments = (input: {
   readonly command: DriverCommand

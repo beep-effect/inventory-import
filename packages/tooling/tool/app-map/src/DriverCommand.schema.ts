@@ -99,7 +99,11 @@ const nameOnly = S.decodeOption(
 const methods = [...browser, ...page, ...walk] as const
 
 /**
- * An admitted flattened CDP command. Unlisted methods fail decoding before Chrome sees a command.
+ * An allowed request from the mapping driver
+ *
+ * **Details**
+ *
+ * Unlisted methods fail decoding before Chrome sees a command.
  *
  * @see {@link DriverCommand.Encoded} for the wire fields
  * @category models
