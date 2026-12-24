@@ -154,7 +154,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
   the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
   Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
-  The CLI caps the schema partition at four concurrent scans on four cores. With ten scans together the runner had
+  The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
   stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
   when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to

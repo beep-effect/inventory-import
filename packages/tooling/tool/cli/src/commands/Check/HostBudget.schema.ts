@@ -28,8 +28,8 @@
  * On CI no floor holds a run unless the variable names one, and then for at most
  * `ciMemoryWaitLimit`.
  *
- * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
- * what they were, whatever ceilings are set; `VITEST_MAX_WORKERS` is let through by turbo without being hashed
+ * Explicit caller widths bypass the host ceilings. A law partition may still lower Turbo's final width.
+ * `VITEST_MAX_WORKERS` is let through by turbo without being hashed
  * (`passThroughEnv`), as are the host registration and budget paths, so no width enters a cache key.
  *
  * @packageDocumentation
@@ -51,8 +51,15 @@ import { HostMemory } from "./ProcessTable.schema.ts"
 /** A count of at least one. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
+// Turbo 2.11.17, crates/turborepo-run-opts/src/lib.rs, parse_concurrency.
+const positivePercent = S.decodeOption(S.FiniteFromString.check(S.isGreaterThan(0)))
+const percentageOf = (text: string): O.Option<number> =>
+  /^\+?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?%$/.test(text)
+    ? positivePercent(Str.slice(0, -1)(text))
+    : O.none()
+
 /**
- * A width as turbo's --concurrency and VITEST_MAX_WORKERS take it
+ * A width as Turbo reads --concurrency or TURBO_CONCURRENCY
  *
  * **Details**
  *
@@ -61,8 +68,10 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * @category models
  */
 export const WidthText = S.String.check(
-  S.isPattern(/^[1-9][0-9]*%?$/, { expected: "a count of at least 1, or a percentage such as 50%" })
-).pipe($I.annotate("WidthText", { description: "A width as turbo's --concurrency and VITEST_MAX_WORKERS take it" }))
+  S.makeFilter((text: string) => /^[1-9][0-9]*$/.test(text) || O.isSome(percentageOf(text)), {
+    expected: "a count of at least 1, or a finite positive percentage such as 50.5%"
+  })
+).pipe($I.annotate("WidthText", { description: "A Turbo task count or positive percentage of available CPUs" }))
 
 export type WidthText = typeof WidthText.Type
 
@@ -1087,11 +1096,7 @@ export const sharedWidths = (input: {
 const countOn = (input: { readonly width: Width; readonly cpus: number }): O.Option<number> => {
   const text = Width.widthText(input.width)
   return O.orElse(widthCount(input.width), () =>
-    Str.endsWith("%")(text)
-      ? O.map(S.decodeOption(S.NumberFromString.check(S.isInt()))(Str.slice(0, -1)(text)), (percent) =>
-          Math.max(1, Math.floor((input.cpus * percent) / 100))
-        )
-      : O.none()
+    O.map(percentageOf(text), (percent) => Math.max(1, Math.trunc((input.cpus * percent) / 100)))
   )
 }
 

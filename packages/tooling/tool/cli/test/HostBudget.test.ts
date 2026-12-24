@@ -813,9 +813,9 @@ describe("the host's readings", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const readings = yield* readingsWith({
         tree: {},
-        variables: { TURBO_CONCURRENCY: "50%", VITEST_MAX_WORKERS: "50%" }
+        variables: { TURBO_CONCURRENCY: "50.5%", VITEST_MAX_WORKERS: "50%" }
       })
-      expect(readings.turboVariable).toEqual(O.some("50%"))
+      expect(readings.turboVariable).toEqual(O.some("50.5%"))
       expect(readings.vitestVariable).toEqual(O.none())
       const widths = checkWidths({
         args: ["run", "check"],
@@ -1129,15 +1129,15 @@ describe("the check runner's widths", () => {
     const host = HostReadings.make(Struct.assign(twelve, { file: O.some(budgetFile({ turbo: 8, vitest: 2 })) }))
     const slot = runWidths({ args: [], host, run, lanes: 1 })
     expect(Width.widthText(slot.turbo)).toBe("8")
-    const bounded = limitByPartition({ widths: slot, limit: O.some(4), cpus: host.cpus })
-    expect(Width.widthText(bounded.turbo)).toBe("4")
+    const bounded = limitByPartition({ widths: slot, limit: O.some(3), cpus: host.cpus })
+    expect(Width.widthText(bounded.turbo)).toBe("3")
     expect(bounded.vitest).toEqual(slot.vitest)
     expect(limitByPartition({ widths: slot, limit: O.some(10), cpus: host.cpus })).toEqual(slot)
     expect(limitByPartition({ widths: slot, limit: O.none(), cpus: host.cpus })).toEqual(slot)
     const caller = runWidths({ args: ["run", "check", "--concurrency=2"], host, run, lanes: 1 })
-    expect(limitByPartition({ widths: caller, limit: O.some(4), cpus: host.cpus })).toEqual(caller)
+    expect(limitByPartition({ widths: caller, limit: O.some(3), cpus: host.cpus })).toEqual(caller)
     const wide = runWidths({ args: ["run", "check", "--concurrency=10"], host, run, lanes: 1 })
-    expect(limitByPartition({ widths: wide, limit: O.some(4), cpus: host.cpus }).turbo).toEqual(bounded.turbo)
+    expect(limitByPartition({ widths: wide, limit: O.some(3), cpus: host.cpus }).turbo).toEqual(bounded.turbo)
   })
 
   it("applies the partition ceiling once, preserving lower widths and task arguments", () => {
@@ -1149,13 +1149,17 @@ describe("the check runner's widths", () => {
         run: HostRun.make({ runs: 1, file: O.none() }),
         lanes: 1
       })
-      const widths = limitByPartition({ widths: budgeted, limit: O.some(4), cpus: twelve.cpus })
+      const widths = limitByPartition({ widths: budgeted, limit: O.some(3), cpus: twelve.cpus })
       return turboWords({ args, widthArgs: turboWidthArgs(widths), cacheArgs: [], logArgs: [] })
     }
-    const capped = ["run", "check", "--continue", "--summarize", "--concurrency=4", "--", "--concurrency=9"]
+    const capped = ["run", "check", "--continue", "--summarize", "--concurrency=3", "--", "--concurrency=9"]
     expect(words(["--concurrency=10"])).toEqual(capped)
     expect(words(["--concurrency", "10"])).toEqual(capped)
     expect(words(["--concurrency=50%"])).toEqual(capped)
+    expect(words(["--concurrency=50.5%"])).toEqual(capped)
+    // 32.9% of twelve is 3.948. Truncation preserves the caller's spelling at the limit.
+    expect(words(["--concurrency=32.9%"])).toContain("--concurrency=32.9%")
+    expect(words(["--concurrency=0.5%"])).toContain("--concurrency=0.5%")
     expect(words(["--concurrency=2"])).toEqual([
       "run",
       "check",
