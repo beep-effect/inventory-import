@@ -71,3 +71,10 @@ answers for it: if one is not refused there, the change moves to the third.
   seconds of work, and shares a runner with the browser accounts, so a forced merge group stays at 40 jobs. The CLI's
   checks and its second set are weighed at 165, under the packing ceiling. Those weights are derived from the files'
   times in earlier runs, not read from a run of the three sets.
+- 2026-12-24. Each of the fold's three long properties is walked in two files, half of its 25 cases in each, and a set
+  has one half of each property. What each half does is not read yet: the four tallies in
+  `packages/catalog/web/test/support/reviewModelFoldHalves.ts` are zeros, so both fold jobs fail on the first hosted run
+  and print them. They are written in from that run before the pull request is merged, and must add up to the whole
+  properties' counts, which are unchanged. The fold's two weights still describe the sets before this.
+- 2026-12-24. Two comments of `fleet-ci.yml` wait for the next pull request that edits it: the search is two partitions and
+  starts nothing ahead, and `patches:prove` runs two vitest processes at a time, one worker each.

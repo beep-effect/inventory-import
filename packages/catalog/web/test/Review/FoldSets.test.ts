@@ -28,8 +28,8 @@ const setsOf = (file: string): ReadonlyArray<string> => {
 it("reads a fold file by how its name ends, and every glob of a set as such an ending", () => {
   for (const glob of [...foldSets.first, ...foldSets.second])
     expect(glob).toMatch(/^test\/\*\*\/\*[A-Za-z]+\.fold\.test\.ts$/)
-  expect(setsOf("test/Review/ReviewModelFoldTwoPeople.fold.test.ts")).toEqual(["first"])
-  expect(setsOf("test/Review/ReviewModelFoldChanged.fold.test.ts")).toEqual(["second"])
+  expect(setsOf("test/Review/ReviewModelFoldTwoPeopleOddCases.fold.test.ts")).toEqual(["first"])
+  expect(setsOf("test/Review/ReviewModelFoldTwoPeople.fold.test.ts")).toEqual(["second"])
   expect(setsOf("test/Review/ReviewModelFoldThreePeople.fold.test.ts")).toEqual([])
 })
 

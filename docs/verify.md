@@ -186,10 +186,12 @@ bun run --cwd packages/catalog/domain prove test/Import.prove.test.ts
 Two more tasks hold the model, both in `bun run check:full`:
 
 - `bun run --cwd packages/catalog/web fold` and `bun run --cwd packages/catalog/web fold:second`: the property that the
-  model, fed the review region's presses, holds what the region decides (`test/Review/ReviewModelFold*.fold.test.ts`:
-  its three long properties each in a file of their own, so they run side by side), two minutes. The files are in two
-  sets, so CI can give each a runner: `fold` runs `ReviewModelFold` and `ReviewModelFoldTwoPeople`, `fold:second` runs
-  `ReviewModelFoldOnePerson` and `ReviewModelFoldChanged`. Each of the long properties' 25 runs presses 60 to 90
+  model, fed the review region's presses, holds what the region decides (`test/Review/ReviewModelFold*.fold.test.ts`).
+  Each of its three long properties is walked in two files, which generate the same 25 cases from one seed: the plain
+  name walks the 13 at an even index, the name ending in `OddCases` the other 12. `test/support/reviewModelFoldHalves.ts`
+  holds what each half and the whole property did, and a test holds the halves' sum to the whole. The files are in two
+  sets, so CI can give each a runner, with one half of each property in each: `fold` runs `ReviewModelFold` and the
+  three `OddCases` files, `fold:second` the three others. Each of the long properties' 25 runs presses 60 to 90
   numbers on the messy sample, for one person or two. Three presses in ten send every row `act` wrote, the rest only
   the rows a press changed. With two people, two numbers in five that press on one row press on a row the other
   person's last press wrote, so presses meet on the same rows; and four in ten are first sent from a screen that has

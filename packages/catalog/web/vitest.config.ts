@@ -11,13 +11,14 @@ const folds = ["test/**/*.fold.test.ts"]
 
 /**
  * The fold's files in two sets, so CI runs them on two runners: `first` is the `fold` task (`bun run fold`), `second`
- * the `fold:second` task (`bun run fold:second`). Three of the files hold one long property each, and those that run
- * side by side share a runner's cores, so no set has all three. A test of this package fails on a fold file that is in
- * neither set or in both, so a new one is given a set there, not lost.
+ * the `fold:second` task (`bun run fold:second`). Each of the three long properties is walked in two files, half of its
+ * cases in each, and a set has one half of each: files that run side by side share a runner's cores, and the longest of
+ * them sets its time. The odd halves are a case shorter, so they are the ones beside the examples. A test of this
+ * package fails on a fold file that is in neither set or in both, so a new one is given a set there, not lost.
  */
 export const foldSets = {
-  first: ["test/**/*ModelFold.fold.test.ts", "test/**/*TwoPeople.fold.test.ts"],
-  second: ["test/**/*OnePerson.fold.test.ts", "test/**/*Changed.fold.test.ts"]
+  first: ["test/**/*ModelFold.fold.test.ts", "test/**/*OddCases.fold.test.ts"],
+  second: ["test/**/*OnePerson.fold.test.ts", "test/**/*TwoPeople.fold.test.ts", "test/**/*Changed.fold.test.ts"]
 } as const
 
 export default defineConfig({

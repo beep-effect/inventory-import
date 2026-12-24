@@ -2366,7 +2366,7 @@ export const SEED = 20261122
 export const RUNS = 25
 
 /** What the runs of one property did, added up: the most in force and the deepest are the most any run reached. */
-type Tally = Omit<Walked, "apart">
+export type Tally = Omit<Walked, "apart">
 export const nothingYet: Tally = {
   groupActs: 0,
   groupUndos: 0,
@@ -2401,48 +2401,10 @@ export const nothingYet: Tally = {
   behindUndoneSince: 0,
   behindGroupUndos: 0
 }
-/**
- * The expected tallies for 25 seeded two-person runs. Both properties compare their own results against these
- * counts, allowing them to run independently. The changed-row property asserts its own `compared` and `noAnswer`.
- */
-export const twoPeopleTally: Tally = {
-  groupActs: 461,
-  groupUndos: 144,
-  rowActs: 561,
-  rowUndos: 327,
-  mostInForce: 23,
-  deepest: 8,
-  redos: 121,
-  groupRedos: 18,
-  rowRedos: 95,
-  splitGroups: 26,
-  stackedRows: 100,
-  behindRowActs: 6,
-  sealedUndos: 13,
-  compared: 1578,
-  noAnswer: 21,
-  groupedAfter: 189,
-  notYourStep: 20,
-  rowGroupedAfter: 7,
-  noChange: 6,
-  noChangeCovered: 1,
-  behindGroupedSince: 65,
-  behindDecidedSince: 15,
-  behindPutBackSince: 1,
-  behindNoLongerThere: 6,
-  behindNoChange: 2,
-  behindUndoGroupedSince: 58,
-  behindUndoNotYourStep: 7,
-  behindUndoUndoneSince: 0,
-  behindCoveredOtherwise: 15,
-  behindReviewMovedOn: 27,
-  behindUndoneSince: 2,
-  behindGroupUndos: 26
-}
-
+/** One tally with another laid on it, a run's or a half's: the larger of the two maxima, the sum of every other count. */
 export const addUp: {
-  (walked: Walked): (tally: Tally) => Tally
-  (tally: Tally, walked: Walked): Tally
-} = dual(2, (tally: Tally, walked: Walked): Tally =>
+  (walked: Tally): (tally: Tally) => Tally
+  (tally: Tally, walked: Tally): Tally
+} = dual(2, (tally: Tally, walked: Tally): Tally =>
   R.map(tally, (n, key) => (key === "mostInForce" || key === "deepest" ? Math.max(n, walked[key]) : n + walked[key]))
 )
