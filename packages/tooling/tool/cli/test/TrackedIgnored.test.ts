@@ -44,6 +44,8 @@ describe("laws tracked-ignored", () => {
     "packages/a/test/Encoded.types.test.ts",
     "packages/a/.data/docs/model.json",
     ".data/docs/workspace.sha256",
+    ".fallow/.gitignore",
+    ".fallow/graph-cache.bin",
     ".fallow/cache/dupes-tokens-v36/.gitignore",
     "packages/a/.turbo/turbo-check.log"
   ])(

@@ -151,6 +151,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -226,7 +228,7 @@
       "dependsOn": ["transit"],
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -267,6 +269,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -362,7 +366,7 @@
     "conflict-markers:check": {
       "inputs": [
         "!$TURBO_ROOT$/**/.data/docs/**",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/**",
@@ -384,7 +388,7 @@
     "cycles:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.oxlintrc.cycles.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -408,7 +412,7 @@
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**",
         "!$TURBO_ROOT$/**/.data/docs/**",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -502,6 +506,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -593,6 +599,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -616,6 +624,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -655,7 +665,7 @@
     "fallow-projects:check": {
       "dependsOn": ["transit"],
       "inputs": [
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
@@ -696,6 +706,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -717,7 +729,7 @@
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**",
         "!$TURBO_ROOT$/**/.data/docs/**",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -739,6 +751,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -805,7 +819,7 @@
     "keys:check": {
       "inputs": [
         "!$TURBO_ROOT$/**/.data/docs/**",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/**",
@@ -937,6 +951,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -991,6 +1007,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1078,6 +1096,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1101,6 +1121,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1148,6 +1170,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1342,7 +1366,7 @@
       "dependsOn": ["transit"],
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -1384,7 +1408,7 @@
     "record-counts:check": {
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts}",
@@ -1429,6 +1453,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1452,6 +1478,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1512,6 +1540,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1535,6 +1565,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1601,7 +1633,7 @@
       "dependsOn": ["transit"],
       "inputs": [
         "!$TURBO_ROOT$/**/.data/docs/**",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/**",
@@ -1625,6 +1657,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1649,7 +1683,7 @@
       "dependsOn": ["transit"],
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1709,6 +1743,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1732,6 +1768,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1755,6 +1793,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1792,7 +1832,7 @@
     "tags:check": {
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
-        "!$TURBO_ROOT$/.fallow/cache/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",

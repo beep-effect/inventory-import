@@ -34,6 +34,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -43,7 +44,7 @@ import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -71,6 +72,7 @@ import {
   listedFiles,
   listedLawOf,
   listedSentence,
+  listPresentFiles,
   readListed
 } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
@@ -261,6 +263,7 @@ export const decisionFiles = Effect.fn("Comments.decisionFiles")(function* (): E
 /** What one `governs:` entry says against the tree: nothing when it holds, else why it does not. */
 const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
   readonly decision: DecisionAt
+  readonly files: HashSet.HashSet<string>
   readonly line: number
   readonly written: string
 }): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
@@ -270,13 +273,16 @@ const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
   if (O.isNone(decoded))
     return O.some(`${place}  governs ${input.written}, which is no file: write <file> or <file>#<name>`)
   const entry = decoded.value
-  const full = repo.join(repo.root, entry.file)
-  if (!(yield* repo.exists(full))) {
+  const folder = Str.endsWith("/")(entry.file) ? entry.file : `${entry.file}/`
+  if (
+    !HashSet.has(input.files, entry.file) &&
+    (O.isSome(entry.declaration) || !HashSet.some(input.files, Str.startsWith(folder)))
+  ) {
     return O.some(`${place}  governs ${entry.file}, which is not there: name the file it governs now, from the root`)
   }
   if (O.isNone(entry.declaration)) return O.none()
   const name = entry.declaration.value
-  const source = yield* repo.text(full)
+  const source = yield* repo.text(repo.join(repo.root, entry.file))
   const declared = O.match(parsedAs({ file: entry.file, source }).program, {
     onNone: () => A.empty<string>(),
     onSome: declaredNames
@@ -295,9 +301,13 @@ const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
 export const governsProblems = Effect.fn("Comments.governsProblems")(function* (
   decisions: ReadonlyArray<DecisionAt>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  // A generated file on disk cannot make a decision valid in a clean checkout.
+  const listed = yield* listPresentFiles({ keep: Str.isNonEmpty, concurrency: 16 })
+  if (Result.isFailure(listed)) return yield* RepoError.make({ path: "git", message: listed.failure })
+  const files = HashSet.fromIterable(listed.success)
   const found = yield* Effect.forEach(
     A.flatMap(decisions, (decision) => A.map(decision.governs, (entry) => ({ decision, ...entry }))),
-    entryProblem,
+    (entry) => entryProblem({ ...entry, files }),
     { concurrency: 16 }
   )
   return A.getSomes(found)

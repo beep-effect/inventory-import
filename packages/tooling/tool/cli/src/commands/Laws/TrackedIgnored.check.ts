@@ -162,7 +162,7 @@ export const trackedIgnored = Effect.fn("TrackedIgnored.trackedIgnored")(functio
     "--exclude=**/test/Encoded.types.test.ts",
     "--exclude=**/.data/docs/**",
     "--exclude=**/.turbo/**",
-    "--exclude=/.fallow/cache/**"
+    "--exclude=/.fallow/**"
   ])
   if (answer.code !== 0) {
     const said = yield* readLine(answer.stderr)
