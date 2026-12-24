@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ffc9ee0b790c0a5f25a336df3b9c6187a3868c77b2943f59dd93c2b732e9d6f",
+  "review_key": "similar-code:review:v1:085c8c1af0338e2a695f1b9788e994ab665d2c1a8717e84c2d9d99f63d2e46d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart allows 60 minutes, stops on failure and accepts a property policy without forcing execution. slowTests allows 25 minutes, forces execution, continues after failures and runs full properties."
+}

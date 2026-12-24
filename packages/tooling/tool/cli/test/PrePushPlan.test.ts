@@ -394,7 +394,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
-  "CI packages (CLI and catalog domain)": [2, 1],
+  "CI packages (CLI and catalog domain)": [2, 2],
   "CI CLI tests (second set)": [2, 1],
   "CI packages (the app and the longest tests)": [2, 1],
   "CI packages (documentation site)": [2, 1],
@@ -409,7 +409,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
-  "CI model mutants": [2, undefined],
+  "CI model mutants": [2, 2],
   "Preview production bundle": [2, undefined],
   "Remaining workstation check tasks": [2, 1]
 }
@@ -1231,7 +1231,7 @@ describe("the push's widths on this host's budget", () => {
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
         ["CI domain verification", "no turbo", "no turbo"],
-        ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
+        ["CI packages (CLI and catalog domain)", "2x2", "2x2"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI packages (the app and the longest tests)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
@@ -1256,7 +1256,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
         ["CI model fold", "2x4", "2x2"],
-        ["CI model mutants", "2x4", "2x2"],
+        ["CI model mutants", "2x2", "2x2"],
         ["CI vocabulary reasoner", "4x4", "3x2"],
         ["Fallow audit", "no turbo", "no turbo"],
         ["Fallow test functions", "no turbo", "no turbo"],

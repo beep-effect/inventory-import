@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:891de13e0525f6b00c2556155ffe268e4968a2312052968f73ad841b8c7f08ab",
+  "review_key": "similar-code:review:v1:ee1b11b912936be66e96dc664c187d91cf7e3bfadcae5c235cca11c3faa4ee67",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "censusLines reads Census and reports first-attempt outcomes by event, response times for each required name and each job's wait and work at p50 and p95. pullsCensusLines reads PullsCensus and reports latest-attempt billed minutes per merged pull request and first-attempt times to both gates by change class at p50 and p90. The reports already share alignedRows, groupedCount, secondsCell and secondText. Their explanations and columns reflect different populations and measures."
+}

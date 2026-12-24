@@ -311,7 +311,7 @@ export declare namespace ShaclValidationRequest {
   /**
    * Wire shape of a {@link ShaclValidationRequest}.
    *
-   * @see {@link ShaclValidationRequest} for the schema that reads shapes and bounds the result count
+   * @see {@link ShaclValidationRequest} for the schema that decodes shapes and an optional result limit for the engine
    * @category models
    */
   export interface Encoded {

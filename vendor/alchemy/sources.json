@@ -1,6 +1,6 @@
 {
   "commit": "06c177d",
-  "pinnedOn": "2026-12-23",
+  "pinnedOn": "2026-12-24",
   "packages": [
     {
       "package": "@alchemy.run/1password",
@@ -23,6 +23,17 @@
       "registryAddress": "https://pkg.alchemy.run/@alchemy.run/acme/-/1cc4e5e15b3c806b646e662872324388ab292f558b755feef9b6b12d43156f1c.tgz",
       "registryBytes": 60845,
       "addressesRewritten": 2
+    },
+    {
+      "package": "@alchemy.run/aws",
+      "version": "2.0.0-beta.88",
+      "license": "Apache-2.0",
+      "file": "alchemy.run-aws-06c177d.tgz",
+      "bytes": 13027207,
+      "sha256": "2f513c292cb608f9447fb2523467c64153ba27035a6b35c0e49b686cba494b50",
+      "registryAddress": "https://pkg.alchemy.run/@alchemy.run/aws/-/52f57ee90ce5f537c424c2e0a2557e6d3ca305b68d8c11f07479e6715d27c117.tgz",
+      "registryBytes": 12861162,
+      "addressesRewritten": 9
     },
     {
       "package": "@alchemy.run/better-auth",
@@ -80,6 +91,17 @@
       "addressesRewritten": 9
     },
     {
+      "package": "@alchemy.run/git",
+      "version": "2.0.0-beta.88",
+      "license": "Apache-2.0",
+      "file": "alchemy.run-git-06c177d.tgz",
+      "bytes": 777693,
+      "sha256": "4ab45ce361a2bea0efe992667c745eb1ae964eb69c5a9c232620172e69f09672",
+      "registryAddress": "https://pkg.alchemy.run/@alchemy.run/git/-/d25797d0735636e799a03ffb695327eb24a94bd6db8ccbce6546e837a9f569af.tgz",
+      "registryBytes": 770907,
+      "addressesRewritten": 3
+    },
+    {
       "package": "@alchemy.run/github",
       "version": "2.0.0-beta.88",
       "license": "Apache-2.0",
@@ -89,6 +111,17 @@
       "registryAddress": "https://pkg.alchemy.run/@alchemy.run/github/-/ff496127d3528a8bf91e43eff9178306bc7fb60f39495393d9b45be35589f3a9.tgz",
       "registryBytes": 282059,
       "addressesRewritten": 3
+    },
+    {
+      "package": "@alchemy.run/kubernetes",
+      "version": "2.0.0-beta.88",
+      "license": "Apache-2.0",
+      "file": "alchemy.run-kubernetes-06c177d.tgz",
+      "bytes": 172264,
+      "sha256": "d7f3c434ac92affab12d055eef2e72f3d66a58f0ff6dddb341553b440e1da361",
+      "registryAddress": "https://pkg.alchemy.run/@alchemy.run/kubernetes/-/ece2951d548a9229954fcfdabd40eb4776e278eba97a1cd9ec6300eb828a6e66.tgz",
+      "registryBytes": 171417,
+      "addressesRewritten": 2
     },
     {
       "package": "@alchemy.run/neon",
@@ -165,6 +198,17 @@
       "sha256": "d5ec6b74c9498e73d23fa2ff179dabc11b1956505db8a415d5963f3d647716bd",
       "registryAddress": "https://pkg.alchemy.run/@distilled.cloud/acme/-/4adef6f3edb26ad5ba88ae545d57a1de5da6037dff52907659a875fe295a5f58.tgz",
       "registryBytes": 56353,
+      "addressesRewritten": 1
+    },
+    {
+      "package": "@distilled.cloud/anthropic",
+      "version": "1.0.0-rc.24",
+      "license": "Apache-2.0",
+      "file": "distilled.cloud-anthropic-06c177d.tgz",
+      "bytes": 1133571,
+      "sha256": "bd7d73d71bf5b140b29292e760310f8e9d7d646e7cee7a960e2db006f5f9138c",
+      "registryAddress": "https://pkg.alchemy.run/@distilled.cloud/anthropic/-/05d2ce1f4bf38a9e0127da37fdb41df7fb076d197af68714c6e43911deb5fbcf.tgz",
+      "registryBytes": 1126067,
       "addressesRewritten": 1
     },
     {
