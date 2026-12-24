@@ -55,7 +55,7 @@ const whoFields = {
  * **Details**
  *
  * Not a line of the history. It keeps who confirmed and what the review stated until the items are stored, when
- * `ImportHistoryConfirmed` is written from it and from what the write did. The time of the press is its envelope's.
+ * {@link Confirmed} is written from it and from what the write did. The time of the press is its envelope's.
  *
  * @see {@link ConfirmPressed.Encoded} for fields such as `_tag` and `organizationId`
  * @category models
@@ -151,7 +151,7 @@ export declare namespace Confirmed {
  * **Details**
  *
  * Not a line of the history. It keeps who took the import back until the walk of its items is done, when
- * `ImportHistoryTakenBack` is written from it and from what the walk did. The time of the press is its envelope's.
+ * {@link TakenBack} is written from it and from what the walk did. The time of the press is its envelope's.
  *
  * @see {@link TakeBackPressed.Encoded} for fields such as `_tag` and `organizationId`
  * @category models

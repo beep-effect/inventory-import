@@ -66,7 +66,7 @@ export declare namespace OperatorField {
  *
  * The person a command acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the model
  * compares them and never reads inside them. When an agent acts for the person, `agent` is its run, the kernel's
- * `AgentRun`: the agent does no more than the person's role and its own `maxRole` both allow, and an event names it.
+ * {@link AgentRun}: the agent does no more than the person's role and its own `maxRole` both allow, and an event names it.
  * A person's own press carries none: the key is left out on the wire and read as `O.none()`. It is a key of this one
  * context, not a second request context, because the prover reads it here and does not read `Effect.serviceOption`
  * of an optional context (research 10).

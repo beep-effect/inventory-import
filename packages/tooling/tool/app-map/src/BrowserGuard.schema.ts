@@ -66,6 +66,8 @@ export declare namespace DocumentTargetType {
  * The target a session was attached to
  *
  * @see {@link AttachedTarget.Encoded} for fields such as `targetId` and `type`
+ * @see {@link DocumentTargetType} for the page and iframe kinds
+ * @see {@link WorkerTargetType} for the three worker kinds
  * @category models
  */
 export class AttachedTarget extends S.Opaque<AttachedTarget, { readonly brand: unique symbol }>()(

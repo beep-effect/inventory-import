@@ -78,6 +78,7 @@ export declare namespace PassOutcome {
  * ```
  *
  * @see {@link PassOutcomeText.Encoded} for the pass outcome text supplied as a string
+ * @see {@link PassOutcome} for the result decoded from the text
  * @category models
  */
 export const PassOutcomeText = S.fromJsonString(PassOutcome).pipe(

@@ -164,7 +164,7 @@ export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
 export type BooleanLexical = typeof BooleanLexical.Type
 export declare namespace BooleanLexical {
   /**
-   * The XML Schema boolean spelling written to Turtle.
+   * The `true` or `false` spelling of `BooleanLexical` on the wire.
    *
    * @see {@link BooleanLexical} for the schema that distinguishes the cases `"true"` and `"false"`
    * @category models

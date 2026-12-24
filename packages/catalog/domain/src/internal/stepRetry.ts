@@ -27,7 +27,7 @@ import { stepDefect } from "./stepDefect.ts"
  *
  * What a saga's step may fail with and be tried again for.
  *
- * @see {@link NotReady.Encoded} for the `ConsistencyTimeout` record
+ * @see {@link NotReady.Encoded} for the storage failure and consistency timeout alternatives
  * @category models
  */
 export const NotReady = S.Union([StorageUnavailable, Domain.ConsistencyTimeout]).pipe(
@@ -42,7 +42,7 @@ export declare namespace NotReady {
   /**
    * A failure a saga's step is tried again for, as it is encoded.
    *
-   * @see {@link NotReady} for the schema that checks the `ConsistencyTimeout` record
+   * @see {@link NotReady} for the schema that distinguishes storage failures from consistency timeouts
    * @category models
    */
   export type Encoded =

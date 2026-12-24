@@ -14,7 +14,8 @@ import { $I } from "../internal/identity.ts"
  * **Details**
  *
  * A row's id as the model's commands take it: the text of the contract's `RowId` ("row-12"), under the same brand,
- * bounded and not matched against its pattern, for the reason `ImportKey` gives.
+ * bounded because the prover understands length limits but cannot check the pattern. The contract checks the pattern
+ * when a request arrives.
  *
  * @see {@link RowKey.Encoded} for the row key supplied as a string
  * @category models

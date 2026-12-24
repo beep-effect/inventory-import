@@ -28,8 +28,8 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  *
  * **Details**
  *
- * The cases are told by `_tag`: its own commands' events, and `ActCounted` and `GroupCounted`, which only a decision
- * records.
+ * The `_tag` distinguishes events from the import's commands from {@link ActCounted.Event} and
+ * {@link GroupCounted.Event}, which only a decision records.
  *
  * **Example** (Distinguishing the actor of an undo from the original author)
  *

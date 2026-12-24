@@ -20,11 +20,8 @@ import { Level, letGo, noLevel } from "./Level.value.ts"
 /**
  * What lies under a row's decision: nothing, a level let go, or a decision kept in full
  *
- * **Details**
- *
- *
- *
  * @see {@link LevelKind.Encoded} for the input alternatives including `"None"` and `"LetGo"`
+ * @see {@link LevelState} for the union distinguished by these tags
  * @category models
  */
 export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).pipe(
@@ -113,6 +110,7 @@ const ChangeFromOne = Level.fields.change.check(S.isGreaterThanOrEqualTo(1))
  * its flags, the matching it was made on, its label and the sizes of its texts.
  *
  * @see {@link KeptLevel.Encoded} for fields such as `kind` and `change`
+ * @see {@link Level} for the fields retained from the stored level
  * @category models
  */
 export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symbol }>()(
@@ -266,6 +264,8 @@ declare namespace KeptFields {
  * family B moves those bodies to this union.
  *
  * @see {@link LevelStateFromLevel.Encoded} for the `Level.Encoded` input for LevelStateFromLevel
+ * @see {@link Level} for the stored fields before decoding
+ * @see {@link LevelState} for the union decoded from the stored level
  * @category models
  */
 export const LevelStateFromLevel = S.Union([

@@ -24,7 +24,7 @@ import { TakeBackWalk } from "../values/TakeBackWalk.value.ts"
  *
  * **Details**
  *
- * `takeBack` is the change the take-back was recorded at; the rest is what its walk did (`TakeBackWalk`). Only the
+ * `takeBack` is the change the take-back was recorded at; the rest is what its walk did ({@link TakeBackWalk}). Only the
  * saga that walks the items sends it, as its last step, and only the server's Api serves it. Named as
  * `MarkItemsWritten` is: the confirm's items marked written, the take-back's items marked taken back.
  *

@@ -22,6 +22,7 @@ import { OrganizationKey, SkuKey, itemKeyOf } from "../ItemText.schema.ts"
  * The item a write is of: its instance's id, its organization and its SKU's key with a `/` between (`itemKeyOf`).
  *
  * @see {@link ItemInstance.Encoded} for the item instance supplied as a string
+ * @see {@link ItemInstanceId} for the parser for the organization id and SKU key
  * @category models
  */
 export const ItemInstance = S.String.check(S.isMinLength(1), S.isMaxLength(129)).pipe(
@@ -49,6 +50,7 @@ export declare namespace ItemInstance {
  * (`itemKeyOf`). The organization's id holds no `/`, so a SKU's key with a `/` in it still reads whole.
  *
  * @see {@link ItemInstanceId.Encoded} for the organization id and SKU key joined by a slash
+ * @see {@link ItemInstance} for the length limits on the instance text
  * @category models
  */
 export const ItemInstanceId = S.TemplateLiteralParser([

@@ -184,7 +184,7 @@ export const quoted = (value: string): string =>
  *
  * **Details**
  *
- * What a triple says of its subject: a thing, a value, or words.
+ * What a {@link Triple} says of its subject: a thing, a value, or words.
  *
  * @see {@link ObjectNode.Encoded} for the input alternatives including `IriNode.Encoded` and `LiteralNode.Encoded`
  * @category models

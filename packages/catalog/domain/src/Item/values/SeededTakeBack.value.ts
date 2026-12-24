@@ -48,6 +48,7 @@ export declare namespace SeededRemoval {
  * how many it left because the stored records still hold them.
  *
  * @see {@link SeededTakeBack.Encoded} for fields such as `removed` and `kept`
+ * @see {@link SeededRemoval} for the per-item results counted here
  * @category models
  */
 export class SeededTakeBack extends S.Opaque<SeededTakeBack, { readonly brand: unique symbol }>()(

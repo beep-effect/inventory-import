@@ -80,7 +80,7 @@ export declare namespace Overlay {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link Overlay} for the schema that checks input fields such as `role` and `name`
+   * @see {@link Overlay} for the schema that checks the `role` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -109,7 +109,7 @@ export declare namespace SnapshotFile {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link SnapshotFile} for the schema that checks input fields such as `path` and `sha256`
+   * @see {@link SnapshotFile} for the schema that checks the `path` and `sha256` fields
    * @category models
    */
   export interface Encoded {

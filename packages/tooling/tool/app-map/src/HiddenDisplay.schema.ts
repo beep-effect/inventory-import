@@ -49,7 +49,8 @@ const localDisplay = /^:(\d{1,5})(?:\.\d{1,3})?$/
 /**
  * A local X display read from its name, such as :97 or :97.0; a Wayland socket or a remote host is refused
  *
- * @see {@link XDisplayFromName.Encoded} for the xdisplay from name supplied as a string
+ * @see {@link XDisplayFromName.Encoded} for the local display name as text
+ * @see {@link XDisplay} for the decoded display
  * @category models
  */
 export const XDisplayFromName = S.String.check(S.isPattern(localDisplay)).pipe(
@@ -72,7 +73,7 @@ export declare namespace XDisplayFromName {
   /**
    * The display name as a setting carries it.
    *
-   * @see {@link XDisplayFromName} for the schema that checks the xdisplay from name supplied as a string
+   * @see {@link XDisplayFromName} for the decoder that reads a local display name
    * @category models
    */
   export type Encoded = string

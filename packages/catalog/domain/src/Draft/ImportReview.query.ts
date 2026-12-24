@@ -142,9 +142,10 @@ export declare namespace ReviewProgress {
  * `press.seen` is `place.change`, said again as what a press sends. `press.shown` is as old as this answer: a screen
  * that changes the answer it holds without asking again (stored suggestions laid on it) keeps the digest it was given.
  *
- * `place`, `press`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
- * act on a group is two events that may arrive in either order, and the rows a group names are written when its rows
- * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
+ * `place`, `press`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds
+ * it as its plain struct. An act on a group is two events that may arrive in either order, and the rows a group names are
+ * written when its rows arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it
+ * is on its way.
  *
  * @see {@link ImportReviewRead.Encoded} for fields such as `place` and `press`
  * @category models

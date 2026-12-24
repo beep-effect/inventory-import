@@ -53,7 +53,7 @@ export declare namespace Outcome {
  *
  * **Details**
  *
- * Internal command to fence an unused confirm id or keep a referenced plan.
+ * The command returns an {@link Outcome} that says whether it fenced the unused confirm id or kept a referenced plan.
  *
  * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models

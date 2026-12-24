@@ -137,7 +137,7 @@ export class PrintedDeclaration extends S.Opaque<PrintedDeclaration, { readonly 
  *
  * **Details**
  *
- * The declarations come in dependency order, the root last, and the text is the whole module.
+ * The {@link PrintedDeclaration} entries come in dependency order, the root last, and the text is the whole module.
  *
  * @see {@link PrintedModule.Encoded} for fields such as `root` and `declarations`
  * @category models
@@ -212,7 +212,7 @@ export declare namespace HarExchange {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link HarExchange} for the schema that checks input fields such as `request` and `method`
+   * @see {@link HarExchange} for the schema that checks the request and response
    * @category models
    */
   export interface Encoded {

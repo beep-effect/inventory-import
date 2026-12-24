@@ -12,10 +12,6 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Where an import stands at its place: open, imported, taken back, or removed
  *
- * **Details**
- *
- *
- *
  * @see {@link DraftStanding.Encoded} for the input alternatives including `"Open"` and `"Imported"`
  * @category models
  */

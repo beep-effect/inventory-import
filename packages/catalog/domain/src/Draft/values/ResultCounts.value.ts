@@ -21,10 +21,6 @@ import { $I } from "../../internal/identity.ts"
 /**
  * No confirm is recorded yet, the confirm's items are being written, or they are written and counted
  *
- * **Details**
- *
- *
- *
  * @see {@link ResultCountsKind.Encoded} for the input alternatives including `"NotConfirmed"` and `"Writing"`
  * @category models
  */

@@ -50,6 +50,7 @@ export declare namespace DraftStamp {
  * or null for an import never confirmed.
  *
  * @see {@link DraftStampJson.Encoded} for the draft stamp json supplied as a string
+ * @see {@link DraftStamp} for the fields decoded from the JSON object
  * @category models
  */
 export const DraftStampJson = S.fromJsonString(DraftStamp).pipe(

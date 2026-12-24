@@ -21,7 +21,7 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  *
  * What a take-back of every confirm still in force would do now.
  *
- * `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are `TakeBackState`'s own fields, read
+ * `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are {@link TakeBackState}'s own fields, read
  * from it so their descriptions are its. `confirms` is left out: the model takes back everything in force, and whether
  * anything is left to take back is the import's own standing count (`ImportStatus`). `changedCreatedCount` and
  * `changedReplacedCount` are what the take-back's handler sends as `TakeBackImport`'s `kept` and `keptReplaced`,

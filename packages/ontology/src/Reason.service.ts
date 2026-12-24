@@ -226,7 +226,7 @@ export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique 
 
 export declare namespace JavaVersion {
   /**
-   * `JavaVersion` before the version text codec is applied.
+   * `JavaVersion` on the wire.
    *
    * @see {@link JavaVersion} for the schema that checks the `text` and `major` fields
    * @category models
@@ -268,7 +268,7 @@ const JavaVersionFromString = S.String.pipe(
  * await Effect.runPromise(decode("Java unavailable")) // => O.none()
  * ```
  *
- * @see {@link JavaVersionFromProbe.Encoded} for the java version from probe supplied as a string
+ * @see {@link JavaVersionFromProbe.Encoded} for the full error output of `java -version`
  * @category models
  */
 export const JavaVersionFromProbe = S.String.pipe(
@@ -284,9 +284,9 @@ export const JavaVersionFromProbe = S.String.pipe(
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
 export declare namespace JavaVersionFromProbe {
   /**
-   * `JavaVersionFromProbe` on the wire.
+   * The text `java -version` prints to its error stream.
    *
-   * @see {@link JavaVersionFromProbe} for the schema that checks the java version from probe supplied as a string
+   * @see {@link JavaVersionFromProbe} for the decoder that extracts the version text when present
    * @category models
    */
   export type Encoded = string
@@ -771,7 +771,7 @@ export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
 export type RobotCommand = typeof RobotCommand.Type
 export declare namespace RobotCommand {
   /**
-   * The ROBOT subcommand passed to the reasoner process.
+   * `RobotCommand` on the wire.
    *
    * @see {@link RobotCommand} for the schema that distinguishes the cases `"validate-profile"` and `"reason"`
    * @category models
@@ -889,7 +889,7 @@ export declare namespace ReasonOutcome {
  *
  * **Details**
  *
- * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
+ * The decoded {@link ReasonOutcome} is consistent for exit 0. Another exit means inconsistency when ROBOT
  * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
  * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
  *

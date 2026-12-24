@@ -53,7 +53,7 @@ export const CallEffect = LiteralKit(["Read", "SignIn", "Write"]).pipe(
 export type CallEffect = typeof CallEffect.Type
 export declare namespace CallEffect {
   /**
-   * Fields carried by the encoded representation.
+   * The literal values of `CallEffect` on the wire.
    *
    * @see {@link CallEffect} for the schema that checks the accepted call effect values
    * @category models
@@ -589,7 +589,7 @@ export declare namespace Target {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link Target} for the schema that checks the cases tagged `Graphql` and `Http` among others
+   * @see {@link Target} for the schema that checks fields such as `id` and `hosts`
    * @category models
    */
   export interface Encoded {

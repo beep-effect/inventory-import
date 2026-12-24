@@ -651,7 +651,7 @@ export declare namespace LibrarySignature {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link LibrarySignature} for the schema that checks input fields such as `extractors` and `filecontent`
+   * @see {@link LibrarySignature} for the schema that checks `extractors` and `vulnerabilities`
    * @category models
    */
   export interface Encoded {
@@ -679,7 +679,7 @@ export declare namespace CaptureEntry {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link CaptureEntry} for the schema that checks input fields such as `request` and `url`
+   * @see {@link CaptureEntry} for the schema that checks the request and response
    * @category models
    */
   export interface Encoded {
@@ -696,7 +696,7 @@ export declare namespace SavedCapture {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link SavedCapture} for the schema that checks input fields such as `log` and `entries`
+   * @see {@link SavedCapture} for the schema that checks the `log` field
    * @category models
    */
   export interface Encoded {

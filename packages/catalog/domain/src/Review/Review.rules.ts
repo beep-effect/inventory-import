@@ -282,6 +282,7 @@ export declare namespace Problem {
  * left out by the person, or already there), which the screens read without this package.
  *
  * @see {@link RowOutcome.Encoded} for the `ReviewOutcome.Encoded` input for RowOutcome
+ * @see {@link ReviewOutcome} for the contract that defines the five outcome cases
  * @category models
  */
 export const RowOutcome = ReviewOutcome

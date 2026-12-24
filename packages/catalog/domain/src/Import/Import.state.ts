@@ -461,7 +461,7 @@ export const isAnyOf = State.isAnyOf
  *
  * **Details**
  *
- * A read that shows where an import is takes its status from here, so it cannot name a status no case has.
+ * A read takes its status from here so it can only report a case of {@link State}.
  *
  * @see {@link Status.Encoded} for the input alternatives including `"Unstaged"` and `"Open"`
  * @category models

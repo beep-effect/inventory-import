@@ -30,7 +30,7 @@ export { Version }
  * **Details**
  *
  * The key a SKU is compared by, as the item's commands take it: the text the contract's `skuKey` gives (no spaces,
- * upper case), bounded and not matched against the SKU's pattern, for the reason `ImportKey` gives.
+ * upper case), bounded and not matched against the SKU's pattern, for the reason {@link ImportKey} gives.
  *
  * @see {@link SkuKey.Encoded} for the sku key supplied as a string
  * @category models
@@ -97,13 +97,13 @@ export const itemKeyOf = (item: { readonly organizationId: string; readonly sku:
  * **Details**
  *
  * An item's whole record as the one text an encoder writes for it: its SKU, name, category, unit, cost as digits,
- * stock numbers, switches, tags, dates, dimensions and vendors. Bounded as a row's decision is (`Flags`): what one
- * row's fifteen fields may hold.
+ * stock numbers, switches, tags, dates, dimensions and vendors. The limit of 600,000 characters covers all fifteen
+ * fields in a row.
  *
  * **Gotchas**
  *
- * This bound alone is not an edit schema. EditItem reads the editable values through ItemValues and the stored
- * record through ItemFields. The prover treats the merge as pure; its property test checks the fields.
+ * The limit checks length only. An edit validates the editable values and the stored record separately.
+ * The prover treats the merge as pure. Its property test checks the fields.
  *
  * @see {@link Fields.Encoded} for the fields supplied as a string
  * @category models
@@ -199,10 +199,6 @@ export declare namespace ConfirmKey {
 
 /**
  * The number of the file's row an item came from
- *
- * **Details**
- *
- *
  *
  * @see {@link SourceRow.Encoded} for the source row supplied as a number
  * @category models

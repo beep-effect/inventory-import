@@ -22,7 +22,7 @@ import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
  *
  * **Details**
  *
- * The row, the stored item and its legacy revision as `ConfirmReplacement` has them, and `version`: the id of the
+ * The row, the stored item and its legacy revision as {@link ConfirmReplacement} has them, and `version`: the id of the
  * change that made the item's record when the plan was staged, as the `Item` aggregate holds it. None when no `Item`
  * instance held the item then (an item stored only by the legacy path).
  *

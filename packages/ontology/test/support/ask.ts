@@ -27,9 +27,14 @@ import { Triple } from "../../src/Graph.schema.ts"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * A query Oxigraph does not run, or a result that is not the kind the runner answers with.
+ * A query that could not return the requested table or boolean
  *
- * @see {@link NotAsked.Encoded} for the `NotAsked` record
+ * **Details**
+ *
+ * Oxigraph cannot run the query or returns a different kind of result.
+ *
+ * @see {@link NotAsked.Encoded} for the tag and reason fields
+ * @category models
  */
 export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>(
   "@inventory/ontology/test/support/ask/NotAsked"

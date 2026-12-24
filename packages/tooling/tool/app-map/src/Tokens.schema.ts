@@ -80,7 +80,7 @@ export const ColorSpace = LiteralKit(["srgb", "oklch", "oklab"]).pipe(
 export type ColorSpace = typeof ColorSpace.Type
 export declare namespace ColorSpace {
   /**
-   * Fields carried by the encoded representation.
+   * The accepted color space literals in encoded form.
    *
    * @see {@link ColorSpace} for the schema that checks the accepted color space values
    * @category models
@@ -112,7 +112,7 @@ export declare namespace ColorToken {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link ColorToken} for the schema that checks input fields such as `colorSpace` and `components`
+   * @see {@link ColorToken} for the schema that checks `$type`, `$value` and `$extensions`
    * @category models
    */
   export interface Encoded {
@@ -152,7 +152,7 @@ export declare namespace DimensionToken {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link DimensionToken} for the schema that checks input fields such as `value` and `unit`
+   * @see {@link DimensionToken} for the schema that checks `$type`, `$value` and `$extensions`
    * @category models
    */
   export interface Encoded {

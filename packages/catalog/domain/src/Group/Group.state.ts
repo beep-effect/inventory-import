@@ -101,8 +101,8 @@ export declare namespace Untouched {
  *
  * **Details**
  *
- * `standing` says whether the act is in force or was undone, and by which change (`ActStanding`): an act is decided in
- * force, so `make` gives `InForce` where none is written.
+ * `standing` says whether the act is in force or was undone, and by which change ({@link ActStanding}): an act is
+ * decided in force, so `make` gives {@link InForce} where none is written.
  *
  * **Example** (Decided in force, then taken back)
  *

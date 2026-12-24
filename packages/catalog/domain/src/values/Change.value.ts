@@ -49,6 +49,7 @@ export declare namespace Change {
  * A missing or undefined input key means no redo. Encoding omits the key when the change is absent.
  *
  * @see {@link RedoneChange.Encoded} for the input alternatives `number` and `undefined`
+ * @see {@link Change} for the numbering of a recorded change
  * @category models
  */
 export const RedoneChange = Change.pipe(

@@ -49,6 +49,7 @@ const kindOf = {
  * A stream row's kind as a capture on disk spells it, the earlier lowercase words included
  *
  * @see {@link RecordedStreamKind.Encoded} for the input alternatives including `StreamKind.Encoded` and `"event-source"`
+ * @see {@link StreamKind} for the current names that older spellings decode to
  * @category models
  */
 export const RecordedStreamKind = S.Union([StreamKind, PriorStreamKind]).pipe(
@@ -150,7 +151,7 @@ export declare namespace CaptureInput {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link CaptureInput} for the schema that checks input fields such as `har` and `log`
+   * @see {@link CaptureInput} for the schema that checks `har` and `streams`
    * @category models
    */
   export interface Encoded {

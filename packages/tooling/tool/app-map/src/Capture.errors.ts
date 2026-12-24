@@ -29,7 +29,7 @@ export class CaptureFinalizerDefect extends S.TaggedError<CaptureFinalizerDefect
 
 export declare namespace CaptureFinalizerDefect {
   /**
-   * The finalizer's diagnostic message.
+   * The tag and diagnostic message of `CaptureFinalizerDefect` on the wire.
    *
    * @see {@link CaptureFinalizerDefect} for the schema that checks the `_tag` and `message` fields
    * @category models

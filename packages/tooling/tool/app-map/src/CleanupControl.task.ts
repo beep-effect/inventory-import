@@ -63,7 +63,7 @@ export declare namespace CleanupReport {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link CleanupReport} for the schema that checks the `Pending` record
+   * @see {@link CleanupReport} for the schema that checks the target, removals, retained records and pending requests
    * @category models
    */
   export interface Encoded {

@@ -15,10 +15,6 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A call was taken, the day's calls are used, or they could not be counted
  *
- * **Details**
- *
- *
- *
  * @see {@link AllowanceAnswerKind.Encoded} for the input alternatives including `"Taken"` and `"UsedUp"`
  * @category models
  */

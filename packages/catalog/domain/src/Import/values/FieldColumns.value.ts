@@ -31,6 +31,7 @@ import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
  * The three things a field's column can be.
  *
  * @see {@link FieldColumnKind.Encoded} for the input alternatives including `"Column"` and `"NoneOnPurpose"`
+ * @see {@link FieldColumn} for the union that these tags distinguish
  * @category models
  */
 export const FieldColumnKind = LiteralKit(["Column", "NoneOnPurpose", "NotMatched"]).pipe(
@@ -135,6 +136,9 @@ export declare namespace NotMatched {
  * here.
  *
  * @see {@link FieldColumn.Encoded} for the input alternatives including `ColumnAt.Encoded` and `NoneOnPurpose.Encoded`
+ * @see {@link ColumnAt} for a column identified by position
+ * @see {@link NoneOnPurpose} for a field deliberately left without a column
+ * @see {@link NotMatched} for a field still waiting for a match
  * @category models
  */
 export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt, NoneOnPurpose, NotMatched)).pipe(
@@ -164,6 +168,8 @@ export declare namespace FieldColumn {
  * value was built in.
  *
  * @see {@link FieldColumns.Encoded} for the column mapping keyed by item field
+ * @see {@link FieldColumn} for the choices available for each field
+ * @see {@link ColumnsText} for the JSON representation of the mapping
  * @category models
  */
 export const FieldColumns = S.Record(Field, FieldColumn).pipe(
@@ -194,6 +200,7 @@ export declare namespace FieldColumns {
  * `ColumnMatched` record. The same value is always the same text, well under the 10,000 characters `Columns` takes.
  *
  * @see {@link ColumnsText.Encoded} for the columns text supplied as a string
+ * @see {@link FieldColumns} for the mapping decoded from the text
  * @category models
  */
 export const ColumnsText = S.String.pipe(

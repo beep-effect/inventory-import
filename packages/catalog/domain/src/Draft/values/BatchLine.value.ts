@@ -22,7 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The titles of the lines `ImportBatches` writes.
+ * Each {@link BatchLine} that `ImportBatches` writes carries one of these titles.
  *
  * @see {@link BatchAction.Encoded} for the input alternatives `"ImportedItems"` and `"TookBackAnImport"`
  * @category models

@@ -20,6 +20,7 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * stored before the model is of an import the model has no record of, and is never read as one.
  *
  * @see {@link ItemOrigin.Encoded} for the `item` and `importId` fields
+ * @see {@link ItemInstance} for the key that identifies the item in its organization
  * @category models
  */
 export class ItemOrigin extends S.Opaque<ItemOrigin, { readonly brand: unique symbol }>()(

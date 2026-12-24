@@ -155,9 +155,8 @@ export const closeMatches = (word: string): ReadonlyArray<string> => {
  *
  * **Details**
  *
- *  `Indexed`: looked up in the full-text index as typed. `Contains`: too short
- * for the index, compared as text. `Close`: not in the organization's items as typed, so compared with one letter
- * different.
+ * `Indexed`: looked up in the full-text index as typed. `Contains`: too short for the index, compared as text.
+ * `Close`: not in the organization's items as typed, so compared with one letter different.
  *
  * @see {@link WordMatch.Encoded} for the input alternatives including `Indexed.Encoded` and `Contains.Encoded`
  * @category models

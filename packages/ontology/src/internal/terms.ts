@@ -129,7 +129,7 @@ export declare namespace CurieParts {
  *
  * **Details**
  *
- * The local name can itself contain a colon.
+ * The local name in the decoded {@link CurieParts} can itself contain a colon.
  *
  * @see {@link Curie.Encoded} for the curie supplied as a string
  * @category models

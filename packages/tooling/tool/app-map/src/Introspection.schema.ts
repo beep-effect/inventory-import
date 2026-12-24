@@ -47,6 +47,7 @@ export type IntrospectionRecord = typeof IntrospectionRecord.Type
  * The record file that keeps one introspection answer or its refusal
  *
  * @see {@link IntrospectionFile.Encoded} for the introspection file supplied as a string
+ * @see {@link IntrospectionRecord} for the decoded states and when a request can be sent
  * @category models
  */
 export const IntrospectionFile = S.fromJsonString(IntrospectionRecord).pipe(

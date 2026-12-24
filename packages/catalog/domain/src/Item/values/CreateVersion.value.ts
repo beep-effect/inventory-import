@@ -17,11 +17,8 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The confirm, row and part a create wrote an item from
  *
- * **Details**
- *
- *
- *
  * @see {@link CreatedRow.Encoded} for fields such as `confirm` and `row`
+ * @see {@link CreateVersion} for the codec that writes the row as `confirm/row/part`
  * @category models
  */
 export class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
@@ -58,8 +55,7 @@ const Digits = S.String.check(S.isPattern(/^(?:0|[1-9][0-9]*)$/, { expected: "a 
  *
  * **Details**
  *
- * The version a create gives an item, read as the row it was created from: `${confirm}/${row}/${part}`.
- *
+ * The version `${confirm}/${row}/${part}` decodes to the {@link CreatedRow} that created the item.
  *
  * **Example** (Encode the confirm, row and part as a version)
  *

@@ -15,7 +15,8 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Each finding is one construct the spec check refused, with the line it stands on. A spec `map test` replays runs as Node code beside the guard, so anything that reaches Node's own network, its
+ * Each finding is one construct the spec check refused, with the line it stands on. A spec `map test` replays runs
+ * as Node code beside the guard, so anything that reaches Node's own network, its
  * modules or its evaluator would pass the guard by leaving the browser. The check refuses the spec before Playwright
  * loads it, and names each construct with its line.
  *

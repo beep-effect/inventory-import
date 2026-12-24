@@ -78,7 +78,7 @@ export declare namespace Stored {
  *
  * **Details**
  *
- *  Only a new create brings it back.
+ * Only a new create brings it back.
  *
  * @see {@link Removed.Encoded} for the `status` and `organizationId` fields
  * @category models

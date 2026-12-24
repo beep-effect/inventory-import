@@ -82,8 +82,6 @@ class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()
  *
  * One generated file: which of the three it is, its path in this package, its triples and its text.
  *
- * A generated Turtle file.
- *
  * @see {@link GeneratedFile.Encoded} for input fields such as `kind` and `path`
  * @category models
  */

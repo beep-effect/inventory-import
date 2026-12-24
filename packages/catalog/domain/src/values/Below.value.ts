@@ -118,6 +118,7 @@ export declare namespace SealedHistoryText {
  * the `below` a row or an undo's event holds: `seal` can grow a history past the bound before it is let go.
  *
  * @see {@link Below.Encoded} for the below supplied as a string
+ * @see {@link SealedHistoryText} for the history text held by a row or an undo event
  * @category models
  */
 export const Below = SealedHistoryText.check(S.isMaxLength(MOST_BELOW)).pipe(
@@ -252,6 +253,9 @@ export declare namespace SealedBelow {
  * What a row keeps below its decisions, as a union read with its own `match`.
  *
  * @see {@link BelowState.Encoded} for the input alternatives including `NothingBelow.Encoded` and `CutBelow.Encoded`
+ * @see {@link NothingBelow} for the empty history case
+ * @see {@link CutBelow} for the truncated history case
+ * @see {@link SealedBelow} for the sealed history case
  * @category models
  */
 export const BelowState = BelowKind.mapMembers(() => Tuple.make(NothingBelow, CutBelow, SealedBelow)).pipe(
@@ -280,6 +284,7 @@ export declare namespace BelowState {
  * and a text that starts with a number is a seal. Encoding uses `CUT` for history let go.
  *
  * @see {@link BelowStateFromText.Encoded} for the below state from text supplied as a string
+ * @see {@link BelowState} for the three cases decoded from stored text
  * @category models
  */
 export const BelowStateFromText = S.Union([

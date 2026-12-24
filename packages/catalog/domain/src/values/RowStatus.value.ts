@@ -13,7 +13,8 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * Where a row stands. The four counts add up to the rows of the file. `Needs` splits into decision and cannot (`RowOutcome`).
+ * The four counts add up to the rows of the file. `Needs` includes rows awaiting a decision and rows that cannot
+ * be imported.
  *
  * @see {@link RowStatus.Encoded} for the input alternatives including `"Ready"` and `"Needs"`
  * @category models

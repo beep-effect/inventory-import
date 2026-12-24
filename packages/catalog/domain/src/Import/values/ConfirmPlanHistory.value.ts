@@ -25,6 +25,7 @@ import { $I } from "../../internal/identity.ts"
  * Every accepted reference and fence the import has recorded, even after a take-back or removal.
  *
  * @see {@link ConfirmPlanHistory.Encoded} for the `accepted` and `fenced` fields
+ * @see {@link PlanIdsFromText} for the decoder for the stored lists of plan ids
  * @category models
  */
 export class ConfirmPlanHistory extends S.Opaque<ConfirmPlanHistory, { readonly brand: unique symbol }>()(
@@ -140,6 +141,7 @@ export declare namespace PlanId {
  * framed `|plan:<id>|` (`planToken`), one after the other; `""` is none.
  *
  * @see {@link PlanIdsFromText.Encoded} for the plan ids from text supplied as a string
+ * @see {@link PlanId} for the format of each decoded identifier
  * @category models
  */
 export const PlanIdsFromText = S.String.check(
@@ -309,7 +311,7 @@ export declare namespace StoredPlanTexts {
  *
  * **Details**
  *
- * The history as the import's state and row hold it (`ConfirmPlanHistory`'s two texts) read as a `PlanHistory`, and
+ * The history as the import's state and row hold it (`ConfirmPlanHistory`'s two texts) read as a {@link PlanHistory}, and
  * written back with the accepted plans' tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
  * may contain a lowercase sentinel, which also decodes as unknown history.
  *

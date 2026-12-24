@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * Every field that began to read another column at a match, oldest first, read from its stored JSON text.
  *
  * @see {@link MovesJson.Encoded} for the moves json supplied as a string
+ * @see {@link ColumnMove} for the fields of each decoded move
  * @category models
  */
 export const MovesJson = ColumnMove.pipe(

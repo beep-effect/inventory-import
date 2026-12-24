@@ -62,7 +62,8 @@ import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
  *
  * **Details**
  *
- * What D1 keeps beside a row in its `createdAt` and `revision` columns: the date the create carries, or else its commit time, and 1 as the create
+ * What D1 keeps beside a row in its `createdAt` and `revision` columns: the date the create carries, or else its
+ * commit time, and 1 as the create
  * made it, one more for each replace, restore and edit.
  *
  * @see {@link RowStanding.Encoded} for the `createdAt` and `revision` fields

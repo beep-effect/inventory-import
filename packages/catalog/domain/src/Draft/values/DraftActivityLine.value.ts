@@ -19,10 +19,6 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
 /**
  * An upload's Activity line, a reopen's or a removal's, or a match's
  *
- * **Details**
- *
- *
- *
  * @see {@link DraftActivityKind.Encoded} for the input alternatives including `"Upload"` and `"Import"`
  * @category models
  */

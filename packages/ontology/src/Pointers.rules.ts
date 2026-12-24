@@ -201,7 +201,7 @@ export declare namespace CollectionEntry {
  *
  * An enrolled export that stands for no term (decision 21): its own annotations carry `noTerm` with a closed reason,
  * such as the sign-in page's `Membership`, which holds no member id and so names no membership. Enrolled, a mark on
- * it is read by a gate; none of its fields carries one (P15).
+ * it is read by a gate; none of its fields carries one ({@link PointerRule} P15).
  *
  * @see {@link NoTermEntry.Encoded} for fields such as `file` and `export`
  * @category models
@@ -535,7 +535,7 @@ export declare namespace ConceptName {
  *
  * **Details**
  *
- * Its spelling is `<SchemeKey>-<notation>`.
+ * The spelling `<SchemeKey>-<notation>` decodes to a {@link ConceptName}.
  *
  * @see {@link ConceptLocal.Encoded} for the concept local supplied as a string
  * @category models
@@ -1059,11 +1059,6 @@ const noTermFindings: EntryFindings = dual(
 
 /**
  * The variants supplied by a Model.Class
- *
- * **Details**
- *
- * Runtime type of a model variant name.
- * A model variant name on the wire.
  *
  * @see {@link ModelVariant.Encoded} for the input alternatives including `"select"` and `"insert"`
  * @category models
