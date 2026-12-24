@@ -147,6 +147,14 @@ const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run
 const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(bareJobName(run.name))
 
 /**
+ * The ways a check ends that say something: it passed, or it failed (a time-out is a failure). A skipped, cancelled or
+ * neutral end, or one GitHub adds later, is none of them, so the decode of a page stays open to every word GitHub writes.
+ */
+// literal-case: GitHub's check run conclusion words
+const Ended = LiteralKit(["success", "failure", "timed_out"])
+const Red = Ended.pick(["failure", "timed_out"])
+
+/**
  * How a job's check last ended on a commit: for each check name belonging to the job, the run of that name (or a
  * packed run that names it among its partitions) that ended latest; if any such latest run failed or timed out, that
  * conclusion wins so a passing set never hides a failing one; else `"success"` if any passed; else the last recorded
@@ -270,14 +278,6 @@ export declare namespace ReplayLine {
     readonly skippedFlake: ReadonlyArray<string>
   }
 }
-
-/**
- * The ways a check ends that say something: it passed, or it failed (a time-out is a failure). A skipped, cancelled or
- * neutral end, or one GitHub adds later, is none of them, so the decode of a page stays open to every word GitHub writes.
- */
-// literal-case: GitHub's check run conclusion words
-const Ended = LiteralKit(["success", "failure", "timed_out"])
-const Red = Ended.pick(["failure", "timed_out"])
 
 /**
  * Whether a replay row's last recorded check conclusion failed or timed out.

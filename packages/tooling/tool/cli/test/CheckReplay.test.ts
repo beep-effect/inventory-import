@@ -79,8 +79,10 @@ describe("a job's check on a commit", () => {
     expect(lastConclusion({ runs, job: "prove" })).toEqual(O.none())
   })
   it("reports a failing partition even when another partition of the same job passed later", () => {
+    const secondFold = "The model against the review region, the second set"
+    expect(jobCheckNames.fold).toContain(secondFold)
     const runs = [
-      run(jobCheckNames.fold[1], O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(secondFold, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
       run(jobCheckNames.fold[0], O.some("success"), O.some("2026-11-29T11:00:00Z"))
     ]
     expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))

@@ -37,11 +37,14 @@ const setsOf = ({
   readonly sets: R.ReadonlyRecord<string, SlowSetPatterns>
   readonly file: string
 }): ReadonlyArray<string> =>
-  A.filter(
-    R.keys(sets),
-    (name) =>
-      A.some(sets[name].include, (glob) => matchesGlob({ glob, file })) &&
-      !A.some(sets[name].exclude, (glob) => matchesGlob({ glob, file }))
+  A.map(
+    A.filter(
+      R.toEntries(sets),
+      ([, patterns]) =>
+        A.some(patterns.include, (glob) => matchesGlob({ glob, file })) &&
+        !A.some(patterns.exclude, (glob) => matchesGlob({ glob, file }))
+    ),
+    ([name]) => name
   )
 
 /** Files belonging to zero sets or more than one set, formatted with the reason each failed. */
