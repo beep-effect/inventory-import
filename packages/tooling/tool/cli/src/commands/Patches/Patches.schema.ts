@@ -566,6 +566,7 @@ export declare namespace TestRun {
  * What a proof reads of a `package.json` to know which packages import which. A published package keeps its
  * `devDependencies`, which nobody who installs it gets.
  *
+ * @see {@link ImportingManifest.Encoded} for the three dependency lists a `package.json` may leave out
  * @category models
  */
 export class ImportingManifest extends S.Class<ImportingManifest, { readonly brand: unique symbol }>(
@@ -592,6 +593,7 @@ export declare namespace ImportingManifest {
   /**
    * `ImportingManifest` as it is written.
    *
+   * @see {@link ImportingManifest} for the schema that reads an absent list as an empty one
    * @category models
    */
   export interface Encoded {
