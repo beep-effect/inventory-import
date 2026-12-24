@@ -104,7 +104,13 @@ it.each([
   "S.asserts(Wire, value)",
   "const Json = S.fromJsonString(S.Unknown)",
   "class Named { static readonly fits = S.is(Named) }",
-  "class Named { static readonly is = S.is(Wire) }"
+  "class Named { static readonly is = S.is(Wire) }",
+  "class Named { readonly is = S.is(Named) }",
+  "class Named { static readonly is = S.is(Named.Wire) }",
+  "const guards = { is: S.is(Wire) }",
+  "const statics = (schema: S.Top) => ({ fits: S.is(schema) })",
+  "const statics = (schema: S.Top) => ({ 'is': S.is(schema) })",
+  "const statics = (owner: Owner) => ({ is: S.is(owner.schema) })"
 ])("builds a type program for the schema operation in %s", (source) => {
   expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source: imported + source }).needed).toBe(true)
 })
@@ -114,6 +120,7 @@ it.each([
   "S.decodeEffect(Wire, { errors: 'all' })",
   "class Named { static readonly is = S.is(Named); static readonly equivalence = S.toEquivalence(this) }",
   "const statics = (schema: S.Top) => ({ is: S.is(schema) })",
+  "const statics = function (schema: S.Top) { return { equivalence: S.toEquivalence(schema) } }",
   "const guard = { is: other.is(Wire) }"
 ])("builds no type program for the settled Schema use in %s", (source) => {
   expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source: imported + source }).needed).toBe(false)

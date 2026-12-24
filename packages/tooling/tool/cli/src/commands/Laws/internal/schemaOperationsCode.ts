@@ -327,21 +327,29 @@ const namesParameter = ({ node, name }: { readonly node: ts.Node; readonly name:
   return false
 }
 
-/**
- * `static readonly is = S.is(Wire)` in `Wire` itself, or `is: S.is(schema)` over a builder's own parameter. The member
- * already carries the operation's name, so the reader has nothing to say.
- */
+/** `is: S.is(schema)` in an object a builder returns, over the builder's own parameter. */
+const builderMember = ({ node, operand }: { readonly node: ts.Node; readonly operand: ts.Expression }): boolean =>
+  ts.isIdentifier(operand) && namesParameter({ node, name: operand.text })
+
+/** `static readonly is = S.is(Wire)` in `Wire` itself, or the same over `this`. */
+const ownStatic = ({
+  member,
+  operand
+}: {
+  readonly member: ts.PropertyDeclaration
+  readonly operand: ts.Expression
+}): boolean =>
+  staticProperty(member) &&
+  (operand.kind === ts.SyntaxKind.ThisKeyword ||
+    (ts.isIdentifier(operand) && member.parent.name?.text === operand.text))
+
+/** A member that already carries the operation's name, on its own class or in a builder: nothing is left to say. */
 const namedMember = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean => {
-  const { parent, arguments: given } = node
-  const operand = given[0]
-  if (P.isUndefined(operand)) return false
-  const named = (name: ts.PropertyName): boolean => ts.isIdentifier(name) && name.text === opName(factory)
-  if (ts.isPropertyAssignment(parent)) {
-    return named(parent.name) && ts.isIdentifier(operand) && namesParameter({ node, name: operand.text })
-  }
-  if (!ts.isPropertyDeclaration(parent) || !staticProperty(parent) || !named(parent.name)) return false
-  if (operand.kind === ts.SyntaxKind.ThisKeyword) return true
-  return ts.isIdentifier(operand) && parent.parent.name?.text === operand.text
+  const { parent } = node
+  const [operand] = node.arguments
+  if (P.isUndefined(operand) || !(ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent))) return false
+  if (!ts.isIdentifier(parent.name) || parent.name.text !== opName(factory)) return false
+  return ts.isPropertyAssignment(parent) ? builderMember({ node, operand }) : ownStatic({ member: parent, operand })
 }
 
 /** The calls the reader can report on: an operation on a schema, or JSON text of an unknown value. */
