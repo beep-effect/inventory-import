@@ -12,6 +12,8 @@ options:
   - "Name the gap and continue"
 recommended: "Browser-wide interception"
 answer: "Browser-wide interception"
+superseded_by:
+  - "explorations/app-mapping-tools/decisions/2026-12-24-the-guard-opens-page-sockets#using Playwright routeWebSocket to refuse page sockets"
 ---
 
 # The guard intercepts every browser target
