@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d1fcc09127c74854f653501e7740423c1c50b68b20cc832f641b1ec9dfd5e96",
+  "review_key": "similar-code:review:v1:65afe173f4708e782ef9502696727a00f774f3f863bc0404ebc000e108cb0066",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Runner settings of two kinds of job. packageChecks gives thirty minutes, three tasks and one test worker, and shortens the property tests when no cache holds them. slowTests gives 25 minutes, two tasks and two workers, and always runs the properties in full."
+}

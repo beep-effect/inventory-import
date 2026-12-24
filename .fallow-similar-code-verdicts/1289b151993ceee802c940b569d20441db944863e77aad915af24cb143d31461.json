@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1289b151993ceee802c940b569d20441db944863e77aad915af24cb143d31461",
+  "review_key": "similar-code:review:v1:d41d3aaf04954f3598b4dc3d8f513e9c1f059ef777df871b5d449dd579252f83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdingsOfTasks lists the tasks of the given names that each workspace has a script for. holdingsOf decides by the kind of a partition's work what it holds, laws and journeys included, and calls holdingsOfTasks for the kinds that run tasks."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f4228c910969b73b8d444ae9dd3ab99254b0dad4070cf90273e03da2e2df703",
+  "review_key": "similar-code:review:v1:71920730c055bd06c1f6f574abab6d641d481e95834db44d6d6bb76e8eb46c7d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Runner settings of two kinds of job. laws takes its width from each caller, stops at its first failure, reads earlier workflow runs and gives fifteen minutes. packageChecks continues past a failure, reads no runs and shortens the property tests when no cache holds them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df9fd3223a455b6b02fa0cbe2868a8f2496a659496274de86aaa81d5a64a6390",
+  "review_key": "similar-code:review:v1:eb9fd6dfb8b818ae9c6fc4630d5a94c1e696f7e2a86e21ae8ada566684c24e81",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain is for a job that starts no turbo run: no width, no workers, no shared cache and no times file. packageChecks sets each of those for a job that does."
+}

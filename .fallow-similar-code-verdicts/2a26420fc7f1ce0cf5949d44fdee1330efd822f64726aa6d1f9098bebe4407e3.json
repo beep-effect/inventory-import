@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a26420fc7f1ce0cf5949d44fdee1330efd822f64726aa6d1f9098bebe4407e3",
+  "review_key": "similar-code:review:v1:4b6ef02424b15733fd319ba1d11dec4493c6e20c9c3b59acdec920730642c07a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "setsOf answers which sets run one file. misplacedFiles calls it for every file, keeps those in no set or in two and writes a sentence for each. One is built on the other."
+}

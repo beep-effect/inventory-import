@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8c70ecf505b88f232261e2c6afbbacae60a065db0e72af7dcf408e8a5f634de",
+  "review_key": "similar-code:review:v1:8e8c9ce59b6e0a7718c57c0207ab52ada197750446e376190076a6ef2565f553",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runOf is the test's caller of workRun: it finds a partition by its name, fills in what a case leaves out and calls workRun, which builds the command. One is built on the other."
+}
