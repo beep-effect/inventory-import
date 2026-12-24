@@ -5,28 +5,23 @@
 
 import { homedir } from "node:os"
 
-import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
-import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { Browser, BrowserContext } from "playwright-core"
+import type { BrowserContext } from "playwright-core"
 import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
@@ -52,123 +47,43 @@ const connectionOf = (browser: object) => {
   return connection
 }
 
-// Temporary hosted controls. Remove this experiment before merging.
-const modes = ["regression", "guarded", "guarded-network", "plain", "attach", "fetch"] as const
-const arms = A.drop(modes, 1)
-type Arm = (typeof modes)[number]
-type Trace = (entry: string) => void
-
-interface WireEvent {
+interface StartupMessage {
   readonly method?: string
   readonly sessionId?: string
-  readonly params?: {
-    readonly sessionId?: string
-    readonly targetInfo?: { readonly openerId?: string }
+  readonly params?: TargetAttached.Encoded & {
+    readonly targetInfo: { readonly openerId?: string }
     readonly requestId?: string
     readonly request?: { readonly url: string }
-    readonly response?: { readonly status: number; readonly url: string }
-    readonly frame?: { readonly url: string }
-    readonly name?: string
     readonly errorText?: string
-    readonly canceled?: boolean
     readonly blockedReason?: string
   }
 }
 
-const networkDetail = (event: WireEvent) => {
-  const data = event.params
-  if (data === undefined) return ""
-  if (event.method === "Network.loadingFailed")
-    return (
-      "error=" +
-      String(data.errorText) +
-      " canceled=" +
-      String(data.canceled) +
-      " blocked=" +
-      String(data.blockedReason)
-    )
-  if (event.method === "Network.responseReceived") return "status=" + String(data.response?.status)
-  return ""
-}
-
-// Playwright already enables Network, Page and lifecycle events. Observe its popup session passively.
-const popupEvents = (trace: Trace) => {
+// Match the script on Playwright's popup session. An unrelated blocked request proves nothing.
+const popupEvidence = (script: string) => {
   let popup: string | undefined
-  let script: string | undefined
-  const scriptUrl = (event: WireEvent) => event.params?.request?.url ?? event.params?.response?.url ?? ""
-  const pageEvent = (event: WireEvent) => {
-    if (event.method === "Page.frameNavigated") trace("frameNavigated " + String(event.params?.frame?.url))
-    if (event.method === "Page.lifecycleEvent") trace("lifecycle " + String(event.params?.name))
+  let request: string | undefined
+  let workerAttached = false
+  const failures: Array<string> = []
+  const attached = (message: StartupMessage) => {
+    const target = message.params?.targetInfo
+    if (target?.type === "worker") workerAttached = true
+    if (message.sessionId === undefined && target?.openerId !== undefined) popup = message.params?.sessionId
   }
-  const record = (event: WireEvent) => {
-    const data = event.params
-    pageEvent(event)
-    const url = scriptUrl(event)
-    if (Str.endsWith(url, "/dedicated.js")) script = data?.requestId
-    if (script !== undefined && data?.requestId === script) trace(String(event.method) + " " + networkDetail(event))
+  const failed = (data: StartupMessage["params"]) => {
+    if (request !== undefined && data?.requestId === request)
+      failures.push(String(data.errorText) + " " + String(data.blockedReason))
   }
-  const isPopup = (event: WireEvent) =>
-    event.method === "Target.attachedToTarget" &&
-    event.sessionId === undefined &&
-    event.params?.targetInfo?.openerId !== undefined
-  return (event: WireEvent) => {
-    if (isPopup(event)) popup = event.params?.sessionId
-    if (popup !== undefined && event.sessionId === popup) record(event)
+  const sent = (data: StartupMessage["params"]) => {
+    if (data?.request?.url === script) request = data.requestId
   }
-}
-
-const control = Effect.fnUntraced(function* ({
-  browser,
-  context,
-  arm,
-  trace
-}: {
-  readonly browser: Browser
-  readonly context: BrowserContext
-  readonly arm: Arm
-  readonly trace: Trace
-}): Effect.fn.Return<void, never, Scope.Scope> {
-  if (arm === "attach") {
-    const session = yield* Effect.promise(() => browser.newBrowserCDPSession())
-    const connection = connectionOf(browser)
-    const send: unknown = Reflect.get(connection, "_rawSend")
-    assertTrue(P.isFunction(send))
-    // Browser-level auto-attach requires flat sessions. Resume only this control's own children.
-    session.on("Target.attachedToTarget", ({ sessionId }) => {
-      Reflect.apply(send, connection, [sessionId, "Runtime.runIfWaitingForDebugger", {}])
-    })
-    yield* Effect.promise(() =>
-      session.send("Target.setAutoAttach", {
-        autoAttach: true,
-        waitForDebuggerOnStart: true,
-        flatten: true
-      })
-    )
+  const network = (message: StartupMessage) => {
+    if (popup === undefined || message.sessionId !== popup) return
+    const data = message.params
+    if (message.method === "Network.requestWillBeSent") sent(data)
+    if (message.method === "Network.loadingFailed") failed(data)
   }
-  if (arm === "fetch") {
-    const session = yield* Effect.promise(() => browser.newBrowserCDPSession())
-    const requests = yield* Queue.unbounded<string>()
-    session.on("Fetch.requestPaused", ({ requestId, request }) => {
-      trace("paused " + request.url)
-      Queue.offerUnsafe(requests, requestId)
-    })
-    yield* Queue.take(requests).pipe(
-      Effect.flatMap((requestId) => Effect.promise(() => session.send("Fetch.continueRequest", { requestId }))),
-      Effect.tap(() => Effect.sync(() => trace("continueRequest acknowledged"))),
-      Effect.forever,
-      Effect.forkScoped
-    )
-    yield* Effect.promise(() =>
-      session.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] })
-    )
-  }
-  yield* Effect.promise(() => context.setOffline(false))
-})
-
-interface StartupMessage {
-  readonly method?: string
-  readonly sessionId?: string
-  readonly params?: TargetAttached.Encoded & NonNullable<WireEvent["params"]>
+  return { attached, network, failures, workerAttached: () => workerAttached }
 }
 
 interface Resume {
@@ -180,11 +95,11 @@ interface Resume {
 // attachment to its parent so a resume on a frame's child cannot pass for the guard's own resume.
 const observeStartup = Effect.fnUntraced(function* ({
   browser,
-  network,
+  evidence,
   trace
 }: {
+  readonly evidence: ReturnType<typeof popupEvidence>
   readonly browser: object
-  readonly network: boolean
   readonly trace: (entry: string) => void
 }): Effect.fn.Return<
   { readonly attached: ReadonlyArray<string>; readonly resumes: ReadonlyArray<Resume> },
@@ -194,13 +109,13 @@ const observeStartup = Effect.fnUntraced(function* ({
   const connection = connectionOf(browser)
   const log: unknown = Reflect.get(connection, "_protocolLogger")
   assertTrue(P.isFunction(log))
-  const record = popupEvents(trace)
   const attached: Array<string> = []
   const targets: Array<{ readonly id: string; readonly type: string; readonly parent: string | undefined }> = []
   const resumes: Array<Resume> = []
   let guard: string | undefined
   const attachedTo = (message: StartupMessage) => {
     if (message.params === undefined) return
+    evidence.attached(message)
     const { sessionId, targetInfo } = message.params
     if (message.sessionId === undefined) attached.push(targetInfo.type)
     const type = targetInfo.type
@@ -229,7 +144,7 @@ const observeStartup = Effect.fnUntraced(function* ({
   assertTrue(
     Reflect.set(connection, "_protocolLogger", (direction: string, message: StartupMessage) => {
       Reflect.apply(log, connection, [direction, message])
-      if (network && direction === "receive") record(message)
+      if (direction === "receive") evidence.network(message)
       if (direction === "send" && message.method === "Runtime.runIfWaitingForDebugger") resumed(message.sessionId)
       else observe(message)
     })
@@ -239,10 +154,8 @@ const observeStartup = Effect.fnUntraced(function* ({
 
 const launchOffline = Effect.fnUntraced(function* ({
   executablePath,
-  guarded,
   persistent
 }: {
-  readonly guarded: boolean
   readonly executablePath: string
   readonly persistent: boolean
 }): Effect.fn.Return<BrowserContext, string, Scope.Scope> {
@@ -252,7 +165,7 @@ const launchOffline = Effect.fnUntraced(function* ({
       Effect.promise(() => chromium.launchPersistentContext("", { executablePath, headless: true, ...options })),
       (opened) => Effect.promise(() => opened.close())
     )
-    if (guarded) yield* nameLaunchedOffline(context)
+    yield* nameLaunchedOffline(context)
     return context
   }
   const browser = yield* Effect.acquireRelease(
@@ -260,7 +173,7 @@ const launchOffline = Effect.fnUntraced(function* ({
     (opened) => Effect.promise(() => opened.close())
   )
   const context = yield* Effect.promise(() => browser.newContext(options))
-  if (guarded) nameOfflineContext(context)
+  nameOfflineContext(context)
   return context
 })
 
@@ -273,14 +186,36 @@ const atEntry = `
   })();
 `
 
-const trial = Effect.fnUntraced(function* ({
-  arm,
-  persistent
+const checkPopup = (input: {
+  readonly committed: boolean
+  readonly answer: unknown
+  readonly evidence: ReturnType<typeof popupEvidence>
+  readonly refusals: ReadonlyArray<string>
+  readonly diagnostic: (reason: string) => string
+}) => {
+  const { answer, committed, evidence, refusals, diagnostic } = input
+  if (answer === null && !committed) {
+    expect(evidence.failures, diagnostic("Unexpected popup script failure")).toEqual([
+      "net::ERR_BLOCKED_BY_RESPONSE coep-frame-resource-needs-coep-header"
+    ])
+    expect(evidence.workerAttached(), diagnostic("A refused script acquired a worker target")).toBe(false)
+    expect(refusals, diagnostic("A refused script sent a request")).toEqual([])
+    return
+  }
+  expect(answer, diagnostic("Expected a guarded popup worker reply")).toBe(true)
+  expect(evidence.workerAttached()).toBe(true)
+  expect(evidence.failures).toEqual([])
+  expect(refusals, diagnostic("Expected only the worker probe to be refused")).toEqual(["Denied worker probe"])
+}
+
+const startup = Effect.fnUntraced(function* ({
+  persistent,
+  committed
 }: {
-  readonly arm: Arm
   readonly persistent: boolean
+  readonly committed: boolean
 }): Effect.fn.Return<
-  string,
+  void,
   HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Scope.Scope
 > {
@@ -290,19 +225,40 @@ const trial = Effect.fnUntraced(function* ({
   const trace = (entry: string) => {
     events.push(entry)
   }
+  const arrivals: Array<string> = []
+  const denied = yield* originFor(
+    HttpServerRequest.HttpServerRequest.pipe(
+      Effect.map((request) => {
+        arrivals.push(request.url)
+        return HttpServerResponse.text("Unexpected worker request")
+      })
+    )
+  )
+  // Check after Chrome closes so even a late arrival fails the trial.
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      expect(arrivals).toEqual([])
+    })
+  )
   let received = false
   const origin = yield* originFor(
     HttpServerRequest.HttpServerRequest.pipe(
       Effect.map((request) => {
         if (request.url === "/dedicated.js") {
-          const response = NodeHttpServerRequest.toServerResponse(request)
-          response.once("finish", () => trace("fixture response finished"))
-          response.once("close", () => trace("fixture response closed"))
           received = true
           trace("fixture received /dedicated.js")
-          return HttpServerResponse.text(atEntry + "postMessage(guarded)", {
-            contentType: "application/javascript"
-          })
+          return HttpServerResponse.text(
+            atEntry +
+              `
+                postMessage("entered")
+                fetch("${denied}/probe", { mode: "no-cors" }).then(
+                  () => postMessage(false), () => postMessage(guarded)
+                )
+              `,
+            {
+              contentType: "application/javascript"
+            }
+          )
         }
         if (request.url === "/shared.js")
           return HttpServerResponse.text(atEntry + "onconnect = ({ports}) => ports[0].postMessage(guarded)", {
@@ -312,21 +268,18 @@ const trial = Effect.fnUntraced(function* ({
           return HttpServerResponse.text(atEntry + "onmessage = ({ports}) => ports[0].postMessage(guarded)", {
             contentType: "application/javascript"
           })
+        if (request.url === "/popup")
+          return HttpServerResponse.html('<script>opener.postMessage("committed", location.origin)</script>')
         return HttpServerResponse.html("<title>Worker startup</title>")
       })
     )
   )
   // Release Chrome before the fixture server that owns its keep-alive connections.
-  const guarded = A.contains(["regression", "guarded", "guarded-network"], arm)
-  const context = yield* launchOffline({ executablePath, persistent, guarded })
+  const context = yield* launchOffline({ executablePath, persistent })
   const browser = context.browser()
   assertTrue(browser !== null)
-  const { attached, resumes } = yield* observeStartup({
-    browser,
-    trace,
-    network: arm !== "guarded" && arm !== "regression"
-  })
-  trace("Chrome " + browser.version())
+  const evidence = popupEvidence(origin + "/dedicated.js")
+  const { attached, resumes } = yield* observeStartup({ browser, trace, evidence })
   const refusals: Array<string> = []
   const diagnostic = (reason: string) =>
     reason +
@@ -341,6 +294,8 @@ const trial = Effect.fnUntraced(function* ({
     A.join(refusals, ", ") +
     ". Fixture received /dedicated.js: " +
     String(received) +
+    ". Script failures: " +
+    A.join(evidence.failures, ", ") +
     ". Startup: " +
     A.join(events, " -> ")
   const stage = (name: string) =>
@@ -348,39 +303,52 @@ const trial = Effect.fnUntraced(function* ({
       duration: "4 seconds",
       orElse: () => Effect.fail(diagnostic("Worker startup stalled at " + name))
     })
-  if (!guarded) yield* control({ browser, context, arm, trace }).pipe(stage("control installation"))
-  else
-    yield* holdBrowser({
-      owner: context,
-      handle: (request) => {
-        if (new URL(request.url).origin !== origin) return Effect.fail("Outside fixture")
-        if (request.url !== origin + "/dedicated.js") return request.proceed
-        trace("Fetch paused /dedicated.js, sending continueRequest")
-        return request.proceed.pipe(
-          Effect.tap(() => Effect.sync(() => trace("continueRequest acknowledged"))),
-          Effect.tapError(() => Effect.sync(() => trace("continueRequest failed")))
-        )
-      },
-      onRefusal: (entry) => {
-        refusals.push(entry.reason)
-      }
-    }).pipe(stage("browser guard installation"))
+  yield* holdBrowser({
+    owner: context,
+    handle: (request) => {
+      if (request.url === denied + "/probe") return Effect.fail("Denied worker probe")
+      if (new URL(request.url).origin !== origin) return Effect.fail("Outside fixture")
+      if (request.url !== origin + "/dedicated.js") return request.proceed
+      trace("Fetch paused /dedicated.js, sending continueRequest")
+      return request.proceed.pipe(
+        Effect.tap(() => Effect.sync(() => trace("continueRequest acknowledged"))),
+        Effect.tapError(() => Effect.sync(() => trace("continueRequest failed")))
+      )
+    },
+    onRefusal: (entry) => {
+      refusals.push(entry.reason)
+    }
+  }).pipe(stage("browser guard installation"))
   const page = yield* Effect.promise(() => context.newPage()).pipe(stage("page creation"))
   yield* Effect.promise(() => page.goto(origin)).pipe(stage("navigation"))
-  // Keep construction in the opener's turn. The popup may not yet be visible to Playwright.
-  const reply = yield* Effect.tryPromise({
+  // A served document can signal only after commit. The blank case must not yield between open and Worker.
+  const popup = yield* Effect.tryPromise({
     try: () =>
       page.evaluate(`(async () => {
-        const popup = window.open("about:blank")
-        const doc = popup.document
+        const committed = ${String(committed)}
+        const popup = window.open(committed ? "/popup" : "about:blank")
+        if (committed) await new Promise(resolve => {
+          const ready = event => {
+            if (event.source !== popup || event.origin !== location.origin || event.data !== "committed") return
+            window.removeEventListener("message", ready)
+            resolve()
+          }
+          window.addEventListener("message", ready)
+        })
         const worker = new popup.Worker(new URL("/dedicated.js", location.href).href)
         const answer = await new Promise((resolve,reject) => {
-          worker.onmessage = event => resolve({guarded: event.data, sameDocument: popup.document === doc})
+          let entered = false
+          worker.onmessage = event => {
+            if (event.data === "entered") entered = true
+            else if (entered && typeof event.data === "boolean") resolve(event.data)
+            else reject(new Error("Unexpected worker message"))
+          }
           worker.onerror = event => {
+            if (!entered && (event.constructor === popup.Event || event.constructor === Event)) return resolve(null)
             const detail = event instanceof popup.ErrorEvent || event instanceof ErrorEvent
               ? "ErrorEvent " + event.message + " at " + event.filename + ":" + event.lineno + ":" + event.colno
               : "plain Event (script load failed)"
-            reject(new Error("Popup worker failed: " + detail + " sameDocument=" + (popup.document === doc)))
+            reject(new Error("Popup worker failed: " + detail))
           }
         })
         worker.terminate()
@@ -389,14 +357,8 @@ const trial = Effect.fnUntraced(function* ({
       })()`),
     catch: (cause) => diagnostic(P.isError(cause) ? cause.message : "Popup evaluation failed")
   }).pipe(stage("popup worker reply"))
-  assertTrue(P.isObject(reply))
-  const popup: unknown = Reflect.get(reply, "guarded")
-  trace("message guarded=" + String(popup) + " sameDocument=" + String(Reflect.get(reply, "sameDocument")))
-  if (arm !== "regression") {
-    yield* Console.log(diagnostic("Popup reply " + arm + " persistent=" + String(persistent)))
-    expect(popup).toBe(guarded)
-    return "reply"
-  }
+  checkPopup({ answer: popup, committed, evidence, refusals, diagnostic })
+  if (committed) return
   const shared = yield* Effect.promise(() =>
     page.evaluate(`(async () => {
         const shared = new SharedWorker("/shared.js")
@@ -434,64 +396,20 @@ const trial = Effect.fnUntraced(function* ({
     { type: "shared_worker", byGuard: true },
     { type: "service_worker", byGuard: true }
   ])
-  expect([popup, shared, service]).toEqual([true, true, true])
-  return "reply"
+  expect([shared, service]).toEqual([true, true])
 }, Effect.scoped)
 
-layer(NodeServices.layer, { excludeTestServices: true })("worker startup", (it) => {
-  it.effect.each([{ persistent: false }, { persistent: true }])(
-    "only the guard resumes shared and service workers and the popup worker starts guarded (persistent=$persistent)",
-    ({ persistent }) => trial({ persistent, arm: "regression" }).pipe(Effect.asVoid),
+layer(NodeServices.layer)("worker startup", (it) => {
+  const contexts = [{ persistent: false }, { persistent: true }]
+  it.effect.each(contexts)(
+    "only the guard resumes shared and service workers and the same-turn popup worker starts guarded or Chrome blocks its script (persistent=$persistent)",
+    ({ persistent }) => startup({ persistent, committed: false }),
     { timeout: 15000 }
   )
-
-  it.effect.each(arms)(
-    "temporary popup controls %s",
-    Effect.fnUntraced(function* (arm: Arm): Effect.fn.Return<void, never, FileSystem.FileSystem> {
-      const outcomes = yield* Effect.forEach(
-        A.range(1, 40),
-        (attempt) => {
-          const persistent = attempt % 2 === 0
-          return trial({ arm, persistent }).pipe(
-            Effect.timeout("15 seconds"),
-            Effect.matchCauseEffect({
-              onSuccess: () => Effect.succeed("reply"),
-              onFailure: (cause) => {
-                const detail = Cause.pretty(cause)
-                const outcome = Str.includes(detail, "plain Event (script load failed)")
-                  ? "load failure"
-                  : "other failure"
-                return Console.log(
-                  "Popup failure " +
-                    arm +
-                    " attempt=" +
-                    String(attempt) +
-                    " persistent=" +
-                    String(persistent) +
-                    " " +
-                    detail
-                ).pipe(Effect.as(outcome))
-              }
-            })
-          )
-        },
-        { concurrency: 1 }
-      )
-      const count = (kind: string) => String(A.filter(outcomes, (outcome) => outcome === kind).length)
-      yield* Console.log(
-        "Popup totals " +
-          arm +
-          " replies=" +
-          count("reply") +
-          " loadFailures=" +
-          count("load failure") +
-          " otherFailures=" +
-          count("other failure")
-      )
-      expect(outcomes).not.toContain("other failure")
-      expect(outcomes).not.toContain("load failure")
-    }),
-    { timeout: 620000 }
+  it.effect.each(contexts)(
+    "a worker in a committed popup must reply guarded (persistent=$persistent)",
+    ({ persistent }) => startup({ persistent, committed: true }),
+    { timeout: 15000 }
   )
 })
 
