@@ -545,7 +545,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
-    weight: 171, // Estimate: slow tests (~56 s) plus the data grid (~115 s).
+    weight: 171, // Estimate: slow tests (~115 s) plus the data grid (~56 s).
     alone: O.none()
   }),
   Partition.make({

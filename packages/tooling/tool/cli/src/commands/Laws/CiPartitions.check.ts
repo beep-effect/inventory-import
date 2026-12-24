@@ -291,12 +291,8 @@ interface Holding {
   readonly part: O.Option<SlowSetName>
 }
 
-/**
- * Browser journey commands kept for local or manual verification and excluded from CI partition coverage.
- *
- * @category constants
- */
-export const localOnlyJourneys: R.ReadonlyRecord<string, string> = {
+/** Browser journey commands kept for local or manual verification and excluded from CI partition coverage. */
+const localOnlyJourneys: R.ReadonlyRecord<string, string> = {
   ImportSample: "local sample-import verification run by hand or by the qa agent",
   ItemEditor: "local item-editor verification run by hand or by the qa agent",
   OfflineImportDraft: "local offline draft verification run by hand or by the qa agent",

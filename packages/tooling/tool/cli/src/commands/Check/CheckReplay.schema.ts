@@ -24,24 +24,7 @@ import { PartitionReach, PartitionWork, bareJobName } from "./CiPartition.schema
 import { partitions, previousPartitionNames } from "./CiPartitions.data.ts"
 import { allocates } from "./CiPlan.rules.ts"
 
-/**
- * One partition evaluated by replay, with the earlier check names whose primary settings it carries.
- *
- * @category models
- */
-export interface ReplayPartition {
-  readonly job: ProfileJob
-  readonly partition: PartitionId
-  readonly name: string
-  readonly previousNames: ReadonlyArray<string>
-}
-
-/**
- * One current partition or earlier split job name checked on a commit, paired with every partition its work reaches.
- *
- * @category models
- */
-export interface ReplayTarget {
+interface ReplayTarget {
   readonly job: ProfileJob
   readonly ids: A.NonEmptyReadonlyArray<PartitionId>
   readonly name: string
@@ -64,29 +47,30 @@ const profileJobOf = (partition: Partition): O.Option<ProfileJob> =>
  *
  * @category constants
  */
-export const replayPartitions: ReadonlyArray<ReplayPartition> = A.flatMap(partitions, (partition) =>
-  O.match(profileJobOf(partition), {
-    onNone: () => A.empty<ReplayPartition>(),
-    onSome: (job) =>
-      A.of<ReplayPartition>({
-        job,
-        partition: partition.id,
-        name: partition.name,
-        previousNames: A.map(
-          A.filter(previousPartitionNames, (previous) => previous.id === partition.id),
-          (previous) => previous.name
-        )
-      })
-  })
+export const replayPartitions: ReadonlyArray<{
+  readonly job: ProfileJob
+  readonly partition: PartitionId
+  readonly name: string
+  readonly previousNames: ReadonlyArray<string>
+}> = A.getSomes(
+  A.map(partitions, (partition) =>
+    O.map(profileJobOf(partition), (job) => ({
+      job,
+      partition: partition.id,
+      name: partition.name,
+      previousNames: A.map(
+        A.filter(previousPartitionNames, (previous) => previous.id === partition.id),
+        (previous) => previous.name
+      )
+    }))
+  )
 )
 
 /**
  * Every current partition name and earlier split name replay reads on a commit, derived from `replayPartitions` and
  * `previousPartitionNames`. An earlier name reaches every partition its work moved to.
- *
- * @category constants
  */
-export const replayTargets: ReadonlyArray<ReplayTarget> = [
+const replayTargets: ReadonlyArray<ReplayTarget> = [
   ...A.map(replayPartitions, (entry): ReplayTarget => ({
     job: entry.job,
     ids: [entry.partition],
@@ -226,10 +210,8 @@ const Red = Ended.pick(["failure", "timed_out"])
 
 /**
  * How one partition or earlier check name ended latest on a commit, among completed runs that contain that name.
- *
- * @category getters
  */
-export const lastCheckConclusion = (options: {
+const lastCheckConclusion = (options: {
   readonly runs: ReadonlyArray<CheckRun>
   readonly name: string
 }): O.Option<string> =>
