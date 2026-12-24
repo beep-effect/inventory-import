@@ -261,7 +261,7 @@ export const ciSecurityCommand = Command.make(
     "fallow's security candidates on the lines changed since a commit, as Markdown in the run's summary and in a pull request's sticky comment. Advisory: never fails on a finding"
   ),
   Command.withDescription(
-    "`ci.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
+    "`ci.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --candidates --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
   ),
   example({
     words: "origin/main 812",

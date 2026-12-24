@@ -33,13 +33,12 @@ args = ["@playwright/mcp@0.0.86", "--headless", "--isolated", "--viewport-size",
 url = "https://mcp.better-auth.com/mcp"
 
 # fallow's MCP server (goals/fallow), the binary of the version the root catalog pins, started from the repository's
-# root so a session in a subfolder finds it. fix_apply edits source and submit_feedback opens a public issue, so both
-# are off.
+# root so a session in a subfolder finds it. fix_apply edits source and feedback opens a public issue, so both are off.
 [mcp_servers.fallow]
 command = "sh"
 args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && exec node_modules/.bin/fallow-mcp"]
 env = { FALLOW_TELEMETRY_DISABLED = "1", FALLOW_UPDATE_CHECK = "off" }
-disabled_tools = ["fix_apply", "submit_feedback"]
+disabled_tools = ["fix_apply", "feedback"]
 
 # The Traits server (goals/traits): the server file of the version the root catalog pins, started from the repository's root
 # on the node the repository pins. `op run` turns the key's reference into the key for this process only; nothing is

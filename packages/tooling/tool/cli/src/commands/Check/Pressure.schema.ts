@@ -173,6 +173,28 @@ export declare namespace PressureShare {
   }
 }
 
+/**
+ * A part of one edit call that the record times
+ *
+ * @see {@link EditStage.Encoded} for the input alternatives including `"Fix"` and `"Advice"`
+ * @category models
+ */
+export const EditStage = LiteralKit(["Fix", "Format", "Laws", "Types", "Advice"]).pipe(
+  $I.annotate("EditStage", { description: "A part of one edit call that the record times" })
+)
+
+export type EditStage = typeof EditStage.Type
+
+export declare namespace EditStage {
+  /**
+   * `EditStage` as it is written.
+   *
+   * @see {@link EditStage} for the schema that distinguishes the cases including `"Fix"` and `"Advice"`
+   * @category models
+   */
+  export type Encoded = "Fix" | "Format" | "Laws" | "Types" | "Advice"
+}
+
 const duration = (description: string) =>
   S.DurationFromMillis.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey)
 
@@ -301,6 +323,19 @@ export class PressureReport extends S.Opaque<PressureReport, { readonly brand: u
           S.annotateKey({ description: "Median measured resident size at hook entry" }),
           S.OptionFromOptionalKey
         ),
+        stages: S.Array(
+          S.Struct({
+            stage: EditStage.pipe(S.annotateKey({ description: "The part of the call" })),
+            samples: Count0.pipe(S.annotateKey({ description: "File records that ran and timed this part" })),
+            p95: duration("Nearest-rank 95th percentile of the part's times")
+          }).pipe(S.annotateKey({ description: "The time of one part of the hook" }))
+        ).pipe(S.annotateKey({ description: "Times by part of the call, in the order they run" })),
+        programsBuilt: Count0.pipe(
+          S.annotateKey({ description: "File records whose schema advice built a TypeScript program" })
+        ),
+        programsKnown: Count0.pipe(
+          S.annotateKey({ description: "File records that say whether one was built, which older records do not" })
+        ),
         bySize: S.Array(
           S.Struct({
             band: S.NonEmptyString.pipe(S.annotateKey({ description: "Range of original file sizes" })),
@@ -372,6 +407,13 @@ export declare namespace PressureReport {
       readonly editP95?: number
       readonly peakP95?: number
       readonly startMedian?: number
+      readonly stages: ReadonlyArray<{
+        readonly stage: EditStage.Encoded
+        readonly samples: number
+        readonly p95?: number
+      }>
+      readonly programsBuilt: number
+      readonly programsKnown: number
       readonly bySize: ReadonlyArray<{ readonly band: string; readonly samples: number; readonly peakP95?: number }>
     }>
     readonly byHook: ReadonlyArray<{

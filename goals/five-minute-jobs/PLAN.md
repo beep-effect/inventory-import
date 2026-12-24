@@ -18,16 +18,18 @@ The [specification](SPEC.md) gives acceptance. Status is one of `todo`, `doing`,
 Step 2's pull requests land one after another, none stacked on another:
 
 1. **Cheaper work and the root laws in nine parts** (#2364). It needs nothing of main's workflow, which every pull
-   request runs. It waits for #2354, which changes the same workflow file.
+   request runs. #2354, which changed the same workflow file, has landed and is merged in.
 2. **The tests, the browser journeys and the model's jobs in named sets**: three or four sets of the app's slow tests,
    weighed again once `WriteLimits.slow.test.ts` is quicker, `Attack.slow.test.ts` apart, two sets of the fold, and the
    mutants of the catalog's domain on a runner of their own.
 3. **The documentation**: one process for every package's documentation checks, one for the generated files, and a site
    that reads only what it publishes.
-4. **The jobs outside `ci.yml`**: the Fallow push, whose vectors job is the only one near the ceiling. It waits for
-   #2354, which rewrites that job. The hold and the reference point need no change, only the census's reading.
+4. **The jobs outside `ci.yml`**: the Fallow push, whose vectors job is the only one near the ceiling, read
+   again now that #2354 has rewritten it. The hold and the reference point need no change, only the census's reading.
+   The similar code review of a pull request starts from smaller slices, so a large change does not scan twice.
 
-The promises law moves to tsrs in the first pull request if its planted violations hold there, otherwise in the third.
+The promises law is on tsrs in the first pull request, with a test that plants a violation for each half. Hosted CI
+answers for it: if one is not refused there, the change moves to the third.
 
 ## Log
 
@@ -45,3 +47,13 @@ The promises law moves to tsrs in the first pull request if its planted violatio
   health badge 46 and 52 (20 runs), Fallow's vectors 73 and 301 (79 runs). Four vector runs went over 300. One took
   3,033, the step that embeds every function for Fallow 4, which #2354 removes. The other three took 301, 352 and 400,
   with 250 to 351 of those seconds in the scan.
+- 2026-12-24. The promises law asks tsrs instead of TypeScript 7.0, three compilers at once, its three halves side by
+  side. A prototype read all 7,480 files on both and found the same 2,560 Promise-typed places and the same 44 raw
+  findings, for 316 CPU-seconds against 619. The compiler still chooses each file's project, so the one file that no
+  tsconfig holds is read as before.
+- 2026-12-24. The [third hosted reading](history/2026-12-24-the-third-hosted-reading.md) of #2364, on the branch's own
+  workflow: eight jobs over 300 seconds, each in a later pull request. The mutants fell from 419 to 282 and the promises
+  law from 272 to 205. The planted Promises are refused by tsrs's half, run by itself; the whole law's tests wait for the
+  next hosted run.
+- 2026-12-24. The second pull request's table was reviewed before it is opened. Its row for the attack tests needs the
+  image's Chrome, and a pull request runs main's workflow, so that step's condition is in the first pull request.

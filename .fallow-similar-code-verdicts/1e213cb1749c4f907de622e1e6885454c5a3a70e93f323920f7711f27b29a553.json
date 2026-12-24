@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:1e213cb1749c4f907de622e1e6885454c5a3a70e93f323920f7711f27b29a553",
-  "review_key": "similar-code:review:v1:73573d0ee994ddc76a65d906e0928a4e516883c830bf85ac82cae59535356bb9",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "linkResolver indexes the names of a model's records to say where a written link goes. modelOf reads packages into that model. Both fill a map, keyed by different things and for different answers."
-}

@@ -11,11 +11,14 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Sink from "effect/Sink"
+import * as Stdio from "effect/Stdio"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -27,8 +30,18 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import type { EditDone } from "../src/commands/Hook/EditOnce.schema.ts"
 import { editNotice } from "../src/commands/Hook/EditOnce.schema.ts"
 import type { EditFixes } from "../src/commands/Hook/EditOnce.task.ts"
-import { EDIT_HOOK_DEADLINE, adviceInTime, withinDeadline, writtenOnce } from "../src/commands/Hook/EditOnce.task.ts"
+import {
+  EDIT_HOOK_DEADLINE,
+  adviceFits,
+  adviceGroups,
+  adviceInTime,
+  deliver,
+  judgedReply,
+  withinDeadline,
+  writtenOnce
+} from "../src/commands/Hook/EditOnce.task.ts"
 import type { EditWrite } from "../src/commands/Hook/Hook.schema.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import { exportsLaw, lets, stopping } from "./support/toyLaws.ts"
 import { inGitTree, inTree } from "./support/tree.ts"
@@ -318,6 +331,48 @@ describe("hook edit's fixing, before it formats", () => {
     })
   )
 })
+
+it("starts a program only while the reply it delays can still arrive", () => {
+  expect(adviceFits(EDIT_HOOK_DEADLINE)).toBe(true)
+  expect(adviceFits(Duration.seconds(5))).toBe(true)
+  expect(adviceFits(Duration.millis(4999))).toBe(false)
+  expect(adviceFits(Duration.zero)).toBe(false)
+})
+
+it("shares a program between the files of one checkout, and gives a file of globals its own", () => {
+  const candidate = (at: { readonly root: string; readonly file: string }) => ({ ...at, separate: false })
+  const first = candidate({ root: "/a", file: "first.ts" })
+  const second = candidate({ root: "/a", file: "second.ts" })
+  const elsewhere = candidate({ root: "/b", file: "first.ts" })
+  const globals = { root: "/a", file: "globals.ts", separate: true }
+  const groups = adviceGroups([first, elsewhere, globals, second])
+  expect(groups).toHaveLength(3)
+  expect(groups).toContainEqual([first, second])
+  expect(groups).toContainEqual([elsewhere])
+  expect(groups).toContainEqual([globals])
+})
+
+it("says the type reply when the laws ran out of time, and reports a timeout only when neither answered", () => {
+  const types = { refusal: O.some("a.ts:1:1 TS2322"), hint: "", refused: [] }
+  expect(judgedReply({ judging: O.none(), types: O.some(types) })).toEqual({ answer: O.some(types), timedOut: false })
+  expect(judgedReply({ judging: O.none(), types: O.none() })).toEqual({ answer: O.none(), timedOut: true })
+  expect(judgedReply({ judging: O.some(O.none()), types: O.none() })).toEqual({ answer: O.none(), timedOut: false })
+})
+
+it.effect(
+  "counts a call's files as delivered when its one object went out, and none when the write failed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const recipient = { shared: false, harness: O.none(), relay: false }
+    const answers = [O.some({ refusal: O.none(), hint: "one", refused: [] }), O.none()]
+    const closed = Stdio.layerTest({ stdout: () => Sink.die("closed") })
+    const sent = yield* deliver({ answers, recipient }).pipe(within(Stdio.layerTest({})))
+    const lost = yield* deliver({ answers, recipient }).pipe(within(closed))
+    const silent = yield* deliver({ answers: [O.none(), O.none()], recipient }).pipe(within(closed))
+    expect(sent).toEqual({ refused: false, complete: 2 })
+    expect(lost).toEqual({ refused: false, complete: 0 })
+    expect(silent).toEqual({ refused: false, complete: 2 })
+  })
+)
 
 it("keeps a slow file from spending another file's time for advice", () => {
   const setup = 3000

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f08eb8ed77e1512f8875755faa2da7811955260f55cd1646b937b67190bebe01",
+  "review_key": "similar-code:review:v1:9862245255111f7fb4e152e9f831f96c4ad33b818e2aa8234cc7fe22316668a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf joins the records of every file into a model and calls linkResolver for its links. linkResolver indexes the records by name and place to say which one a written link means. Caller and callee."
+}

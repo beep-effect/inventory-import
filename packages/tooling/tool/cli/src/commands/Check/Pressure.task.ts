@@ -38,6 +38,7 @@ import { previousPartitionNames } from "./CiPartitions.data.ts"
 import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
+  EditStage,
   FirstDiagnostic,
   PressureReport,
   PressureShare,
@@ -264,6 +265,24 @@ const fileBand = (record: EditRecord): string => {
 const memoryRank = (at: { readonly sizes: ReadonlyArray<ByteSize.ByteSize>; readonly percentile: number }) =>
   nearestRank({ sorted: A.sort(at.sizes, ByteSize.Order), percentile: at.percentile })
 
+/** The time of one part of a call, none when the call did not run it or did not record it. */
+const stageMs = (at: { readonly ms: EditRecord["ms"]; readonly stage: EditStage }): O.Option<number> => {
+  const { ms } = at
+  return EditStage.match(at.stage, {
+    Fix: () => O.some(ms.fix),
+    Format: () => ms.format,
+    Laws: () => ms.laws,
+    Types: () => ms.types,
+    Advice: () => ms.advice
+  })
+}
+
+const stageCosts = (calls: ReadonlyArray<EditRecord>) =>
+  A.map(EditStage.literals, (stage) => {
+    const durations = A.map(A.getSomes(A.map(calls, ({ ms }) => stageMs({ ms, stage }))), Duration.millis)
+    return { stage, samples: durations.length, p95: ranked({ durations, percentile: 95 }) }
+  })
+
 /** Pool harnesses for the version ceiling and split measured peaks by original file size. */
 const costsByDigest = (records: ReadonlyArray<EditRecord>): PressureReport["byDigest"] =>
   R.collect(
@@ -282,6 +301,9 @@ const costsByDigest = (records: ReadonlyArray<EditRecord>): PressureReport["byDi
         editP95,
         peakP95: memoryRank({ sizes: peaks, percentile: 95 }),
         startMedian: memoryRank({ sizes: starts, percentile: 50 }),
+        stages: stageCosts(calls),
+        programsBuilt: A.length(A.filter(calls, (call) => O.contains(call.programBuilt, true))),
+        programsKnown: A.length(A.filter(calls, (call) => O.isSome(call.programBuilt))),
         bySize
       }
     }
@@ -411,6 +433,10 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
     O.match(value, { onNone: () => "not measured", onSome: ByteSize.format })
   const versions = A.flatMap(report.byDigest, (row) => [
     `version ${labelOf(row.hookDigest)}  calls ${row.editCalls}  p95 ${shown(row.editP95)}  peak p95 ${peak(row.peakP95)}  start RSS median ${peak(row.startMedian)}`,
+    `  ${A.join(
+      A.map(row.stages, ({ stage, samples, p95 }) => `${Str.toLowerCase(stage)} p95 ${shown(p95)} (${samples})`),
+      "  "
+    )}  programs ${row.programsBuilt} of ${row.programsKnown}`,
     ...A.map(row.bySize, (size) => `  file ${size.band}  samples ${size.samples}  peak p95 ${peak(size.peakP95)}`)
   ])
   const costs = A.map(

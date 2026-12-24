@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5317710bc0c6843028dc950fb49b193fa4903251f06c726ff70bff1665ec175b",
+  "review_key": "similar-code:review:v1:2d4dae70fdb25972b212f7492e113ba888a4135879bcc412f7a6a9809d16359e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readPackage finds a package's compiler configs, keeps one program for each and calls readPackageFile for every file. readPackageFile looks for one file in those programs and reads it, or names it unread. Caller and callee."
+}
