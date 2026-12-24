@@ -29,7 +29,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Separation: 42. role caps, organization and the acting member constrain each command"]
+      "trialStories": ["Separation: 42. role caps, organization and the acting member constrain each command"],
+      "seconds": 4
     },
     {
       "key": "review-digest",
@@ -41,7 +42,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["WorkItem: 33. missing, changed and ruled proposals have distinct refusals"]
+      "trialStories": ["WorkItem: 33. missing, changed and ruled proposals have distinct refusals"],
+      "seconds": 4
     },
     {
       "key": "review-head",
@@ -53,7 +55,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["WorkItem: 32. every command rejects a stale head, including a competing review"]
+      "trialStories": ["WorkItem: 32. every command rejects a stale head, including a competing review"],
+      "seconds": 4
     },
     {
       "key": "recorded-clock",
@@ -65,7 +68,8 @@
       "new": "at",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["WorkItem: 40. moving the clock back cannot backdate the recorded publication"]
+      "trialStories": ["WorkItem: 40. moving the clock back cannot backdate the recorded publication"],
+      "seconds": 4
     }
   ]
 }

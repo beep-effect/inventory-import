@@ -25,7 +25,8 @@
       "new": "NotChecked: \"Fails\"",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"]
+      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"],
+      "seconds": 4
     },
     {
       "key": "reason-step",
@@ -37,7 +38,8 @@
       "new": "Waits on step {$step}#{$goal}",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"]
+      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"],
+      "seconds": 4
     },
     {
       "key": "reason-pull-request",
@@ -49,7 +51,8 @@
       "new": "Waits on issue {$number}",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"]
+      "trialStories": ["Catalogs: 8. gives each case its own words and distinguishes an unavailable probe"],
+      "seconds": 4
     }
   ]
 }

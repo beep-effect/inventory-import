@@ -29,7 +29,8 @@
       "new": "export const dailyModelCalls = 41\n",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance", "ModelCall: is forty"]
+      "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance", "ModelCall: is forty"],
+      "seconds": 4
     },
     {
       "key": "purpose-view",
@@ -41,7 +42,8 @@
       "new": "[\"Suggest\", \"Score\"] as const",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"]
+      "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"],
+      "seconds": 4
     },
     {
       "key": "purpose-suggest",
@@ -53,7 +55,8 @@
       "new": "[\"View\", \"Score\"] as const",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"]
+      "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"],
+      "seconds": 4
     },
     {
       "key": "purpose-score",
@@ -65,7 +68,8 @@
       "new": "[\"View\", \"Suggest\"] as const",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"]
+      "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"],
+      "seconds": 4
     },
     {
       "key": "usedup-sentence",
@@ -78,7 +82,8 @@
       "new": "They come back at midnight.",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance"]
+      "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance"],
+      "seconds": 4
     },
     {
       "key": "uncounted-sentence",
@@ -93,7 +98,8 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceAnswer: keeps the exact sentence for calls that could not be counted, which tells the person to try again"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "usedup-status",
@@ -105,7 +111,8 @@
       "new": "httpApiStatus: 500",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"]
+      "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"],
+      "seconds": 4
     },
     {
       "key": "uncounted-status",
@@ -118,7 +125,8 @@
       "new": "httpApiStatus: 500",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"]
+      "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"],
+      "seconds": 4
     },
     {
       "key": "usedup-reason",
@@ -136,7 +144,8 @@
         "AllowanceAnswer: refuses a missing reason on a used-up allowance",
         "AllowanceAnswer: refuses a whitespace-only reason on a used-up allowance",
         "AllowanceAnswer: refuses a 1,001-character reason on a used-up allowance"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "uncounted-answer",
@@ -148,7 +157,8 @@
       "new": "UsedUp.make({ reason })",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"]
+      "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"],
+      "seconds": 4
     },
     {
       "key": "uncounted-kind",
@@ -160,7 +170,8 @@
       "new": "Tuple.make(Taken, UsedUp)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"]
+      "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"],
+      "seconds": 4
     }
   ]
 }

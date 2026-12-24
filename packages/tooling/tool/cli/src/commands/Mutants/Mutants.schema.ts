@@ -205,7 +205,7 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
     seconds: Seconds.pipe(
       S.annotateKey({
         description:
-          "What a run of its recorded evidence alone took on a hosted runner, by which a night's parts are dealt; left out until one was timed"
+          "The seconds its recorded evidence alone takes on a hosted runner, by which a night's parts are dealt; left out until one is known"
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)

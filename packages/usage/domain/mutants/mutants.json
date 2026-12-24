@@ -59,7 +59,8 @@
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
         "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-viewer-purpose",
@@ -75,7 +76,8 @@
       "trialStories": [
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-notpermitted-required",
@@ -92,7 +94,8 @@
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
         "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-otherorg",
@@ -108,7 +111,8 @@
       "trialStories": [
         "Allowance: a member of another organization is refused a call from this one, and nothing is counted",
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-order",
@@ -123,7 +127,8 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-limit",
@@ -138,7 +143,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-limit-bound",
@@ -153,7 +159,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-dayusedup-day",
@@ -168,7 +175,8 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-rollover",
@@ -184,7 +192,8 @@
       "trialStories": [
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-rollover-fresh",
@@ -206,7 +215,8 @@
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-rollover-sameday",
@@ -221,7 +231,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-rollover-backward",
@@ -234,7 +245,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["ADayChangesOnlyForward"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 10
     },
     {
       "key": "takecall-first-calltaken-organization",
@@ -255,7 +267,8 @@
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-first-calltaken-day",
@@ -276,7 +289,8 @@
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-first-calltaken-by",
@@ -297,7 +311,8 @@
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-first-calltaken-purpose",
@@ -316,7 +331,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-first-nothing",
@@ -338,7 +354,8 @@
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-next-calltaken-organization",
@@ -355,7 +372,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-next-calltaken-day",
@@ -368,7 +386,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["ADayChangesOnlyForward"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 10
     },
     {
       "key": "takecall-next-calltaken-by",
@@ -385,7 +404,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-next-calltaken-purpose",
@@ -402,7 +422,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "takecall-next-nothing",
@@ -420,7 +441,8 @@
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "evolve-sameday",
@@ -435,7 +457,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "evolve-sameday-taken",
@@ -452,7 +475,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "evolve-sameday-organization",
@@ -466,7 +490,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["AnAllowanceNeverChangesOrganization"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 10
     },
     {
       "key": "evolve-fresh-taken",
@@ -485,7 +510,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a full day still checks the role and organization before its quota"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "evolve-newday-taken",
@@ -503,7 +529,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 10
     },
     {
       "key": "evolve-newday-day",
@@ -522,7 +549,8 @@
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "evolve-newday-organization",
@@ -535,7 +563,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["AnAllowanceNeverChangesOrganization"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 10
     },
     {
       "key": "view-sameday",
@@ -555,7 +584,8 @@
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "view-sameday-taken",
@@ -573,7 +603,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "view-newday-taken",
@@ -594,7 +625,8 @@
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "view-newday-day",
@@ -615,7 +647,8 @@
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "view-validate",
@@ -631,7 +664,8 @@
       "trialStories": [
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
         "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "days-validate-admin",
@@ -646,7 +680,8 @@
       "trialRules": [],
       "trialStories": [
         "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "days-kept",
@@ -661,7 +696,8 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "dayof-floor",
@@ -679,7 +715,8 @@
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty",
         "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "lefton-today",
@@ -695,7 +732,8 @@
       "trialStories": [
         "AllowanceLeft: is forty less what today took, for every count from none to one past the limit",
         "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "lefton-ahead",
@@ -710,7 +748,8 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceLeft: counts a state one day ahead of the reader's clock against that day, as decide does"
-      ]
+      ],
+      "seconds": 4
     },
     {
       "key": "lefton-zero",
@@ -723,7 +762,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceLeft: is forty less what today took, for every count from none to one past the limit"]
+      "trialStories": ["AllowanceLeft: is forty less what today took, for every count from none to one past the limit"],
+      "seconds": 4
     },
     {
       "key": "lefton-full",
@@ -739,7 +779,8 @@
       "trialStories": [
         "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty",
         "AllowanceLeft: reads all forty for an allowance that has taken no call"
-      ]
+      ],
+      "seconds": 4
     }
   ]
 }
