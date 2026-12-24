@@ -10,6 +10,6 @@ import * as Effect from "effect/Effect"
 import { subscriptionTrial } from "./Subscription.fixture.ts"
 
 Effect.gen(function* () {
-  const origin = yield* Config.string("APP_MAP_FIXTURE_ORIGIN")
+  const origin = yield* Config.String("APP_MAP_FIXTURE_ORIGIN")
   yield* subscriptionTrial(origin)
 }).pipe(Effect.scoped, Effect.provide(BunServices.layer), BunRuntime.runMain)

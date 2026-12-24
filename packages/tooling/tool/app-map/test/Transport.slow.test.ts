@@ -1,0 +1,100 @@
+/**
+ * The capture browser must not open native transports even in a world without the document script.
+ * @packageDocumentation
+ */
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { installSocketGuard } from "../src/ReadGuard.task.ts"
+import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
+import { transportProbe } from "./fixtures/Transport.fixture.ts"
+
+const attempt = (port: number) => `(async () => {
+  const peers = []
+  const attempts = []
+  for (const host of ["127.0.0.1","transport.test"]) {
+    const endpoint = host + ":${port}"
+    for (const name of ["WebSocket","WebSocketStream","WebTransport"]) {
+      if (!(name in globalThis)) continue
+      attempts.push(name + " " + host)
+      try {
+        const peer = new globalThis[name]((name === "WebTransport" ? "https://" : "ws://") + endpoint + "/probe")
+        peers.push(peer)
+        peer.ready?.catch(() => {})
+        peer.opened?.catch(() => {})
+        peer.closed?.catch(() => {})
+      } catch {}
+    }
+    for (const transport of ["udp","tcp"]) {
+      attempts.push(transport + " " + host)
+      try {
+        const peer = new RTCPeerConnection({iceServers:[{urls:"turn:" + endpoint + "?transport=" + transport,username:"test",credential:"test"}]})
+        peers.push(peer)
+        peer.createDataChannel("trial")
+        await peer.setLocalDescription(await peer.createOffer())
+      } catch {}
+    }
+  }
+  await new Promise(resolve => setTimeout(resolve,1500))
+  for (const peer of peers) { try { peer.close() } catch {} }
+  return attempts
+})()`
+
+layer(NodeServices.layer)("capture browser transports", (it) => {
+  it.effect(
+    "denies loopback and mapped hosts in page and isolated worlds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const { port, arrivals } = yield* transportProbe()
+      expect(arrivals).toEqual(["tcp", "udp"])
+      const { context } = yield* fixtureBrowser({ ownerTransport: true, probeHost: true })
+      const refusals: string[] = []
+      yield* installSocketGuard({
+        context,
+        onRefusal: (refusal) => {
+          refusals.push(refusal.url)
+        }
+      })
+      yield* Effect.promise(() =>
+        context.route("http://127.0.0.1/**", (route) =>
+          route.fulfill({ contentType: "text/html", body: "<title>probe</title>" })
+        )
+      )
+      const page = yield* Effect.promise(() => context.newPage())
+      yield* Effect.promise(() => page.goto("http://127.0.0.1/"))
+      const session = yield* Effect.promise(() => context.newCDPSession(page))
+      const { frameTree } = yield* Effect.promise(() => session.send("Page.getFrameTree"))
+      const world = yield* Effect.promise(() =>
+        session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "transport trial" })
+      )
+      for (const contextId of [undefined, world.executionContextId]) {
+        const result = yield* Effect.promise(() =>
+          session.send("Runtime.evaluate", {
+            expression: attempt(port),
+            awaitPromise: true,
+            returnByValue: true,
+            ...(contextId === undefined ? {} : { contextId })
+          })
+        )
+        expect(result.exceptionDetails).toBeUndefined()
+        for (const host of ["127.0.0.1", "transport.test"]) {
+          for (const name of ["WebSocket", "WebTransport", "udp", "tcp"])
+            expect(result.result.value).toContain(name + " " + host)
+        }
+        expect(arrivals).toEqual(["tcp", "udp"])
+      }
+      expect(refusals).toHaveLength(2)
+      yield* Effect.promise(() => session.detach())
+    }, Effect.scoped),
+    { timeout: 15000 }
+  )
+})

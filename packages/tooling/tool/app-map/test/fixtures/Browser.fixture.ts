@@ -18,7 +18,7 @@ import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { nameLaunchedOffline, openOwnedBrowser } from "../../src/OwnedBrowser.task.ts"
+import { launchSettings, nameLaunchedOffline, openOwnedBrowser } from "../../src/OwnedBrowser.task.ts"
 import { makeRawFolder } from "../../src/RawFolder.task.ts"
 
 // A raw folder of the fixture's own under the home directory, removed when the test's scope closes.
@@ -32,7 +32,12 @@ const fixtureRawFolder = Effect.gen(function* () {
 
 /** Close the trial browser before releasing its profile directory. */
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
-  options: { readonly offline?: boolean; readonly driverEndpoint?: boolean; readonly ownerTransport?: boolean } = {}
+  options: {
+    readonly offline?: boolean
+    readonly driverEndpoint?: boolean
+    readonly ownerTransport?: boolean
+    readonly probeHost?: boolean
+  } = {}
 ): Effect.fn.Return<
   { readonly context: BrowserContext; readonly raw: string },
   string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -40,7 +45,13 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
 > {
   const paths = yield* Path.Path
   const raw = yield* fixtureRawFolder
+  const display = options.probeHost === true ? yield* launchSettings({ headless: true, onScreen: false }) : undefined
   const context = yield* openOwnedBrowser({
+    ...(display === undefined
+      ? {}
+      : {
+          display: { env: display.env, args: [...display.args, "--host-resolver-rules=MAP transport.test 127.0.0.1"] }
+        }),
     lock: paths.join(raw, "session.lock"),
     raw,
     targetDirectory: homedir(),
