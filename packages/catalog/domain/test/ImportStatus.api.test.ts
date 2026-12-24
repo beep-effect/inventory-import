@@ -363,7 +363,7 @@ describe("ImportStatus, read in process through Session", () => {
   it("is served to a member's browser, and the server's Api reads nothing", () => {
     const views = (serves: ReadonlyArray<Servable>) =>
       A.flatMap(serves, (one) => (one.kind === "View" ? [one.viewName] : []))
-    expect(views(CatalogMemberApi.serves)).toEqual(["ImportStatus"])
+    expect(views(CatalogMemberApi.serves)).toEqual(["ImportStatus", "ItemsSettled"])
     expect(views(CatalogServerApi.serves)).toEqual([])
   })
 

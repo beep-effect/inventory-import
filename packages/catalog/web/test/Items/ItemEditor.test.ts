@@ -696,8 +696,7 @@ describe("an item edited again after its save has answered, before the table is 
             MutableRef.incrementAndGet(reads) === 1
               ? member.ItemsPage(input, options)
               : Deferred.await(late).pipe(Effect.andThen(member.ItemsPage(input, options)))
-          ),
-        ImportStatus: { ...member.ImportStatus, watch: itemsModelStart.status }
+          )
       }
       const registry = yield* registryOnTestClock({
         ...registryStart,

@@ -274,8 +274,9 @@ const firstOf = <A, E>(frames: Stream.Stream<A, E>): Effect.Effect<unknown> =>
 type Calls = (client: Client) => A.NonEmptyReadonlyArray<Effect.Effect<unknown>>
 
 /**
- * Every way a client asks for each read the Api serves, on the import `ana` staged: a view's five, a stream's four and
- * a query's one. What a signed-in member is answered is each read's own file (`ImportReview.api.test.ts` and the like).
+ * Every way a client asks for each read the Api serves, on the import `ana` staged, or on its organization where that
+ * is the read's key: a view's five, a stream's four and a query's one. What a signed-in member is answered is each read's
+ * own file (`ImportReview.api.test.ts` and the like).
  */
 const readCases: R.ReadonlyRecord<string, Calls> = {
   ImportStatus: ({ ImportStatus: view }) => [
@@ -284,6 +285,14 @@ const readCases: R.ReadonlyRecord<string, Calls> = {
     answer(view.list(importId)),
     firstOf(view.watch(importId)),
     firstOf(view.events(importId))
+  ],
+  // Nothing has settled there yet: `events` still says first that it is caught up, so no read here waits.
+  ItemsSettled: ({ ItemsSettled: view }) => [
+    answer(view.get(ana.organizationId)),
+    answer(view.snapshot(ana.organizationId)),
+    answer(view.list(ana.organizationId)),
+    firstOf(view.watch(ana.organizationId)),
+    firstOf(view.events(ana.organizationId))
   ],
   ImportActs: ({ ImportActs: stream }) => [
     answer(stream.peek(importId)),

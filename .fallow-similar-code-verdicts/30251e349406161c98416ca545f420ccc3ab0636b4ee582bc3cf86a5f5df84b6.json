@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:30251e349406161c98416ca545f420ccc3ab0636b4ee582bc3cf86a5f5df84b6",
-  "review_key": "similar-code:review:v1:e0331e26e621b688f0581c0acd4ef8fca1132af1e9cc272e84aa96413a30f0f0",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "follow is the shared body; followItemsArriving is the public entry that calls it with the arrival watch. Already consolidated: the wrapper exists only to name the moment."
-}

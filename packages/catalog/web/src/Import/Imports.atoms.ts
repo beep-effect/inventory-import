@@ -57,7 +57,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import type { CatalogClient, Client } from "../Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { forgetDraft } from "../Draft/Draft.runtime.ts"
-import { followItemsLeaving } from "../Items/ItemsArrival.atoms.ts"
+import { expectItemsSettled } from "../Items/ItemsSettled.atoms.ts"
 import { importTableOf, importViewOf, openWorkbookOf, takeBacksOutOf } from "./ImportView.atoms.ts"
 import { afterImportChange } from "./Imports.data.ts"
 import { putView } from "./Imports.runtime.ts"
@@ -358,8 +358,8 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
 )
 
 /**
- * Takes a confirmed import back: its new view is put in place at once, and the Items page is asked again when the
- * take-back's items have left.
+ * Takes a confirmed import back: its new view is put in place at once, and an open Items page asks once more
+ * when the take-back's items have left (`itemsSettledFollowed`).
  *
  * @category programs
  */
@@ -385,7 +385,7 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
                 ...catalogKeys.itemFacets,
                 ...catalogKeys.changes
               ])
-              followItemsLeaving({ registry, view: done })
+              expectItemsSettled({ registry, view: done })
             })
           )
         ),

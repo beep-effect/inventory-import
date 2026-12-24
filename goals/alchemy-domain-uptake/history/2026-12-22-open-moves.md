@@ -68,7 +68,7 @@ The [edit property](../../../packages/catalog/domain/test/EditItem.property.test
 [mutant definitions](../../../packages/catalog/domain/mutants/mutants.json) include the delayed read.
 Record which mutations the tests catch, particularly accepting any version in tests-28.
 For host-24 remove a handler in an isolated check, verify the type error and exercise the
-boundary and remaining port checks. [ItemsArrival](../../../packages/catalog/web/src/Items/ItemsArrival.atoms.ts)
+boundary and remaining port checks. [ItemsArrival](https://github.com/beep-effect/inventory-import/blob/0c3df6cb64a1e18c8bc4b9afba1f645697cc238a/packages/catalog/web/src/Items/ItemsArrival.atoms.ts)
 follows this tab's import. Check an already open Items page in another tab against the
 [one-event decision](../../../explorations/alchemy-domain/decisions/2026-12-04-the-items-page-learns-of-an-import-by-one-event.md)
 for web-32.
