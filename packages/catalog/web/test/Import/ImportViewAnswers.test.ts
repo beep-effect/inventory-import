@@ -112,8 +112,8 @@ it.effect(
     const answer = yield* Deferred.make<ImportView>()
     const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
-    // The catalog's model answers the Items page; the import's status, which the take-back follows until its items
-    // have left, says nothing in this test.
+    // The catalog's model answers the Items page. Nothing follows the count of finished take-backs in this test, so
+    // each read here is one the answer itself asked for.
     const model = yield* itemsModelWith({
       ...itemsModelStart,
       page: () =>
