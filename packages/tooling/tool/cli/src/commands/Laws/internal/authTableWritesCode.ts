@@ -438,7 +438,7 @@ const nestedChildrenOf = (input: { readonly node: Node; readonly evaluatedSql: b
 const sqlSite = ({ offset, statement }: { readonly offset: number; readonly statement: string }): WriteSite => {
   const deleted = Str.match(
     Str.toLowerCase(statement),
-    /^delete\s+from\s+(?:only\s+)?(?:[^.]+\.)?["`\[]?(apikey|member|organization)["`\]]?$/
+    /^delete\s+from\s+(?:only\s+)?(?:[^.]+\.)?["`[]?(apikey|member|organization)["`\]]?$/
   ).pipe(O.flatMap((parts) => A.get(parts, 1)))
   return { offset, deleted }
 }

@@ -39,6 +39,7 @@ import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
 import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
 import { demoInvitation } from "@inventory/access-host/DemoInvitation.table"
+import { demoReturn } from "@inventory/access-host/DemoReturn.table"
 import { deviceCode } from "@inventory/access-host/DeviceCode.table"
 import { invitation } from "@inventory/access-host/Invitation.table"
 import { jwks } from "@inventory/access-host/Jwks.table"
@@ -85,6 +86,7 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
   organizationRecord,
   organizationWriter,
   user,
+  demoReturn,
   demoInvitation,
   passkey,
   member,

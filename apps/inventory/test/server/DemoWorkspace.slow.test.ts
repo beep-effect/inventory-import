@@ -8,6 +8,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -50,7 +51,7 @@ import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/
 import { authDatabaseOver, sessionsOver } from "@inventory/model-app/SignIn"
 
 import { UsernameDirectoryMemory } from "../../src/server/UsernameDirectory.layer.ts"
-import { CatalogTwins, TestDatabase, settingsLayer, testSettings } from "./support/app.ts"
+import { CatalogTwins, TestDatabase, testSettings } from "./support/app.ts"
 
 const site = new URL("https://inventory-review.example.test")
 const encode = S.encodeEffect(S.fromJsonString(DemoEntry))
@@ -176,7 +177,10 @@ it.live(
       assertNone(account.activeOrganizationId)
     },
     // The model reads the site's signing secret when verdictOf checks each cookie.
-    Effect.provide(settingsLayer({ ...testSettings, BETTER_AUTH_URL: site.origin, PWNED_PASSWORD_CHECK: "false" }))
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromUnknown({ ...testSettings, BETTER_AUTH_URL: site.origin, PWNED_PASSWORD_CHECK: "false" })
+    )
   ),
   120_000
 )
