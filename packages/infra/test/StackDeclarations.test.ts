@@ -1019,6 +1019,35 @@ layer(
   )
 })
 
+for (const phase of ["D1", "Standby", "Postgres"]) {
+  layer(
+    declarationLayer({
+      stage: "staging",
+      env: {
+        STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
+        STAGING_AUTH_STORE: phase,
+        STAGING_AUTH_NEON_ORG: "org-synthetic"
+      }
+    })
+  )(`staging on ${phase}`, (it) => {
+    it.effect(
+      "blocks removal only while the retained store is unreachable",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<typeof inventoryForStage>,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+      > {
+        yield* inventoryForStage
+        const bindings = modelEnv(yield* Alchemy.Stack)
+        if (phase === "Standby") expect(bindings).toHaveProperty("AUTH_RETAINED_COPY", "true")
+        else expect(bindings).not.toHaveProperty("AUTH_RETAINED_COPY")
+        if (phase === "Postgres") expect(bindings).toHaveProperty("AUTH_DATABASE")
+        else expect(bindings).not.toHaveProperty("AUTH_DATABASE")
+      })
+    )
+  })
+}
+
 const switchNames = ["AUTH_TURNSTILE_SITE_KEY", "AUTH_TURNSTILE_SECRET", "AUTH_TRIAL_PLUGIN_ROUTES"]
 
 layer(

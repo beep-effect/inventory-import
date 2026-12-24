@@ -126,6 +126,7 @@ export class DepartureStatus extends S.Opaque<DepartureStatus, { readonly brand:
       "More",
       "BusyWriter",
       "BusyRemoval",
+      "RetainedCopy",
       "WrongSlug",
       "Missing",
       "AlreadyRemoved",
@@ -148,6 +149,7 @@ export declare namespace DepartureStatus {
       | "More"
       | "BusyWriter"
       | "BusyRemoval"
+      | "RetainedCopy"
       | "WrongSlug"
       | "Missing"
       | "AlreadyRemoved"

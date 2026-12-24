@@ -165,8 +165,9 @@ Organization removal closes history reads and writes before starting the Git pur
 that storage is unavailable during the purge, retry the same confirmed request. Git releases the name
 first. Each retry uses the saved repository ID to restart the purge until the repository object is gone
 and its storage prefix is empty. An organization without a repository skips this step.
-Keep the staging model’s private `CATALOGUE` binding on rollback so that
-deletion and any pending history deliveries still reach Git. Production requires separate review.
+Roll staging back only to a revision that supports organization removal and import history. Keep the model’s
+private `CATALOGUE` binding. Older revisions ignore it, leave pending history undelivered and cannot finish a
+removal or keep the organization closed to writes. Production requires separate review.
 
 The Git mirror also waits for hosting to resume. Before the first staging deployment, store a random 32-byte
 hex token in 1Password and put the same value in the staging environment secret `GIT_MIRROR_TOKEN`. Use it
@@ -256,6 +257,9 @@ variables and its read token to the old address. The guard refuses that plan whe
 plan narrowed to those three passes it.
 
 ## Removing an organization
+
+On staging, `Standby` keeps a second PostgreSQL copy that the Workers cannot reach. Removal stops before
+changing either store. Deploy the `Postgres` phase and run the same command again.
 
 Apply the [organization records migration](../apps/inventory/migrations/20261224161652_organization_records/migration.sql)
 before the Workers that use it. Wait for the ownership views to catch up. With an operator bearer in

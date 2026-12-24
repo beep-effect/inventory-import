@@ -70,6 +70,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A | Domain.Platform
       const trial = () => (O.isSome(R.get(env, "AUTH_DATABASE")) ? O.some(connection) : O.none())
       const departure = yield* departureOn({
         trial,
+        retainedCopy: env["AUTH_RETAINED_COPY"] === "true",
         history: O.map(R.get(env, "CATALOGUE"), () => catalogueOn(() => env["CATALOGUE"]))
       }).pipe(Effect.provideContext(databaseContext))
       const signedIn = Layer.effectContext(

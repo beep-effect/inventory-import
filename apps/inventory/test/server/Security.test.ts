@@ -409,7 +409,7 @@ layer(App)("the API over HTTP", (it) => {
             post: {
               security: [{ bearer: [] }, { sessionCookie: [] }],
               requestBody: { required: true, ...json(ref("DepartureRequest")) },
-              responses: { "200": json(ref("DepartureReport")) }
+              responses: { "200": json(ref("DepartureReport")), "502": expect.anything(), "503": expect.anything() }
             }
           },
           [path]: {

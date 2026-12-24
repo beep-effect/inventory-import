@@ -196,6 +196,10 @@ it.effect(
     for (const [body, message] of [
       ['{"reason":"BusyWriter"}', "A write is active. Retry after it finishes."],
       ['{"reason":"BusyRemoval"}', "Another removal is running. Retry after it finishes."],
+      [
+        '{"reason":"RetainedCopy"}',
+        "Staging keeps a second PostgreSQL copy. Deploy the Postgres phase and run the same command again."
+      ],
       ['{"reason":"WrongSlug"}', "The slug does not match this organization."],
       ['{"reason":"Missing"}', "No organization has that id."],
       [
@@ -206,7 +210,15 @@ it.effect(
       const reply = yield* removeWith(() => new Response(body, { status: 409 }))
       assertFailure(reply.result, CommandFailed.make({ message }))
     }
-    const unavailable = yield* removeWith(() => new Response(null, { status: 503 }))
-    assertFailure(unavailable.result, CommandFailed.make({ message: "The site did not confirm deletion (HTTP 503)." }))
+    for (const status of [502, 503]) {
+      const unavailable = yield* removeWith(() => new Response(null, { status }))
+      assertFailure(
+        unavailable.result,
+        CommandFailed.make({
+          message:
+            "Removal may have started and writes to this organization may be closed. Storage is still being erased or could not be reached. Run the same command again with the same id and slug."
+        })
+      )
+    }
   })
 )

@@ -631,6 +631,7 @@ export const inventory = Effect.gen(function* () {
       ModelWorkerEnv,
       modelWorkerEnv({
         database,
+        retainedCopy: O.isSome(standing.store) && O.isNone(standing.bound),
         secret: signInSecret,
         receiptKey,
         secureCookies: site.secureCookies,

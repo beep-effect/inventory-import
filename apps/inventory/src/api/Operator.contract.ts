@@ -56,11 +56,12 @@ class Founding extends HttpApiGroup.make("access").add(
       HttpApiSchema.Empty(400),
       HttpApiSchema.Empty(404),
       DepartureStatus.pipe(HttpApiSchema.status(409)),
+      HttpApiSchema.Empty(502),
       HttpApiSchema.Empty(503)
     ]
   }).annotate(
     OpenApi.Description,
-    "An operator must type the exact stored slug. Deletion is permanent. Repeat a 202 with the same id and slug. A 409 distinguishes completed deletion, unknown id, wrong slug, an active operation or pending settlement. Retry an interrupted removal with the same id and slug."
+    "An operator must type the exact stored slug. Deletion is permanent. Repeat a 202 with the same id and slug. A 409 distinguishes completed deletion, unknown id, wrong slug, an active operation, pending settlement or a retained PostgreSQL copy. A 502 or 503 leaves the outcome unknown. Retry with the same id and slug."
   )
 ) {}
 

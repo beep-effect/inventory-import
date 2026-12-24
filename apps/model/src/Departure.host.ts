@@ -118,8 +118,10 @@ const storage = Layer.merge(Drizzle.layer, OrganizationRecordsD1)
 export const departureOn = Effect.fn("Departure.build")(
   function* ({
     trial,
+    retainedCopy,
     history
   }: {
+    readonly retainedCopy?: boolean
     readonly trial: () => O.Option<Trial>
     readonly history: Departure["history"]
   }): Effect.fn.Return<Departure, never, D1 | Drizzle | OrganizationRecords> {
@@ -142,6 +144,7 @@ export const departureOn = Effect.fn("Departure.build")(
         readonly request: DepartureRequest
         readonly userId: UserId
       }): Effect.fn.Return<DepartureReport | DepartureStatus, StorageUnavailable> {
+        if (retainedCopy === true) return DepartureStatus.make({ reason: "RetainedCopy" })
         const authority = yield* O.match(trial(), {
           onNone: () =>
             Effect.succeed({
@@ -198,7 +201,7 @@ export const departureOn = Effect.fn("Departure.build")(
             })
           })
         })
-        return O.getOrElse(result, () => DepartureStatus.make({ reason: "BusyRemoval" }))
+        return O.isSome(result) ? result.value : DepartureStatus.make({ reason: "BusyRemoval" })
       })
     }
   },

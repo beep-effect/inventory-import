@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -20,6 +21,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { D1 } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
@@ -107,7 +109,7 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      HostedModels | Scope.Scope | SqlClient.SqlClient
+      HostedModels | Scope.Scope | SqlClient.SqlClient | D1 | D1Client.D1Client
     > {
       const models = yield* HostedModels
       const organizationId = OrganizationId.make("org_prairie")
@@ -241,11 +243,24 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
         allowance: { status: "Counting" },
         batch: { status: "Open" }
       })
+      const standby = yield* departureOn({ trial: () => O.none(), retainedCopy: true, history: O.none() })
+      const refused = depart({ models: { ...models, departure: O.some(standby) }, headers, request })
+      const checkpoint = sql`SELECT * FROM organizationDeparture WHERE organizationId=${organizationId}`.pipe(
+        Effect.orDie
+      )
+      expect((yield* refused).status).toBe(409)
+      expect(yield* checkpoint).toEqual([])
+      expect(yield* rows(organizationId)).toEqual(present)
       const send = depart({ models, headers, request })
       const busy = yield* records.write({ organizationId, run: send.pipe(Effect.map((reply) => reply.status)) })
       assertSome(busy, 409)
       const first = yield* send
       expect(first.status).toBe(503)
+      const saved = yield* checkpoint
+      expect(saved).toHaveLength(1)
+      expect((yield* refused).status).toBe(409)
+      expect(yield* checkpoint).toEqual(saved)
+      expect((yield* rows(organizationId)).anchor).toEqual(present.anchor)
       const closed = yield* records.closed(request)
       const page = yield* records.page({ request, aggregate: "Organization" })
       const blocked = yield* records.write({ organizationId, run: Effect.succeed(true) })

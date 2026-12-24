@@ -178,6 +178,10 @@ const remove = Command.make(
           return yield* Console.log(`This organization was already removed. ${accountHistory}`)
         if (reply.reason === "BusyWriter") return yield* failed("A write is active. Retry after it finishes.")
         if (reply.reason === "BusyRemoval") return yield* failed("Another removal is running. Retry after it finishes.")
+        if (reply.reason === "RetainedCopy")
+          return yield* failed(
+            "Staging keeps a second PostgreSQL copy. Deploy the Postgres phase and run the same command again."
+          )
         if (reply.reason === "Missing") return yield* failed("No organization has that id.")
         if (reply.reason === "WrongSlug") return yield* failed("The slug does not match this organization.")
         if (reply.reason === "StillSettling")
@@ -186,6 +190,10 @@ const remove = Command.make(
           )
         return yield* failed("The site returned an inconsistent removal status.")
       }
+      if (response.status === 502 || response.status === 503)
+        return yield* failed(
+          "Removal may have started and writes to this organization may be closed. Storage is still being erased or could not be reached. Run the same command again with the same id and slug."
+        )
       if (response.status !== 200) return yield* failed(`The site did not confirm deletion (HTTP ${response.status}).`)
       const report = yield* response.text.pipe(
         Effect.flatMap(DepartureReport.decodeJsonEffect),

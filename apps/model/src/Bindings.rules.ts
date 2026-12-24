@@ -88,6 +88,7 @@ export const modelWorkerEnv = (bound: {
   readonly secret: Cloudflare.WorkerBindingResource
   readonly receiptKey: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
+  readonly retainedCopy?: boolean
   readonly authDatabase?: Cloudflare.Hyperdrive.Connection
   readonly operators?: Redacted.Redacted<string>
   readonly localTelemetry?: {
@@ -132,6 +133,7 @@ export const modelWorkerEnv = (bound: {
   ...R.getSomes({ TYPESAFE_AI_API_KEY: O.fromUndefinedOr(bound.scoreKey) }),
   // The token the team channel's notice is posted with, read by `TeamChannelFromSettings`; none, and no channel is told.
   ...R.getSomes({ DISCORD_BOT_TOKEN: O.fromUndefinedOr(bound.channelToken) }),
+  ...(bound.retainedCopy === true ? { AUTH_RETAINED_COPY: "true" } : {}),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
   ...R.getSomes({ [operatorsBinding]: O.fromUndefinedOr(bound.operators) }),
   ...O.match(O.fromUndefinedOr(bound.localTelemetry), {
