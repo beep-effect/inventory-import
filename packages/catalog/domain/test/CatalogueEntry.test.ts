@@ -11,16 +11,21 @@ import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import {
   CatalogueAction,
   CatalogueEntry,
   CatalogueKey
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
+import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
+import { confirmedEntry, takenBackEntry } from "@inventory/catalog-domain/Item/CatalogueCapture.rules"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { confirmStock } from "./confirmFixture.ts"
+import { confirmStock, reviewForConfirm } from "./confirmFixture.ts"
 
 const owner = {
   organizationId: OrganizationId.make("org_prairie"),
@@ -72,3 +77,62 @@ it("records a restore before its removal and distinguishes both reasons for keep
     O.none()
   )
 })
+
+it.effect(
+  "joins the recorded decisions of the item commands to their original plan even after an update lost its version check",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const plan = confirmPlan({
+      draft: owner.importId,
+      review: reviewForConfirm({ storedItems: confirmStock, out: false }),
+      authors: { "row-3": "Other person" }
+    })
+    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
+    const result = { created: 1, updated: 0, already: 1, notImported: 2 }
+    const received = yield* confirmedEntry({
+      key,
+      plan,
+      confirmId,
+      outcomes: [{ _tag: "Created" }, { _tag: "Skipped" }],
+      result
+    })
+    expect(received.actions).toHaveLength(1)
+    expect(received.actions).toMatchObject([
+      { _tag: "Created", version: `${confirmId}/2/0`, fields: { sku: "AAA-0001", name: "Crate" } }
+    ])
+    const replaced = yield* confirmedEntry({
+      key,
+      plan,
+      confirmId,
+      outcomes: [{ _tag: "Skipped" }, { _tag: "Updated" }],
+      result: { created: 0, updated: 1, already: 2, notImported: 1 }
+    })
+    expect(replaced.actions).toHaveLength(1)
+    expect(replaced.actions).toMatchObject([
+      { _tag: "Updated", version: `${confirmId}/3/0`, fields: { sku: "AAA-0002", name: "Bolt" } }
+    ])
+  })
+)
+
+it.effect(
+  "records a correction without a kept item's later values or the plan's row references",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const detail = ItemKept.make({ row: RowId.make("row-3"), why: "ReplacedChangedSince" })
+    const walk = TakeBackWalk.make({ removed: 1, restored: 1, kept: 0, keptReplaced: 1, keptRows: [detail] })
+    const entry = yield* takenBackEntry({
+      key: next,
+      steps: [
+        { _tag: "Restore", sku: "AAA-0001", after: "second", version: "first" },
+        { _tag: "Restore", sku: "AAA-0002", after: "third", version: "old" },
+        { _tag: "Remove", sku: "AAA-0001", after: "first" }
+      ],
+      outcomes: [{ _tag: "Restored" }, { _tag: "Kept", detail }, { _tag: "Removed" }],
+      result: walk
+    })
+    expect(entry.actions).toEqual([
+      { _tag: "Restored", sku: "AAA-0001", after: "second", version: "first" },
+      { _tag: "Kept", sku: "AAA-0002", after: "third", why: "ReplacedChangedSince" },
+      { _tag: "Removed", sku: "AAA-0001", after: "first" }
+    ])
+    expect(entry.result).not.toHaveProperty("keptRows")
+  })
+)
