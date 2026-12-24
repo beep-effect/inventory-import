@@ -7,7 +7,9 @@
  * @packageDocumentation
  */
 
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Activity from "effect/workflow/Activity"
@@ -114,7 +116,19 @@ export const retriedStep = <Success extends S.Constraint, R>(options: {
     name: options.name,
     success: options.success,
     error: NotReady,
-    execute: options.execute
+    // Alchemy's aggregate client has no storage error channel. Recover just the gate's
+    // storage refusal, preserving interrupts, unrelated defects and combined causes.
+    execute: options.execute.pipe(
+      Effect.catchCause((cause) => {
+        const [reason] = cause.reasons
+        return cause.reasons.length === 1 &&
+          P.isNotUndefined(reason) &&
+          Cause.isDieReason(reason) &&
+          StorageUnavailable.is(reason.defect)
+          ? Effect.fail(reason.defect)
+          : Effect.failCause(cause)
+      })
+    )
   }).pipe(
     Activity.retry({ name: options.name, schedule: options.schedule }),
     stepDefect({ step: options.name, why: options.why })

@@ -25,6 +25,7 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { ItemPieceWrites } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
@@ -120,6 +121,7 @@ export class TakeBackItems extends Domain.Saga(
  */
 export const TakeBackItemsLive = TakeBackItems.toLayer(
   Effect.gen(function* () {
+    const gate = yield* Effect.serviceOption(ItemPieceWrites)
     const history = yield* Effect.serviceOption(CatalogueHistory)
     const imports = yield* Import
     const items = yield* Item
@@ -307,12 +309,12 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       // is kept in the walk's order.
       const walkPiece = Effect.fn("TakeBackItems.walkPiece")(function* (
         piece: ReadonlyArray<TakeBackStep>
-      ): Effect.fn.Return<ReadonlyArray<Walked>, Domain.ConsistencyTimeout> {
+      ): Effect.fn.Return<ReadonlyArray<Walked>, Domain.ConsistencyTimeout | StorageUnavailable> {
         const byItem = A.groupBy(
           A.map(piece, (step, place) => [place, step] as const),
           ([, step]) => step.item
         )
-        const byItemSent = yield* Effect.forEach(
+        const run = Effect.forEach(
           R.values(byItem),
           (sameItem) =>
             Effect.forEach(sameItem, ([place, step]) => Effect.map(send(step), (one) => [place, one] as const), {
@@ -320,6 +322,13 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             }),
           { concurrency: sendsAtOnce }
         )
+        const byItemSent = yield* O.isNone(gate)
+          ? run
+          : gate.value.write({
+              organizationId: OrganizationId.make(organizationId),
+              instances: R.keys(byItem),
+              run
+            })
         const sent = A.flatten(byItemSent)
         yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
@@ -386,12 +395,20 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           Effect.map((receipt) => A.some(receipt.events, ItemsTakenBack.Event.is))
         )
       if (O.isNone(history)) {
-        yield* Activity.make({ name: "TakeBackItems.finished", execute: finish.pipe(Effect.asVoid) })
+        yield* retriedStep({
+          name: "TakeBackItems.finished",
+          success: S.Void,
+          schedule: stepSchedule,
+          why: "the import could not be marked taken back",
+          execute: finish.pipe(Effect.asVoid)
+        })
         return done
       }
       // A stale walk can be accepted with no event. Only a recorded completion gets an entry.
-      const recorded = yield* Activity.make({
+      const recorded = yield* retriedStep({
         name: "TakeBackItems.finishForHistory",
+        schedule: stepSchedule,
+        why: "the import could not be marked taken back",
         success: S.Boolean,
         execute: finish
       })

@@ -23,6 +23,8 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { ItemPieceWrites } from "@inventory/kernel/OrganizationRecords"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
@@ -45,6 +47,7 @@ import { splitPartOf } from "../values/SplitPart.value.ts"
 import { confirmedEntry } from "./CatalogueCapture.rules.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
+import { itemKeyOf } from "./ItemText.schema.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
@@ -103,6 +106,7 @@ export class CreateItems extends Domain.Saga(
  */
 export const CreateItemsLive = CreateItems.toLayer(
   Effect.gen(function* () {
+    const gate = yield* Effect.serviceOption(ItemPieceWrites)
     const history = yield* Effect.serviceOption(CatalogueHistory)
     const imports = yield* Import
     const items = yield* Item
@@ -214,12 +218,12 @@ export const CreateItemsLive = CreateItems.toLayer(
       // its item's events to the organization's key of `ItemRows` and holds until that key has handled them.
       const writePiece = Effect.fn("CreateItems.writePiece")(function* (
         rows: ReadonlyArray<PlannedReady | PlannedUpdate>
-      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>, Domain.ConsistencyTimeout> {
+      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>, Domain.ConsistencyTimeout | StorageUnavailable> {
         const bySku = A.groupBy(
           A.map(rows, (row, place) => [place, row] as const),
           ([, row]) => skuKey(row.item)
         )
-        const bySkuSent = yield* Effect.forEach(
+        const run = Effect.forEach(
           R.values(bySku),
           (sameSku) =>
             Effect.forEach(sameSku, ([place, row]) => Effect.map(send(row), (one) => [place, one] as const), {
@@ -227,6 +231,13 @@ export const CreateItemsLive = CreateItems.toLayer(
             }),
           { concurrency: sendsAtOnce }
         )
+        const bySkuSent = yield* O.isNone(gate)
+          ? run
+          : gate.value.write({
+              organizationId: OrganizationId.make(organizationId),
+              instances: A.map(R.keys(bySku), (sku) => itemKeyOf({ organizationId, sku })),
+              run
+            })
         const sent = A.flatten(bySkuSent)
         yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
@@ -253,8 +264,11 @@ export const CreateItemsLive = CreateItems.toLayer(
       })
       // A replay of a press already marked written has no new completion to send or publish.
       if (change > 0)
-        yield* Activity.make({
+        yield* retriedStep({
           name: "CreateItems.finished",
+          success: S.Void,
+          schedule: stepSchedule,
+          why: "the import could not be marked written",
           execute: imports
             .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
               commandId: `items-written/${confirmId}`

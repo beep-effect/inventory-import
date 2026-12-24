@@ -7,9 +7,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
@@ -20,13 +22,18 @@ import type { AggregateStore, DecisionStore, ModelHost, Platform } from "@alchem
 
 import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
+import type { ItemPieceWritesShape, OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { OrganizationRecordKey, OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
 
-import { orderedStreams, type settlementStores } from "./DepartureSettlement.host.ts"
+import type { settlementStores } from "./DepartureSettlement.host.ts"
+import { orderedStreams } from "./DepartureSettlement.host.ts"
 import { withDirectory } from "./OrganizationRecords.host.ts"
+import { $I } from "./internal/identity.ts"
 
+const removesOrganization = S.is(S.TaggedStruct("RemoveOrganization", {}))
+const expiresUpload = S.is(S.TaggedStruct("ExpireUpload", {}))
+const expiresPass = S.is(S.TaggedStruct("ExpireSuggestionPass", {}))
 const owned = S.is(OwnedAggregate)
 const refused = Effect.die(StorageUnavailable.make({ during: "Write" }))
 const ownerOf = (value: unknown) =>
@@ -41,18 +48,60 @@ const fromAddress = ({ aggregate, id }: { readonly aggregate: OwnedAggregate; re
   return O.none<OrganizationId>()
 }
 
-// The platform's send has no typed error channel. A refusal must never become a fabricated model receipt.
+// A private fiber-local capability. Only sends to listed Item addresses on this same host
+// participate. Concurrent pieces and unrelated nested sends cannot borrow the admission.
+const CurrentPiece = Context.Reference<
+  O.Option<{
+    readonly records: OrganizationRecordsShape
+    readonly organizationId: OrganizationId
+    readonly instances: ReadonlyArray<string>
+    readonly changed: MutableHashSet.MutableHashSet<string>
+  }>
+>($I.id("CurrentPiece"), { defaultValue: O.none })
+
+/**
+ * Admit all the distinct streams before the first send and persist only those that committed events.
+ *
+ * @category constructors
+ */
+export const itemPieceWrites = (records: OrganizationRecordsShape): ItemPieceWritesShape => {
+  const write: ItemPieceWritesShape["write"] = ({ organizationId, instances, run }) =>
+    Effect.suspend(() => {
+      const changed = MutableHashSet.empty<string>()
+      const piece = { records, organizationId, instances: A.dedupe(instances), changed }
+      return records
+        .write({
+          organizationId,
+          reads: A.map(piece.instances, (id) => `Item/${id}`),
+          run: run.pipe(Effect.provideService(CurrentPiece, O.some(piece))),
+          addresses: () =>
+            changed.pipe(
+              A.fromIterable,
+              A.map((instance) => OrganizationRecordKey.make({ organizationId, aggregate: "Item", instance }))
+            )
+        })
+        .pipe(Effect.flatMap(O.match({ onNone: () => refused, onSome: Effect.succeed })))
+    })
+  return { write }
+}
+
+// The platform has no typed error channel. The saga recovers only StorageUnavailable at its activity boundary.
 const admitted = <Value>({
   records,
   owner,
   operation,
-  reads = [],
+  reads,
+  addresses,
   founding
 }: {
   readonly records: OrganizationRecordsShape
   readonly owner: O.Option<OrganizationId>
   readonly operation: (organizationId: OrganizationId) => Effect.Effect<Value>
-  readonly reads?: ReadonlyArray<string>
+  readonly reads: ReadonlyArray<string>
+  readonly addresses?: (input: {
+    readonly result: Value
+    readonly organizationId: OrganizationId
+  }) => ReadonlyArray<OrganizationRecordKey>
   readonly founding?: boolean
 }): Effect.Effect<Value> =>
   O.isNone(owner)
@@ -61,10 +110,12 @@ const admitted = <Value>({
         .write({
           organizationId: owner.value,
           founding: founding === true,
-          ...(A.isReadonlyArrayNonEmpty(reads) ? { reads } : {}),
+          reads,
+          addresses: (result) =>
+            P.isNotUndefined(addresses) ? addresses({ result, organizationId: owner.value }) : [],
           run: operation(owner.value)
         })
-        .pipe(Effect.orDie, Effect.flatMap(O.match({ onNone: () => refused, onSome: Effect.succeed })))
+        .pipe(storageInBackground, Effect.flatMap(O.match({ onNone: () => refused, onSome: Effect.succeed })))
 
 const guardedStore = ({
   aggregate,
@@ -79,27 +130,42 @@ const guardedStore = ({
     const known = fromAddress({ aggregate, id }).pipe(O.orElse(() => ownerOf(context[CurrentActor.key])))
     return O.isSome(known) ? Effect.succeed(known) : store.state(id).pipe(Effect.map(({ state }) => ownerOf(state)))
   }
-  const remember = (key: OrganizationRecordKey) => records.remember([key]).pipe(Effect.orDie)
   const send: AggregateStore["send"] = (id, command, meta) => {
     // The sole direct Organization command runs inside the confirmed departure itself.
-    if (aggregate === "Organization" && P.hasProperty(command, "_tag") && command._tag === "RemoveOrganization")
-      return store.send(id, command, meta)
+    if (aggregate === "Organization" && removesOrganization(command)) return store.send(id, command, meta)
+    const operation = store.send(id, command, meta)
     return owner({ id, context: meta.context }).pipe(
       Effect.flatMap((known) =>
-        admitted({
-          records,
-          owner: known,
-          operation: (organizationId) =>
-            store
-              .send(id, command, meta)
-              .pipe(
+        CurrentPiece.pipe(
+          Effect.flatMap((piece) => {
+            if (
+              aggregate === "Item" &&
+              O.isSome(piece) &&
+              piece.value.records === records &&
+              O.contains(known, piece.value.organizationId) &&
+              A.contains(piece.value.instances, id)
+            ) {
+              return operation.pipe(
                 Effect.tap((result) =>
-                  result._tag === "Accepted" && A.isReadonlyArrayNonEmpty(result.receipt.events)
-                    ? remember(OrganizationRecordKey.make({ organizationId, aggregate, instance: id }))
-                    : Effect.void
+                  Effect.sync(() => {
+                    if ("receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events))
+                      MutableHashSet.add(piece.value.changed, id)
+                  })
                 )
               )
-        })
+            }
+            return admitted({
+              records,
+              reads: [`${aggregate}/${id}`],
+              owner: known,
+              operation: () => operation,
+              addresses: ({ result, organizationId }) =>
+                "receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events)
+                  ? [OrganizationRecordKey.make({ organizationId, aggregate, instance: id })]
+                  : []
+            })
+          })
+        )
       )
     )
   }
@@ -109,6 +175,7 @@ const guardedStore = ({
         admitted({
           records,
           owner: known,
+          reads: [`${aggregate}/${id}`],
           operation: () => store.schedule(id, name, command, meta, due)
         })
       )
@@ -121,16 +188,12 @@ const guardedStore = ({
       owner: fromAddress({ aggregate, id }).pipe(
         O.orElse(() => A.head(A.filterMap(events, Filter.fromPredicateOption(ownerOf))))
       ),
-      operation: (organizationId) =>
-        append
-          .value(id, events, meta)
-          .pipe(
-            Effect.tap((result) =>
-              result._tag === "Imported" && A.isReadonlyArrayNonEmpty(result.receipt.events)
-                ? remember(OrganizationRecordKey.make({ organizationId, aggregate, instance: id }))
-                : Effect.void
-            )
-          )
+      reads: [`${aggregate}/${id}`],
+      operation: () => append.value(id, events, meta),
+      addresses: ({ result, organizationId }) =>
+        "receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events)
+          ? [OrganizationRecordKey.make({ organizationId, aggregate, instance: id })]
+          : []
     })
   return { ...store, send, schedule, import: importEvents }
 }
@@ -147,23 +210,30 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
   readonly host: ModelHost
 }): Effect.fn.Return<ModelHost> {
   const removed = yield* Ref.make<WasRemoved>(() => refused)
-  const aggregate: ModelHost["aggregate"] = (model, kit) => {
+  const buildAggregate = Effect.fn("OrganizationWrites.aggregate")(({
+    model,
+    kit
+  }: {
+    readonly model: Parameters<ModelHost["aggregate"]>[0]
+    readonly kit: Parameters<ModelHost["aggregate"]>[1]
+  }) => {
     const name = kit.name
     if (!owned(name)) return host.aggregate(model, kit)
     // The platform executes due timers internally. An alarm racing closure must leave the
     // existing stream untouched. A delete rewrite cancels any remaining timers on that stream.
-    const base = host.aggregate(model, {
-      ...kit,
-      handle: (input) => {
-        const command = input.command
-        if (
-          !P.hasProperty(command, "_tag") ||
-          (command._tag !== "ExpireUpload" && command._tag !== "ExpireSuggestionPass")
-        )
-          return kit.handle(input)
-        return admitted({ records, owner: ownerOf(input.state), operation: () => kit.handle(input) })
-      }
-    })
+    // Alchemy registers projection versions after aggregate construction. Keep the live
+    // targets and compactions getters on the kit or subsequent deliveries use stale cursors.
+    const original = kit.handle
+    const handle: typeof original = (input) => {
+      if (!expiresUpload(input.command) && !expiresPass(input.command)) return original(input)
+      return admitted({
+        records,
+        reads: [`${name}/${input.id}`],
+        owner: ownerOf(input.state),
+        operation: () => original(input)
+      })
+    }
+    const base = host.aggregate(model, Object.assign(kit, { handle }))
     return base.pipe(
       Effect.tap((store) => Ref.update(stores, (prior) => HashMap.set(prior, name, store))),
       Effect.tap((store) => {
@@ -173,7 +243,8 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
       }),
       Effect.map((store) => guardedStore({ aggregate: name, store, records }))
     )
-  }
+  })
+  const aggregate: ModelHost["aggregate"] = (model, kit) => buildAggregate({ model, kit })
   const view = withDirectory({ host, records })
   const build = O.fromUndefinedOr(host.decision)
   if (O.isNone(build)) return { ...host, aggregate, view }
@@ -199,26 +270,24 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
                     (yield* Ref.get(removed).pipe(Effect.flatMap((wasRemoved) => wasRemoved(organizationId))))
                   )
                     return yield* refused
-                  const result = yield* store.send(command, meta)
-                  if (result._tag === "Accepted" && A.isReadonlyArrayNonEmpty(result.receipt.events)) {
-                    const keys = A.getSomes(
-                      A.map(reads, (read) =>
-                        owned(read.aggregate) &&
-                        A.some(result.receipt.commits, (commit) => commit.stream === read.stream)
-                          ? O.some(
-                              OrganizationRecordKey.make({
-                                organizationId,
-                                aggregate: read.aggregate,
-                                instance: read.id
-                              })
-                            )
-                          : O.none()
-                      )
+                  return yield* store.send(command, meta)
+                }),
+                addresses: ({ organizationId, result }) => {
+                  if (!("receipt" in result) || A.isReadonlyArrayEmpty(result.receipt.events)) return []
+                  return A.getSomes(
+                    A.map(reads, (read) =>
+                      owned(read.aggregate) && A.some(result.receipt.commits, (commit) => commit.stream === read.stream)
+                        ? O.some(
+                            OrganizationRecordKey.make({
+                              organizationId,
+                              aggregate: read.aggregate,
+                              instance: read.id
+                            })
+                          )
+                        : O.none()
                     )
-                    yield* records.remember(keys).pipe(Effect.orDie)
-                  }
-                  return result
-                })
+                  )
+                }
               })
             })
           )

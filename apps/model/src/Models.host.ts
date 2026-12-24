@@ -55,6 +55,7 @@ import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/Sugge
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { ViewReaderFromSettings, serveAssistant } from "@inventory/catalog-host/ViewReader"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { ItemPieceWrites } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
@@ -70,7 +71,7 @@ import { serveDeparture } from "./Departure.host.ts"
 import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
-import { protectPlatform } from "./OrganizationWrites.host.ts"
+import { itemPieceWrites, protectPlatform } from "./OrganizationWrites.host.ts"
 import { AccessAdminSession, AccessSession, CatalogSession, KnowledgeSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
@@ -90,12 +91,18 @@ export { catalogMcpRequest } from "./CatalogMcp.layer.ts"
 export { serveMemberRequest } from "./Session.layer.ts"
 
 /**
- * Where the access model's three Apis are served on the model's Worker, for the site that reaches them.
+ * Build and serve the operator's removal coordinator.
+ *
+ * @category constructors
+ */
+export { depart, departureOn } from "./Departure.host.ts"
+
+/**
+ * Private paths for history, removal and the access model's three APIs.
  *
  * @category constants
  */
-export { depart, departureOn } from "./Departure.host.ts"
-export { historyPath, departurePath, accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
+export { accessAdminPath, accessMemberPath, accessServerPath, departurePath, historyPath } from "./Model.route.ts"
 
 /**
  * Only the two item queries, using the headers of each request.
@@ -249,8 +256,13 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const usage: HostedModelsShape["usage"] = Context.merge(usageBuilt, receipts)
       // The catalog's passes take their model calls from the usage model built here, not over a binding.
       const allowance = yield* Layer.build(CallAllowanceOverUsage).pipe(Effect.provideContext(usageBuilt))
+      const catalogContext = Context.merge(shared, allowance)
       const catalogBuilt = yield* Layer.build(catalogModel).pipe(
-        Effect.provideContext(Context.merge(shared, allowance))
+        Effect.provideContext(
+          O.isNone(departure)
+            ? catalogContext
+            : Context.add(catalogContext, ItemPieceWrites, itemPieceWrites(departure.value.records))
+        )
       )
       const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
       const toolContext = yield* Layer.build(assistantTools.layer).pipe(
