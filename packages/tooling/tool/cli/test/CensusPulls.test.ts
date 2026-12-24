@@ -135,8 +135,8 @@ describe("a job's billed minutes", () => {
       conclusion: "cancelled"
     })
     expect(billedMinutes(queued)).toBe(0)
-    expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(0)) }))).toBe(0)
-    expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(42)) }))).toBe(2)
+    expect(billedMinutes(WorkflowJob.make(Struct.assign(queued, { runner_id: O.some(O.some(0)) })))).toBe(0)
+    expect(billedMinutes(WorkflowJob.make(Struct.assign(queued, { runner_id: O.some(O.some(42)) })))).toBe(2)
   })
 
   it("excludes a cached cancellation whose start precedes creation by one second", () => {
@@ -148,7 +148,7 @@ describe("a job's billed minutes", () => {
       conclusion: "cancelled"
     })
     expect(billedMinutes(queued)).toBe(0)
-    expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(42)) }))).toBe(2)
+    expect(billedMinutes(WorkflowJob.make(Struct.assign(queued, { runner_id: O.some(O.some(42)) })))).toBe(2)
   })
 
   it("counts a cancelled job that started, since it held a runner", () => {
