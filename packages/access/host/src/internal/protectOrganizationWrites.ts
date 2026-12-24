@@ -57,6 +57,27 @@ const selected = (request: Request) =>
     catch: BetterAuthError.fromOperationError("Handle")
   }).pipe(Effect.option, Effect.map(O.flatMap(requested)))
 
+const createKey = "/api/auth/api-key/create"
+const needsBody = ({ path, method }: { readonly path: string; readonly method: string }) =>
+  method === "POST" &&
+  (path === createKey || A.some(organizationWrites, (name) => path === `/api/auth/organization/${name}`))
+
+const provisions = ({ path, method }: { readonly path: string; readonly method: string }) =>
+  Str.startsWith(path, "/api/auth/scim/v2/") && method !== "GET" && method !== "HEAD"
+
+type Selection = O.Option.Value<ReturnType<typeof requested>>
+// Better Auth resolves a slug against a mutable directory. A ticket for the previous selection
+// cannot cover that lookup. The picker sends a stable id when switching and null when clearing.
+const selectsBySlug = ({ path, body }: { readonly path: string; readonly body: Selection }) =>
+  path === "/api/auth/organization/set-active" && O.isNone(body.organizationId) && O.isSome(body.organizationSlug)
+
+// Read only the field the matched plugin consumes. Active team selection uses the session.
+const bodyOwner = ({ path, body }: { readonly path: string; readonly body: Selection }) => {
+  if (path === "/api/auth/organization/update-team") return O.flatMap(body.data, (data) => data.organizationId)
+  if (path === "/api/auth/organization/set-active-team") return O.none<OrganizationId>()
+  return body.organizationId
+}
+
 /**
  * Personal and organization keys both name their organization in the request. An organization update
  * can instead name it through the current session. Other routes keep their own authentication.
@@ -73,46 +94,13 @@ export const protectOrganizationWrites = ({
   readonly database: D1Database
 }): BetterAuthShape["handle"] => {
   const gate = OrganizationRecordsD1.pipe(Layer.provide(D1.layer({ db: database })))
-  return Effect.fn("OrganizationRecords.auth")(function* (
-    request: Request
-  ): Effect.fn.Return<Response, BetterAuthError> {
-    const path = Str.replace(new URL(request.url).pathname, /\/+$/, "")
-    const creating = path === "/api/auth/api-key/create"
-    const grant = A.contains(grants, path)
-    const directory =
-      Str.startsWith(path, "/api/auth/scim/v2/") && request.method !== "GET" && request.method !== "HEAD"
-    const updating = A.some(organizationWrites, (name) => path === `/api/auth/organization/${name}`)
-    if (!directory && !grant && !(request.method === "POST" && (creating || updating))) return yield* handle(request)
-    // This directory has exactly one provisioning domain. Never let a caller select a different gate.
-    const scoped = directory ? O.some(OrganizationId.make("org_prairie")) : O.none<OrganizationId>()
-    let owner: O.Option<OrganizationId> = scoped
-    if (creating || updating) {
-      const body = yield* selected(request)
-      if (O.isNone(body)) return new Response(null, { status: 400 })
-      // Better Auth resolves a slug against a mutable directory. A ticket for the previous selection
-      // cannot cover that lookup. The picker sends a stable id when switching and null when clearing.
-      if (
-        path === "/api/auth/organization/set-active" &&
-        O.isNone(body.value.organizationId) &&
-        O.isSome(body.value.organizationSlug)
-      )
-        return new Response(null, { status: 400 })
-      // Read only the field the matched plugin endpoint consumes. An extra top-level id must never
-      // override the team update's nested id, or the active team selection's session.
-      if (path === "/api/auth/organization/update-team")
-        owner = O.flatMap(body.value.data, (data) => data.organizationId)
-      else if (path !== "/api/auth/organization/set-active-team") owner = body.value.organizationId
-    }
-    if (O.isNone(owner) && !creating) {
-      const current = yield* session(request.headers)
-      owner = current.pipe(
-        O.flatMap((who) => who.activeOrganizationId),
-        O.flatMap(OrganizationId.decodeOption)
-      )
-    }
-    // The plugin still handles anonymous authorization and selecting no workspace.
-    if (O.isNone(owner)) return creating ? new Response(null, { status: 400 }) : yield* handle(request)
-    const organizationId = owner.value
+  const guarded = Effect.fn("OrganizationRecords.guarded")(function* ({
+    request,
+    organizationId
+  }: {
+    readonly request: Request
+    readonly organizationId: OrganizationId
+  }): Effect.fn.Return<Response, BetterAuthError> {
     const answer = yield* Layer.build(gate).pipe(
       Effect.flatMap((context) =>
         Context.get(context, OrganizationRecords).write({ organizationId, run: handle(request) })
@@ -122,5 +110,42 @@ export const protectOrganizationWrites = ({
     )
     if (O.isNone(answer)) return new Response(null, { status: 409 })
     return answer.value
+  })
+  const fromSession = Effect.fn("OrganizationRecords.fromSession")(function* (
+    request: Request
+  ): Effect.fn.Return<Response, BetterAuthError> {
+    const current = yield* session(request.headers)
+    const owner = current.pipe(
+      O.flatMap((who) => who.activeOrganizationId),
+      O.flatMap(OrganizationId.decodeOption)
+    )
+    // The plugin still handles anonymous authorization and selecting no workspace.
+    if (O.isNone(owner)) return yield* handle(request)
+    return yield* guarded({ request, organizationId: owner.value })
+  })
+  const fromBody = Effect.fn("OrganizationRecords.fromBody")(function* ({
+    path,
+    request
+  }: {
+    readonly path: string
+    readonly request: Request
+  }): Effect.fn.Return<Response, BetterAuthError> {
+    const body = yield* selected(request)
+    if (O.isNone(body) || selectsBySlug({ path, body: body.value })) return new Response(null, { status: 400 })
+    const owner = bodyOwner({ path, body: body.value })
+    if (O.isSome(owner)) return yield* guarded({ request, organizationId: owner.value })
+    if (path === createKey) return new Response(null, { status: 400 })
+    return yield* fromSession(request)
+  })
+  return Effect.fn("OrganizationRecords.auth")(function* (
+    request: Request
+  ): Effect.fn.Return<Response, BetterAuthError> {
+    const path = Str.replace(new URL(request.url).pathname, /\/+$/, "")
+    const route = { path, method: request.method }
+    // This directory has one provisioning domain. A caller cannot select a different gate.
+    if (provisions(route)) return yield* guarded({ request, organizationId: OrganizationId.make("org_prairie") })
+    if (A.contains(grants, path)) return yield* fromSession(request)
+    if (needsBody(route)) return yield* fromBody({ path, request })
+    return yield* handle(request)
   })
 }
