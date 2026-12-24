@@ -162,18 +162,32 @@ test(
     const receipt = yield* call(write).pipe(
       Effect.flatMap(S.decodeUnknownEffect(S.Struct({ commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)) })))
     )
-    expect(yield* call(write)).toEqual(receipt)
-    expect(yield* call({ ...write, file: file + " " })).toEqual({ unavailable: true })
-    expect(yield* call({ ...write, organizationId: "org_a" })).toEqual({ unavailable: true })
-    expect(yield* call({ _tag: "List", organizationId })).toEqual({
+    const repeated = yield* call(write)
+    const conflict = yield* call({ ...write, file: file + " " })
+    const foreign = yield* call({ ...write, organizationId: "org_a" })
+    const listed = yield* call({ _tag: "List", organizationId })
+    expect(repeated).toEqual(receipt)
+    expect(conflict).toEqual({ unavailable: true })
+    expect(foreign).toEqual({ unavailable: true })
+    expect(listed).toEqual({
       entries: [{ change: importId + "/1", commit: receipt.commit }]
     })
     const read = { _tag: "Read", organizationId, commit: receipt.commit }
-    expect(yield* call(read)).toEqual({ file })
-    expect(yield* call({ ...read, organizationId: "org_a" })).toEqual({ missing: true })
-    expect(yield* call({ _tag: "List", organizationId: "org_a" })).toEqual({ entries: [] })
-    expect(yield* call({ _tag: "Erase", organizationId })).toEqual({ erased: false })
-    expect(yield* call(read)).toEqual({ missing: true })
+    const result = yield* call(read)
+    const otherRead = yield* call({ ...read, organizationId: "org_a" })
+    const otherList = yield* call({ _tag: "List", organizationId: "org_a" })
+    expect(result).toEqual({ file })
+    expect(otherRead).toEqual({ missing: true })
+    expect(otherList).toEqual({ entries: [] })
+    const absent = yield* call({ _tag: "Locate", organizationId: "org_a" })
+    expect(absent).toEqual({ repositoryId: null })
+    const { repositoryId } = yield* call({ _tag: "Locate", organizationId }).pipe(
+      Effect.flatMap(S.decodeUnknownEffect(S.Struct({ repositoryId: S.NonEmptyString })))
+    )
+    const pending = yield* call({ _tag: "Erase", organizationId, repositoryId })
+    expect(pending).toEqual({ erased: false })
+    const deleted = yield* call(read)
+    expect(deleted).toEqual({ missing: true })
   }),
   { timeout: 120_000 }
 )

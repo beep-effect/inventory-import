@@ -126,17 +126,18 @@ it.effect(
 )
 
 it.effect(
-  "a pending Git purge keeps the departure closed until the registry releases the name",
+  "the adapter accepts only a confirmed purge of the saved repository",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable> {
+    const target = { organizationId: hal.organizationId, repositoryId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" }
     const git = (erased: boolean) =>
       catalogueOn(() => ({
         catalogue: (request: unknown) => {
-          expect(request).toEqual({ _tag: "Erase", organizationId: hal.organizationId })
+          expect(request).toEqual({ _tag: "Erase", ...target })
           return Promise.resolve({ erased })
         }
       }))
-    const pending = yield* git(false).erase(hal.organizationId).pipe(Effect.flip, Effect.orDie)
+    const pending = yield* git(false).erase(target).pipe(Effect.flip, Effect.orDie)
     expect(pending._tag).toBe("StorageUnavailable")
-    yield* git(true).erase(hal.organizationId)
+    yield* git(true).erase(target)
   })
 )

@@ -25,6 +25,12 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 const commit = S.String.check(S.isPattern(/^[a-f0-9]{40}$/)).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 const strict = { onExcessProperty: "error" } as const
 const receipt = S.decodeUnknownEffect(S.Struct({ commit }), strict)
+const located = S.decodeUnknownEffect(
+  S.Struct({
+    repositoryId: S.OptionFromNullOr(S.String.check(S.isPattern(/^[0-9A-HJKMNP-TV-Z]{26}$/)))
+  }),
+  strict
+)
 const erased = S.decodeUnknownEffect(S.Struct({ erased: S.Literal(true) }), strict)
 const listed = S.decodeUnknownEffect(
   S.Struct({
@@ -70,8 +76,16 @@ export const catalogueOn = (binding: () => unknown) => {
       catch: failed
     })
   )
-  const erase = Effect.fn("CatalogueHistory.erase")((organizationId: OrganizationId) =>
-    call({ _tag: "Erase", organizationId }).pipe(Effect.flatMap(erased), Effect.mapError(failed), Effect.asVoid)
+  const locate = Effect.fn("CatalogueHistory.locate")((organizationId: OrganizationId) =>
+    call({ _tag: "Locate", organizationId }).pipe(
+      Effect.flatMap(located),
+      Effect.map(({ repositoryId }) => repositoryId),
+      Effect.mapError(failed)
+    )
+  )
+  const erase = Effect.fn("CatalogueHistory.erase")(
+    (input: { readonly organizationId: OrganizationId; readonly repositoryId: string }) =>
+      call({ _tag: "Erase", ...input }).pipe(Effect.flatMap(erased), Effect.mapError(failed), Effect.asVoid)
   )
 
   const layer = (records: Pick<OrganizationRecords["Service"], "write">) =>
@@ -119,6 +133,26 @@ export const catalogueOn = (binding: () => unknown) => {
     return yield* HttpServerResponse.schemaJson(CatalogueEntry)(entry)
   }, Effect.mapError(unreadable))
 
+  const currentAdmin = Effect.fn("CatalogueHistory.currentAdmin")(function* (
+    sessions: SessionLookupShape
+  ): Effect.fn.Return<O.Option<OrganizationId>, StorageUnavailable, HttpServerRequest.HttpServerRequest> {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const verdict = yield* sessions.verdictOf(request.headers).pipe(
+      Effect.asSome,
+      Effect.catchTag("NotSignedIn", () => Effect.succeedNone)
+    )
+    if (O.isNone(verdict) || O.isSome(verdict.value.impersonator)) return O.none()
+    const { member } = verdict.value
+    if (member.role !== "admin") return O.none()
+    const { organizationId } = member
+    const current = yield* sessions.memberNow(member)
+    if (
+      !O.exists(current, (now) => now.role === "admin" && now.organizationId === organizationId && now.id === member.id)
+    )
+      return O.none()
+    return O.some(organizationId)
+  })
+
   const serve = Effect.fn("CatalogueHistory.serve")(
     function* ({
       records,
@@ -134,22 +168,9 @@ export const catalogueOn = (binding: () => unknown) => {
       const request = yield* HttpServerRequest.HttpServerRequest
       const url = HttpServerRequest.toURL(request)
       if (request.method !== "GET" || O.isNone(url)) return refused
-      const verdict = yield* sessions.verdictOf(request.headers).pipe(
-        Effect.asSome,
-        Effect.catchTag("NotSignedIn", () => Effect.succeedNone)
-      )
-      if (O.isNone(verdict) || O.isSome(verdict.value.impersonator)) return refused
-      const { member } = verdict.value
-      if (member.role !== "admin") return refused
-      const { organizationId } = member
-      const current = yield* sessions.memberNow(member)
-      if (
-        !O.exists(
-          current,
-          (now) => now.role === "admin" && now.organizationId === organizationId && now.id === member.id
-        )
-      )
-        return refused
+      const admin = yield* currentAdmin(sessions)
+      if (O.isNone(admin)) return refused
+      const organizationId = admin.value
       const answer = yield* records.write({
         organizationId,
         run: lookup({ organizationId, search: url.value.searchParams })
@@ -159,5 +180,5 @@ export const catalogueOn = (binding: () => unknown) => {
     Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 503 })),
     Effect.map(HttpServerResponse.setHeader("cache-control", "private, no-store"))
   )
-  return { erase, layer, serve }
+  return { locate, erase, layer, serve }
 }

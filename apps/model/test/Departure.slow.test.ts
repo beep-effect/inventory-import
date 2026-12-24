@@ -9,6 +9,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
 
@@ -28,6 +29,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { HostedModels, depart, departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
+import { catalogueOn } from "../src/CatalogueHistory.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 
 const database = D1Test.layer(
@@ -54,8 +56,18 @@ const sessions = Layer.effect(
   })
 ).pipe(Layer.provide(PeopleStillIn))
 
+const repositoryId = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+const calls: Array<unknown> = []
+const history = catalogueOn(() => ({
+  catalogue: (call: unknown) => {
+    calls.push(call)
+    if (P.hasProperty(call, "_tag") && call._tag === "Locate") return Promise.resolve({ repositoryId })
+    return Promise.resolve({ erased: calls.length === 3 })
+  }
+}))
+
 const hosted = Layer.unwrap(
-  departureOn({ trial: () => O.none(), history: O.none() }).pipe(
+  departureOn({ trial: () => O.none(), history: O.some(history) }).pipe(
     Effect.map((departure) =>
       modelsOn({
         platform: Domain.InMemory,
@@ -96,7 +108,20 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       const busy = yield* records.write({ organizationId, run: send.pipe(Effect.map((reply) => reply.status)) })
       assertSome(busy, 409)
       const first = yield* send
-      expect(first.status).toBe(200)
+      expect(first.status).toBe(503)
+      const closed = yield* records.closed(request)
+      const page = yield* records.page({ request, aggregate: "Organization" })
+      const blocked = yield* records.write({ organizationId, run: Effect.succeed(true) })
+      expect(closed).toBe(true)
+      expect(page).toMatchObject([{ instance: organizationId }])
+      expect(blocked).toEqual(O.none())
+      const retry = yield* send
+      expect(retry.status).toBe(200)
+      expect(calls).toEqual([
+        { _tag: "Locate", organizationId },
+        { _tag: "Erase", organizationId, repositoryId },
+        { _tag: "Erase", organizationId, repositoryId }
+      ])
       const after = yield* records.write({ organizationId, run: Effect.succeed(true) })
       expect(after).toEqual(O.none())
       const other = yield* records.write({

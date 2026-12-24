@@ -13,15 +13,23 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { BlobStore, type BlobStoreError } from "@alchemy.run/git/BlobStore"
 import { Engine } from "@alchemy.run/git/Engine"
-import { Operations } from "@alchemy.run/git/Operations"
 import * as Git from "@alchemy.run/git/Protocol/ObjectCodec"
 import { writePackBytes } from "@alchemy.run/git/Protocol/PackWriter"
 import type { ObjectMeta, ObjectSource } from "@alchemy.run/git/Protocol/Store"
 import { StoreError } from "@alchemy.run/git/Protocol/Store"
 import { deflate, type ZlibError } from "@alchemy.run/git/Protocol/Zlib"
 import { fromStream } from "@alchemy.run/git/PushInput"
-import type { RefData } from "@alchemy.run/git/RepoObject"
+import { RegistryStore } from "@alchemy.run/git/RegistryObject"
+import {
+  type GitRepoShape,
+  type RefData,
+  type RepoAuthError,
+  type RepoMetaData,
+  RepoStore
+} from "@alchemy.run/git/RepoObject"
+import { repoPrefix } from "@alchemy.run/git/Store/Keys"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 const tenant = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
@@ -42,7 +50,8 @@ const request = S.decodeUnknownEffect(
     Write: { organizationId: tenant, file: S.NonEmptyString },
     List: { organizationId: tenant },
     Read: { organizationId: tenant, commit: commitId },
-    Erase: { organizationId: tenant }
+    Locate: { organizationId: tenant },
+    Erase: { organizationId: tenant, repositoryId: S.String.check(S.isPattern(/^[0-9A-HJKMNP-TV-Z]{26}$/)) }
   }),
   { onExcessProperty: "error" }
 )
@@ -125,7 +134,8 @@ type HistoryError =
   | WriteError
   | Effect.Error<ReturnType<GitService["refs"]["list"]>>
   | Effect.Error<ReturnType<GitService["objects"]["file"]>>
-  | Effect.Error<ReturnType<Operations["Service"]["repos"]["delete"]>>
+  | RepoAuthError
+  | BlobStoreError
 
 const record = Effect.fn("CatalogueGit.record")(function* ({
   git,
@@ -148,6 +158,7 @@ const record = Effect.fn("CatalogueGit.record")(function* ({
       )
     )
   )
+  if (repo.status !== "ready") return yield* failure()
   const ref = `${prefix}${key.importId}/${key.change}`
   const { id: commit, pack } = yield* packed(file)
   const current = git.refs.get(repo, ref)
@@ -167,39 +178,115 @@ const record = Effect.fn("CatalogueGit.record")(function* ({
 }, Effect.scoped)
 
 /**
+ * The purge alarm frees the name first. Re-arm it by the id saved before the first attempt.
+ * A failed push can spill a pack outside the object, so check its prefix after the object is gone.
+ *
+ * @category programs
+ */
+export const eraseCatalogue = Effect.fn("CatalogueGit.erase")(function* ({
+  organizationId,
+  repositoryId,
+  getByName,
+  blobs
+}: {
+  readonly organizationId: string
+  readonly repositoryId: string
+  readonly getByName: (id: string) => {
+    readonly readMeta: () => Effect.Effect<
+      Pick<RepoMetaData, "repoId" | "owner" | "name">,
+      RepoAuthError,
+      RuntimeContext
+    >
+    readonly startPurge: GitRepoShape["startPurge"]
+  }
+  readonly blobs: Pick<BlobStore["Service"], "list" | "delete">
+}): Effect.fn.Return<{ readonly erased: boolean }, RepoAuthError | BlobStoreError, RuntimeContext> {
+  const repo = getByName(repositoryId)
+  const meta = yield* repo.readMeta().pipe(
+    Effect.asSome,
+    Effect.catchTag("RepoNotFound", () => Effect.succeedNone)
+  )
+  if (O.isSome(meta)) {
+    const name = coordinates(organizationId)
+    if (meta.value.repoId !== repositoryId || meta.value.owner !== name.owner || meta.value.name !== name.repo)
+      return yield* failure()
+    yield* repo.startPurge()
+    return { erased: false }
+  }
+  const remaining = yield* blobs.list(repoPrefix(repositoryId)).pipe(
+    Stream.take(1000),
+    Stream.map(({ key }) => key),
+    Stream.runCollect
+  )
+  if (A.isReadonlyArrayNonEmpty(remaining)) {
+    yield* blobs.delete(remaining)
+    return { erased: false }
+  }
+  return { erased: true }
+})
+
+const erase = Effect.fn("CatalogueGit.retire")(function* (target: {
+  readonly organizationId: string
+  readonly repositoryId: string
+}): Effect.fn.Return<
+  { readonly erased: boolean },
+  RepoAuthError | BlobStoreError,
+  RepoStore | RegistryStore | BlobStore | RuntimeContext
+> {
+  const repos = yield* RepoStore
+  const registry = yield* RegistryStore
+  const blobs = yield* BlobStore
+  const result = yield* eraseCatalogue({ ...target, getByName: (id) => repos.getByName(id), blobs })
+  // A failed creation can leave a registry row for an uninitialized object.
+  if (result.erased) yield* registry.removeRow(target.repositoryId)
+  else yield* registry.markDeleted(target.repositoryId)
+  return result
+})
+
+const readHistory = Effect.fn("CatalogueGit.read")(function* ({
+  git,
+  call,
+  name
+}: {
+  readonly git: GitService
+  readonly call: { readonly _tag: "List" } | { readonly _tag: "Read"; readonly commit: string }
+  readonly name: ReturnType<typeof coordinates>
+}): Effect.fn.Return<unknown, HistoryError, RuntimeContext> {
+  const repo = yield* git.repositories.get(name).pipe(
+    Effect.asSome,
+    Effect.catchTag("RepoNotFound", () => Effect.succeedNone)
+  )
+  if (O.isNone(repo) || repo.value.status !== "ready") return call._tag === "List" ? { entries: [] } : { missing: true }
+  const { refs } = yield* git.refs.list(repo.value)
+  const published = A.filter(refs, ({ name }) => Str.startsWith(name, prefix))
+  if (call._tag === "List")
+    return { entries: A.map(published, ({ name, oid }) => ({ change: Str.slice(prefix.length)(name), commit: oid })) }
+  if (!A.some(published, (entry) => entry.oid === call.commit)) return { missing: true }
+  const blob = yield* git.objects.file(repo.value, { ref: call.commit, path: fileName })
+  return { file: Git.utf8Decode(blob.content) }
+})
+
+/**
  * Only the model binding can select a tenant. Reads resolve the hash against that tenant's published
  * refs before opening a blob. A failed competing push can leave unreachable objects in the pack.
  *
  * @category programs
  */
 export const catalogueGit = Effect.fn("CatalogueGit.serve")(
-  function* (input: unknown): Effect.fn.Return<unknown, HistoryError, Engine | Operations | RuntimeContext> {
+  function* (
+    input: unknown
+  ): Effect.fn.Return<unknown, HistoryError, Engine | RegistryStore | RepoStore | BlobStore | RuntimeContext> {
     const call = yield* request(input)
     const name = coordinates(call.organizationId)
     const git = yield* Engine
     if (call._tag === "Write") return yield* record({ git, id: call.organizationId, file: call.file })
-    if (call._tag === "Erase") {
-      // The registry stays reserved while its alarm purges the bucket. Re-arm on retry and
-      // keep the departure closed until the registry confirms the purge has ended.
-      const operations = yield* Operations
-      const purge = yield* operations.repos.delete({ params: name }).pipe(
-        Effect.as(false),
-        Effect.catchTag("RepoNotFound", () => Effect.succeed(true))
-      )
-      return { erased: purge }
+    if (call._tag === "Locate") {
+      const registry = yield* RegistryStore
+      const entry = yield* registry.resolve(name.owner, name.repo)
+      return { repositoryId: O.getOrNull(O.map(O.fromUndefinedOr(entry), ({ repoId }) => repoId)) }
     }
-    const repo = yield* git.repositories.get(name).pipe(
-      Effect.asSome,
-      Effect.catchTag("RepoNotFound", () => Effect.succeedNone)
-    )
-    if (O.isNone(repo)) return call._tag === "List" ? { entries: [] } : { missing: true }
-    const { refs } = yield* git.refs.list(repo.value)
-    const published = A.filter(refs, ({ name }) => Str.startsWith(name, prefix))
-    if (call._tag === "List")
-      return { entries: A.map(published, ({ name, oid }) => ({ change: Str.slice(prefix.length)(name), commit: oid })) }
-    if (!A.some(published, (entry) => entry.oid === call.commit)) return { missing: true }
-    const blob = yield* git.objects.file(repo.value, { ref: call.commit, path: fileName })
-    return { file: Git.utf8Decode(blob.content) }
+    if (call._tag === "Erase") return yield* erase(call)
+    return yield* readHistory({ git, call, name })
   },
   Effect.orElseSucceed(() => ({ unavailable: true }))
 )

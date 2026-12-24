@@ -88,10 +88,10 @@ const mirrorRoutes = Layer.unwrap(
 )
 
 const gitServices = ApiHandlersLive.pipe(
-  Layer.provide(ReposDurableObject),
-  Layer.provide(RegistryDurableObject),
+  Layer.provideMerge(ReposDurableObject),
+  Layer.provideMerge(RegistryDurableObject),
   Layer.provide(HasherInline),
-  Layer.provide(BlobStoreR2(objects)),
+  Layer.provideMerge(BlobStoreR2(objects)),
   Layer.provide(Cloudflare.R2.ReadWriteBucketBinding)
 )
 

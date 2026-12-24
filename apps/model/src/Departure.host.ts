@@ -24,7 +24,7 @@ import { accessDeparture } from "@inventory/access-host/AccessDeparture"
 import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
 import { trialDeparture } from "@inventory/access-host/TrialDeparture"
 import { catalogDeparture } from "@inventory/catalog-host/CatalogDeparture"
-import type { UserId } from "@inventory/kernel/Ids"
+import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import {
   DepartureReport,
   DepartureRequest,
@@ -82,6 +82,29 @@ export interface Departure {
   }) => Effect.Effect<O.Option<DepartureReport>, StorageUnavailable>
 }
 
+// The alarm releases the name before draining the repository. Never start it until D1
+// can identify the object on a later request, even if the first response is lost.
+const purge = Effect.fn("Departure.purge")(function* ({
+  history,
+  organizationId,
+  repositoryId,
+  saveRepository
+}: {
+  readonly history: Departure["history"]
+  readonly organizationId: OrganizationId
+  readonly repositoryId: O.Option<string>
+  readonly saveRepository: (id: string) => Effect.Effect<void, StorageUnavailable>
+}): Effect.fn.Return<void, StorageUnavailable> {
+  if (O.isNone(history)) {
+    if (O.isSome(repositoryId)) return yield* failed()
+    return
+  }
+  const id = O.isSome(repositoryId) ? repositoryId : yield* history.value.locate(organizationId)
+  if (O.isNone(id)) return
+  if (O.isNone(repositoryId)) yield* saveRepository(id.value)
+  yield* history.value.erase({ organizationId, repositoryId: id.value })
+})
+
 const stores = Layer.merge(Drizzle.layer, OrganizationRecordsD1)
 
 /**
@@ -125,6 +148,8 @@ export const departureOn = Effect.fn("Departure.build")(
           request,
           execute: Effect.fnUntraced(function* ({
             recorded,
+            repositoryId,
+            saveRepository,
             checkpoint
           }): Effect.fn.Return<DepartureReport, StorageUnavailable> {
             const unresolved = yield* fillRecords({ directories: directoriesOf(models), organizationId, records })
@@ -136,9 +161,7 @@ export const departureOn = Effect.fn("Departure.build")(
               yield* record({ models, request, userId })
               yield* checkpoint
             }
-            // Purging the private Git objects can outlive this request. A retry must see
-            // the registry name released before it can remove the remaining stores.
-            if (O.isSome(history)) yield* history.value.erase(organizationId)
+            yield* purge({ history, organizationId, repositoryId, saveRepository })
             yield* eraseRecords({ request, records, erase: eraseOn(models) }).pipe(Effect.mapError(failed))
             const trialMissing = yield* authority.sweep(request)
             const primaryMissing = yield* sweep({ request, children })

@@ -162,8 +162,10 @@ losing admin access or using an impersonated session makes the file unavailable.
 the operator list grant no access to these files.
 
 Organization removal closes history reads and writes before starting the Git purge. If removal reports
-that storage is unavailable during the purge, retry the same confirmed request. It can finish once Git
-releases the repository name. Keep the staging model’s private `CATALOGUE` binding on rollback so that
+that storage is unavailable during the purge, retry the same confirmed request. Git releases the name
+first. Each retry uses the saved repository ID to restart the purge until the repository object is gone
+and its storage prefix is empty. An organization without a repository skips this step.
+Keep the staging model’s private `CATALOGUE` binding on rollback so that
 deletion and any pending history deliveries still reach Git. Production requires separate review.
 
 The Git mirror also waits for hosting to resume. Before the first staging deployment, store a random 32-byte
