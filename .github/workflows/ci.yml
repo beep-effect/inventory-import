@@ -63,10 +63,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
+  # Main's copy of the workflow, for every run but a release branch's.
   fleet:
     name: Fleet
-    if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+    if: ${{ !startsWith(github.ref, 'refs/heads/release/') && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     uses: beep-effect/inventory-import/.github/workflows/fleet-ci.yml@main
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+      checks: write
+    with:
+      rehearse_red: ${{ inputs.rehearse_red == true }}
+      rehearse_relevance: ${{ inputs.rehearse_relevance == true }}
+      relevance_since: ${{ inputs.relevance_since || '' }}
+      relevance_until: ${{ inputs.relevance_until || '' }}
+    secrets: inherit
+
+  # A release branch runs the copy it was cut with: its own CLI plans the run, and main's workflow may ask that CLI for
+  # a command it does not have.
+  release:
+    name: Fleet
+    if: ${{ startsWith(github.ref, 'refs/heads/release/') }}
+    uses: ./.github/workflows/fleet-ci.yml
     permissions:
       contents: read
       actions: read

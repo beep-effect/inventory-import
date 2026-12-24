@@ -112,8 +112,14 @@ Scheduled runs only, each on its first attempt. Manual runs do not count.
 | 2026-12-24 | [51618101973](https://github.com/beep-effect/inventory-import/actions/runs/51618101973) | Passed | 1 of 7 |
 
 On December 22 and 23 the same two jobs failed on the same commit, `47f4cf7e40`: Catalog mutant shards 3 and 4 of 4.
-Their logs were not read. Commit [`9a617ff8d4`](https://github.com/beep-effect/inventory-import/commit/9a617ff8d4) made each mutant package resolve to its own copy and may
-be the repair, which is an inference from its message. The [December 16](2026-12-16-nightly-proofs.md) and
+Before the December 24 pass, [#2311](https://github.com/beep-effect/inventory-import/pull/2311) added proofs
+for stale edits and retries using records the production codecs can read (`910900a112`).
+[#2312](https://github.com/beep-effect/inventory-import/pull/2312) reported those proofs separately so a
+failure could no longer hide the full Item report (`26dd2653ca`). It also made the prover and test runner
+use the same copy of each mutant package (`9a617ff8d4`). This review did not examine the two nights’ logs,
+so it cannot isolate which change fixed each failure.
+
+The [December 16](2026-12-16-nightly-proofs.md) and
 [December 19](2026-12-19-nightly-proofs.md) pages explain the earlier failures and passes.
 
 ## Rules and mutants

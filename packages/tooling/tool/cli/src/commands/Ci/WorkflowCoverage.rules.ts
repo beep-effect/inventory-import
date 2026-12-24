@@ -17,7 +17,12 @@ import { PartitionWork } from "../Check/CiPartition.schema.ts"
 import { jobOf, journeysOf, partitionExtrasFor } from "../Check/CiPlan.rules.ts"
 
 /**
- * Only a run on main itself can use the checked-out file. On other refs GitHub calls fleet-ci.yml@main.
+ * The commit whose fleet-ci.yml GitHub runs, as git names it from the checkout.
+ *
+ * **Details**
+ *
+ * A run on main and a run on a release branch use the checked-out file: ci.yml gives a release branch its own copy. On
+ * other refs GitHub calls fleet-ci.yml@main.
  * GITHUB_WORKFLOW_SHA identifies the caller. The called workflow can be older than origin/main if main
  * advances before checkout. After support lands, push again or rerun the whole run. Rerunning only failed
  * jobs keeps the earlier called workflow.
@@ -25,7 +30,11 @@ import { jobOf, journeysOf, partitionExtrasFor } from "../Check/CiPlan.rules.ts"
  * @category getters
  */
 export const fleetRevision = ({ event, ref }: { readonly event: PlanEvent; readonly ref: string }): string =>
-  ref === "refs/heads/main" && event !== "pull_request" && event !== "merge_group" ? "HEAD" : "origin/main"
+  event !== "pull_request" &&
+  event !== "merge_group" &&
+  (ref === "refs/heads/main" || Str.startsWith("refs/heads/release/")(ref))
+    ? "HEAD"
+    : "origin/main"
 
 const verified = (condition: string) => `\${{ !cancelled() && steps.verified.outcome == 'success' && ${condition} }}`
 
