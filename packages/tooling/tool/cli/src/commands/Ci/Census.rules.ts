@@ -368,14 +368,13 @@ export const answeredFloor = 20
 
 /** What an event asked of one job over the window: how many runs started it, and how many of those were measured. */
 const askedOf = (census: Census) => (event: CensusEvent) => {
-  const held = A.flatMap(
-    A.filter(census.jobs, (tally) => tally.event === event),
-    (tally) =>
-      A.map(Str.split(" + ")(tally.name), (name) => ({
-        name,
-        started: tally.runs - tally.skipped,
-        measured: tally.runs - tally.leftOut
-      }))
+  const tallies = A.filter(census.jobs, (tally) => tally.event === event)
+  const held = A.flatMap(tallies, (tally) =>
+    A.map(Str.split(" + ")(tally.name), (name) => ({
+      name,
+      started: tally.runs - tally.skipped,
+      measured: tally.runs - tally.leftOut
+    }))
   )
   const names = A.sort(A.dedupe(A.map(held, (one) => one.name)), Order.String)
   return A.map(names, (name) => {

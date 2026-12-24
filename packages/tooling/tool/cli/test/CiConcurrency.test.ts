@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { parse } from "yaml"
@@ -93,7 +94,7 @@ layer(here)("the workflow ci.yml calls", (it) => {
       expect(fleet.if).toContain("${{ !startsWith(github.ref, 'refs/heads/release/') && ")
       expect(release.uses).toBe("./.github/workflows/fleet-ci.yml")
       expect(fleet.uses).toBe("beep-effect/inventory-import/.github/workflows/fleet-ci.yml@main")
-      expect({ ...release, if: fleet.if, uses: fleet.uses }).toEqual(fleet)
+      expect(Struct.assign(release, { if: fleet.if, uses: fleet.uses })).toEqual(fleet)
     })
   )
 })
