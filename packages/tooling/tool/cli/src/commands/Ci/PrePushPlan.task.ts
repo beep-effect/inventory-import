@@ -447,7 +447,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     reviewers: runs("two-reviewers"),
     prove: runs("prove"),
     verify: runs("verify"),
-    fold: A.some(["fold", "mutants"] as const, runs),
+    fold: A.some(["fold", "fold-second", "mutants"] as const, runs),
     reason: runs("reason"),
     fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),
     preview: runs("preview")
@@ -508,6 +508,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       selected.fold,
       [
         { name: "CI model fold", args: checked(["fold", "--summarize"]), ceilings: twoTasks },
+        { name: "CI model fold (second set)", args: checked(["fold:second", "--summarize"]), ceilings: twoTasks },
         { name: "CI model mutants", args: checked(["mutants:sample", "--summarize"]), ceilings: twoWorkers }
       ]
     ],

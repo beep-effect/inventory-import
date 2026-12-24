@@ -558,8 +558,18 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["fold"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-fold", propertyRuns: "Full" }),
     reach: profiled("fold"),
-    weight: 452,
+    weight: 178, // Estimate until the next census.
     alone: O.some("the fold and the sample of mutants were given runners apart for their load")
+  }),
+  Partition.make({
+    id: "fold-second",
+    name: "The model against the review region, the second set",
+    required: "Proofs",
+    work: PartitionWork.cases.Turbo.make({ tasks: ["fold:second"], selection: all, slowSet: O.none(), extras: [] }),
+    runner: modelPart({ times: "turbo-runs-fold-second", propertyRuns: "Full" }),
+    reach: profiled("fold"),
+    weight: 173, // Estimate until the next census.
+    alone: O.some("the fold's two sets run on separate runners so neither competes for the other's cores")
   }),
   Partition.make({
     id: "mutants",

@@ -417,7 +417,8 @@ export declare namespace ProfileJob {
  *
  * Each workspace and root check belongs to one of these kinds: package `lint`, formatter `format`, type-checking
  * `types`, fast and slow `test` suites, production `build`, model `proof` (`prove`, `verify`, `fold`,
- * `mutants:sample`), root `laws`, `fallow` checks (`audit`, `similar-code-review`), and `preview` deploys.
+ * `fold:second`, `mutants:sample`), root `laws`, `fallow` checks (`audit`, `similar-code-review`), and `preview`
+ * deploys.
  *
  * @see {@link TaskKind.Encoded} for the input alternatives including `"Lint"` and `"Format"`
  * @category models
@@ -715,6 +716,7 @@ const rootTaskKindsMap: R.ReadonlyRecord<string, ReadonlyArray<TaskKind>> = {
   prove: ["Proof"],
   verify: ["Proof"],
   fold: ["Proof"],
+  "fold:second": ["Proof"],
   "mutants:sample": ["Proof"],
   mutants: ["Proof"],
   "encoded:write": ["Types", "Test", "Build"],
@@ -754,7 +756,7 @@ const jobTouchTasks: R.ReadonlyRecord<ProfileJob, ReadonlyArray<string>> = {
   slow: ["test:slow", "test:live"],
   prove: ["prove"],
   verify: ["verify"],
-  fold: ["fold", "mutants:sample"],
+  fold: ["fold", "fold:second", "mutants:sample"],
   reason: ["reason"],
   "two-reviewers": ["build"],
   preview: ["build"],
@@ -1359,7 +1361,7 @@ export const jobs: R.ReadonlyRecord<ProfileJob, JobRule> = {
   slow: running("test:slow", "test:live"),
   prove: running("prove"),
   verify: running("verify"),
-  fold: running("fold", "mutants:sample"),
+  fold: running("fold", "fold:second", "mutants:sample"),
   reason: running("reason"),
   "two-reviewers": named(
     "@inventory/app",

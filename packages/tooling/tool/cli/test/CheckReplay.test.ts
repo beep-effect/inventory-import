@@ -69,27 +69,34 @@ describe("a job's check on a commit", () => {
   )
   it("is the run of its name that ended latest: a run again that passed is a pass", () => {
     const runs = [
-      run(jobCheckNames.web, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
-      run(jobCheckNames.web, O.some("success"), O.some("2026-11-29T11:00:00Z")),
-      run(jobCheckNames.fold, O.some("failure"), O.some("2026-11-29T12:00:00Z")),
-      run(jobCheckNames.web, O.none(), O.none())
+      run(jobCheckNames.web[0], O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(jobCheckNames.web[0], O.some("success"), O.some("2026-11-29T11:00:00Z")),
+      run(jobCheckNames.fold[0], O.some("failure"), O.some("2026-11-29T12:00:00Z")),
+      run(jobCheckNames.web[0], O.none(), O.none())
     ]
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("success"))
     expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "prove" })).toEqual(O.none())
   })
+  it("reports a failing partition even when another partition of the same job passed later", () => {
+    const runs = [
+      run(jobCheckNames.fold[1], O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(jobCheckNames.fold[0], O.some("success"), O.some("2026-11-29T11:00:00Z"))
+    ]
+    expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
+  })
   it("reads a run that CI's plan packed with another partition as the run of each it names", () => {
-    const packed = `${jobCheckNames["two-reviewers"]} + ${jobCheckNames.web}`
+    const packed = `${jobCheckNames["two-reviewers"][0]} + ${jobCheckNames.web[0]}`
     const runs = [run(packed, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "two-reviewers" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "slow" })).toEqual(O.none())
-    const fleetRuns = [run(`Fleet / ${jobCheckNames.rest}`, O.some("success"), O.some("2026-11-29T10:30:00Z"))]
+    const fleetRuns = [run(`Fleet / ${jobCheckNames.rest[0]}`, O.some("success"), O.some("2026-11-29T10:30:00Z"))]
     expect(lastConclusion({ runs: fleetRuns, job: "rest" })).toEqual(O.some("success"))
   })
   it("has a name for every job, no two the same", () => {
-    const names = A.map(ProfileJob.literals, (job) => jobCheckNames[job])
-    expect(A.dedupe(names)).toHaveLength(ProfileJob.literals.length)
+    const names = A.flatMap(ProfileJob.literals, (job) => jobCheckNames[job])
+    expect(A.dedupe(names)).toHaveLength(names.length)
   })
 })
 
@@ -159,8 +166,9 @@ layer(here)("on this repository", (it) => {
       const all = A.join(texts, "\n")
       const partitionNames = A.map(partitions, (partition) => partition.name)
       for (const job of ProfileJob.literals) {
-        const name = jobCheckNames[job]
-        expect(A.contains(partitionNames, name) || Str.includes(`name: ${name}\n`)(all), job).toBe(true)
+        for (const name of jobCheckNames[job]) {
+          expect(A.contains(partitionNames, name) || Str.includes(`name: ${name}\n`)(all), `${job}: ${name}`).toBe(true)
+        }
       }
     })
   )

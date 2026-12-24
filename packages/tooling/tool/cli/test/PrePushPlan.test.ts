@@ -361,6 +361,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
     { name: "CI model search", args: turbo(["verify", "--concurrency=2", "--summarize"]) },
     { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },
+    { name: "CI model fold (second set)", args: turbo(["fold:second", "--concurrency=2", "--summarize"]) },
     { name: "CI model mutants", args: turbo(["mutants:sample", "--concurrency=2", "--summarize"]) },
     { name: "CI vocabulary reasoner", args: turbo(["reason", "--filter=@inventory/ontology"]) },
     {
@@ -423,6 +424,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
+  "CI model fold (second set)": [2, undefined],
   "CI model mutants": [2, 2],
   "Preview production bundle": [2, undefined],
   "Remaining workstation check tasks": [2, 1]
@@ -574,7 +576,12 @@ describe("the push's plan", () => {
           ["@inventory/catalog-contract"]
         ],
         ["@inventory/catalog-host", "packages/catalog/host", [...checks, "test:slow"], ["@inventory/catalog-domain"]],
-        ["@inventory/catalog-web", "packages/catalog/web", [...checks, "fold"], ["@inventory/catalog-domain"]],
+        [
+          "@inventory/catalog-web",
+          "packages/catalog/web",
+          [...checks, "fold", "fold:second"],
+          ["@inventory/catalog-domain"]
+        ],
         ["@inventory/access-contract", "packages/access/contract", checks, []],
         ["@inventory/access-domain", "packages/access/domain", checks, []],
         ["@inventory/access-host", "packages/access/host", checks, []],
@@ -618,7 +625,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 21 of 33 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 21 of 34 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -1271,6 +1278,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
         ["CI model fold", "2x4", "2x2"],
+        ["CI model fold (second set)", "2x4", "2x2"],
         ["CI model mutants", "2x2", "2x2"],
         ["CI vocabulary reasoner", "4x4", "3x2"],
         ["Fallow audit", "no turbo", "no turbo"],

@@ -22,24 +22,24 @@ import { ProfileJob } from "./CheckProfile.schema.ts"
 import { bareJobName } from "./CiPartition.schema.ts"
 
 /**
- * The name each job's check carries on a commit, as its workflow names it: for CI's check, the name its partition has
- * in the partition table (`CiPartitions.data.ts`), which the plan job gives the runner.
+ * The names each job's checks carry on a commit, as its workflow names them: for CI's check, the names its partitions
+ * have in the partition table (`CiPartitions.data.ts`), which the plan job gives the runners.
  *
  * @category constants
  */
-export const jobCheckNames: R.ReadonlyRecord<ProfileJob, string> = {
-  rest: "Check, test and build (all but the two longest)",
-  web: "Check and test the catalog's screens",
-  slow: "Slow tests and the data grid",
-  prove: "The model's proofs",
-  verify: "The search of the model",
+export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray<string>> = {
+  rest: ["Check, test and build (all but the two longest)"],
+  web: ["Check and test the catalog's screens"],
+  slow: ["Slow tests and the data grid"],
+  prove: ["The model's proofs"],
+  verify: ["The search of the model"],
   // Named "The model against the review region, and a sample of its mutants" while the sample shared its runner; the
   // sample's own job asks this profile too. A replay over runs from before the split finds no fold job.
-  fold: "The model against the review region",
-  reason: "The reasoner on the vocabulary",
-  "two-reviewers": "Two reviewers on one draft",
-  preview: "Preview",
-  fallow: "Fallow audit"
+  fold: ["The model against the review region", "The model against the review region, the second set"],
+  reason: ["The reasoner on the vocabulary"],
+  "two-reviewers": ["Two reviewers on one draft"],
+  preview: ["Preview"],
+  fallow: ["Fallow audit"]
 }
 
 /**
@@ -125,27 +125,34 @@ const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run
 const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(bareJobName(run.name))
 
 /**
- * How a job's check last ended on a commit: the run of that name, or a packed run that names it among its partitions,
- * that ended latest; none when it never ran.
+ * How a job's check last ended on a commit: for each check name belonging to the job, the run of that name (or a
+ * packed run that names it among its partitions) that ended latest; if any such latest run failed or timed out, that
+ * conclusion wins so a passing set never hides a failing one; else `"success"` if any passed; else the last recorded
+ * conclusion, or none when none ran.
  *
  * @category getters
  */
 export const lastConclusion = (options: {
   readonly runs: ReadonlyArray<CheckRun>
   readonly job: ProfileJob
-}): O.Option<string> =>
-  O.flatMap(
-    A.last(
-      A.sort(
-        A.filter(
-          options.runs,
-          (run) => A.contains(namesIn(run), jobCheckNames[options.job]) && O.isSome(run.completed_at)
+}): O.Option<string> => {
+  const latest = A.getSomes(
+    A.map(jobCheckNames[options.job], (name) =>
+      O.flatMap(
+        A.last(
+          A.sort(
+            A.filter(options.runs, (run) => A.contains(namesIn(run), name) && O.isSome(run.completed_at)),
+            byEnd
+          )
         ),
-        byEnd
+        (run) => run.conclusion
       )
-    ),
-    (run) => run.conclusion
+    )
   )
+  return O.orElse(A.findFirst(latest, Red.is), () =>
+    O.orElse(A.findFirst(latest, Ended.is.success), () => A.last(latest))
+  )
+}
 
 /**
  * A job's past result beside today's profile

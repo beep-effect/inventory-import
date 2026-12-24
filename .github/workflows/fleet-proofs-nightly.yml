@@ -39,7 +39,7 @@ jobs:
       # then opens the issue; a job that runs out of time is cancelled, and nothing after it runs.
       - name: Prove, search and fold, nothing replayed
         timeout-minutes: 60
-        run: bunx turbo run prove verify fold --force --concurrency=2 --summarize
+        run: bunx turbo run prove verify fold fold:second --force --concurrency=2 --summarize
       # The model's tests with the longest properties at today's counts, nothing replayed: a pull request runs them
       # fewer times (`PROPERTY_RUNS=short`, vitest.shared.ts); here the variable is unset, as on a push to main.
       - name: The model's properties at today's counts, nothing replayed

@@ -208,7 +208,7 @@ const graph = [
   pkg("@inventory/review", "packages/review", { dependencies: ["@beep/types"] }),
   pkg("@inventory/catalog-web", "packages/catalog/web", {
     dependencies: ["@inventory/review"],
-    scripts: ["test", "fold"]
+    scripts: ["test", "fold", "fold:second"]
   }),
   pkg("@inventory/catalog-domain", "packages/catalog/domain", {
     dependencies: ["@beep/types"],
@@ -353,6 +353,20 @@ describe("the profile of a change", () => {
     expect(profile("fold", ["packages/review/src/A.ts"]).run).toBe(true)
     expect(profile("web", ["packages/review/src/A.ts"]).run).toBe(true)
     expect(profile("slow", ["packages/tooling/tool/cli/src/A.ts"]).run).toBe(true)
+  })
+  it("on code, the fold's job runs for a workspace that has either set of the fold's files", () => {
+    for (const script of ["fold", "fold:second"]) {
+      const answer = changeProfile(
+        ProfileInput.make({
+          job: "fold",
+          base: "1234567890abcdef",
+          packages: [pkg("@inventory/catalog-web", "packages/catalog/web", { scripts: [script] })],
+          taskReads: [],
+          changedFiles: ["packages/catalog/web/src/A.ts"]
+        })
+      )
+      expect(answer.run, script).toBe(true)
+    }
   })
   it("on code, a job skips a change its subjects do not reach, and says how far it looked", () => {
     const answer = profile("prove", ["packages/review/src/A.ts", "docs/ui.md"])

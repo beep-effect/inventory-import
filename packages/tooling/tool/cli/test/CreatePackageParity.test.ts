@@ -95,7 +95,10 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/web",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: { "scripts.fold": "the review region's long property: the catalog's alone" }
+    siblingKeys: {
+      "scripts.fold": "the review region's long property: the catalog's alone",
+      "scripts.fold:second": "the second set of that property's files"
+    }
   },
   {
     label: "drivers",

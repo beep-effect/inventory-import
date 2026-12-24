@@ -218,6 +218,7 @@ const partitionTaskKindMap: R.ReadonlyRecord<string, TaskKind> = {
   prove: "Proof",
   verify: "Proof",
   fold: "Proof",
+  "fold:second": "Proof",
   "mutants:sample": "Proof"
 }
 

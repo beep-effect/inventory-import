@@ -63,6 +63,7 @@ export const PartitionId = LiteralKit([
   "prove",
   "verify",
   "fold",
+  "fold-second",
   "mutants",
   "reason",
   "preview",
@@ -116,6 +117,7 @@ export declare namespace PartitionId {
     | "prove"
     | "verify"
     | "fold"
+    | "fold-second"
     | "mutants"
     | "reason"
     | "preview"

@@ -135,7 +135,8 @@ const beforeWeek = [
   ["The root laws, the configs", 0],
   ["The root laws, the companion links", 0],
   ["Username and import series", 0],
-  ["The app's slow tests, the third set", 0]
+  ["The app's slow tests, the third set", 0],
+  ["The model against the review region, the second set", 0]
 ] as const
 
 /**

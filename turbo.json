@@ -569,9 +569,17 @@
       "passThroughEnv": ["EXPLORE_SEED"]
     },
     // A long property beside a package's fast tests (`*.fold.test.ts`, the "fold" project): the review's model held
-    // against the review region, over a minute. Like the fast tests it reads its package and what it depends on, so
-    // it is replayed until one of them changes; it is in `bun run check:full`, not in `bun run check`.
+    // against the review region, over a minute, in the first of its two sets of files. Like the fast tests it reads
+    // its package and what it depends on, so it is replayed until one of them changes; it is in
+    // `bun run check:full`, not in `bun run check`.
     "fold": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
+    // The second set of that property's files (the package's vitest.config.ts names both sets): the same task as
+    // `fold` over the other set, with its own cache key.
+    "fold:second": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
