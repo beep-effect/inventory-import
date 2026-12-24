@@ -15,6 +15,7 @@
         "vitest.config.ts",
         "src/internal/identity.ts",
         "src/**/*.aggregate.ts",
+        "src/**/*.rewrite.ts",
         "src/**/*.decision.ts",
         "src/WorkItem/{Correction,Dependency,Digest,Ruling,Separation}.rules.ts",
         "src/**/*.{command,event,state,transition,union,rejection}.ts",

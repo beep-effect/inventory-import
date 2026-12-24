@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The identity of an outstanding request and the time it started.
  *
+ * @see {@link Out.Encoded} for the `at` field
  * @category models
  */
 export class Out extends S.Opaque<Out, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace Out {
   /**
    * The encoded form accepted by the `Out` schema, with `at`.
    *
+   * @see {@link Out} for the schema that checks the `at` field
    * @category models
    */
   export interface Encoded {

@@ -39,6 +39,7 @@ const reached = {
  *
  * It holds the last undo the row took, none, so a decision carries it on.
  *
+ * @see {@link Untouched.Encoded} for the `status` and `undone` fields
  * @category models
  */
 export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symbol }>()(
@@ -51,6 +52,7 @@ export declare namespace Untouched {
   /**
    * The `Untouched` shape as it is encoded.
    *
+   * @see {@link Untouched} for the schema that checks the `status` and `undone` fields
    * @category models
    */
   export interface Encoded {
@@ -62,6 +64,7 @@ export declare namespace Untouched {
 /**
  * A row whose only decision was taken back
  *
+ * @see {@link Undecided.Encoded} for fields such as `status` and `importId`
  * @category models
  */
 export class Undecided extends S.Opaque<Undecided, { readonly brand: unique symbol }>()(
@@ -75,6 +78,7 @@ export declare namespace Undecided {
   /**
    * The `Undecided` shape as it is encoded.
    *
+   * @see {@link Undecided} for the schema that checks fields such as `status` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -105,6 +109,7 @@ const decidedFields = {
  * `below`, with that text's length as `belowSize`. The prover uses the number to decide when to cut the history.
  * The codec fills in the length when reading a snapshot written before the field existed.
  *
+ * @see {@link Decided.Encoded} for fields such as `status` and `importId`
  * @category models
  */
 export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
@@ -123,6 +128,7 @@ export declare namespace Decided {
   /**
    * The `Decided` shape as it is encoded.
    *
+   * @see {@link Decided} for the schema that checks fields such as `status` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +157,7 @@ export declare namespace Decided {
  * that sealed into one text. Each case also holds the last undo the row took (none, for a row no act has reached: it
  * is there so a decision carries it on without asking which case it replaces).
  *
+ * @see {@link State.Encoded} for the input alternatives including `Untouched.Encoded` and `Undecided.Encoded`
  * @category models
  */
 export const State = S.Union([Untouched, Undecided, Decided]).pipe(
@@ -165,6 +172,7 @@ export declare namespace State {
   /**
    * The `State` shape as it is encoded.
    *
+   * @see {@link State} for the schema that distinguishes the cases including `Untouched.Encoded` and `Undecided.Encoded`
    * @category models
    */
   export type Encoded = Untouched.Encoded | Undecided.Encoded | Decided.Encoded

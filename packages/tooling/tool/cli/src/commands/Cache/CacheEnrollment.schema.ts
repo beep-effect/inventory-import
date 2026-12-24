@@ -24,6 +24,7 @@ import { $I } from "../../internal/identity.ts"
  * An `https://` address with no query and no trailing slash. It stays text, as turbo reads it in `TURBO_API`: a
  * decoded `URL` writes itself back with a trailing slash, and turbo would then ask for `//v8/artifacts`.
  *
+ * @see {@link CacheApi.Encoded} for the cache api supplied as a string
  * @category models
  */
 export const CacheApi = S.String.check(
@@ -37,6 +38,7 @@ export declare namespace CacheApi {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheApi} for the schema that checks the cache api supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -45,6 +47,7 @@ export declare namespace CacheApi {
 /**
  * A team of the cache server, as turbo's TURBO_TEAM names it
  *
+ * @see {@link CacheTeam.Encoded} for the cache team supplied as a string
  * @category models
  */
 export const CacheTeam = S.String.check(
@@ -56,6 +59,7 @@ export declare namespace CacheTeam {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheTeam} for the schema that checks the cache team supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -64,6 +68,7 @@ export declare namespace CacheTeam {
 /**
  * The principal a cache token was minted for
  *
+ * @see {@link CachePrincipal.Encoded} for the cache principal supplied as a string
  * @category models
  */
 export const CachePrincipal = S.String.check(
@@ -75,6 +80,7 @@ export declare namespace CachePrincipal {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CachePrincipal} for the schema that checks the cache principal supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -88,6 +94,7 @@ export declare namespace CachePrincipal {
  * The reference names where the secret is, never what it is, so it may be written to a file and printed. A field in a
  * section, `op://<vault>/<item>/<section>/<field>`, is a reference too. Item names may hold spaces.
  *
+ * @see {@link OpReference.Encoded} for the op reference supplied as a string
  * @category models
  */
 export const OpReference = S.String.check(
@@ -101,6 +108,7 @@ export declare namespace OpReference {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link OpReference} for the schema that checks the op reference supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -114,6 +122,9 @@ export declare namespace OpReference {
  * Written once per machine by `bun run beep cache enroll`, as JSON, at `machineFileOf`'s path. The token is a
  * reference: its value is read with `op read` for each run and never written anywhere.
  *
+ * @see {@link CacheEnrollment.Encoded} for fields such as `api` and `team`
+ * @see {@link CacheEnrollmentJson} for how to read the settings from JSON
+ * @see {@link OpReference} for how the configuration names the location of a token
  * @category models
  */
 export class CacheEnrollment extends S.Opaque<CacheEnrollment, { readonly brand: unique symbol }>()(
@@ -129,6 +140,7 @@ export declare namespace CacheEnrollment {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheEnrollment} for the schema that checks input fields such as `api` and `team`
    * @category models
    */
   export interface Encoded {
@@ -142,6 +154,8 @@ export declare namespace CacheEnrollment {
 /**
  * The machine's enrollment as the JSON text of its file
  *
+ * @see {@link CacheEnrollmentJson.Encoded} for the cache enrollment json supplied as a string
+ * @see {@link CacheEnrollment} for the settings decoded from JSON
  * @category models
  */
 export const CacheEnrollmentJson = S.fromJsonString(CacheEnrollment).pipe(
@@ -153,6 +167,7 @@ export declare namespace CacheEnrollmentJson {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheEnrollmentJson} for the schema that checks the cache enrollment json supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -25,6 +25,7 @@ const delimiter = CsvDelimiter.pipe(S.annotateKey({ description: "The delimiter 
 /**
  * The delimiter was fixed by the options
  *
+ * @see {@link CsvDelimiterGiven.Encoded} for the `how` and `delimiter` fields
  * @category models
  */
 export class CsvDelimiterGiven extends S.Opaque<CsvDelimiterGiven, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace CsvDelimiterGiven {
   /**
    * `CsvDelimiterGiven` on the wire.
    *
+   * @see {@link CsvDelimiterGiven} for the schema that checks the `how` and `delimiter` fields
    * @category models
    */
   export interface Encoded {
@@ -48,6 +50,7 @@ export declare namespace CsvDelimiterGiven {
 /**
  * The delimiter was detected from the first records
  *
+ * @see {@link CsvDelimiterDetected.Encoded} for the `how` and `delimiter` fields
  * @category models
  */
 export class CsvDelimiterDetected extends S.Opaque<CsvDelimiterDetected, { readonly brand: unique symbol }>()(
@@ -60,6 +63,7 @@ export declare namespace CsvDelimiterDetected {
   /**
    * `CsvDelimiterDetected` on the wire.
    *
+   * @see {@link CsvDelimiterDetected} for the schema that checks the `how` and `delimiter` fields
    * @category models
    */
   export interface Encoded {
@@ -71,6 +75,7 @@ export declare namespace CsvDelimiterDetected {
 /**
  * The delimiter came from a first line such as sep=;
  *
+ * @see {@link CsvDelimiterFromSepLine.Encoded} for the `how` and `delimiter` fields
  * @category models
  */
 export class CsvDelimiterFromSepLine extends S.Opaque<CsvDelimiterFromSepLine, { readonly brand: unique symbol }>()(
@@ -83,6 +88,7 @@ export declare namespace CsvDelimiterFromSepLine {
   /**
    * `CsvDelimiterFromSepLine` on the wire.
    *
+   * @see {@link CsvDelimiterFromSepLine} for the schema that checks the `how` and `delimiter` fields
    * @category models
    */
   export interface Encoded {
@@ -94,6 +100,7 @@ export declare namespace CsvDelimiterFromSepLine {
 /**
  * No candidate split the first records consistently, so a comma was used
  *
+ * @see {@link CsvDelimiterFallback.Encoded} for the `how` and `delimiter` fields
  * @category models
  */
 export class CsvDelimiterFallback extends S.Opaque<CsvDelimiterFallback, { readonly brand: unique symbol }>()(
@@ -109,6 +116,7 @@ export declare namespace CsvDelimiterFallback {
   /**
    * `CsvDelimiterFallback` on the wire.
    *
+   * @see {@link CsvDelimiterFallback} for the schema that checks the `how` and `delimiter` fields
    * @category models
    */
   export interface Encoded {
@@ -125,6 +133,7 @@ export declare namespace CsvDelimiterFallback {
  *
  * How the delimiter was found.
  *
+ * @see {@link CsvDelimiterFound.Encoded} for the input alternatives including `CsvDelimiterGiven.Encoded` and `CsvDelimiterDetected.Encoded`
  * @category models
  */
 export const CsvDelimiterFound = LiteralKit(["Given", "Detected", "SepLine", "Fallback"])
@@ -137,6 +146,7 @@ export declare namespace CsvDelimiterFound {
   /**
    * `CsvDelimiterFound` on the wire.
    *
+   * @see {@link CsvDelimiterFound} for the schema that distinguishes the cases including `CsvDelimiterGiven.Encoded` and `CsvDelimiterDetected.Encoded`
    * @category models
    */
   export type Encoded =
@@ -149,6 +159,7 @@ export declare namespace CsvDelimiterFound {
 /**
  * A byte-order mark named the encoding
  *
+ * @see {@link CsvEncodingFromBom.Encoded} for the `how` and `encoding` fields
  * @category models
  */
 export class CsvEncodingFromBom extends S.Opaque<CsvEncodingFromBom, { readonly brand: unique symbol }>()(
@@ -167,6 +178,7 @@ export declare namespace CsvEncodingFromBom {
   /**
    * `CsvEncodingFromBom` on the wire.
    *
+   * @see {@link CsvEncodingFromBom} for the schema that checks the `how` and `encoding` fields
    * @category models
    */
   export interface Encoded {
@@ -179,6 +191,7 @@ export declare namespace CsvEncodingFromBom {
 /**
  * The bytes were valid UTF-8
  *
+ * @see {@link CsvEncodingValidUtf8.Encoded} for the `how` and `encoding` fields
  * @category models
  */
 export class CsvEncodingValidUtf8 extends S.Opaque<CsvEncodingValidUtf8, { readonly brand: unique symbol }>()(
@@ -192,6 +205,7 @@ export declare namespace CsvEncodingValidUtf8 {
   /**
    * `CsvEncodingValidUtf8` on the wire.
    *
+   * @see {@link CsvEncodingValidUtf8} for the schema that checks the `how` and `encoding` fields
    * @category models
    */
   export interface Encoded {
@@ -204,6 +218,7 @@ export declare namespace CsvEncodingValidUtf8 {
 /**
  * The bytes were not UTF-8, so they were read as Windows-1252, the encoding Excel writes
  *
+ * @see {@link CsvEncodingFallback.Encoded} for fields such as `how` and `encoding`
  * @category models
  */
 export class CsvEncodingFallback extends S.Opaque<CsvEncodingFallback, { readonly brand: unique symbol }>()(
@@ -223,6 +238,7 @@ export declare namespace CsvEncodingFallback {
   /**
    * `CsvEncodingFallback` on the wire.
    *
+   * @see {@link CsvEncodingFallback} for the schema that checks fields such as `how` and `encoding`
    * @category models
    */
   export interface Encoded {
@@ -236,6 +252,7 @@ export declare namespace CsvEncodingFallback {
 /**
  * The options fixed the encoding
  *
+ * @see {@link CsvEncodingGiven.Encoded} for fields such as `how` and `encoding`
  * @category models
  */
 export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly brand: unique symbol }>()(
@@ -252,6 +269,7 @@ export declare namespace CsvEncodingGiven {
   /**
    * `CsvEncodingGiven` on the wire.
    *
+   * @see {@link CsvEncodingGiven} for the schema that checks fields such as `how` and `encoding`
    * @category models
    */
   export interface Encoded {
@@ -268,6 +286,7 @@ export declare namespace CsvEncodingGiven {
  *
  * How the encoding of bytes was found.
  *
+ * @see {@link CsvEncodingFound.Encoded} for the input alternatives including `CsvEncodingFromBom.Encoded` and `CsvEncodingValidUtf8.Encoded`
  * @category models
  */
 export const CsvEncodingFound = LiteralKit(["Bom", "Valid", "Fallback", "Given"])
@@ -280,6 +299,7 @@ export declare namespace CsvEncodingFound {
   /**
    * `CsvEncodingFound` on the wire.
    *
+   * @see {@link CsvEncodingFound} for the schema that distinguishes the cases including `CsvEncodingFromBom.Encoded` and `CsvEncodingValidUtf8.Encoded`
    * @category models
    */
   export type Encoded =
@@ -292,6 +312,7 @@ export declare namespace CsvEncodingFound {
 /**
  * The input was text
  *
+ * @see {@link CsvFromText.Encoded} for the `input` and `bom` fields
  * @category models
  */
 export class CsvFromText extends S.Opaque<CsvFromText, { readonly brand: unique symbol }>()(
@@ -305,6 +326,7 @@ export declare namespace CsvFromText {
   /**
    * `CsvFromText` on the wire.
    *
+   * @see {@link CsvFromText} for the schema that checks the `input` and `bom` fields
    * @category models
    */
   export interface Encoded {
@@ -316,6 +338,7 @@ export declare namespace CsvFromText {
 /**
  * The input was bytes
  *
+ * @see {@link CsvFromBytes.Encoded} for fields such as `input` and `encoding`
  * @category models
  */
 export class CsvFromBytes extends S.Opaque<CsvFromBytes, { readonly brand: unique symbol }>()(
@@ -330,6 +353,7 @@ export declare namespace CsvFromBytes {
   /**
    * `CsvFromBytes` on the wire.
    *
+   * @see {@link CsvFromBytes} for the schema that checks fields such as `input` and `encoding`
    * @category models
    */
   export interface Encoded {
@@ -346,6 +370,7 @@ export declare namespace CsvFromBytes {
  *
  * Whether the input was text or bytes, and what was learned from the bytes.
  *
+ * @see {@link CsvSource.Encoded} for the input alternatives `CsvFromText.Encoded` and `CsvFromBytes.Encoded`
  * @category models
  */
 export const CsvSource = LiteralKit(["Text", "Bytes"])
@@ -358,6 +383,7 @@ export declare namespace CsvSource {
   /**
    * `CsvSource` on the wire.
    *
+   * @see {@link CsvSource} for the schema that distinguishes the cases `CsvFromText.Encoded` and `CsvFromBytes.Encoded`
    * @category models
    */
   export type Encoded = CsvFromText.Encoded | CsvFromBytes.Encoded
@@ -366,6 +392,7 @@ export declare namespace CsvSource {
 /**
  * Nothing odd was found
  *
+ * @see {@link CsvClean.Encoded} for the `outcome` field
  * @category models
  */
 export class CsvClean extends S.Opaque<CsvClean, { readonly brand: unique symbol }>()(
@@ -376,6 +403,7 @@ export declare namespace CsvClean {
   /**
    * `CsvClean` on the wire.
    *
+   * @see {@link CsvClean} for the schema that checks the `outcome` field
    * @category models
    */
   export interface Encoded {
@@ -386,6 +414,7 @@ export declare namespace CsvClean {
 /**
  * Read, with oddities to show the person
  *
+ * @see {@link CsvNoted.Encoded} for the `outcome` and `warnings` fields
  * @category models
  */
 export class CsvNoted extends S.Opaque<CsvNoted, { readonly brand: unique symbol }>()(
@@ -401,6 +430,7 @@ export declare namespace CsvNoted {
   /**
    * `CsvNoted` on the wire.
    *
+   * @see {@link CsvNoted} for the schema that checks the `outcome` and `warnings` fields
    * @category models
    */
   export interface Encoded {
@@ -416,6 +446,7 @@ export declare namespace CsvNoted {
  *
  * Whether the read found oddities.
  *
+ * @see {@link CsvOutcome.Encoded} for the input alternatives `CsvClean.Encoded` and `CsvNoted.Encoded`
  * @category models
  */
 export const CsvOutcome = LiteralKit(["Clean", "Noted"])
@@ -428,6 +459,7 @@ export declare namespace CsvOutcome {
   /**
    * `CsvOutcome` on the wire.
    *
+   * @see {@link CsvOutcome} for the schema that distinguishes the cases `CsvClean.Encoded` and `CsvNoted.Encoded`
    * @category models
    */
   export type Encoded = CsvClean.Encoded | CsvNoted.Encoded
@@ -440,6 +472,7 @@ export declare namespace CsvOutcome {
  *
  * What a read returns: the table, how its delimiter was found, what the input was, and what was read past.
  *
+ * @see {@link CsvRead.Encoded} for fields such as `table` and `delimiter`
  * @category models
  */
 export class CsvRead extends S.Opaque<CsvRead, { readonly brand: unique symbol }>()(
@@ -464,6 +497,7 @@ export declare namespace CsvRead {
   /**
    * `CsvRead` on the wire.
    *
+   * @see {@link CsvRead} for the schema that checks fields such as `table` and `delimiter`
    * @category models
    */
   export interface Encoded {

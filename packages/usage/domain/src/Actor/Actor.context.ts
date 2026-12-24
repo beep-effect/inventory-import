@@ -27,6 +27,9 @@ import { $I } from "../internal/identity.ts"
  * The person a command or a read acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the
  * model compares them and never reads inside them.
  *
+ * @see {@link Actor.Encoded} for fields such as `organizationId` and `memberId`
+ * @see {@link MemberId} for the identity of the member within that organization
+ * @see {@link OrganizationId} for the organization the actor belongs to
  * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
@@ -42,6 +45,7 @@ export declare namespace Actor {
   /**
    * The organization, member and role passed to the allowance model's request context.
    *
+   * @see {@link Actor} for the schema that checks fields such as `organizationId` and `memberId`
    * @category models
    */
   export interface Encoded {

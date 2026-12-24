@@ -117,6 +117,7 @@ const isFaithful: {
  * ManifestEmail.is("ann at example dot com") // => true
  * ```
  *
+ * @see {@link ManifestEmail.Encoded} for the manifest email supplied as a string
  * @category models
  */
 export const ManifestEmail = S.String.pipe(
@@ -137,6 +138,7 @@ export declare namespace ManifestEmail {
   /**
    * `ManifestEmail` as it is encoded.
    *
+   * @see {@link ManifestEmail} for the schema that checks the manifest email supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -179,6 +181,7 @@ const encodePersonObject = (person: Person): R.ReadonlyRecord<string, unknown> =
  * ann.name // => "Ann"
  * ```
  *
+ * @see {@link Person.Encoded} for fields such as `name` and `email`
  * @category models
  */
 export class Person extends S.Class<Person, { readonly brand: unique symbol }>($I.id("Person"))(
@@ -404,6 +407,7 @@ export declare namespace Person {
   /**
    * `Person` as it is encoded.
    *
+   * @see {@link Person} for the schema that checks fields such as `name` and `email`
    * @category models
    */
   export interface Encoded {

@@ -32,6 +32,7 @@ import { $I } from "../identity.ts"
  * S.is(parseValidityOptions)({}) // => true
  * ```
  *
+ * @see {@link parseValidityOptions.Encoded} for the empty options record
  * @category models
  */
 export class parseValidityOptions extends S.Opaque<parseValidityOptions, { readonly brand: unique symbol }>()(
@@ -47,6 +48,7 @@ export declare namespace parseValidityOptions {
   /**
    * `parseValidityOptions` as it is encoded.
    *
+   * @see {@link parseValidityOptions} for the schema that checks the empty options record
    * @category models
    */
   export interface Encoded {}

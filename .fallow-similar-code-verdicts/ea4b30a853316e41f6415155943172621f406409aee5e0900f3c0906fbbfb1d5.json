@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea4b30a853316e41f6415155943172621f406409aee5e0900f3c0906fbbfb1d5",
+  "review_key": "similar-code:review:v1:54544ee1c8a97295af0488a4f965704a93c044ca63947c8370043fbc4ff3eef8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RecordSuggestion starts a pass only from an idle pass while the import remains open. Removal checks the take-back markers and counts when the import leaves Open, independent of suggestion work."
+}

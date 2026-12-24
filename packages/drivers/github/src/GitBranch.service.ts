@@ -64,6 +64,7 @@ const CreateLinkedBranch = GraphQLDocument.make({
  * BranchOutcome.is.Reset("Reset") // => true
  * ```
  *
+ * @see {@link BranchOutcome.Encoded} for the input alternatives `"Created"` and `"Reset"`
  * @category models
  */
 export const BranchOutcome = LiteralKit(["Created", "Reset"]).pipe(
@@ -76,6 +77,7 @@ export declare namespace BranchOutcome {
   /**
    * {@link BranchOutcome} as it is encoded.
    *
+   * @see {@link BranchOutcome} for the schema that distinguishes the cases `"Created"` and `"Reset"`
    * @category models
    */
   export type Encoded = "Created" | "Reset"

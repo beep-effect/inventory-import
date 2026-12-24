@@ -13,6 +13,7 @@ import { Patch } from "./Patch.value.ts"
 /**
  * Some rows of a group and the one patch each of them got
  *
+ * @see {@link Part.Encoded} for the `patch` and `rows` fields
  * @category models
  */
 export class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
@@ -27,6 +28,7 @@ export declare namespace Part {
   /**
    * The `Part` shape as it is encoded.
    *
+   * @see {@link Part} for the schema that checks the `patch` and `rows` fields
    * @category models
    */
   export interface Encoded {

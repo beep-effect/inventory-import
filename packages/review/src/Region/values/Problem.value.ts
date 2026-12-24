@@ -29,6 +29,7 @@ const noAnswer: ProblemAnswer = { kind: "None" }
  *
  * Why a row needs the person: its kind, its reason in a sentence, and what would settle it.
  *
+ * @see {@link Problem.Encoded} for fields such as `kind` and `tone`
  * @category models
  */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
@@ -260,6 +261,7 @@ export declare namespace Problem {
   /**
    * `Problem` as it is encoded.
    *
+   * @see {@link Problem} for the schema that checks fields such as `kind` and `tone`
    * @category models
    */
   export interface Encoded {

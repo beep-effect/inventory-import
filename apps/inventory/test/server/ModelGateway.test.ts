@@ -67,7 +67,12 @@ import type { FoundingAccountsShape } from "../../src/server/FoundingAccounts.se
 import { FoundingAccounts } from "../../src/server/FoundingAccounts.service.ts"
 import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelBinding } from "../../src/server/Models.service.ts"
-import { ModelAllowanceOverUsage, Models, StageUploadOverCatalog } from "../../src/server/Models.service.ts"
+import {
+  ModelAllowanceOverUsage,
+  Models,
+  StageUploadOverCatalog,
+  workerFailed
+} from "../../src/server/Models.service.ts"
 import { CatalogTwins, TestFetch, testOrigin } from "./support/app.ts"
 import { answeredBy } from "./support/binding.ts"
 import { recordingTracer } from "./support/spans.ts"
@@ -152,6 +157,18 @@ const bindingTo = Effect.fnUntraced(function* (
 const unreachable: ModelBinding = {
   fetch: () => throwInTest(new TypeError("Network connection lost."))
 }
+
+const captureLogs = Effect.gen(function* () {
+  const lines: Array<string> = []
+  const logging = yield* Layer.build(
+    Logger.layer([
+      Logger.map(Logger.formatJson, (line) => {
+        lines.push(line)
+      })
+    ])
+  )
+  return { lines, logging }
+})
 
 /** The gateway's Layer over `binding`, as the site's Worker composes it. */
 const gatewayOver = (binding: ModelBinding) =>
@@ -374,14 +391,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
           headers: R.singleton("cookie", anasCookie)
         })
       )
-      const lines: Array<string> = []
-      const logging = yield* Layer.build(
-        Logger.layer([
-          Logger.map(Logger.formatJson, (line) => {
-            lines.push(line)
-          })
-        ])
-      )
+      const { lines, logging } = yield* captureLogs
       const answer = yield* models
         .member({ model: "usage", request, addressedMember: O.none() })
         .pipe(Effect.provideContext(logging))
@@ -394,15 +404,59 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
     }, Effect.scoped)
   )
 
+  it.effect(
+    "distinguishes a session refusal at the model without logging the session details",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { lines, logging } = yield* captureLogs
+      const refused = NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+      const exit = yield* workerFailed({ step: "UploadCommands.begun", during: "Write" })(refused).pipe(
+        Effect.provideContext(logging),
+        Effect.exit
+      )
+      expect(Exit.findErrorOption(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
+      const logged = A.join(lines, "\n")
+      expect(logged).toContain('"app.step":"UploadCommands.begun"')
+      expect(logged).toContain('"error.type":"NotSignedIn"')
+      expect(logged).toContain("The model refused the session")
+      expect(logged).not.toContain("AnotherMember")
+    }, Effect.scoped)
+  )
+
+  const privateRow = "private-row@example.test"
   it.effect.each([
-    { said: "cannot be reached", binding: unreachable },
-    { said: "answers 500", binding: answeredBy(HttpServerResponse.empty({ status: 500 }).pipe(Effect.succeed)) }
+    {
+      said: "loses the connection",
+      binding: { fetch: () => throwInTest(new TypeError(`Network connection lost. ${privateRow}`)) },
+      type: "TransportError",
+      detail: "The binding lost its connection"
+    },
+    {
+      said: "rejects another request's I/O",
+      binding: {
+        fetch: () => throwInTest(new Error(`Cannot perform I/O on behalf of a different request. ${privateRow}`))
+      },
+      type: "TransportError",
+      detail: "The Worker rejected I/O from another request"
+    },
+    {
+      said: "answers 500",
+      binding: answeredBy(HttpServerResponse.empty({ status: 500 }).pipe(Effect.succeed)),
+      type: "EmptyBodyError",
+      detail: "The HTTP exchange failed"
+    },
+    {
+      said: "answers with malformed RPC data",
+      binding: answeredBy(HttpServerResponse.text(`${privateRow}\n`).pipe(Effect.succeed)),
+      type: "RpcClientDefect",
+      detail: "The RPC response could not be decoded"
+    }
   ])(
-    "refuses the staging's send as the records not reached for a write when the binding $said, and logs it",
-    Effect.fnUntraced(function* ({ binding }): Effect.fn.Return<void, never, Scope.Scope> {
+    "refuses staging as a failed write when the binding $said and logs only the failure category and step",
+    Effect.fnUntraced(function* ({ binding, type, detail }): Effect.fn.Return<void, never, Scope.Scope> {
       const context = yield* Layer.build(StageUploadOverCatalog.pipe(Layer.provide(Models.overBinding(binding))))
       const stageUpload = Context.get(context, StageUpload)
       const importId = ImportId.make("00000000-0000-4000-8000-000000000701")
+      const { lines, logging } = yield* captureLogs
       const exit = yield* stageUpload
         .stage({
           upload: Upload.make({ id: importId, fileName: "items.csv", headJson: "{}", rowCount: 0, chunkCount: 0 }),
@@ -417,10 +471,15 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
           }),
           actor: ana
         })
-        .pipe(answering({}), Effect.exit)
-      const lines = yield* TestConsole.logLines
+        .pipe(answering({}), Effect.provideContext(logging), Effect.exit)
       expect(Exit.findErrorOption(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
-      expect(A.some(lines, (line) => line === "The catalog model's Worker failed")).toBe(true)
+      const logged = A.join(lines, "\n")
+      expect(logged).toContain(`The catalog model's Worker failed. ${detail}`)
+      expect(logged).toContain(`"error.type":"${type}"`)
+      expect(logged).toContain('"app.step":"StageUpload.stage"')
+      expect(logged).not.toContain(privateRow)
+      expect(logged).not.toContain(anasCookie)
+      expect(logged).not.toContain("items.csv")
     }, Effect.scoped)
   )
 })

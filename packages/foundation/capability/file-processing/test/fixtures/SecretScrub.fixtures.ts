@@ -66,6 +66,7 @@ class ExpectedScrub extends S.Opaque<ExpectedScrub, { readonly brand: unique sym
 /**
  * One scrub input with the outcome it must produce.
  *
+ * @see {@link SecretScrubFixture.Encoded} for fields such as `id` and `text`
  * @category models
  */
 export class SecretScrubFixture extends S.Opaque<SecretScrubFixture, { readonly brand: unique symbol }>()(
@@ -92,6 +93,7 @@ export declare namespace SecretScrubFixture {
   /**
    * Encoded representation of {@link SecretScrubFixture}.
    *
+   * @see {@link SecretScrubFixture} for the schema that checks fields such as `id` and `text`
    * @category models
    */
   export interface Encoded {
@@ -329,6 +331,7 @@ export const secretScrubFixtures = (): ReadonlyArray<SecretScrubFixture> => [
 /**
  * One consumer redaction case: old and new renderings are kept transient, and assertions compare booleans only.
  *
+ * @see {@link ConsumerRedactionFixture.Encoded} for fields such as `id` and `text`
  * @category models
  */
 export class ConsumerRedactionFixture extends S.Opaque<ConsumerRedactionFixture, { readonly brand: unique symbol }>()(
@@ -360,6 +363,7 @@ export declare namespace ConsumerRedactionFixture {
   /**
    * Encoded representation of {@link ConsumerRedactionFixture}.
    *
+   * @see {@link ConsumerRedactionFixture} for the schema that checks fields such as `id` and `text`
    * @category models
    */
   export interface Encoded {

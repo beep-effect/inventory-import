@@ -14,6 +14,7 @@ import { CaseText, storedText } from "./CellExcerpt.value.ts"
 /**
  * One value a review compares between the stored item and the file
  *
+ * @see {@link ComparedValue.Encoded} for the input alternatives including `Empty.Encoded` and `Yes.Encoded`
  * @category models
  */
 export const ComparedValue = S.TaggedUnion({
@@ -150,6 +151,7 @@ export declare namespace ComparedValue {
   /**
    * The encoded form accepted by the `ComparedValue` schema.
    *
+   * @see {@link ComparedValue} for the schema that distinguishes the cases including `Empty.Encoded` and `Yes.Encoded`
    * @category models
    */
   export type Encoded = Empty.Encoded | Yes.Encoded | No.Encoded | Text.Encoded | Quantity.Encoded | Dollars.Encoded

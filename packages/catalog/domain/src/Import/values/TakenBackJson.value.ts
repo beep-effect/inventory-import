@@ -18,6 +18,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * What the matches of the open import took back from the stored decisions, oldest first, read from its JSON text.
  *
+ * @see {@link TakenBackJson.Encoded} for the taken back json supplied as a string
+ * @see {@link MatchTakeBack} for the shape of each entry in the decoded list
  * @category models
  */
 export const TakenBackJson = MatchTakeBack.pipe(
@@ -30,6 +32,7 @@ export declare namespace TakenBackJson {
   /**
    * The `TakenBackJson` shape as it is encoded.
    *
+   * @see {@link TakenBackJson} for the schema that checks the taken back json supplied as a string
    * @category models
    */
   export type Encoded = string

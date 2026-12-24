@@ -242,6 +242,7 @@ const cachingOptionsTimeToLiveDefault = Duration.minutes(10)
  * // => 64
  * ```
  *
+ * @see {@link CachingOptions.Encoded} for the `capacity` and `timeToLive` fields
  * @category models
  */
 export class CachingOptions extends S.Opaque<CachingOptions, { readonly brand: unique symbol }>()(
@@ -263,6 +264,7 @@ export declare namespace CachingOptions {
   /**
    * Wire shape of {@link CachingOptions}.
    *
+   * @see {@link CachingOptions} for the schema that checks the `capacity` and `timeToLive` fields
    * @category models
    */
   export interface Encoded {

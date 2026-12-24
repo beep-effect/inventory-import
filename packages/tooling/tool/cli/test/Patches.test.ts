@@ -592,6 +592,42 @@ describe("patches prove", () => {
     })
   )
 
+  it.effect(
+    "a test that meets the package only through others that import it meets the one with the patch left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* inTree(
+        registry({
+          "node_modules/left/package.json": json({ name: "left", version: "1.0.0", type: "module", main: "index.js" }),
+          "node_modules/middle/package.json": json({
+            name: "middle",
+            type: "module",
+            main: "index.js",
+            dependencies: { left: "1.0.0" }
+          }),
+          "node_modules/middle/index.js": 'export { said } from "left"\n',
+          "node_modules/outer/package.json": json({
+            name: "outer",
+            type: "module",
+            main: "index.js",
+            peerDependencies: { middle: "*" }
+          }),
+          "node_modules/outer/index.js": 'export { said } from "middle"\n',
+          "packages/patches/package.json": json({
+            name: "@x/patches",
+            dependencies: { left: "1.0.0", middle: "1.0.0" },
+            devDependencies: { outer: "1.0.0" }
+          }),
+          "packages/patches/test/left/SaysB.test.ts": Str.replace('"left"', '"outer"')(expects("b", {}))
+        }),
+        proved
+      )
+      expect(lines).toEqual([
+        "out:   needed  packages/patches/left/01-says-b.patch: with it left out and the others applied, 1 of its tests fails",
+        "out: patches:prove OK  1 patch: each one's test fails with that patch alone left out"
+      ])
+    })
+  )
+
   const onTop = header("1.0.0", { fields: { Test: "test/left/second/SaysC.test.ts" } }) + diff("b", "c")
 
   it.effect(

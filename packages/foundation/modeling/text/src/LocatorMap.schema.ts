@@ -34,8 +34,6 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
  * One aligned segment: the range `from` in the earlier text and the range
  * `to` it became in the later one.
  *
- * Type for {@link AlignedSegment}.
- *
  * **Example** (Match on a segment)
  *
  * ```ts
@@ -63,6 +61,7 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
  * segment._tag // => "Kept"
  * ```
  *
+ * @see {@link AlignedSegment.Encoded} for the cases tagged `Kept` and `Rewritten`
  * @category models
  */
 export const AlignedSegment = S.TaggedUnion({
@@ -80,6 +79,7 @@ export declare namespace AlignedSegment {
   /**
    * Encoded representation of {@link AlignedSegment}.
    *
+   * @see {@link AlignedSegment} for the schema that checks the cases tagged `Kept` and `Rewritten`
    * @category models
    */
   export type Encoded =
@@ -94,8 +94,8 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
  *
  * **Details**
  *
- * Two captures that should be one, `left` and `right`. Composing locator maps
- * refuses with it when the earlier map ends at one capture and the later one
+ * Two captures that should be one, `left` and `right`. {@link LocatorMap.compose}
+ * returns this error when the earlier map ends at one capture and the later one
  * starts at another; merging two annotation documents refuses with it when
  * they annotate different captures.
  *
@@ -108,6 +108,7 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
  * typeof scopes // => "function"
  * ```
  *
+ * @see {@link CaptureMismatch.Encoded} for fields such as `_tag` and `left`
  * @category errors
  */
 export class CaptureMismatch extends S.TaggedError<CaptureMismatch, { readonly brand: unique symbol }>(
@@ -128,6 +129,7 @@ export declare namespace CaptureMismatch {
   /**
    * Encoded representation of {@link CaptureMismatch}.
    *
+   * @see {@link CaptureMismatch} for the schema that checks fields such as `_tag` and `left`
    * @category models
    */
   export interface Encoded {
@@ -288,6 +290,7 @@ const composeSegments: {
  * typeof selfMap // => "function"
  * ```
  *
+ * @see {@link LocatorMap.Encoded} for fields such as `from` and `to`
  * @category models
  */
 export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique symbol }>()(
@@ -433,6 +436,7 @@ export declare namespace LocatorMap {
   /**
    * Encoded representation of {@link LocatorMap}.
    *
+   * @see {@link LocatorMap} for the schema that checks fields such as `from` and `to`
    * @category models
    */
   export interface Encoded {

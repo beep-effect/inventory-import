@@ -425,6 +425,7 @@ export const normalizeReference = (rawLabel: string): string =>
 /**
  * A parsed link reference definition before its placement in the markdown tree.
  *
+ * @see {@link ParsedReference.Encoded} for fields such as `identifier` and `key`
  * @category models
  
  */
@@ -463,6 +464,7 @@ export declare namespace ParsedReference {
   /**
    * The plain encoded fields of {@link ParsedReference}.
    *
+   * @see {@link ParsedReference} for the schema that checks fields such as `identifier` and `key`
    * @category models
    */
   export interface Encoded {

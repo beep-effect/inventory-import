@@ -56,6 +56,7 @@ class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>
  *
  * How one field is filled.
  *
+ * @see {@link ColumnMatch.Encoded} for input fields such as `how` and `field`
  * @category models
  */
 export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched)).pipe(
@@ -80,6 +81,7 @@ export declare namespace ColumnMatch {
   /**
    * `ColumnMatch` on the wire.
    *
+   * @see {@link ColumnMatch} for the schema that checks input fields such as `how` and `field`
    * @category models
    */
   export type Encoded =

@@ -8,7 +8,7 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks and the two that remove [orphaned package folders](commands.md#bun-run-beep-leftovers) after a checkout or a merge, and installs the pinned Lefthook pre-push, pre-commit and prepare-commit-msg adapters. Local installs also [share merged hooks across worktrees](agents.md#share-hook-programs-across-worktrees). Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. It runs the first stage of CI's plan for the change since `origin/main`: the law partitions the plan allocates (`bun run beep ci plan`), each law replayed by turbo while the files it reads are unchanged. The type-check, lint, tests, proofs and builds the change reaches are CI's; `bun run beep check changed --stage reached` runs the type-check and lint of the changed packages and their dependents and the changed packages' own tests and proofs here too. Checks need no slot.
+Run `bun run check:changed` before a commit. It runs the first stage of CI's plan for the change since `origin/main`: the law partitions the plan allocates (`bun run beep ci plan`), each law replayed by turbo while the files it reads are unchanged. The type-check, lint, tests, proofs and builds the change reaches are CI's; `bun run beep check changed --stage reached` runs the type-check and lint of the changed packages and their dependents and the changed packages' own tests and proofs here too. A check or a push that starts Turbo waits for a [host slot](standards/engineering.md) when the host already runs as many as it has CPUs for, says so, and starts by itself.
 
 The pre-commit hook runs `bun run beep lint fix --staged`: the imports law's repair, oxlint's fixes and oxfmt over the
 staged files whose working copy is the staged one, and the fixes join the commit. A partially staged file is named and
@@ -21,6 +21,9 @@ check ([decision](../explorations/ideal-architecture/decisions/2026-12-05-pre-co
 A checkout installed before it registers the hook with `bun install`.
 
 ### Push a feature branch
+
+Do not stack pull requests. Fold dependent work into the open parent pull request or wait for it to land
+and open the next one against `main`.
 
 Agents can push their own feature branch and open its pull request without asking. Run `bun run beep push` from
 the branch you own. It checks the push URL and sends only the checked-out feature branch to the branch of the
@@ -87,6 +90,6 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-When your pull request is green, merge it with `bun run beep pr merge <n> --wait --head <sha>` and tell Benjamin
-after it lands. Remove your own clean, merged worktree and local branch. List worktrees with changes or unmerged
-branches for Benjamin. See [releasing](releasing.md) for the rest of the path.
+When your pull request is green, merge only through `bun run beep pr merge <n> --wait --head <sha>`.
+Never use a systemd timer or a direct `gh pr merge`. Tell Benjamin after it lands. Remove your own clean,
+merged worktree and local branch. List worktrees with changes or unmerged branches for Benjamin. See [releasing](releasing.md) for the rest of the path.

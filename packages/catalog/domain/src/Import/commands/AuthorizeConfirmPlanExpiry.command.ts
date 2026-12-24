@@ -29,6 +29,7 @@ import { containsPlanBoundary, isUnrecordedPlanHistory, planToken } from "../val
  *
  * The only two affirmative answers the sweep accepts.
  *
+ * @see {@link Outcome.Encoded} for the cases tagged `KeepAccepted` and `FencedUnused`
  * @category models
  */
 export const Outcome = S.TaggedUnion({ KeepAccepted: {}, FencedUnused: {} }).pipe(
@@ -41,6 +42,7 @@ export declare namespace Outcome {
   /**
    * The `Outcome` shape as it is encoded.
    *
+   * @see {@link Outcome} for the schema that checks the cases tagged `KeepAccepted` and `FencedUnused`
    * @category models
    */
   export type Encoded = { readonly _tag: "KeepAccepted" } | { readonly _tag: "FencedUnused" }
@@ -51,8 +53,9 @@ export declare namespace Outcome {
  *
  * **Details**
  *
- * Internal command to fence an unused confirm id or keep a referenced plan.
+ * The command returns an {@link Outcome} that says whether it fenced the unused confirm id or kept a referenced plan.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -73,6 +76,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One value the person may pick on a row with no default (`problem.choices`).
  *
+ * @see {@link Choice.Encoded} for fields such as `value` and `label`
  * @category models
  */
 export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
@@ -58,6 +59,7 @@ export declare namespace Choice {
   /**
    * `Choice` as it is encoded.
    *
+   * @see {@link Choice} for the schema that checks fields such as `value` and `label`
    * @category models
    */
   export interface Encoded {

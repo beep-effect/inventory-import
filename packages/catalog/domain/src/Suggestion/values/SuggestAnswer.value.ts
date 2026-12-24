@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates.
  *
+ * @see {@link SuggestAnswer.Encoded} for fields such as `names` and `categories`
  * @category models
  */
 export class SuggestAnswer extends S.Opaque<SuggestAnswer, { readonly brand: unique symbol }>()(
@@ -52,6 +53,7 @@ export declare namespace SuggestAnswer {
   /**
    * The `SuggestAnswer` shape as it is encoded.
    *
+   * @see {@link SuggestAnswer} for the schema that checks fields such as `names` and `categories`
    * @category models
    */
   export interface Encoded {

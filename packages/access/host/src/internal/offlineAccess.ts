@@ -27,8 +27,8 @@ import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { OfflineAnswer, OfflineClaim, OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
-import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import * as SessionHandlers from "@inventory/access-domain/Session/Session.handler"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -225,7 +225,7 @@ export const offlineHandler = Effect.fnUntraced(function* (
         return yield* answer(OfflineClaim.cases.Removed.make({ version: 1, origin, account, scope, checkedAt }))
     }
     const user = yield* signedIn(session)
-    const member = yield* accessHandlers.actorOf(user).pipe(
+    const member = yield* SessionHandlers.actorOf(user).pipe(
       Effect.provideService(MemberDirectory, directory),
       Effect.asSome,
       Effect.catchTag("NotSignedIn", () => Effect.succeedNone)

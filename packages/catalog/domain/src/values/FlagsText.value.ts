@@ -20,6 +20,7 @@ import { flagsVocabulary } from "../internal/pascalReviewText.ts"
  *
  * The codec for the row's stored decision flags.
  *
+ * @see {@link FlagsText.Encoded} for the flags text supplied as a string
  * @category models
  */
 export const FlagsText = S.String.pipe(
@@ -43,6 +44,7 @@ export declare namespace FlagsText {
   /**
    * The `FlagsText` shape as it is encoded.
    *
+   * @see {@link FlagsText} for the schema that checks the flags text supplied as a string
    * @category models
    */
   export type Encoded = string

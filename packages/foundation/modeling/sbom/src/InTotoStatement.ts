@@ -85,6 +85,8 @@ export type PredicateType = string
  * InvalidSha256DigestError.make({ input: "bad" }).input // => "bad"
  * ```
  *
+ * @see {@link InvalidSha256DigestError.Encoded} for the `_tag` and `input` fields
+ * @see {@link Sha256Digest} for the digest syntax the parser accepts
  * @category errors
  */
 export class InvalidSha256DigestError extends S.TaggedError<
@@ -127,6 +129,7 @@ export declare namespace InvalidSha256DigestError {
   /**
    * `InvalidSha256DigestError` as it is encoded.
    *
+   * @see {@link InvalidSha256DigestError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -179,6 +182,7 @@ type Sha256DigestValue = string & Brand.Brand<"Sha256Digest">
  * digest === Str.repeat(32)("ab") // => true
  * ```
  *
+ * @see {@link Sha256Digest.Encoded} for the sha256 digest supplied as a string
  * @category models
  */
 export const Sha256Digest = S.String.pipe(
@@ -215,6 +219,7 @@ export declare namespace Sha256Digest {
   /**
    * `Sha256Digest` as it is encoded.
    *
+   * @see {@link Sha256Digest} for the schema that checks the sha256 digest supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -242,6 +247,7 @@ export declare namespace Sha256Digest {
  * subject.digest["sha256"] === Str.repeat(32)("ab") // => true
  * ```
  *
+ * @see {@link InTotoSubject.Encoded} for the `name` and `digest` fields
  * @category models
  */
 export class InTotoSubject extends S.Opaque<InTotoSubject, { readonly brand: unique symbol }>()(
@@ -309,6 +315,7 @@ export declare namespace InTotoSubject {
   /**
    * `InTotoSubject` as it is encoded.
    *
+   * @see {@link InTotoSubject} for the schema that checks the `name` and `digest` fields
    * @category models
    */
   export interface Encoded {
@@ -345,6 +352,8 @@ const statementAssertionFields = () => ({
  * InTotoStatementInput.is(input) // => true
  * ```
  *
+ * @see {@link InTotoStatementInput.Encoded} for fields such as `subject` and `predicateType`
+ * @see {@link InTotoStatement.of} for how these fields form a statement
  * @category models
  */
 export class InTotoStatementInput extends S.Opaque<InTotoStatementInput, { readonly brand: unique symbol }>()(
@@ -364,6 +373,7 @@ export declare namespace InTotoStatementInput {
   /**
    * `InTotoStatementInput` as it is encoded.
    *
+   * @see {@link InTotoStatementInput} for the schema that checks fields such as `subject` and `predicateType`
    * @category models
    */
   export interface Encoded {
@@ -399,6 +409,8 @@ export declare namespace InTotoStatementInput {
  * InTotoSubjectInput.is(input) // => true
  * ```
  *
+ * @see {@link InTotoSubjectInput.Encoded} for fields such as `name` and `digest`
+ * @see {@link InTotoStatement.forSubject} for how to build a statement for a single subject
  * @category models
  */
 export class InTotoSubjectInput extends S.Opaque<InTotoSubjectInput, { readonly brand: unique symbol }>()(
@@ -420,6 +432,7 @@ export declare namespace InTotoSubjectInput {
   /**
    * `InTotoSubjectInput` as it is encoded.
    *
+   * @see {@link InTotoSubjectInput} for the schema that checks fields such as `name` and `digest`
    * @category models
    */
   export interface Encoded {
@@ -470,6 +483,7 @@ export declare namespace InTotoSubjectInput {
  * statement.subject[0]?.name // => "pkg:npm/%40scope/pkg@1.0.0"
  * ```
  *
+ * @see {@link InTotoStatement.Encoded} for fields such as `_type` and `subject`
  * @category models
  */
 export class InTotoStatement extends S.Class<InTotoStatement, { readonly brand: unique symbol }>(
@@ -594,6 +608,7 @@ export declare namespace InTotoStatement {
   /**
    * `InTotoStatement` as it is encoded.
    *
+   * @see {@link InTotoStatement} for the schema that checks fields such as `_type` and `subject`
    * @category models
    */
   export interface Encoded {

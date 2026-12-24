@@ -47,6 +47,7 @@ import { $I } from "./internal/identity.ts"
  * }) // => "3 matches"
  * ```
  *
+ * @see {@link Resolution.Encoded} for the cases tagged `Unique` and `Ambiguous` among others
  * @category models
  */
 export const Resolution = S.TaggedUnion({
@@ -61,6 +62,7 @@ export declare namespace Resolution {
   /**
    * Wire shape of a {@link Resolution}.
    *
+   * @see {@link Resolution} for the schema that checks the cases tagged `Unique` and `Ambiguous` among others
    * @category models
    */
   export type Encoded =

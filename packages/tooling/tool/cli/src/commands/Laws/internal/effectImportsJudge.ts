@@ -84,6 +84,7 @@ const type = S.Boolean.pipe(S.annotateKey({ description: "Whether the name is im
  *
  * One name an import statement binds: a whole module under a name, its default export, or one export by its name.
  *
+ * @see {@link BoundName.Encoded} for the input alternatives including `Namespace.Encoded` and `Default.Encoded`
  * @category models
  */
 export const BoundName = S.TaggedUnion({
@@ -168,6 +169,7 @@ export declare namespace BoundName {
   /**
    * The encoded form accepted by the `BoundName` schema.
    *
+   * @see {@link BoundName} for the schema that distinguishes the cases including `Namespace.Encoded` and `Default.Encoded`
    * @category models
    */
   export type Encoded = Namespace.Encoded | Default.Encoded | Named.Encoded
@@ -192,6 +194,7 @@ export interface Hit {
  * What a specifier names in its installed package: a barrel (the package's root or a folder of modules), a leaf (one
  * module), or nothing that is there.
  *
+ * @see {@link ModuleShape.Encoded} for the input alternatives including `"Barrel"` and `"Leaf"`
  * @category models
  */
 export const ModuleShape = LiteralKit(["Barrel", "Leaf", "Missing"]).pipe(
@@ -204,6 +207,7 @@ export declare namespace ModuleShape {
   /**
    * The encoded value of `ModuleShape`, written out.
    *
+   * @see {@link ModuleShape} for the schema that distinguishes the cases including `"Barrel"` and `"Leaf"`
    * @category models
    */
   export type Encoded = "Barrel" | "Leaf" | "Missing"

@@ -99,6 +99,7 @@ export const maxFileSize = 1_000_000
  *
  * `Names` is a file whose names lead into each other too far to follow, `Nested` is code nested too deep, `Large` is a file longer than `maxFileSize` characters, and `Unparsed` is a file that did not parse; `Unparsed` carries the parser's first error as `message`.
  *
+ * @see {@link Unread.Encoded} for the cases tagged `Names` and `Nested` among others
  * @category models
  */
 export const Unread = S.TaggedUnion({
@@ -140,6 +141,7 @@ export declare namespace Unread {
   /**
    * The encoded value of `Unread`, written out.
    *
+   * @see {@link Unread} for the schema that checks the cases tagged `Names` and `Nested` among others
    * @category models
    */
   export type Encoded =

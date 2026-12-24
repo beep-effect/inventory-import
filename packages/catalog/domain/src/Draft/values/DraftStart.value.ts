@@ -22,6 +22,7 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
  *
  * `activity` carries no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
  *
+ * @see {@link DraftStart.Encoded} for fields such as `organizationId` and `fileName`
  * @category models
  */
 export class DraftStart extends S.Opaque<DraftStart, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace DraftStart {
   /**
    * The `DraftStart` shape as it is encoded.
    *
+   * @see {@link DraftStart} for the schema that checks fields such as `organizationId` and `fileName`
    * @category models
    */
   export interface Encoded {

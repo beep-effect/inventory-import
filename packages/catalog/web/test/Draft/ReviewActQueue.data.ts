@@ -77,6 +77,9 @@ export const groupPresses: A.NonEmptyReadonlyArray<GroupPress> = [
 /**
  * The numbers that choose each play of one run. The array's own generator gives as many entries as its smallest
  * length allows, so its length is fixed.
+ *
+ * @see {@link Plays.Encoded} for the 30 numbers that select the plays
+ * @category models
  */
 export const Plays = S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999 }))).check(
   S.isMinLength(30),
@@ -87,6 +90,7 @@ export declare namespace Plays {
   /**
    * The numbers as they are written.
    *
+   * @see {@link Plays} for the schema that checks the 30 numbers that select the plays
    * @category models
    */
   export type Encoded = ReadonlyArray<number>

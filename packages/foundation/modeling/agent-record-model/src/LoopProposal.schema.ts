@@ -22,6 +22,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * What the loop's pull request changes
  *
+ * @see {@link ChangeKind.Encoded} for the accepted change kind values
  * @category models
  */
 export const ChangeKind = LiteralKit(["Skill", "Rule", "Hook", "Doc"]).pipe(
@@ -45,6 +46,7 @@ export declare namespace ChangeKind {
   /**
    * A change kind, as written out.
    *
+   * @see {@link ChangeKind} for the schema that checks the accepted change kind values
    * @category models
    */
   export type Encoded = ChangeKind
@@ -53,6 +55,7 @@ export declare namespace ChangeKind {
 /**
  * The outcome rate a loop pull request expects to lower
  *
+ * @see {@link Measure.Encoded} for the accepted measure values
  * @category models
  */
 export const Measure = LiteralKit(["ReworkRate", "RedMainRate"]).pipe(
@@ -74,6 +77,7 @@ export declare namespace Measure {
   /**
    * A measure, as written out.
    *
+   * @see {@link Measure} for the schema that checks the accepted measure values
    * @category models
    */
   export type Encoded = Measure
@@ -130,6 +134,7 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * The cases are failing sessions that show the same pattern, each reworked or reverted. A proposal below the bar of
  * five cases over two weeks does not decode, so the loop cannot open one.
  *
+ * @see {@link LoopProposal.Encoded} for fields such as `repository` and `kind`
  * @category models
  */
 export class LoopProposal extends S.Opaque<LoopProposal, { readonly brand: unique symbol }>()(
@@ -163,6 +168,7 @@ export declare namespace LoopProposal {
   /**
    * A loop proposal, as written out.
    *
+   * @see {@link LoopProposal} for the schema that checks fields such as `repository` and `kind`
    * @category models
    */
   export interface Encoded {

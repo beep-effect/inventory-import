@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A parser's version, written on every row it produces so a rebuild by a newer one can be told apart.
  *
+ * @see {@link ParserVersion.Encoded} for the parser version supplied as a string
  * @category models
  */
 export const ParserVersion = S.String.check(
@@ -36,6 +37,7 @@ export declare namespace ParserVersion {
   /**
    * The encoded form accepted by the `ParserVersion` schema.
    *
+   * @see {@link ParserVersion} for the schema that checks the parser version supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -49,6 +51,7 @@ export declare namespace ParserVersion {
  * A session as one harness names it: the harness, its own id, and the machine it ran on. Two harnesses' records of
  * one run have two keys; that they are one run is a claim.
  *
+ * @see {@link SessionKey.Encoded} for the `harness` and `sessionId` fields
  * @category models
  */
 export class SessionKey extends S.Opaque<SessionKey, { readonly brand: unique symbol }>()(
@@ -62,6 +65,7 @@ export declare namespace SessionKey {
   /**
    * `SessionKey` on the wire.
    *
+   * @see {@link SessionKey} for the schema that checks the `harness` and `sessionId` fields
    * @category models
    */
   export interface Encoded {
@@ -78,6 +82,7 @@ export declare namespace SessionKey {
  * A run's settings. Each one the harness did not record is "Unknown", and decoding refuses a missing one: none has a
  * default.
  *
+ * @see {@link RunSettings.Encoded} for fields such as `modelAsked` and `modelAnswered`
  * @category models
  */
 export class RunSettings extends S.Opaque<RunSettings, { readonly brand: unique symbol }>()(
@@ -98,6 +103,7 @@ export declare namespace RunSettings {
   /**
    * `RunSettings` on the wire.
    *
+   * @see {@link RunSettings} for the schema that checks fields such as `modelAsked` and `modelAnswered`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +130,7 @@ const evidence = S.NonEmptyArray(Sha256).pipe(S.annotateKey({ description: "The 
  *
  * The Witness tables, one for each kind of row; a row's kind names its table.
  *
+ * @see {@link WitnessTable.Encoded} for the accepted witness table values
  * @category models
  */
 // literal-case: each kind names its Witness table
@@ -143,6 +150,7 @@ export declare namespace WitnessTable {
   /**
    * The encoded form accepted by the `WitnessTable` schema.
    *
+   * @see {@link WitnessTable} for the schema that checks the accepted witness table values
    * @category models
    */
   export type Encoded = WitnessTable
@@ -155,6 +163,8 @@ export declare namespace WitnessTable {
  *
  * A session as one harness saw it: who ran it where, and its settings.
  *
+ * @see {@link WitnessSession.Encoded} for fields such as `kind` and `session`
+ * @see {@link RunSettings} for the settings recorded for this session
  * @category models
  */
 export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: unique symbol }>()(
@@ -193,6 +203,7 @@ export declare namespace WitnessSession {
   /**
    * `WitnessSession` on the wire.
    *
+   * @see {@link WitnessSession} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -217,6 +228,7 @@ const Role = LiteralKit(["Person", "Agent", "System"]).pipe($I.annotate("Role", 
 /**
  * One turn of a session
  *
+ * @see {@link WitnessTurn.Encoded} for fields such as `kind` and `session`
  * @category models
  */
 export class WitnessTurn extends S.Opaque<WitnessTurn, { readonly brand: unique symbol }>()(
@@ -235,6 +247,7 @@ export declare namespace WitnessTurn {
   /**
    * `WitnessTurn` on the wire.
    *
+   * @see {@link WitnessTurn} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -255,6 +268,7 @@ export declare namespace WitnessTurn {
  *
  * The tokens one model call used, as the harness counted them.
  *
+ * @see {@link Usage.Encoded} for fields such as `input` and `output`
  * @category models
  */
 export class Usage extends S.Opaque<Usage, { readonly brand: unique symbol }>()(
@@ -270,6 +284,7 @@ export declare namespace Usage {
   /**
    * `Usage` on the wire.
    *
+   * @see {@link Usage} for the schema that checks fields such as `input` and `output`
    * @category models
    */
   export interface Encoded {
@@ -287,6 +302,8 @@ export declare namespace Usage {
  *
  * One call to a model, with the model the harness named and its usage.
  *
+ * @see {@link WitnessModelCall.Encoded} for fields such as `kind` and `session`
+ * @see {@link Usage} for the token counts recorded for this call
  * @category models
  */
 export class WitnessModelCall extends S.Opaque<WitnessModelCall, { readonly brand: unique symbol }>()(
@@ -307,6 +324,7 @@ export declare namespace WitnessModelCall {
   /**
    * `WitnessModelCall` on the wire.
    *
+   * @see {@link WitnessModelCall} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -329,6 +347,7 @@ export declare namespace WitnessModelCall {
  *
  * One call to a tool, and whether the harness recorded it as failed.
  *
+ * @see {@link WitnessToolCall.Encoded} for fields such as `kind` and `session`
  * @category models
  */
 export class WitnessToolCall extends S.Opaque<WitnessToolCall, { readonly brand: unique symbol }>()(
@@ -348,6 +367,7 @@ export declare namespace WitnessToolCall {
   /**
    * `WitnessToolCall` on the wire.
    *
+   * @see {@link WitnessToolCall} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -365,6 +385,7 @@ export declare namespace WitnessToolCall {
 /**
  * One use of a skill
  *
+ * @see {@link WitnessSkillUse.Encoded} for fields such as `kind` and `session`
  * @category models
  */
 export class WitnessSkillUse extends S.Opaque<WitnessSkillUse, { readonly brand: unique symbol }>()(
@@ -383,6 +404,7 @@ export declare namespace WitnessSkillUse {
   /**
    * `WitnessSkillUse` on the wire.
    *
+   * @see {@link WitnessSkillUse} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -403,6 +425,7 @@ export declare namespace WitnessSkillUse {
  *
  * A sub-agent or workflow child the session started, by the id the harness gave it.
  *
+ * @see {@link WitnessSpawn.Encoded} for fields such as `kind` and `session`
  * @category models
  */
 export class WitnessSpawn extends S.Opaque<WitnessSpawn, { readonly brand: unique symbol }>()(
@@ -422,6 +445,7 @@ export declare namespace WitnessSpawn {
   /**
    * `WitnessSpawn` on the wire.
    *
+   * @see {@link WitnessSpawn} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -443,6 +467,7 @@ export declare namespace WitnessSpawn {
  *
  * A wait on a person: the agent asked and the session stood until an answer came.
  *
+ * @see {@link WitnessWait.Encoded} for fields such as `kind` and `session`
  * @category models
  */
 export class WitnessWait extends S.Opaque<WitnessWait, { readonly brand: unique symbol }>()(
@@ -461,6 +486,7 @@ export declare namespace WitnessWait {
   /**
    * `WitnessWait` on the wire.
    *
+   * @see {@link WitnessWait} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -477,6 +503,7 @@ export declare namespace WitnessWait {
 /**
  * A compaction of the session's context
  *
+ * @see {@link WitnessCompaction.Encoded} for fields such as `kind` and `session`
  * @category models
  */
 export class WitnessCompaction extends S.Opaque<WitnessCompaction, { readonly brand: unique symbol }>()(
@@ -489,6 +516,7 @@ export declare namespace WitnessCompaction {
   /**
    * `WitnessCompaction` on the wire.
    *
+   * @see {@link WitnessCompaction} for the schema that checks fields such as `kind` and `session`
    * @category models
    */
   export interface Encoded {
@@ -508,6 +536,7 @@ export declare namespace WitnessCompaction {
  *
  * A captured file no parser could read, counted so a gap shows beside every number.
  *
+ * @see {@link WitnessUnread.Encoded} for fields such as `kind` and `harness`
  * @category models
  */
 export class WitnessUnread extends S.Opaque<WitnessUnread, { readonly brand: unique symbol }>()(
@@ -527,6 +556,7 @@ export declare namespace WitnessUnread {
   /**
    * `WitnessUnread` on the wire.
    *
+   * @see {@link WitnessUnread} for the schema that checks fields such as `kind` and `harness`
    * @category models
    */
   export interface Encoded {
@@ -546,6 +576,8 @@ export declare namespace WitnessUnread {
  *
  * A row of the Witness tables; its kind names the table.
  *
+ * @see {@link WitnessRow.Encoded} for the input alternatives including `WitnessSession.Encoded` and `WitnessTurn.Encoded`
+ * @see {@link WitnessTable} for the table names used as row kinds
  * @category models
  */
 export const WitnessRow = WitnessTable.mapMembers(() =>
@@ -566,6 +598,7 @@ export declare namespace WitnessRow {
   /**
    * The encoded form accepted by the `WitnessRow` schema.
    *
+   * @see {@link WitnessRow} for the schema that distinguishes the cases including `WitnessSession.Encoded` and `WitnessTurn.Encoded`
    * @category models
    */
   export type Encoded =

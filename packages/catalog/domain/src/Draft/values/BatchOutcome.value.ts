@@ -35,6 +35,7 @@ export const fileItem = () => ({
  *
  * What became of one item of the file, as stored: today's `importOutcome` row.
  *
+ * @see {@link BatchOutcome.Encoded} for fields such as `importId` and `rowNumber`
  * @category models
  */
 export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: unique symbol }>()(
@@ -55,6 +56,7 @@ export declare namespace BatchOutcome {
   /**
    * The `BatchOutcome` shape as it is encoded.
    *
+   * @see {@link BatchOutcome} for the schema that checks fields such as `importId` and `rowNumber`
    * @category models
    */
   export interface Encoded {

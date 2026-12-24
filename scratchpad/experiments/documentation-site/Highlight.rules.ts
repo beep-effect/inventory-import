@@ -13,10 +13,20 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** What a run of characters is. */
+/**
+ * What a run of characters is.
+ *
+ * @see {@link TokenKind.Encoded} for the `"Comment" | "String" | "Keyword" | "Number" | "Type" | "Plain"` input
+ */
 export const TokenKind = LiteralKit(["Comment", "String", "Keyword", "Number", "Type", "Plain"])
 export type TokenKind = typeof TokenKind.Type
 export declare namespace TokenKind {
+  /**
+   * The input representation of `TokenKind`.
+   *
+   * @see {@link TokenKind} for the schema that checks the `"Comment" | "String" | "Keyword" | "Number" | "Type" | "Plain"` input
+   * @category models
+   */
   export type Encoded = "Comment" | "String" | "Keyword" | "Number" | "Type" | "Plain"
 }
 

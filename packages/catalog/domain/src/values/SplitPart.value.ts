@@ -22,6 +22,7 @@ const isSplit = S.makeFilter((value: number) => value !== oneItemPart, {
 /**
  * The part of a row that holds several items: any number but the one a row of one item is stored with.
  *
+ * @see {@link SplitPart.Encoded} for the split part supplied as a number
  * @category models
  */
 export const SplitPart = S.Int.check(isSplit).pipe(
@@ -37,6 +38,7 @@ export declare namespace SplitPart {
   /**
    * The `SplitPart` shape as it is encoded.
    *
+   * @see {@link SplitPart} for the schema that checks the split part supplied as a number
    * @category models
    */
   export type Encoded = number

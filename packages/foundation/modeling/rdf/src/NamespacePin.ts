@@ -27,9 +27,8 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * `revision` reuses the typed revision kinds of `@beep/schema/Conformance`: a
- * git commit, a release, a dated snapshot, a registry version, a retrieved
- * snapshot or a package revision.
+ * The `revision.kind` field identifies a Git commit, release, dated snapshot, registry version,
+ * retrieved snapshot or package revision. For a retrieved snapshot, `retrievedOn` records the date.
  *
  * **Example** (Decode a pinned source)
  *
@@ -45,6 +44,8 @@ import { $I } from "./internal/identity.ts"
  * Result.isSuccess(source) // => true
  * ```
  *
+ * @see {@link PinnedSource.Encoded} for the `location` and `revision` fields
+ * @see {@link NamespacePin} for the artifact identified by this source and revision
  * @category models
  */
 export class PinnedSource extends S.Opaque<PinnedSource, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace PinnedSource {
   /**
    * Wire shape of a {@link PinnedSource}.
    *
+   * @see {@link PinnedSource} for the schema that checks the `location` and `revision` fields
    * @category models
    */
   export interface Encoded {
@@ -94,6 +96,7 @@ export declare namespace PinnedSource {
  * prov.namespace // => "http://www.w3.org/ns/prov#"
  * ```
  *
+ * @see {@link NamespacePin.Encoded} for fields such as `prefix` and `namespace`
  * @category models
  */
 export class NamespacePin extends S.Opaque<NamespacePin, { readonly brand: unique symbol }>()(
@@ -119,6 +122,7 @@ export declare namespace NamespacePin {
   /**
    * Wire shape of a {@link NamespacePin}.
    *
+   * @see {@link NamespacePin} for the schema that checks fields such as `prefix` and `namespace`
    * @category models
    */
   export interface Encoded {
@@ -156,6 +160,7 @@ const isStrictlyAscendingByPrefix = (pins: ReadonlyArray<NamespacePin>): boolean
  * Result.isFailure(S.decodeResult(NamespacePins)([first, first])) // => true
  * ```
  *
+ * @see {@link NamespacePins.Encoded} for the list of namespace pins
  * @category models
  */
 export const NamespacePins = S.Array(NamespacePin)
@@ -178,6 +183,7 @@ export declare namespace NamespacePins {
   /**
    * Wire shape of {@link NamespacePins}.
    *
+   * @see {@link NamespacePins} for the schema that checks the list of namespace pins
    * @category models
    */
   export type Encoded = ReadonlyArray<NamespacePin.Encoded>

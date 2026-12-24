@@ -39,6 +39,7 @@ import { $I } from "./internal/identity.ts"
  * void program
  * ```
  *
+ * @see {@link DependencyResolutionError.Encoded} for fields such as `_tag` and `specifier`
  * @category errors
  */
 export class DependencyResolutionError extends S.TaggedError<
@@ -179,6 +180,7 @@ export declare namespace DependencyResolutionError {
   /**
    * `DependencyResolutionError` as it is encoded.
    *
+   * @see {@link DependencyResolutionError} for the schema that checks fields such as `_tag` and `specifier`
    * @category models
    */
   export interface Encoded {

@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * One file of a source, and where the last capture of it ended, if it was captured before.
  *
+ * @see {@link ReadRequest.Encoded} for fields such as `source` and `file`
  * @category models
  */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(
@@ -40,6 +41,7 @@ export declare namespace ReadRequest {
   /**
    * `ReadRequest` on the wire.
    *
+   * @see {@link ReadRequest} for the schema that checks fields such as `source` and `file`
    * @category models
    */
   export interface Encoded {
@@ -56,6 +58,7 @@ export declare namespace ReadRequest {
  *
  * New bytes of a file, as the harness wrote them, and the part of the file they are.
  *
+ * @see {@link Chunk.Encoded} for the `cursor` and `bytes` fields
  * @category models
  */
 export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace Chunk {
   /**
    * `Chunk` on the wire.
    *
+   * @see {@link Chunk} for the schema that checks the `cursor` and `bytes` fields
    * @category models
    */
   export interface Encoded {
@@ -85,6 +89,7 @@ export declare namespace Chunk {
  * The files of a source that belong to an enrolled repository, and how many sessions it could not tell the
  * repository of. Those are left out and counted, never guessed.
  *
+ * @see {@link SourceFiles.Encoded} for the `files` and `unjudged` fields
  * @category models
  */
 export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique symbol }>()(
@@ -104,6 +109,7 @@ export declare namespace SourceFiles {
   /**
    * `SourceFiles` on the wire.
    *
+   * @see {@link SourceFiles} for the schema that checks the `files` and `unjudged` fields
    * @category models
    */
   export interface Encoded {

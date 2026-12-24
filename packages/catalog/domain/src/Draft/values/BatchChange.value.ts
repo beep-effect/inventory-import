@@ -22,6 +22,7 @@ import { fileItem } from "./BatchOutcome.value.ts"
  *
  * One value a confirm wrote that differs from its file: today's `importChange` row.
  *
+ * @see {@link BatchChange.Encoded} for fields such as `importId` and `batch`
  * @category models
  */
 export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique symbol }>()(
@@ -40,6 +41,7 @@ export declare namespace BatchChange {
   /**
    * The `BatchChange` shape as it is encoded.
    *
+   * @see {@link BatchChange} for the schema that checks fields such as `importId` and `batch`
    * @category models
    */
   export interface Encoded {

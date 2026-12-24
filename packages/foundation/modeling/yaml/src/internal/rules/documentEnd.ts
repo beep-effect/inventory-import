@@ -36,6 +36,7 @@ import { YamlTokenKind } from "../token.ts"
  * options.present // => false
  * ```
  *
+ * @see {@link documentEndOptions.Encoded} for the `severity` and `present` fields
  * @category models
  */
 export class documentEndOptions extends S.Opaque<documentEndOptions, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace documentEndOptions {
   /**
    * `documentEndOptions` as it is encoded.
    *
+   * @see {@link documentEndOptions} for the schema that checks the `severity` and `present` fields
    * @category models
    */
   export interface Encoded {

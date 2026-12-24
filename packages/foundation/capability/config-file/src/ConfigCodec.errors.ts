@@ -15,6 +15,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Which direction of a codec failed.
  *
+ * @see {@link ConfigCodecOperation.Encoded} for the input alternatives `"Parse"` and `"Stringify"`
  * @category models
  */
 export const ConfigCodecOperation = LiteralKit(["Parse", "Stringify"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace ConfigCodecOperation {
   /**
    * `ConfigCodecOperation` as it is encoded.
    *
+   * @see {@link ConfigCodecOperation} for the schema that distinguishes the cases `"Parse"` and `"Stringify"`
    * @category models
    */
   export type Encoded = "Parse" | "Stringify"
@@ -35,6 +37,7 @@ export declare namespace ConfigCodecOperation {
 /**
  * Where a cryptographic step failed.
  *
+ * @see {@link CryptoPhase.Encoded} for the input alternatives including `"KeyDerivation"` and `"Encrypt"`
  * @category models
  */
 export const CryptoPhase = LiteralKit(["KeyDerivation", "Encrypt", "Decrypt", "Encoding"]).pipe(
@@ -47,6 +50,7 @@ export declare namespace CryptoPhase {
   /**
    * `CryptoPhase` as it is encoded.
    *
+   * @see {@link CryptoPhase} for the schema that distinguishes the cases including `"KeyDerivation"` and `"Encrypt"`
    * @category models
    */
   export type Encoded = "KeyDerivation" | "Encrypt" | "Decrypt" | "Encoding"
@@ -81,6 +85,7 @@ const operationWords = ConfigCodecOperation.match({
  * error.message // => "json parse failed"
  * ```
  *
+ * @see {@link ConfigCodecError.Encoded} for fields such as `_tag` and `codec`
  * @category errors
  */
 export class ConfigCodecError extends S.TaggedError<ConfigCodecError, { readonly brand: unique symbol }>(
@@ -128,6 +133,7 @@ export declare namespace ConfigCodecError {
   /**
    * `ConfigCodecError` as it is encoded.
    *
+   * @see {@link ConfigCodecError} for the schema that checks fields such as `_tag` and `codec`
    * @category models
    */
   export interface Encoded {

@@ -12,10 +12,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Where an import stands at its place: open, imported, taken back, or removed
  *
- * **Details**
- *
- *
- *
+ * @see {@link DraftStanding.Encoded} for the input alternatives including `"Open"` and `"Imported"`
  * @category models
  */
 export const DraftStanding = LiteralKit(["Open", "Imported", "TakenBack", "Removed"]).pipe(
@@ -28,6 +25,7 @@ export declare namespace DraftStanding {
   /**
    * The `DraftStanding` shape as it is encoded.
    *
+   * @see {@link DraftStanding} for the schema that distinguishes the cases including `"Open"` and `"Imported"`
    * @category models
    */
   export type Encoded = "Open" | "Imported" | "TakenBack" | "Removed"

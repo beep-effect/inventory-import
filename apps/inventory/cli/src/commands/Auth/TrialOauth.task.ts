@@ -32,6 +32,7 @@ export const trialOauthRedirectUri = "http://127.0.0.1/callback"
 /**
  * A token response from /api/auth/oauth2/token
  *
+ * @see {@link IssuedToken.Encoded} for the `access_token` field
  * @category models
  */
 export class IssuedToken extends S.Opaque<IssuedToken, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace IssuedToken {
   /**
    * The token response as served.
    *
+   * @see {@link IssuedToken} for the schema that checks the `access_token` field
    * @category models
    */
   export interface Encoded {

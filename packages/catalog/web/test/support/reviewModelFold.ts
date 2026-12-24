@@ -466,7 +466,12 @@ class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol 
 export const regionTexts = (decisions: R.ReadonlyRecord<string, ReviewDecision>) =>
   textsOf(toServerDecisions(decisions))
 
-/** What a press sent: nothing, one row's act, or one group act. */
+/**
+ * What a model press sent to the server
+ *
+ * @see {@link Sent.Encoded} for the cases tagged `Nothing` and `RowAct` among others
+ * @category models
+ */
 export const Sent = S.TaggedUnion({
   Nothing: {},
   RowAct: { row: S.String, change: S.Int },
@@ -474,6 +479,12 @@ export const Sent = S.TaggedUnion({
 }).pipe($I.annotate("Sent", { description: "What a model press sent to the server" }))
 export type Sent = typeof Sent.Type
 export declare namespace Sent {
+  /**
+   * The input representation of `Sent`.
+   *
+   * @see {@link Sent} for the schema that checks the cases tagged `Nothing` and `RowAct` among others
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Nothing" }
     | { readonly _tag: "RowAct"; readonly row: string; readonly change: number }
@@ -2315,7 +2326,10 @@ export const walk: {
 /**
  * The numbers that pick each press of one run, and how many of them the run presses: sixty to ninety. The array's own
  * generator gives as many entries as its smallest length allows (its size is at most ten), so its length is fixed at
- * ninety and a length drawn on its own takes that many from the front.
+ * ninety. The run uses the first entries up to the count chosen by {@link Presses}.
+ *
+ * @see {@link Picks.Encoded} for the 90 numbers from which a run chooses its presses
+ * @category models
  */
 export const Picks = S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999 }))).check(
   S.isMinLength(90),
@@ -2323,11 +2337,29 @@ export const Picks = S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 999_
 )
 export type Picks = typeof Picks.Type
 export declare namespace Picks {
+  /**
+   * The input representation of `Picks`.
+   *
+   * @see {@link Picks} for the schema that checks the 90 numbers from which a run chooses its presses
+   * @category models
+   */
   export type Encoded = ReadonlyArray<number>
 }
+/**
+ * How many of the 90 entries in {@link Picks} the run uses
+ *
+ * @see {@link Presses.Encoded} for the number of presses from 60 through 90
+ * @category models
+ */
 export const Presses = S.Int.check(S.isBetween({ minimum: 60, maximum: 90 }))
 export type Presses = typeof Presses.Type
 export declare namespace Presses {
+  /**
+   * The input representation of `Presses`.
+   *
+   * @see {@link Presses} for the schema that checks the number of presses from 60 through 90
+   * @category models
+   */
   export type Encoded = number
 }
 export const SEED = 20261122

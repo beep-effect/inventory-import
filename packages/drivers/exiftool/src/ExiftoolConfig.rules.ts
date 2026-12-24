@@ -89,6 +89,7 @@ export const BEEP_QA_XMP_GROUP = `XMP-${BEEP_QA_XMP_NAMESPACE_PREFIX}`
  * BeepQaTagName.is("SessionId") // => false
  * ```
  *
+ * @see {@link BeepQaTagName.Encoded} for the input alternatives including `"sessionId"` and `"scenarioName"`
  * @category models
  */
 // literal-case: XMP property names written into the file and read back by exiftool, as the beepQA vocabulary spells them
@@ -109,6 +110,7 @@ export declare namespace BeepQaTagName {
   /**
    * {@link BeepQaTagName} as it is encoded.
    *
+   * @see {@link BeepQaTagName} for the schema that distinguishes the cases including `"sessionId"` and `"scenarioName"`
    * @category models
    */
   export type Encoded =
@@ -134,6 +136,7 @@ export declare namespace BeepQaTagName {
  * XmpNamespacePrefix.is("beep-QA") // => false
  * ```
  *
+ * @see {@link XmpNamespacePrefix.Encoded} for the xmp namespace prefix supplied as a string
  * @category models
  */
 export const XmpNamespacePrefix = S.String.check(
@@ -152,6 +155,7 @@ export declare namespace XmpNamespacePrefix {
   /**
    * {@link XmpNamespacePrefix} as it is encoded.
    *
+   * @see {@link XmpNamespacePrefix} for the schema that checks the xmp namespace prefix supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -169,6 +173,7 @@ export declare namespace XmpNamespacePrefix {
  * XmpPropertyName.is("session id") // => false
  * ```
  *
+ * @see {@link XmpPropertyName.Encoded} for the xmp property name supplied as a string
  * @category models
  */
 export const XmpPropertyName = S.String.check(
@@ -187,6 +192,7 @@ export declare namespace XmpPropertyName {
   /**
    * {@link XmpPropertyName} as it is encoded.
    *
+   * @see {@link XmpPropertyName} for the schema that checks the xmp property name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -204,6 +210,7 @@ export declare namespace XmpPropertyName {
  * XmpNamespaceUri.is("https://example.com/it's") // => false
  * ```
  *
+ * @see {@link XmpNamespaceUri.Encoded} for the xmp namespace uri supplied as a string
  * @category models
  */
 export const XmpNamespaceUri = S.String.check(
@@ -224,6 +231,7 @@ export declare namespace XmpNamespaceUri {
   /**
    * {@link XmpNamespaceUri} as it is encoded.
    *
+   * @see {@link XmpNamespaceUri} for the schema that checks the xmp namespace uri supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -231,6 +239,11 @@ export declare namespace XmpNamespaceUri {
 
 /**
  * Options for rendering the exiftool user-defined XMP namespace config.
+ *
+ * **Details**
+ *
+ * {@link XmpNamespacePrefix} and {@link XmpNamespaceUri} identify the namespace.
+ * {@link XmpPropertyName} constrains each property name. {@link BeepQaTagName} lists the built-in names.
  *
  * **Example** (Take the beepQA defaults)
  *
@@ -240,6 +253,7 @@ export declare namespace XmpNamespaceUri {
  * RenderBeepQaConfigOptions.make({}).namespacePrefix // => "beepQA"
  * ```
  *
+ * @see {@link RenderBeepQaConfigOptions.Encoded} for fields such as `namespacePrefix` and `namespaceUri`
  * @category models
  */
 export class RenderBeepQaConfigOptions extends S.Opaque<RenderBeepQaConfigOptions, { readonly brand: unique symbol }>()(
@@ -270,6 +284,7 @@ export declare namespace RenderBeepQaConfigOptions {
   /**
    * {@link RenderBeepQaConfigOptions} as it is encoded: each option may be left out.
    *
+   * @see {@link RenderBeepQaConfigOptions} for the schema that checks fields such as `namespacePrefix` and `namespaceUri`
    * @category models
    */
   export interface Encoded {

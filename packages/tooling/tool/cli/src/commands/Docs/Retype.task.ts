@@ -40,6 +40,7 @@ const typeKey = S.NonEmptyString.pipe(S.annotateKey({ description: "A type a doc
  *
  * What `docs retype` did: one document's `type:` line rewritten, or nothing found to rewrite.
  *
+ * @see {@link RetypeFinding.Encoded} for the input alternatives `Retyped.Encoded` and `Unchanged.Encoded`
  * @category models
  */
 export const RetypeFinding = S.TaggedUnion({
@@ -123,6 +124,7 @@ export declare namespace RetypeFinding {
   /**
    * The encoded form accepted by the `RetypeFinding` schema.
    *
+   * @see {@link RetypeFinding} for the schema that distinguishes the cases `Retyped.Encoded` and `Unchanged.Encoded`
    * @category models
    */
   export type Encoded = Retyped.Encoded | Unchanged.Encoded

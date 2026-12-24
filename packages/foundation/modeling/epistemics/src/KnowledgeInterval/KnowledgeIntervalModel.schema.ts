@@ -105,6 +105,7 @@ export const KnowledgeIntervalOrderCheck = S.makeFilter(
  * Result.isSuccess(interval) && O.isNone(interval.success.expiredAt) // => true
  * ```
  *
+ * @see {@link KnowledgeInterval.Encoded} for the `expiredAt` and `recordedAt` fields
  * @category models
  */
 export class KnowledgeInterval extends S.Opaque<KnowledgeInterval, { readonly brand: unique symbol }>()(
@@ -124,6 +125,7 @@ export declare namespace KnowledgeInterval {
   /**
    * Encoded representation of {@link KnowledgeInterval}.
    *
+   * @see {@link KnowledgeInterval} for the schema that checks the `expiredAt` and `recordedAt` fields
    * @category models
    */
   export interface Encoded {

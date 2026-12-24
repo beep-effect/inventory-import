@@ -19,6 +19,7 @@ import { BrowserFile } from "./BrowserFile.value.ts"
  *
  * What the page asks the reader: one file, and the sheet the person chose (null the first time).
  *
+ * @see {@link ReadRequest.Encoded} for the `file` and `sheet` fields
  * @category models
  */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace ReadRequest {
   /**
    * The encoded form accepted by the `ReadRequest` schema, with `file`, `sheet`.
    *
+   * @see {@link ReadRequest} for the schema that checks the `file` and `sheet` fields
    * @category models
    */
   export interface Encoded {

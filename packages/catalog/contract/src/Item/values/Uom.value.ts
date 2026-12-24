@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A unit of measure from the list (`uoms`).
  *
+ * @see {@link Uom.Encoded} for the input alternatives including `"EA"` and `"BX"`
  * @category models
  */
 // literal-case: business unit codes kept as printed and exchanged
@@ -40,6 +41,7 @@ export declare namespace Uom {
   /**
    * `Uom` encodes as `"EA"`, `"BX"`, `"KG"`, `"M"`, or `"L"`.
    *
+   * @see {@link Uom} for the schema that distinguishes the cases including `"EA"` and `"BX"`
    * @category models
    */
   export type Encoded = "EA" | "BX" | "KG" | "M" | "L"

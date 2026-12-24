@@ -119,6 +119,7 @@ const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
  * `Clean` reports that no deprecated API is used, and `Refused` heads the uses, each an `At` with its place and what its note says to use.
  * `Unowned` names a code file no tsconfig includes, and the typed-rule cases report why the rule could not be trusted, such as a comment that turns it off.
  *
+ * @see {@link DeprecatedApisFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const DeprecatedApisFinding = S.TaggedUnion({
@@ -343,6 +344,7 @@ export declare namespace DeprecatedApisFinding {
   /**
    * The encoded form accepted by the `DeprecatedApisFinding` schema.
    *
+   * @see {@link DeprecatedApisFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

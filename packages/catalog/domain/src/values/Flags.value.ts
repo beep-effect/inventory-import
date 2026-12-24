@@ -20,6 +20,7 @@ import { flagsVocabulary } from "../internal/pascalReviewText.ts"
  * `RowDecision` by the screen and by the server's `review`. Bounded as the contract bounds what a person may type into
  * one row's fifteen fields. No rule reads inside it.
  *
+ * @see {@link Flags.Encoded} for the flags supplied as a string
  * @category models
  */
 export const Flags = S.String.pipe(
@@ -36,6 +37,7 @@ export declare namespace Flags {
   /**
    * The `Flags` shape as it is encoded.
    *
+   * @see {@link Flags} for the schema that checks the flags supplied as a string
    * @category models
    */
   export type Encoded = string

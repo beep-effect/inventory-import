@@ -183,6 +183,7 @@ const TextAnchorSchema = TextAnchorStruct.mapFields(identity).check(TextAnchorWi
  * anchor.quote // => "a claimed fact"
  * ```
  *
+ * @see {@link TextAnchor.Encoded} for fields such as `startChar` and `endChar`
  * @category models
  */
 export class TextAnchor extends S.Class<TextAnchor, { readonly brand: unique symbol }>($I.id("TextAnchor"))(
@@ -233,6 +234,7 @@ export declare namespace TextAnchor {
   /**
    * Wire shape of a {@link TextAnchor}.
    *
+   * @see {@link TextAnchor} for the schema that checks fields such as `startChar` and `endChar`
    * @category models
    */
   export interface Encoded {

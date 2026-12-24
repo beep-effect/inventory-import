@@ -21,6 +21,8 @@ import { Patch } from "./Patch.value.ts"
  *
  * A group's `patch` text: its distinct patches, as JSON.
  *
+ * @see {@link GroupPatches.Encoded} for the group patches supplied as a string
+ * @see {@link Patch} for the shape of each distinct patch in the group
  * @category models
  */
 export const GroupPatches = S.String.pipe(
@@ -36,6 +38,7 @@ export declare namespace GroupPatches {
   /**
    * The `GroupPatches` shape as it is encoded.
    *
+   * @see {@link GroupPatches} for the schema that checks the group patches supplied as a string
    * @category models
    */
   export type Encoded = string

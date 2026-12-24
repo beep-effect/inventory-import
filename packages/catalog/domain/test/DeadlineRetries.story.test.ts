@@ -56,6 +56,60 @@ const failTwice = (attempts: Ref.Ref<ReadonlyArray<string>>) => (commandId: stri
   )
 
 it.effect(
+  "the timer delivers ExpireUpload exactly once at the one-second boundary",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const layer = UploadDeadlineLive.pipe(
+      Layer.updateService(Upload, (uploads) => {
+        const schedule: typeof uploads.schedule = (command, options) => {
+          assertDefined(options.commandId)
+          return uploads.schedule(command, { commandId: options.commandId, after: 1_000 })
+        }
+        return Struct.assign(uploads, { schedule })
+      })
+    )
+    const upload = Upload.ref(id)
+    yield* Story.make(UploadSchedule, { layer })(
+      Story.provide(CurrentActor, ana),
+      Story.when(BeginUpload.Command.make({ uploadId: id, rows: 3, pieces: 1 })),
+      Story.then(upload, UploadBegun.Event.make({ organizationId, by: ana.memberId, rows: 3, pieces: 1 })),
+      Story.advance(999),
+      Story.then(upload),
+      Story.advance(1),
+      Story.then(upload, UploadExpired.Event.make({ organizationId })),
+      Story.advance(1_000),
+      Story.then(upload)
+    )
+  })
+)
+
+it.effect(
+  "a scheduler still unavailable after three retries leaves one accepted upload for redelivery",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const attempts = yield* Ref.make<ReadonlyArray<string>>([])
+    const layer = UploadDeadlineLive.pipe(
+      Layer.updateService(Upload, (uploads) => {
+        const schedule: typeof uploads.schedule = (_command, options) => {
+          assertDefined(options.commandId)
+          return Ref.update(attempts, A.append(options.commandId)).pipe(
+            Effect.andThen(Effect.die(Invariant.make({ message: "scheduler still unavailable" })))
+          )
+        }
+        return Struct.assign(uploads, { schedule })
+      })
+    )
+    const failure = yield* Story.make(UploadSchedule, { layer })(
+      Story.provide(CurrentActor, ana),
+      Story.when(BeginUpload.Command.make({ uploadId: id, rows: 3, pieces: 1 })),
+      Story.then(Upload.ref(id), UploadBegun.Event.make({ organizationId, by: ana.memberId, rows: 3, pieces: 1 }))
+    ).pipe(runWithRetries, Effect.flip, Effect.orDie)
+    expect(failure.reason).toContain("scheduler still unavailable")
+    expect(failure.events[`Upload/${id}`]).toEqual(["UploadBegun"])
+    const keys = yield* Ref.get(attempts)
+    expect(keys).toEqual(["expire", "expire", "expire", "expire"])
+  })
+)
+
+it.effect(
   "UploadDeadline retries scheduling and the upload expires once",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     const attempts = yield* Ref.make<ReadonlyArray<string>>([])

@@ -16,6 +16,7 @@ import { $I } from "../../../internal/identity.ts"
  *
  * The monthly recheck's two cells; missing sparse input retains the gallery's existing empty-cell policy.
  *
+ * @see {@link MonthCheck.Encoded} for the `month` and `onHand` fields
  * @category models
  */
 export class MonthCheck extends S.Opaque<MonthCheck, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace MonthCheck {
   /**
    * The month and on-hand count supplied for a recheck.
    *
+   * @see {@link MonthCheck} for the schema that checks the `month` and `onHand` fields
    * @category models
    */
   export interface Encoded {

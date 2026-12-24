@@ -67,7 +67,7 @@ const checkBindings = Effect.fn("auth.store.checkBindings")(function* (input: {
   yield* Effect.forEach(
     [ids.site, ids.model],
     (scriptName) =>
-      Workers.getScriptScriptAndVersionSetting({ accountId: ids.accountId, scriptName }).pipe(
+      Workers.getLegacyScriptAndVersionSettings({ accountId: ids.accountId, scriptName }).pipe(
         read(`Cloudflare could not read the bindings of ${scriptName}.`),
         Effect.flatMap((settings) => {
           const bindings = settings.bindings ?? []
@@ -99,7 +99,7 @@ const checkBindings = Effect.fn("auth.store.checkBindings")(function* (input: {
 const branchAddress = Effect.fn("auth.store.branchAddress")(function* (
   ids: StageIds
 ): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
-  const hd = yield* Hyperdrive.getConfig({ accountId: ids.accountId, hyperdriveId: ids.hyperdriveId }).pipe(
+  const hd = yield* Hyperdrive.getHyperdrive({ accountId: ids.accountId, hyperdriveId: ids.hyperdriveId }).pipe(
     read("Cloudflare could not read the stage's Hyperdrive configuration.")
   )
   if (hd.id !== ids.hyperdriveId || !hd.caching.disabled || !("host" in hd.origin))
@@ -138,7 +138,7 @@ const liveStores = Effect.fn("auth.store.liveStores")(function* (
   )
   const context = yield* Effect.context<CfCredentials | HttpClient.HttpClient>()
   const d1: D1Read = ({ sql, params }) =>
-    D1.queryDatabase({ accountId: ids.accountId, databaseId: ids.rosterId, sql, params: [...params] }).pipe(
+    D1.queryD1({ accountId: ids.accountId, databaseId: ids.rosterId, sql, params: [...params] }).pipe(
       read("D1 could not be read."),
       Effect.flatMap(({ result }) =>
         A.match(result, {

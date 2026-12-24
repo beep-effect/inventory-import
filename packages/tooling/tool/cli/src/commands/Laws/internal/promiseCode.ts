@@ -37,6 +37,7 @@ import { identifierName, isNode, keyedChildren, lawReadOf, memberProperty, synta
  *
  * The `insteadOf` static gives, for each use, the message naming the Effect construct to write in its place.
  *
+ * @see {@link PromiseUse.Encoded} for the input alternatives including `"Async"` and `"Await"`
  * @category models
  */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
@@ -61,6 +62,7 @@ export declare namespace PromiseUse {
   /**
    * The encoded value of `PromiseUse`, written out.
    *
+   * @see {@link PromiseUse} for the schema that distinguishes the cases including `"Async"` and `"Await"`
    * @category models
    */
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb14f7d4041ef023b34df90638ae139c57081052a24d039b5387caa7101f11c6",
+  "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MenuKeys delegates to isEditableElement, so a key inside an open cell editor belongs to that editor even on a non-input descendant. The data-grid-utils.ts predicate checks contentEditable and native input, textarea and select instances only."
+}

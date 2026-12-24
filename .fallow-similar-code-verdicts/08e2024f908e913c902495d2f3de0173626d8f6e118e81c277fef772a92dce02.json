@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08e2024f908e913c902495d2f3de0173626d8f6e118e81c277fef772a92dce02",
+  "review_key": "similar-code:review:v1:c5344e1b55c0c497b7d08558e146aca63735455192a0b1de2ef43ecff20d835b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "accessCases uses separate administrator and editor profiles to verify expiry, role changes and removal. cleanupCases blocks deletion during sign-out in a shared profile, retries the offline restart until cleanup finishes and verifies that the other account still has its draft."
+}

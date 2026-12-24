@@ -37,6 +37,7 @@ import { isXmlSafe } from "./internal/text.ts"
  *
  * Whether a sheet is shown, hidden, or hidden so that only a macro can show it.
  *
+ * @see {@link XlsxSheetState.Encoded} for the input alternatives including `"visible"` and `"hidden"`
  * @category models
  */
 // literal-case: SpreadsheetML ST_SheetState, read from and written to the sheet's state attribute as written
@@ -53,6 +54,7 @@ export declare namespace XlsxSheetState {
   /**
    * The worksheet visibility label stored on the workbook’s sheet entry.
    *
+   * @see {@link XlsxSheetState} for the schema that distinguishes the cases including `"visible"` and `"hidden"`
    * @category models
    */
   // literal-case: SpreadsheetML ST_SheetState (the sheet's state attribute)
@@ -90,6 +92,7 @@ const uniqueBy: {
  * One row of a sheet: its number, whether it is hidden, and the cells that hold something, no column twice. The
  * reader hands the cells in rising column order.
  *
+ * @see {@link XlsxRow.Encoded} for fields such as `number` and `hidden`
  * @category models
  */
 export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }>()(
@@ -153,6 +156,7 @@ export declare namespace XlsxRow {
   /**
    * `XlsxRow` on the wire.
    *
+   * @see {@link XlsxRow} for the schema that checks fields such as `number` and `hidden`
    * @category models
    */
   export interface Encoded {
@@ -168,9 +172,10 @@ export declare namespace XlsxRow {
  * **Details**
  *
  * A sheet's name. Excel allows 1 to 31 characters and none of `: \ / ? * [ ]`; other programs write longer names and
- * a file's sheet is still read, so the schema asks only for a name XML can carry. `fitsExcel` says whether Excel
+ * a file's sheet is still read, so the schema asks only for a name XML can carry. {@link fitsExcel} says whether Excel
  * would take it.
  *
+ * @see {@link XlsxSheetName.Encoded} for the xlsx sheet name supplied as a string
  * @category models
  */
 export const XlsxSheetName = S.String.check(
@@ -197,6 +202,8 @@ export const XlsxSheetName = S.String.check(
  *
  * The decoded comparison key.
  *
+ * @see {@link XlsxSheetNameKey.Encoded} for the sheet name with its original spelling
+ * @see {@link XlsxWorkbook} for how a workbook enforces unique names while preserving their spelling
  * @category models
  */
 export const XlsxSheetNameKey = S.String.pipe(
@@ -215,6 +222,7 @@ export declare namespace XlsxSheetNameKey {
   /**
    * `XlsxSheetNameKey` on the wire.
    *
+   * @see {@link XlsxSheetNameKey} for the codec that lowercases the original sheet name
    * @category models
    */
   export type Encoded = string
@@ -265,6 +273,7 @@ export const findSheetByName: {
  *
  * A sheet name Excel itself would take: a {@link XlsxSheetName} of at most 31 characters and none of `: \ / ? * [ ]`.
  *
+ * @see {@link XlsxExcelSheetName.Encoded} for the xlsx excel sheet name supplied as a string
  * @category models
  */
 export const XlsxExcelSheetName = XlsxSheetName.check(
@@ -285,6 +294,7 @@ export declare namespace XlsxExcelSheetName {
   /**
    * `XlsxExcelSheetName` on the wire.
    *
+   * @see {@link XlsxExcelSheetName} for the schema that checks the xlsx excel sheet name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -303,6 +313,7 @@ export declare namespace XlsxSheetName {
   /**
    * `XlsxSheetName` on the wire.
    *
+   * @see {@link XlsxSheetName} for the schema that checks the xlsx sheet name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -316,6 +327,7 @@ export declare namespace XlsxSheetName {
  * What the workbook part alone says of a sheet. `declared` is the extent the file claims for it, kept as a claim and
  * never used to decide where the data ends.
  *
+ * @see {@link XlsxSheetInfo.Encoded} for fields such as `name` and `state`
  * @category models
  */
 export class XlsxSheetInfo extends S.Opaque<XlsxSheetInfo, { readonly brand: unique symbol }>()(
@@ -338,6 +350,7 @@ export declare namespace XlsxSheetInfo {
   /**
    * `XlsxSheetInfo` on the wire.
    *
+   * @see {@link XlsxSheetInfo} for the schema that checks fields such as `name` and `state`
    * @category models
    */
   export interface Encoded {
@@ -362,6 +375,7 @@ const count: {
  * What one pass over a sheet learns without keeping it: how many rows it writes, how many of them and how many
  * cells hold something, and its last such row.
  *
+ * @see {@link XlsxSheetCount.Encoded} for fields such as `info` and `rows`
  * @category models
  */
 export class XlsxSheetCount extends S.Opaque<XlsxSheetCount, { readonly brand: unique symbol }>()(
@@ -380,6 +394,7 @@ export declare namespace XlsxSheetCount {
   /**
    * `XlsxSheetCount` on the wire.
    *
+   * @see {@link XlsxSheetCount} for the schema that checks fields such as `info` and `rows`
    * @category models
    */
   export interface Encoded {
@@ -477,6 +492,7 @@ const boundsOf: {
  *
  * One sheet with its rows. No row number is used twice; the reader hands rows in rising order.
  *
+ * @see {@link XlsxWorksheet.Encoded} for fields such as `info` and `rows`
  * @category models
  */
 export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: unique symbol }>()(
@@ -540,6 +556,7 @@ export declare namespace XlsxWorksheet {
   /**
    * `XlsxWorksheet` on the wire.
    *
+   * @see {@link XlsxWorksheet} for the schema that checks fields such as `info` and `rows`
    * @category models
    */
   export interface Encoded {
@@ -557,6 +574,7 @@ export declare namespace XlsxWorksheet {
  *
  * What kind of part a workbook held that this package does not model.
  *
+ * @see {@link XlsxDroppedKind.Encoded} for the input alternatives including `"Theme"` and `"Styles"`
  * @category models
  */
 export const XlsxDroppedKind = LiteralKit([
@@ -579,6 +597,7 @@ export declare namespace XlsxDroppedKind {
   /**
    * `XlsxDroppedKind` on the wire.
    *
+   * @see {@link XlsxDroppedKind} for the schema that distinguishes the cases including `"Theme"` and `"Styles"`
    * @category models
    */
   export type Encoded =
@@ -602,6 +621,7 @@ export declare namespace XlsxDroppedKind {
  *
  * A part the workbook held that this package does not model, and so does not write back.
  *
+ * @see {@link XlsxDroppedPart.Encoded} for the `path` and `kind` fields
  * @category models
  */
 export class XlsxDroppedPart extends S.Opaque<XlsxDroppedPart, { readonly brand: unique symbol }>()(
@@ -615,6 +635,7 @@ export declare namespace XlsxDroppedPart {
   /**
    * `XlsxDroppedPart` on the wire.
    *
+   * @see {@link XlsxDroppedPart} for the schema that checks the `path` and `kind` fields
    * @category models
    */
   export interface Encoded {
@@ -630,6 +651,8 @@ export declare namespace XlsxDroppedPart {
  *
  * A workbook: the decoded side of every codec of this package. Sheet names are unique without regard to case.
  *
+ * @see {@link XlsxWorkbook.Encoded} for fields such as `dateSystem` and `sheets`
+ * @see {@link XlsxSheetNameKey} for how the workbook compares sheet names without regard to case
  * @category models
  */
 export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: unique symbol }>()(
@@ -772,6 +795,7 @@ export declare namespace XlsxWorkbook {
   /**
    * `XlsxWorkbook` on the wire.
    *
+   * @see {@link XlsxWorkbook} for the schema that checks fields such as `dateSystem` and `sheets`
    * @category models
    */
   export interface Encoded {

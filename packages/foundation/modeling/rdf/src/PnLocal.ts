@@ -166,6 +166,7 @@ const iriReferenceValue = (iri: string): string =>
  * SafePnLocal.is("prefLabel") // => true
  * ```
  *
+ * @see {@link SafePnLocal.Encoded} for the safe pn local supplied as a string
  * @category models
  */
 export const SafePnLocal = S.declare<string>(
@@ -194,6 +195,7 @@ export declare namespace SafePnLocal {
   /**
    * Wire shape of a {@link SafePnLocal}.
    *
+   * @see {@link SafePnLocal} for the schema that checks the safe pn local supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -210,6 +212,7 @@ export declare namespace SafePnLocal {
  * SafePnPrefix.is("skos") // => true
  * ```
  *
+ * @see {@link SafePnPrefix.Encoded} for the safe pn prefix supplied as a string
  * @category models
  */
 export const SafePnPrefix = S.declare<string>(
@@ -238,6 +241,7 @@ export declare namespace SafePnPrefix {
   /**
    * Wire shape of a {@link SafePnPrefix}.
    *
+   * @see {@link SafePnPrefix} for the schema that checks the safe pn prefix supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -370,6 +374,7 @@ const acceptsEscapedLocalInternal = (local: string): boolean =>
  * EscapedPnLocal.is("Classification.models\\/ClassificationPin") // => true
  * ```
  *
+ * @see {@link EscapedPnLocal.Encoded} for the escaped pn local supplied as a string
  * @category models
  */
 export const EscapedPnLocal = S.declare<string>(
@@ -398,6 +403,7 @@ export declare namespace EscapedPnLocal {
   /**
    * Wire shape of an {@link EscapedPnLocal}.
    *
+   * @see {@link EscapedPnLocal} for the schema that checks the escaped pn local supplied as a string
    * @category models
    */
   export type Encoded = string

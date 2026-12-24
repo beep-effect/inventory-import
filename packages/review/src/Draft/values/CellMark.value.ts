@@ -23,6 +23,7 @@ import { MarkSource } from "./MarkSource.value.ts"
  *
  * The two ways a cell differs from the file: a change that waits, or one in force.
  *
+ * @see {@link CellMarkState.Encoded} for the input alternatives `"Proposed"` and `"Applied"`
  * @category models
  */
 export const CellMarkState = LiteralKit(["Proposed", "Applied"]).pipe(
@@ -34,6 +35,7 @@ export declare namespace CellMarkState {
   /**
    * The encoded value of `CellMarkState`, written out.
    *
+   * @see {@link CellMarkState} for the schema that distinguishes the cases `"Proposed"` and `"Applied"`
    * @category models
    */
   export type Encoded = "Proposed" | "Applied"
@@ -62,6 +64,7 @@ const AppliedMark = S.Struct({
  * How one cell differs from the file. `Proposed` waits for the person; `Applied` is in force. Branch with
  * `CellMark.match`.
  *
+ * @see {@link CellMark.Encoded} for the input alternatives `Proposed.Encoded` and `Applied.Encoded`
  * @category models
  */
 export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, AppliedMark)).pipe(
@@ -250,6 +253,7 @@ export declare namespace CellMark {
   /**
    * The encoded form accepted by the `CellMark` schema.
    *
+   * @see {@link CellMark} for the schema that distinguishes the cases `Proposed.Encoded` and `Applied.Encoded`
    * @category models
    */
   export type Encoded = Proposed.Encoded | Applied.Encoded

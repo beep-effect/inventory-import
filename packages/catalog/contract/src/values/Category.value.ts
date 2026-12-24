@@ -33,6 +33,7 @@ export const categoryWords = {
  *
  * A category from the list (`categories`).
  *
+ * @see {@link Category.Encoded} for the input alternatives including `"RawMaterials"` and `"Components"`
  * @category models
  */
 export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
@@ -64,6 +65,7 @@ export declare namespace Category {
   /**
    * The encoded value of `Category`, written out.
    *
+   * @see {@link Category} for the schema that distinguishes the cases including `"RawMaterials"` and `"Components"`
    * @category models
    */
   export type Encoded = "RawMaterials" | "Components" | "FinishedGoods" | "Packaging" | "Supplies"

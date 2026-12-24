@@ -62,6 +62,7 @@ export const trialRun = Effect.gen(function* () {
 /**
  * The run and resource identifiers from the successful pre-teardown readback and the time they were observed.
  *
+ * @see {@link RemovalRecord.Encoded} for the JSON text with `observedAt` and `identifiers`
  * @category schemas
  */
 export const RemovalRecord = S.fromJsonString(
@@ -80,6 +81,7 @@ export declare namespace RemovalRecord {
   /**
    * The JSON text published by the live observation job.
    *
+   * @see {@link RemovalRecord} for the decoder for the observation time and identifiers
    * @category schemas
    */
   export type Encoded = string

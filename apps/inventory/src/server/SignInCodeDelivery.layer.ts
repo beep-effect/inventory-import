@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -14,10 +13,9 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import type { SendEmail } from "@cloudflare/workers-types/experimental"
-import * as Resend from "@distilled.cloud/resend"
 
 import { EmailString } from "@beep/schema/Email"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -27,6 +25,8 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import type { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import type { CodeKind, SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
+
+import { sendThroughResend } from "./Resend.service.ts"
 
 const codeMail = {
   "sign-in": "Your Inventory sign-in code",
@@ -115,18 +115,11 @@ export const restrictedSender = ({
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
 }) => {
-  const provider = Context.make(HttpClient.HttpClient, http).pipe(
-    Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
-    Context.add(Resend.Retry.Retry, { while: () => false })
-  )
+  const send = sendThroughResend({ from, key, http })
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
   return (mail: OutboundMail): Effect.Effect<void, SignInCodeUndelivered> => {
     if (!allows(mail.to)) return Effect.fail(refused())
-    return Resend.createEmail({ from, to: [mail.to], subject: mail.subject, text: mail.text }).pipe(
-      Effect.provideContext(provider),
-      Effect.asVoid,
-      Effect.mapError(refused)
-    )
+    return send({ ...mail, idempotencyKey: O.none() }).pipe(Effect.mapError(refused))
   }
 }
 

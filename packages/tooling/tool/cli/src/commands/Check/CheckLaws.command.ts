@@ -28,7 +28,7 @@ import type { CheckTier } from "./CheckTier.schema.ts"
 import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import type { PartitionId } from "./CiPartition.schema.ts"
 import { partitions } from "./CiPartitions.data.ts"
-import { lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
+import { lawPhases, lawWidth, lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
@@ -118,8 +118,8 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
  * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
  * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
  * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
- * the job fails if either does. It is one check run among the host's: it waits for memory once (`memoryGate`), joins
- * the host once, and its two turbo runs split its part of the widths.
+ * schema-operations waits for both runs to end. Join the host once before checking memory at each phase.
+ * Collect failures so every selected law runs. The partitions supplying laws cap each turbo invocation.
  *
  * @category programs
  */
@@ -139,20 +139,37 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const every = yield* lawTasks()
   const all = yield* lawsOfParts({ laws: every, parts })
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
-  const first = A.filter(laws, (law) => A.contains(longestLaws, law))
-  const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
-  const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
   const budget = yield* HostBudget
   const readings = yield* budget.readings
-  const memory = yield* memoryGate(readings)
   const run = yield* budget.joined
+  const initial = yield* memoryGate(readings)
   const ended = yield* Effect.forEach(
-    runs,
-    (group) =>
-      Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length, memory })),
-    { concurrency: "unbounded" }
+    lawPhases(laws),
+    (phase, index) => {
+      const first = A.filter(phase, (law) => A.contains(longestLaws, law))
+      const rest = A.filter(phase, (law) => !A.contains(longestLaws, law))
+      const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
+      const gate = index === 0 ? Effect.succeed(initial) : Effect.flatMap(budget.readings, memoryGate)
+      return Effect.flatMap(gate, (memory) =>
+        Effect.forEach(
+          runs,
+          (group) =>
+            Effect.result(
+              checkRunIn({
+                args: ["turbo", "run", ...group, ...args],
+                run,
+                lanes: runs.length,
+                memory,
+                partitionWidth: lawWidth({ table: partitions, parts, laws: group })
+              })
+            ),
+          { concurrency: "unbounded" }
+        )
+      )
+    },
+    { concurrency: 1 }
   )
-  yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
+  yield* Effect.forEach(A.flatten(ended), (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
 })
 
 /**

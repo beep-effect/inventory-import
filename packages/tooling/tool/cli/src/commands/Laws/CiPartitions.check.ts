@@ -52,6 +52,7 @@ const partitionList = (description: string) => S.Array(S.String).pipe(S.annotate
 /**
  * Every unit of CI's work held once by the partition table, or each way it is not
  *
+ * @see {@link CiPartitionsFinding.Encoded} for the input alternatives including `Held.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const CiPartitionsFinding = S.TaggedUnion({
@@ -266,6 +267,7 @@ export declare namespace CiPartitionsFinding {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CiPartitionsFinding} for the schema that distinguishes the cases including `Held.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

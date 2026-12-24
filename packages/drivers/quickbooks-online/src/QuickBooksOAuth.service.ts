@@ -55,6 +55,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Stored one-use OAuth authorization state bound to tenant, environment and redirect URI
  *
+ * @see {@link OAuthStateRecord.Encoded} for fields such as `state` and `environment`
  * @category models
  */
 export class OAuthStateRecord extends S.Opaque<OAuthStateRecord, { readonly brand: unique symbol }>()(
@@ -85,6 +86,7 @@ export declare namespace OAuthStateRecord {
   /**
    * Encoded one-use OAuth state record.
    *
+   * @see {@link OAuthStateRecord} for the schema that checks fields such as `state` and `environment`
    * @category models
    */
   export interface Encoded {
@@ -101,6 +103,7 @@ export declare namespace OAuthStateRecord {
 /**
  * Authorization start response containing the consent URL and bound one-use state
  *
+ * @see {@link AuthorizationStart.Encoded} for fields such as `authorizationUrl` and `state`
  * @category models
  */
 export class AuthorizationStart extends S.Opaque<AuthorizationStart, { readonly brand: unique symbol }>()(
@@ -123,6 +126,7 @@ export declare namespace AuthorizationStart {
   /**
    * Encoded authorization start payload.
    *
+   * @see {@link AuthorizationStart} for the schema that checks fields such as `authorizationUrl` and `state`
    * @category models
    */
   export interface Encoded {
@@ -135,6 +139,7 @@ export declare namespace AuthorizationStart {
 /**
  * Raw query parameters received on the OAuth 2.0 callback redirect URI
  *
+ * @see {@link OAuthCallbackParams.Encoded} for fields such as `state` and `code`
  * @category models
  */
 export class OAuthCallbackParams extends S.Opaque<OAuthCallbackParams, { readonly brand: unique symbol }>()(
@@ -175,6 +180,7 @@ export declare namespace OAuthCallbackParams {
   /**
    * Encoded callback parameters.
    *
+   * @see {@link OAuthCallbackParams} for the schema that checks fields such as `state` and `code`
    * @category models
    */
   export interface Encoded {
@@ -189,6 +195,7 @@ export declare namespace OAuthCallbackParams {
 /**
  * Validated OAuth callback carrying the redacted authorization code and verified tenant, realm and redirect binding
  *
+ * @see {@link VerifiedCallback.Encoded} for fields such as `environment` and `tenantId`
  * @category models
  */
 export class VerifiedCallback extends S.Opaque<VerifiedCallback, { readonly brand: unique symbol }>()(
@@ -213,6 +220,7 @@ export declare namespace VerifiedCallback {
   /**
    * Encoded verified callback payload.
    *
+   * @see {@link VerifiedCallback} for the schema that checks fields such as `environment` and `tenantId`
    * @category models
    */
   export interface Encoded {
@@ -228,6 +236,7 @@ export declare namespace VerifiedCallback {
 /**
  * Outcome of consuming a one-use OAuth state record
  *
+ * @see {@link StateConsumeOutcome.Encoded} for the input alternatives including `Valid.Encoded` and `Missing.Encoded`
  * @category models
  */
 export const StateConsumeOutcome = S.TaggedUnion({
@@ -334,6 +343,7 @@ export declare namespace StateConsumeOutcome {
   /**
    * Encoded state consume outcome union.
    *
+   * @see {@link StateConsumeOutcome} for the schema that distinguishes the cases including `Valid.Encoded` and `Missing.Encoded`
    * @category models
    */
   export type Encoded = Valid.Encoded | Missing.Encoded | AlreadyConsumed.Encoded | Expired.Encoded

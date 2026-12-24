@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  * - `AtCommit`: when the create was committed, as every confirm's create is.
  * - `On`: on the date the create carries: the date an item stored before the model was stored on.
  *
+ * @see {@link CreatedOn.Encoded} for the cases tagged `AtCommit` and `On`
  * @category models
  */
 export const CreatedOn = S.TaggedUnion({
@@ -34,6 +35,7 @@ export declare namespace CreatedOn {
   /**
    * The `CreatedOn` shape as it is encoded.
    *
+   * @see {@link CreatedOn} for the schema that checks the cases tagged `AtCommit` and `On`
    * @category models
    */
   export type Encoded = { readonly _tag: "AtCommit" } | { readonly _tag: "On"; readonly at: DateTime.Utc }

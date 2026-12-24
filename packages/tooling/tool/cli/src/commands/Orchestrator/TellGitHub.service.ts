@@ -74,7 +74,7 @@ const FAILED_QUERY = `query($owner: String!, $name: String!, $endCursor: String)
       nodes {
         number
         body
-        commits(last: 1) { nodes { commit { checkSuites(first: 20, filterBy: { appId: 15368 }) { nodes {
+        commits(last: 1) { nodes { commit { oid checkSuites(first: 20, filterBy: { appId: 15368 }) { nodes {
           workflowRun { databaseId file { path } workflow { name } }
           checkRuns(first: 50, filterBy: { checkType: LATEST, conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE] }) {
             nodes { databaseId name completedAt }
@@ -128,6 +128,7 @@ class SuiteOnWire extends S.Opaque<SuiteOnWire, { readonly brand: unique symbol 
 class HeadOnWire extends S.Opaque<HeadOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     commit: S.Struct({
+      oid: S.NonEmptyString.annotateKey({ description: "The commit whose suites contain these runs" }),
       checkSuites: S.Struct({
         nodes: S.Array(SuiteOnWire).pipe(S.annotateKey({ description: "Its first ten suites" }))
       }).pipe(S.annotateKey({ description: "Its check suites" }))
@@ -154,7 +155,11 @@ const FailedAnswerOnWire = openPullsAnswer(PullOnWire).pipe(
 )
 
 /** The ended red check runs of a suite of an Actions workflow, as failed jobs of the pull request. */
-const suiteJobs = (ask: { readonly pull: PrNumber; readonly suite: SuiteOnWire }): ReadonlyArray<FailedJob> =>
+const suiteJobs = (ask: {
+  readonly pull: PrNumber
+  readonly head: string
+  readonly suite: SuiteOnWire
+}): ReadonlyArray<FailedJob> =>
   O.match(ask.suite.workflowRun, {
     onNone: () => A.empty<FailedJob>(),
     onSome: (run) =>
@@ -165,6 +170,7 @@ const suiteJobs = (ask: { readonly pull: PrNumber; readonly suite: SuiteOnWire }
             A.of(
               FailedJob.make({
                 pull: ask.pull,
+                head: ask.head,
                 workflow: run.workflow.name,
                 file: run.file.pipe(
                   O.map((file) => file.path),
@@ -186,7 +192,9 @@ const pullOf = (node: PullOnWire): TellPull =>
     number: node.number,
     body: node.body,
     failed: A.flatMap(node.commits.nodes, (head) =>
-      A.flatMap(head.commit.checkSuites.nodes, (suite) => suiteJobs({ pull: node.number, suite }))
+      A.flatMap(head.commit.checkSuites.nodes, (suite) =>
+        suiteJobs({ pull: node.number, head: head.commit.oid, suite })
+      )
     )
   })
 

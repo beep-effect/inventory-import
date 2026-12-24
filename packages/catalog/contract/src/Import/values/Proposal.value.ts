@@ -63,6 +63,7 @@ const picks = Struct.pick(proposalWireFields, ["alternatives", "labels", "target
  *
  * A proposal can fix its form, offer one likely reading, ask, or come from a stored suggestion.
  *
+ * @see {@link ProposalReading.Encoded} for the cases tagged `Form` and `Likely` among others
  * @category models
  */
 export const ProposalReading = S.TaggedUnion({
@@ -96,6 +97,7 @@ export declare namespace ProposalReading {
   /**
    * The cases interpreted from the established wire fields.
    *
+   * @see {@link ProposalReading} for the schema that checks the cases tagged `Form` and `Likely` among others
    * @category models
    */
   export type Encoded =

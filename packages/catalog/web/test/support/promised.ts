@@ -10,7 +10,12 @@ import type { AnyFormApi } from "@tanstack/react-form"
 
 import { $I } from "../../src/internal/identity.ts"
 
-/** A form's submit refused with an error of its own rather than settling. */
+/**
+ * The form's submit returned an error
+ *
+ * @see {@link SubmitFailed.Encoded} for the `SubmitFailed` record
+ * @category models
+ */
 export class SubmitFailed extends S.TaggedError<SubmitFailed, { readonly brand: unique symbol }>($I.id("SubmitFailed"))(
   "SubmitFailed",
   {
@@ -23,13 +28,24 @@ export class SubmitFailed extends S.TaggedError<SubmitFailed, { readonly brand: 
 }
 
 export declare namespace SubmitFailed {
+  /**
+   * The input representation of `SubmitFailed`.
+   *
+   * @see {@link SubmitFailed} for the schema that checks the `SubmitFailed` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SubmitFailed"
     readonly cause: S.Json
   }
 }
 
-/** The browser's digest of a file's bytes failed. */
+/**
+ * The browser could not compute the file's digest
+ *
+ * @see {@link DigestFailed.Encoded} for the `DigestFailed` record
+ * @category models
+ */
 export class DigestFailed extends S.TaggedError<DigestFailed, { readonly brand: unique symbol }>($I.id("DigestFailed"))(
   "DigestFailed",
   {
@@ -42,6 +58,12 @@ export class DigestFailed extends S.TaggedError<DigestFailed, { readonly brand: 
 }
 
 export declare namespace DigestFailed {
+  /**
+   * The input representation of `DigestFailed`.
+   *
+   * @see {@link DigestFailed} for the schema that checks the `DigestFailed` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DigestFailed"
     readonly cause: S.Json
@@ -59,7 +81,12 @@ export const sha256 = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<ArrayBuffe
     catch: DigestFailed.fromCause
   })
 
-/** A module a test loads after resetting the module graph failed to resolve or to evaluate. */
+/**
+ * A module the test imports on demand could not be loaded
+ *
+ * @see {@link ModuleNotLoaded.Encoded} for the `ModuleNotLoaded` record
+ * @category models
+ */
 export class ModuleNotLoaded extends S.TaggedError<ModuleNotLoaded, { readonly brand: unique symbol }>(
   $I.id("ModuleNotLoaded")
 )(
@@ -72,6 +99,12 @@ export class ModuleNotLoaded extends S.TaggedError<ModuleNotLoaded, { readonly b
 ) {}
 
 export declare namespace ModuleNotLoaded {
+  /**
+   * The input representation of `ModuleNotLoaded`.
+   *
+   * @see {@link ModuleNotLoaded} for the schema that checks the `ModuleNotLoaded` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ModuleNotLoaded"
     readonly module: string

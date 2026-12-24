@@ -15,6 +15,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The request contains values that do not satisfy the schema
  *
+ * @see {@link RequestRejected.Encoded} for fields such as `_tag` and `errors`
  * @category errors
  */
 export class RequestRejected extends S.TaggedError<RequestRejected, { readonly brand: unique symbol }>(
@@ -42,6 +43,7 @@ export declare namespace RequestRejected {
   /**
    * The HTTP response body for a request that fails validation.
    *
+   * @see {@link RequestRejected} for the schema that checks fields such as `_tag` and `errors`
    * @category models
    */
   export interface Encoded {

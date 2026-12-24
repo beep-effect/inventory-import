@@ -46,6 +46,7 @@ import { $I } from "../internal/identity.ts"
  *
  * The build stops with `message`.
  *
+ * @see {@link SourcesUnreachable.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { readonly brand: unique symbol }>(
@@ -77,6 +78,7 @@ export declare namespace SourcesUnreachable {
   /**
    * The encoded form accepted by the `SourcesUnreachable` schema, with `message`.
    *
+   * @see {@link SourcesUnreachable} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -88,6 +90,7 @@ export declare namespace SourcesUnreachable {
 /**
  * Where the walk starts and what it may follow
  *
+ * @see {@link Walk.Encoded} for fields such as `entry` and `root`
  * @category models
  */
 export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
@@ -108,6 +111,7 @@ export declare namespace Walk {
   /**
    * The encoded form accepted by the `Walk` schema.
    *
+   * @see {@link Walk} for the schema that checks fields such as `entry` and `root`
    * @category models
    */
   export interface Encoded {

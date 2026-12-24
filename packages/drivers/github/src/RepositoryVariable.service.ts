@@ -41,6 +41,7 @@ import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDou
  * VariableInfo.make({ name: "DEPLOY_REGION", value: "eu-west-1" }).value // => "eu-west-1"
  * ```
  *
+ * @see {@link VariableInfo.Encoded} for the `name` and `value` fields
  * @category models
  */
 export class VariableInfo extends S.Opaque<VariableInfo, { readonly brand: unique symbol }>()(
@@ -64,6 +65,7 @@ export declare namespace VariableInfo {
   /**
    * {@link VariableInfo} as it is encoded.
    *
+   * @see {@link VariableInfo} for the schema that checks the `name` and `value` fields
    * @category models
    */
   export interface Encoded {

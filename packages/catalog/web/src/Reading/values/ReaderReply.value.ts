@@ -25,8 +25,9 @@ import { ReaderWorkbook } from "./WorkbookDetails.value.ts"
  *
  * **Details**
  *
- * The page decodes head and row codecs before staging.
+ * The page decodes {@link StagedHead} and each chunk of {@link StagedRows} before staging.
  *
+ * @see {@link ReaderReply.Encoded} for the progress, header, chunk and other reply cases
  * @category models
  */
 export const ReaderReply = S.Union([
@@ -69,6 +70,7 @@ export declare namespace ReaderReply {
   /**
    * The reader's messages as plain values for copying between the worker and the page.
    *
+   * @see {@link ReaderReply} for the schema that checks the progress, header, chunk and other reply cases
    * @category models
    */
   export type Encoded = Data.TaggedEnum<{

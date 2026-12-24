@@ -29,6 +29,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A value of a ready row that differs from its file, and who decided it when a person did.
  *
+ * @see {@link PlannedChange.Encoded} for the `change` and `decidedByName` fields
  * @category models
  */
 export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace PlannedChange {
   /**
    * The `PlannedChange` shape as it is encoded.
    *
+   * @see {@link PlannedChange} for the schema that checks the `change` and `decidedByName` fields
    * @category models
    */
   export interface Encoded {
@@ -60,6 +62,7 @@ export declare namespace PlannedChange {
  *
  * The four things a confirm does with an item of the file.
  *
+ * @see {@link PlannedStatus.Encoded} for the input alternatives including `"Ready"` and `"Update"`
  * @category models
  */
 export const PlannedStatus = LiteralKit(["Ready", "Update", "Already", "NotImported"]).pipe(
@@ -72,6 +75,7 @@ export declare namespace PlannedStatus {
   /**
    * The `PlannedStatus` shape as it is encoded.
    *
+   * @see {@link PlannedStatus} for the schema that distinguishes the cases including `"Ready"` and `"Update"`
    * @category models
    */
   export type Encoded = "Ready" | "Update" | "Already" | "NotImported"
@@ -110,6 +114,7 @@ const reason = S.Union([OutcomeReason.cases.RowReasons, Sentence.check(S.isMaxLe
 /**
  * The row becomes a new item
  *
+ * @see {@link PlannedReady.Encoded} for fields such as `status` and `rowNumber`
  * @category models
  */
 export class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: unique symbol }>()(
@@ -123,6 +128,7 @@ export declare namespace PlannedReady {
   /**
    * The `PlannedReady` shape as it is encoded.
    *
+   * @see {@link PlannedReady} for the schema that checks fields such as `status` and `rowNumber`
    * @category models
    */
   export interface Encoded {
@@ -139,6 +145,7 @@ export declare namespace PlannedReady {
 /**
  * The row replaces the stored item with its SKU, as the person chose
  *
+ * @see {@link PlannedUpdate.Encoded} for fields such as `status` and `rowNumber`
  * @category models
  */
 export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: unique symbol }>()(
@@ -152,6 +159,7 @@ export declare namespace PlannedUpdate {
   /**
    * The `PlannedUpdate` shape as it is encoded.
    *
+   * @see {@link PlannedUpdate} for the schema that checks fields such as `status` and `rowNumber`
    * @category models
    */
   export interface Encoded {
@@ -168,6 +176,7 @@ export declare namespace PlannedUpdate {
 /**
  * The row says what is stored already: nothing is written for it
  *
+ * @see {@link PlannedAlready.Encoded} for fields such as `status` and `rowNumber`
  * @category models
  */
 export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: unique symbol }>()(
@@ -181,6 +190,7 @@ export declare namespace PlannedAlready {
   /**
    * The `PlannedAlready` shape as it is encoded.
    *
+   * @see {@link PlannedAlready} for the schema that checks fields such as `status` and `rowNumber`
    * @category models
    */
   export interface Encoded {
@@ -196,6 +206,7 @@ export declare namespace PlannedAlready {
 /**
  * The row is left out: by the person, or because nobody settled it
  *
+ * @see {@link PlannedNotImported.Encoded} for fields such as `status` and `rowNumber`
  * @category models
  */
 export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly brand: unique symbol }>()(
@@ -209,6 +220,7 @@ export declare namespace PlannedNotImported {
   /**
    * The `PlannedNotImported` shape as it is encoded.
    *
+   * @see {@link PlannedNotImported} for the schema that checks fields such as `status` and `rowNumber`
    * @category models
    */
   export interface Encoded {
@@ -229,6 +241,7 @@ export declare namespace PlannedNotImported {
  *
  * What a confirm does with one item of the file, by `status`.
  *
+ * @see {@link PlannedRow.Encoded} for the input alternatives including `PlannedReady.Encoded` and `PlannedUpdate.Encoded`
  * @category models
  */
 export const PlannedRow = PlannedStatus.mapMembers(() =>
@@ -245,6 +258,7 @@ export declare namespace PlannedRow {
   /**
    * The `PlannedRow` shape as it is encoded.
    *
+   * @see {@link PlannedRow} for the schema that distinguishes the cases including `PlannedReady.Encoded` and `PlannedUpdate.Encoded`
    * @category models
    */
   export type Encoded =

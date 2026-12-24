@@ -14,6 +14,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * One transition a run has taken
  *
+ * @see {@link TakenStep.Encoded} for fields such as `event` and `from`
  * @category models
  */
 export class TakenStep extends S.Class<TakenStep, { readonly brand: unique symbol }>($I.id("TakenStep"))(
@@ -29,6 +30,7 @@ export declare namespace TakenStep {
   /**
    * One taken transition as stored.
    *
+   * @see {@link TakenStep} for the schema that checks fields such as `event` and `from`
    * @category models
    */
   export interface Encoded {
@@ -47,6 +49,7 @@ const emptySteps = Effect.succeed<ReadonlyArray<TakenStep>>([])
  *
  * It records the state it is in and the transitions it has taken.
  *
+ * @see {@link WorkflowSnapshot.Encoded} for fields such as `definition` and `state`
  * @category models
  */
 export class WorkflowSnapshot extends S.Class<WorkflowSnapshot, { readonly brand: unique symbol }>(
@@ -70,6 +73,7 @@ export declare namespace WorkflowSnapshot {
   /**
    * A running workflow as stored. The step list may be omitted, and is then empty.
    *
+   * @see {@link WorkflowSnapshot} for the schema that checks fields such as `definition` and `state`
    * @category models
    */
   export interface Encoded {

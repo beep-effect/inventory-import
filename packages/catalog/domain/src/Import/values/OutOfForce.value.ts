@@ -22,6 +22,7 @@ import { TakenBack } from "./TakenBack.value.ts"
  * each without the parts a match took back. `takenBack`: those parts, by match, row, field and kind, and whose each
  * was.
  *
+ * @see {@link OutOfForce.Encoded} for the `reads` and `takenBack` fields
  * @category models
  */
 export class OutOfForce extends S.Opaque<OutOfForce, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace OutOfForce {
   /**
    * The `OutOfForce` shape as it is encoded.
    *
+   * @see {@link OutOfForce} for the schema that checks the `reads` and `takenBack` fields
    * @category models
    */
   export interface Encoded {

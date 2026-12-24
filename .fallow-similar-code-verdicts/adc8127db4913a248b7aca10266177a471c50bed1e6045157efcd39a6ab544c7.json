@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:adc8127db4913a248b7aca10266177a471c50bed1e6045157efcd39a6ab544c7",
+  "review_key": "similar-code:review:v1:3915001e7a0d880e158c724c4d2a7397cedfc44e60fa47c673db5f60c7e2c646",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Staging carries the upload's organization into the new open import. Removing an existing import checks its outstanding work and does not refer to the upload."
+}

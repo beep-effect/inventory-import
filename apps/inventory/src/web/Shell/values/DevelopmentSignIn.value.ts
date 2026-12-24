@@ -11,6 +11,7 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * The development sign-in: not wanted or ended, failed, or on its way
  *
+ * @see {@link DevelopmentSignIn.Encoded} for the input alternatives including `"Idle"` and `"Failed"`
  * @category models
  */
 export const DevelopmentSignIn = LiteralKit(["Idle", "Failed", "SigningIn"]).pipe(
@@ -25,6 +26,7 @@ export declare namespace DevelopmentSignIn {
   /**
    * The phase of the development sign-in.
    *
+   * @see {@link DevelopmentSignIn} for the schema that distinguishes the cases including `"Idle"` and `"Failed"`
    * @category models
    */
   export type Encoded = "Idle" | "Failed" | "SigningIn"

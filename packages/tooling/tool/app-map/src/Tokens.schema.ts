@@ -18,6 +18,7 @@ const unit = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))
 /**
  * Where a token was seen
  *
+ * @see {@link TokenUse.Encoded} for fields such as `uses` and `components`
  * @category models
  */
 export class TokenUse extends S.Opaque<TokenUse, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace TokenUse {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TokenUse} for the schema that checks input fields such as `uses` and `components`
    * @category models
    */
   export interface Encoded {
@@ -43,6 +45,7 @@ export declare namespace TokenUse {
 /**
  * What map components adds beside a token's value
  *
+ * @see {@link TokenExtensions.Encoded} for the token usage data under `"app-map"`
  * @category models
  */
 export class TokenExtensions extends S.Opaque<TokenExtensions, { readonly brand: unique symbol }>()(
@@ -54,6 +57,7 @@ export declare namespace TokenExtensions {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TokenExtensions} for the schema that checks the token usage data under `"app-map"`
    * @category models
    */
   export interface Encoded {
@@ -66,6 +70,7 @@ const extensions = TokenExtensions
 /**
  * The colour spaces a computed style is read in
  *
+ * @see {@link ColorSpace.Encoded} for the accepted color space values
  * @category models
  */
 // literal-case: the Design Tokens Community Group format (2025.10) spells it so
@@ -75,8 +80,9 @@ export const ColorSpace = LiteralKit(["srgb", "oklch", "oklab"]).pipe(
 export type ColorSpace = typeof ColorSpace.Type
 export declare namespace ColorSpace {
   /**
-   * Fields carried by the encoded representation.
+   * The accepted color space literals in encoded form.
    *
+   * @see {@link ColorSpace} for the schema that checks the accepted color space values
    * @category models
    */
   export type Encoded = ColorSpace
@@ -85,6 +91,7 @@ export declare namespace ColorSpace {
 /**
  * A colour token
  *
+ * @see {@link ColorToken.Encoded} for fields such as `$type` and `$value`
  * @category models
  */
 export class ColorToken extends S.Opaque<ColorToken, { readonly brand: unique symbol }>()(
@@ -105,6 +112,7 @@ export declare namespace ColorToken {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ColorToken} for the schema that checks `$type`, `$value` and `$extensions`
    * @category models
    */
   export interface Encoded {
@@ -125,6 +133,7 @@ export declare namespace ColorToken {
  *
  * The length is as the browser computed it.
  *
+ * @see {@link DimensionToken.Encoded} for fields such as `$type` and `$value`
  * @category models
  */
 export class DimensionToken extends S.Opaque<DimensionToken, { readonly brand: unique symbol }>()(
@@ -143,6 +152,7 @@ export declare namespace DimensionToken {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link DimensionToken} for the schema that checks `$type`, `$value` and `$extensions`
    * @category models
    */
   export interface Encoded {
@@ -155,6 +165,7 @@ export declare namespace DimensionToken {
 /**
  * A font family token
  *
+ * @see {@link FontFamilyToken.Encoded} for fields such as `$type` and `$value`
  * @category models
  */
 export class FontFamilyToken extends S.Opaque<FontFamilyToken, { readonly brand: unique symbol }>()(
@@ -169,6 +180,7 @@ export declare namespace FontFamilyToken {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FontFamilyToken} for the schema that checks the nonempty list of font families and its usage data
    * @category models
    */
   export interface Encoded {
@@ -185,6 +197,7 @@ export declare namespace FontFamilyToken {
  *
  * The weight is a number from 1 to 1000.
  *
+ * @see {@link FontWeightToken.Encoded} for fields such as `$type` and `$value`
  * @category models
  */
 export class FontWeightToken extends S.Opaque<FontWeightToken, { readonly brand: unique symbol }>()(
@@ -199,6 +212,7 @@ export declare namespace FontWeightToken {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FontWeightToken} for the schema that checks the font weight and its usage data
    * @category models
    */
   export interface Encoded {
@@ -211,6 +225,7 @@ export declare namespace FontWeightToken {
 /**
  * The design tokens read from one map components run, in four groups, each named by its rank of use
  *
+ * @see {@link DesignTokens.Encoded} for fields such as `color` and `dimension`
  * @category models
  */
 export class DesignTokens extends S.Opaque<DesignTokens, { readonly brand: unique symbol }>()(
@@ -235,6 +250,7 @@ export declare namespace DesignTokens {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link DesignTokens} for the schema that checks fields such as `color` and `dimension`
    * @category models
    */
   export interface Encoded {

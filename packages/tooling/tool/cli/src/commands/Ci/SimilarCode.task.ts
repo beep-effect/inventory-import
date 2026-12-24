@@ -107,6 +107,8 @@ const decided = S.NullOr(S.Boolean).pipe(S.optionalKey)
  * One file of the verdicts folder, and one entry of the document `fallow similar-code review --verdicts` reads: the
  * candidate's two ids, fallow's outcome and the reason for it.
  *
+ * @see {@link SimilarCodeVerdict.Encoded} for fields such as `candidate_id` and `review_key`
+ * @see {@link SimilarCodeVerdicts} for the file format for a collection of decisions
  * @category models
  */
 export class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly brand: unique symbol }>()(
@@ -129,6 +131,8 @@ export class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly 
  * The document `fallow similar-code review --verdicts` reads: its version and one verdict for each reviewed candidate.
  * The gate builds it from the verdicts folder.
  *
+ * @see {@link SimilarCodeVerdicts.Encoded} for the `schema_version` and `verdicts` fields
+ * @see {@link SimilarCodeVerdict} for the decision recorded for one candidate
  * @category models
  */
 export class SimilarCodeVerdicts extends S.Opaque<SimilarCodeVerdicts, { readonly brand: unique symbol }>()(
@@ -144,6 +148,7 @@ export declare namespace SimilarCodeVerdict {
   /**
    * One verdict file, as it is committed.
    *
+   * @see {@link SimilarCodeVerdict} for the schema that checks fields such as `candidate_id` and `review_key`
    * @category models
    */
   export interface Encoded {
@@ -161,6 +166,7 @@ export declare namespace SimilarCodeVerdicts {
   /**
    * The verdicts document as fallow reads it.
    *
+   * @see {@link SimilarCodeVerdicts} for the schema that checks the `schema_version` and `verdicts` fields
    * @category models
    */
   export interface Encoded {
@@ -197,6 +203,7 @@ class ScanGeneration extends S.Opaque<ScanGeneration, { readonly brand: unique s
  * The part of `fallow similar-code --format json` the gate reads: the files the run covered, whether it completed, and
  * the ids of its candidates, which pick the verdicts that belong to it.
  *
+ * @see {@link SimilarCodeDiscovery.Encoded} for fields such as `generation` and `completion`
  * @category models
  */
 export class SimilarCodeDiscovery extends S.Opaque<SimilarCodeDiscovery, { readonly brand: unique symbol }>()(
@@ -211,6 +218,7 @@ export declare namespace SimilarCodeDiscovery {
   /**
    * The discovery as fallow writes it.
    *
+   * @see {@link SimilarCodeDiscovery} for the schema that checks fields such as `generation` and `completion`
    * @category models
    */
   export interface Encoded {
@@ -264,6 +272,9 @@ class ReviewedCandidate extends S.Opaque<ReviewedCandidate, { readonly brand: un
  *
  * The part of `fallow similar-code review --format json` the gate reads: each candidate and how a verdict matched it.
  *
+ * @see {@link SimilarCodeReview.Encoded} for the `candidates` field
+ * @see {@link SimilarCodeVerdicts} for the decisions for reviewed candidates
+ * @see {@link SimilarCodeDiscovery} for how the candidates are identified
  * @category models
  */
 export class SimilarCodeReview extends S.Opaque<SimilarCodeReview, { readonly brand: unique symbol }>()(
@@ -278,6 +289,7 @@ export declare namespace SimilarCodeReview {
   /**
    * The review as fallow writes it.
    *
+   * @see {@link SimilarCodeReview} for the schema that checks the `candidates` field
    * @category models
    */
   export interface Encoded {
@@ -332,6 +344,7 @@ export const scanAttempts = 4
  * or the functions a discovery left without a vector; or the candidates with no verdict, each with its two functions; or
  * a review fallow could not give.
  *
+ * @see {@link SimilarCodeFinding.Encoded} for the cases tagged `Reviewed` and `Partial` among others
  * @category models
  */
 export const SimilarCodeFinding = S.TaggedUnion({
@@ -384,6 +397,7 @@ export declare namespace SimilarCodeFinding {
   /**
    * `SimilarCodeFinding` encoded.
    *
+   * @see {@link SimilarCodeFinding} for the schema that checks the cases tagged `Reviewed` and `Partial` among others
    * @category models
    */
   export type Encoded =

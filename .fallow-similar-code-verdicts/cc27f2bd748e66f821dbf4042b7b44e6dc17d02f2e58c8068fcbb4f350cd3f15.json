@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc27f2bd748e66f821dbf4042b7b44e6dc17d02f2e58c8068fcbb4f350cd3f15",
+  "review_key": "similar-code:review:v1:c5561a9c5e01519a3bff797674221abd81a9045892f37c7c288ef804d7daa8a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "confirmAgain reopens the import, confirms a new plan as the chosen member and expects that member's result mail after ItemsWritten. reverseAll takes back every plan since the supplied change and checks the removal and restoration counts through ItemsTakenBack. The caller asserts correction deliveries separately because several plans can yield one correction per distinct member."
+}

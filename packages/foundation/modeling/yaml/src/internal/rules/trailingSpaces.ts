@@ -32,6 +32,7 @@ import { insideScalarSpan } from "./util.ts"
  * S.is(trailingSpacesOptions)({ severity: "warning" }) // => true
  * ```
  *
+ * @see {@link trailingSpacesOptions.Encoded} for the `severity` field
  * @category models
  */
 export class trailingSpacesOptions extends S.Opaque<trailingSpacesOptions, { readonly brand: unique symbol }>()(
@@ -52,6 +53,7 @@ export declare namespace trailingSpacesOptions {
   /**
    * `trailingSpacesOptions` as it is encoded.
    *
+   * @see {@link trailingSpacesOptions} for the schema that checks the `severity` field
    * @category models
    */
   export interface Encoded {

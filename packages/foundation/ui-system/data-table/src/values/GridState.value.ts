@@ -26,6 +26,7 @@ import { $I } from "../internal/identity.ts"
  * - `Group`: a group's row, by its key; whether it is open.
  * - `Item`: an item's row, by its key.
  *
+ * @see {@link GridLine.Encoded} for the cases tagged `Heading` and `Group` among others
  * @category models
  */
 export const GridLine = S.TaggedUnion({
@@ -44,6 +45,7 @@ export declare namespace GridLine {
   /**
    * Encoded form of {@link GridLine}.
    *
+   * @see {@link GridLine} for the schema that checks the cases tagged `Heading` and `Group` among others
    * @category models
    */
   export type Encoded =
@@ -60,6 +62,7 @@ export declare namespace GridLine {
  *
  * One cell of the grid, named by its line's key and its column's id.
  *
+ * @see {@link GridCell.Encoded} for the `line` and `column` fields
  * @category models
  */
 export class GridCell extends S.Opaque<GridCell, { readonly brand: unique symbol }>()(
@@ -73,6 +76,7 @@ export declare namespace GridCell {
   /**
    * Encoded form of {@link GridCell}.
    *
+   * @see {@link GridCell} for the schema that checks the `line` and `column` fields
    * @category models
    */
   export interface Encoded {
@@ -91,6 +95,8 @@ const Place = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * The cell that holds the grid's tab stop, and the places its line and its column had when it took it: where the
  * stop goes when that line or that column is no longer drawn.
  *
+ * @see {@link GridFocus.Encoded} for fields such as `cell` and `line`
+ * @see {@link GridCell} for the cell that holds focus
  * @category models
  */
 export class GridFocus extends S.Opaque<GridFocus, { readonly brand: unique symbol }>()(
@@ -107,6 +113,7 @@ export declare namespace GridFocus {
   /**
    * Encoded form of {@link GridFocus}.
    *
+   * @see {@link GridFocus} for the schema that checks fields such as `cell` and `line`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +131,8 @@ export declare namespace GridFocus {
  * The grid as the keys move over it: its lines in order, its shown columns in order, and how many lines a screen
  * holds (what Page Up and Page Down move by).
  *
+ * @see {@link GridOutline.Encoded} for fields such as `lines` and `columns`
+ * @see {@link GridLine} for the contents of one line in the grid
  * @category models
  */
 export class GridOutline extends S.Opaque<GridOutline, { readonly brand: unique symbol }>()(
@@ -138,6 +147,7 @@ export declare namespace GridOutline {
   /**
    * Encoded form of {@link GridOutline}.
    *
+   * @see {@link GridOutline} for the schema that checks fields such as `lines` and `columns`
    * @category models
    */
   export interface Encoded {
@@ -155,6 +165,7 @@ export declare namespace GridOutline {
  * A key the grid reads: the arrows, Home and End, Ctrl+Home and Ctrl+End (`GridHome`, `GridEnd`), Page Up and Page
  * Down, Enter, Space and Escape.
  *
+ * @see {@link GridKey.Encoded} for the input alternatives including `"Up"` and `"Down"`
  * @category models
  */
 export const GridKey = LiteralKit([
@@ -179,6 +190,7 @@ export declare namespace GridKey {
   /**
    * Encoded form of {@link GridKey}.
    *
+   * @see {@link GridKey} for the schema that distinguishes the cases including `"Up"` and `"Down"`
    * @category models
    */
   export type Encoded =
@@ -205,6 +217,8 @@ export declare namespace GridKey {
  * Where a key was pressed: the cell holding focus, whether focus is on a control of that cell (a heading's or a
  * total's menu, a group's button) and whether it is on a heading's resize handle.
  *
+ * @see {@link GridAt.Encoded} for fields such as `focus` and `control`
+ * @see {@link GridFocus} for the cell holding the tab stop and its position
  * @category models
  */
 export class GridAt extends S.Opaque<GridAt, { readonly brand: unique symbol }>()(
@@ -219,6 +233,7 @@ export declare namespace GridAt {
   /**
    * Encoded form of {@link GridAt}.
    *
+   * @see {@link GridAt} for the schema that checks fields such as `focus` and `control`
    * @category models
    */
   export interface Encoded {
@@ -240,6 +255,8 @@ export declare namespace GridAt {
  * - `Pass`: the key is left to the control or the browser (Enter or Space on a menu or a group's button, Escape, the
  *   handle's own keys).
  *
+ * @see {@link GridIntent.Encoded} for the cases tagged `Focus` and `Open` among others
+ * @see {@link GridCell} for the cell targeted by a focus request
  * @category models
  */
 export const GridIntent = S.TaggedUnion({
@@ -256,6 +273,7 @@ export declare namespace GridIntent {
   /**
    * Encoded form of {@link GridIntent}.
    *
+   * @see {@link GridIntent} for the schema that checks the cases tagged `Focus` and `Open` among others
    * @category models
    */
   export type Encoded =
@@ -274,6 +292,7 @@ export declare namespace GridIntent {
  * A box on screen, in pixels from the window's top left: a cell, or the part of the scrolling region that shows rows
  * (inside its border, under the held heading, above the held totals, between the held columns).
  *
+ * @see {@link GridBox.Encoded} for fields such as `top` and `bottom`
  * @category models
  */
 export class GridBox extends S.Opaque<GridBox, { readonly brand: unique symbol }>()(
@@ -289,6 +308,7 @@ export declare namespace GridBox {
   /**
    * Encoded form of {@link GridBox}.
    *
+   * @see {@link GridBox} for the schema that checks fields such as `top` and `bottom`
    * @category models
    */
   export interface Encoded {
@@ -308,6 +328,7 @@ export declare namespace GridBox {
  * focus is in the grid or in a menu opened from it, so that a cell that goes while focus is on it hands focus on
  * rather than to the page, and a cell a key moved to that is not drawn yet, which focus goes to once it is.
  *
+ * @see {@link GridState.Encoded} for fields such as `stop` and `holding`
  * @category models
  */
 export class GridState extends S.Opaque<GridState, { readonly brand: unique symbol }>()(
@@ -332,6 +353,7 @@ export declare namespace GridState {
   /**
    * Encoded form of {@link GridState}.
    *
+   * @see {@link GridState} for the schema that checks fields such as `stop` and `holding`
    * @category models
    */
   export interface Encoded {

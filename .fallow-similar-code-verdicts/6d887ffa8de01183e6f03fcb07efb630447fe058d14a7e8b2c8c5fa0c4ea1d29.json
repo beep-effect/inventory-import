@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d887ffa8de01183e6f03fcb07efb630447fe058d14a7e8b2c8c5fa0c4ea1d29",
+  "review_key": "similar-code:review:v1:6bcf737c4e7d446930990f99306c271c1950cf3cdd037c1f318d5cbba507da0b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Before taking a confirm back, writtenAt must catch up to confirmedAt. Before removal, walkedAt must catch up to tookBackAt. These record different work at different stages."
+}

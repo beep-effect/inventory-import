@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a8c9c5b71ca0bc69689ff6a721227821008b7a0e44d6def971028afc6fa8046",
+  "review_key": "similar-code:review:v1:64fd597cf09b7769f7f7a5cfefa14bd854560a0f4ad446b6b04ba3274a19774b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordsDisagree reports a conflict between the site's checks and the access model's decision about a people action. It always fails a write. workerFailed classifies the actual Worker failure, preserves an existing refusal and uses the caller's read or write step."
+}

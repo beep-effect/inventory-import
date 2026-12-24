@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 import { $I } from "../../src/internal/identity.ts"
 import { NoteId, NoteInput } from "./NoteInput.ts"
 
-/** A note read from the test database. */
+/**
+ * A note read from the test database
+ *
+ * @see {@link Note.Encoded} for input fields such as `id` and `body`
+ */
 export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
   S.Struct({
     id: NoteInput.fields.id,
@@ -22,6 +26,12 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
 
 /** The note row returned by SQL. */
 export declare namespace Note {
+  /**
+   * The input representation of `Note`.
+   *
+   * @see {@link Note} for the schema that checks input fields such as `id` and `body`
+   * @category models
+   */
   export interface Encoded {
     readonly id: NoteId.Encoded
     readonly body: string
@@ -29,13 +39,23 @@ export declare namespace Note {
   }
 }
 
-/** The identifier of one fixture note. */
+/**
+ * The identifier of one fixture note
+ *
+ * @see {@link NoteKey.Encoded} for the input field `id`
+ */
 export class NoteKey extends S.Opaque<NoteKey, { readonly brand: unique symbol }>()(
   S.Struct({ id: Note.fields.id }).pipe($I.annotate("NoteKey", { description: "The identifier of one fixture note" }))
 ) {}
 
 /** The identifier-only row returned by SQL. */
 export declare namespace NoteKey {
+  /**
+   * The input representation of `NoteKey`.
+   *
+   * @see {@link NoteKey} for the schema that checks the input field `id`
+   * @category models
+   */
   export interface Encoded {
     readonly id: NoteId.Encoded
   }

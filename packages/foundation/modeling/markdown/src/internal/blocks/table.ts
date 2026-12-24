@@ -89,6 +89,7 @@ const isSpaceChar = (char: string): boolean => char === " " || char === "\t" || 
 /**
  * Row text and its source provenance, including paragraph text reclaimed as a header.
  *
+ * @see {@link RowSource.Encoded} for the `text` and `segments` fields
  * @category models
  
  */
@@ -111,6 +112,7 @@ export declare namespace RowSource {
   /**
    * The plain row-source record the scanners read: a constructed {@link RowSource} or an object literal with the same fields.
    *
+   * @see {@link RowSource} for the schema that checks the `text` and `segments` fields
    * @category models
    */
   export interface Encoded {
@@ -122,6 +124,7 @@ export declare namespace RowSource {
 /**
  * A cell's source boundaries before unescaping and trimming.
  *
+ * @see {@link RawCell.Encoded} for fields such as `start` and `contentStart`
  * @category models
  
  */
@@ -139,6 +142,7 @@ export declare namespace RawCell {
   /**
    * The plain cell-boundary record the row scanner emits: a constructed {@link RawCell} or an object literal with the same fields.
    *
+   * @see {@link RawCell} for the schema that checks fields such as `start` and `contentStart`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +155,7 @@ export declare namespace RawCell {
 /**
  * Scanned cell boundaries and the row's paragraph-relative start.
  *
+ * @see {@link ScannedRow.Encoded} for fields such as `cells` and `paragraphOffset`
  * @category models
  
  */
@@ -174,6 +179,7 @@ export declare namespace ScannedRow {
   /**
    * The plain scanned-row record: a constructed {@link ScannedRow} or an object literal with the same fields.
    *
+   * @see {@link ScannedRow} for the schema that checks fields such as `cells` and `paragraphOffset`
    * @category models
    */
   export interface Encoded {
@@ -412,6 +418,7 @@ const rowFromSource = (source: RowSource.Encoded): ScannedRow.Encoded | undefine
 /**
  * Unescaped cell text with provenance for every surviving character.
  *
+ * @see {@link CellContent.Encoded} for the `text` and `segments` fields
  * @category models
  
  */
@@ -436,6 +443,7 @@ export declare namespace CellContent {
   /**
    * The plain cell-content record: a constructed {@link CellContent} or an object literal with the same fields.
    *
+   * @see {@link CellContent} for the schema that checks the `text` and `segments` fields
    * @category models
    */
   export interface Encoded {

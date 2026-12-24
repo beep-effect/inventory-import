@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21ff7a97b7d82634153c47dd1948602d26e680cc027020e856ab359b605834be",
+  "review_key": "similar-code:review:v1:7203431fc9a3462b717b568aa9d121ddda98c920a330e8712df3c0ee6c8d8bf7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScratchTemplates verify writes an aggregate with transitions and a prover test, while served writes a model with a view, policy, external system and Api and a served test; their shared Counted, ShelfFull and CountOne lines are text each template writes for its own scaffold."
+}

@@ -17,6 +17,7 @@ const text = S.NonEmptyString
 /**
  * Where a route was seen: a state of the walk on it, a link in a state's snapshot, or a path in a saved bundle
  *
+ * @see {@link RouteEvidence.Encoded} for the input alternatives including `Visit.Encoded` and `Link.Encoded`
  * @category models
  */
 export const RouteEvidence = S.TaggedUnion({
@@ -108,6 +109,7 @@ export declare namespace RouteEvidence {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RouteEvidence} for the schema that checks the `Visit.Encoded | Link.Encoded | Bundle.Encoded` input
    * @category models
    */
   export type Encoded = Visit.Encoded | Link.Encoded | Bundle.Encoded
@@ -116,6 +118,7 @@ export declare namespace RouteEvidence {
 /**
  * Reached: a state of the walk is on the route. Unreached: known and not walked. Denied: the target refuses it or never records it
  *
+ * @see {@link RouteStatus.Encoded} for the accepted route status values
  * @category models
  */
 export const RouteStatus = LiteralKit(["Reached", "Unreached", "Denied"]).pipe(
@@ -129,6 +132,7 @@ export declare namespace RouteStatus {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RouteStatus} for the schema that checks the accepted route status values
    * @category models
    */
   export type Encoded = RouteStatus
@@ -137,6 +141,7 @@ export declare namespace RouteStatus {
 /**
  * One route the app is known to have, with its status and where it was seen
  *
+ * @see {@link KnownRoute.Encoded} for fields such as `route` and `status`
  * @category models
  */
 export class KnownRoute extends S.Opaque<KnownRoute, { readonly brand: unique symbol }>()(
@@ -156,6 +161,7 @@ export declare namespace KnownRoute {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link KnownRoute} for the schema that checks input fields such as `route` and `status`
    * @category models
    */
   export interface Encoded {
@@ -168,6 +174,7 @@ export declare namespace KnownRoute {
 /**
  * The routes of a walked app: those the walk reached, those it saw and did not reach, and those the target denies
  *
+ * @see {@link RoutesReport.Encoded} for fields such as `target` and `graph`
  * @category models
  */
 export class RoutesReport extends S.Opaque<RoutesReport, { readonly brand: unique symbol }>()(
@@ -188,6 +195,7 @@ export declare namespace RoutesReport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RoutesReport} for the schema that checks fields such as `target` and `graph`
    * @category models
    */
   export interface Encoded {

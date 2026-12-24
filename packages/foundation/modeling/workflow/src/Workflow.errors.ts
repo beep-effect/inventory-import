@@ -14,6 +14,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A definition was refused because the save-time check found problems
  *
+ * @see {@link DefinitionRefused.Encoded} for the `_tag` and `problems` fields
  * @category errors
  */
 export class DefinitionRefused extends S.TaggedError<DefinitionRefused, { readonly brand: unique symbol }>(
@@ -34,6 +35,7 @@ export declare namespace DefinitionRefused {
   /**
    * A refused save as stored.
    *
+   * @see {@link DefinitionRefused} for the schema that checks the `_tag` and `problems` fields
    * @category models
    */
   export interface Encoded {
@@ -45,6 +47,7 @@ export declare namespace DefinitionRefused {
 /**
  * A definition with this id and version is already stored
  *
+ * @see {@link VersionTaken.Encoded} for fields such as `_tag` and `id`
  * @category errors
  */
 export class VersionTaken extends S.TaggedError<VersionTaken, { readonly brand: unique symbol }>($I.id("VersionTaken"))(
@@ -62,6 +65,7 @@ export declare namespace VersionTaken {
   /**
    * A taken version as stored.
    *
+   * @see {@link VersionTaken} for the schema that checks fields such as `_tag` and `id`
    * @category models
    */
   export interface Encoded {
@@ -74,6 +78,7 @@ export declare namespace VersionTaken {
 /**
  * No definition is stored for this id and version
  *
+ * @see {@link DefinitionNotFound.Encoded} for fields such as `_tag` and `id`
  * @category errors
  */
 export class DefinitionNotFound extends S.TaggedError<DefinitionNotFound, { readonly brand: unique symbol }>(
@@ -93,6 +98,7 @@ export declare namespace DefinitionNotFound {
   /**
    * A missing definition as stored.
    *
+   * @see {@link DefinitionNotFound} for the schema that checks fields such as `_tag` and `id`
    * @category models
    */
   export interface Encoded {
@@ -105,6 +111,7 @@ export declare namespace DefinitionNotFound {
 /**
  * No run is stored for this id
  *
+ * @see {@link RunNotFound.Encoded} for the `_tag` and `run` fields
  * @category errors
  */
 export class RunNotFound extends S.TaggedError<RunNotFound, { readonly brand: unique symbol }>($I.id("RunNotFound"))(
@@ -119,6 +126,7 @@ export declare namespace RunNotFound {
   /**
    * A missing run as stored.
    *
+   * @see {@link RunNotFound} for the schema that checks the `_tag` and `run` fields
    * @category models
    */
   export interface Encoded {
@@ -130,6 +138,7 @@ export declare namespace RunNotFound {
 /**
  * The catalogue has no payload for this event, or the payload does not match it
  *
+ * @see {@link EventRejected.Encoded} for the `_tag` and `event` fields
  * @category errors
  */
 export class EventRejected extends S.TaggedError<EventRejected, { readonly brand: unique symbol }>(
@@ -146,6 +155,7 @@ export declare namespace EventRejected {
   /**
    * A rejected event as stored.
    *
+   * @see {@link EventRejected} for the schema that checks the `_tag` and `event` fields
    * @category models
    */
   export interface Encoded {
@@ -157,6 +167,7 @@ export declare namespace EventRejected {
 /**
  * The catalogue was asked to run a guard or an action it does not hold
  *
+ * @see {@link CatalogMiss.Encoded} for fields such as `_tag` and `role`
  * @category errors
  */
 export class CatalogMiss extends S.TaggedError<CatalogMiss, { readonly brand: unique symbol }>($I.id("CatalogMiss"))(
@@ -172,6 +183,7 @@ export declare namespace CatalogMiss {
   /**
    * A missing catalogue entry as stored.
    *
+   * @see {@link CatalogMiss} for the schema that checks fields such as `_tag` and `role`
    * @category models
    */
   export interface Encoded {
@@ -188,6 +200,7 @@ export declare namespace CatalogMiss {
  *
  * A broken invariant of the definitions service, never a refusal a person reads.
  *
+ * @see {@link CheckBypassed.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class CheckBypassed extends S.TaggedError<CheckBypassed, { readonly brand: unique symbol }>(
@@ -204,6 +217,7 @@ export declare namespace CheckBypassed {
   /**
    * A bypassed check as stored.
    *
+   * @see {@link CheckBypassed} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

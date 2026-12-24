@@ -40,6 +40,7 @@ export type TwinParts = {
 /**
  * Saved mapping choices, stored as JSON text.
  *
+ * @see {@link ChoicesJson.Encoded} for the choices json supplied as a string
  * @category models
  */
 export const ChoicesJson = MappingChoice.Collection.FromJson.pipe(
@@ -50,6 +51,7 @@ export declare namespace ChoicesJson {
   /**
    * The `ChoicesJson` shape as it is encoded.
    *
+   * @see {@link ChoicesJson} for the schema that checks the choices json supplied as a string
    * @category models
    */
   export type Encoded = string

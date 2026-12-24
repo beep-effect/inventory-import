@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy-06c177d.tgz
 Upstream: not yet reported
 Why: Per-event OTLP metric exporters use the process default registry and the current event's start time.
   Independent model Worker runtimes can then export unrelated cumulative totals under the same labels,
@@ -294,7 +294,7 @@ index 058d47d..93f36ea 100644
      Effect.catchCause((cause) =>
        Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty())),
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy-06c177d.tgz
 Upstream: not yet reported
 Why: A state inspection outside CI may converge or upgrade the configured state store. Since f01970b, `state list`
  and `state read` open the store read-only, which refuses to initialize it, but a read still converges its settings
@@ -506,7 +506,7 @@ index 1c43b29..655f42c 100644
      if (Option.isSome(context) && context.value.updateStateStore) return yield* upgrade;
      if (yield* CI) return yield* required(store, "upgrade", problem);
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy-06c177d.tgz
 Upstream: not yet reported
 Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
  physical resource still exists. Require protected nodes and live provider checks on the exact plan that

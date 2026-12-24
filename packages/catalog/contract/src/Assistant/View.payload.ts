@@ -27,6 +27,7 @@ const promptDescription = `What the person wants to see, in their words. Spaces 
  *
  * What the screen sends: the person's request and the table's columns, which every answer is checked against.
  *
+ * @see {@link ViewRequest.Encoded} for fields such as `prompt` and `table`
  * @category models
  */
 export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace ViewRequest {
   /**
    * `ViewRequest` on the wire.
    *
+   * @see {@link ViewRequest} for the schema that checks fields such as `prompt` and `table`
    * @category models
    */
   export interface Encoded {

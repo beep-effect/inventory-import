@@ -39,6 +39,7 @@ import { $I } from "./internal/identity.ts"
  * GraphQLErrorEntry.make({ message: "Missing repository", type: "NOT_FOUND" }).type // => "NOT_FOUND"
  * ```
  *
+ * @see {@link GraphQLErrorEntry.Encoded} for the `message` and `type` fields
  * @category models
  */
 export class GraphQLErrorEntry extends S.Opaque<GraphQLErrorEntry, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace GraphQLErrorEntry {
   /**
    * {@link GraphQLErrorEntry} as it is encoded.
    *
+   * @see {@link GraphQLErrorEntry} for the schema that checks the `message` and `type` fields
    * @category models
    */
   export interface Encoded {
@@ -73,7 +75,7 @@ const isRetryableKind = GitHubErrorKind.anyOf(["Transport", "RateLimited"])
  *
  * Separate from `GitHubError` because GraphQL genuinely answers differently:
  * a 200 response can still carry failures, and it carries a **list** of them.
- * `errors` carries every entry GitHub reported, in order.
+ * `errors` carries every {@link GraphQLErrorEntry} GitHub reported, in order.
  *
  * **Example** (Classify a missing GraphQL resource)
  *
@@ -84,6 +86,7 @@ const isRetryableKind = GitHubErrorKind.anyOf(["Transport", "RateLimited"])
  * GitHubGraphQlError.fromThrowable("ownerLogin", thrown, 0).kind // => "NotFound"
  * ```
  *
+ * @see {@link GitHubGraphQlError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class GitHubGraphQlError extends S.TaggedError<GitHubGraphQlError, { readonly brand: unique symbol }>(
@@ -262,6 +265,7 @@ export declare namespace GitHubGraphQlError {
   /**
    * {@link GitHubGraphQlError} as it is encoded.
    *
+   * @see {@link GitHubGraphQlError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {

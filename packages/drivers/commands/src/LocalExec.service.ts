@@ -33,6 +33,7 @@ import { $I } from "./internal/identity.ts"
  * // => true
  * ```
  *
+ * @see {@link Launcher.Encoded} for the input alternatives including `"npm"` and `"pnpm"`
  * @category models
  */
 // literal-case: package managers' executable names, spawned as written
@@ -46,6 +47,7 @@ export declare namespace Launcher {
   /**
    * {@link Launcher} as it is encoded.
    *
+   * @see {@link Launcher} for the schema that distinguishes the cases including `"npm"` and `"pnpm"`
    * @category models
    */
   export type Encoded = "npm" | "pnpm" | "yarn" | "bun"
@@ -63,6 +65,7 @@ export declare namespace Launcher {
  * // => ["pnpm", "run"]
  * ```
  *
+ * @see {@link LauncherPrefixes.Encoded} for fields such as `prefix` and `dlxPrefix`
  * @category models
  */
 export class LauncherPrefixes extends S.Opaque<LauncherPrefixes, { readonly brand: unique symbol }>()(
@@ -77,6 +80,7 @@ export declare namespace LauncherPrefixes {
   /**
    * {@link LauncherPrefixes} as it is encoded.
    *
+   * @see {@link LauncherPrefixes} for the schema that checks fields such as `prefix` and `dlxPrefix`
    * @category models
    */
   export interface Encoded {
@@ -141,6 +145,7 @@ const withPrefix = (prefixing: Prefixing): ChildProcess.Command => {
  * // => "pnpm"
  * ```
  *
+ * @see {@link ExecContext.Encoded} for fields such as `label` and `prefix`
  * @category models
  */
 export class ExecContext extends S.Class<ExecContext, { readonly brand: unique symbol }>($I.id("ExecContext"))(
@@ -248,6 +253,7 @@ export declare namespace ExecContext {
   /**
    * {@link ExecContext} as it is encoded.
    *
+   * @see {@link ExecContext} for the schema that checks fields such as `label` and `prefix`
    * @category models
    */
   export interface Encoded {
@@ -271,6 +277,7 @@ export declare namespace ExecContext {
  * // => "Could not determine the project-local execution context for /repo"
  * ```
  *
+ * @see {@link LocalExecError.Encoded} for fields such as `_tag` and `directory`
  * @category errors
  */
 export class LocalExecError extends S.TaggedError<LocalExecError, { readonly brand: unique symbol }>(
@@ -312,6 +319,7 @@ export declare namespace LocalExecError {
   /**
    * {@link LocalExecError} as it is encoded.
    *
+   * @see {@link LocalExecError} for the schema that checks fields such as `_tag` and `directory`
    * @category models
    */
   export interface Encoded {

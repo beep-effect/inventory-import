@@ -36,6 +36,7 @@ import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
  * DeploymentEnvironmentInfo.make({ name: "production" }).name // => "production"
  * ```
  *
+ * @see {@link DeploymentEnvironmentInfo.Encoded} for the `name` field
  * @category models
  */
 export class DeploymentEnvironmentInfo extends S.Opaque<DeploymentEnvironmentInfo, { readonly brand: unique symbol }>()(
@@ -58,6 +59,7 @@ export declare namespace DeploymentEnvironmentInfo {
   /**
    * {@link DeploymentEnvironmentInfo} as it is encoded.
    *
+   * @see {@link DeploymentEnvironmentInfo} for the schema that checks the `name` field
    * @category models
    */
   export interface Encoded {

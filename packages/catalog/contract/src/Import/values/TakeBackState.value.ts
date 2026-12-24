@@ -53,6 +53,7 @@ export const listsWithinTheirTotals = S.makeFilter(
  * they replaced that nobody has changed since (`restorable`); an item someone changed is kept, and named. When every
  * such item has changed, nothing can be taken back, and the screen says so.
  *
+ * @see {@link TakeBackState.Encoded} for fields such as `confirms` and `removable`
  * @category models
  */
 export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: unique symbol }>()(
@@ -87,6 +88,7 @@ export declare namespace TakeBackState {
   /**
    * `TakeBackState` on the wire.
    *
+   * @see {@link TakeBackState} for the schema that checks fields such as `confirms` and `removable`
    * @category models
    */
   export interface Encoded {

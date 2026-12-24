@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(ClaimId)(`sha256:${Str.repeat(64)("a")}`) // => true
  * ```
  *
+ * @see {@link ClaimId.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const ClaimId = ContentHash.pipe(
@@ -52,6 +53,7 @@ export declare namespace ClaimId {
   /**
    * Encoded representation of {@link ClaimId}.
    *
+   * @see {@link ClaimId} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`
@@ -72,6 +74,7 @@ export declare namespace ClaimId {
  * Stance.literals // => ["Verbatim", "Proposed", "Admitted"]
  * ```
  *
+ * @see {@link Stance.Encoded} for the input alternatives including `"Verbatim"` and `"Proposed"`
  * @category models
  */
 export const Stance = LiteralKit(["Verbatim", "Proposed", "Admitted"]).pipe(
@@ -86,6 +89,7 @@ export declare namespace Stance {
   /**
    * Encoded representation of {@link Stance}.
    *
+   * @see {@link Stance} for the schema that distinguishes the cases including `"Verbatim"` and `"Proposed"`
    * @category models
    */
   export type Encoded = "Verbatim" | "Proposed" | "Admitted"
@@ -106,6 +110,7 @@ export declare namespace Stance {
  * ChallengeKind.is.Rebut("Rebut") // => true
  * ```
  *
+ * @see {@link ChallengeKind.Encoded} for the input alternatives including `"Rebut"` and `"Undercut"`
  * @category models
  */
 export const ChallengeKind = LiteralKit(["Rebut", "Undercut", "Undermine"]).pipe(
@@ -120,6 +125,7 @@ export declare namespace ChallengeKind {
   /**
    * Encoded representation of {@link ChallengeKind}.
    *
+   * @see {@link ChallengeKind} for the schema that distinguishes the cases including `"Rebut"` and `"Undercut"`
    * @category models
    */
   export type Encoded = "Rebut" | "Undercut" | "Undermine"

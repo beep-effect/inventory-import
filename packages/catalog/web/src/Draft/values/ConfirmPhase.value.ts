@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The phase of a confirm from the press through the server answer.
  *
+ * @see {@link ConfirmPhase.Encoded} for the input alternatives including `"Idle"` and `"Waiting"`
  * @category models
  */
 export const ConfirmPhase = LiteralKit(["Idle", "Waiting", "Out"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace ConfirmPhase {
   /**
    * `ConfirmPhase` encodes as `"Idle"`, `"Waiting"`, or `"Out"`.
    *
+   * @see {@link ConfirmPhase} for the schema that distinguishes the cases including `"Idle"` and `"Waiting"`
    * @category models
    */
   export type Encoded = "Idle" | "Waiting" | "Out"

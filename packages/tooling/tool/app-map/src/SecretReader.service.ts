@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A secret could not be read; the message names the reference, never a value
  *
+ * @see {@link SecretReaderError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class SecretReaderError extends S.TaggedError<SecretReaderError, { readonly brand: unique symbol }>(
@@ -78,6 +79,7 @@ export declare namespace SecretReaderError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SecretReaderError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

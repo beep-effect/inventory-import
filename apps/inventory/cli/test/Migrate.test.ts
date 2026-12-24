@@ -141,6 +141,14 @@ const isMigrations = (args: ReadonlyArray<string>) => A.contains(args, "migratio
 const isTwinRows = (args: ReadonlyArray<string>) => A.contains(args, ledgerTwinRows)
 const twinRowsRun = ["bun", wrangler, "d1", "execute", "--json", "--command", ledgerTwinRows, "DB", "--local"]
 const applyRun = ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"]
+const freshDatabaseRuns = [
+  twinRowsRun,
+  applyRun,
+  twinRowsRun,
+  ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
+  ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"],
+  ["bun", wrangler, "d1", "execute", "--file", "seeds/local-memberships.sql", "DB", "--local"]
+]
 
 /**
  * Wrangler's answers, with `before` for the ledger's twin rows the first time they are asked for (before anything is
@@ -171,13 +179,7 @@ describe("db migrate", () => {
       answers: withLedger((args) => (isMigrations(args) ? twoApplied : answer({ code: 0, stdout: "", stderr: "" })))
     }).pipe(
       Effect.map((run) => {
-        expect(run.runs).toEqual([
-          twinRowsRun,
-          applyRun,
-          twinRowsRun,
-          ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
-          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
-        ])
+        expect(run.runs).toEqual(freshDatabaseRuns)
         expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
         expect(run.result).toEqual(Result.succeed(undefined))
         expect(O.getOrUndefined(run.devVars)).toMatch(
@@ -276,7 +278,7 @@ describe("db migrate, the local ledger's twin rows", () => {
       answers: withTwinRows({ answers: quiet, before: noLedgerYet })
     }).pipe(
       Effect.map((run) => {
-        expect(A.length(run.runs)).toBe(5)
+        expect(run.runs).toEqual(freshDatabaseRuns)
         expect(run.out).toEqual([appliedSentence(2), seededSentence])
         expect(run.err).toBe("")
         expect(run.result).toEqual(Result.succeed(undefined))
@@ -364,13 +366,7 @@ describe("db reset", () => {
     }).pipe(
       Effect.map((run) => {
         expect(run.stateLeft).toBe(false)
-        expect(run.runs).toEqual([
-          twinRowsRun,
-          applyRun,
-          twinRowsRun,
-          ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
-          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
-        ])
+        expect(run.runs).toEqual(freshDatabaseRuns)
         expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
         expect(run.result).toEqual(Result.succeed(undefined))
       })
@@ -388,8 +384,10 @@ describe("db accounts", () => {
       const lines = A.flatMap(run.out, Str.split("\n"))
       expect(A.take(lines, 2)).toEqual([
         "-- Test accounts, written by `bun cli/src/bin.main.ts db accounts`. Applied locally by `bun run db:migrate`; never to production.",
-        `-- Every account's password is '${testAccountPassword}'. Re-running it changes nothing (INSERT OR IGNORE, guarded UPDATE).`
+        `-- Every account's password is '${testAccountPassword}'. Re-running it changes nothing (INSERT OR IGNORE).`
       ])
+      expect(A.join(lines, "\n")).not.toMatch(/\bmember\b/i)
+      expect(A.length(lines)).toBe(2 + 2 * A.length(seededAccounts))
       const hashes = A.filterMap(
         lines,
         Filter.fromPredicateOption((line) =>

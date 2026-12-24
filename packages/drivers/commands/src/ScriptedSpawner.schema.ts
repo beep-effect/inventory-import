@@ -62,6 +62,7 @@ class ScriptDefect extends S.TaggedError<ScriptDefect, { readonly brand: unique 
  * // => 2
  * ```
  *
+ * @see {@link ScriptCompletion.Encoded} for fields such as `stdout` and `stderr`
  * @category models
  */
 export class ScriptCompletion extends S.Opaque<ScriptCompletion, { readonly brand: unique symbol }>()(
@@ -83,6 +84,7 @@ export declare namespace ScriptCompletion {
   /**
    * {@link ScriptCompletion} as it is encoded: the plain object a script returns.
    *
+   * @see {@link ScriptCompletion} for the schema that checks fields such as `stdout` and `stderr`
    * @category models
    */
   export interface Encoded {
@@ -107,6 +109,7 @@ export declare namespace ScriptCompletion {
  * // => true
  * ```
  *
+ * @see {@link ScriptResult.Encoded} for the input alternatives `PlatformError.PlatformError` and `ScriptCompletion.Encoded`
  * @category models
  */
 export const ScriptResult = S.declare(
@@ -120,6 +123,7 @@ export declare namespace ScriptResult {
   /**
    * {@link ScriptResult} as it is encoded: what a script returns.
    *
+   * @see {@link ScriptResult} for the schema that distinguishes the cases `PlatformError.PlatformError` and `ScriptCompletion.Encoded`
    * @category models
    */
   export type Encoded = PlatformError.PlatformError | ScriptCompletion.Encoded
@@ -371,6 +375,7 @@ const CommandOptions = S.declare((input): input is ChildProcess.CommandOptions =
  * // => ["--version"]
  * ```
  *
+ * @see {@link SpawnRecord.Encoded} for fields such as `command` and `args`
  * @category models
  */
 export class SpawnRecord extends S.Opaque<SpawnRecord, { readonly brand: unique symbol }>()(
@@ -391,6 +396,7 @@ export declare namespace SpawnRecord {
   /**
    * {@link SpawnRecord} as it is encoded.
    *
+   * @see {@link SpawnRecord} for the schema that checks fields such as `command` and `args`
    * @category models
    */
   export interface Encoded {

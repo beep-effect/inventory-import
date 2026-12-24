@@ -38,6 +38,7 @@ const built = S.String.pipe(S.annotateKey({ description: "The file bun applies, 
  *
  * What `patches installed` finds: every patched package installed patched, or each that is not.
  *
+ * @see {@link PatchesInstalledFinding.Encoded} for the input alternatives including `Held.Encoded` and `NoFile.Encoded`
  * @category models
  */
 export const PatchesInstalledFinding = S.TaggedUnion({
@@ -171,6 +172,7 @@ export declare namespace PatchesInstalledFinding {
   /**
    * The encoded form accepted by the `PatchesInstalledFinding` schema.
    *
+   * @see {@link PatchesInstalledFinding} for the schema that distinguishes the cases including `Held.Encoded` and `NoFile.Encoded`
    * @category models
    */
   export type Encoded = Held.Encoded | NoFile.Encoded | NotInPlace.Encoded | Failed.Encoded

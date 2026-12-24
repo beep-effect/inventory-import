@@ -271,7 +271,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
       // The number the verification guide states for the rules that must stay proved. It is read from the lock as it
       // stood before this run: a rule added or taken out on purpose changes it here and there, with the lock.
       expect(proved.length).toBe(173)
-      const report = yield* Verify.report(Catalog, {
+      const report = yield* Verify.replayed(Catalog, {
         apis: [CatalogApi],
         opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
         story: replay,
@@ -312,7 +312,8 @@ layer(NodeServices.layer)("Catalog", (it) => {
       // Set only by UPDATE_VERIFY_LOCK=1: a run that relocked a rule is not a run that checked it.
       expect(report.relocked, said).toEqual([])
       // What every line above takes for granted, in Verify's own words. The fourth is why the session is tested
-      // apart: a proof holds for every actor the schema allows, and says nothing of who is let in.
+      // apart: a proof holds for every actor the schema allows, and says nothing of who is let in. The last also names nine
+      // invariants: the search reads them, and only the proof over the whole model takes them as given.
       expect(report.assumptions).toEqual([
         "whole numbers are exact: a number stays within ±2^53, and a bigint has no limit",
         "a duration an input holds is a whole number of milliseconds",
@@ -321,7 +322,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
         "middleware lets every caller in: who sends a command is anyone its request context allows",
         "what a projection writes, and what a stream or a query gives, is not checked: only what a projection is given",
         "a decision's events commit on every instance it recorded on, or on none: how a platform commits them is not checked",
-        "canMergeItemValues, mergeItemValues, sameItemValues are each a pure function: the same result for the same arguments, nothing changed, and a result its place in a state or an event allows"
+        "canMergeItemValues, mergeItemValues, sameItemValues, NoTwoRowsHoldTheSameChange, NoRowAndGroupHoldTheSameChange, NoTwoGroupsHoldTheSameChange, AGroupsChangeIsOneItsImportGave, ARowsChangeIsOneItsImportGave, AGroupsUndoComesAfterIt, TheLastGroupInForceIsInForce, NoGroupInForceIsLaterThanTheLastInForce, NoGroupActIsLaterThanTheImportsLast are each a pure function: the same result for the same arguments, nothing changed, and a result its place in a state or an event allows"
       ])
     }),
     3_000_000

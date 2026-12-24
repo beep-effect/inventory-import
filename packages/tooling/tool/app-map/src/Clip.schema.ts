@@ -16,6 +16,7 @@ const seconds = S.Finite.check(S.isGreaterThanOrEqualTo(0))
 /**
  * One stretch of a raw video to cut to a GIF
  *
+ * @see {@link ClipRequest.Encoded} for fields such as `video` and `from`
  * @category models
  */
 export class ClipRequest extends S.Opaque<ClipRequest, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace ClipRequest {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ClipRequest} for the schema that checks input fields such as `video` and `from`
    * @category models
    */
   export interface Encoded {
@@ -57,6 +59,7 @@ export declare namespace ClipRequest {
 /**
  * `map clip` could not cut the clip or keep it beside its video
  *
+ * @see {@link ClipError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class ClipError extends S.TaggedError<ClipError, { readonly brand: unique symbol }>($I.id("ClipError"))(
@@ -73,6 +76,7 @@ export declare namespace ClipError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ClipError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

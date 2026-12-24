@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The member and the words recorded when an import is reopened or removed.
  *
+ * @see {@link DraftActivity.Encoded} for fields such as `fact` and `kind`
  * @category models
  */
 export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace DraftActivity {
   /**
    * The `DraftActivity` shape as it is encoded.
    *
+   * @see {@link DraftActivity} for the schema that checks fields such as `fact` and `kind`
    * @category models
    */
   export interface Encoded {

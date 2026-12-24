@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  * A finalizer has no failure channel, so a temporary folder left behind, a refusal receipt not written or a lock
  * receipt not removed ends the run as this defect, said in words, rather than an unnamed one.
  *
+ * @see {@link CaptureFinalizerDefect.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class CaptureFinalizerDefect extends S.TaggedError<CaptureFinalizerDefect, { readonly brand: unique symbol }>(
@@ -28,8 +29,9 @@ export class CaptureFinalizerDefect extends S.TaggedError<CaptureFinalizerDefect
 
 export declare namespace CaptureFinalizerDefect {
   /**
-   * The finalizer's diagnostic message.
+   * The tag and diagnostic message of `CaptureFinalizerDefect` on the wire.
    *
+   * @see {@link CaptureFinalizerDefect} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

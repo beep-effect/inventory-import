@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A table filter, in the table's own shape.
  *
+ * @see {@link ViewFilter.Encoded} for fields such as `id` and `value`
  * @category models
  */
 export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace ViewFilter {
   /**
    * The encoded form accepted by the `ViewFilter` schema.
    *
+   * @see {@link ViewFilter} for the schema that checks fields such as `id` and `value`
    * @category models
    */
   export interface Encoded {

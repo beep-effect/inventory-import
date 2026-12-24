@@ -17,6 +17,7 @@ import { $I } from "./identity.ts"
 /**
  * A JSON-encoded string decoded to an unknown value.
  *
+ * @see {@link JsonText.Encoded} for the json text supplied as a string
  * @category schemas
  */
 export const JsonText = S.fromJsonString(S.Unknown).pipe(
@@ -34,16 +35,21 @@ export declare namespace JsonText {
   /**
    * The encoded JSON string type accepted by `JsonText`.
    *
+   * @see {@link JsonText} for the schema that checks the json text supplied as a string
    * @category models
    */
   export type Encoded = string
 }
 
 /**
- * A name as a data catalog takes it: in lowercase, with each character other than a letter, a digit or `_` written
- * as `_`. AWS's S3 Tables namespaces, Cloudflare's R2 Data Catalog namespaces and Unity Catalog's schemas all take
- * names this way.
+ * A name as a data catalog takes it: lowercase letters, digits and underscores.
  *
+ * **Details**
+ *
+ * Replace every character outside that set with an underscore. The same rule applies to S3 Tables
+ * namespaces, R2 Data Catalog namespaces and Unity Catalog schemas.
+ *
+ * @see {@link CatalogName.Encoded} for the catalog name supplied as a string
  * @category schemas
  */
 export const CatalogName = S.String.pipe(
@@ -68,6 +74,7 @@ export declare namespace CatalogName {
   /**
    * The name as given, before the catalog's rule is applied.
    *
+   * @see {@link CatalogName} for how the codec lowercases a name and replaces unsupported characters with underscores
    * @category models
    */
   export type Encoded = string

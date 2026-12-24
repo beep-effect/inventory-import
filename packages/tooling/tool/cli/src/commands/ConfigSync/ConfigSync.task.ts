@@ -86,6 +86,7 @@ import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.
  *
  * The parts of a `package.json` the derived configuration follows from.
  *
+ * @see {@link PackageManifest.Encoded} for fields such as `name` and `workspaces`
  * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
@@ -109,6 +110,7 @@ export declare namespace PackageManifest {
   /**
    * `PackageManifest` on the wire.
    *
+   * @see {@link PackageManifest} for the schema that checks fields such as `name` and `workspaces`
    * @category models
    */
   export interface Encoded {
@@ -125,6 +127,7 @@ export declare namespace PackageManifest {
  *
  * The parts of a `tsconfig` file the references follow from.
  *
+ * @see {@link TsconfigFile.Encoded} for the `references` and `files` fields
  * @category models
  */
 export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique symbol }>($I.id("TsconfigFile"))(
@@ -150,6 +153,7 @@ export declare namespace TsconfigFile {
   /**
    * `TsconfigFile` on the wire.
    *
+   * @see {@link TsconfigFile} for the schema that checks the `references` and `files` fields
    * @category models
    */
   export interface Encoded {
@@ -204,6 +208,7 @@ const coveredBy: {
  *
  * The parts of `turbo.json` the root scripts follow from.
  *
+ * @see {@link TurboFile.Encoded} for the `tasks` field
  * @category models
  */
 export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbol }>($I.id("TurboFile"))(
@@ -216,6 +221,7 @@ export declare namespace TurboFile {
   /**
    * `TurboFile` on the wire.
    *
+   * @see {@link TurboFile} for the schema that checks the `tasks` field
    * @category models
    */
   export interface Encoded {
@@ -232,6 +238,7 @@ export declare namespace TurboFile {
  * `**`) and the range it holds them to, `""` for an exact version. syncpack gives a dependency the first entry that
  * names it.
  *
+ * @see {@link SemverGroup.Encoded} for fields such as `dependencies` and `range`
  * @category models
  */
 export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I.id("SemverGroup"))(
@@ -256,6 +263,7 @@ export declare namespace SemverGroup {
   /**
    * `SemverGroup` on the wire.
    *
+   * @see {@link SemverGroup} for the schema that checks fields such as `dependencies` and `range`
    * @category models
    */
   export interface Encoded {
@@ -272,6 +280,8 @@ export declare namespace SemverGroup {
  *
  * The part of `.syncpackrc.json` the pins follow from: its `semverGroups`, in order.
  *
+ * @see {@link SyncpackFile.Encoded} for the `semverGroups` field
+ * @see {@link SemverGroup} for how one group specifies a version policy
  * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("SyncpackFile"))(
@@ -288,6 +298,7 @@ export declare namespace SyncpackFile {
   /**
    * `SyncpackFile` on the wire.
    *
+   * @see {@link SyncpackFile} for the schema that checks the `semverGroups` field
    * @category models
    */
   export interface Encoded {
@@ -303,6 +314,7 @@ export declare namespace SyncpackFile {
  * Two dependencies of the root's catalog that are written at one version: `follows` at the version of `lead`, for the
  * reason `why` gives.
  *
+ * @see {@link HeldTogether.Encoded} for fields such as `lead` and `follows`
  * @category models
  */
 export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I.id("HeldTogether"))(
@@ -317,6 +329,7 @@ export declare namespace HeldTogether {
   /**
    * `HeldTogether` on the wire.
    *
+   * @see {@link HeldTogether} for the schema that checks fields such as `lead` and `follows`
    * @category models
    */
   export interface Encoded {

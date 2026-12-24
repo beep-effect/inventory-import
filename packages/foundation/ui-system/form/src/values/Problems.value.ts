@@ -19,6 +19,7 @@ import { FormSentence } from "./FormSentence.value.ts"
  *
  * What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path.
  *
+ * @see {@link Problems.Encoded} for the `form` and `fields` fields
  * @category models
  */
 export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace Problems {
   /**
    * The form-level problem and the problems recorded against field paths.
    *
+   * @see {@link Problems} for the schema that checks the `form` and `fields` fields
    * @category models
    */
   export interface Encoded {

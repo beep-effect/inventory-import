@@ -46,6 +46,7 @@ import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
  * input.digest // => "sha256:abc123"
  * ```
  *
+ * @see {@link StorageRecordInput.Encoded} for fields such as `name` and `digest`
  * @category models
  */
 export class StorageRecordInput extends S.Opaque<StorageRecordInput, { readonly brand: unique symbol }>()(
@@ -73,6 +74,7 @@ export declare namespace StorageRecordInput {
   /**
    * {@link StorageRecordInput} as it is encoded.
    *
+   * @see {@link StorageRecordInput} for the schema that checks fields such as `name` and `digest`
    * @category models
    */
   export interface Encoded {

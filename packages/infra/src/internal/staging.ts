@@ -58,6 +58,7 @@ const stagingDeployEnabled = "STAGING_DEPLOY_ENABLED"
  *
  * The refusal names the settings to correct.
  *
+ * @see {@link StagingIsolationRefused.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class StagingIsolationRefused extends S.TaggedError<StagingIsolationRefused, { readonly brand: unique symbol }>(
@@ -72,6 +73,7 @@ export declare namespace StagingIsolationRefused {
   /**
    * The staging refusal on the wire.
    *
+   * @see {@link StagingIsolationRefused} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

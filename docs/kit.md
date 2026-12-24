@@ -486,24 +486,18 @@ On a pull request preview or the `auth-integration` site, hover over an element 
 to copy its context with React Grab. Paste it into feedback after checking for private text. Optimized previews may
 show fewer component names and source locations than local development. Staging and production omit the tool.
 
-The main agent looks at the app in a headless browser (`CLAUDE.md` "Look at it"), and the `qa` agent tests in one
-of its own, so one never waits for the other: both are the Playwright MCP server (`@playwright/mcp`). The main
-agent's is set up in `.mcp.json`, `.claude/settings.json` (enabled, tools allowed) and
-`.codex/config.toml`; `qa`'s, named `playwright-qa`, is declared in the header of `.claude/agents/qa.md` and starts
-with that agent (its tools `mcp__playwright-qa__*`, allowed in `.claude/settings.json`). Each drives the Google Chrome
-already installed, headless, in a fresh profile of its own (`--isolated`), with a 1440 × 900 window. So no agent
-shares Chrome, its tabs or its sign-ins with the person or with each other. Where an agent
-program does not start `qa`'s own server (Codex, a folder Claude Code does not trust), `qa` uses the main one and
-says so first, and the main agent does not look while it runs. Page snapshots go to `.scratch/playwright/` (the main
-browser) and `.scratch/playwright-qa/` (`qa`'s), screenshots to `.scratch/shots/`, all git-ignored. These folders are
-relative to the folder the server started in: a side session in a git worktree that should keep its files there
-starts in that worktree, not in the main checkout.
+For checks the main agent runs itself, use T3's preview browser (`preview_*`) so Benjamin can watch.
+Use preview recording when he wants a recording.
+
+The `qa` agent starts its own headless Playwright server (`playwright-qa` in `.claude/agents/qa.md`). It runs
+Chrome in an isolated profile at 1440 × 900. Its snapshots go to `.scratch/playwright-qa/` and screenshots to
+`.scratch/shots/` in the worktree, both git-ignored.
 
 **A production build** (`bun run start`) opens on the sign-in page and offers no test accounts, as a deployed copy
 does. Its local database has the test accounts all the same (migrate applies `seeds/accounts.sql`): sign in
 with the first one's email and the test password (`README.md` lists them all). The dev server opens signed in.
 
-It is pinned (`0.0.86`) and started through `bunx` from bun's cache: 0.2 to 0.4 s to answer
+Playwright MCP is pinned (`0.0.86`) and started through `bunx` from bun's cache: 0.2 to 0.4 s to answer
 `tools/list`, also with the network cut off.
 It downloads no browser. Without Google Chrome it cannot start, and the `qa` agent then says so and stops: the Claude
 in Chrome tools are never used for testing. To update, change the version in `.mcp.json` and `.codex/config.toml`

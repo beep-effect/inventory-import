@@ -28,6 +28,7 @@ import { $I } from "../internal/identity.ts"
  * O.isNone(Size.Size.makeOption(1.5)) // => true
  * ```
  *
+ * @see {@link Size.Encoded} for the size supplied as a number
  * @category models
  */
 export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
@@ -40,6 +41,7 @@ export declare namespace Size {
   /**
    * The `Size` shape as it is encoded.
    *
+   * @see {@link Size} for the schema that checks the size supplied as a number
    * @category models
    */
   export type Encoded = number

@@ -24,6 +24,7 @@ export const maxModelPrompt = 100_000
  *
  * One question for the model: what it is asked, under what name it is traced, and how long its answer may be.
  *
+ * @see {@link ModelQuestion.Encoded} for fields such as `name` and `prompt`
  * @category models
  */
 export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace ModelQuestion {
   /**
    * The `ModelQuestion` shape as it is encoded.
    *
+   * @see {@link ModelQuestion} for the schema that checks fields such as `name` and `prompt`
    * @category models
    */
   export interface Encoded {

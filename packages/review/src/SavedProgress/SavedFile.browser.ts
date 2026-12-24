@@ -28,6 +28,7 @@ const files = "files"
 /**
  * The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off.
  *
+ * @see {@link FileNotKept.Encoded} for the `_tag` field
  * @category errors
  */
 export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>($I.id("FileNotKept"))(
@@ -42,6 +43,7 @@ export declare namespace FileNotKept {
   /**
    * `FileNotKept` as it is encoded.
    *
+   * @see {@link FileNotKept} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

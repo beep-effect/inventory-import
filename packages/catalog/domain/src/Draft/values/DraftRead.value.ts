@@ -27,6 +27,7 @@ import { DraftStart } from "./DraftStart.value.ts"
  *
  * `place` carries no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
  *
+ * @see {@link DraftRead.Encoded} for fields such as `decisions` and `takenBack`
  * @category models
  */
 export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symbol }>()(
@@ -47,6 +48,7 @@ export declare namespace DraftRead {
   /**
    * The `DraftRead` shape as it is encoded.
    *
+   * @see {@link DraftRead} for the schema that checks fields such as `decisions` and `takenBack`
    * @category models
    */
   export interface Encoded {

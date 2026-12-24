@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
  * // => 262144
  * ```
  *
+ * @see {@link WinkIntrinsicSourceWork.Encoded} for the wink intrinsic source work supplied as a number
  * @category models
  */
 export const WinkIntrinsicSourceWork = S.Int.check(S.isBetween({ minimum: 0, maximum: 262_144 })).pipe(
@@ -44,6 +45,7 @@ export declare namespace WinkIntrinsicSourceWork {
   /**
    * Encoded representation of {@link WinkIntrinsicSourceWork}.
    *
+   * @see {@link WinkIntrinsicSourceWork} for the schema that checks the wink intrinsic source work supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -66,6 +68,7 @@ export declare namespace WinkIntrinsicSourceWork {
  * // => "joint"
  * ```
  *
+ * @see {@link WinkIntrinsicNounRequest.Encoded} for the `rawForm` and `remainingWork` fields
  * @category models
  */
 export class WinkIntrinsicNounRequest extends S.Opaque<WinkIntrinsicNounRequest, { readonly brand: unique symbol }>()(
@@ -94,6 +97,7 @@ export declare namespace WinkIntrinsicNounRequest {
   /**
    * Encoded representation of {@link WinkIntrinsicNounRequest}.
    *
+   * @see {@link WinkIntrinsicNounRequest} for the schema that checks the `rawForm` and `remainingWork` fields
    * @category models
    */
   export interface Encoded {
@@ -131,6 +135,7 @@ const WinkIntrinsicNounStatus = LiteralKit(["Known", "WorkLimit"]).pipe(
  * result.status // => "Known"
  * ```
  *
+ * @see {@link WinkIntrinsicNounResult.Encoded} for the input alternatives `Known.Encoded` and `WorkLimit.Encoded`
  * @category models
  */
 export const WinkIntrinsicNounResult = WinkIntrinsicNounStatus.toTaggedUnion("status")({
@@ -208,6 +213,7 @@ export declare namespace WinkIntrinsicNounResult {
   /**
    * Encoded representation of {@link WinkIntrinsicNounResult}.
    *
+   * @see {@link WinkIntrinsicNounResult} for the schema that distinguishes the cases `Known.Encoded` and `WorkLimit.Encoded`
    * @category models
    */
   export type Encoded = Known.Encoded | WorkLimit.Encoded

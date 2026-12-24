@@ -171,6 +171,7 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
  *
  * An import outcome read from D1 in either the recorded or historical format.
  *
+ * @see {@link StoredOutcome.Encoded} for input fields such as `importId` and `rowNumber`
  * @category models
  */
 export const StoredOutcome = S.Union([S.Struct(currentStoredOutcome()), S.Struct(earlierStoredOutcome())]).pipe(
@@ -182,6 +183,7 @@ export declare namespace StoredOutcome {
   /**
    * The columns read for one import outcome, including its row number and split part.
    *
+   * @see {@link StoredOutcome} for the schema that checks input fields such as `importId` and `rowNumber`
    * @category models
    */
   export type Encoded =

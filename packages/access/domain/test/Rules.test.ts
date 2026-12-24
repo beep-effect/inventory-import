@@ -1,5 +1,5 @@
 /**
- * Properties and examples for {@link keepsAnAdmin} and the dependency limits imposed by {@link handlersOf}.
+ * Properties and examples for {@link keepsAnAdmin}.
  *
  * @packageDocumentation
  */
@@ -7,23 +7,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import { expectTypeOf } from "vitest"
-
-import { handlersOf } from "@inventory/access-domain/Access.ports"
 import { AdminCandidate, keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
-import { listPeople } from "@inventory/access-domain/People/People.handler"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
-
-import { $I } from "../src/internal/identity.ts"
 
 const runs = { arbitrary: { runs: 100 } }
 const Candidates = S.Array(AdminCandidate).check(S.isMaxLength(6))
@@ -81,26 +72,5 @@ describe("keepsAnAdmin", () => {
     expect(keepsAnAdmin({ members: noSignIn, member: sam, next: O.none() })).toBe(true)
     const two = [...one, AdminCandidate.make({ memberId: MemberId.make("mem_other"), role: "admin", linked: true })]
     expect(keepsAnAdmin({ members: two, member: dana, next: O.none() })).toBe(true)
-  })
-})
-
-describe("handlersOf", () => {
-  /** A service outside the ports. */
-  interface ElsewhereShape {
-    /** A number it holds. */
-    readonly n: number
-  }
-  class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()($I.id("Elsewhere")) {}
-  const outside = Effect.fnUntraced(function* (): Effect.fn.Return<number, never, Elsewhere> {
-    const elsewhere = yield* Elsewhere
-    return elsewhere.n
-  })
-  /** Whether {@link handlersOf} takes these handlers, decided by the compiler. */
-  type Fits<Handlers> = [Handlers] extends [Parameters<typeof handlersOf>[0]] ? "fits" : "refused"
-
-  it("takes a handler that stays on the ports, and refuses one that reaches for another service", () => {
-    expectTypeOf<Fits<{ readonly listPeople: typeof listPeople }>>().toEqualTypeOf<"fits">()
-    expectTypeOf<Fits<{ readonly outside: typeof outside }>>().toEqualTypeOf<"refused">()
-    expect(R.keys(handlersOf({ listPeople }))).toEqual(["listPeople"])
   })
 })

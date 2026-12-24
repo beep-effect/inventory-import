@@ -16,6 +16,7 @@ import { LinePick } from "./LinePick.value.ts"
  *
  * One press that settles several lines: the words on the button, and a pick on each.
  *
+ * @see {@link LinesAction.Encoded} for the `label` and `picks` fields
  * @category models
  */
 export class LinesAction extends S.Opaque<LinesAction, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace LinesAction {
   /**
    * The encoded form accepted by the `LinesAction` schema, with `label`, `picks`.
    *
+   * @see {@link LinesAction} for the schema that checks the `label` and `picks` fields
    * @category models
    */
   export interface Encoded {

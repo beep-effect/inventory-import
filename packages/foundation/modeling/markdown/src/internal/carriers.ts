@@ -27,6 +27,7 @@ export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(
 /**
  * Raw parse-condition codes emitted by the markdown engine.
  *
+ * @see {@link MarkdownParseErrorCodeRaw.Encoded} for the `"NestingDepthExceeded"` input for MarkdownParseErrorCodeRaw
  * @category models
  
  */
@@ -62,6 +63,7 @@ export declare namespace MarkdownParseErrorCodeRaw {
   /**
    * The encoded form accepted by `MarkdownParseErrorCodeRaw`.
    *
+   * @see {@link MarkdownParseErrorCodeRaw} for the schema that checks the `"NestingDepthExceeded"` input for MarkdownParseErrorCodeRaw
    * @category models
    */
   export type Encoded = "NestingDepthExceeded"
@@ -70,6 +72,7 @@ export declare namespace MarkdownParseErrorCodeRaw {
 /**
  * An engine diagnostic record before public source coordinates are materialized.
  *
+ * @see {@link RawDiagnostic.Encoded} for fields such as `code` and `message`
  * @category models
  
  */
@@ -90,6 +93,7 @@ export declare namespace RawDiagnostic {
   /**
    * The plain diagnostic record: a constructed {@link RawDiagnostic} or an object literal with the same fields.
    *
+   * @see {@link RawDiagnostic} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {
@@ -103,6 +107,7 @@ export declare namespace RawDiagnostic {
 /**
  * The engine's diagnostic throw carrier, caught by the public facade.
  *
+ * @see {@link RawMarkdownError.Encoded} for fields such as `_tag` and `code`
  * @category errors
  
  */
@@ -123,6 +128,7 @@ export declare namespace RawMarkdownError {
   /**
    * The encoded form accepted by `RawMarkdownError`.
    *
+   * @see {@link RawMarkdownError} for the schema that checks fields such as `_tag` and `code`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +157,7 @@ const guardMessage = (args: {
 /**
  * A raw nesting guard trip materialized into a diagnostic by the facade.
  *
+ * @see {@link GuardExceeded.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  
  */
@@ -221,6 +228,7 @@ export declare namespace GuardExceeded {
   /**
    * The encoded form accepted by `GuardExceeded`.
    *
+   * @see {@link GuardExceeded} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {

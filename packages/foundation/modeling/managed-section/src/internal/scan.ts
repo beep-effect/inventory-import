@@ -55,6 +55,7 @@ export const SCAN_FAILURE_REASONS = ScanFailureReason.literals
  * void S.is(ScanFailure)({ reason: "OrphanedEnd", line: 1, key: undefined })
  * ```
  *
+ * @see {@link ScanFailure.Encoded} for fields such as `reason` and `line`
  * @category models
  */
 export class ScanFailure extends S.Opaque<ScanFailure, { readonly brand: unique symbol }>()(
@@ -71,6 +72,7 @@ export declare namespace ScanFailure {
   /**
    * `ScanFailure` as it is encoded.
    *
+   * @see {@link ScanFailure} for the schema that checks fields such as `reason` and `line`
    * @category models
    */
   export interface Encoded {
@@ -92,6 +94,7 @@ export declare namespace ScanFailure {
  * void result.sections
  * ```
  *
+ * @see {@link ScanSucceeded.Encoded} for fields such as `_tag` and `ok`
  * @category models
  */
 export class ScanSucceeded extends S.Opaque<ScanSucceeded, { readonly brand: unique symbol }>()(
@@ -107,6 +110,7 @@ export declare namespace ScanSucceeded {
   /**
    * `ScanSucceeded` as it is encoded.
    *
+   * @see {@link ScanSucceeded} for the schema that checks fields such as `_tag` and `ok`
    * @category models
    */
   export interface Encoded {
@@ -131,6 +135,7 @@ export declare namespace ScanSucceeded {
  * void result.failure.reason
  * ```
  *
+ * @see {@link ScanFailed.Encoded} for fields such as `_tag` and `ok`
  * @category models
  */
 export class ScanFailed extends S.Opaque<ScanFailed, { readonly brand: unique symbol }>()(
@@ -144,6 +149,7 @@ export declare namespace ScanFailed {
   /**
    * `ScanFailed` as it is encoded.
    *
+   * @see {@link ScanFailed} for the schema that checks fields such as `_tag` and `ok`
    * @category models
    */
   export interface Encoded {
@@ -165,6 +171,7 @@ export declare namespace ScanFailed {
  * void S.is(ScanResult)(ScanSucceeded.make({ ok: true, sections: [] }))
  * ```
  *
+ * @see {@link ScanResult.Encoded} for the input alternatives `ScanSucceeded.Encoded` and `ScanFailed.Encoded`
  * @category models
  */
 export const ScanResult = S.Union([ScanSucceeded, ScanFailed]).pipe(
@@ -180,6 +187,7 @@ export declare namespace ScanResult {
   /**
    * `ScanResult` as it is encoded.
    *
+   * @see {@link ScanResult} for the schema that distinguishes the cases `ScanSucceeded.Encoded` and `ScanFailed.Encoded`
    * @category models
    */
   export type Encoded = ScanSucceeded.Encoded | ScanFailed.Encoded

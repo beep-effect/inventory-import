@@ -37,6 +37,7 @@ export const MAX_TEXT_UNITS = 536_870_888
  * strictEqual(S.is(CsvIndex)(0.5), false)
  * ```
  *
+ * @see {@link CsvIndex.Encoded} for the csv index supplied as a number
  * @category models
  */
 export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_UNITS })).pipe(
@@ -51,6 +52,7 @@ export declare namespace CsvIndex {
   /**
    * `CsvIndex` on the wire.
    *
+   * @see {@link CsvIndex} for the schema that checks the csv index supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -63,6 +65,7 @@ export declare namespace CsvIndex {
  *
  * A 0-based offset into the input bytes, for findings about the encoding.
  *
+ * @see {@link CsvByteOffset.Encoded} for the csv byte offset supplied as a number
  * @category models
  */
 export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })).pipe(
@@ -75,6 +78,7 @@ export declare namespace CsvByteOffset {
   /**
    * `CsvByteOffset` on the wire.
    *
+   * @see {@link CsvByteOffset} for the schema that checks the csv byte offset supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -97,6 +101,7 @@ export declare namespace CsvByteOffset {
  * CsvTextSpan.render(span) // => "2:1"
  * ```
  *
+ * @see {@link CsvTextSpan.Encoded} for fields such as `offset` and `length`
  * @category models
  */
 export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique symbol }>()(
@@ -147,6 +152,7 @@ export declare namespace CsvTextSpan {
   /**
    * `CsvTextSpan` on the wire.
    *
+   * @see {@link CsvTextSpan} for the schema that checks fields such as `offset` and `length`
    * @category models
    */
   export interface Encoded {
@@ -165,6 +171,7 @@ export declare namespace CsvTextSpan {
  * How a record ended in the source: a line feed, a carriage return and line feed, a lone carriage return, or the end
  * of the input with no line break after it.
  *
+ * @see {@link CsvRecordEnd.Encoded} for the input alternatives including `"Lf"` and `"Crlf"`
  * @category models
  */
 export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
@@ -201,6 +208,7 @@ export declare namespace CsvRecordEnd {
   /**
    * `CsvRecordEnd` on the wire.
    *
+   * @see {@link CsvRecordEnd} for the schema that distinguishes the cases including `"Lf"` and `"Crlf"`
    * @category models
    */
   export type Encoded = "Lf" | "Crlf" | "Cr" | "EndOfInput"
