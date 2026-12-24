@@ -21,6 +21,7 @@ import { $I } from "../../src/internal/identity.ts"
 /**
  * A test dereferenced the fixture caller's reverse client, which it never holds.
  *
+ * @see {@link FixtureClientDereferenced.Encoded} for the `_tag` field
  * @category errors
  */
 export class FixtureClientDereferenced extends S.TaggedError<
@@ -36,6 +37,7 @@ export declare namespace FixtureClientDereferenced {
   /**
    * Encoded representation of {@link FixtureClientDereferenced}.
    *
+   * @see {@link FixtureClientDereferenced} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

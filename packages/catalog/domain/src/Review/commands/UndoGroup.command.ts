@@ -49,6 +49,7 @@ import { replyToGroup } from "../ReviewReply.rules.ts"
  * confirmed when the undo was made; `seen`: the screen has received every change of the import up to this number, as a
  * group's act says.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -85,6 +86,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

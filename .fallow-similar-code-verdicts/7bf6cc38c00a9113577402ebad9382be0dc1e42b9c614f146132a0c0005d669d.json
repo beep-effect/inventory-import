@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7bf6cc38c00a9113577402ebad9382be0dc1e42b9c614f146132a0c0005d669d",
+  "review_key": "similar-code:review:v1:4f0279b8047ca985fd0b55f774a9c4101d4a9f98c35710f30799ec74086fa962",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Only ConfirmImport may transition the import into Imported. The removal rule governs entry into Removed and checks work outstanding before the step, without requiring a particular command."
+}

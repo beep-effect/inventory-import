@@ -131,9 +131,14 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay --last 100`, from the branch that holds it).
-- **The package checks on CI run two tasks at a time, with one test worker each.** The entry point
+  Saved callers run in Domain verification when the app is reached or the change is unreadable and for every merge group.
+  On a documents-only pull request the plan runs domain verification itself. The gate accepts a skipped job only after
+  that step succeeds. Matrix jobs check their selectors against HEAD on main and origin/main on other refs.
+  When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
+  the earlier version of the called workflow.
+- **Package checks run two tasks at a time.** The CLI and catalog domain pair and the mutant sample use two test workers per task. Other package checks use one. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
-  `--concurrency=2`, `VITEST_MAX_WORKERS=1` and `--continue` so a failed task leaves the others running.
+  `--concurrency=2` and `--continue` so a failed task leaves the others running.
   Slow tests use two workers per task. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups
@@ -146,16 +151,16 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
   The third runs the other workspaces' slow tests and the data grid journey when selected.
   The `model` matrix runs proofs, the search, the fold and the mutant sample.
-  The `reason` matrix runs the ontology reasoner. The laws matrix gives the seven documentation ledgers
-  a runner of their own.
-  It runs `check laws --shard documentation` two tasks at a time to check the restored findings.
+  The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
+  with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
+  in parallel on its own runner.
   The root laws run by partition with `check laws --shard root --part <partition>`.
   `laws-ledgers` runs `promises` and the ledger comparisons. `laws-scratch` runs the scratchpad checks and
   `shared-laws:check`, which parses each file once for twenty laws and reports each rule separately.
   The schema laws and configs each have their own partition. `laws-root` takes every remaining root law and,
   on a push, compares the bans’ ledgers again with the last passing push.
   Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
-  The CLI caps the schema partition at four concurrent scans on four cores. With ten scans together the runner had
+  The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
   stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
   when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
@@ -199,6 +204,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
   runs every task forced on `main` including `similar-code-review` (`ci similar-code-full` + `ci similar-code`); a red
   night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
+  The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
+  to either issue. Once every required job passes, including all matrix shards, the workflow comments with the
+  passing run and closes each labelled issue unless GitHub Actions reported a newer failure there.
   `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
   twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
@@ -214,9 +222,13 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   GiB; turbo starts about its square root (at least two) and each vitest run shares the rest. A 12-CPU host with 48 GiB
   runs three tasks at once with three workers each; four CPUs run two with one. Turbo's own ten at once, each test
   run with a worker per core, drove a 12-CPU host to a load of 27 (2026-12-03). The first line of the run says each
-  width and where it came from. Those widths are for a run alone: check runs at the same time on one host share them.
-  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run goes; one whose process
-  is gone, or older than two hours, is removed by the next reader), and a run that starts beside others takes its part
+  width and where it came from. Those widths are for a run that holds a host slot. Where the budget file names both
+  `agent_pool_cpus` and `run_cpus`, the host has `max(1, floor(agent_pool_cpus / run_cpus))` slots, shared with
+  beep-effect: the oldest runs hold them and a later one waits, saying so, for at most an hour. A run that waited the
+  hour out, and every run on a host whose budget names no such counts, shares the widths instead. CI never waits.
+  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run waits or goes, touched every
+  five minutes; one whose process is gone, or untouched for two hours, is removed by the next reader), and a run
+  without a slot that starts beside others takes its part
   of turbo's width times vitest's, so two runs on that 12-CPU host start two tasks with two workers each and four
   start two with one. A width is never raised, a run whose caller named turbo's width is taken as it is, and a run
   already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
@@ -227,8 +239,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
   clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
   `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file
-  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. None of the four variables is in a `turbo.json`
-  list, so none reaches a task or a hash. Four runs each as wide as the host kept its CPU pressure above 75%
+  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. `BEEP_HOST_SLOT` repeats the
+  file of a run that holds a slot, so its steps keep the full widths and never wait. Turbo lets these three through
+  unhashed (`passThroughEnv`); the two ceilings are in no `turbo.json` list. Four runs each as wide as the host kept its CPU pressure above 75%
   under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);

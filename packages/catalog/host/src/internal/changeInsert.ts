@@ -102,6 +102,7 @@ const changeInsertFields = {
 /**
  * One value a confirm writes that differs from the file
  *
+ * @see {@link ChangeInsert.Encoded} for the input alternatives `Recorded` and `Historical`
  * @category models
  */
 export const ChangeInsert = S.Union([
@@ -173,6 +174,7 @@ export declare namespace ChangeInsert {
   /**
    * The columns bound for a current change or a change from the recorded history.
    *
+   * @see {@link ChangeInsert} for the schema that distinguishes the cases `Recorded` and `Historical`
    * @category models
    */
   export type Encoded = Recorded | Historical

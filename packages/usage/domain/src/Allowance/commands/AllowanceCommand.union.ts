@@ -40,6 +40,7 @@ import * as TakeCall from "./TakeCall.command.ts"
  * Allowance.definition.keyOf?.(command) // => organizationId
  * ```
  *
+ * @see {@link AllowanceCommand.Encoded} for the cases tagged `TakeCall` and `CloseDay`
  * @category models
  */
 export const AllowanceCommand = S.Union([TakeCall.Command, CloseDay.Command]).pipe(
@@ -51,6 +52,7 @@ export declare namespace AllowanceCommand {
   /**
    * The `AllowanceCommand` shape as it is encoded.
    *
+   * @see {@link AllowanceCommand} for the schema that checks the cases tagged `TakeCall` and `CloseDay`
    * @category models
    */
   export type Encoded =

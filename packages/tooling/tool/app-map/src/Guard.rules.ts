@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The transport can release, delay or refuse a request, or answer a persisted-query miss locally.
  *
+ * @see {@link Decision.Encoded} for the input alternatives including `Pass.Encoded` and `Refuse.Encoded`
  * @category models
  */
 export const Decision = S.TaggedUnion({
@@ -358,6 +359,7 @@ export declare namespace Decision {
   /**
    * Transport decision after serialization.
    *
+   * @see {@link Decision} for the schema that distinguishes the cases including `Pass.Encoded` and `Refuse.Encoded`
    * @category models
    */
   export type Encoded = Pass.Encoded | Refuse.Encoded | Hold.Encoded | PersistedQueryNotFound.Encoded

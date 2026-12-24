@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A field separator the reader knows: comma, semicolon, tab or vertical bar.
  *
+ * @see {@link CsvDelimiter.Encoded} for the comma, semicolon, tab and pipe delimiters
  * @category models
  */
 // literal-case: the delimiter characters themselves, written into and read from the file
@@ -53,6 +54,7 @@ export declare namespace CsvDelimiter {
   /**
    * The character that separates fields in the encoded file.
    *
+   * @see {@link CsvDelimiter} for the schema that checks the comma, semicolon, tab and pipe delimiters
    * @category models
    */
   // literal-case: the delimiter characters themselves, written into and read from the file
@@ -68,6 +70,7 @@ const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",",
  *
  * Find the delimiter from the first records, trying the candidates in order (papaparse's order by default).
  *
+ * @see {@link CsvDetectDelimiter.Encoded} for the `kind` and `candidates` fields
  * @category models
  */
 export class CsvDetectDelimiter extends S.Opaque<CsvDetectDelimiter, { readonly brand: unique symbol }>()(
@@ -85,6 +88,7 @@ export declare namespace CsvDetectDelimiter {
   /**
    * `CsvDetectDelimiter` on the wire.
    *
+   * @see {@link CsvDetectDelimiter} for the schema that checks the `kind` and `candidates` fields
    * @category models
    */
   export interface Encoded {
@@ -100,6 +104,7 @@ export declare namespace CsvDetectDelimiter {
  *
  * Use one delimiter.
  *
+ * @see {@link CsvFixedDelimiter.Encoded} for the `kind` and `delimiter` fields
  * @category models
  */
 export class CsvFixedDelimiter extends S.Opaque<CsvFixedDelimiter, { readonly brand: unique symbol }>()(
@@ -113,6 +118,7 @@ export declare namespace CsvFixedDelimiter {
   /**
    * `CsvFixedDelimiter` on the wire.
    *
+   * @see {@link CsvFixedDelimiter} for the schema that checks the `kind` and `delimiter` fields
    * @category models
    */
   export interface Encoded {
@@ -128,6 +134,7 @@ export declare namespace CsvFixedDelimiter {
  *
  * How the delimiter is chosen.
  *
+ * @see {@link CsvDelimiterChoice.Encoded} for the input alternatives `CsvDetectDelimiter.Encoded` and `CsvFixedDelimiter.Encoded`
  * @category models
  */
 export const CsvDelimiterChoice = LiteralKit(["Detect", "Fixed"])
@@ -140,6 +147,7 @@ export declare namespace CsvDelimiterChoice {
   /**
    * `CsvDelimiterChoice` on the wire.
    *
+   * @see {@link CsvDelimiterChoice} for the schema that distinguishes the cases `CsvDetectDelimiter.Encoded` and `CsvFixedDelimiter.Encoded`
    * @category models
    */
   export type Encoded = CsvDetectDelimiter.Encoded | CsvFixedDelimiter.Encoded
@@ -152,6 +160,7 @@ export declare namespace CsvDelimiterChoice {
  *
  * The text encodings the reader knows. `effect/Schema` has no text-encoding schema, so they are named here.
  *
+ * @see {@link CsvEncodingName.Encoded} for the input alternatives including `"utf-8"` and `"utf-16le"`
  * @category models
  */
 // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
@@ -165,6 +174,7 @@ export declare namespace CsvEncodingName {
   /**
    * The encoding label passed to TextDecoder when reading CSV bytes.
    *
+   * @see {@link CsvEncodingName} for the schema that distinguishes the cases including `"utf-8"` and `"utf-16le"`
    * @category models
    */
   // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
@@ -178,6 +188,7 @@ export declare namespace CsvEncodingName {
  *
  * Decide the encoding from a byte-order mark, then from whether the bytes are valid UTF-8.
  *
+ * @see {@link CsvDetectEncoding.Encoded} for the `kind` field
  * @category models
  */
 export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly brand: unique symbol }>()(
@@ -190,6 +201,7 @@ export declare namespace CsvDetectEncoding {
   /**
    * `CsvDetectEncoding` on the wire.
    *
+   * @see {@link CsvDetectEncoding} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -204,6 +216,8 @@ export declare namespace CsvDetectEncoding {
  *
  * Read the bytes in one encoding.
  *
+ * @see {@link CsvFixedEncoding.Encoded} for the `kind` and `encoding` fields
+ * @see {@link CsvEncodingName} for the supported encoding names
  * @category models
  */
 export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly brand: unique symbol }>()(
@@ -217,6 +231,7 @@ export declare namespace CsvFixedEncoding {
   /**
    * `CsvFixedEncoding` on the wire.
    *
+   * @see {@link CsvFixedEncoding} for the schema that checks the `kind` and `encoding` fields
    * @category models
    */
   export interface Encoded {
@@ -232,6 +247,9 @@ export declare namespace CsvFixedEncoding {
  *
  * How the encoding of bytes is chosen.
  *
+ * Choose {@link CsvDetectEncoding} for detection or {@link CsvFixedEncoding} for a specified encoding.
+ *
+ * @see {@link CsvEncodingChoice.Encoded} for the input alternatives `CsvDetectEncoding.Encoded` and `CsvFixedEncoding.Encoded`
  * @category models
  */
 export const CsvEncodingChoice = LiteralKit(["Detect", "Fixed"])
@@ -244,6 +262,7 @@ export declare namespace CsvEncodingChoice {
   /**
    * `CsvEncodingChoice` on the wire.
    *
+   * @see {@link CsvEncodingChoice} for the schema that distinguishes the cases `CsvDetectEncoding.Encoded` and `CsvFixedEncoding.Encoded`
    * @category models
    */
   export type Encoded = CsvDetectEncoding.Encoded | CsvFixedEncoding.Encoded
@@ -257,6 +276,7 @@ export declare namespace CsvEncodingChoice {
  * Whether a misplaced quote is read past (`Lenient`, the default) or stops the read (`Strict`, RFC 4180 as Effect's
  * `Csv` reads it).
  *
+ * @see {@link CsvQuoteRule.Encoded} for the input alternatives `"Lenient"` and `"Strict"`
  * @category models
  */
 export const CsvQuoteRule = LiteralKit(["Lenient", "Strict"]).pipe(
@@ -269,6 +289,7 @@ export declare namespace CsvQuoteRule {
   /**
    * `CsvQuoteRule` on the wire.
    *
+   * @see {@link CsvQuoteRule} for the schema that distinguishes the cases `"Lenient"` and `"Strict"`
    * @category models
    */
   export type Encoded = "Lenient" | "Strict"
@@ -327,6 +348,7 @@ export const judgeQuote: {
  * What happens to a record with more or fewer cells than the first: kept as written, padded with empty cells, or
  * refused. Kept and padded records are reported as warnings.
  *
+ * @see {@link CsvRaggedRule.Encoded} for the input alternatives including `"Keep"` and `"Pad"`
  * @category models
  */
 export const CsvRaggedRule = LiteralKit(["Keep", "Pad", "Reject"]).pipe(
@@ -339,6 +361,7 @@ export declare namespace CsvRaggedRule {
   /**
    * `CsvRaggedRule` on the wire.
    *
+   * @see {@link CsvRaggedRule} for the schema that distinguishes the cases including `"Keep"` and `"Pad"`
    * @category models
    */
   export type Encoded = "Keep" | "Pad" | "Reject"
@@ -397,6 +420,7 @@ export const judgeRagged: {
  *
  * Whether a blank line is kept as a record of one empty cell or skipped. A quoted empty cell (`""`) is never skipped.
  *
+ * @see {@link CsvBlankLineRule.Encoded} for the input alternatives `"Keep"` and `"Skip"`
  * @category models
  */
 export const CsvBlankLineRule = LiteralKit(["Keep", "Skip"]).pipe(
@@ -409,6 +433,7 @@ export declare namespace CsvBlankLineRule {
   /**
    * `CsvBlankLineRule` on the wire.
    *
+   * @see {@link CsvBlankLineRule} for the schema that distinguishes the cases `"Keep"` and `"Skip"`
    * @category models
    */
   export type Encoded = "Keep" | "Skip"
@@ -421,6 +446,7 @@ export declare namespace CsvBlankLineRule {
  *
  * Which cells lose surrounding spaces: none, only unquoted ones, or all.
  *
+ * @see {@link CsvTrimRule.Encoded} for the input alternatives including `"None"` and `"Unquoted"`
  * @category models
  */
 export const CsvTrimRule = LiteralKit(["None", "Unquoted", "All"]).pipe(
@@ -433,6 +459,7 @@ export declare namespace CsvTrimRule {
   /**
    * `CsvTrimRule` on the wire.
    *
+   * @see {@link CsvTrimRule} for the schema that distinguishes the cases including `"None"` and `"Unquoted"`
    * @category models
    */
   export type Encoded = "None" | "Unquoted" | "All"
@@ -481,6 +508,7 @@ export const applyTrim: {
  *
  * Caps that keep a hostile file in the typed channel. Text caps count UTF-16 units; the byte cap is a `ByteSize`.
  *
+ * @see {@link CsvLimits.Encoded} for fields such as `maxRecords` and `maxFieldsPerRecord`
  * @category models
  */
 export class CsvLimits extends S.Opaque<CsvLimits, { readonly brand: unique symbol }>()(
@@ -501,6 +529,7 @@ export declare namespace CsvLimits {
   /**
    * `CsvLimits` on the wire.
    *
+   * @see {@link CsvLimits} for the schema that checks fields such as `maxRecords` and `maxFieldsPerRecord`
    * @category models
    */
   export interface Encoded {
@@ -529,6 +558,7 @@ export declare namespace CsvLimits {
  * options.ragged // => "Keep"
  * ```
  *
+ * @see {@link CsvReadOptions.Encoded} for fields such as `delimiter` and `encoding`
  * @category models
  */
 export class CsvReadOptions extends S.Opaque<CsvReadOptions, { readonly brand: unique symbol }>()(
@@ -583,6 +613,7 @@ export declare namespace CsvReadOptions {
   /**
    * `CsvReadOptions` on the wire.
    *
+   * @see {@link CsvReadOptions} for the schema that checks fields such as `delimiter` and `encoding`
    * @category models
    */
   export interface Encoded {
@@ -604,6 +635,8 @@ export declare namespace CsvReadOptions {
  *
  * The line break written after each record.
  *
+ * @see {@link CsvTerminator.Encoded} for the input alternatives `"Crlf"` and `"Lf"`
+ * @see {@link CsvRecordEnd} for the wider set of record endings recognized on input
  * @category models
  */
 export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(
@@ -616,6 +649,7 @@ export declare namespace CsvTerminator {
   /**
    * `CsvTerminator` on the wire.
    *
+   * @see {@link CsvTerminator} for the schema that distinguishes the cases `"Crlf"` and `"Lf"`
    * @category models
    */
   export type Encoded = "Crlf" | "Lf"
@@ -628,6 +662,7 @@ export declare namespace CsvTerminator {
  *
  * Which cells are quoted when written: only those that need it, or all.
  *
+ * @see {@link CsvQuoteStyle.Encoded} for the input alternatives `"Minimal"` and `"Always"`
  * @category models
  */
 export const CsvQuoteStyle = LiteralKit(["Minimal", "Always"]).pipe(
@@ -640,6 +675,7 @@ export declare namespace CsvQuoteStyle {
   /**
    * `CsvQuoteStyle` on the wire.
    *
+   * @see {@link CsvQuoteStyle} for the schema that distinguishes the cases `"Minimal"` and `"Always"`
    * @category models
    */
   export type Encoded = "Minimal" | "Always"
@@ -652,6 +688,7 @@ export declare namespace CsvQuoteStyle {
  *
  * Whether a written cell that a spreadsheet would run as a formula is defused with a leading apostrophe.
  *
+ * @see {@link CsvFormulaGuard.Encoded} for the input alternatives `"None"` and `"Apostrophe"`
  * @category models
  */
 export const CsvFormulaGuard = LiteralKit(["None", "Apostrophe"]).pipe(
@@ -664,6 +701,7 @@ export declare namespace CsvFormulaGuard {
   /**
    * `CsvFormulaGuard` on the wire.
    *
+   * @see {@link CsvFormulaGuard} for the schema that distinguishes the cases `"None"` and `"Apostrophe"`
    * @category models
    */
   export type Encoded = "None" | "Apostrophe"
@@ -717,6 +755,7 @@ export const applyFormulaGuard: {
  * How a CSV is written. `CsvWriteOptions.default` writes commas, CRLF after every record, minimal quoting, no BOM
  * and no formula guard.
  *
+ * @see {@link CsvWriteOptions.Encoded} for fields such as `delimiter` and `terminator`
  * @category models
  */
 export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand: unique symbol }>()(
@@ -763,6 +802,7 @@ export declare namespace CsvWriteOptions {
   /**
    * `CsvWriteOptions` on the wire.
    *
+   * @see {@link CsvWriteOptions} for the schema that checks fields such as `delimiter` and `terminator`
    * @category models
    */
   export interface Encoded {
@@ -782,6 +822,7 @@ export declare namespace CsvWriteOptions {
  *
  * The options of a CSV codec: how it reads and how it writes.
  *
+ * @see {@link CsvCodecOptions.Encoded} for the `read` and `write` fields
  * @category models
  */
 export class CsvCodecOptions extends S.Opaque<CsvCodecOptions, { readonly brand: unique symbol }>()(
@@ -806,6 +847,7 @@ export declare namespace CsvCodecOptions {
   /**
    * `CsvCodecOptions` on the wire.
    *
+   * @see {@link CsvCodecOptions} for the schema that checks the `read` and `write` fields
    * @category models
    */
   export interface Encoded {

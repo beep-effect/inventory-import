@@ -24,6 +24,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * Every accepted reference and fence the import has recorded, even after a take-back or removal.
  *
+ * @see {@link ConfirmPlanHistory.Encoded} for the `accepted` and `fenced` fields
+ * @see {@link PlanIdsFromText} for the decoder for the stored lists of plan ids
  * @category models
  */
 export class ConfirmPlanHistory extends S.Opaque<ConfirmPlanHistory, { readonly brand: unique symbol }>()(
@@ -41,6 +43,7 @@ export declare namespace ConfirmPlanHistory {
   /**
    * The `ConfirmPlanHistory` shape as it is encoded.
    *
+   * @see {@link ConfirmPlanHistory} for the schema that checks the `accepted` and `fenced` fields
    * @category models
    */
   export interface Encoded {
@@ -61,6 +64,7 @@ const unrecordedSpellings = Tuple.make(unrecordedPlanHistory, "unrecorded")
 /**
  * Text marking an import's accepted plan history as unknown
  *
+ * @see {@link UnrecordedPlanText.Encoded} for the input alternatives `"Unrecorded"` and `"unrecorded"`
  * @category models
  */
 // literal-case: Earlier import snapshots use the lowercase sentinel when accepted plans were unrecorded.
@@ -75,6 +79,7 @@ export declare namespace UnrecordedPlanText {
   /**
    * Both stored spellings of an unknown plan history.
    *
+   * @see {@link UnrecordedPlanText} for the schema that distinguishes the cases `"Unrecorded"` and `"unrecorded"`
    * @category models
    */
   export type Encoded = "Unrecorded" | "unrecorded"
@@ -109,6 +114,7 @@ export const planToken = (plan: string): string => `|plan:${plan}|`
  *
  * A staged confirm plan's id as the history holds it: never empty, and never the boundary `|`.
  *
+ * @see {@link PlanId.Encoded} for the plan id supplied as a string
  * @category models
  */
 export const PlanId = S.String.check(
@@ -120,6 +126,7 @@ export declare namespace PlanId {
   /**
    * The `PlanId` shape as it is encoded.
    *
+   * @see {@link PlanId} for the schema that checks the plan id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -133,6 +140,8 @@ export declare namespace PlanId {
  * A history's text read as its plan ids, in the order they were recorded, and written back as the same text: each id
  * framed `|plan:<id>|` (`planToken`), one after the other; `""` is none.
  *
+ * @see {@link PlanIdsFromText.Encoded} for the plan ids from text supplied as a string
+ * @see {@link PlanId} for the format of each decoded identifier
  * @category models
  */
 export const PlanIdsFromText = S.String.check(
@@ -151,6 +160,7 @@ export declare namespace PlanIdsFromText {
   /**
    * The `PlanIdsFromText` shape as it is encoded.
    *
+   * @see {@link PlanIdsFromText} for the schema that checks the plan ids from text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -163,6 +173,7 @@ export declare namespace PlanIdsFromText {
  *
  * Whether the import's accepted plans were recorded: a snapshot made before they were cannot authorize deletion.
  *
+ * @see {@link PlanHistoryKind.Encoded} for the input alternatives `"Recorded"` and `"Unrecorded"`
  * @category models
  */
 export const PlanHistoryKind = LiteralKit(["Recorded", "Unrecorded"]).pipe(
@@ -175,6 +186,7 @@ export declare namespace PlanHistoryKind {
   /**
    * The `PlanHistoryKind` shape as it is encoded.
    *
+   * @see {@link PlanHistoryKind} for the schema that distinguishes the cases `"Recorded"` and `"Unrecorded"`
    * @category models
    */
   export type Encoded = "Recorded" | "Unrecorded"
@@ -187,6 +199,7 @@ export declare namespace PlanHistoryKind {
  *
  * A history whose accepted plans were recorded: every plan an accepted confirm referenced, and every one fenced.
  *
+ * @see {@link RecordedPlans.Encoded} for fields such as `kind` and `accepted`
  * @category models
  */
 export class RecordedPlans extends S.Opaque<RecordedPlans, { readonly brand: unique symbol }>()(
@@ -200,6 +213,7 @@ export declare namespace RecordedPlans {
   /**
    * The `RecordedPlans` shape as it is encoded.
    *
+   * @see {@link RecordedPlans} for the schema that checks fields such as `kind` and `accepted`
    * @category models
    */
   export interface Encoded {
@@ -216,6 +230,7 @@ export declare namespace RecordedPlans {
  *
  * A history made before accepted plans were recorded: it cannot authorize deletion, and still fences plans.
  *
+ * @see {@link UnrecordedPlans.Encoded} for the `kind` and `fenced` fields
  * @category models
  */
 export class UnrecordedPlans extends S.Opaque<UnrecordedPlans, { readonly brand: unique symbol }>()(
@@ -228,6 +243,7 @@ export declare namespace UnrecordedPlans {
   /**
    * The `UnrecordedPlans` shape as it is encoded.
    *
+   * @see {@link UnrecordedPlans} for the schema that checks the `kind` and `fenced` fields
    * @category models
    */
   export interface Encoded {
@@ -239,6 +255,7 @@ export declare namespace UnrecordedPlans {
 /**
  * An import's confirm-plan history, recorded or not, read with the union's own `match` and `guards`.
  *
+ * @see {@link PlanHistory.Encoded} for the input alternatives `RecordedPlans.Encoded` and `UnrecordedPlans.Encoded`
  * @category models
  */
 export const PlanHistory = PlanHistoryKind.mapMembers(() => Tuple.make(RecordedPlans, UnrecordedPlans)).pipe(
@@ -252,6 +269,7 @@ export declare namespace PlanHistory {
   /**
    * The `PlanHistory` shape as it is encoded.
    *
+   * @see {@link PlanHistory} for the schema that distinguishes the cases `RecordedPlans.Encoded` and `UnrecordedPlans.Encoded`
    * @category models
    */
   export type Encoded = RecordedPlans.Encoded | UnrecordedPlans.Encoded
@@ -264,6 +282,7 @@ export declare namespace PlanHistory {
  *
  * The history's two texts, each read as plan ids: `accepted` may instead be `unrecordedPlanHistory`.
  *
+ * @see {@link StoredPlanTexts.Encoded} for the `accepted` and `fenced` fields
  * @category models
  */
 export class StoredPlanTexts extends S.Opaque<StoredPlanTexts, { readonly brand: unique symbol }>()(
@@ -278,6 +297,7 @@ export declare namespace StoredPlanTexts {
   /**
    * The `StoredPlanTexts` shape as it is encoded.
    *
+   * @see {@link StoredPlanTexts} for the schema that checks the `accepted` and `fenced` fields
    * @category models
    */
   export interface Encoded {
@@ -291,10 +311,11 @@ export declare namespace StoredPlanTexts {
  *
  * **Details**
  *
- * The history as the import's state and row hold it (`ConfirmPlanHistory`'s two texts) read as a `PlanHistory`, and
- * written back with the accepted plans' tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
+ * The two texts in {@link ConfirmPlanHistory} decode to a {@link PlanHistory}. Encoding writes the accepted plans'
+ * tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
  * may contain a lowercase sentinel, which also decodes as unknown history.
  *
+ * @see {@link PlanHistoryFromStored.Encoded} for the `accepted` and `fenced` fields
  * @category models
  */
 export const PlanHistoryFromStored = StoredPlanTexts.pipe(
@@ -323,6 +344,7 @@ export declare namespace PlanHistoryFromStored {
   /**
    * The `PlanHistoryFromStored` shape as it is encoded.
    *
+   * @see {@link PlanHistoryFromStored} for the schema that checks the `accepted` and `fenced` fields
    * @category models
    */
   export interface Encoded {

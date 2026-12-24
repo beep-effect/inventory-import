@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6663101b0cda73ac5ce541551e4a77672442b82077c9ab204075ad34a2c2989e",
+  "review_key": "similar-code:review:v1:634176663fa01e968447d2e2dfc22824fc436b7dbc37e72d259fb940327f35fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The mapped parameter and tuple follow the command loader convention. alchemyLayers provides fetch to the registry and adds deflate and proxy services. orchestratorLayers wires sweep, tell and T3 services. The lists share no services or dependency wiring."
+}

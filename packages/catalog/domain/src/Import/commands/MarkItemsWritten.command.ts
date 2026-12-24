@@ -27,6 +27,7 @@ import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
  *
  * Report completion for the plan staged under the confirm's command id.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -48,6 +49,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded extends ItemWriteTotals.Encoded {

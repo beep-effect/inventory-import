@@ -21,6 +21,7 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * confirmed, and the version the replace made. A take-back of that import puts it back while the item is still on
  * that version, and marks the copy `restored`.
  *
+ * @see {@link ReplacedCopy.Encoded} for fields such as `item` and `importId`
  * @category models
  */
 export class ReplacedCopy extends S.Opaque<ReplacedCopy, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace ReplacedCopy {
   /**
    * The `ReplacedCopy` shape as it is encoded.
    *
+   * @see {@link ReplacedCopy} for the schema that checks fields such as `item` and `importId`
    * @category models
    */
   export interface Encoded {

@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  * A rule that makes claims or links, and its version: a better rule is a new version, and a rebuild says which one
  * wrote each row.
  *
+ * @see {@link Rule.Encoded} for the `name` and `version` fields
  * @category models
  */
 export class Rule extends S.Opaque<Rule, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace Rule {
   /**
    * `Rule` on the wire.
    *
+   * @see {@link Rule} for the schema that checks the `name` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -54,6 +56,7 @@ export declare namespace Rule {
  * How far a claim's source is trusted: the harness wrote the relation down, it follows from what the harness wrote,
  * or it is inferred from times and places.
  *
+ * @see {@link Trust.Encoded} for the accepted trust values
  * @category models
  */
 export const Trust = LiteralKit(["Recorded", "Derived", "Inferred"]).pipe(
@@ -64,6 +67,7 @@ export declare namespace Trust {
   /**
    * The encoded form accepted by the `Trust` schema.
    *
+   * @see {@link Trust} for the schema that checks the accepted trust values
    * @category models
    */
   export type Encoded = Trust
@@ -82,6 +86,7 @@ const ClaimKind = LiteralKit(["SameRun", "PartOf", "SpawnedBy"]).pipe(
  *
  * The observation endpoint on the wire.
  *
+ * @see {@link Observation.Encoded} for fields such as `session` and `writer`
  * @category models
  */
 export class Observation extends S.Opaque<Observation, { readonly brand: unique symbol }>()(
@@ -98,6 +103,7 @@ export declare namespace Observation {
   /**
    * The source identity as stored in a claim partition.
    *
+   * @see {@link Observation} for the schema that checks fields such as `session` and `writer`
    * @category models
    */
   export interface Encoded {
@@ -121,6 +127,7 @@ const trust = Trust.pipe(S.annotateKey({ description: "How far its source is tru
  *
  * Two records, from two recorders, are one run.
  *
+ * @see {@link SameRun.Encoded} for fields such as `kind` and `left`
  * @category models
  */
 export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }>()(
@@ -133,6 +140,7 @@ export declare namespace SameRun {
   /**
    * `SameRun` on the wire.
    *
+   * @see {@link SameRun} for the schema that checks fields such as `kind` and `left`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +160,7 @@ export declare namespace SameRun {
  *
  * The left record is part of the right one: a sub-agent's file of its session.
  *
+ * @see {@link PartOf.Encoded} for fields such as `kind` and `left`
  * @category models
  */
 export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>()(
@@ -164,6 +173,7 @@ export declare namespace PartOf {
   /**
    * `PartOf` on the wire.
    *
+   * @see {@link PartOf} for the schema that checks fields such as `kind` and `left`
    * @category models
    */
   export interface Encoded {
@@ -183,6 +193,7 @@ export declare namespace PartOf {
  *
  * The left record was spawned by the right one: a workflow child by its orchestrator.
  *
+ * @see {@link SpawnedBy.Encoded} for fields such as `kind` and `left`
  * @category models
  */
 export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symbol }>()(
@@ -195,6 +206,7 @@ export declare namespace SpawnedBy {
   /**
    * `SpawnedBy` on the wire.
    *
+   * @see {@link SpawnedBy} for the schema that checks fields such as `kind` and `left`
    * @category models
    */
   export interface Encoded {
@@ -210,6 +222,7 @@ export declare namespace SpawnedBy {
 /**
  * A claim about two witness records
  *
+ * @see {@link Claim.Encoded} for the input alternatives including `SameRun.Encoded` and `PartOf.Encoded`
  * @category models
  */
 export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, SpawnedBy)).pipe(
@@ -224,6 +237,7 @@ export declare namespace Claim {
   /**
    * The encoded form accepted by the `Claim` schema.
    *
+   * @see {@link Claim} for the schema that distinguishes the cases including `SameRun.Encoded` and `PartOf.Encoded`
    * @category models
    */
   export type Encoded = SameRun.Encoded | PartOf.Encoded | SpawnedBy.Encoded

@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Which of the three generated files a text is: each has its own lists.
  *
+ * @see {@link FileKind.Encoded} for the input alternatives including `"Owl"` and `"Skos"`
  * @category models
  */
 export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
@@ -56,6 +57,7 @@ export declare namespace FileKind {
   /**
    * `FileKind` on the wire.
    *
+   * @see {@link FileKind} for the schema that distinguishes the cases including `"Owl"` and `"Skos"`
    * @category models
    */
   export type Encoded = "Owl" | "Skos" | "Graph"
@@ -72,6 +74,7 @@ export declare namespace FileKind {
  *
  * The first line at which two texts differ, counted from one, with each text's line there.
  *
+ * @see {@link Difference.Encoded} for fields such as `line` and `projected`
  * @category models
  */
 export class Difference extends S.Opaque<Difference, { readonly brand: unique symbol }>()(
@@ -89,6 +92,7 @@ export declare namespace Difference {
   /**
    * `Difference` on the wire.
    *
+   * @see {@link Difference} for the schema that checks fields such as `line` and `projected`
    * @category models
    */
   export interface Encoded {
@@ -207,6 +211,7 @@ export const differenceSentence: {
  *
  * How a text read back differs from what the writer was given, each triple as its line.
  *
+ * @see {@link Reparse.Encoded} for the `missing` and `extra` fields
  * @category models
  */
 export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }>()(
@@ -223,6 +228,7 @@ export declare namespace Reparse {
   /**
    * `Reparse` on the wire.
    *
+   * @see {@link Reparse} for the schema that checks the `missing` and `extra` fields
    * @category models
    */
   export interface Encoded {
@@ -285,6 +291,7 @@ export const reparse: {
  *
  * What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node.
  *
+ * @see {@link ConstructRule.Encoded} for the input alternatives including `"Predicate"` and `"Type"`
  * @category models
  */
 export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blank"]).pipe(
@@ -295,6 +302,7 @@ export declare namespace ConstructRule {
   /**
    * `ConstructRule` on the wire.
    *
+   * @see {@link ConstructRule} for the schema that distinguishes the cases including `"Predicate"` and `"Type"`
    * @category models
    */
   export type Encoded = "Predicate" | "Type" | "Namespace" | "Blank"
@@ -307,6 +315,7 @@ export declare namespace ConstructRule {
  *
  * One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses.
  *
+ * @see {@link ConstructFinding.Encoded} for fields such as `rule` and `about`
  * @category models
  */
 export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly brand: unique symbol }>()(
@@ -320,6 +329,7 @@ export declare namespace ConstructFinding {
   /**
    * `ConstructFinding` on the wire.
    *
+   * @see {@link ConstructFinding} for the schema that checks fields such as `rule` and `about`
    * @category models
    */
   export interface Encoded {
@@ -336,6 +346,7 @@ export declare namespace ConstructFinding {
  *
  * What gate 3 reads beside the statements: the decoded vocabulary.
  *
+ * @see {@link ConstructInput.Encoded} for fields such as `kind` and `vocabulary`
  * @category models
  */
 export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: unique symbol }>()(
@@ -353,6 +364,7 @@ export declare namespace ConstructInput {
   /**
    * `ConstructInput` on the wire.
    *
+   * @see {@link ConstructInput} for the schema that checks fields such as `kind` and `vocabulary`
    * @category models
    */
   export interface Encoded {

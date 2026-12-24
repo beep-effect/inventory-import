@@ -41,7 +41,7 @@ import { CensusSpan, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
 import type { AttemptRef } from "./CensusCache.service.ts"
 import { CensusCache, CensusCacheLive } from "./CensusCache.service.ts"
 import { CoreQuota } from "./CensusQuota.schema.ts"
-import { IssueComment, OpenIssue } from "./Ci.schema.ts"
+import { IssueAuthor, IssueComment, OpenIssue } from "./Ci.schema.ts"
 import { PullRequestLabels } from "./Hold.schema.ts"
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
@@ -54,6 +54,7 @@ const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to Gi
  *
  * An issue or a pull request of a repository.
  *
+ * @see {@link IssueRef.Encoded} for the `repository` and `number` fields
  * @category models
  */
 export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
@@ -67,6 +68,7 @@ export declare namespace IssueRef {
   /**
    * `IssueRef` on the wire.
    *
+   * @see {@link IssueRef} for the schema that checks the `repository` and `number` fields
    * @category models
    */
   export interface Encoded {
@@ -78,6 +80,7 @@ export declare namespace IssueRef {
 /**
  * A comment's new body
  *
+ * @see {@link CommentEdit.Encoded} for fields such as `repository` and `id`
  * @category models
  */
 export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
@@ -92,6 +95,7 @@ export declare namespace CommentEdit {
   /**
    * `CommentEdit` on the wire.
    *
+   * @see {@link CommentEdit} for the schema that checks fields such as `repository` and `id`
    * @category models
    */
   export interface Encoded {
@@ -108,6 +112,7 @@ export declare namespace CommentEdit {
  *
  * A comment to add to an issue or a pull request.
  *
+ * @see {@link NewComment.Encoded} for fields such as `repository` and `number`
  * @category models
  */
 export class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
@@ -122,6 +127,7 @@ export declare namespace NewComment {
   /**
    * `NewComment` on the wire.
    *
+   * @see {@link NewComment} for the schema that checks fields such as `repository` and `number`
    * @category models
    */
   export interface Encoded {
@@ -138,6 +144,7 @@ export declare namespace NewComment {
  *
  * The open issues of a repository with one label.
  *
+ * @see {@link LabelQuery.Encoded} for the `repository` and `label` fields
  * @category models
  */
 export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
@@ -151,6 +158,7 @@ export declare namespace LabelQuery {
   /**
    * `LabelQuery` on the wire.
    *
+   * @see {@link LabelQuery} for the schema that checks the `repository` and `label` fields
    * @category models
    */
   export interface Encoded {
@@ -162,6 +170,7 @@ export declare namespace LabelQuery {
 /**
  * An issue to open
  *
+ * @see {@link NewIssue.Encoded} for fields such as `repository` and `title`
  * @category models
  */
 export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
@@ -177,6 +186,7 @@ export declare namespace NewIssue {
   /**
    * `NewIssue` on the wire.
    *
+   * @see {@link NewIssue} for the schema that checks fields such as `repository` and `title`
    * @category models
    */
   export interface Encoded {
@@ -190,6 +200,8 @@ export declare namespace NewIssue {
 /**
  * The completed runs of ci.yml made in a window
  *
+ * @see {@link RunsQuery.Encoded} for the `repository` and `span` fields
+ * @see {@link CensusSpan} for the time range covered by the query
  * @category models
  */
 export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(
@@ -203,6 +215,7 @@ export declare namespace RunsQuery {
   /**
    * `RunsQuery` on the wire.
    *
+   * @see {@link RunsQuery} for the schema that checks the `repository` and `span` fields
    * @category models
    */
   export interface Encoded {
@@ -214,6 +227,7 @@ export declare namespace RunsQuery {
 /**
  * A run of a repository
  *
+ * @see {@link RunRef.Encoded} for the `repository` and `id` fields
  * @category models
  */
 export class RunRef extends S.Opaque<RunRef, { readonly brand: unique symbol }>()(
@@ -227,6 +241,7 @@ export declare namespace RunRef {
   /**
    * `RunRef` on the wire.
    *
+   * @see {@link RunRef} for the schema that checks the `repository` and `id` fields
    * @category models
    */
   export interface Encoded {
@@ -238,6 +253,7 @@ export declare namespace RunRef {
 /**
  * Labels to add to an issue or pull request
  *
+ * @see {@link LabelChange.Encoded} for fields such as `repository` and `number`
  * @category models
  */
 export class LabelChange extends S.Opaque<LabelChange, { readonly brand: unique symbol }>()(
@@ -252,6 +268,7 @@ export declare namespace LabelChange {
   /**
    * `LabelChange` on the wire.
    *
+   * @see {@link LabelChange} for the schema that checks fields such as `repository` and `number`
    * @category models
    */
   export interface Encoded {
@@ -264,6 +281,7 @@ export declare namespace LabelChange {
 /**
  * A label to remove from an issue or pull request
  *
+ * @see {@link LabelRemoval.Encoded} for fields such as `repository` and `number`
  * @category models
  */
 export class LabelRemoval extends S.Opaque<LabelRemoval, { readonly brand: unique symbol }>()(
@@ -278,6 +296,7 @@ export declare namespace LabelRemoval {
   /**
    * `LabelRemoval` on the wire.
    *
+   * @see {@link LabelRemoval} for the schema that checks fields such as `repository` and `number`
    * @category models
    */
   export interface Encoded {
@@ -317,8 +336,10 @@ export interface CiGitHubShape {
   readonly editComment: (edit: CommentEdit) => Effect.Effect<void, RepoError>
   /** Adds a comment to an issue or a pull request. */
   readonly addComment: (comment: NewComment) => Effect.Effect<void, RepoError>
-  /** The first hundred open issues and pull requests with a label, as GitHub lists them. */
+  /** Every page of open issues and pull requests with a label, in the order GitHub returns them. */
   readonly openWithLabel: (query: LabelQuery) => Effect.Effect<ReadonlyArray<OpenIssue>, RepoError>
+  /** Closes an issue after recording its passing run. */
+  readonly closeIssue: (issue: IssueRef) => Effect.Effect<void, RepoError>
   /** Opens an issue with one label. */
   readonly openIssue: (issue: NewIssue) => Effect.Effect<void, RepoError>
   /** The checkout's repository, `<owner>/<name>`, as `gh repo view` names it. */
@@ -359,6 +380,8 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
 class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     number: S.Int.pipe(S.annotateKey({ description: "The issue's number" })),
+    body: S.OptionFromOptionalNullOr(body),
+    user: IssueAuthor.pipe(S.annotateKey({ description: "The issue author" }), S.OptionFromOptionalNullOr),
     pull_request: S.Unknown.pipe(
       S.annotateKey({ description: "Present only on a pull request" }),
       S.OptionFromOptionalKey
@@ -371,9 +394,20 @@ const OpenIssueFromWire = IssueOnWire.pipe(
   S.decodeTo(
     S.toType(OpenIssue),
     SchemaTransformation.transform({
-      decode: (item: IssueOnWire) => OpenIssue.make({ number: item.number, pullRequest: O.isSome(item.pull_request) }),
+      decode: (item: IssueOnWire) =>
+        OpenIssue.make({
+          number: item.number,
+          body: item.body,
+          user: item.user,
+          pullRequest: O.isSome(item.pull_request)
+        }),
       encode: (open: OpenIssue) =>
-        IssueOnWire.make({ number: open.number, pull_request: open.pullRequest ? O.some({}) : O.none() })
+        IssueOnWire.make({
+          number: open.number,
+          body: open.body,
+          user: open.user,
+          pull_request: open.pullRequest ? O.some({}) : O.none()
+        })
     })
   ),
   withStatics((schema) => ({
@@ -694,13 +728,33 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
           "-f",
           "state=open",
           "-f",
-          "per_page=100"
+          "per_page=100",
+          "--paginate",
+          "--jq",
+          "tojson"
         ],
         stdin: ""
       })
-      return yield* OpenIssueFromWire.Collection.FromJson.decodeEffect(said).pipe(
-        Effect.mapError(RepoError.fromGhCodecError(step))
+      const pages = yield* Effect.forEach(
+        pageLines(said),
+        (line) =>
+          OpenIssueFromWire.Collection.FromJson.decodeEffect(line).pipe(
+            Effect.mapError(RepoError.fromGhCodecError(step))
+          ),
+        { concurrency: 1 }
       )
+      return A.flatten(pages)
+    })
+
+    const closeIssue: CiGitHubShape["closeIssue"] = Effect.fn("CiGitHub.closeIssue")(function* (
+      issue: IssueRef
+    ): Effect.fn.Return<void, RepoError> {
+      yield* send({
+        step: `Closing #${issue.number}`,
+        method: "PATCH",
+        path: `repos/${issue.repository}/issues/${issue.number}`,
+        document: '{"state":"closed"}'
+      })
     })
 
     const openIssue: CiGitHubShape["openIssue"] = Effect.fn("CiGitHub.openIssue")(function* (
@@ -788,6 +842,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       addComment,
       openWithLabel,
       openIssue,
+      closeIssue,
       repository,
       runsIn,
       runsCount,

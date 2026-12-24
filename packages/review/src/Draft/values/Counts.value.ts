@@ -85,6 +85,7 @@ export const completeCounts = ({
  *
  * How many rows stand where. Needs + cannot + ready + out + stored = total.
  *
+ * @see {@link Counts.Encoded} for fields such as `total` and `needs`
  * @category models
  */
 export const Counts = CountsData.pipe(
@@ -127,6 +128,7 @@ export declare namespace Counts {
   /**
    * `Counts` as it is encoded.
    *
+   * @see {@link Counts} for the schema that checks fields such as `total` and `needs`
    * @category models
    */
   export interface Encoded {

@@ -22,6 +22,7 @@ import {
   changeTaskScope,
   changedSettingReach,
   profileOfRead,
+  savedCallersReached,
   skipsWork
 } from "./CheckProfile.schema.ts"
 import { CheckTier } from "./CheckTier.schema.ts"
@@ -336,7 +337,8 @@ const settingsPartition = (input: {
     Packages: ({ selection }) => filterTasks({ allTasks: CheckTier.tierTasks("ci"), selection }),
     Turbo: ({ tasks: allTasks, selection }) => filterTasks({ allTasks, selection }),
     Laws: ({ shard }) => {
-      if (shard === "Documentation") return skip(`skips: ${firstSetting} reaches no documentation ledger.`)
+      if (shard === "Documentation" || partition.id === "laws-companions")
+        return skip(`skips: ${firstSetting} reaches no documentation ledger.`)
       const runs =
         A.contains(kinds, "Laws") ||
         A.contains(kinds, "Format") ||
@@ -739,6 +741,18 @@ export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: 
   A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
 
 /**
+ * A merge group still runs both caller suites. Only a readable documents-only pull request can finish domain
+ * verification in the plan, and only if it needs neither caller suite.
+ *
+ * @category getters
+ */
+export const verificationSelection = (input: { readonly plan: CiPlan; readonly change: ChangeRead }) => {
+  const savedCallers =
+    input.plan.event === "merge_group" || (input.plan.event === "pull_request" && savedCallersReached(input.change))
+  return { savedCallers, inline: runsLawsInPlan(input) && !savedCallers }
+}
+
+/**
  * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
  * plan, and the required name that waits for it passes that skip. When `lawsInPlan` is true, the `plan` job itself
  * runs the first-stage laws before any heavy job starts, so the separate `laws` matrix job is left out.
@@ -900,11 +914,13 @@ export const lawWidth = (input: {
   readonly parts: ReadonlyArray<PartitionId>
   readonly laws: ReadonlyArray<string>
 }): O.Option<number> => {
-  const widths = A.filterMap(input.table, (partition) =>
-    A.contains(input.parts, partition.id) &&
-    A.isReadonlyArrayNonEmpty(lawsHeldBy({ table: input.table, laws: input.laws, partition }))
-      ? partition.runner.concurrency
-      : O.none()
+  const widths = A.getSomes(
+    A.map(input.table, (partition) =>
+      A.contains(input.parts, partition.id) &&
+      A.isReadonlyArrayNonEmpty(lawsHeldBy({ table: input.table, laws: input.laws, partition }))
+        ? partition.runner.concurrency
+        : O.none()
+    )
   )
   return A.isReadonlyArrayNonEmpty(widths) ? O.some(A.min(widths, Order.Number)) : O.none()
 }

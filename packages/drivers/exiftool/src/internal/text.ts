@@ -28,6 +28,7 @@ import { $I } from "./identity.ts"
  * O.isNone(WritableExtensionText.decodeOption("mp4")) // => true
  * ```
  *
+ * @see {@link WritableExtensionText.Encoded} for the writable extension text supplied as a string
  * @category models
  */
 export const WritableExtensionText = S.String.pipe(
@@ -45,6 +46,7 @@ export declare namespace WritableExtensionText {
   /**
    * {@link WritableExtensionText} as it is encoded: the ending as the file spells it.
    *
+   * @see {@link WritableExtensionText} for the schema that checks the writable extension text supplied as a string
    * @category models
    */
   export type Encoded = string

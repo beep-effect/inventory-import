@@ -128,6 +128,23 @@ it.effect("an admin removes an editor: the member is marked removed, and the cou
   )
 )
 
+it.effect("a second removal is refused and leaves the released account claim alone", () =>
+  story(
+    ...prairieHistory,
+    Story.provide(CurrentActor, sessionOf({ who: ana, role: "admin" })),
+    Story.when(removalOf({ who: bo, by: ana })),
+    Story.then(memberRef(bo), MemberRemoved.Event.make({})),
+    Story.then(prairieRef, LeaveCounted.Event.make({ memberId: bo.memberId, role: "editor", by: ana.memberId })),
+    Story.then(claimRef(bo), released(bo)),
+    Story.when(removalOf({ who: bo, by: ana })),
+    Story.rejected(PersonNotFound.make({})),
+    Story.then(memberRef(bo)),
+    Story.then(prairieRef),
+    Story.then(claimRef(bo)),
+    Story.state(claimRef(bo), MemberAccountState.Free.make({}))
+  )
+)
+
 it.effect("an admin removes themselves while another admin is left", () =>
   story(
     ...prairieHistory,

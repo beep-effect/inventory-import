@@ -55,6 +55,7 @@ export const daysKept = 90
  *
  * One line of the history: the day closed and the count `DayClosed` recorded for it.
  *
+ * @see {@link ClosedDay.Encoded} for the `day` and `calls` fields
  * @category models
  */
 export class ClosedDay extends S.Opaque<ClosedDay, { readonly brand: unique symbol }>()(
@@ -71,6 +72,7 @@ export declare namespace ClosedDay {
   /**
    * The encoded day and count of one closed day.
    *
+   * @see {@link ClosedDay} for the schema that checks the `day` and `calls` fields
    * @category models
    */
   export interface Encoded {
@@ -87,6 +89,7 @@ export declare namespace ClosedDay {
  * Each closed day once, in the order the days were closed, at most the last `daysKept`. A day closed again (a clock
  * behind it reopened it) keeps its place and takes the later count.
  *
+ * @see {@link AllowanceDaysState.Encoded} for the `days` field
  * @category models
  */
 export class AllowanceDaysState extends S.Opaque<AllowanceDaysState, { readonly brand: unique symbol }>()(
@@ -155,6 +158,7 @@ export declare namespace AllowanceDaysState {
   /**
    * The encoded history of closed days.
    *
+   * @see {@link AllowanceDaysState} for the schema that checks the `days` field
    * @category models
    */
   export interface Encoded {
@@ -233,6 +237,8 @@ export const AllowanceDaysLive = AllowanceDays.toLayer(
  *
  * `DaysToClose` lists every organization's open day under this one key.
  *
+ * @see {@link DaysToCloseKey.Encoded} for the `"All"` input for DaysToCloseKey
+ * @see {@link DaysToCloseState} for the state stored under this key
  * @category models
  */
 export const DaysToCloseKey = LiteralKit(["All"]).pipe(
@@ -245,6 +251,7 @@ export declare namespace DaysToCloseKey {
   /**
    * The key as it is stored.
    *
+   * @see {@link DaysToCloseKey} for the schema that checks the `"All"` input for DaysToCloseKey
    * @category models
    */
   export type Encoded = "All"
@@ -257,6 +264,7 @@ export declare namespace DaysToCloseKey {
  *
  * The organization and the day its allowance counts, as the last `CallTaken` named it.
  *
+ * @see {@link OpenDay.Encoded} for the `organizationId` and `day` fields
  * @category models
  */
 export class OpenDay extends S.Opaque<OpenDay, { readonly brand: unique symbol }>()(
@@ -271,6 +279,7 @@ export declare namespace OpenDay {
   /**
    * The encoded organization and day.
    *
+   * @see {@link OpenDay} for the schema that checks the `organizationId` and `day` fields
    * @category models
    */
   export interface Encoded {
@@ -286,6 +295,7 @@ export declare namespace OpenDay {
  *
  * One entry an organization: a call sets the day it counts, a closing of that day takes the entry off.
  *
+ * @see {@link DaysToCloseState.Encoded} for the `open` field
  * @category models
  */
 export class DaysToCloseState extends S.Opaque<DaysToCloseState, { readonly brand: unique symbol }>()(
@@ -399,6 +409,7 @@ export declare namespace DaysToCloseState {
   /**
    * The encoded list of open days.
    *
+   * @see {@link DaysToCloseState} for the schema that checks the `open` field
    * @category models
    */
   export interface Encoded {

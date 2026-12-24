@@ -26,6 +26,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
  *
  * What a confirm did, counted from what is stored once its items are written.
  *
+ * @see {@link BatchCounts.Encoded} for fields such as `created` and `updated`
  * @category models
  */
 export class BatchCounts extends S.Opaque<BatchCounts, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace BatchCounts {
   /**
    * The `BatchCounts` shape as it is encoded.
    *
+   * @see {@link BatchCounts} for the schema that checks fields such as `created` and `updated`
    * @category models
    */
   export interface Encoded {
@@ -65,6 +67,7 @@ export declare namespace BatchCounts {
  *
  * What a take-back did, counted once its items' process has stored it.
  *
+ * @see {@link TakeBackCounts.Encoded} for fields such as `removed` and `restored`
  * @category models
  */
 export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: unique symbol }>()(
@@ -86,6 +89,7 @@ export declare namespace TakeBackCounts {
   /**
    * The `TakeBackCounts` shape as it is encoded.
    *
+   * @see {@link TakeBackCounts} for the schema that checks fields such as `removed` and `restored`
    * @category models
    */
   export interface Encoded {
@@ -105,6 +109,7 @@ export declare namespace TakeBackCounts {
  * One take-back may reverse several confirms, and each of their batches holds the same take-back: `counts` are what the
  * take-back's walk did across all of them, so a reader counts a take-back once, not once a batch.
  *
+ * @see {@link BatchTakeBack.Encoded} for fields such as `id` and `change`
  * @category models
  */
 export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: unique symbol }>()(
@@ -133,6 +138,7 @@ export declare namespace BatchTakeBack {
   /**
    * The `BatchTakeBack` shape as it is encoded.
    *
+   * @see {@link BatchTakeBack} for the schema that checks fields such as `id` and `change`
    * @category models
    */
   export interface Encoded {
@@ -153,6 +159,7 @@ export declare namespace BatchTakeBack {
  *
  * One confirm of an import, as stored: today's `importBatch` row.
  *
+ * @see {@link ImportBatch.Encoded} for fields such as `id` and `importId`
  * @category models
  */
 export class ImportBatch extends S.Opaque<ImportBatch, { readonly brand: unique symbol }>()(
@@ -189,6 +196,7 @@ export declare namespace ImportBatch {
   /**
    * The `ImportBatch` shape as it is encoded.
    *
+   * @see {@link ImportBatch} for the schema that checks fields such as `id` and `importId`
    * @category models
    */
   export interface Encoded {

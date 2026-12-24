@@ -44,12 +44,18 @@ import {
  * **Details**
  *
  * A job counts when it has both `started_at` and `completed_at` and was not skipped; a cancelled job that started
- * counts, since it held a runner. A length of zero or less is 0, and every other job is 0.
+ * counts, since it held a runner. Older caches lack runner ids. For cancellations only, a start at or before creation
+ * then stands in for no assignment. A length of zero or less is 0, and every other job is 0.
  *
  * @category getters
  */
 export const billedMinutes = (job: WorkflowJob): number =>
-  endedAs({ conclusion: job.conclusion, as: ["skipped"] })
+  endedAs({ conclusion: job.conclusion, as: ["skipped"] }) ||
+  (endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) &&
+    O.match(job.runner_id, {
+      onNone: () => O.exists(job.started_at, (started) => DateTime.isLessThanOrEqualTo(started, job.created_at)),
+      onSome: (runner) => !O.exists(runner, (id) => id > 0)
+    }))
     ? 0
     : O.match(O.all({ started: job.started_at, completed: job.completed_at }), {
         onNone: () => 0,
@@ -350,7 +356,7 @@ export const pullsCensusLines = (census: PullsCensus): ReadonlyArray<string> => 
   `ci.yml runs made from ${secondText(census.span.since)} to ${secondText(census.span.until)}`,
   `${groupedCount(census.runsRead)} completed runs read, every event, each at its latest attempt; ${groupedCount(census.earlierAttemptsUnread)} earlier attempts not read, so their jobs are not counted.`,
   mergedLine(census),
-  "Billed job-minutes: each job that started and ended and was not skipped, its length rounded up to a whole minute; a cancelled job that started counts.",
+  "Billed job-minutes: each job that started and ended and was not skipped, its length rounded up to a whole minute; a cancelled job counts only with a runner (older caches infer assignment from a start after creation).",
   "",
   "Runs and billed job-minutes by event",
   ...alignedRows([

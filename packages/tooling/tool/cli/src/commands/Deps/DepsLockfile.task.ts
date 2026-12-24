@@ -51,6 +51,7 @@ const named = S.Record(S.String, S.Unknown)
  *
  * The parts of the root's package.json that point at files bun reads while it resolves.
  *
+ * @see {@link LockInputs.Encoded} for fields such as `patchedDependencies` and `overrides`
  * @category models
  */
 export class LockInputs extends S.Class<LockInputs, { readonly brand: unique symbol }>($I.id("LockInputs"))(
@@ -83,6 +84,7 @@ export declare namespace LockInputs {
   /**
    * The encoded value of `LockInputs`, written out.
    *
+   * @see {@link LockInputs} for the schema that checks fields such as `patchedDependencies` and `overrides`
    * @category models
    */
   export interface Encoded {
@@ -100,6 +102,7 @@ export declare namespace LockInputs {
  *
  * What `deps lockfile` found: bun.lock is current, it is behind, or bun could not resolve it.
  *
+ * @see {@link LockfileFinding.Encoded} for the input alternatives including `Current.Encoded` and `Behind.Encoded`
  * @category models
  */
 export const LockfileFinding = S.TaggedUnion({
@@ -217,6 +220,7 @@ export declare namespace LockfileFinding {
   /**
    * The encoded form accepted by the `LockfileFinding` schema.
    *
+   * @see {@link LockfileFinding} for the schema that distinguishes the cases including `Current.Encoded` and `Behind.Encoded`
    * @category models
    */
   export type Encoded = Current.Encoded | Behind.Encoded | Unresolved.Encoded

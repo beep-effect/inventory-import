@@ -41,6 +41,7 @@ const unixNanosForDisplay = S.BigIntFromString.pipe(
  *
  * The fields the viewer reads from each span.
  *
+ * @see {@link ViewerSpan.Encoded} for fields such as `spanId` and `parentSpanId`
  * @category models
  */
 export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace ViewerSpan {
   /**
    * A span as written in the OTLP payload, with nanosecond time and display attributes.
    *
+   * @see {@link ViewerSpan} for the schema that checks fields such as `spanId` and `parentSpanId`
    * @category models
    */
   export interface Encoded {
@@ -92,6 +94,7 @@ class ResourceSpans extends S.Opaque<ResourceSpans, { readonly brand: unique sym
  *
  * The local viewer's projection of an OTLP traces request.
  *
+ * @see {@link ViewerTrace.Encoded} for the `resourceSpans` field
  * @category models
  */
 export class ViewerTrace extends S.Opaque<ViewerTrace, { readonly brand: unique symbol }>()(
@@ -104,6 +107,7 @@ export declare namespace ViewerTrace {
   /**
    * Spans grouped by resource and instrumentation scope on the wire.
    *
+   * @see {@link ViewerTrace} for the schema that checks the `resourceSpans` field
    * @category models
    */
   export interface Encoded {

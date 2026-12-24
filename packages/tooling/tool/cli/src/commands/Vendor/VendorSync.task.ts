@@ -71,6 +71,7 @@ import {
  *
  * What `vendor sync` says: each package it wrote, then the commit it copied from.
  *
+ * @see {@link VendorSyncFinding.Encoded} for the input alternatives `Vendored.Encoded` and `From.Encoded`
  * @category models
  */
 export const VendorSyncFinding = S.TaggedUnion({
@@ -146,6 +147,7 @@ export declare namespace VendorSyncFinding {
   /**
    * The encoded form accepted by the `VendorSyncFinding` schema.
    *
+   * @see {@link VendorSyncFinding} for the schema that distinguishes the cases `Vendored.Encoded` and `From.Encoded`
    * @category models
    */
   export type Encoded = Vendored.Encoded | From.Encoded
@@ -639,7 +641,7 @@ export const vendorSync: {
           A.appendAll(sources, A.filter(kept, Str.startsWith("src/")))
         )
         const dependencies = R.fromEntries(
-          A.sort(A.append(versioned(sourceDependencies), ["effect", "4.2.1"] as const), byLocale)
+          A.sort(A.append(versioned(sourceDependencies), ["effect", "4.2.2"] as const), byLocale)
         )
         const testDependencies = yield* dependenciesOf(pkg, testFiles)
         const testTexts = yield* Effect.forEach(testFiles, (file) => repo.text(repo.join(target, file)), {
@@ -649,8 +651,8 @@ export const vendorSync: {
           A.sort(
             A.flatten<ReadonlyArray<ReadonlyArray<readonly [string, string]>>>([
               versioned(A.filter(testDependencies, (name) => !R.has(dependencies, name))),
-              A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.2.1"]] : [],
-              A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.2.1"]] : [],
+              A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.2.2"]] : [],
+              A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.2.2"]] : [],
               [["@types/node", "^22.20.7"]],
               [["vitest", "^5.1.2"]]
             ]),

@@ -34,6 +34,7 @@ import { $I } from "./identity.ts"
 /**
  * Inline node kinds built by the engine.
  *
+ * @see {@link InlineNodeType.Encoded} for the input alternatives including `"text"` and `"inlineCode"`
  * @category models
  
  */
@@ -59,6 +60,7 @@ export declare namespace InlineNodeType {
   /**
    * The encoded form accepted by `InlineNodeType`.
    *
+   * @see {@link InlineNodeType} for the schema that distinguishes the cases including `"text"` and `"inlineCode"`
    * @category models
    */
   export type Encoded =

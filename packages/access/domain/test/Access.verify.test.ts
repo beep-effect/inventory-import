@@ -65,6 +65,10 @@ const story = Story.make(Access, { layer: accessHandlersInMemory })
 const decisionsCommitTogether =
   "a decision's events commit on every instance it recorded on, or on none: how a platform commits them is not checked"
 
+/** The line of the two invariants the proof over the whole model cannot read. */
+const countsAndClaimsArePure =
+  "TheCountsAreTheMembers, TheClaimsAreTheMembers are each a pure function: the same result for the same arguments, nothing changed, and a result its place in a state or an event allows"
+
 /** The middleware line: a proof holds for every actor a request context allows, and says nothing of who is let in. */
 const everyCallerIsLetIn = "middleware lets every caller in: who sends a command is anyone its request context allows"
 
@@ -76,7 +80,7 @@ layer(NodeServices.layer)("Access", (it) => {
       // thirty-two of the four decisions and the relation.
       expect(A.isReadonlyArrayNonEmpty(mustStayProved)).toBe(true)
       expect(mustStayProved).toHaveLength(37)
-      const report = yield* Verify.report(Access, {
+      const report = yield* Verify.replayed(Access, {
         apis: [AccessMemberApi, AccessServerApi, AccessAdminApi],
         story,
         source: new URL("../src/Access.model.ts", import.meta.url),
@@ -92,10 +96,13 @@ layer(NodeServices.layer)("Access", (it) => {
         undone: [],
         relocked: []
       })
-      // What the lines above take for granted, in Verify's words: seven lines, with these two among them. Who is let in
-      // is the session's, not this search's, and a decision's commit is the host's.
-      expect(report.assumptions, said).toHaveLength(7)
-      expect(report.assumptions, said).toEqual(expect.arrayContaining([everyCallerIsLetIn, decisionsCommitTogether]))
+      // What the lines above take for granted, in Verify's words: eight lines, with these three among them. Who is let in
+      // is the session's, not this search's, and a decision's commit is the host's. The two invariants are read by the
+      // search. Only the proof over the whole model cannot read them: it takes them as given and proves nothing of them.
+      expect(report.assumptions, said).toHaveLength(8)
+      expect(report.assumptions, said).toEqual(
+        expect.arrayContaining([everyCallerIsLetIn, decisionsCommitTogether, countsAndClaimsArePure])
+      )
     }),
     3_000_000
   )

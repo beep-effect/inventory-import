@@ -23,6 +23,7 @@ const defaultThrottleFallbackEffect = Effect.succeed(Duration.seconds(60))
 /**
  * Bounded retry settings for QuickBooks Online HTTP transport
  *
+ * @see {@link QuickBooksRetryConfig.Encoded} for fields such as `maxRetries` and `baseDelay`
  * @category models
  */
 export class QuickBooksRetryConfig extends S.Opaque<QuickBooksRetryConfig, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace QuickBooksRetryConfig {
   /**
    * Encoded retry configuration.
    *
+   * @see {@link QuickBooksRetryConfig} for the schema that checks fields such as `maxRetries` and `baseDelay`
    * @category models
    */
   export interface Encoded {

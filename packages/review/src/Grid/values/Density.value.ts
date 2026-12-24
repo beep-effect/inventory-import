@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * 36 px rows, or 44 px with more air between them.
  *
+ * @see {@link Density.Encoded} for the input alternatives `"Compact"` and `"Comfortable"`
  * @category models
  */
 export const Density = LiteralKit(["Compact", "Comfortable"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace Density {
   /**
    * `Density` as it is stored.
    *
+   * @see {@link Density} for the schema that distinguishes the cases `"Compact"` and `"Comfortable"`
    * @category models
    */
   export type Encoded = "Compact" | "Comfortable"

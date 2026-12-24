@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:603f06128b7bcdf6cf358355fbacfc4fcfffde4ba0a9fca36f1dd554d731f1b3",
+  "review_key": "similar-code:review:v1:458f72f91342176c4d55b67a6ff924414a8b91d161d5fb6c6d4fd43daf09a997",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undoing a group records the resulting change number in its Undone standing. An import entering Removed must have finished its item walk before the step, regardless of group undo numbers."
+}

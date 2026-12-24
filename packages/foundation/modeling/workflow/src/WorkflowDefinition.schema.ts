@@ -19,6 +19,7 @@ const emptyNames = Effect.succeed<ReadonlyArray<CatalogName>>([])
 /**
  * One state a workflow can be in
  *
+ * @see {@link WorkflowState.Encoded} for the `name` and `ending` fields
  * @category models
  */
 export class WorkflowState extends S.Class<WorkflowState, { readonly brand: unique symbol }>($I.id("WorkflowState"))(
@@ -35,6 +36,7 @@ export declare namespace WorkflowState {
   /**
    * One state as stored.
    *
+   * @see {@link WorkflowState} for the schema that checks the `name` and `ending` fields
    * @category models
    */
   export interface Encoded {
@@ -51,6 +53,7 @@ export declare namespace WorkflowState {
  * Guards and actions are names. The transition holds no code. An empty list of either is a transition that names
  * none, and a missing list is read as empty.
  *
+ * @see {@link Transition.Encoded} for fields such as `from` and `event`
  * @category models
  */
 export class Transition extends S.Class<Transition, { readonly brand: unique symbol }>($I.id("Transition"))(
@@ -78,6 +81,7 @@ export declare namespace Transition {
   /**
    * One transition as stored. Guard and action lists may be omitted, and are then empty.
    *
+   * @see {@link Transition} for the schema that checks fields such as `from` and `event`
    * @category models
    */
   export interface Encoded {
@@ -103,6 +107,7 @@ const emptyTransitions = Effect.succeed<ReadonlyArray<Transition>>([])
  * Its states, where it starts, and its transitions. The version counts from 1. A snapshot keeps the whole definition
  * it started on, so a later version does not change a workflow that is already running.
  *
+ * @see {@link WorkflowDefinition.Encoded} for fields such as `id` and `version`
  * @category models
  */
 export class WorkflowDefinition extends S.Class<WorkflowDefinition, { readonly brand: unique symbol }>(
@@ -134,6 +139,7 @@ export declare namespace WorkflowDefinition {
   /**
    * A definition as stored. The transition list may be omitted, and is then empty.
    *
+   * @see {@link WorkflowDefinition} for the schema that checks fields such as `id` and `version`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +158,7 @@ export declare namespace WorkflowDefinition {
  *
  * The payload is what the catalogue decodes.
  *
+ * @see {@link WorkflowEvent.Encoded} for the `name` and `payload` fields
  * @category models
  */
 export class WorkflowEvent extends S.Class<WorkflowEvent, { readonly brand: unique symbol }>($I.id("WorkflowEvent"))(
@@ -169,6 +176,7 @@ export declare namespace WorkflowEvent {
   /**
    * An event as stored.
    *
+   * @see {@link WorkflowEvent} for the schema that checks the `name` and `payload` fields
    * @category models
    */
   export interface Encoded {

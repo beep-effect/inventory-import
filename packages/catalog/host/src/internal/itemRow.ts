@@ -71,6 +71,7 @@ const GeneratedRow = S.declare<RowValues>(StoredColumns.is, {
  * An item as SQLite stores it, decoded by both item readers. The compatibility reader accepts the stored columns
  * independently. Generation projects a valid Stocking case to the two columns the table checks together.
  *
+ * @see {@link ItemRow.Encoded} for fields such as `isActive` and `discontinuedOn`
  * @category models
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
@@ -89,6 +90,7 @@ export declare namespace ItemRow {
   /**
    * Selected item columns with numeric flags and JSON text for compound values.
    *
+   * @see {@link ItemRow} for the schema that checks fields such as `isActive` and `discontinuedOn`
    * @category models
    */
   export interface Encoded extends Omit<
@@ -119,9 +121,10 @@ export const storedItem = (row: ItemRow): StoredItem => {
  *
  * **Details**
  *
- * An item row read as the item it holds, in one decode: every reader of items takes it as its result. Items are
+ * A single decode reads the item from an {@link ItemRow}. Every reader of items takes it as its result. Items are
  * written by their own insert and edit schemas, so this codec does not encode.
  *
+ * @see {@link StoredItemFromRow.Encoded} for the `ItemRow.Encoded` input for StoredItemFromRow
  * @category models
  */
 export const StoredItemFromRow = ItemRow.pipe(
@@ -138,6 +141,8 @@ export declare namespace StoredItemFromRow {
   /**
    * The selected item as SQLite stores it, before the item row is decoded.
    *
+   * @see {@link StoredItemFromRow} for the schema that checks the `ItemRow.Encoded` input for StoredItemFromRow
+   * @see {@link ItemRow.Encoded} for the stored item columns this alias reuses
    * @category models
    */
   export type Encoded = ItemRow.Encoded

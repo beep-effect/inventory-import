@@ -73,6 +73,7 @@ const dimensionsBoxesFor = (words: WordsShape) =>
 /**
  * The dimensions popover's boxes, each read as the import reads the cell
  *
+ * @see {@link DimensionsBoxes.Encoded} for fields such as `length` and `width`
  * @category models
  */
 export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
@@ -87,6 +88,7 @@ export declare namespace DimensionsBoxes {
   /**
    * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
    *
+   * @see {@link DimensionsBoxes} for the schema that checks input fields such as `length` and `width`
    * @category models
    */
   export interface Encoded {
@@ -103,10 +105,9 @@ export declare namespace DimensionsBoxes {
  *
  * **Details**
  *
- * The contract checks the dimensions after the form decodes its boxes.
+ * The form decodes {@link DimensionsBoxes} into {@link Dimensions}, which the contract checks.
  *
- * The item's dimensions the popover's boxes read into.
- *
+ * @see {@link DimensionsForm.Encoded} for the `DimensionsBoxes.Encoded` input for DimensionsForm
  * @category models
  */
 export const DimensionsForm = DimensionsBoxes.pipe(
@@ -118,8 +119,9 @@ export type DimensionsForm = typeof DimensionsForm.Type
 
 export declare namespace DimensionsForm {
   /**
-   * What the dimensions popover holds as typed: the text of each measurement and the unit chosen.
+   * The text of each measurement and the chosen unit, as held in {@link DimensionsBoxes.Encoded}.
    *
+   * @see {@link DimensionsForm} for the schema that checks the `DimensionsBoxes.Encoded` input for DimensionsForm
    * @category models
    */
   export type Encoded = DimensionsBoxes.Encoded

@@ -26,6 +26,7 @@ import * as SuggestionPassEnded from "../events/SuggestionPassEnded.event.ts"
  * who pressed. It never rejects, as a scheduled command must not: for a pass that already ended, another pass, an
  * import that is no longer open, another organization's member or a viewer it records nothing.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -51,6 +52,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

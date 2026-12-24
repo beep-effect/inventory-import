@@ -101,6 +101,7 @@ const open: {
  *
  * The questions and allowed categories sent to the suggestion model.
  *
+ * @see {@link SuggestDigest.Encoded} for fields such as `rowsWithoutName` and `rowsWithoutCategory`
  * @category models
  */
 export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: unique symbol }>()(
@@ -123,6 +124,7 @@ export declare namespace SuggestDigest {
   /**
    * The `SuggestDigest` shape as it is encoded.
    *
+   * @see {@link SuggestDigest} for the schema that checks fields such as `rowsWithoutName` and `rowsWithoutCategory`
    * @category models
    */
   export interface Encoded {
@@ -242,6 +244,7 @@ export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
  *
  * One answer the guard turned down, and why, in a sentence.
  *
+ * @see {@link Refused.Encoded} for the `what` and `why` fields
  * @category models
  */
 export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
@@ -255,6 +258,7 @@ export declare namespace Refused {
   /**
    * The `Refused` shape as it is encoded.
    *
+   * @see {@link Refused} for the schema that checks the `what` and `why` fields
    * @category models
    */
   export interface Encoded {
@@ -294,6 +298,7 @@ class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique s
  *
  * A checked suggestion before it receives its storage identity.
  *
+ * @see {@link ProposedSuggestion.Encoded} for the name, category and column suggestions before storage assigns an id
  * @category models
  */
 export const ProposedSuggestion = SuggestionKind.mapMembers(() =>
@@ -307,6 +312,7 @@ export declare namespace ProposedSuggestion {
   /**
    * The `ProposedSuggestion` shape as it is encoded.
    *
+   * @see {@link ProposedSuggestion} for the schema that checks the name, category and column suggestions before storage assigns an id
    * @category models
    */
   export type Encoded =

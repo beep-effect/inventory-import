@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One match's take-back as the draft reads it: the revision the match wrote, and the rows it names.
  *
+ * @see {@link TakenBackAt.Encoded} for the `revision` and `rows` fields
  * @category models
  */
 export class TakenBackAt extends S.Opaque<TakenBackAt, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace TakenBackAt {
   /**
    * The encoded form accepted by the `TakenBackAt` schema, with `revision`, `rows`.
    *
+   * @see {@link TakenBackAt} for the schema that checks the `revision` and `rows` fields
    * @category models
    */
   export interface Encoded {

@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A table, and the days of its partitions to read; no days reads them all.
  *
+ * @see {@link TableRequest.Encoded} for fields such as `table` and `from`
  * @category models
  */
 export class TableRequest extends S.Opaque<TableRequest, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace TableRequest {
   /**
    * `TableRequest` on the wire.
    *
+   * @see {@link TableRequest} for the schema that checks fields such as `table` and `from`
    * @category models
    */
   export interface Encoded {

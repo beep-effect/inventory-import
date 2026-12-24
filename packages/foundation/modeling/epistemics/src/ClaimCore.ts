@@ -65,6 +65,7 @@ const CoreRefusal = LiteralKit([
  * ClaimCoreInvalid.make({ reason: "InvalidRecord" }).reason // => "InvalidRecord"
  * ```
  *
+ * @see {@link ClaimCoreInvalid.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class ClaimCoreInvalid extends S.TaggedError<ClaimCoreInvalid, { readonly brand: unique symbol }>(
@@ -75,6 +76,7 @@ export declare namespace ClaimCoreInvalid {
   /**
    * Encoded representation of {@link ClaimCoreInvalid}.
    *
+   * @see {@link ClaimCoreInvalid} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

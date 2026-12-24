@@ -163,6 +163,7 @@ const classifyPattern: {
  * Result.isSuccess(compiled) && compiled.success.matches("packages/legacy") // => false
  * ```
  *
+ * @see {@link GlobSet.Encoded} for the `patterns` field
  * @category models
  */
 export class GlobSet extends S.Class<GlobSet, { readonly brand: unique symbol }>($I.id("GlobSet"))(
@@ -434,6 +435,7 @@ export declare namespace GlobSet {
   /**
    * `GlobSet` as it is encoded.
    *
+   * @see {@link GlobSet} for the schema that checks the `patterns` field
    * @category models
    */
   export interface Encoded {

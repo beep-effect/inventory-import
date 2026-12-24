@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * A notice or action shown while reviewing an import.
  *
+ * @see {@link ReviewNotice.Encoded} for the cases tagged `DownloadRow` and `DownloadReason` among others
  * @category models
  */
 export const ReviewNotice = S.TaggedUnion({
@@ -60,6 +61,7 @@ export declare namespace ReviewNotice {
   /**
    * The encoded form accepted by the `ReviewNotice` schema.
    *
+   * @see {@link ReviewNotice} for the schema that checks the cases tagged `DownloadRow` and `DownloadReason` among others
    * @category models
    */
   export type Encoded =

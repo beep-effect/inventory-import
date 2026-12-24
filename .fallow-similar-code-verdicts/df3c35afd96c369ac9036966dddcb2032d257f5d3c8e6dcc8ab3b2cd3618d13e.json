@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df3c35afd96c369ac9036966dddcb2032d257f5d3c8e6dcc8ab3b2cd3618d13e",
+  "review_key": "similar-code:review:v1:26b379583cb62c1de78c61f9f300c33e6ac38246e7548d1f89a09d75d6c58ead",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The seen value must match the previous change for TakeBackImport, ReopenImport and RemoveImport. A current press can still arrive mid-walk, so removal needs its own state rule."
+}

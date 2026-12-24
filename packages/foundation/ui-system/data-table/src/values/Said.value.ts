@@ -17,6 +17,7 @@ import { $I } from "../internal/identity.ts"
  * owner's words where a level gives words for it (a code reads "Each"), else the value as written (a code its list
  * does not hold, a value of another type). Either way it says a text; which one is told apart.
  *
+ * @see {@link Said.Encoded} for the cases tagged `InWords` and `AsWritten`
  * @category models
  */
 export const Said = S.TaggedUnion({
@@ -34,6 +35,7 @@ export declare namespace Said {
   /**
    * Encoded form of {@link Said}.
    *
+   * @see {@link Said} for the schema that checks the cases tagged `InWords` and `AsWritten`
    * @category models
    */
   export type Encoded =

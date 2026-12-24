@@ -12,6 +12,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A vendor recovered into its complete form, even when its file cell was cut short
  *
+ * @see {@link VendorDraft.Encoded} for fields such as `name` and `sku`
  * @category models
  */
 export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace VendorDraft {
   /**
    * The encoded form accepted by the `VendorDraft` schema.
    *
+   * @see {@link VendorDraft} for the schema that checks fields such as `name` and `sku`
    * @category models
    */
   export interface Encoded {

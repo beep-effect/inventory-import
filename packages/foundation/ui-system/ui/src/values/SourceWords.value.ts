@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
  *
  * The short tag, accessible words and tooltip for one attribution source.
  *
+ * @see {@link SourceWords.Encoded} for fields such as `tag` and `hidden`
  * @category models
  */
 export class SourceWords extends S.Opaque<SourceWords, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace SourceWords {
   /**
    * The three plain text fields of the attribution copy.
    *
+   * @see {@link SourceWords} for the schema that checks fields such as `tag` and `hidden`
    * @category models
    */
   export interface Encoded {

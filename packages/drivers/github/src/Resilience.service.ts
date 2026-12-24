@@ -43,6 +43,7 @@ import { $I } from "./internal/identity.ts"
  * CredentialFingerprint.make("012345abcdef") // => "012345abcdef"
  * ```
  *
+ * @see {@link CredentialFingerprint.Encoded} for the twelve lowercase hexadecimal digits
  * @category models
  */
 export const CredentialFingerprint = S.String.check(S.isPattern(/^[0-9a-f]{12}$/)).pipe(
@@ -56,6 +57,7 @@ export declare namespace CredentialFingerprint {
   /**
    * {@link CredentialFingerprint} as it is encoded.
    *
+   * @see {@link CredentialFingerprint} for the schema that checks the twelve lowercase hexadecimal digits
    * @category models
    */
   export type Encoded = string
@@ -111,6 +113,7 @@ export const credentialFingerprint = Effect.fn("Resilience.credentialFingerprint
  * GitHubRateLimitResource.is.graphql("graphql") // => true
  * ```
  *
+ * @see {@link GitHubRateLimitResource.Encoded} for the input alternatives including `"core"` and `"graphql"`
  * @category models
  */
 // literal-case: GitHub's x-ratelimit-resource bucket names, and the closed unknown that stands in for an absent one
@@ -143,6 +146,7 @@ export declare namespace GitHubRateLimitResource {
   /**
    * {@link GitHubRateLimitResource} as it is encoded.
    *
+   * @see {@link GitHubRateLimitResource} for the schema that distinguishes the cases including `"core"` and `"graphql"`
    * @category models
    */
   export type Encoded =
@@ -182,6 +186,7 @@ export declare namespace GitHubRateLimitResource {
  * RateLimitSnapshot.make({ remaining: 0, limit: 5000, resetEpochSeconds: 60 }).resource // => "unknown"
  * ```
  *
+ * @see {@link RateLimitSnapshot.Encoded} for fields such as `remaining` and `limit`
  * @category models
  */
 export class RateLimitSnapshot extends S.Class<RateLimitSnapshot, { readonly brand: unique symbol }>(
@@ -275,6 +280,7 @@ export declare namespace RateLimitSnapshot {
   /**
    * {@link RateLimitSnapshot} as it is encoded.
    *
+   * @see {@link RateLimitSnapshot} for the schema that checks fields such as `remaining` and `limit`
    * @category models
    */
   export interface Encoded {
@@ -297,6 +303,7 @@ export declare namespace RateLimitSnapshot {
  * RateLimitRequestKind.is.Graphql("Graphql") // => true
  * ```
  *
+ * @see {@link RateLimitRequestKind.Encoded} for the input alternatives `"Rest"` and `"Graphql"`
  * @category models
  */
 export const RateLimitRequestKind = LiteralKit(["Rest", "Graphql"]).pipe(
@@ -311,6 +318,7 @@ export declare namespace RateLimitRequestKind {
   /**
    * {@link RateLimitRequestKind} as it is encoded.
    *
+   * @see {@link RateLimitRequestKind} for the schema that distinguishes the cases `"Rest"` and `"Graphql"`
    * @category models
    */
   export type Encoded = "Rest" | "Graphql"
@@ -334,6 +342,7 @@ export declare namespace RateLimitRequestKind {
  * RateLimitOutcome.is.RateLimited("RateLimited") // => true
  * ```
  *
+ * @see {@link RateLimitOutcome.Encoded} for the input alternatives including `"Ok"` and `"NotModified"`
  * @category models
  */
 export const RateLimitOutcome = LiteralKit(["Ok", "NotModified", "RateLimited", "SecondaryLimited", "Error"]).pipe(
@@ -346,6 +355,7 @@ export declare namespace RateLimitOutcome {
   /**
    * {@link RateLimitOutcome} as it is encoded.
    *
+   * @see {@link RateLimitOutcome} for the schema that distinguishes the cases including `"Ok"` and `"NotModified"`
    * @category models
    */
   export type Encoded = "Ok" | "NotModified" | "RateLimited" | "SecondaryLimited" | "Error"
@@ -368,6 +378,7 @@ export declare namespace RateLimitOutcome {
  * RateLimitCredential.is.AppJwt("AppJwt") // => true
  * ```
  *
+ * @see {@link RateLimitCredential.Encoded} for the input alternatives including `"Token"` and `"AppJwt"`
  * @category models
  */
 export const RateLimitCredential = LiteralKit(["Token", "AppJwt", "Unauthenticated"]).pipe(
@@ -380,6 +391,7 @@ export declare namespace RateLimitCredential {
   /**
    * {@link RateLimitCredential} as it is encoded.
    *
+   * @see {@link RateLimitCredential} for the schema that distinguishes the cases including `"Token"` and `"AppJwt"`
    * @category models
    */
   export type Encoded = "Token" | "AppJwt" | "Unauthenticated"
@@ -417,6 +429,7 @@ export declare namespace RateLimitCredential {
  * observation.snapshot.resource // => "core"
  * ```
  *
+ * @see {@link RateLimitObservation.Encoded} for fields such as `fingerprint` and `snapshot`
  * @category models
  */
 export class RateLimitObservation extends S.Opaque<RateLimitObservation, { readonly brand: unique symbol }>()(
@@ -460,6 +473,7 @@ export declare namespace RateLimitObservation {
   /**
    * {@link RateLimitObservation} as it is encoded.
    *
+   * @see {@link RateLimitObservation} for the schema that checks fields such as `fingerprint` and `snapshot`
    * @category models
    */
   export interface Encoded {
@@ -534,7 +548,7 @@ export const RateLimitSink: Context.Reference<RateLimitSinkShape> = Context.Refe
  * Declared structurally so this module imports no error class. That keeps the
  * policy usable for both the REST and the GraphQL error without either of them
  * importing the other, and it makes every policy decision testable against a
- * two-field literal instead of a constructed error. The policy's members take
+ * two-field literal instead of a constructed error. The members of {@link RetryPolicy} take
  * {@link RetryableFailure.Encoded}, so any error carrying the two fields is
  * accepted as it is.
  *
@@ -546,6 +560,7 @@ export const RateLimitSink: Context.Reference<RateLimitSinkShape> = Context.Refe
  * RetryableFailure.make({ retryable: true, retryAfterMillis: 2000 }).retryAfterMillis // => 2000
  * ```
  *
+ * @see {@link RetryableFailure.Encoded} for the `retryAfterMillis` and `retryable` fields
  * @category models
  */
 export class RetryableFailure extends S.Opaque<RetryableFailure, { readonly brand: unique symbol }>()(
@@ -568,6 +583,7 @@ export declare namespace RetryableFailure {
    * The plain two-field shape every policy member accepts, which `GitHubError`
    * and `GitHubGraphQlError` already satisfy.
    *
+   * @see {@link RetryableFailure} for the schema that checks the `retryAfterMillis` and `retryable` fields
    * @category models
    */
   export interface Encoded {
@@ -605,6 +621,7 @@ export declare namespace RetryableFailure {
  * policy.maxRetries // => 2
  * ```
  *
+ * @see {@link RetryPolicy.Encoded} for fields such as `maxRetries` and `baseDelay`
  * @category models
  */
 export class RetryPolicy extends S.Class<RetryPolicy, { readonly brand: unique symbol }>($I.id("RetryPolicy"))(
@@ -831,6 +848,7 @@ export declare namespace RetryPolicy {
   /**
    * {@link RetryPolicy} as it is encoded.
    *
+   * @see {@link RetryPolicy} for the schema that checks fields such as `maxRetries` and `baseDelay`
    * @category models
    */
   export interface Encoded {
@@ -848,7 +866,7 @@ export declare namespace RetryPolicy {
  * **Details**
  *
  * A policy carries a `Schedule` builder and a predicate, so where it is service configuration (a client's options)
- * it is never wire data: the encoded side is the policy itself, and a caller passes `RetryPolicy.default`,
+ * the encoded side is the {@link RetryPolicy} itself. A caller passes `RetryPolicy.default`,
  * `RetryPolicy.none` or a policy it made.
  *
  * **Example** (Accept the default policy)
@@ -860,6 +878,7 @@ export declare namespace RetryPolicy {
  * RetryPolicySchema.is({ maxRetries: 4 }) // => false
  * ```
  *
+ * @see {@link RetryPolicySchema.Encoded} for the constructed retry policy passed as configuration
  * @category models
  */
 export const RetryPolicySchema = S.declare((u: unknown): u is RetryPolicy => RetryPolicy.is(u)).pipe(
@@ -873,6 +892,7 @@ export declare namespace RetryPolicySchema {
   /**
    * {@link RetryPolicySchema} as it is encoded: the policy itself.
    *
+   * @see {@link RetryPolicySchema} for the schema that accepts a constructed retry policy
    * @category models
    */
   export type Encoded = RetryPolicy

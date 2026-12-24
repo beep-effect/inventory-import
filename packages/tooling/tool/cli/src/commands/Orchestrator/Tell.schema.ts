@@ -4,7 +4,7 @@
  *
  * **Details**
  *
- * Must not break: a job is told once. The kept line is what makes it so, and it holds the job's id, its pull request,
+ * Must not break: a recorded job is never repeated. The kept line is what makes it so, and it holds the job's id, its pull request,
  * its name and two instants, never a log line or a path. A message goes only to a thread that `orchestrator route`
  * finds for the pull request; nothing here names a thread of its own.
  *
@@ -45,11 +45,13 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or G
 /**
  * A job that ended red on the head of an open pull request
  *
+ * @see {@link FailedJob.Encoded} for fields such as `pull` and `workflow`
  * @category models
  */
 export class FailedJob extends S.Opaque<FailedJob, { readonly brand: unique symbol }>()(
   S.Struct({
     pull: pullKey,
+    head: S.NonEmptyString.annotateKey({ description: "The commit checked by the failed run" }),
     workflow: S.String.pipe(S.annotateKey({ description: "The workflow the job is a job of" })),
     file: S.String.pipe(S.annotateKey({ description: "The workflow's file; empty when GitHub does not name it" })),
     runId: S.Int.pipe(S.annotateKey({ description: "The workflow run the job is in" })),
@@ -63,10 +65,12 @@ export declare namespace FailedJob {
   /**
    * `FailedJob` on the wire.
    *
+   * @see {@link FailedJob} for the schema that checks fields such as `pull` and `workflow`
    * @category models
    */
   export interface Encoded {
     readonly pull: number
+    readonly head: string
     readonly workflow: string
     readonly file: string
     readonly runId: number
@@ -79,6 +83,7 @@ export declare namespace FailedJob {
 /**
  * How loud a check run's annotation is
  *
+ * @see {@link AnnotationLevel.Encoded} for the input alternatives including `"notice"` and `"warning"`
  * @category models
  */
 // literal-case: GitHub's annotation levels, as its REST API writes them
@@ -92,6 +97,7 @@ export declare namespace AnnotationLevel {
   /**
    * `AnnotationLevel` on the wire.
    *
+   * @see {@link AnnotationLevel} for the schema that distinguishes the cases including `"notice"` and `"warning"`
    * @category models
    */
   export type Encoded = "notice" | "warning" | "failure"
@@ -105,6 +111,7 @@ export declare namespace AnnotationLevel {
  * A job's log holds an annotation's words but not its file: the runner writes the file only to the check run. The
  * path `.github` is the runner's own annotation of the workflow, such as the exit code, which names no file.
  *
+ * @see {@link JobAnnotation.Encoded} for fields such as `path` and `start_line`
  * @category models
  */
 export class JobAnnotation extends S.Opaque<JobAnnotation, { readonly brand: unique symbol }>()(
@@ -130,6 +137,7 @@ export declare namespace JobAnnotation {
   /**
    * `JobAnnotation` on the wire.
    *
+   * @see {@link JobAnnotation} for the schema that checks fields such as `path` and `start_line`
    * @category models
    */
   export interface Encoded {
@@ -143,6 +151,7 @@ export declare namespace JobAnnotation {
 /**
  * An open pull request with its body and the jobs that ended red on its head
  *
+ * @see {@link TellPull.Encoded} for fields such as `number` and `body`
  * @category models
  */
 export class TellPull extends S.Opaque<TellPull, { readonly brand: unique symbol }>()(
@@ -161,6 +170,7 @@ export declare namespace TellPull {
   /**
    * `TellPull` on the wire.
    *
+   * @see {@link TellPull} for the schema that checks fields such as `number` and `body`
    * @category models
    */
   export interface Encoded {
@@ -178,6 +188,7 @@ export declare namespace TellPull {
  * `lines` are the first lines of the failing step's output that say what refused, with their time stamps and colours
  * taken off, and `more` counts the rest.
  *
+ * @see {@link ToldJob.Encoded} for fields such as `job` and `lines`
  * @category models
  */
 export class ToldJob extends S.Opaque<ToldJob, { readonly brand: unique symbol }>()(
@@ -194,6 +205,7 @@ export declare namespace ToldJob {
   /**
    * `ToldJob` on the wire.
    *
+   * @see {@link ToldJob} for the schema that checks fields such as `job` and `lines`
    * @category models
    */
   export interface Encoded {
@@ -208,13 +220,15 @@ export declare namespace ToldJob {
  *
  * **Details**
  *
- * `Sent` when the T3 CLI took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
- * the next pass; `Unreachable` when `orchestrator route` found no T3 thread for the pull request, with what it found
- * in words.
+ * `Skipped` when the pull request closed or changed head. `Sent` when the T3 CLI took the message and `Drafted`
+ * when a dry run wrote it. `SendFailed` names a thread that deferred the pull request or a failed lookup or send.
+ * Those jobs can be retried until they age out. `Unreachable` means the route found no T3 thread.
  *
+ * @see {@link TellDelivery.Encoded} for the cases tagged `Sent` and `Drafted` among others
  * @category models
  */
 export const TellDelivery = S.TaggedUnion({
+  Skipped: { pull: pullKey, threadId: threadKey, jobs: jobsKey, said: saidKey },
   Sent: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
   Drafted: {
     pull: pullKey,
@@ -236,9 +250,17 @@ export declare namespace TellDelivery {
   /**
    * What became of one message, written out
    *
+   * @see {@link TellDelivery} for the schema that checks the cases tagged `Sent` and `Drafted` among others
    * @category models
    */
   export type Encoded =
+    | {
+        readonly _tag: "Skipped"
+        readonly pull: number
+        readonly threadId: string
+        readonly jobs: ReadonlyArray<number>
+        readonly said: string
+      }
     | { readonly _tag: "Sent"; readonly pull: number; readonly threadId: string; readonly jobs: ReadonlyArray<number> }
     | {
         readonly _tag: "Drafted"
@@ -265,6 +287,7 @@ export declare namespace TellDelivery {
 /**
  * How a told job's message ended, as its kept line says it
  *
+ * @see {@link ToldOutcome.Encoded} for the accepted told outcome values
  * @category models
  */
 export const ToldOutcome = LiteralKit(["Sent", "Unreachable"]).pipe(
@@ -277,6 +300,7 @@ export declare namespace ToldOutcome {
   /**
    * The encoded form accepted by the `ToldOutcome` schema.
    *
+   * @see {@link ToldOutcome} for the schema that checks the accepted told outcome values
    * @category models
    */
   export type Encoded = ToldOutcome
@@ -290,6 +314,7 @@ export declare namespace ToldOutcome {
  * Kept in `<git common dir>/beep/told.ndjson`. `endedAt` is when the check refused and `toldAt` when its lines
  * reached the owner's thread: the refusal's read, for a job the record says was sent.
  *
+ * @see {@link ToldEntry.Encoded} for fields such as `jobId` and `pull`
  * @category models
  */
 export class ToldEntry extends S.Opaque<ToldEntry, { readonly brand: unique symbol }>()(
@@ -311,6 +336,7 @@ export declare namespace ToldEntry {
   /**
    * `ToldEntry` on the wire.
    *
+   * @see {@link ToldEntry} for the schema that checks fields such as `jobId` and `pull`
    * @category models
    */
   export interface Encoded {
@@ -330,8 +356,9 @@ export declare namespace ToldEntry {
  *
  * `Elsewhere` when this machine is not the one the role's holder runs on, so another machine's timer tells;
  * `NoHolder` when the record names nobody; `RecordUnread` when it could not be read; `Ran` otherwise, with each
- * message and the failed jobs left for the next pass because a pass reads a bounded number of logs.
+ * delivery outcome and a count of new jobs whose logs were deferred, over budget or unreadable.
  *
+ * @see {@link OrchestratorTell.Encoded} for the cases tagged `Elsewhere` and `NoHolder` among others
  * @category models
  */
 export const OrchestratorTell = S.TaggedUnion({
@@ -343,9 +370,11 @@ export const OrchestratorTell = S.TaggedUnion({
   RecordUnread: { said: saidKey },
   Ran: {
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the pass read GitHub" })),
-    deliveries: S.Array(TellDelivery).pipe(S.annotateKey({ description: "One per pull request with new red jobs" })),
+    deliveries: S.Array(TellDelivery).pipe(
+      S.annotateKey({ description: "Delivery outcomes and the threads that deferred a pull request" })
+    ),
     waiting: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-      S.annotateKey({ description: "New red jobs left for the next pass, over its reads of logs" })
+      S.annotateKey({ description: "New red jobs whose logs were deferred, over budget or unreadable" })
     )
   }
 }).pipe($I.annotate("OrchestratorTell", { description: "What one pass of orchestrator tell did" }))
@@ -356,6 +385,7 @@ export declare namespace OrchestratorTell {
   /**
    * What one pass did, written out
    *
+   * @see {@link OrchestratorTell} for the schema that checks the cases tagged `Elsewhere` and `NoHolder` among others
    * @category models
    */
   export type Encoded =

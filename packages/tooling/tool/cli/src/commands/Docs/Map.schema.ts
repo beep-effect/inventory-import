@@ -18,6 +18,7 @@ import { Reach } from "../Laws/Reach.schema.ts"
  * One kind's row: its ending with its extension, what it declares, the layers that hold it, the file to copy and the
  * laws that hold it.
  *
+ * @see {@link KindRow.Encoded} for fields such as `ending` and `declares`
  * @category models
  */
 export class KindRow extends S.Opaque<KindRow, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace KindRow {
   /**
    * The encoded value of `KindRow`, written out.
    *
+   * @see {@link KindRow} for the schema that checks fields such as `ending` and `declares`
    * @category models
    */
   export interface Encoded {
@@ -55,6 +57,7 @@ export declare namespace KindRow {
  *
  * One law's row: its name, what it checks and its reach, none when its command carries no `LawReach`.
  *
+ * @see {@link LawRow.Encoded} for fields such as `name` and `checks`
  * @category models
  */
 export class LawRow extends S.Opaque<LawRow, { readonly brand: unique symbol }>()(
@@ -71,6 +74,7 @@ export declare namespace LawRow {
   /**
    * The encoded value of `LawRow`, written out.
    *
+   * @see {@link LawRow} for the schema that checks fields such as `name` and `checks`
    * @category models
    */
   export interface Encoded {
@@ -87,6 +91,7 @@ export declare namespace LawRow {
  *
  * One document's row: the file, from the repository's root, and its title and description.
  *
+ * @see {@link DocumentRow.Encoded} for fields such as `file` and `title`
  * @category models
  */
 export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique symbol }>()(
@@ -101,6 +106,7 @@ export declare namespace DocumentRow {
   /**
    * The encoded value of `DocumentRow`, written out.
    *
+   * @see {@link DocumentRow} for the schema that checks fields such as `file` and `title`
    * @category models
    */
   export interface Encoded {
@@ -118,6 +124,9 @@ export declare namespace DocumentRow {
  * One standard's row: its document's row, its reach (none when its frontmatter names none of the four), and how many
  * numbered rules it holds, with how many end with a `Check:` and how many with a `Judged:`.
  *
+ * @see {@link StandardRow.Encoded} for fields such as `document` and `reach`
+ * @see {@link Reach} for the four values a standard can declare in its header
+ * @see {@link DocumentRow} for the document described by this row
  * @category models
  */
 export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique symbol }>()(
@@ -134,6 +143,7 @@ export declare namespace StandardRow {
   /**
    * The encoded value of `StandardRow`, written out.
    *
+   * @see {@link StandardRow} for the schema that checks fields such as `document` and `reach`
    * @category models
    */
   export interface Encoded {
@@ -153,6 +163,7 @@ export declare namespace StandardRow {
  * What `docs map` finds: a kind's file to copy that is not there or is of another kind, a law name `bun run beep laws`
  * does not have, a law or a standard with no reach, then the page stale, written or current.
  *
+ * @see {@link MapFinding.Encoded} for the input alternatives including `CopyMissing.Encoded` and `CopyOtherKind.Encoded`
  * @category models
  */
 export const MapFinding = S.TaggedUnion({
@@ -378,6 +389,7 @@ export declare namespace MapFinding {
   /**
    * The encoded form accepted by the `MapFinding` schema.
    *
+   * @see {@link MapFinding} for the schema that distinguishes the cases including `CopyMissing.Encoded` and `CopyOtherKind.Encoded`
    * @category models
    */
   export type Encoded =

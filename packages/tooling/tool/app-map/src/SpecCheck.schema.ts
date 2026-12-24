@@ -15,10 +15,12 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Each finding is one construct the spec check refused, with the line it stands on. A spec `map test` replays runs as Node code beside the guard, so anything that reaches Node's own network, its
+ * Each finding is one construct the spec check refused, with the line it stands on. A spec `map test` replays runs
+ * as Node code beside the guard, so anything that reaches Node's own network, its
  * modules or its evaluator would pass the guard by leaving the browser. The check refuses the spec before Playwright
  * loads it, and names each construct with its line.
  *
+ * @see {@link SpecFinding.Encoded} for fields such as `file` and `line`
  * @category models
  */
 export class SpecFinding extends S.Opaque<SpecFinding, { readonly brand: unique symbol }>()(
@@ -37,6 +39,7 @@ export declare namespace SpecFinding {
   /**
    * The finding as JSON carries it.
    *
+   * @see {@link SpecFinding} for the schema that checks fields such as `file` and `line`
    * @category models
    */
   export interface Encoded {
@@ -49,6 +52,7 @@ export declare namespace SpecFinding {
 /**
  * The names a spec may import from the fixture, `@beep/app-map/playwright`: its test and its assertions
  *
+ * @see {@link SpecImport.Encoded} for the accepted spec import values
  * @category models
  */
 // literal-case: names a spec imports from the fixture, matched against its source
@@ -62,6 +66,7 @@ export declare namespace SpecImport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SpecImport} for the schema that checks the accepted spec import values
    * @category models
    */
   export type Encoded = SpecImport
@@ -76,6 +81,7 @@ export declare namespace SpecImport {
  * `context`, `request`, `browser` and `playwright` reach routes, API requests and new browsers, which the guard does
  * not see through a page.
  *
+ * @see {@link SpecFixture.Encoded} for the accepted spec fixture values
  * @category models
  */
 // literal-case: a Playwright Test fixture name, matched against the spec source
@@ -90,6 +96,7 @@ export declare namespace SpecFixture {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SpecFixture} for the schema that checks the accepted spec fixture values
    * @category models
    */
   export type Encoded = SpecFixture
@@ -98,6 +105,7 @@ export declare namespace SpecFixture {
 /**
  * The global names a spec may use: printing a line and reading or writing JSON send nothing
  *
+ * @see {@link SpecGlobal.Encoded} for the accepted spec global values
  * @category models
  */
 // literal-case: JavaScript global names, matched against the spec source
@@ -111,6 +119,7 @@ export declare namespace SpecGlobal {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SpecGlobal} for the schema that checks the accepted spec global values
    * @category models
    */
   export type Encoded = SpecGlobal
@@ -131,6 +140,7 @@ export declare namespace SpecGlobal {
  * `routeWebSocket`, `browser`, `newContext`, `newPage`, `waitForEvent`, `on`, `setInputFiles` and every
  * `_`-prefixed name.
  *
+ * @see {@link SpecMember.Encoded} for the accepted spec member values
  * @category models
  */
 // literal-case: Playwright, JavaScript and expect member names, matched against the spec source
@@ -284,6 +294,7 @@ export declare namespace SpecMember {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SpecMember} for the schema that checks the accepted spec member values
    * @category models
    */
   export type Encoded = SpecMember
@@ -296,6 +307,7 @@ export declare namespace SpecMember {
  *
  * `var` is hoisted out of its block, and the check keeps one scope a block.
  *
+ * @see {@link SpecBinding.Encoded} for the accepted spec binding values
  * @category models
  */
 // literal-case: JavaScript declaration keywords, matched against the spec source
@@ -309,6 +321,7 @@ export declare namespace SpecBinding {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SpecBinding} for the schema that checks the accepted spec binding values
    * @category models
    */
   export type Encoded = SpecBinding

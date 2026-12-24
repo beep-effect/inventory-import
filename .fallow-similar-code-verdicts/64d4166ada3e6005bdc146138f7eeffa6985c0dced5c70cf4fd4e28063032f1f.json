@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64d4166ada3e6005bdc146138f7eeffa6985c0dced5c70cf4fd4e28063032f1f",
+  "review_key": "similar-code:review:v1:3952ecca695f25b8c3291516f29c05a715aa6082d553b5df2ed2c7337fcd09a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordOf always refuses sign-in and fabricates viewer records except for ids removed in the test. The site lookup authenticates real callers and retrieves current roles. The fixture isolates removal from authentication and must never grant production access."
+}

@@ -52,6 +52,7 @@ export class AlreadyStaged extends Domain.Rejection(
  * The command names no organization: the import takes the one the person staging it acts in. `importId` names the
  * upload too: an upload's id is the id its import has, and the staging finishes the one as it stages the other.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -77,6 +78,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

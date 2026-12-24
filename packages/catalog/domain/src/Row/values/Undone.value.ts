@@ -18,6 +18,7 @@ import { Change } from "../../values/Change.value.ts"
  * A row keeps its last undo whatever is decided there afterwards, so the same undo sent again (its answer was lost on
  * the way) is known and answered as the first time, not refused as an undo of a decision the row no longer holds.
  *
+ * @see {@link Undone.Encoded} for fields such as `change` and `step`
  * @category models
  */
 export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace Undone {
   /**
    * The `Undone` shape as it is encoded.
    *
+   * @see {@link Undone} for the schema that checks fields such as `change` and `step`
    * @category models
    */
   export interface Encoded {

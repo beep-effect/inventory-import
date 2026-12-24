@@ -182,6 +182,7 @@ const uriChecks = makeUriChecks({
  * Result.isSuccess(S.decodeResult(URIReference)("https://example.com/path")) // => true
  * ```
  *
+ * @see {@link URIReference.Encoded} for the urireference supplied as a string
  * @category models
  */
 export const URIReference = S.String.check(uriReferenceChecks).pipe(
@@ -198,6 +199,7 @@ export declare namespace URIReference {
   /**
    * Wire shape of a {@link URIReference}.
    *
+   * @see {@link URIReference} for the schema that checks the urireference supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -216,6 +218,7 @@ export declare namespace URIReference {
  * Result.isSuccess(S.decodeResult(RelativeURIReference)("/path/to/resource")) // => true
  * ```
  *
+ * @see {@link RelativeURIReference.Encoded} for the relative urireference supplied as a string
  * @category models
  */
 export const RelativeURIReference = S.String.check(relativeUriReferenceChecks).pipe(
@@ -232,6 +235,7 @@ export declare namespace RelativeURIReference {
   /**
    * Wire shape of a {@link RelativeURIReference}.
    *
+   * @see {@link RelativeURIReference} for the schema that checks the relative urireference supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -250,6 +254,7 @@ export declare namespace RelativeURIReference {
  * Result.isSuccess(S.decodeResult(AbsoluteURI)("https://example.com")) // => true
  * ```
  *
+ * @see {@link AbsoluteURI.Encoded} for the absolute uri supplied as a string
  * @category models
  */
 export const AbsoluteURI = S.String.check(absoluteUriChecks).pipe(
@@ -266,6 +271,7 @@ export declare namespace AbsoluteURI {
   /**
    * Wire shape of an {@link AbsoluteURI}.
    *
+   * @see {@link AbsoluteURI} for the schema that checks the absolute uri supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -284,6 +290,7 @@ export declare namespace AbsoluteURI {
  * Result.isSuccess(S.decodeResult(URI)("https://example.com/page#anchor")) // => true
  * ```
  *
+ * @see {@link URI.Encoded} for the uri supplied as a string
  * @category models
  */
 export const URI = S.String.check(uriChecks).pipe(
@@ -300,6 +307,7 @@ export declare namespace URI {
   /**
    * Wire shape of a {@link URI}.
    *
+   * @see {@link URI} for the schema that checks the uri supplied as a string
    * @category models
    */
   export type Encoded = string

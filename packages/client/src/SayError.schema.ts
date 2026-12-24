@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
  * What an HTTP status says to the page: too many requests (429), a server's failure of its own (from 500), or any other
  * status, which no later attempt changes. `httpStatusKind` reads a status into it.
  *
+ * @see {@link HttpStatusKind.Encoded} for the input alternatives including `"TooMany"` and `"ServerFailed"`
  * @category models
  */
 export const HttpStatusKind = LiteralKit(["TooMany", "ServerFailed", "Other"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace HttpStatusKind {
   /**
    * `HttpStatusKind` written out.
    *
+   * @see {@link HttpStatusKind} for the schema that distinguishes the cases including `"TooMany"` and `"ServerFailed"`
    * @category models
    */
   export type Encoded = "TooMany" | "ServerFailed" | "Other"
@@ -44,6 +46,7 @@ export declare namespace HttpStatusKind {
  *
  * "Too many requests": the one status below 500 that may pass on a later attempt.
  *
+ * @see {@link TooManyStatus.Encoded} for the `429` input
  * @category models
  */
 export const TooManyStatus = S.Literal(429).pipe(
@@ -59,6 +62,7 @@ export declare namespace TooManyStatus {
   /**
    * `TooManyStatus` written out.
    *
+   * @see {@link TooManyStatus} for the schema that checks the `429` input
    * @category models
    */
   export type Encoded = 429
@@ -71,6 +75,7 @@ export declare namespace TooManyStatus {
  *
  *
  *
+ * @see {@link ServerStatus.Encoded} for the server status supplied as a number
  * @category models
  */
 export const ServerStatus = S.Int.check(S.isGreaterThanOrEqualTo(500)).pipe(
@@ -86,6 +91,7 @@ export declare namespace ServerStatus {
   /**
    * `ServerStatus` written out.
    *
+   * @see {@link ServerStatus} for the schema that checks the server status supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -98,6 +104,9 @@ export declare namespace ServerStatus {
  *
  * An HTTP status that may pass on a later attempt: too many requests, or a server's failure.
  *
+ * @see {@link StatusMayPass.Encoded} for the status may pass supplied as a number
+ * @see {@link ServerStatus} for the server failure codes
+ * @see {@link TooManyStatus} for the response for too many requests
  * @category models
  */
 export const StatusMayPass = S.Union([TooManyStatus, ServerStatus]).pipe(
@@ -110,6 +119,7 @@ export declare namespace StatusMayPass {
   /**
    * `StatusMayPass` written out.
    *
+   * @see {@link StatusMayPass} for the schema that checks the status may pass supplied as a number
    * @category models
    */
   export type Encoded = number

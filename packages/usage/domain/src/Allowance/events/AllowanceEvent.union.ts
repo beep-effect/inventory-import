@@ -39,6 +39,7 @@ import * as DayClosed from "./DayClosed.event.ts"
  * callsOf(DayClosed.Event.make({ organizationId, day: DateTime.makeUnsafe("2026-12-01T00:00:00Z"), calls: 3 })) // => 3
  * ```
  *
+ * @see {@link AllowanceEvent.Encoded} for the cases tagged `CallTaken` and `DayClosed`
  * @category models
  */
 export const AllowanceEvent = S.Union([CallTaken.Event, DayClosed.Event]).pipe(
@@ -52,6 +53,7 @@ export declare namespace AllowanceEvent {
   /**
    * The `AllowanceEvent` shape as it is encoded.
    *
+   * @see {@link AllowanceEvent} for the schema that checks the cases tagged `CallTaken` and `DayClosed`
    * @category models
    */
   export type Encoded =

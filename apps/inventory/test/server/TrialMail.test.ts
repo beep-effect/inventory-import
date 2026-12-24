@@ -9,6 +9,8 @@ import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import * as Resend from "@distilled.cloud/resend"
+
 import { UnknownValue } from "@beep/schema/Wire"
 import { throwInTest } from "@beep/test-throw"
 
@@ -124,7 +126,8 @@ describe("the Resend trial sender", () => {
       const [request] = inbox.sent
       assertDefined(request)
       expect(request.method).toBe("POST")
-      expect(request.url).toBe("https://api.resend.com/emails")
+      expect(Resend.DEFAULT_API_BASE_URL).toBe("https://api.resend.com")
+      expect(request.url).toBe(`${Resend.DEFAULT_API_BASE_URL}/emails`)
       expect(request.headers.authorization).toBe("Bearer synthetic")
       assertInstanceOf(request.body, HttpBody.Uint8Array)
       const text = new TextDecoder().decode(request.body.body)

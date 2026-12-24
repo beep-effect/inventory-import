@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A typed operand, an unquoted item of an address's list.
  *
+ * @see {@link Trimmed.Encoded} for the text before trimming
  * @category models
  */
 export const Trimmed = S.String.pipe(
@@ -29,6 +30,7 @@ export declare namespace Trimmed {
   /**
    * `Trimmed` encoded: the text as typed.
    *
+   * @see {@link Trimmed} for how decoding removes whitespace from both ends
    * @category models
    */
   export type Encoded = string

@@ -72,6 +72,7 @@ const HeaderText = S.Trim.check(S.isNonEmpty()).pipe(
  * name carries the commit). So a patch for a version that is no longer installed is one whose `appliesTo` the
  * lockfile no longer holds.
  *
+ * @see {@link PatchHeader.Encoded} for fields such as `package` and `appliesTo`
  * @category models
  */
 export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique symbol }>($I.id("PatchHeader"))(
@@ -96,6 +97,7 @@ export declare namespace PatchHeader {
   /**
    * `PatchHeader` as it is written.
    *
+   * @see {@link PatchHeader} for the schema that checks fields such as `package` and `appliesTo`
    * @category models
    */
   export interface Encoded {
@@ -302,6 +304,9 @@ const patchReadOf = (text: string): PatchRead => {
  *
  * A patch file's text read as its header and the paths it touches. Only read: a patch is written by hand.
  *
+ * @see {@link PatchText.Encoded} for the patch content before parsing
+ * @see {@link PatchRead} for the header and the paths the patch touches
+ * @see {@link PatchHeader} for the header read from the text
  * @category models
  */
 export const PatchText = S.String.pipe(
@@ -318,6 +323,7 @@ export declare namespace PatchText {
   /**
    * The encoded value of `PatchText`, written out.
    *
+   * @see {@link PatchText} for the schema that checks the patch text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -362,6 +368,7 @@ export const withAppliesTo =
  * The parts of the root's `package.json` the patches are wired through: which file bun applies to which resolved
  * package, and which kept file a package is redirected to.
  *
+ * @see {@link PatchedManifest.Encoded} for the `patchedDependencies` and `overrides` fields
  * @category models
  */
 export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: unique symbol }>(
@@ -387,6 +394,8 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
  *
  * A key of `patchedDependencies`, taken apart: the package, and the resolution its patches apply to.
  *
+ * @see {@link PatchTarget.Encoded} for the `package` and `appliesTo` fields
+ * @see {@link PatchKey} for how the target is written as a key
  * @category models
  */
 export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique symbol }>()(
@@ -400,6 +409,7 @@ export declare namespace PatchTarget {
   /**
    * The encoded value of `PatchTarget`, written out.
    *
+   * @see {@link PatchTarget} for the schema that checks the `package` and `appliesTo` fields
    * @category models
    */
   export interface Encoded {
@@ -443,6 +453,8 @@ export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.p
  * target.appliesTo // => "vendor/a.tgz"
  * ```
  *
+ * @see {@link PatchKey.Encoded} for the patch key supplied as a string
+ * @see {@link PatchTarget} for the package and resolution decoded from the key
  * @category models
  */
 export const PatchKey = S.String.pipe(
@@ -468,6 +480,7 @@ export declare namespace PatchKey {
   /**
    * The encoded value of `PatchKey`, written out.
    *
+   * @see {@link PatchKey} for the schema that checks the patch key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -490,6 +503,7 @@ export declare namespace PatchKey {
  * Result.getOrThrow(S.decodeResult(FileSpec)("file:patches/kept/a-1.0.0.tgz")) // => "patches/kept/a-1.0.0.tgz"
  * ```
  *
+ * @see {@link FileSpec.Encoded} for the file spec supplied as a string
  * @category models
  */
 export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec of the form file:<path>" })).pipe(
@@ -510,6 +524,7 @@ export declare namespace FileSpec {
   /**
    * The encoded value of `FileSpec`, written out.
    *
+   * @see {@link FileSpec} for the schema that checks the file spec supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -519,6 +534,7 @@ export declare namespace PatchedManifest {
   /**
    * `PatchedManifest` as it is written.
    *
+   * @see {@link PatchedManifest} for the schema that checks the `patchedDependencies` and `overrides` fields
    * @category models
    */
   export interface Encoded {
@@ -534,6 +550,7 @@ export declare namespace PatchedManifest {
  *
  * What vitest's JSON reporter says of a run, as far as a proof reads it.
  *
+ * @see {@link TestRun.Encoded} for fields such as `numTotalTests` and `numPassedTests`
  * @category models
  */
 export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>($I.id("TestRun"))(
@@ -549,11 +566,57 @@ export declare namespace TestRun {
   /**
    * `TestRun` as it is written.
    *
+   * @see {@link TestRun} for the schema that checks fields such as `numTotalTests` and `numPassedTests`
    * @category models
    */
   export interface Encoded {
     readonly numTotalTests: number
     readonly numPassedTests: number
     readonly numFailedTests: number
+  }
+}
+
+/**
+ * The packages a package.json names
+ *
+ * **Details**
+ *
+ * What a proof reads of a `package.json` to know which packages import which. A published package keeps its
+ * `devDependencies`, which nobody who installs it gets.
+ *
+ * @see {@link ImportingManifest.Encoded} for the three dependency lists a `package.json` may leave out
+ * @category models
+ */
+export class ImportingManifest extends S.Class<ImportingManifest, { readonly brand: unique symbol }>(
+  $I.id("ImportingManifest")
+)(
+  {
+    dependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The packages it is installed with" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    peerDependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The packages it finds beside it" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    devDependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The packages it is only built and tested with" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    )
+  },
+  { description: "The packages a package.json names" }
+) {}
+
+export declare namespace ImportingManifest {
+  /**
+   * `ImportingManifest` as it is written.
+   *
+   * @see {@link ImportingManifest} for the schema that reads an absent list as an empty one
+   * @category models
+   */
+  export interface Encoded {
+    readonly dependencies?: { readonly [x: string]: string }
+    readonly peerDependencies?: { readonly [x: string]: string }
+    readonly devDependencies?: { readonly [x: string]: string }
   }
 }

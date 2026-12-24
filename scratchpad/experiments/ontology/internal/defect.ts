@@ -13,6 +13,7 @@ import { $I } from "./identity.ts"
 /**
  * An unexpected internal failure in ontology evaluation, projection, or codec boundary handling.
  *
+ * @see {@link OntologyDefect.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class OntologyDefect extends S.TaggedError<OntologyDefect, { readonly brand: unique symbol }>(
@@ -34,6 +35,7 @@ export declare namespace OntologyDefect {
   /**
    * The encoded representation of an `OntologyDefect`.
    *
+   * @see {@link OntologyDefect} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {

@@ -49,6 +49,7 @@ export const jobCheckNames: R.ReadonlyRecord<ProfileJob, string> = {
  *
  * One check GitHub recorded on a commit.
  *
+ * @see {@link CheckRun.Encoded} for fields such as `name` and `conclusion`
  * @category models
  */
 export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
@@ -69,6 +70,7 @@ export declare namespace CheckRun {
   /**
    * The encoded value of `CheckRun`, written out.
    *
+   * @see {@link CheckRun} for the schema that checks fields such as `name` and `conclusion`
    * @category models
    */
   export interface Encoded {
@@ -85,6 +87,7 @@ export declare namespace CheckRun {
  *
  * One page of a commit's checks, as GitHub's API gives it.
  *
+ * @see {@link CheckRunsPage.Encoded} for the `total_count` and `check_runs` fields
  * @category models
  */
 export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
@@ -104,6 +107,7 @@ export declare namespace CheckRunsPage {
   /**
    * The encoded value of `CheckRunsPage`, written out.
    *
+   * @see {@link CheckRunsPage} for the schema that checks the `total_count` and `check_runs` fields
    * @category models
    */
   export interface Encoded {
@@ -150,6 +154,7 @@ export const lastConclusion = (options: {
  *
  * One job on one commit of a merged pull request: what the profile says today, and how the job ended then.
  *
+ * @see {@link ReplayRow.Encoded} for fields such as `pull` and `commit`
  * @category models
  */
 export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symbol }>()(
@@ -178,6 +183,7 @@ export declare namespace ReplayRow {
   /**
    * The encoded value of `ReplayRow`, written out.
    *
+   * @see {@link ReplayRow} for the schema that checks fields such as `pull` and `commit`
    * @category models
    */
   export interface Encoded {
@@ -197,6 +203,7 @@ export declare namespace ReplayRow {
  *
  * One job's line of the replay.
  *
+ * @see {@link ReplayLine.Encoded} for fields such as `job` and `ended`
  * @category models
  */
 export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique symbol }>()(
@@ -222,6 +229,7 @@ export declare namespace ReplayLine {
   /**
    * The encoded value of `ReplayLine`, written out.
    *
+   * @see {@link ReplayLine} for the schema that checks fields such as `job` and `ended`
    * @category models
    */
   export interface Encoded {

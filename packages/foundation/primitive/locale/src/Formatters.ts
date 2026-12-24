@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A currency money is shown in
  *
+ * @see {@link Currency.Encoded} for the `"USD"` input for Currency
  * @category models
  */
 // literal-case: ISO currency code
@@ -36,6 +37,7 @@ export declare namespace Currency {
   /**
    * The currency codes the money formatter accepts.
    *
+   * @see {@link Currency} for the schema that checks the `"USD"` input for Currency
    * @category models
    */
   export type Encoded = "USD"
@@ -44,6 +46,7 @@ export declare namespace Currency {
 /**
  * The plural category a language puts a number in
  *
+ * @see {@link PluralCategory.Encoded} for the input alternatives including `"zero"` and `"one"`
  * @category models
  */
 // literal-case: plural categories returned by Intl.PluralRules
@@ -55,6 +58,7 @@ export declare namespace PluralCategory {
   /**
    * The plural category names produced by the reader's locale.
    *
+   * @see {@link PluralCategory} for the schema that distinguishes the cases including `"zero"` and `"one"`
    * @category models
    */
   export type Encoded = "zero" | "one" | "two" | "few" | "many" | "other"
@@ -63,6 +67,7 @@ export declare namespace PluralCategory {
 /**
  * How the magnitude of a number is written: as it stands, in scientific or engineering notation, or compact ("1.2K").
  *
+ * @see {@link NumberNotation.Encoded} for the input alternatives including `"Standard"` and `"Scientific"`
  * @category models
  */
 export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering", "Compact"]).pipe(
@@ -76,6 +81,7 @@ export declare namespace NumberNotation {
   /**
    * The notation names.
    *
+   * @see {@link NumberNotation} for the schema that distinguishes the cases including `"Standard"` and `"Scientific"`
    * @category models
    */
   export type Encoded = "Standard" | "Scientific" | "Engineering" | "Compact"
@@ -84,6 +90,7 @@ export declare namespace NumberNotation {
 /**
  * Which way the digits past the last one shown are rounded: up, down, or to the closest with halves away from zero.
  *
+ * @see {@link NumberRounding.Encoded} for the input alternatives including `"Ceil"` and `"Floor"`
  * @category models
  */
 export const NumberRounding = LiteralKit(["Ceil", "Floor", "RoundClosest"]).pipe(
@@ -97,6 +104,7 @@ export declare namespace NumberRounding {
   /**
    * The rounding names.
    *
+   * @see {@link NumberRounding} for the schema that distinguishes the cases including `"Ceil"` and `"Floor"`
    * @category models
    */
   export type Encoded = "Ceil" | "Floor" | "RoundClosest"
@@ -105,6 +113,7 @@ export declare namespace NumberRounding {
 /**
  * Which of two digit limits wins when both are set: the one that shows more digits or the one that shows fewer.
  *
+ * @see {@link NumberPrecisionWins.Encoded} for the input alternatives `"MorePrecision"` and `"LessPrecision"`
  * @category models
  */
 export const NumberPrecisionWins = LiteralKit(["MorePrecision", "LessPrecision"]).pipe(
@@ -118,6 +127,7 @@ export declare namespace NumberPrecisionWins {
   /**
    * The names of the two limits.
    *
+   * @see {@link NumberPrecisionWins} for the schema that distinguishes the cases `"MorePrecision"` and `"LessPrecision"`
    * @category models
    */
   export type Encoded = "MorePrecision" | "LessPrecision"
@@ -140,6 +150,7 @@ export declare namespace NumberPrecisionWins {
  * NumberStyle.guards.Unit(weight) // => true
  * ```
  *
+ * @see {@link NumberStyle.Encoded} for the cases tagged `Plain` and `Currency` among others
  * @category models
  */
 export const NumberStyle = S.TaggedUnion({
@@ -158,6 +169,7 @@ export declare namespace NumberStyle {
   /**
    * `NumberStyle` on the wire.
    *
+   * @see {@link NumberStyle} for the schema that checks the cases tagged `Plain` and `Currency` among others
    * @category models
    */
   export type Encoded =
@@ -230,6 +242,7 @@ export const numberDigitFields = {
  * facts // => ["Plain", true]
  * ```
  *
+ * @see {@link NumberOptions.Encoded} for fields such as `style` and `grouping`
  * @category models
  */
 export class NumberOptions extends S.Opaque<NumberOptions, { readonly brand: unique symbol }>()(
@@ -267,6 +280,7 @@ export declare namespace NumberOptions {
   /**
    * `NumberOptions` on the wire.
    *
+   * @see {@link NumberOptions} for the schema that checks fields such as `style` and `grouping`
    * @category models
    */
   export interface Encoded {
@@ -287,6 +301,7 @@ export declare namespace NumberOptions {
  * The parts of a date shown: the day with its weekday, the year and month, the day with its time to the second, the
  * day with its time to the minute, or the time alone.
  *
+ * @see {@link DateShape.Encoded} for the input alternatives including `"Day"` and `"YearAndMonth"`
  * @category models
  */
 export const DateShape = LiteralKit(["Day", "YearAndMonth", "DayAndTime", "DayAndShortTime", "Time"]).pipe(
@@ -300,6 +315,7 @@ export declare namespace DateShape {
   /**
    * The shape names.
    *
+   * @see {@link DateShape} for the schema that distinguishes the cases including `"Day"` and `"YearAndMonth"`
    * @category models
    */
   export type Encoded = "Day" | "YearAndMonth" | "DayAndTime" | "DayAndShortTime" | "Time"
@@ -308,6 +324,7 @@ export declare namespace DateShape {
 /**
  * The unit a time from now is said in.
  *
+ * @see {@link RelativeUnit.Encoded} for the input alternatives including `"Second"` and `"Minute"`
  * @category models
  */
 export const RelativeUnit = LiteralKit(["Second", "Minute", "Hour", "Day"]).pipe(
@@ -318,6 +335,7 @@ export declare namespace RelativeUnit {
   /**
    * The unit names.
    *
+   * @see {@link RelativeUnit} for the schema that distinguishes the cases including `"Second"` and `"Minute"`
    * @category models
    */
   export type Encoded = "Second" | "Minute" | "Hour" | "Day"

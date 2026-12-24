@@ -34,6 +34,7 @@ const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
  * OrganizationId.make("org_prairie")
  * ```
  *
+ * @see {@link OrganizationId.Encoded} for the organization id supplied as a string
  * @category models
  */
 export const OrganizationId = IdText.pipe(
@@ -54,6 +55,7 @@ export declare namespace OrganizationId {
   /**
    * The organization identifier as plain text. Decode it before using it as a tenant key.
    *
+   * @see {@link OrganizationId} for the schema that checks the organization id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -66,6 +68,7 @@ export declare namespace OrganizationId {
  *
  * The decoded identifier is branded and survives a change to the person's name.
  *
+ * @see {@link MemberId.Encoded} for the member id supplied as a string
  * @category models
  */
 export const MemberId = IdText.pipe(
@@ -85,6 +88,7 @@ export declare namespace MemberId {
   /**
    * The membership identifier as plain text. The same value identifies a member when their name changes.
    *
+   * @see {@link MemberId} for the schema that checks the member id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -98,6 +102,7 @@ export declare namespace MemberId {
  * A sign-in account: who signed in, before an organization is chosen. One account is a member of several
  * organizations.
  *
+ * @see {@link UserId.Encoded} for the user id supplied as a string
  * @category models
  */
 export const UserId = IdText.pipe(
@@ -112,6 +117,7 @@ export declare namespace UserId {
   /**
    * The sign-in account identifier as plain text, before an organization is selected.
    *
+   * @see {@link UserId} for the schema that checks the user id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -124,6 +130,7 @@ export declare namespace UserId {
  *
  * The id of one audit-trail row: a UUID made on insert, never supplied by a request.
  *
+ * @see {@link ActivityId.Encoded} for the activity id supplied as a string
  * @category models
  */
 export const ActivityId = S.String.check(S.isUUID()).pipe(
@@ -137,6 +144,7 @@ export declare namespace ActivityId {
   /**
    * The stored audit line's UUID as text.
    *
+   * @see {@link ActivityId} for the schema that checks the activity id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -153,6 +161,7 @@ export declare namespace ActivityId {
  * on a retry or a double submit, it names the same write, so the server answers with what is stored instead of
  * writing a second copy.
  *
+ * @see {@link RequestId.Encoded} for the request id supplied as a string
  * @category models
  */
 export const RequestId = S.String.check(S.isUUID()).pipe(
@@ -172,6 +181,7 @@ export declare namespace RequestId {
   /**
    * The browser-generated action UUID as text. A retry carries the same value.
    *
+   * @see {@link RequestId} for the schema that checks the request id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -186,6 +196,7 @@ export declare namespace RequestId {
  * span's `traceId` is `Hex.random(32)`) and as a W3C `traceparent` carries one. It is the reference a person quotes
  * for a failure on our side: every log line of the request carries it, and with telemetry on it opens the trace.
  *
+ * @see {@link TraceId.Encoded} for the trace id supplied as a string
  * @category models
  */
 export const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
@@ -204,6 +215,7 @@ export declare namespace TraceId {
   /**
    * The trace reference as text for a person to quote.
    *
+   * @see {@link TraceId} for the schema that checks the trace id supplied as a string
    * @category models
    */
   export type Encoded = string

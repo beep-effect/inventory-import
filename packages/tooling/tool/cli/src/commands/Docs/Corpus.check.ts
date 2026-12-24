@@ -41,6 +41,7 @@ import { GraphFinding, graphFindings } from "./Graph.task.ts"
  * What `docs check` finds in the corpus: a frontmatter block that is no YAML mapping and a link to a path where nothing
  * is, each refused; a document that could not be read, printed; or that every document holds.
  *
+ * @see {@link CorpusFinding.Encoded} for the input alternatives including `NoMapping.Encoded` and `Missing.Encoded`
  * @category models
  */
 export const CorpusFinding = S.TaggedUnion({
@@ -185,6 +186,7 @@ export declare namespace CorpusFinding {
   /**
    * The encoded form accepted by the `CorpusFinding` schema.
    *
+   * @see {@link CorpusFinding} for the schema that distinguishes the cases including `NoMapping.Encoded` and `Missing.Encoded`
    * @category models
    */
   export type Encoded = NoMapping.Encoded | Missing.Encoded | Unread.Encoded | Held.Encoded

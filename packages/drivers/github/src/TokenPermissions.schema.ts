@@ -34,6 +34,7 @@ import { $I } from "./internal/identity.ts"
  * PermissionLevel.is("superuser") // => false
  * ```
  *
+ * @see {@link PermissionLevel.Encoded} for the input alternatives including `"read"` and `"write"`
  * @category models
  */
 // literal-case: GitHub's token permission levels, as its REST API reports them
@@ -52,6 +53,7 @@ export declare namespace PermissionLevel {
   /**
    * {@link PermissionLevel} as it is encoded.
    *
+   * @see {@link PermissionLevel} for the schema that distinguishes the cases including `"read"` and `"write"`
    * @category models
    */
   export type Encoded = "read" | "write" | "admin"
@@ -74,6 +76,7 @@ const rank = PermissionLevel.match({
  * PermissionGap.make({ permission: "contents", required: "write", granted: "read" }).required // => "write"
  * ```
  *
+ * @see {@link PermissionGap.Encoded} for the `permission`, `required` and `granted` fields
  * @category models
  */
 export class PermissionGap extends S.Opaque<PermissionGap, { readonly brand: unique symbol }>()(
@@ -94,6 +97,7 @@ export declare namespace PermissionGap {
   /**
    * {@link PermissionGap} as it is encoded.
    *
+   * @see {@link PermissionGap} for the schema that checks the `permission`, `required` and `granted` fields
    * @category models
    */
   export interface Encoded {
@@ -114,6 +118,7 @@ export declare namespace PermissionGap {
  * ExtraPermission.make({ permission: "issues", granted: "write" }).granted // => "write"
  * ```
  *
+ * @see {@link ExtraPermission.Encoded} for the `permission`, `granted` and `required` fields
  * @category models
  */
 export class ExtraPermission extends S.Opaque<ExtraPermission, { readonly brand: unique symbol }>()(
@@ -134,6 +139,7 @@ export declare namespace ExtraPermission {
   /**
    * {@link ExtraPermission} as it is encoded.
    *
+   * @see {@link ExtraPermission} for the schema that checks the `permission`, `granted` and `required` fields
    * @category models
    */
   export interface Encoded {
@@ -154,6 +160,7 @@ export declare namespace ExtraPermission {
  * PermissionResult.make({ missing: [], extra: [] }).exact // => true
  * ```
  *
+ * @see {@link PermissionResult.Encoded} for the `missing` and `extra` fields
  * @category models
  */
 export class PermissionResult extends S.Class<PermissionResult, { readonly brand: unique symbol }>(
@@ -214,6 +221,7 @@ export declare namespace PermissionResult {
   /**
    * {@link PermissionResult} as it is encoded.
    *
+   * @see {@link PermissionResult} for the schema that checks the `missing` and `extra` fields
    * @category models
    */
   export interface Encoded {
@@ -233,6 +241,7 @@ export declare namespace PermissionResult {
  * TokenPermissionErrorKind.is.Excess("Excess") // => true
  * ```
  *
+ * @see {@link TokenPermissionErrorKind.Encoded} for the input alternatives `"Insufficient"` and `"Excess"`
  * @category models
  */
 export const TokenPermissionErrorKind = LiteralKit(["Insufficient", "Excess"]).pipe(
@@ -248,6 +257,7 @@ export declare namespace TokenPermissionErrorKind {
   /**
    * {@link TokenPermissionErrorKind} as it is encoded.
    *
+   * @see {@link TokenPermissionErrorKind} for the schema that distinguishes the cases `"Insufficient"` and `"Excess"`
    * @category models
    */
   export type Encoded = "Insufficient" | "Excess"
@@ -268,6 +278,7 @@ export declare namespace TokenPermissionErrorKind {
  * TokenPermissionError.make({ kind: "Insufficient", result }).message // => "token is missing contents:write"
  * ```
  *
+ * @see {@link TokenPermissionError.Encoded} for the `_tag`, `kind` and `result` fields
  * @category errors
  */
 export class TokenPermissionError extends S.TaggedError<TokenPermissionError, { readonly brand: unique symbol }>(
@@ -323,6 +334,7 @@ export declare namespace TokenPermissionError {
   /**
    * {@link TokenPermissionError} as it is encoded.
    *
+   * @see {@link TokenPermissionError} for the schema that checks the `_tag`, `kind` and `result` fields
    * @category models
    */
   export interface Encoded {
@@ -361,8 +373,8 @@ const extrasAgainst =
  *
  * A pure class, not a service. It compares permission levels (`read < write < admin`), so there is no layer and no
  * test double: a caller holds the permissions GitHub already gave it (`InstallationToken.permissions`) and compares
- * them. The only `Effect`s are the two assertions, which fail with `TokenPermissionError` because failing typed is
- * more useful than returning a boolean.
+ * them. The only `Effect`s are the two assertions, which fail with {@link TokenPermissionError} to report
+ * which permissions differ.
  *
  * **Example** (Assert write permissions for contents and pull requests)
  *
@@ -379,6 +391,7 @@ const extrasAgainst =
  * Effect.runSync(check) // => "permissions sufficient"
  * ```
  *
+ * @see {@link TokenPermissions.Encoded} for the `granted` map of permission names to access levels
  * @category models
  */
 export class TokenPermissions extends S.Class<TokenPermissions, { readonly brand: unique symbol }>(
@@ -502,6 +515,7 @@ export declare namespace TokenPermissions {
   /**
    * {@link TokenPermissions} as it is encoded.
    *
+   * @see {@link TokenPermissions} for the schema that checks the `granted` map of permission names to access levels
    * @category models
    */
   export interface Encoded {

@@ -18,6 +18,7 @@ export {
 /**
  * The review and HTTP share one schema.
  *
+ * @see {@link ProblemKindId.Encoded} for the `ContractProblemKindId.Encoded` input for ProblemKindId
  * @category models
  */
 export const ProblemKindId = ContractProblemKindId
@@ -26,6 +27,7 @@ export declare namespace ProblemKindId {
   /**
    * The `ProblemKindId` shape as it is encoded.
    *
+   * @see {@link ProblemKindId} for the schema that checks the `ContractProblemKindId.Encoded` input for ProblemKindId
    * @category models
    */
   export type Encoded = ContractProblemKindId.Encoded

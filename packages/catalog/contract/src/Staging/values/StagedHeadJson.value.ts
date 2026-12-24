@@ -19,6 +19,8 @@ import { StagedHead } from "./StagedHead.value.ts"
  *
  * It reads every note a stored file has, so a file staged before `maxNotes` still opens.
  *
+ * @see {@link StagedHeadJson.Encoded} for the staged head json supplied as a string
+ * @see {@link StagedHead} for the record decoded from JSON
  * @category models
  */
 export const StagedHeadJson = S.fromJsonString(StagedHead).pipe(
@@ -35,6 +37,7 @@ export declare namespace StagedHeadJson {
   /**
    * The staged head stored as JSON text.
    *
+   * @see {@link StagedHeadJson} for the schema that checks the staged head json supplied as a string
    * @category models
    */
   export type Encoded = string

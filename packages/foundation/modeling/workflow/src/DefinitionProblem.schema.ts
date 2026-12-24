@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Whether a catalogue name was used as a guard or as an action
  *
+ * @see {@link CatalogRole.Encoded} for the input alternatives `"Guard"` and `"Action"`
  * @category models
  */
 export const CatalogRole = LiteralKit(["Guard", "Action"]).pipe(
@@ -28,6 +29,7 @@ export declare namespace CatalogRole {
   /**
    * The role as stored.
    *
+   * @see {@link CatalogRole} for the schema that distinguishes the cases `"Guard"` and `"Action"`
    * @category models
    */
   export type Encoded = "Guard" | "Action"
@@ -36,6 +38,7 @@ export declare namespace CatalogRole {
 /**
  * A state's name is used more than once
  *
+ * @see {@link DuplicateStateName.Encoded} for the `kind` and `name` fields
  * @category models
  */
 export class DuplicateStateName extends S.Opaque<DuplicateStateName, { readonly brand: unique symbol }>()(
@@ -49,6 +52,7 @@ export declare namespace DuplicateStateName {
   /**
    * A repeated state name as stored.
    *
+   * @see {@link DuplicateStateName} for the schema that checks the `kind` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -60,6 +64,7 @@ export declare namespace DuplicateStateName {
 /**
  * The starting state is not one of the definition's states
  *
+ * @see {@link UnknownInitial.Encoded} for the `kind` and `state` fields
  * @category models
  */
 export class UnknownInitial extends S.Opaque<UnknownInitial, { readonly brand: unique symbol }>()(
@@ -73,6 +78,7 @@ export declare namespace UnknownInitial {
   /**
    * An unknown starting state as stored.
    *
+   * @see {@link UnknownInitial} for the schema that checks the `kind` and `state` fields
    * @category models
    */
   export interface Encoded {
@@ -84,6 +90,7 @@ export declare namespace UnknownInitial {
 /**
  * A transition leaves a state the definition does not have
  *
+ * @see {@link UnknownFrom.Encoded} for fields such as `kind` and `state`
  * @category models
  */
 export class UnknownFrom extends S.Opaque<UnknownFrom, { readonly brand: unique symbol }>()(
@@ -98,6 +105,7 @@ export declare namespace UnknownFrom {
   /**
    * An unknown source state as stored.
    *
+   * @see {@link UnknownFrom} for the schema that checks fields such as `kind` and `state`
    * @category models
    */
   export interface Encoded {
@@ -110,6 +118,7 @@ export declare namespace UnknownFrom {
 /**
  * A transition arrives in a state the definition does not have
  *
+ * @see {@link UnknownTo.Encoded} for fields such as `kind` and `state`
  * @category models
  */
 export class UnknownTo extends S.Opaque<UnknownTo, { readonly brand: unique symbol }>()(
@@ -124,6 +133,7 @@ export declare namespace UnknownTo {
   /**
    * An unknown destination as stored.
    *
+   * @see {@link UnknownTo} for the schema that checks fields such as `kind` and `state`
    * @category models
    */
   export interface Encoded {
@@ -136,6 +146,7 @@ export declare namespace UnknownTo {
 /**
  * Two transitions leave the same state on the same event
  *
+ * @see {@link DuplicateTransition.Encoded} for fields such as `kind` and `from`
  * @category models
  */
 export class DuplicateTransition extends S.Opaque<DuplicateTransition, { readonly brand: unique symbol }>()(
@@ -150,6 +161,7 @@ export declare namespace DuplicateTransition {
   /**
    * A repeated state and event as stored.
    *
+   * @see {@link DuplicateTransition} for the schema that checks fields such as `kind` and `from`
    * @category models
    */
   export interface Encoded {
@@ -162,6 +174,7 @@ export declare namespace DuplicateTransition {
 /**
  * The definition has no state that ends the workflow
  *
+ * @see {@link NoEndingState.Encoded} for the `kind` field
  * @category models
  */
 export class NoEndingState extends S.Opaque<NoEndingState, { readonly brand: unique symbol }>()(
@@ -174,6 +187,7 @@ export declare namespace NoEndingState {
   /**
    * The missing ending state as stored.
    *
+   * @see {@link NoEndingState} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -184,6 +198,7 @@ export declare namespace NoEndingState {
 /**
  * A state cannot be reached from the start
  *
+ * @see {@link UnreachableState.Encoded} for the `kind` and `name` fields
  * @category models
  */
 export class UnreachableState extends S.Opaque<UnreachableState, { readonly brand: unique symbol }>()(
@@ -197,6 +212,7 @@ export declare namespace UnreachableState {
   /**
    * An unreachable state as stored.
    *
+   * @see {@link UnreachableState} for the schema that checks the `kind` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -208,6 +224,7 @@ export declare namespace UnreachableState {
 /**
  * A transition names a guard or an action the catalogue does not hold
  *
+ * @see {@link UnknownName.Encoded} for fields such as `kind` and `role`
  * @category models
  */
 export class UnknownName extends S.Opaque<UnknownName, { readonly brand: unique symbol }>()(
@@ -228,6 +245,7 @@ export declare namespace UnknownName {
   /**
    * An unknown catalogue name as stored.
    *
+   * @see {@link UnknownName} for the schema that checks fields such as `kind` and `role`
    * @category models
    */
   export interface Encoded {
@@ -240,6 +258,7 @@ export declare namespace UnknownName {
 /**
  * Why a workflow definition cannot be saved
  *
+ * @see {@link DefinitionProblem.Encoded} for the input alternatives including `DuplicateStateName.Encoded` and `UnknownInitial.Encoded`
  * @category models
  */
 export const DefinitionProblem = S.Union([
@@ -265,6 +284,7 @@ export declare namespace DefinitionProblem {
   /**
    * A save-time problem as stored.
    *
+   * @see {@link DefinitionProblem} for the schema that distinguishes the cases including `DuplicateStateName.Encoded` and `UnknownInitial.Encoded`
    * @category models
    */
   export type Encoded =

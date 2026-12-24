@@ -56,6 +56,7 @@ import { skipBalancedValue } from "./skip.ts"
  * // => 15
  * ```
  *
+ * @see {@link NavigateResult.Encoded} for the cases tagged `Mismatch` and `Located` among others
  * @category models
  */
 export const NavigateResult = S.TaggedUnion({
@@ -82,6 +83,7 @@ export declare namespace NavigateResult {
   /**
    * `NavigateResult` as it is encoded.
    *
+   * @see {@link NavigateResult} for the schema that checks the cases tagged `Mismatch` and `Located` among others
    * @category models
    */
   export type Encoded =

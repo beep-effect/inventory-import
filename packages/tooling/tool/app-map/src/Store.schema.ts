@@ -20,6 +20,7 @@ const count = S.Int.check(S.isGreaterThanOrEqualTo(0))
 /**
  * A kind of raw capture file, which lives outside every repository and never in the store
  *
+ * @see {@link RawKind.Encoded} for the accepted raw kind values
  * @category models
  */
 export const RawKind = LiteralKit([
@@ -40,6 +41,7 @@ export declare namespace RawKind {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RawKind} for the schema that checks the accepted raw kind values
    * @category models
    */
   export type Encoded = RawKind
@@ -48,6 +50,7 @@ export declare namespace RawKind {
 /**
  * Where a raw file was found: inside the store, or among the repository's tracked files
  *
+ * @see {@link RawPlace.Encoded} for the accepted raw place values
  * @category models
  */
 export const RawPlace = LiteralKit(["Store", "Repository"]).pipe(
@@ -60,6 +63,7 @@ export declare namespace RawPlace {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RawPlace} for the schema that checks the accepted raw place values
    * @category models
    */
   export type Encoded = RawPlace
@@ -73,6 +77,7 @@ export declare namespace RawPlace {
  * `map state` writes the StateGraph, `map components` the Components and Tokens, `map shapes` the Shapes report, each
  * JsonSchema and SchemaModule and the OpenApi document. `map validate` writes the Manifest and each Table.
  *
+ * @see {@link StorePart.Encoded} for the accepted store part values
  * @category models
  */
 export const StorePart = LiteralKit([
@@ -91,6 +96,7 @@ export declare namespace StorePart {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StorePart} for the schema that checks the accepted store part values
    * @category models
    */
   export type Encoded = StorePart
@@ -100,6 +106,7 @@ export declare namespace StorePart {
  * What map validate found wrong: a part that does not decode, a file no command writes, a raw file in the store or the
  * repository, a secret's value, or a raw reference inside a repository
  *
+ * @see {@link StoreFinding.Encoded} for the input alternatives including `Undecodable.Encoded` and `UnknownFile.Encoded`
  * @category models
  */
 export const StoreFinding = S.TaggedUnion({
@@ -251,6 +258,7 @@ export declare namespace StoreFinding {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StoreFinding} for the schema that checks the five kinds of store finding
    * @category models
    */
   export type Encoded =
@@ -264,6 +272,7 @@ export declare namespace StoreFinding {
 /**
  * One state of a walk, as a row of the states table
  *
+ * @see {@link StateRow.Encoded} for fields such as `graph` and `id`
  * @category models
  */
 export class StateRow extends S.Opaque<StateRow, { readonly brand: unique symbol }>()(
@@ -290,6 +299,7 @@ export declare namespace StateRow {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StateRow} for the schema that checks input fields such as `graph` and `id`
    * @category models
    */
   export interface Encoded {
@@ -307,6 +317,7 @@ export declare namespace StateRow {
 /**
  * One action of a walk, as a row of the transitions table
  *
+ * @see {@link TransitionRow.Encoded} for fields such as `graph` and `fromState`
  * @category models
  */
 export class TransitionRow extends S.Opaque<TransitionRow, { readonly brand: unique symbol }>()(
@@ -321,6 +332,7 @@ export declare namespace TransitionRow {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TransitionRow} for the schema that checks input fields such as `graph` and `fromState`
    * @category models
    */
   export interface Encoded {
@@ -334,6 +346,7 @@ export declare namespace TransitionRow {
 /**
  * One component, in one variant and one state, on one route, as a row of the components table
  *
+ * @see {@link ComponentRow.Encoded} for fields such as `report` and `component`
  * @category models
  */
 export class ComponentRow extends S.Opaque<ComponentRow, { readonly brand: unique symbol }>()(
@@ -361,6 +374,7 @@ export declare namespace ComponentRow {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentRow} for the schema that checks input fields such as `report` and `component`
    * @category models
    */
   export interface Encoded {
@@ -379,6 +393,7 @@ export declare namespace ComponentRow {
 /**
  * One HTTP operation of an OpenAPI document, as a row of the operations table
  *
+ * @see {@link OperationRow.Encoded} for fields such as `document` and `method`
  * @category models
  */
 export class OperationRow extends S.Opaque<OperationRow, { readonly brand: unique symbol }>()(
@@ -399,6 +414,7 @@ export declare namespace OperationRow {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link OperationRow} for the schema that checks input fields such as `document` and `method`
    * @category models
    */
   export interface Encoded {
@@ -412,6 +428,7 @@ export declare namespace OperationRow {
 /**
  * The shape of one body of one operation, as a row of the shapes table
  *
+ * @see {@link ShapeRow.Encoded} for fields such as `name` and `operation`
  * @category models
  */
 export class ShapeRow extends S.Opaque<ShapeRow, { readonly brand: unique symbol }>()(
@@ -431,6 +448,7 @@ export declare namespace ShapeRow {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ShapeRow} for the schema that checks input fields such as `name` and `operation`
    * @category models
    */
   export interface Encoded {
@@ -447,6 +465,7 @@ export declare namespace ShapeRow {
 /**
  * The five tables map validate rebuilds from the store and map query loads into DuckDB
  *
+ * @see {@link StoreTables.Encoded} for fields such as `states` and `transitions`
  * @category models
  */
 export class StoreTables extends S.Opaque<StoreTables, { readonly brand: unique symbol }>()(
@@ -466,6 +485,7 @@ export declare namespace StoreTables {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StoreTables} for the schema that checks input fields such as `states` and `transitions`
    * @category models
    */
   export interface Encoded {
@@ -480,6 +500,7 @@ export declare namespace StoreTables {
 /**
  * An OpenAPI document as map shapes writes it: the paths are read, every other field is kept
  *
+ * @see {@link OpenApiDocument.Encoded} for the `openapi` and `paths` fields
  * @category models
  */
 export class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique symbol }>()(
@@ -501,6 +522,7 @@ export declare namespace OpenApiDocument {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link OpenApiDocument} for the schema that checks input fields such as `openapi` and `paths`
    * @category models
    */
   export interface Encoded {
@@ -514,6 +536,7 @@ export declare namespace OpenApiDocument {
  * What map validate printed: the store, how many files it read, where it wrote the tables and the manifest, and every
  * finding
  *
+ * @see {@link StoreValidation.Encoded} for fields such as `target` and `store`
  * @category models
  */
 export class StoreValidation extends S.Opaque<StoreValidation, { readonly brand: unique symbol }>()(
@@ -543,6 +566,7 @@ export declare namespace StoreValidation {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StoreValidation} for the schema that checks input fields such as `target` and `store`
    * @category models
    */
   export interface Encoded {
@@ -560,6 +584,7 @@ export declare namespace StoreValidation {
 /**
  * The store could not be read or written, or a query could not run
  *
+ * @see {@link StoreError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class StoreError extends S.TaggedError<StoreError, { readonly brand: unique symbol }>($I.id("StoreError"))(
@@ -576,6 +601,7 @@ export declare namespace StoreError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StoreError} for the schema that checks the `StoreError` record
    * @category models
    */
   export interface Encoded {
@@ -591,6 +617,7 @@ export declare namespace StoreError {
  *
  * The report printed before it lists each finding.
  *
+ * @see {@link StoreInvalid.Encoded} for the `_tag` and `findings` fields
  * @category errors
  */
 export class StoreInvalid extends S.TaggedError<StoreInvalid, { readonly brand: unique symbol }>($I.id("StoreInvalid"))(
@@ -607,6 +634,7 @@ export declare namespace StoreInvalid {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StoreInvalid} for the schema that checks the `_tag` and `findings` fields
    * @category models
    */
   export interface Encoded {

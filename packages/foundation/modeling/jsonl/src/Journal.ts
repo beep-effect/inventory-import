@@ -119,6 +119,7 @@ export type JournalReadError = JournalNotFound | InvalidSlice | InvalidUtf8 | Pl
  * AppendOptions.make({ scope: "mail" }).scope // => "mail"
  * ```
  *
+ * @see {@link AppendOptions.Encoded} for the `scope` field
  * @category models
  */
 export class AppendOptions extends S.Opaque<AppendOptions, { readonly brand: unique symbol }>()(
@@ -130,6 +131,7 @@ export declare namespace AppendOptions {
   /**
    * `AppendOptions` as it is encoded.
    *
+   * @see {@link AppendOptions} for the schema that checks the `scope` field
    * @category models
    */
   export interface Encoded {
@@ -749,6 +751,7 @@ const JournalCapacity = S.Int.check(S.isGreaterThan(0)).pipe(
  * input.shutdownPublishTimeout // => "2 seconds"
  * ```
  *
+ * @see {@link JournalConfig.Encoded} for fields such as `path` and `directory`
  * @category models
  */
 export class JournalConfig extends S.Opaque<JournalConfig, { readonly brand: unique symbol }>()(
@@ -767,6 +770,7 @@ export declare namespace JournalConfig {
   /**
    * `JournalConfig` as it is encoded.
    *
+   * @see {@link JournalConfig} for the schema that checks fields such as `path` and `directory`
    * @category models
    */
   export interface Encoded {

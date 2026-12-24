@@ -273,6 +273,20 @@
       ],
       "outputs": []
     },
+    "companion-links:check": {
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/**/package.json",
+        "$TURBO_ROOT$/bun.lock",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // A screen declares one component, named for its stem, and every component a component file exports starts with
     // its stem (`beep laws component-names`), but in the files its ledger names: every .screen.tsx and .component.tsx
     // of a UI package's src/ and an app's src/web/, which packages are UI read from each package.json, with its ledger
@@ -555,28 +569,6 @@
     },
     // Every helper declared with two values or more takes the one it acts on first and is dual (`beep laws dual`).
     "dual:check": {
-      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
-      // and libraries the CLI imports reach its hash through `transit`.
-      "dependsOn": ["transit"],
-      "inputs": [
-        // Every ignore file: the law reads the files git would commit.
-        "$TURBO_ROOT$/**/.gitignore",
-        "$TURBO_ROOT$/bun.lock",
-        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
-        "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
-        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
-        "src/**",
-        "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/turbo.json"
-      ],
-      "outputs": []
-    },
-    // The twenty source laws reuse one parse, with the same inputs and transit dependency.
-    "shared-laws:check": {
       // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
@@ -1564,6 +1556,28 @@
     },
     // Every service's shape is a named XShape interface and its layers name each member (`beep laws service-shape`).
     "service-shape:check": {
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
+      "inputs": [
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
+    // The twenty source laws reuse one parse, with the same inputs and transit dependency.
+    "shared-laws:check": {
       // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],

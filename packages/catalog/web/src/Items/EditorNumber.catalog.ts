@@ -14,6 +14,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * An explanation of the number format accepted by an item editor field.
  *
+ * @see {@link EditorNumber.Encoded} for the cases tagged `Cost` and `Quantity` among others
  * @category models
  */
 export const EditorNumber = S.TaggedUnion({
@@ -28,6 +29,7 @@ export declare namespace EditorNumber {
   /**
    * The editor field’s tagged number-format message before decoding.
    *
+   * @see {@link EditorNumber} for the schema that checks the cases tagged `Cost` and `Quantity` among others
    * @category models
    */
   export type Encoded =

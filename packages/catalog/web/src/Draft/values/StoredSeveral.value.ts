@@ -12,6 +12,7 @@ import { StoredDecision } from "./StoredDecision.value.ts"
 /**
  * Several decisions for one row as the browser keeps them
  *
+ * @see {@link StoredSeveral.Encoded} for the list of saved decisions for one row
  * @category models
  */
 export const StoredSeveral = StoredDecision.pipe(
@@ -23,6 +24,7 @@ export declare namespace StoredSeveral {
   /**
    * The encoded form accepted by the `StoredSeveral` schema.
    *
+   * @see {@link StoredSeveral} for the schema that checks the list of saved decisions for one row
    * @category models
    */
   export type Encoded = ReadonlyArray<StoredDecision.Encoded>

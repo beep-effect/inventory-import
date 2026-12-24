@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What kind of value a filter carries, as the data table kit names it.
  *
+ * @see {@link FilterVariant.Encoded} for the input alternatives including `"text"` and `"number"`
  * @category models
  */
 // literal-case: tablecn column variant names used in the Items URL
@@ -28,6 +29,7 @@ export declare namespace FilterVariant {
   /**
    * `FilterVariant` encodes as `"text"`, `"number"`, `"date"`, `"boolean"`, or `"select"`.
    *
+   * @see {@link FilterVariant} for the schema that distinguishes the cases including `"text"` and `"number"`
    * @category models
    */
   export type Encoded = "text" | "number" | "date" | "boolean" | "select"

@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Messages and parameters used by the inventory Review screen.
  *
+ * @see {@link ReviewScreen.Encoded} for the cases tagged `MatchCleared` and `MatchAgain` among others
  * @category models
  */
 export const ReviewScreen = S.TaggedUnion({
@@ -239,6 +240,7 @@ export declare namespace ReviewScreen {
   /**
    * A Review message tag and the parameters supplied by the screen.
    *
+   * @see {@link ReviewScreen} for the schema that checks the cases tagged `MatchCleared` and `MatchAgain` among others
    * @category models
    */
   export type Encoded =

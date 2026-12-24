@@ -90,8 +90,9 @@ export type CatalogBinding = Api<CatalogApiClient> & {
  *
  * **Details**
  *
- * The app calls `configureCatalog` at startup before a screen can use its client.
+ * The app calls {@link configureCatalog} at startup before a screen can use its client.
  *
+ * @see {@link CatalogUnbound.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>(
@@ -101,6 +102,7 @@ export declare namespace CatalogUnbound {
   /**
    * `CatalogUnbound` encoded.
    *
+   * @see {@link CatalogUnbound} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

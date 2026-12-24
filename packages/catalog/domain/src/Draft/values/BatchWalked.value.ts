@@ -26,6 +26,7 @@ import { InputPlace } from "./InputPlace.value.ts"
  * their name as the member record holds it now ("A former member" once there is none); `at` is when the walk was
  * recorded.
  *
+ * @see {@link BatchWalked.Encoded} for fields such as `place` and `importId`
  * @category models
  */
 export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace BatchWalked {
   /**
    * The `BatchWalked` shape as it is encoded.
    *
+   * @see {@link BatchWalked} for the schema that checks fields such as `place` and `importId`
    * @category models
    */
   export interface Encoded {

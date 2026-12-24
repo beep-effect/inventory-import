@@ -6,12 +6,9 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
-import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import type * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -266,18 +263,13 @@ const findingsOf = (law: DocLaw) =>
 export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (flags: {
   readonly law: O.Option<DocLaw>
   readonly list: boolean
-}): Effect.fn.Return<
-  void,
-  CheckFailed | RepoError,
-  Repo | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-> {
+}): Effect.fn.Return<void, CheckFailed | RepoError, Repo> {
   const laws = O.match(flags.law, { onNone: () => docLawNames, onSome: A.of })
   const findings = yield* Effect.forEach(laws, (law) => findingsOf(law)({ ...flags, local: false }), { concurrency: 1 })
   yield* emit((line: Line) => line)(A.flatten(findings))
-  // A local changed check already examined the affected owners before invoking Turbo.
-  const hosted = yield* Config.option(Config.String("CI")).pipe(Effect.orElseSucceed(() => O.none()))
-  if (A.contains(laws, "doc-links") && (O.isSome(flags.law) || O.isSome(hosted))) {
-    const { workspaceCompanions } = yield* Effect.promise(() => import("./DocCompanionBase.task.ts"))
+  // The aggregate runs companion-links:check separately. Keep the full check for explicit doc-links requests.
+  if (O.contains(flags.law, "doc-links")) {
+    const { workspaceCompanions } = yield* Effect.promise(() => import("./DocCompanionLinks.task.ts"))
     yield* workspaceCompanions(flags.list)
   }
 })
@@ -318,13 +310,7 @@ export const documentationLaw = (law: DocLaw) =>
   }): Effect.fn.Return<
     void,
     CheckFailed | CheckRunFailed | RepoError,
-    | Repo
-    | HostBudget
-    | TurboCache
-    | Scope.Scope
-    | ChildProcessSpawner.ChildProcessSpawner
-    | FileSystem.FileSystem
-    | Path.Path
+    Repo | HostBudget | TurboCache | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
   > {
     if (flags.local) {
       yield* Effect.flatMap(

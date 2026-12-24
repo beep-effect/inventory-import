@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A count starts at zero before its first member is counted.
  *
+ * @see {@link CountStart.Encoded} for the `value` field
  * @category models
  */
 export class CountStart extends S.Opaque<CountStart, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace CountStart {
   /**
    * `CountStart` as it is encoded.
    *
+   * @see {@link CountStart} for the schema that checks the `value` field
    * @category models
    */
   export interface Encoded {

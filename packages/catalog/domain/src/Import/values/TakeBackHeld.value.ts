@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * with the walk recorded, which is what a take-back cut off between the model's write and D1's leaves once the model is
  * done with it.
  *
+ * @see {@link TakeBackHeld.Encoded} for the input alternatives including `"NotHeld"` and `"Walking"`
  * @category models
  */
 export const TakeBackHeld = LiteralKit(["NotHeld", "Walking", "Walked"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace TakeBackHeld {
   /**
    * The `TakeBackHeld` shape as it is encoded.
    *
+   * @see {@link TakeBackHeld} for the schema that distinguishes the cases including `"NotHeld"` and `"Walking"`
    * @category models
    */
   export type Encoded = "NotHeld" | "Walking" | "Walked"

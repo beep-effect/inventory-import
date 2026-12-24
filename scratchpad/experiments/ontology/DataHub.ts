@@ -28,6 +28,7 @@ import { JsonText } from "./internal/text.ts"
 /**
  * DataHub could not be reached, or refused a call.
  *
+ * @see {@link DataHubError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class DataHubError extends S.TaggedError<DataHubError, { readonly brand: unique symbol }>($I.id("DataHubError"))(
@@ -43,6 +44,7 @@ export declare namespace DataHubError {
   /**
    * An error as it is encoded.
    *
+   * @see {@link DataHubError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {
@@ -55,6 +57,7 @@ export declare namespace DataHubError {
 /**
  * A DataHub metadata service, the token it asks for, and what the glossary covers.
  *
+ * @see {@link DataHubServer.Encoded} for fields such as `url` and `token`
  * @category models
  */
 export class DataHubServer extends S.Opaque<DataHubServer, { readonly brand: unique symbol }>()(
@@ -79,6 +82,7 @@ export declare namespace DataHubServer {
   /**
    * A server as it is encoded.
    *
+   * @see {@link DataHubServer} for the schema that checks fields such as `url` and `token`
    * @category models
    */
   export interface Encoded {
@@ -89,9 +93,14 @@ export declare namespace DataHubServer {
 }
 
 /**
- * What a publish left in DataHub: the term group's urn, each term's urn by the term's name, and the urns of the terms
- * it deleted.
+ * What a publish left in DataHub's business glossary.
  *
+ * **Details**
+ *
+ * The result includes the term group’s URN, each published term’s URN by name and the URNs of deleted
+ * terms.
+ *
+ * @see {@link Glossary.Encoded} for fields such as `group` and `terms`
  * @category models
  */
 export class Glossary extends S.Opaque<Glossary, { readonly brand: unique symbol }>()(
@@ -106,6 +115,7 @@ export declare namespace Glossary {
   /**
    * A glossary as it is encoded.
    *
+   * @see {@link Glossary} for the schema that checks fields such as `group` and `terms`
    * @category models
    */
   export interface Encoded {

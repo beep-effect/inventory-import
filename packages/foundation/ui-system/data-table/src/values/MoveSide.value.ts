@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
  *
  * Where a column goes in a gesture: towards the start of the row (`Left`, the menu's "Move left") or its end.
  *
+ * @see {@link MoveSide.Encoded} for the input alternatives `"Left"` and `"Right"`
  * @category models
  */
 export const MoveSide = LiteralKit(["Left", "Right"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace MoveSide {
   /**
    * Encoded form of {@link MoveSide}.
    *
+   * @see {@link MoveSide} for the schema that distinguishes the cases `"Left"` and `"Right"`
    * @category models
    */
   export type Encoded = "Left" | "Right"

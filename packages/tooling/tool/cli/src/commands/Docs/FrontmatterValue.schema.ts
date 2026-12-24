@@ -52,6 +52,7 @@ export const choicesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
  *
  * Words a frontmatter key holds: text, never empty.
  *
+ * @see {@link DocumentText.Encoded} for the document text supplied as a string
  * @category models
  */
 export const DocumentText = S.NonEmptyString.pipe(
@@ -64,6 +65,7 @@ export declare namespace DocumentText {
   /**
    * The encoded value of `DocumentText`, written out.
    *
+   * @see {@link DocumentText} for the schema that checks the document text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -76,6 +78,7 @@ export declare namespace DocumentText {
  *
  * A day a frontmatter key gives, written year-month-day, as YAML 1.2 reads it: text.
  *
+ * @see {@link DocumentDay.Encoded} for the document day supplied as a string
  * @category models
  */
 export const DocumentDay = CivilDay.pipe(
@@ -92,6 +95,7 @@ export declare namespace DocumentDay {
   /**
    * The encoded value of `DocumentDay`, written out.
    *
+   * @see {@link DocumentDay} for the schema that checks the document day supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -104,6 +108,7 @@ export declare namespace DocumentDay {
  *
  * A path from the repository's root a frontmatter key names, such as the folder of an exploration or of a goal.
  *
+ * @see {@link DocumentPath.Encoded} for the document path supplied as a string
  * @category models
  */
 export const DocumentPath = S.NonEmptyString.pipe(
@@ -119,6 +124,7 @@ export declare namespace DocumentPath {
   /**
    * The encoded value of `DocumentPath`, written out.
    *
+   * @see {@link DocumentPath} for the schema that checks the document path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -131,6 +137,7 @@ export declare namespace DocumentPath {
  *
  * The free words of `tags`, a list, each word text: `[ui, review]`.
  *
+ * @see {@link Tags.Encoded} for the array of tag strings
  * @category models
  */
 export const Tags = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One tag" }))).pipe(
@@ -143,6 +150,7 @@ export declare namespace Tags {
   /**
    * The encoded value of `Tags`, written out.
    *
+   * @see {@link Tags} for the schema that checks the array of tag strings
    * @category models
    */
   export type Encoded = ReadonlyArray<string>
@@ -155,6 +163,7 @@ export declare namespace Tags {
  *
  * The words of a list a frontmatter key holds, such as an exploration's `goals`.
  *
+ * @see {@link WordList.Encoded} for the list of word strings
  * @category models
  */
 export const WordList = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
@@ -181,6 +190,7 @@ export declare namespace WordList {
   /**
    * The encoded value of `WordList`, written out.
    *
+   * @see {@link WordList} for the schema that checks the list of word strings
    * @category models
    */
   export type Encoded = ReadonlyArray<string>
@@ -194,6 +204,7 @@ export declare namespace WordList {
  * Words a frontmatter key holds as one text or as a list of texts, such as a decision's `supersedes`: the shape is held
  * here, and what each entry names is left to the check that owns the key.
  *
+ * @see {@link TextOrList.Encoded} for a single string or a nonempty list of strings
  * @category models
  */
 export const TextOrList = S.Union([
@@ -214,6 +225,7 @@ export declare namespace TextOrList {
   /**
    * The encoded value of `TextOrList`, written out.
    *
+   * @see {@link TextOrList} for the schema that checks a single string or a nonempty list of strings
    * @category models
    */
   export type Encoded = string | readonly [string, ...ReadonlyArray<string>]
@@ -228,6 +240,7 @@ const goalStatuses = ["active", "done", "dropped"] as const
  *
  * Where a goal stands, the words the goals' README names: `active`, `done` or `dropped`.
  *
+ * @see {@link GoalStatus.Encoded} for the input alternatives including `"active"` and `"done"`
  * @category models
  */
 export const GoalStatus = LiteralKit(goalStatuses).pipe(
@@ -240,6 +253,7 @@ export declare namespace GoalStatus {
   /**
    * The encoded value of `GoalStatus`, written out.
    *
+   * @see {@link GoalStatus} for the schema that distinguishes the cases including `"active"` and `"done"`
    * @category models
    */
   export type Encoded = "active" | "done" | "dropped"
@@ -255,6 +269,7 @@ const explorationStatuses = ["active", "parked", "graduated", "dropped"] as cons
  * Where an exploration stands, the words the explorations' README names: `active`, `parked`, `graduated` or
  * `dropped`.
  *
+ * @see {@link ExplorationStatus.Encoded} for the input alternatives including `"active"` and `"parked"`
  * @category models
  */
 export const ExplorationStatus = LiteralKit(explorationStatuses).pipe(
@@ -270,6 +285,7 @@ export declare namespace ExplorationStatus {
   /**
    * The encoded value of `ExplorationStatus`, written out.
    *
+   * @see {@link ExplorationStatus} for the schema that distinguishes the cases including `"active"` and `"parked"`
    * @category models
    */
   export type Encoded = "active" | "parked" | "graduated" | "dropped"
@@ -285,6 +301,7 @@ const explorationStages = ["capture", "research", "shape", "graduated"] as const
  * How far an exploration's question is shaped, the words the explorations' README names: `capture`, `research`,
  * `shape` or `graduated`.
  *
+ * @see {@link ExplorationStage.Encoded} for the input alternatives including `"capture"` and `"research"`
  * @category models
  */
 export const ExplorationStage = LiteralKit(explorationStages).pipe(
@@ -300,6 +317,7 @@ export declare namespace ExplorationStage {
   /**
    * The encoded value of `ExplorationStage`, written out.
    *
+   * @see {@link ExplorationStage} for the schema that distinguishes the cases including `"capture"` and `"research"`
    * @category models
    */
   export type Encoded = "capture" | "research" | "shape" | "graduated"
@@ -314,6 +332,7 @@ const pageStatuses = ["draft", "stable", "deprecated"] as const
  *
  * Where a page of the documentation stands, Open Knowledge Format's three: an unreviewed page is `draft`.
  *
+ * @see {@link PageStatus.Encoded} for the input alternatives including `"draft"` and `"stable"`
  * @category models
  */
 export const PageStatus = LiteralKit(pageStatuses).pipe(
@@ -329,6 +348,7 @@ export declare namespace PageStatus {
   /**
    * The encoded value of `PageStatus`, written out.
    *
+   * @see {@link PageStatus} for the schema that distinguishes the cases including `"draft"` and `"stable"`
    * @category models
    */
   export type Encoded = "draft" | "stable" | "deprecated"
@@ -341,6 +361,7 @@ export declare namespace PageStatus {
  *
  * Who wrote a page and when, the trust field `generated`: `{ by: <the writer>, at: <an ISO 8601 time> }`.
  *
+ * @see {@link Generated.Encoded} for the `by` and `at` fields
  * @category models
  */
 export class Generated extends S.Opaque<Generated, { readonly brand: unique symbol }>()(
@@ -367,6 +388,7 @@ export declare namespace Generated {
   /**
    * The encoded value of `Generated`, written out.
    *
+   * @see {@link Generated} for the schema that checks the `by` and `at` fields
    * @category models
    */
   export interface Encoded {

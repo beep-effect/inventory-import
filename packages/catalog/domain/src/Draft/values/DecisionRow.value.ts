@@ -27,6 +27,7 @@ import { RowKey } from "../../values/RowKey.id.ts"
  *
  * `decision` carries no key annotation: annotating it rebuilds the contract's schema, which is a transformation.
  *
+ * @see {@link DecisionRow.Encoded} for fields such as `row` and `decision`
  * @category models
  */
 export class DecisionRow extends S.Opaque<DecisionRow, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace DecisionRow {
   /**
    * The `DecisionRow` shape as it is encoded.
    *
+   * @see {@link DecisionRow} for the schema that checks fields such as `row` and `decision`
    * @category models
    */
   export interface Encoded {

@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Read every sheet
  *
+ * @see {@link XlsxAllSheets.Encoded} for the `kind` field
  * @category models
  */
 export class XlsxAllSheets extends S.Opaque<XlsxAllSheets, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace XlsxAllSheets {
   /**
    * `XlsxAllSheets` on the wire.
    *
+   * @see {@link XlsxAllSheets} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -48,6 +50,7 @@ export declare namespace XlsxAllSheets {
  *
  * Read the sheets of these names, whatever the case; a name the workbook lacks is passed over.
  *
+ * @see {@link XlsxNamedSheets.Encoded} for the `kind` and `names` fields
  * @category models
  */
 export class XlsxNamedSheets extends S.Opaque<XlsxNamedSheets, { readonly brand: unique symbol }>()(
@@ -63,6 +66,7 @@ export declare namespace XlsxNamedSheets {
   /**
    * `XlsxNamedSheets` on the wire.
    *
+   * @see {@link XlsxNamedSheets} for the schema that checks the `kind` and `names` fields
    * @category models
    */
   export interface Encoded {
@@ -78,6 +82,7 @@ export declare namespace XlsxNamedSheets {
  *
  * Read the first sheet only.
  *
+ * @see {@link XlsxFirstSheet.Encoded} for the `kind` field
  * @category models
  */
 export class XlsxFirstSheet extends S.Opaque<XlsxFirstSheet, { readonly brand: unique symbol }>()(
@@ -88,6 +93,7 @@ export declare namespace XlsxFirstSheet {
   /**
    * `XlsxFirstSheet` on the wire.
    *
+   * @see {@link XlsxFirstSheet} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -102,6 +108,7 @@ export declare namespace XlsxFirstSheet {
  *
  * Which sheets a read keeps. The others are still named, with no rows.
  *
+ * @see {@link XlsxSheetChoice.Encoded} for the input alternatives including `XlsxAllSheets.Encoded` and `XlsxNamedSheets.Encoded`
  * @category models
  */
 export const XlsxSheetChoice = LiteralKit(["All", "Named", "First"])
@@ -114,6 +121,7 @@ export declare namespace XlsxSheetChoice {
   /**
    * `XlsxSheetChoice` on the wire.
    *
+   * @see {@link XlsxSheetChoice} for the schema that distinguishes the cases including `XlsxAllSheets.Encoded` and `XlsxNamedSheets.Encoded`
    * @category models
    */
   export type Encoded = XlsxAllSheets.Encoded | XlsxNamedSheets.Encoded | XlsxFirstSheet.Encoded
@@ -148,6 +156,7 @@ const size: {
  * The caps a read holds a file to. They are counted as bytes are inflated, never taken from the sizes a file
  * declares, so a small file built to inflate without end stops at `maxInflatedBytes`.
  *
+ * @see {@link XlsxLimits.Encoded} for fields such as `maxInputBytes` and `maxInflatedBytes`
  * @category models
  */
 export class XlsxLimits extends S.Opaque<XlsxLimits, { readonly brand: unique symbol }>()(
@@ -171,6 +180,7 @@ export declare namespace XlsxLimits {
   /**
    * `XlsxLimits` on the wire.
    *
+   * @see {@link XlsxLimits} for the schema that checks fields such as `maxInputBytes` and `maxInflatedBytes`
    * @category models
    */
   export interface Encoded {
@@ -189,6 +199,7 @@ export declare namespace XlsxLimits {
 /**
  * How a workbook is read
  *
+ * @see {@link XlsxReadOptions.Encoded} for the `sheets` and `limits` fields
  * @category models
  */
 export class XlsxReadOptions extends S.Opaque<XlsxReadOptions, { readonly brand: unique symbol }>()(
@@ -219,6 +230,7 @@ export declare namespace XlsxReadOptions {
   /**
    * `XlsxReadOptions` on the wire.
    *
+   * @see {@link XlsxReadOptions} for the schema that checks the `sheets` and `limits` fields
    * @category models
    */
   export interface Encoded {
@@ -234,6 +246,7 @@ export declare namespace XlsxReadOptions {
  *
  * Whether the written archive's parts are deflated or stored as they are.
  *
+ * @see {@link XlsxCompression.Encoded} for the input alternatives `"Deflate"` and `"Store"`
  * @category models
  */
 export const XlsxCompression = LiteralKit(["Deflate", "Store"]).pipe(
@@ -246,6 +259,7 @@ export declare namespace XlsxCompression {
   /**
    * `XlsxCompression` on the wire.
    *
+   * @see {@link XlsxCompression} for the schema that distinguishes the cases `"Deflate"` and `"Store"`
    * @category models
    */
   export type Encoded = "Deflate" | "Store"
@@ -254,6 +268,7 @@ export declare namespace XlsxCompression {
 /**
  * How a workbook is written
  *
+ * @see {@link XlsxWriteOptions.Encoded} for the `compression` field
  * @category models
  */
 export class XlsxWriteOptions extends S.Opaque<XlsxWriteOptions, { readonly brand: unique symbol }>()(
@@ -273,6 +288,7 @@ export declare namespace XlsxWriteOptions {
   /**
    * `XlsxWriteOptions` on the wire.
    *
+   * @see {@link XlsxWriteOptions} for the schema that checks the `compression` field
    * @category models
    */
   export interface Encoded {
@@ -287,6 +303,7 @@ export declare namespace XlsxWriteOptions {
  *
  * The options of a codec: how it reads and how it writes.
  *
+ * @see {@link XlsxCodecOptions.Encoded} for the `read` and `write` fields
  * @category models
  */
 export class XlsxCodecOptions extends S.Opaque<XlsxCodecOptions, { readonly brand: unique symbol }>()(
@@ -311,6 +328,7 @@ export declare namespace XlsxCodecOptions {
   /**
    * `XlsxCodecOptions` on the wire.
    *
+   * @see {@link XlsxCodecOptions} for the schema that checks the `read` and `write` fields
    * @category models
    */
   export interface Encoded {

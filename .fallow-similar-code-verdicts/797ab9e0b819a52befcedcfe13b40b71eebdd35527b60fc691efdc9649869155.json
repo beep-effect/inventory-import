@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:797ab9e0b819a52befcedcfe13b40b71eebdd35527b60fc691efdc9649869155",
+  "review_key": "similar-code:review:v1:9a6c03928f0eb006797221645f34ad0695c8d524892d1bcd35778e05e843c72d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "newJobs picks fresh failures and orders pending retries by last attempt. recordAfter retains delivery history for eight days and tracks which owners received each queued job. They share toldKey, but applying the one-hour selection window to history would lose delivery records."
+}

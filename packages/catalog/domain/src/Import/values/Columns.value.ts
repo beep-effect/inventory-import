@@ -20,6 +20,7 @@ import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
  * Which column fills each of the fifteen fields, as the one text an encoder writes for it; "none, on purpose" is a
  * value in it. No rule reads inside it: a match is the same as another when its text is.
  *
+ * @see {@link Columns.Encoded} for the columns supplied as a string
  * @category models
  */
 export const Columns = S.String.pipe(
@@ -36,6 +37,7 @@ export declare namespace Columns {
   /**
    * The `Columns` shape as it is encoded.
    *
+   * @see {@link Columns} for the schema that checks the columns supplied as a string
    * @category models
    */
   export type Encoded = string

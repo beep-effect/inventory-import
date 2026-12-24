@@ -39,6 +39,7 @@ import { walkScalars } from "./util.ts"
  * options.severity // => "warning"
  * ```
  *
+ * @see {@link eofNewlineOptions.Encoded} for the `severity` field
  * @category models
  */
 export class eofNewlineOptions extends S.Opaque<eofNewlineOptions, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace eofNewlineOptions {
   /**
    * `eofNewlineOptions` as it is encoded.
    *
+   * @see {@link eofNewlineOptions} for the schema that checks the `severity` field
    * @category models
    */
   export interface Encoded {

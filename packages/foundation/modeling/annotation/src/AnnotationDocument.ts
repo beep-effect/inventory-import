@@ -59,6 +59,8 @@ import { $I } from "./internal/identity.ts"
  * S.is(DocumentTable)("text") // => false
  * ```
  *
+ * @see {@link DocumentTable.Encoded} for the input alternatives including `"anchors"` and `"annotations"`
+ * @see {@link DocumentKeyRepeated} for the duplicate-key diagnostic that identifies this table
  * @category models
  */
 // literal-case: these are property names in the upstream annotation document JSON format.
@@ -72,6 +74,7 @@ export declare namespace DocumentTable {
   /**
    * JSON property name identifying the keyed table.
    *
+   * @see {@link DocumentTable} for the schema that distinguishes the cases including `"anchors"` and `"annotations"`
    * @category models
    */
   export type Encoded = "anchors" | "annotations" | "attribution"
@@ -234,6 +237,7 @@ export const makeAnnotationDocument = <const Kinds extends KindRegistry & Closed
  * error.table // => "annotations"
  * ```
  *
+ * @see {@link DocumentKeyMismatch.Encoded} for fields such as `_tag` and `table`
  * @category errors
  */
 export class DocumentKeyMismatch extends S.TaggedError<DocumentKeyMismatch, { readonly brand: unique symbol }>(
@@ -251,6 +255,7 @@ export declare namespace DocumentKeyMismatch {
   /**
    * Wire shape of a {@link DocumentKeyMismatch}.
    *
+   * @see {@link DocumentKeyMismatch} for the schema that checks fields such as `_tag` and `table`
    * @category models
    */
   export interface Encoded {
@@ -273,6 +278,7 @@ export declare namespace DocumentKeyMismatch {
  * error.key // => "sha256:aa"
  * ```
  *
+ * @see {@link DocumentKeyRepeated.Encoded} for fields such as `_tag` and `table`
  * @category errors
  */
 export class DocumentKeyRepeated extends S.TaggedError<DocumentKeyRepeated, { readonly brand: unique symbol }>(
@@ -290,6 +296,7 @@ export declare namespace DocumentKeyRepeated {
   /**
    * Wire shape of a {@link DocumentKeyRepeated}.
    *
+   * @see {@link DocumentKeyRepeated} for the schema that checks fields such as `_tag` and `table`
    * @category models
    */
   export interface Encoded {
@@ -311,6 +318,7 @@ export declare namespace DocumentKeyRepeated {
  * DocumentAssemblyRefusal.is.TargetWithoutAnchor("TargetWithoutAnchor") // => true
  * ```
  *
+ * @see {@link DocumentAssemblyRefusal.Encoded} for the input alternatives including `"AnchorOffCapture"` and `"TargetWithoutAnchor"`
  * @category models
  */
 export const DocumentAssemblyRefusal = LiteralKit([
@@ -330,6 +338,7 @@ export declare namespace DocumentAssemblyRefusal {
   /**
    * Wire spelling of the refusal reason.
    *
+   * @see {@link DocumentAssemblyRefusal} for the schema that distinguishes the cases including `"AnchorOffCapture"` and `"TargetWithoutAnchor"`
    * @category models
    */
   export type Encoded = "AnchorOffCapture" | "TargetWithoutAnchor" | "ReferenceUnresolved"
@@ -346,6 +355,7 @@ export declare namespace DocumentAssemblyRefusal {
  * DocumentAssemblyRefused.make({ reason: "ReferenceUnresolved" }).reason // => "ReferenceUnresolved"
  * ```
  *
+ * @see {@link DocumentAssemblyRefused.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class DocumentAssemblyRefused extends S.TaggedError<DocumentAssemblyRefused, { readonly brand: unique symbol }>(
@@ -360,6 +370,7 @@ export declare namespace DocumentAssemblyRefused {
   /**
    * Wire shape of a {@link DocumentAssemblyRefused}.
    *
+   * @see {@link DocumentAssemblyRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48bd2a397ba64be6bb2797e7033bfe8e140c266eaa530be2cc72148deb0c2694",
+  "review_key": "similar-code:review:v1:77340df296ae836e4e01ba17885a1694d2ba77de58623b9630851deacd3ddeed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packageChecks allows 30 minutes, defaults to one test worker and uses ShortWhileNoCache properties. slowTests allows 25 minutes, fixes two test workers and runs full properties."
+}

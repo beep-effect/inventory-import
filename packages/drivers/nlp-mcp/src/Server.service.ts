@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Configuration for the MCP server identity advertised to clients.
  *
+ * @see {@link NlpMcpServerConfig.Encoded} for the `name` and `version` fields
  * @category models
  */
 export class NlpMcpServerConfig extends S.Opaque<NlpMcpServerConfig, { readonly brand: unique symbol }>()(
@@ -51,6 +52,7 @@ export declare namespace NlpMcpServerConfig {
   /**
    * Encoded representation of {@link NlpMcpServerConfig}.
    *
+   * @see {@link NlpMcpServerConfig} for the schema that checks the `name` and `version` fields
    * @category models
    */
   export interface Encoded {

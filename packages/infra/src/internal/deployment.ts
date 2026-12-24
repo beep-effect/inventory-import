@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import { Email } from "@beep/schema/Email"
 
+import type { NotGiven } from "../Stage.schema.ts"
 import { SignUpSettingText } from "../Stage.schema.ts"
 import { $I } from "./identity.ts"
 import { NonBlankSecret } from "./secret.ts"
@@ -100,6 +101,21 @@ export const previewMailOf = Config.all({
  */
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
+
+/**
+ * Stages without a Discord application read neither setting. A blank or absent half disables the provider.
+ *
+ * @category constructors
+ */
+export const discordOf = (
+  names: NotGiven | { readonly from: "Environment"; readonly id: string; readonly secret: string }
+): Config.Config<O.Option<{ readonly id: string; readonly secret: Redacted.Redacted<string> }>> => {
+  if (names.from === "Nowhere") return Config.succeed(O.none())
+  return Config.all({
+    id: textOf(names.id).pipe(Config.map(O.filter(NonBlankSecret.is))),
+    secret: secretOf(names.secret)
+  }).pipe(Config.map((settings) => O.all(settings)))
+}
 
 /** A redacted setting when it is set and holds any bytes; none when it is unset or empty. */
 const presentRedacted = (

@@ -218,6 +218,7 @@ const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
  *
  * What `laws promises` finds: nothing, or a refusal with each use and anything that keeps it from being sure.
  *
+ * @see {@link PromiseFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Broken.Encoded`
  * @category models
  */
 export const PromiseFinding = S.TaggedUnion({
@@ -560,6 +561,7 @@ export declare namespace PromiseFinding {
   /**
    * The encoded form accepted by the `PromiseFinding` schema.
    *
+   * @see {@link PromiseFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Broken.Encoded`
    * @category models
    */
   export type Encoded =

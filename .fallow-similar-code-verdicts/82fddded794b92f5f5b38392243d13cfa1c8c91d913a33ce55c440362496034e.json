@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82fddded794b92f5f5b38392243d13cfa1c8c91d913a33ce55c440362496034e",
+  "review_key": "similar-code:review:v1:da45907cad056d3cc5b49309f5211bd13ab0d5c6fcb40d560e47a153e606e372",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TakeBackImport needs at least one standing confirm to reverse. Removal requires zero standing confirms and a finished walk. The two rules enforce opposite conditions on the count."
+}

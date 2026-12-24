@@ -39,6 +39,7 @@ import { $I } from "./internal/identity.ts"
  * S.decodeResult(EnumFamily)("target")
  * ```
  *
+ * @see {@link EnumFamily.Encoded} for the input alternatives including `"target"` and `"module"`
  * @category models
  */
 // literal-case: TypeScript tsconfig.json compilerOptions and watchOptions enum family names
@@ -59,6 +60,7 @@ export declare namespace EnumFamily {
   /**
    * `EnumFamily` as it is encoded.
    *
+   * @see {@link EnumFamily} for the schema that distinguishes the cases including `"target"` and `"module"`
    * @category models
    */
   export type Encoded =
@@ -360,6 +362,7 @@ const programmaticCompilerOptionsFields = {
  * S.is(ProgrammaticCompilerOptions)({ target: 10, futureOption: { enabled: true } })
  * ```
  *
+ * @see {@link ProgrammaticCompilerOptions.Encoded} for the input fields `target` and `module`
  * @category models
  */
 export const ProgrammaticCompilerOptions = S.StructWithRest(S.Struct(programmaticCompilerOptionsFields), [
@@ -391,6 +394,7 @@ export declare namespace ProgrammaticCompilerOptions {
   /**
    * `ProgrammaticCompilerOptions` as it is encoded.
    *
+   * @see {@link ProgrammaticCompilerOptions} for the schema that checks the input fields `target` and `module`
    * @category models
    */
   export type Encoded = Types.Simplify<

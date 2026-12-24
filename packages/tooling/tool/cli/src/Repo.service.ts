@@ -93,6 +93,16 @@ export const toolAnswer = (input: (typeof ToolAnswer)["~type.make.in"]) => ToolA
  */
 export const toolDisplay = ToolAnswer.display
 
+/**
+ * Cleanup of child processes started by `Repo.run` in this effect. The spawner normally waits for a graceful exit.
+ * A time-limited lookup can set `forceKillAfter` so a process ignoring SIGTERM cannot hold up interruption.
+ *
+ * @category services
+ */
+export const ToolCleanup = Context.Reference<ChildProcess.KillOptions>($I.id("ToolCleanup"), {
+  defaultValue: () => ({})
+})
+
 /** How a tool is run: from which folder (the root), with what on standard input and which variables beside its own. */
 class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -551,8 +561,10 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               Effect.mapError((cause) => failure({ path: command, message: cause.message }))
             )
             const threadArgs = yield* toolThreadArgs({ tool: path.basename(command), args })
+            const cleanup = yield* ToolCleanup
             const handle = yield* spawner.spawn(
               ChildProcess.make(command, threadArgs, {
+                ...cleanup,
                 cwd: O.getOrElse(runOptions.cwd, () => root),
                 ...(O.isNone(runOptions.stdin)
                   ? {}

@@ -109,6 +109,7 @@ const HoldLabel = S.String.pipe(
  *
  * The parts of `.syncpackrc.json` that say which dependencies are held back, and why.
  *
+ * @see {@link SyncpackFile.Encoded} for the `updateGroups` field
  * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("DepsSyncpackFile"))(
@@ -143,6 +144,7 @@ export declare namespace SyncpackFile {
   /**
    * `SyncpackFile` on the wire.
    *
+   * @see {@link SyncpackFile} for the schema that checks the `updateGroups` field
    * @category models
    */
   export interface Encoded {
@@ -375,6 +377,7 @@ const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json 
  * stop the run; whether the install ran or failed; a line version-sync printed; or a family that cannot
  * move together.
  *
+ * @see {@link DepsFinding.Encoded} for the input alternatives including `Summary.Encoded` and `Held.Encoded`
  * @category models
  */
 export const DepsFinding = S.TaggedUnion({
@@ -760,6 +763,7 @@ export declare namespace DepsFinding {
   /**
    * The encoded form accepted by the `DepsFinding` schema.
    *
+   * @see {@link DepsFinding} for the schema that distinguishes the cases including `Summary.Encoded` and `Held.Encoded`
    * @category models
    */
   export type Encoded =

@@ -33,6 +33,7 @@ import { $I } from "./identity.ts"
 /**
  * One audit line as the activity table holds it
  *
+ * @see {@link Line.Encoded} for fields such as `id` and `org`
  * @category models
  */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
@@ -53,6 +54,7 @@ export declare namespace Line {
   /**
    * The audit event columns bound to the insert statement.
    *
+   * @see {@link Line} for the schema that checks fields such as `id` and `org`
    * @category models
    */
   export interface Encoded {
@@ -104,9 +106,10 @@ const activityOf = (line: Line): Activity =>
  *
  * **Details**
  *
- * An `Activity` as the activity table holds it: the statement takes the record a handler made and writes its columns,
+ * An {@link Activity} as the activity table holds it: the statement takes the record a handler made and writes its columns,
  * with no hand mapping at the caller.
  *
+ * @see {@link ActivityLine.Encoded} for the `Line.Encoded` input for ActivityLine
  * @category models
  */
 export const ActivityLine = Line.pipe(
@@ -120,6 +123,8 @@ export declare namespace ActivityLine {
   /**
    * The stored audit line returned by an activity query.
    *
+   * @see {@link ActivityLine} for the schema that checks the `Line.Encoded` input for ActivityLine
+   * @see {@link Line.Encoded} for the stored audit columns this alias reuses
    * @category models
    */
   export type Encoded = Line.Encoded

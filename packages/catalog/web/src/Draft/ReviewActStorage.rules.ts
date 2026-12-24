@@ -239,6 +239,7 @@ export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
  *
  * A tab's queue must be stored before a command can leave the browser.
  *
+ * @see {@link ReviewQueueNotKept.Encoded} for the `_tag` field
  * @category errors
  */
 export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { readonly brand: unique symbol }>(
@@ -249,6 +250,7 @@ export declare namespace ReviewQueueNotKept {
   /**
    * The encoded form accepted by the `ReviewQueueNotKept` schema.
    *
+   * @see {@link ReviewQueueNotKept} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

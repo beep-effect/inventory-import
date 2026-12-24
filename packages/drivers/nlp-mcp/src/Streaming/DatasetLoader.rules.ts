@@ -46,6 +46,7 @@ type LoadServices = FileServices | HttpClient.HttpClient
 /**
  * Dataset formats supported by the file and URL loaders.
  *
+ * @see {@link DatasetFormat.Encoded} for the input alternatives including `"json"` and `"jsonl"`
  * @category models
  */
 // literal-case: the format names an AI tool caller reads in a load's `meta.format`
@@ -61,6 +62,7 @@ export declare namespace DatasetFormat {
   /**
    * Encoded representation of {@link DatasetFormat}.
    *
+   * @see {@link DatasetFormat} for the schema that distinguishes the cases including `"json"` and `"jsonl"`
    * @category models
    */
   export type Encoded = "json" | "jsonl" | "lines" | "text"
@@ -69,6 +71,7 @@ export declare namespace DatasetFormat {
 /**
  * Provenance source channels supported by dataset loaders.
  *
+ * @see {@link DatasetSourceType.Encoded} for the input alternatives `"file"` and `"url"`
  * @category models
  */
 // literal-case: the source names an AI tool caller reads in a load's `meta.sourceType`
@@ -84,6 +87,7 @@ export declare namespace DatasetSourceType {
   /**
    * Encoded representation of {@link DatasetSourceType}.
    *
+   * @see {@link DatasetSourceType} for the schema that distinguishes the cases `"file"` and `"url"`
    * @category models
    */
   export type Encoded = "file" | "url"
@@ -92,6 +96,7 @@ export declare namespace DatasetSourceType {
 /**
  * Provenance metadata returned alongside every loaded dataset.
  *
+ * @see {@link DatasetMeta.Encoded} for fields such as `format` and `loadedAt`
  * @category models
  */
 export class DatasetMeta extends S.Opaque<DatasetMeta, { readonly brand: unique symbol }>()(
@@ -124,6 +129,7 @@ export declare namespace DatasetMeta {
   /**
    * Encoded representation of {@link DatasetMeta}.
    *
+   * @see {@link DatasetMeta} for the schema that checks fields such as `format` and `loadedAt`
    * @category models
    */
   export interface Encoded {
@@ -179,6 +185,7 @@ const remoteLoadTimeoutFields = {
 /**
  * Options for loading a dataset as raw text.
  *
+ * @see {@link DatasetLoadTextOptions.Encoded} for the `encoding` and `timeout` fields
  * @category models
  */
 export class DatasetLoadTextOptions extends S.Opaque<DatasetLoadTextOptions, { readonly brand: unique symbol }>()(
@@ -202,6 +209,7 @@ export declare namespace DatasetLoadTextOptions {
   /**
    * Encoded representation of {@link DatasetLoadTextOptions}.
    *
+   * @see {@link DatasetLoadTextOptions} for the schema that checks the `encoding` and `timeout` fields
    * @category models
    */
   export interface Encoded {
@@ -213,6 +221,7 @@ export declare namespace DatasetLoadTextOptions {
 /**
  * Options for loading a dataset as text lines.
  *
+ * @see {@link DatasetLoadLinesOptions.Encoded} for fields such as `skipEmpty` and `timeout`
  * @category models
  */
 export class DatasetLoadLinesOptions extends S.Opaque<DatasetLoadLinesOptions, { readonly brand: unique symbol }>()(
@@ -235,6 +244,7 @@ export declare namespace DatasetLoadLinesOptions {
   /**
    * Encoded representation of {@link DatasetLoadLinesOptions}.
    *
+   * @see {@link DatasetLoadLinesOptions} for the schema that checks fields such as `skipEmpty` and `timeout`
    * @category models
    */
   export interface Encoded {
@@ -247,6 +257,7 @@ export declare namespace DatasetLoadLinesOptions {
 /**
  * Options for loading a dataset as JSONL records.
  *
+ * @see {@link DatasetLoadJsonlOptions.Encoded} for the `skipInvalid` and `timeout` fields
  * @category models
  */
 export class DatasetLoadJsonlOptions extends S.Opaque<DatasetLoadJsonlOptions, { readonly brand: unique symbol }>()(
@@ -266,6 +277,7 @@ export declare namespace DatasetLoadJsonlOptions {
   /**
    * Encoded representation of {@link DatasetLoadJsonlOptions}.
    *
+   * @see {@link DatasetLoadJsonlOptions} for the schema that checks the `skipInvalid` and `timeout` fields
    * @category models
    */
   export interface Encoded {
@@ -277,6 +289,7 @@ export declare namespace DatasetLoadJsonlOptions {
 /**
  * Options for loading a dataset as a single JSON document.
  *
+ * @see {@link DatasetLoadJsonOptions.Encoded} for the `timeout` field
  * @category models
  */
 export class DatasetLoadJsonOptions extends S.Opaque<DatasetLoadJsonOptions, { readonly brand: unique symbol }>()(
@@ -293,6 +306,7 @@ export declare namespace DatasetLoadJsonOptions {
   /**
    * Encoded representation of {@link DatasetLoadJsonOptions}.
    *
+   * @see {@link DatasetLoadJsonOptions} for the schema that checks the `timeout` field
    * @category models
    */
   export interface Encoded {
@@ -303,6 +317,7 @@ export declare namespace DatasetLoadJsonOptions {
 /**
  * Structured failure raised when a remote fetch or JSON decode fails.
  *
+ * @see {@link DatasetLoadError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class DatasetLoadError extends S.TaggedError<DatasetLoadError, { readonly brand: unique symbol }>(
@@ -329,6 +344,7 @@ export declare namespace DatasetLoadError {
   /**
    * Encoded representation of {@link DatasetLoadError}.
    *
+   * @see {@link DatasetLoadError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

@@ -15,8 +15,9 @@ import { ProposalSource } from "./ProposalSource.value.ts"
  *
  * **Details**
  *
- * The source and confidence carried by a suggestion's presentation.
+ * The {@link ProposalSource} and {@link Confidence} carried by a suggestion's presentation.
  *
+ * @see {@link ProposalAttribution.Encoded} for the `by` and `confidence` fields
  * @category models
  */
 export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace ProposalAttribution {
   /**
    * `ProposalAttribution` on the wire.
    *
+   * @see {@link ProposalAttribution} for the schema that checks the `by` and `confidence` fields
    * @category models
    */
   export interface Encoded {

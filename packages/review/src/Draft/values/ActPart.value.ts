@@ -17,6 +17,7 @@ import { RowKey } from "./RowKey.value.ts"
  *
  * Some rows of a press on several rows, and the one patch each of them got.
  *
+ * @see {@link ActPart.Encoded} for the `patch` and `rows` fields
  * @category models
  */
 export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace ActPart {
   /**
    * `ActPart` as it is encoded.
    *
+   * @see {@link ActPart} for the schema that checks the `patch` and `rows` fields
    * @category models
    */
   export interface Encoded {

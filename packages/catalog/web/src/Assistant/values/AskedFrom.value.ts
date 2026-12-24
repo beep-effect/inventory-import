@@ -19,6 +19,7 @@ import { AssistantScreen } from "./AssistantScreen.value.ts"
  *
  * Where a request was asked from: who was signed in to which organization, and which drawing of the assistant.
  *
+ * @see {@link AskedFrom.Encoded} for the `member` and `screen` fields
  * @category models
  */
 export class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace AskedFrom {
   /**
    * The encoded form accepted by the `AskedFrom` schema, with `member`, `screen`.
    *
+   * @see {@link AskedFrom} for the schema that checks the `member` and `screen` fields
    * @category models
    */
   export interface Encoded {

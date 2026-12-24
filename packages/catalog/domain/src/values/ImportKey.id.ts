@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  * the check refuses, and a counterexample that needs one is reported as "not proved" with no state to look at. So the
  * model bounds the text, which the prover reads, and a broken rule comes back with the state and the command.
  *
+ * @see {@link ImportKey.Encoded} for the import key supplied as a string
  * @category models
  */
 export const ImportKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -29,6 +30,7 @@ export declare namespace ImportKey {
   /**
    * The `ImportKey` shape as it is encoded.
    *
+   * @see {@link ImportKey} for the schema that checks the import key supplied as a string
    * @category models
    */
   export type Encoded = string

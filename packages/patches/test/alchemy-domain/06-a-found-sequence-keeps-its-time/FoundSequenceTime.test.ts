@@ -20,7 +20,7 @@ layer(NodeServices.layer)("a sequence the search found, of a model whose decide 
   it.effect(
     "runs as a story at the time the search ran it, and does what the search read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
-      const report = yield* Verify.report(Diaries, {
+      const report = yield* Verify.replayed(Diaries, {
         apis: [DiaryApi],
         story: Story.make(Diaries),
         source: new URL("./Diary.model.ts", import.meta.url),

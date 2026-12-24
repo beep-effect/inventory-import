@@ -81,7 +81,12 @@ const password = "a-password-long-enough"
 
 const FixtureEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[a-z]+(?:\.[a-z]+)*@example\.test$/))
 
-/** Who a test signs up on the site's construction: the email, the member's id, the organization and the role. */
+/**
+ * An account to sign up on the site's test construction
+ *
+ * @see {@link SignUp.Encoded} for input fields such as `email` and `memberId`
+ * @category models
+ */
 export class SignUp extends S.Opaque<SignUp, { readonly brand: unique symbol }>()(
   S.Struct({
     email: FixtureEmail.pipe(S.annotateKey({ description: "The account's sign-in address" })),
@@ -95,6 +100,12 @@ export class SignUp extends S.Opaque<SignUp, { readonly brand: unique symbol }>(
 
 /** The sign-up fields as they are supplied at the boundary. */
 export declare namespace SignUp {
+  /**
+   * The input representation of `SignUp`.
+   *
+   * @see {@link SignUp} for the schema that checks input fields such as `email` and `memberId`
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly memberId: MemberId.Encoded

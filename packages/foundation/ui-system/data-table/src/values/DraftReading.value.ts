@@ -20,6 +20,7 @@ const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.
  *
  * What a typed or picked draft read as: a value of the column, or the problem.
  *
+ * @see {@link DraftReading.Encoded} for the input alternatives `Read.Encoded` and `Unread.Encoded`
  * @category models
  */
 export const DraftReading = S.TaggedUnion({
@@ -77,6 +78,7 @@ export declare namespace DraftReading {
   /**
    * Encoded form of {@link DraftReading}.
    *
+   * @see {@link DraftReading} for the schema that distinguishes the cases `Read.Encoded` and `Unread.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Unread.Encoded

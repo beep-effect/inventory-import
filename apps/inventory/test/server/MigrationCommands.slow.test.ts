@@ -53,6 +53,10 @@ const fixture = Effect.gen(function* () {
         "src/api/Model.contract.ts",
         "src/build",
         "src/internal/identity.ts",
+        // The CLI registers all journeys before selecting a database command.
+        "src/web/Offline/Index.data.ts",
+        "src/web/Offline/values/OfflineIndex.value.ts",
+        "src/web/Offline/values/Prepared.value.ts",
         "package.json",
         "migrations",
         "drizzle.config.ts"

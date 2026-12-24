@@ -79,6 +79,7 @@ const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
  *
  * The organization and id a statement uses to find one import.
  *
+ * @see {@link Scope.Encoded} for the `org` and `id` fields
  * @category models
  */
 export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
@@ -92,6 +93,7 @@ export declare namespace Scope {
   /**
    * The SQL parameters that restrict an import operation to its scope.
    *
+   * @see {@link Scope} for the schema that checks the `org` and `id` fields
    * @category models
    */
   export interface Encoded {
@@ -112,6 +114,7 @@ class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique sym
 /**
  * Which list of values a save, match or confirm stages for its batch
  *
+ * @see {@link ListName.Encoded} for the input alternatives including `"Sets"` and `"Clears"`
  * @category models
  */
 export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
@@ -124,6 +127,7 @@ export declare namespace ListName {
   /**
    * The name selecting which list of import records a statement reads or writes.
    *
+   * @see {@link ListName} for the schema that distinguishes the cases including `"Sets"` and `"Clears"`
    * @category models
    */
   export type Encoded = "Sets" | "Clears" | "Keys" | "Items" | "Created" | "Suggestions"
@@ -296,6 +300,7 @@ class UploadScope extends S.Opaque<UploadScope, { readonly brand: unique symbol 
 /**
  * The write marker and counts checked against the items and suggestions a draft save read.
  *
+ * @see {@link ItemsGuard.Encoded} for fields such as `write` and `asked`
  * @category models
  */
 export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique symbol }>()(
@@ -315,6 +320,7 @@ export declare namespace ItemsGuard {
   /**
    * The write marker and row counts compared when saving a draft.
    *
+   * @see {@link ItemsGuard} for the schema that checks fields such as `write` and `asked`
    * @category models
    */
   export interface Encoded {

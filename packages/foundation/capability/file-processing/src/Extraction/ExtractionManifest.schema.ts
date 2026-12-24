@@ -56,6 +56,7 @@ const jsonLineCodec = <Schema extends S.Constraint>(schema: Schema) =>
  * record.status // => "Succeeded"
  * ```
  *
+ * @see {@link SucceededSourceProcessingRecord.Encoded} for fields such as `artifactId` and `digest`
  * @category models
  */
 export class SucceededSourceProcessingRecord extends S.Opaque<
@@ -83,6 +84,7 @@ export declare namespace SucceededSourceProcessingRecord {
   /**
    * Encoded representation of {@link SucceededSourceProcessingRecord}.
    *
+   * @see {@link SucceededSourceProcessingRecord} for the schema that checks fields such as `artifactId` and `digest`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +126,7 @@ export declare namespace SucceededSourceProcessingRecord {
  * record.skipReason // => "FormatOutOfScope"
  * ```
  *
+ * @see {@link SkippedSourceProcessingRecord.Encoded} for fields such as `artifactId` and `digest`
  * @category models
  */
 export class SkippedSourceProcessingRecord extends S.Opaque<
@@ -151,6 +154,7 @@ export declare namespace SkippedSourceProcessingRecord {
   /**
    * Encoded representation of {@link SkippedSourceProcessingRecord}.
    *
+   * @see {@link SkippedSourceProcessingRecord} for the schema that checks fields such as `artifactId` and `digest`
    * @category models
    */
   export interface Encoded {
@@ -190,6 +194,7 @@ export declare namespace SkippedSourceProcessingRecord {
  * record.status // => "Failed"
  * ```
  *
+ * @see {@link FailedSourceProcessingRecord.Encoded} for fields such as `artifactId` and `digest`
  * @category models
  */
 export class FailedSourceProcessingRecord extends S.Opaque<
@@ -216,6 +221,7 @@ export declare namespace FailedSourceProcessingRecord {
   /**
    * Encoded representation of {@link FailedSourceProcessingRecord}.
    *
+   * @see {@link FailedSourceProcessingRecord} for the schema that checks fields such as `artifactId` and `digest`
    * @category models
    */
   export interface Encoded {
@@ -257,6 +263,7 @@ export declare namespace FailedSourceProcessingRecord {
  * SourceProcessingRecord.guards.Succeeded(record) // => true
  * ```
  *
+ * @see {@link SourceProcessingRecord.Encoded} for the input alternatives including `SucceededSourceProcessingRecord.Encoded` and `SkippedSourceProcessingRecord.Encoded`
  * @category models
  */
 export const SourceProcessingRecord = S.Union([
@@ -277,6 +284,7 @@ export declare namespace SourceProcessingRecord {
   /**
    * Encoded representation of {@link SourceProcessingRecord}.
    *
+   * @see {@link SourceProcessingRecord} for the schema that distinguishes the cases including `SucceededSourceProcessingRecord.Encoded` and `SkippedSourceProcessingRecord.Encoded`
    * @category models
    */
   export type Encoded =
@@ -302,6 +310,7 @@ export declare namespace SourceProcessingRecord {
  * FileProcessingFailureReason.is("format-out-of-scope") // => false
  * ```
  *
+ * @see {@link FileProcessingFailureReason.Encoded} for the input alternatives `FileProcessingOperationErrorReason.Encoded` and `FileProcessingSkipReason.Encoded`
  * @category models
  */
 export const FileProcessingFailureReason = S.Union([FileProcessingOperationErrorReason, FileProcessingSkipReason]).pipe(
@@ -319,6 +328,7 @@ export declare namespace FileProcessingFailureReason {
   /**
    * Encoded representation of {@link FileProcessingFailureReason}.
    *
+   * @see {@link FileProcessingFailureReason} for the schema that distinguishes the cases `FileProcessingOperationErrorReason.Encoded` and `FileProcessingSkipReason.Encoded`
    * @category models
    */
   export type Encoded = FileProcessingOperationErrorReason.Encoded | FileProcessingSkipReason.Encoded
@@ -348,6 +358,7 @@ export declare namespace FileProcessingFailureReason {
  * record.reason // => "FormatOutOfScope"
  * ```
  *
+ * @see {@link SkippedFileProcessingFailureRecord.Encoded} for fields such as `artifactId` and `engine`
  * @category models
  */
 export class SkippedFileProcessingFailureRecord extends S.Opaque<
@@ -374,6 +385,7 @@ export declare namespace SkippedFileProcessingFailureRecord {
   /**
    * Encoded representation of {@link SkippedFileProcessingFailureRecord}.
    *
+   * @see {@link SkippedFileProcessingFailureRecord} for the schema that checks fields such as `artifactId` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -412,6 +424,7 @@ export declare namespace SkippedFileProcessingFailureRecord {
  * record.reason // => "UnsupportedFileFormat"
  * ```
  *
+ * @see {@link FailedFileProcessingFailureRecord.Encoded} for fields such as `artifactId` and `engine`
  * @category models
  */
 export class FailedFileProcessingFailureRecord extends S.Opaque<
@@ -438,6 +451,7 @@ export declare namespace FailedFileProcessingFailureRecord {
   /**
    * Encoded representation of {@link FailedFileProcessingFailureRecord}.
    *
+   * @see {@link FailedFileProcessingFailureRecord} for the schema that checks fields such as `artifactId` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -479,6 +493,7 @@ export declare namespace FailedFileProcessingFailureRecord {
  * FileProcessingFailureRecord.guards.Failed(record) // => true
  * ```
  *
+ * @see {@link FileProcessingFailureRecord.Encoded} for the input alternatives `SkippedFileProcessingFailureRecord.Encoded` and `FailedFileProcessingFailureRecord.Encoded`
  * @category models
  */
 export const FileProcessingFailureRecord = S.Union([
@@ -498,6 +513,7 @@ export declare namespace FileProcessingFailureRecord {
   /**
    * Encoded representation of {@link FileProcessingFailureRecord}.
    *
+   * @see {@link FileProcessingFailureRecord} for the schema that distinguishes the cases `SkippedFileProcessingFailureRecord.Encoded` and `FailedFileProcessingFailureRecord.Encoded`
    * @category models
    */
   export type Encoded = SkippedFileProcessingFailureRecord.Encoded | FailedFileProcessingFailureRecord.Encoded
@@ -528,6 +544,7 @@ export declare namespace FileProcessingFailureRecord {
  * record.child.relativePath // => "children/message.txt"
  * ```
  *
+ * @see {@link ChildArtifactRecord.Encoded} for the `child` and `sourceArtifactId` fields
  * @category models
  */
 export class ChildArtifactRecord extends S.Opaque<ChildArtifactRecord, { readonly brand: unique symbol }>()(
@@ -547,6 +564,7 @@ export declare namespace ChildArtifactRecord {
   /**
    * Encoded representation of {@link ChildArtifactRecord}.
    *
+   * @see {@link ChildArtifactRecord} for the schema that checks the `child` and `sourceArtifactId` fields
    * @category models
    */
   export interface Encoded {
@@ -597,6 +615,7 @@ export declare namespace ChildArtifactRecord {
  * summary.byFormat.Markdown.Succeeded // => 0
  * ```
  *
+ * @see {@link FileProcessingCoverageSummary.Encoded} for fields such as `byFormat` and `failedCount`
  * @category models
  */
 export class FileProcessingCoverageSummary extends S.Opaque<
@@ -623,6 +642,7 @@ export declare namespace FileProcessingCoverageSummary {
   /**
    * Encoded representation of {@link FileProcessingCoverageSummary}.
    *
+   * @see {@link FileProcessingCoverageSummary} for the schema that checks fields such as `byFormat` and `failedCount`
    * @category models
    */
   export interface Encoded {
@@ -696,6 +716,7 @@ export declare namespace FileProcessingCoverageSummary {
  * manifest.outputRoot // => "."
  * ```
  *
+ * @see {@link ProcessRunManifest.Encoded} for fields such as `coverage` and `engine`
  * @category models
  */
 export class ProcessRunManifest extends S.Opaque<ProcessRunManifest, { readonly brand: unique symbol }>()(
@@ -722,6 +743,7 @@ export declare namespace ProcessRunManifest {
   /**
    * Encoded representation of {@link ProcessRunManifest}.
    *
+   * @see {@link ProcessRunManifest} for the schema that checks fields such as `coverage` and `engine`
    * @category models
    */
   export interface Encoded {

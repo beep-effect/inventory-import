@@ -27,6 +27,7 @@ import {
   UnreadableCollector,
   accessEmailsFor,
   anyPreviewStage,
+  databaseSeedFiles,
   givenPreviewAccess,
   givenPreviewToken,
   givenSignUpList,
@@ -40,6 +41,8 @@ import {
 } from "@beep/infra/StagePlan"
 
 import { planOf } from "./planOf.ts"
+
+const discord = { from: "Environment", id: "DISCORD_CLIENT_ID", secret: "DISCORD_CLIENT_SECRET" }
 
 const collector = {
   to: "Collector",
@@ -66,12 +69,21 @@ describe("the plan of a stage", () => {
       seeds: [],
       modelKey: { from: "Environment", variable: "OPENROUTER_API_KEY" },
       scoreKey: { from: "Environment", variable: "TYPESAFE_AI_API_KEY" },
+      discord,
       channelToken: { from: "Environment", variable: "DISCORD_BOT_TOKEN" },
       signUp: { from: "Environment", variable: "SIGN_UP" },
       access: { from: "Nowhere" },
       telemetry: collector,
       deployed: true
     })
+  })
+
+  it("only production and pull request previews read both Discord sign-in settings", () => {
+    expect(planOf("prod").discord).toEqual(discord)
+    expect(planOf("pr-42").discord).toEqual(discord)
+    for (const stage of ["staging", "test_ben", "dev_ben", "auth-integration", "auth-access"]) {
+      expect(planOf(stage).discord).toEqual({ from: "Nowhere" })
+    }
   })
 
   it("only staging and production name a collector for Cloudflare's telemetry", () => {
@@ -355,6 +367,31 @@ describe("the plan of a stage", () => {
       signUp: { from: "Nowhere" },
       deployed: true
     })
+  })
+
+  it.each(["prod", "staging", "pr-1", "test_ada", "auth-access", "auth-integration"])(
+    "never links accounts by SQL on %s, even with local flags",
+    (stage) => {
+      const plan = planOf(stage)
+      expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: true })).toEqual(
+        A.map(plan.seeds, (seed) => `${seed}.sql`)
+      )
+      expect(plan.seeds).not.toContain("local-memberships")
+    }
+  )
+
+  it("links the disposable offline preview and kept databases only in personal dev", () => {
+    const plan = planOf("dev_ada")
+    const files = ["organizations.sql", "accounts.sql"]
+    const linked = [...files, "local-memberships.sql"]
+    expect(databaseSeedFiles({ plan, dev: true, kept: false, offlinePreview: true })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: false })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: true })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: false, offlinePreview: false })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: true, offlinePreview: true })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: false, offlinePreview: true })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: true, offlinePreview: false })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: false, offlinePreview: false })).toEqual(files)
   })
 
   it("a personal stage is not deployed", () => {

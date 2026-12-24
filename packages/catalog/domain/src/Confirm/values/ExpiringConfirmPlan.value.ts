@@ -31,6 +31,7 @@ const PlanInstant = S.Natural.pipe(
  *
  * The metadata the sweep must match before removing one staged plan.
  *
+ * @see {@link ExpiringConfirmPlan.Encoded} for fields such as `organizationId` and `commandId`
  * @category models
  */
 export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace ExpiringConfirmPlan {
   /**
    * The `ExpiringConfirmPlan` shape as it is encoded.
    *
+   * @see {@link ExpiringConfirmPlan} for the schema that checks fields such as `organizationId` and `commandId`
    * @category models
    */
   export interface Encoded {
@@ -77,6 +79,7 @@ export declare namespace ExpiringConfirmPlan {
  *
  * One ordered page of staged plans older than the retention cutoff.
  *
+ * @see {@link ConfirmPlanExpiryPage.Encoded} for fields such as `before` and `after`
  * @category models
  */
 export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { readonly brand: unique symbol }>()(
@@ -103,6 +106,7 @@ export declare namespace ConfirmPlanExpiryPage {
   /**
    * The `ConfirmPlanExpiryPage` shape as it is encoded.
    *
+   * @see {@link ConfirmPlanExpiryPage} for the schema that checks fields such as `before` and `after`
    * @category models
    */
   export interface Encoded {

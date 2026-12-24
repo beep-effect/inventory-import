@@ -1,0 +1,243 @@
+{
+  "package": "@alchemy.run/symbolic",
+  "mutants": [
+    {
+      "key": "guard-tag-only",
+      "file": "lib/Library.js",
+      "old": "? isOf(member, `${name}.guards.${tag}`, value, site)",
+      "new": "? tagged(value, tag, site).pipe(Effect.map(Compare.fromTruth))",
+      "why": "a guard that reads the tag alone, not the whole case"
+    },
+    {
+      "key": "guard-never",
+      "file": "lib/Library.js",
+      "old": "? isOf(member, `${name}.guards.${tag}`, value, site)",
+      "new": "? Effect.succeed(Value.bool(false))",
+      "why": "a guard that never says yes"
+    },
+    {
+      "key": "guard-always",
+      "file": "lib/Library.js",
+      "old": "? isOf(member, `${name}.guards.${tag}`, value, site)",
+      "new": "? Effect.succeed(Value.bool(true))",
+      "why": "a guard that always says yes"
+    },
+    {
+      "key": "unread-check-guessed",
+      "file": "lib/Symbolic.js",
+      "old": "checks.unread.length > 0 || passedOver",
+      "new": "passedOver",
+      "why": "a schema with a check the prover does not read, answered as if it had none"
+    },
+    {
+      "key": "checks-ignored",
+      "file": "lib/Symbolic.js",
+      "old": "all(formulas.filter((formula) => run?.conditions.includes(formula) !== true));",
+      "new": "\"true\";",
+      "why": "a text or number of the inputs allowed whatever the schema's checks say"
+    },
+    {
+      "key": "missing-field-allowed",
+      "file": "lib/Symbolic.js",
+      "old": "        ? \"true\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "new": "        ? \"true\"\n        : \"true\"\n      : decides(held, signature.type, run);",
+      "why": "a value that leaves out a field the schema needs, allowed"
+    },
+    {
+      "key": "isanyof-always",
+      "file": "lib/Library.js",
+      "old": "Compare.fromTruth(Compare.any(parts))",
+      "new": "Value.bool(true)",
+      "why": "isAnyOf that says yes to every case"
+    },
+    {
+      "key": "isanyof-never",
+      "file": "lib/Library.js",
+      "old": "Compare.fromTruth(Compare.any(parts))",
+      "new": "Value.bool(false)",
+      "why": "isAnyOf that says yes to no case"
+    },
+    {
+      "key": "isanyof-first-only",
+      "file": "lib/Library.js",
+      "old": "Effect.forEach(names, (tag) => tagged(value, tag, at))",
+      "new": "Effect.forEach(names.slice(0, 1), (tag) => tagged(value, tag, at))",
+      "why": "isAnyOf that reads only the first case it is given"
+    },
+    {
+      "key": "match-first-handler",
+      "file": "lib/Library.js",
+      "old": "if (typeof is === \"boolean\" ? !is : !(yield* host.branch(is)))",
+      "new": "if (false)",
+      "why": "match that calls its first handler whatever the case"
+    },
+    {
+      "key": "match-no-handler",
+      "file": "lib/Library.js",
+      "old": "if (typeof is === \"boolean\" ? !is : !(yield* host.branch(is)))",
+      "new": "if (true)",
+      "why": "match that finds no handler: matchOrElse always takes the other answer"
+    },
+    {
+      "key": "is-class-always",
+      "file": "lib/Library.js",
+      "old": "return Effect.succeed(Value.bool(made === tag));",
+      "new": "return Effect.succeed(Value.bool(true));",
+      "why": "Schema.is of an event's class saying yes to another event"
+    },
+    {
+      "key": "is-class-never",
+      "file": "lib/Library.js",
+      "old": "return Effect.succeed(Value.bool(made === tag));",
+      "new": "return Effect.succeed(Value.bool(false));",
+      "why": "Schema.is of an event's class saying no to its own event"
+    },
+    {
+      "key": "class-loaded-twice-is-another",
+      "file": "lib/Library.js",
+      "old": "return Effect.succeed(Value.bool(made === tag));",
+      "new": "return Effect.succeed(Value.bool(value.brand.cls === schema));",
+      "why": "a class the prover loaded a second time read as another class: no guard says yes to a command"
+    },
+    {
+      "key": "class-name-ignored",
+      "file": "lib/Library.js",
+      "old": "return Effect.succeed(Value.bool(made === tag));",
+      "new": "return Effect.succeed(Value.bool(value.brand.kind === schema.kind));",
+      "why": "two classes of one kind read as one whatever each is called"
+    },
+    {
+      "key": "class-told-by-kind",
+      "file": "lib/Library.js",
+      "old": "return Effect.succeed(Value.bool(made === tag));",
+      "new": "return Effect.succeed(Value.bool(made === tag && value.brand.kind === schema.kind));",
+      "why": "a rejection with an event's name refused by the event's guard, where the library tells a class by its name"
+    },
+    {
+      "key": "is-schema-always",
+      "file": "lib/Library.js",
+      "old": "value ? isOf(made.value, name, value, at) : wrongArguments(at, \"Schema.is\")",
+      "new": "value ? Effect.succeed(Value.bool(true)) : wrongArguments(at, \"Schema.is\")",
+      "why": "Schema.is that always says yes"
+    },
+    {
+      "key": "is-schema-never",
+      "file": "lib/Library.js",
+      "old": "value ? isOf(made.value, name, value, at) : wrongArguments(at, \"Schema.is\")",
+      "new": "value ? Effect.succeed(Value.bool(false)) : wrongArguments(at, \"Schema.is\")",
+      "why": "Schema.is that never says yes"
+    },
+    {
+      "key": "whole-of-any-size",
+      "file": "lib/Symbolic.js",
+      "old": "(!checks.integer || Number.isSafeInteger(value.value)),",
+      "new": "true,",
+      "why": "a written number past 2^53 - 1 read as whole, where isInt is Number.isSafeInteger"
+    },
+    {
+      "key": "whole-input-of-any-size",
+      "file": "lib/Symbolic.js",
+      "old": "`(<= ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "new": "",
+      "why": "a number of the inputs past 2^53 - 1 read as whole"
+    },
+    {
+      "key": "void-is-undefined",
+      "file": "lib/Symbolic.js",
+      "old": "      case \"Void\":\n        return \"true\";",
+      "new": "      case \"Void\":\n        return String(value._tag === \"Undef\");",
+      "why": "Schema.Void read as allowing undefined alone, where it allows everything"
+    },
+    {
+      "key": "literal-of-a-quotient",
+      "file": "lib/Symbolic.js",
+      "old": "if (value.quotient !== undefined && typeof literal === \"number\") return undefined;",
+      "new": "",
+      "why": "a literal asked of a division answered from the exact quotient, which JavaScript rounds"
+    },
+    {
+      "key": "keyless-struct-refuses",
+      "file": "lib/Symbolic.js",
+      "old": "return ast.propertySignatures.length > 0 &&",
+      "new": "return true ||",
+      "why": "a struct with no key refusing a list, which it allows"
+    },
+    {
+      "key": "unwritten-key-as-undefined",
+      "file": "lib/Symbolic.js",
+      "old": "        ? \"true\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "new": "        ? \"true\"\n        : decides(Value.undef, signature.type, run)\n      : decides(held, signature.type, run);",
+      "why": "a key that may be undefined and is not written, allowed"
+    },
+    {
+      "key": "check-on-a-union-dropped",
+      "file": "lib/Symbolic.js",
+      "old": "const passedOver = !applied && (ast.checks?.length ?? 0) > 0;",
+      "new": "const passedOver = false;",
+      "why": "a check on a union, a struct or a literal passed over as if it held"
+    },
+    {
+      "key": "match-on-a-number-tag",
+      "file": "lib/Library.js",
+      "old": "return field._tag === \"Str\" ||",
+      "new": "return field._tag === \"Str\" || field._tag === \"Num\" ||",
+      "why": "match on a union told by a number, read as finding no case where the library finds one under the number's text"
+    },
+    {
+      "key": "whole-input-below-range",
+      "file": "lib/Symbolic.js",
+      "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,",
+      "new": "",
+      "why": "an input below the safe-integer range accepted"
+    },
+    {
+      "key": "whole-input-with-fraction",
+      "file": "lib/Symbolic.js",
+      "old": "                `(is_int ${value.term.text})`,",
+      "new": "",
+      "why": "a fractional input within the safe range accepted"
+    },
+    {
+      "key": "written-undefined-key-as-missing",
+      "file": "lib/Symbolic.js",
+      "old": "return held === undefined\n      ? isOptional(signature.type)",
+      "new": "return held === undefined || held._tag === \"Undef\"\n      ? isOptional(signature.type)",
+      "why": "a required key holding undefined treated as absent"
+    },
+    {
+      "key": "whole-input-with-strict-bounds",
+      "file": "lib/Symbolic.js",
+      "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(<= ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "new": "`(> ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(< ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "why": "the two safe-integer endpoints refused by strict symbolic bounds"
+    },
+    {
+      "key": "omitted-optional-key-refused",
+      "file": "lib/Symbolic.js",
+      "old": "        ? \"true\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "new": "        ? \"false\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "why": "an absent optional field refused by a guard"
+    },
+    {
+      "key": "present-optional-key-unchecked",
+      "file": "lib/Symbolic.js",
+      "old": ": decides(held, signature.type, run);",
+      "new": ": isOptional(signature.type) ? \"true\" : decides(held, signature.type, run);",
+      "why": "a present optional key accepted without checking its value"
+    },
+    {
+      "key": "short-tuple-allowed",
+      "file": "lib/Symbolic.js",
+      "old": "if (list.items.length < ast.elements.length) return \"false\";",
+      "new": "",
+      "why": "a tuple accepted even when a required element is missing"
+    },
+    {
+      "key": "tuple-elements-unchecked",
+      "file": "lib/Symbolic.js",
+      "old": "return member === undefined ? \"true\" : decides(item, member, run);",
+      "new": "return \"true\";",
+      "why": "a tuple accepted without checking the types of its elements"
+    }
+  ]
+}

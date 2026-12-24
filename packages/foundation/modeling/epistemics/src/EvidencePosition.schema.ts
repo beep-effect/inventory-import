@@ -30,6 +30,8 @@ import { $I } from "./internal/identity.ts"
  * ExtractorConfidence.cases.Absent.make({ reason: "not-assessed" })._tag // => "Absent"
  * ```
  *
+ * @see {@link ExtractorConfidence.Encoded} for the input alternatives `Present.Encoded` and `Absent.Encoded`
+ * @see {@link ReportedConfidence} for the value carried when confidence is present
  * @category models
  */
 export const ExtractorConfidence = makeSignal(ReportedConfidence).pipe(
@@ -88,6 +90,7 @@ export declare namespace ExtractorConfidence {
   /**
    * Encoded representation of {@link ExtractorConfidence}.
    *
+   * @see {@link ExtractorConfidence} for the schema that distinguishes the cases `Present.Encoded` and `Absent.Encoded`
    * @category models
    */
   export type Encoded = Present.Encoded | Absent.Encoded
@@ -115,6 +118,7 @@ export declare namespace ExtractorConfidence {
  * position.version // => "evidence-position/v2"
  * ```
  *
+ * @see {@link EvidencePosition.Encoded} for fields such as `version` and `position`
  * @category models
  */
 export class EvidencePosition extends S.Opaque<EvidencePosition, { readonly brand: unique symbol }>()(
@@ -142,6 +146,7 @@ export declare namespace EvidencePosition {
   /**
    * Encoded representation of {@link EvidencePosition}.
    *
+   * @see {@link EvidencePosition} for the schema that checks fields such as `version` and `position`
    * @category models
    */
   export interface Encoded {

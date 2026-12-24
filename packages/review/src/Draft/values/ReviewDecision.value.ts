@@ -25,8 +25,8 @@ import { RowPlace, isKept, isLeftOut, open } from "./RowPlace.value.ts"
  * What the person decided about one row: its place, the fixes they accepted or undid by column, and the values they
  * typed by column. Built with `ReviewDecision.make`; every part but none starts empty.
  *
- * `ReviewDecision` as it is stored.
- *
+ * @see {@link ReviewDecision.Encoded} for fields such as `place` and `accepted`
+ * @see {@link RowPlace} for the possible states of a row
  * @category models
  */
 export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: unique symbol }>()(
@@ -68,6 +68,7 @@ export declare namespace ReviewDecision {
   /**
    * The encoded form accepted by the `ReviewDecision` schema.
    *
+   * @see {@link ReviewDecision} for the schema that checks fields such as `place` and `accepted`
    * @category models
    */
   export interface Encoded {

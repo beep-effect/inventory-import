@@ -46,6 +46,7 @@ import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
  * What `vendor check` finds: every file matching its record (and each file patched on purpose), or each problem and
  * their count.
  *
+ * @see {@link VendorCheckFinding.Encoded} for the input alternatives including `Matched.Encoded` and `Patched.Encoded`
  * @category models
  */
 export const VendorCheckFinding = S.TaggedUnion({
@@ -415,6 +416,7 @@ export declare namespace VendorCheckFinding {
   /**
    * The encoded form accepted by the `VendorCheckFinding` schema.
    *
+   * @see {@link VendorCheckFinding} for the schema that distinguishes the cases including `Matched.Encoded` and `Patched.Encoded`
    * @category models
    */
   export type Encoded =

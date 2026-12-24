@@ -170,20 +170,36 @@ const withLocalSettings =
 /** The walk over the machine's own files, which the build runs on. */
 const walkOnDisk = ReachableSources.layer.pipe(Layer.provide(NodeServices.layer))
 
+// The Git mirror needs the S3 declarations. None of its provider runtimes belongs in the Worker.
+const providerPackage = Str.match(/@(?:alchemy\.run[\\/](?:aws|kubernetes)|distilled\.cloud[\\/]anthropic)(?![\w.-])/u)
+
 const separateWebsiteRuntime = (): Plugin => ({
   name: "inventory:separate-website-runtime",
   apply: "build",
   applyToEnvironment: (environment) => environment.config.consumer === "server",
-  generateBundle(_options, bundle) {
-    const separate = A.some(
-      R.values(bundle),
-      (file) =>
-        file.type === "chunk" &&
-        file.isDynamicEntry &&
-        file.facadeModuleId !== null &&
-        Str.endsWith("/src/server/WorkerApp.layer.ts")(file.facadeModuleId)
-    )
-    if (!separate) this.error("The website runtime must be a separate dynamically imported Worker module.")
+  generateBundle: {
+    order: "post",
+    handler(_options, bundle) {
+      const chunks = A.filter(R.values(bundle), (file) => file.type === "chunk")
+      for (const chunk of chunks) {
+        // Module IDs catch bundled code after minification. External imports can survive as bare specifiers.
+        const provider = A.findFirst(
+          [...chunk.moduleIds, ...chunk.imports, ...chunk.dynamicImports, chunk.code],
+          providerPackage
+        ).pipe(O.flatMap(A.get(0)))
+        if (O.isSome(provider))
+          return this.error(`Worker chunk ${chunk.fileName} includes ${Str.replaceAll("\\", "/")(provider.value)}.`)
+      }
+      this.info(`Checked ${chunks.length} Worker chunks. No AWS, Kubernetes or Anthropic provider runtimes found.`)
+      const separate = A.some(
+        chunks,
+        (file) =>
+          file.isDynamicEntry &&
+          file.facadeModuleId !== null &&
+          Str.endsWith("/src/server/WorkerApp.layer.ts")(file.facadeModuleId)
+      )
+      if (!separate) this.error("The website runtime must be a separate dynamically imported Worker module.")
+    }
   }
 })
 

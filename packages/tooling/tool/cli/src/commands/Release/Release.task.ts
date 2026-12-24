@@ -105,6 +105,7 @@ export { versionOf } from "./ReleaseVersion.rules.ts"
  * S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // => true
  * ```
  *
+ * @see {@link CommitSha.Encoded} for the commit sha supplied as a string
  * @category models
  */
 export const CommitSha = S.String.check(
@@ -122,6 +123,7 @@ export declare namespace CommitSha {
   /**
    * The encoded value of `CommitSha`, written out.
    *
+   * @see {@link CommitSha} for the schema that checks the commit sha supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -138,6 +140,7 @@ const originMain = "refs/remotes/origin/main"
  * Which part of the version a release moves: a major or a minor release cuts a new branch from `main`; a patch is
  * tagged on the release branch it is run on.
  *
+ * @see {@link ReleaseKind.Encoded} for the input alternatives including `"major"` and `"minor"`
  * @category models
  */
 // literal-case: typed on the command line (`beep release cut <kind>`)
@@ -150,6 +153,7 @@ export declare namespace ReleaseKind {
   /**
    * `ReleaseKind` encodes as `"major"`, `"minor"`, or `"patch"`.
    *
+   * @see {@link ReleaseKind} for the schema that distinguishes the cases including `"major"` and `"minor"`
    * @category models
    */
   export type Encoded = "major" | "minor" | "patch"
@@ -192,6 +196,7 @@ export const next = (input: { readonly kind: ReleaseKind; readonly from: Version
  *
  * What `release` finds: the release it made, or why it made none.
  *
+ * @see {@link ReleaseFinding.Encoded} for the input alternatives including `Released.Encoded` and `Dirty.Encoded`
  * @category models
  */
 export const ReleaseFinding = S.TaggedUnion({
@@ -617,6 +622,7 @@ export declare namespace ReleaseFinding {
   /**
    * The encoded form accepted by the `ReleaseFinding` schema.
    *
+   * @see {@link ReleaseFinding} for the schema that distinguishes the cases including `Released.Encoded` and `Dirty.Encoded`
    * @category models
    */
   export type Encoded =
@@ -697,6 +703,7 @@ export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShap
  * A release that stopped, with the finding that says why. Each guard fails with one; `release` turns it into what it
  * prints, so nothing after a refused guard runs.
  *
+ * @see {@link ReleaseStopped.Encoded} for the `_tag` and `finding` fields
  * @category errors
  */
 export class ReleaseStopped extends S.TaggedError<ReleaseStopped, { readonly brand: unique symbol }>(
@@ -710,6 +717,7 @@ export declare namespace ReleaseStopped {
   /**
    * `ReleaseStopped` on the wire.
    *
+   * @see {@link ReleaseStopped} for the schema that checks the `_tag` and `finding` fields
    * @category models
    */
   export interface Encoded {
@@ -1179,6 +1187,7 @@ export const release = Effect.fn("Release.release")(function* (
  *
  * What `release verify` finds about a release tag or the release branch commit CI passed on: that the tag may deploy production, that nothing deploys, or why it may not.
  *
+ * @see {@link TagFinding.Encoded} for the input alternatives including `MayDeploy.Encoded` and `NoTag.Encoded`
  * @category models
  */
 export const TagFinding = S.TaggedUnion({
@@ -1616,6 +1625,7 @@ export declare namespace TagFinding {
   /**
    * The encoded form accepted by the `TagFinding` schema.
    *
+   * @see {@link TagFinding} for the schema that distinguishes the cases including `MayDeploy.Encoded` and `NoTag.Encoded`
    * @category models
    */
   export type Encoded =

@@ -43,6 +43,7 @@ import { valueOfProperty } from "./internal/property.ts"
  * S.is(JsoncSegment)(1.5) // => false
  * ```
  *
+ * @see {@link JsoncSegment.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const JsoncSegment = S.Union([S.String, S.Natural]).pipe(
@@ -56,6 +57,7 @@ export declare namespace JsoncSegment {
   /**
    * `JsoncSegment` as it is encoded.
    *
+   * @see {@link JsoncSegment} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number
@@ -79,6 +81,7 @@ export declare namespace JsoncSegment {
  * S.is(JsoncPath)([-1]) // => false
  * ```
  *
+ * @see {@link JsoncPath.Encoded} for property names and array indices along a JSON path
  * @category models
  */
 export const JsoncPath = S.Array(JsoncSegment).pipe(
@@ -92,6 +95,7 @@ export declare namespace JsoncPath {
   /**
    * `JsoncPath` as it is encoded.
    *
+   * @see {@link JsoncPath} for the schema that checks property names and array indices along a JSON path
    * @category models
    */
   export type Encoded = readonly (string | number)[]
@@ -123,6 +127,7 @@ export declare namespace JsoncPath {
  * describe("array") // => "container"
  * ```
  *
+ * @see {@link JsoncNodeType.Encoded} for the input alternatives including `"string"` and `"number"`
  * @category models
  */
 // literal-case: jsonc-parser's node type names, which the oracle tests compare
@@ -137,6 +142,7 @@ export declare namespace JsoncNodeType {
   /**
    * `JsoncNodeType` as it is encoded.
    *
+   * @see {@link JsoncNodeType} for the schema that distinguishes the cases including `"string"` and `"number"`
    * @category models
    */
   export type Encoded = "string" | "number" | "boolean" | "object" | "array" | "property" | "null"
@@ -181,6 +187,7 @@ export declare namespace JsoncNodeType {
  * root.pathAt(9) // => O.some(["a", 0])
  * ```
  *
+ * @see {@link JsoncNode.Encoded} for fields such as `type` and `offset`
  * @category models
  */
 export class JsoncNode extends S.Class<JsoncNode, { readonly brand: unique symbol }>($I.id("JsoncNode"))(
@@ -295,6 +302,7 @@ export declare namespace JsoncNode {
   /**
    * Plain-record form of a node, with `children` as plain records too.
    *
+   * @see {@link JsoncNode} for the schema that checks fields such as `type` and `offset`
    * @category models
    */
   export interface Encoded {
@@ -506,6 +514,7 @@ const evaluateNode: {
  * NavigateContainer.is.object("array") // => false
  * ```
  *
+ * @see {@link NavigateContainer.Encoded} for the input alternatives `"object"` and `"array"`
  * @category models
  */
 // literal-case: jsonc-parser's container node types, the words of `JsoncNodeType`
@@ -518,6 +527,7 @@ export declare namespace NavigateContainer {
   /**
    * `NavigateContainer` as it is encoded.
    *
+   * @see {@link NavigateContainer} for the schema that distinguishes the cases `"object"` and `"array"`
    * @category models
    */
   export type Encoded = "object" | "array"

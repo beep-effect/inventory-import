@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Changed items of the confirms still in force.
  *
+ * @see {@link TakeBackCounts.Encoded} for the `kept` and `keptReplaced` fields
  * @category models
  */
 export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: unique symbol }>()(
@@ -27,6 +28,7 @@ export declare namespace TakeBackCounts {
   /**
    * The `TakeBackCounts` shape as it is encoded.
    *
+   * @see {@link TakeBackCounts} for the schema that checks the `kept` and `keptReplaced` fields
    * @category models
    */
   export interface Encoded {

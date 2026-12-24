@@ -12,6 +12,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * One sentence of a reason: at least one character that is not a space.
  *
+ * @see {@link Sentence.Encoded} for the sentence supplied as a string
  * @category models
  */
 export const Sentence = S.String.check(
@@ -25,6 +26,7 @@ export declare namespace Sentence {
   /**
    * The `Sentence` shape as it is encoded.
    *
+   * @see {@link Sentence} for the schema that checks the sentence supplied as a string
    * @category models
    */
   export type Encoded = string

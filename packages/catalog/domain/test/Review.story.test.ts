@@ -830,6 +830,41 @@ it.effect("an import whose confirm stands is not removed, even when it created n
     Story.then(life, ImportRemoved.Event.make({ change: 4, by: "ana" }))
   )
 )
+it.effect("removing a reopened import waits for its take-back to be recorded", () =>
+  story(
+    Story.given(
+      life,
+      staged,
+      confirmed(1),
+      written({ change: 1, created: 155, updated: 0 }),
+      ImportReopened.Event.make({ change: 2, by: "ana" }),
+      ImportTakenBack.Event.make({ change: 3, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 3 })),
+    Story.rejected(StillBeingTakenBack.make({})),
+    Story.state(life, { status: "Open", changes: 3, standing: 0, inForce: 0, tookBackAt: 3, walkedAt: 0 }),
+    Story.when(markWalked({ takeBack: 3, removed: 155 })),
+    Story.then(life, walked({ takeBack: 3, removed: 155 })),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 3 })),
+    Story.then(life, ImportRemoved.Event.make({ change: 4, by: "ana" }))
+  )
+)
+it.effect("an unfinished take-back takes precedence over the items the press expects to keep", () =>
+  story(
+    Story.given(
+      life,
+      staged,
+      confirmed(1),
+      written({ change: 1, created: 155, updated: 0 }),
+      ImportReopened.Event.make({ change: 2, by: "ana" }),
+      ImportTakenBack.Event.make({ change: 3, removed: 152, kept: 3, restored: 0, keptReplaced: 0, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 3 })),
+    Story.rejected(StillBeingTakenBack.make({}))
+  )
+)
 it.effect("an import with items in force is not removed: a take-back that keeps some leaves them in force", () =>
   story(
     Story.given(

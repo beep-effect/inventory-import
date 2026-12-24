@@ -30,6 +30,7 @@ import { Token, TokenIndex } from "./Token.ts"
  * SentenceIndex.make(1) // => 1
  * ```
  *
+ * @see {@link SentenceIndex.Encoded} for the sentence index supplied as a number
  * @category models
  */
 export const SentenceIndex = S.Natural.pipe(
@@ -45,6 +46,7 @@ export declare namespace SentenceIndex {
   /**
    * Encoded representation of {@link SentenceIndex}.
    *
+   * @see {@link SentenceIndex} for the schema that checks the sentence index supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -92,6 +94,7 @@ export const sentenceIndex = (value: number): SentenceIndex => SentenceIndex.mak
  * sentence.tokenCount // => 1
  * ```
  *
+ * @see {@link Sentence.Encoded} for fields such as `text` and `index`
  * @category models
  */
 export class Sentence extends S.Class<Sentence, { readonly brand: unique symbol }>($I.id("Sentence"))(
@@ -311,6 +314,7 @@ export declare namespace Sentence {
   /**
    * Encoded representation of {@link Sentence}.
    *
+   * @see {@link Sentence} for the schema that checks fields such as `text` and `index`
    * @category models
    */
   export interface Encoded {

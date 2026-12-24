@@ -73,6 +73,7 @@ export type YamlTokenKind = typeof YamlTokenKind.Type
  * token.text // => "hello"
  * ```
  *
+ * @see {@link YamlToken.Encoded} for fields such as `kind` and `text`
  * @category models
  */
 export class YamlToken extends S.Opaque<YamlToken, { readonly brand: unique symbol }>()(
@@ -106,6 +107,7 @@ export declare namespace YamlToken {
   /**
    * `YamlToken` as it is encoded.
    *
+   * @see {@link YamlToken} for the schema that checks fields such as `kind` and `text`
    * @category models
    */
   export interface Encoded {

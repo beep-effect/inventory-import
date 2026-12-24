@@ -66,6 +66,7 @@ const NewSavedDecisions = SavedDecisions.pipe(
  * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose
  * decision was taken back. Only the difference travels, so two screens deciding different rows do not collide.
  *
+ * @see {@link DecisionDelta.Encoded} for the `set` and `clear` fields
  * @category models
  */
 export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
@@ -97,6 +98,7 @@ export declare namespace DecisionDelta {
   /**
    * `DecisionDelta` on the wire.
    *
+   * @see {@link DecisionDelta} for the schema that checks the `set` and `clear` fields
    * @category models
    */
   export interface Encoded {

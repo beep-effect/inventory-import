@@ -30,6 +30,7 @@ import * as ImportState from "../Import.state.ts"
  * and its flags.
  * `actor` is who acted; after an undo the decision the row then holds can be another person's.
  *
+ * @see {@link Event.Encoded} for fields such as `_tag` and `change`
  * @category models
  */
 export class Event extends Domain.Event(
@@ -62,6 +63,7 @@ export declare namespace Event {
   /**
    * The `Event` shape as it is encoded.
    *
+   * @see {@link Event} for the schema that checks fields such as `_tag` and `change`
    * @category models
    */
   export interface Encoded {

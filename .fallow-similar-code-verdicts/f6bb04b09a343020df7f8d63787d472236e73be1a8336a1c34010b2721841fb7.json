@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6bb04b09a343020df7f8d63787d472236e73be1a8336a1c34010b2721841fb7",
+  "review_key": "similar-code:review:v1:39c218391e6ab93b821d734ac23f862953e05ad832a0ee31b6160100005c9b18",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A new group records the previous top group in its under field. Removing an import checks its outstanding items, confirms and walk, regardless of which groups the review recorded."
+}

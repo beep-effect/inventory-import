@@ -20,6 +20,7 @@ import { PressureStage } from "./Pressure.schema.ts"
 /**
  * One late check: its name, the stage that first refuses it, and its share of the before week's refusals
  *
+ * @see {@link LateCheck.Encoded} for fields such as `check` and `stage`
  * @category models
  */
 export class LateCheck extends S.Opaque<LateCheck, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace LateCheck {
   /**
    * `LateCheck` as it is written.
    *
+   * @see {@link LateCheck} for the schema that checks fields such as `check` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -110,7 +112,7 @@ export const lateCheckNames = [
 
 // Failed jobs from the December 10–17 UTC census, including every matrix partition.
 // Use today's job names for the late-check law. The 299 failures belong to laws-heavy when it still ran configs.
-// The new configs job did not exist that week, so none of the 2,324 refusals are attributed to it.
+// The configs and companion jobs did not exist that week, so neither gets a share of those refusals.
 const beforeWeek = [
   ["The root laws", 321],
   ["Fallow similar code review", 306],
@@ -140,7 +142,8 @@ const beforeWeek = [
   ["The model against the review region", 2],
   ["Check, test and build (heaviest modeling)", 1],
   ["Check, test and build (modeling)", 1],
-  ["The root laws, the configs", 0]
+  ["The root laws, the configs", 0],
+  ["The root laws, the companion links", 0]
 ] as const
 
 /**

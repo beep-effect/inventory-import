@@ -200,6 +200,7 @@ const metadataFromRaw = (raw: R.ReadonlyRecord<string, unknown>): ExifMetadata =
  * // => false
  * ```
  *
+ * @see {@link BuildReadTagsArgsOptions.Encoded} for fields such as `configPath` and `filePath`
  * @category models
  */
 export class BuildReadTagsArgsOptions extends S.Opaque<BuildReadTagsArgsOptions, { readonly brand: unique symbol }>()(
@@ -220,6 +221,7 @@ export declare namespace BuildReadTagsArgsOptions {
   /**
    * {@link BuildReadTagsArgsOptions} as it is encoded.
    *
+   * @see {@link BuildReadTagsArgsOptions} for the schema that checks fields such as `configPath` and `filePath`
    * @category models
    */
   export interface Encoded {
@@ -285,6 +287,8 @@ export const buildReadTagsArgs: (options: BuildReadTagsArgsOptions) => ReadonlyA
  * options.assignments.length // => 1
  * ```
  *
+ * @see {@link BuildWriteTagsArgsOptions.Encoded} for fields such as `assignments` and `configPath`
+ * @see {@link TagAssignment} for the tag name and value supplied for each assignment
  * @category models
  */
 export class BuildWriteTagsArgsOptions extends S.Opaque<BuildWriteTagsArgsOptions, { readonly brand: unique symbol }>()(
@@ -310,6 +314,8 @@ export declare namespace BuildWriteTagsArgsOptions {
   /**
    * {@link BuildWriteTagsArgsOptions} as it is encoded.
    *
+   * @see {@link BuildWriteTagsArgsOptions} for the schema that checks fields such as `assignments` and `configPath`
+   * @see {@link TagAssignment.Encoded} for the input shape of each assignment
    * @category models
    */
   export interface Encoded {

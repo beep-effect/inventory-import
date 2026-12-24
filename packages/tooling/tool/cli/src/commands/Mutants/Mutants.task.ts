@@ -10,8 +10,9 @@
  *
  * For each mutant chosen, the package's `src`, `test`, `package.json`, `tsconfig*.json` and `vitest.config.ts` are
  * copied under the repository's `.scratch` (git ignores it), in a folder exactly as deep as the package, so every
- * relative path that leaves the package (the root's shared vitest config) reaches the same file from the copy, and the
- * packages resolve from the root's `node_modules` as they do for the package. The change is made there, vitest runs
+ * relative path that leaves the package (the root's shared vitest config) reaches the same file from the copy.
+ * The copy links its own package name to itself under `node_modules` so the prover reads the same source as vitest.
+ * Other packages still resolve from the root's `node_modules`. The change is made in the copy, vitest runs
  * the proof and the stories in that copy, and the copy is removed when its run ends, however it ends (`--keep` keeps
  * it). No file of the package is ever written.
  *
@@ -45,6 +46,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import type { Entry, RepoShape } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -58,6 +60,7 @@ import {
   Holder,
   MutantKind,
   MutantsFile,
+  PackageFile,
   TestStatus,
   Trial,
   TrialClass,
@@ -82,6 +85,7 @@ const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
  *
  * One count of a summary line: a class or a trial's holder, and how many.
  *
+ * @see {@link Count.Encoded} for the `name` and `count` fields
  * @category models
  */
 export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
@@ -93,6 +97,7 @@ export declare namespace Count {
   /**
    * `Count` as it is written.
    *
+   * @see {@link Count} for the schema that checks the `name` and `count` fields
    * @category models
    */
   export interface Encoded {
@@ -108,6 +113,7 @@ export declare namespace Count {
  *
  * `mutantsSentence` prints the failing cases (`BaselineFails`, `Failed`, `Unknown`, `Duplicated`, `NothingLeft`, `NoVitest`, `Usage`) as errors and every other case as ordinary output.
  *
+ * @see {@link MutantsFinding.Encoded} for the input alternatives including `Listed.Encoded` and `LeftOut.Encoded`
  * @category models
  */
 export const MutantsFinding = S.TaggedUnion({
@@ -641,6 +647,7 @@ export declare namespace MutantsFinding {
   /**
    * The encoded form accepted by the `MutantsFinding` schema.
    *
+   * @see {@link MutantsFinding} for the schema that distinguishes the cases including `Listed.Encoded` and `LeftOut.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1547,6 +1554,38 @@ const pickedRun = (input: {
   }))
 }
 
+/** Read the package name once and refuse a path that could leave a trial's node_modules. */
+const copyPackageName = Effect.fn("Mutants.copyPackageName")(function* (
+  packageFolder: string
+): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const manifestPath = repo.join(packageFolder, "package.json")
+  const manifest = yield* repo.json(Manifest)(manifestPath)
+  const packageName = O.filter(manifest.name, PackageFile.is)
+  if (O.isNone(packageName)) {
+    return yield* RepoError.make({ path: manifestPath, message: "Expected a package name inside node_modules" })
+  }
+  return packageName.value
+})
+
+/**
+ * Prove reads the nearest installed manifest even for a package's own exports. Link the name to this
+ * trial's copy and return the first failure so the trial never runs against the unchanged workspace.
+ */
+const linkPackageCopy = Effect.fnUntraced(function* (input: {
+  readonly repo: RepoShape
+  readonly copy: string
+  readonly packageName: string
+}): Effect.fn.Return<O.Option<string>, RepoError> {
+  const { repo, copy, packageName } = input
+  const self = repo.join(copy, "node_modules", packageName)
+  const parent = yield* repo.run("mkdir", ["-p", repo.dirname(self)])
+  if (parent.code !== 0) return O.some(`could not create the package folder: ${short(parent.stderr, 200)}`)
+  const linked = yield* repo.run("ln", ["-s", copy, self])
+  if (linked.code !== 0) return O.some(`could not link the package copy: ${short(linked.stderr, 200)}`)
+  return O.none()
+})
+
 /**
  * Makes the proof test's own time limit longer in the copy only: the package's file keeps the limit that the proofs'
  * jobs are sized for. The limit is the number that closes the test, written once; why not, when it is not.
@@ -1783,6 +1822,7 @@ export const mutants: {
     })
 
     const home = yield* copiesFolder(packageFolder)
+    const packageName = yield* copyPackageName(packageFolder)
     const sources = yield* copiedFiles(packageFolder)
     const jobs = Num.max(1, flags.jobs)
     const elapsed = yield* stopwatch
@@ -1823,6 +1863,8 @@ export const mutants: {
         const copy = Str.trim(claimed.stdout)
         const copied = yield* repo.run("cp", ["-R", ...sources, copy])
         if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
+        const linkFailure = yield* linkPackageCopy({ repo, copy, packageName })
+        if (O.isSome(linkFailure)) return yield* noResult(linkFailure.value)
         const unlimited = yield* lengthenProofLimit({ repo, copy, proof, limit: flags.proofLimit })
         if (O.isSome(unlimited)) return yield* noResult(unlimited.value)
         const notApplied = yield* mutateCopy({ repo, copy, name, mutant })

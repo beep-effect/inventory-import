@@ -21,6 +21,7 @@ const date = S.NonEmptyString.pipe(S.annotateKey({ description: "ISO time at whi
  * `Sent` is written before the request leaves, so a crash cannot lead to a second request. Every state blocks
  * another request; only removing the file by hand allows one.
  *
+ * @see {@link IntrospectionRecord.Encoded} for the cases tagged `Sent` and `Kept` among others
  * @category models
  */
 export const IntrospectionRecord = S.TaggedUnion({
@@ -45,6 +46,8 @@ export type IntrospectionRecord = typeof IntrospectionRecord.Type
 /**
  * The record file that keeps one introspection answer or its refusal
  *
+ * @see {@link IntrospectionFile.Encoded} for the introspection file supplied as a string
+ * @see {@link IntrospectionRecord} for the decoded states and when a request can be sent
  * @category models
  */
 export const IntrospectionFile = S.fromJsonString(IntrospectionRecord).pipe(
@@ -59,6 +62,7 @@ export declare namespace IntrospectionFile {
   /**
    * The record file's JSON text.
    *
+   * @see {@link IntrospectionFile} for the schema that checks the introspection file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -68,6 +72,7 @@ export declare namespace IntrospectionRecord {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link IntrospectionRecord} for the schema that checks the cases tagged `Sent` and `Kept` among others
    * @category models
    */
   export type Encoded =

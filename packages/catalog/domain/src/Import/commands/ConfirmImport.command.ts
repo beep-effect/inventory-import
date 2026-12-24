@@ -16,15 +16,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import type { OpenImportRefusal } from "../Import.rejection.ts"
-import {
-  ImportNotFound,
-  NotOpen,
-  NotPermitted,
-  ReviewMovedOn,
-  StillBeingTakenBack,
-  openSeenImport
-} from "../Import.rejection.ts"
+import * as Rejection from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportConfirmed from "../events/ImportConfirmed.event.ts"
 import { containsPlanBoundary, planToken } from "../values/ConfirmPlanHistory.value.ts"
@@ -122,11 +114,11 @@ export class Command extends Domain.Command(
     },
     events: [ImportConfirmed.Event],
     rejects: [
-      NotPermitted,
-      ImportNotFound,
-      NotOpen,
-      ReviewMovedOn,
-      StillBeingTakenBack,
+      Rejection.NotPermitted,
+      Rejection.ImportNotFound,
+      Rejection.NotOpen,
+      Rejection.ReviewMovedOn,
+      Rejection.StillBeingTakenBack,
       PlanBehind,
       NotWhatWasShown,
       CountsDoNotAddUp,
@@ -151,13 +143,13 @@ export type Decided = ReadonlyArray<ImportConfirmed.Event>
  * @category errors
  */
 export type Refusal =
-  | OpenImportRefusal
+  | Rejection.OpenImportRefusal
   | ConfirmPlanExpired
   | CountsDoNotAddUp
   | NotWhatWasShown
   | PlanBehind
-  | ReviewMovedOn
-  | StillBeingTakenBack
+  | Rejection.ReviewMovedOn
+  | Rejection.StillBeingTakenBack
 
 /**
  * The confirm's counts against the open import: its outcomes add up to the file's rows, and what it creates puts no
@@ -242,9 +234,8 @@ export const decide: {
     before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const { actor, state: s } = yield* openSeenImport(before, cmd)
-    // The items of the last take-back are not all back yet.
-    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})
+    // A new plan must wait until the last take-back has put all its items back.
+    const { actor, state: s } = yield* Rejection.openSeenAfterTakeBack({ before, cmd })
     if (!containsPlanBoundary(cmd.planId) && Str.includes(planToken(cmd.planId))(s.planHistory.fenced)) {
       return yield* ConfirmPlanExpired.make({})
     }

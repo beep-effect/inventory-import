@@ -21,7 +21,7 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  *
  * What a take-back of every confirm still in force would do now.
  *
- * `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are `TakeBackState`'s own fields, read
+ * `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are {@link TakeBackState}'s own fields, read
  * from it so their descriptions are its. `confirms` is left out: the model takes back everything in force, and whether
  * anything is left to take back is the import's own standing count (`ImportStatus`). `changedCreatedCount` and
  * `changedReplacedCount` are what the take-back's handler sends as `TakeBackImport`'s `kept` and `keptReplaced`,
@@ -34,6 +34,7 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  * replaced; the review counts a row an earlier confirm created as already there, so a test that sees them differ has
  * found such an item.
  *
+ * @see {@link TakeBackPreviewRead.Encoded} for fields such as `removable` and `restorable`
  * @category models
  */
 export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonly brand: unique symbol }>()(
@@ -95,6 +96,7 @@ export declare namespace TakeBackPreviewRead {
   /**
    * The `TakeBackPreviewRead` shape as it is encoded.
    *
+   * @see {@link TakeBackPreviewRead} for the schema that checks fields such as `removable` and `restorable`
    * @category models
    */
   export interface Encoded {

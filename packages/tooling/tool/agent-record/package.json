@@ -51,7 +51,7 @@
     "@iarna/toml": "2.2.5",
     "@types/node": "catalog:",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261217.0",
+    "miniflare": "5.20261217.1",
     "vitest": "catalog:"
   },
   "beep": {

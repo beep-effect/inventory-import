@@ -85,6 +85,7 @@ export const atomBuildsRead =
  * What `laws atom-builds` finds: nothing; a refusal and each build, with what is wrong; a listed file whose number
  * moved; what the ledger says; a file it could not read; and why it could not find the package that holds `perKey`.
  *
+ * @see {@link AtomBuildsFinding.Encoded} for the cases tagged `Clean` and `At` among others
  * @category models
  */
 export const AtomBuildsFinding = S.TaggedUnion({
@@ -143,6 +144,7 @@ export declare namespace AtomBuildsFinding {
   /**
    * The encoded form accepted by the `AtomBuildsFinding` schema.
    *
+   * @see {@link AtomBuildsFinding} for the schema that checks the cases tagged `Clean` and `At` among others
    * @category models
    */
   export type Encoded =
