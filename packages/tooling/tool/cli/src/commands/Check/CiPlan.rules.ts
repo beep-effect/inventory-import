@@ -27,6 +27,7 @@ import {
 } from "./CheckProfile.schema.ts"
 import { CheckTier } from "./CheckTier.schema.ts"
 import type {
+  Journey,
   LawsShard,
   Partition,
   PartitionExtra,
@@ -271,6 +272,14 @@ export const partitionExtrasFor = (input: {
       )
   })
 }
+
+/**
+ * The browser journeys a partition runs, in the table's order: none where its work is not journeys.
+ *
+ * @category getters
+ */
+export const journeysOf = (partition: Partition): ReadonlyArray<Journey> =>
+  PartitionWork.guards.Journeys(partition.work) ? partition.work.journeys : A.empty<Journey>()
 
 /** True when a partition's workspace selection holds a workspace whose task reads one of the changed settings. */
 const selectionHitsTouchForTask = (input: {
@@ -717,6 +726,8 @@ export const matrixFor = (input: {
       ),
       times: timesOf(members),
       extras,
+      journeys: A.flatMap(members, journeysOf),
+      rootLaws: A.some(members, ({ work }) => PartitionWork.guards.Laws(work) && work.shard === "Root"),
       webTasks: Str.isNonEmpty(webTasks) ? webTasks : "check lint test"
     })
   })

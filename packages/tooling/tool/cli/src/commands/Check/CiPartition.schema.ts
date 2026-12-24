@@ -531,10 +531,13 @@ export declare namespace StartedJob {
  * **Details**
  *
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
- * of named tasks for the selected workspaces, with an optional `SLOW_SHARD`; `Laws` is the selected laws of one half
- * of the root laws; `Journeys` is browser journeys, one after another; `Started` is a job of its own that runs its
- * own steps, which the plan starts or leaves out and no matrix holds. Each of the first two carries the steps it runs
- * beside its main one.
+ * of named tasks for the selected workspaces, with an optional `SLOW_SHARD` and an optional workspace that starts
+ * `ahead`; `Laws` is the selected laws of one half of the root laws; `Journeys` is browser journeys, one after
+ * another; `Started` is a job of its own that runs its own steps, which the plan starts or leaves out and no matrix
+ * holds. Each of the first two carries the steps it runs beside its main one.
+ *
+ * Turbo starts the tasks it is given in an order of its own, so a long task can start last and end the job alone. The
+ * workspace `ahead` names starts at once in a turbo run of its own, one task at a time, beside the run of the others.
  *
  * @see {@link PartitionWork.Encoded} for the input alternatives including `Packages.Encoded` and `Turbo.Encoded`
  * @category models
@@ -547,6 +550,14 @@ export const PartitionWork = S.TaggedUnion({
     ),
     selection: PackageSelection,
     slowShard: S.OptionFromNullOr(SlowShard),
+    ahead: S.NonEmptyString.pipe(
+      S.OptionFromNullOr,
+      S.annotateKey({
+        description:
+          "The workspace whose tasks start at once, in a turbo run beside the others; null runs them together"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     extras
   },
   Laws: { shard: LawsShard, laws: LawSelection },
@@ -595,7 +606,8 @@ export declare namespace PartitionWork {
    */
   export namespace Turbo {
     /**
-     * The `Turbo` case of `PartitionWork` in its serialized form, with `tasks`, `selection`, `slowShard`, `extras`.
+     * The `Turbo` case of `PartitionWork` in its serialized form, with `tasks`, `selection`, `slowShard`, `ahead`,
+     * `extras`.
      *
      * @category models
      */
@@ -604,6 +616,7 @@ export declare namespace PartitionWork {
       readonly tasks: ReadonlyArray<string>
       readonly selection: PackageSelection.Encoded
       readonly slowShard: SlowShard.Encoded | null
+      readonly ahead: string | null
       readonly extras: ReadonlyArray<PartitionExtra.Encoded>
     }
   }
@@ -1394,6 +1407,16 @@ export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symb
       S.annotateKey({ description: "The extra steps this runner runs beside turbo" }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
+    journeys: S.Array(Journey).pipe(
+      S.annotateKey({ description: "The browser journeys this runner runs, each a step of the workflow" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    rootLaws: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether this runner runs laws of the root half, which read the scratchpad's own install"
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
     webTasks: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The space-separated turbo tasks for the catalog web step" }),
       S.withConstructorDefault(Effect.succeed("check lint test"))
@@ -1437,6 +1460,8 @@ export declare namespace MatrixRow {
     readonly timeoutMinutes: number
     readonly times: string
     readonly extras: ReadonlyArray<PartitionExtra.Encoded>
+    readonly journeys: ReadonlyArray<Journey.Encoded>
+    readonly rootLaws: boolean
     readonly webTasks: string
   }
 }

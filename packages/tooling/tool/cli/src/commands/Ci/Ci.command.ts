@@ -34,6 +34,8 @@
  *   request, and the time from a push to both required gates by class of change.
  * - `ci plan [--github] [--verify <partition>]... <base>`: the partitions a run allocates from the partition table, and
  *   the check an allocated job runs on the plan it was given.
+ * - `ci work [--force] [--short-properties] <partition>...` (ci.yml, `parts` and `model`): the turbo work of each
+ *   partition a runner holds, as the partition table gives it.
  * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
  *   spent on jobs and tasks its change could not fail, by event and cause.
  * - `ci relevance-weekly [--budget <calls>] [--emit] [--rehearse]`: nightly cache warming and Monday issue check
@@ -73,6 +75,7 @@ import {
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
 import { ciPlanCommand } from "./CiPlan.command.ts"
+import { ciWorkCommand } from "./CiWork.command.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { mirrorSource } from "./MirrorSource.task.ts"
@@ -525,6 +528,7 @@ export const ciSteps = A.make(
   ciCensusCommand,
   ciCensusPullsCommand,
   ciPlanCommand,
+  ciWorkCommand,
   ciRelevanceCommand,
   ciRelevanceWeeklyCommand
 )

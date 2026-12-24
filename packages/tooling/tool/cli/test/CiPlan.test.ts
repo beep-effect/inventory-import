@@ -719,6 +719,17 @@ describe("the jobs of the workflow", () => {
     )
   })
 
+  it("names each row's journeys, and whether it runs laws of the root half, for the steps the workflow turns on", () => {
+    const rows = A.flatMap(jobs, (job) => rowsOf({ plan: all, job }))
+    const withJourneys = A.filter(rows, (row) => A.isReadonlyArrayNonEmpty(row.journeys))
+    expect(A.map(withJourneys, (row) => [row.partitions, row.journeys])).toEqual([
+      [["two-reviewers"], ["TwoReviewers", "ApiReference", "BrowserAccounts", "BrowserHandoff"]],
+      [["journeys-second"], ["Username", "ImportSeries"]]
+    ])
+    const root = A.flatMap(rows, (row) => (row.rootLaws ? row.partitions : []))
+    expect(root).toEqual(["laws-ledgers", "laws-scratch", "laws-root", "laws-heavy", "laws-configs", "laws-companions"])
+  })
+
   it("runs a documents-only pull request's laws in `plan` (no matrix jobs) and says what it left out of each required name", () => {
     const change = changeOf(["docs/ci.md"])
     const plan = planFor({ event: "pull_request", change, table: partitions })

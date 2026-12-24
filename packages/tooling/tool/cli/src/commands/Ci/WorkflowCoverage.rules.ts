@@ -7,13 +7,14 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { isMap, isSeq, parseDocument } from "yaml"
 
-import type { LawsShard, Partition, PlanEvent } from "../Check/CiPartition.schema.ts"
+import type { Journey, LawsShard, Partition, PlanEvent } from "../Check/CiPartition.schema.ts"
 import { PartitionWork } from "../Check/CiPartition.schema.ts"
-import { jobOf } from "../Check/CiPlan.rules.ts"
+import { jobOf, journeysOf, partitionExtrasFor } from "../Check/CiPlan.rules.ts"
 
 /**
  * Only a run on main itself can use the checked-out file. On other refs GitHub calls fleet-ci.yml@main.
@@ -45,15 +46,87 @@ const coversLaw = ({
       Str.includes("check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }}")(run)
     : condition === verified(named) && Str.includes("check laws --shard documentation")(run)
 
-/** Only a work step counts. A cache restore, an upload or a verification of the plan cannot cover a row. */
+/** One step of a job: its command, empty where it uses an action, and its condition as written. */
+interface WorkflowStep {
+  readonly run: string
+  readonly condition: unknown
+}
+
+const everyRow = "${{ !cancelled() && steps.verified.outcome == 'success' }}"
+
+/** The step that hands a command every partition of its row, whatever the partitions are. */
+const runsRow = (steps: ReadonlyArray<WorkflowStep>, command: string): boolean =>
+  A.some(steps, ({ run, condition }) => condition === everyRow && Str.includes(command)(run))
+
+/** What the step of each browser journey runs. */
+const journeyCommands: R.ReadonlyRecord<Journey, string> = {
+  TwoReviewers: "bun run --cwd apps/inventory two-reviewers -- --expect chosen",
+  ApiReference: "bun run beep app journey api-reference",
+  BrowserAccounts: "bun run beep app journey browser-accounts",
+  Username: "bun run beep app journey username",
+  BrowserHandoff: "bun run beep app journey browser-handoff",
+  ImportSeries: "bun run beep app journey import-series"
+}
+
+/** The step that hands `ci work` every partition of its row, and a step for each extra the partition has. */
+const runsWork = (input: {
+  readonly steps: ReadonlyArray<WorkflowStep>
+  readonly extras: ReadonlyArray<string>
+}): boolean =>
+  A.some(
+    input.steps,
+    ({ run, condition }) =>
+      condition === everyRow &&
+      Str.includes("beep ci work ")(run) &&
+      Str.includes("${{ join(matrix.partitions, ' ') }}")(run)
+  ) &&
+  A.every(input.extras, (extra) =>
+    A.some(
+      input.steps,
+      ({ condition }) => P.isString(condition) && Str.includes(`contains(matrix.extras, '${extra}')`)(condition)
+    )
+  )
+
+/**
+ * Whether the job runs a partition from the table alone: its laws, or its package and turbo work, through the step
+ * that takes the row's partitions, with a step for each extra and each browser journey the table gives it.
+ */
+const coveredByTable = (input: {
+  readonly partition: Partition
+  readonly steps: ReadonlyArray<WorkflowStep>
+}): boolean => {
+  const { partition, steps } = input
+  const extras = partitionExtrasFor({ partition, tasks: O.none() })
+  const journeys = journeysOf(partition)
+  return PartitionWork.match({
+    Laws: () => runsRow(steps, "beep check laws --part ${{ join(matrix.partitions, ' --part ') }}"),
+    Journeys: () =>
+      A.every(journeys, (journey) =>
+        A.some(
+          steps,
+          ({ run, condition }) =>
+            condition === verified(`contains(matrix.journeys, '${journey}')`) &&
+            Str.includes(journeyCommands[journey])(run)
+        )
+      ),
+    Packages: () => runsWork({ steps, extras }),
+    Turbo: () => runsWork({ steps, extras }),
+    Started: () => false
+  })(partition.work)
+}
+
+/**
+ * Whether one step names the partition and runs its work. A pull request runs main's copy of the workflow, so a
+ * checkout that already has the table-driven steps still has to accept a main that names each partition.
+ *
+ * Only a work step counts. A cache restore, an upload or a verification of the plan cannot cover a row.
+ */
 const covers = ({
   partition,
   run,
   condition
-}: {
+}: WorkflowStep & {
   readonly partition: Partition
-  readonly run: string
-  readonly condition: unknown
 }): boolean => {
   const named = `contains(matrix.partitions, '${partition.id}')`
   if (PartitionWork.guards.Laws(partition.work)) {
@@ -87,10 +160,10 @@ export const uncoveredPartitions = (input: {
     if (O.isNone(job)) return false
     const steps = doc.getIn(["jobs", job.value, "steps"], true)
     if (A.isReadonlyArrayNonEmpty(doc.errors) || !isSeq(steps)) return true
-    return !A.some(steps.items, (step) => {
-      if (!isMap(step)) return false
+    const read = A.map(A.filter(steps.items, isMap), (step): WorkflowStep => {
       const run = step.get("run")
-      return P.isString(run) && covers({ partition, run, condition: step.get("if") })
+      return { run: P.isString(run) ? run : "", condition: step.get("if") }
     })
+    return !(coveredByTable({ partition, steps: read }) || A.some(read, (step) => covers({ partition, ...step })))
   })
 }

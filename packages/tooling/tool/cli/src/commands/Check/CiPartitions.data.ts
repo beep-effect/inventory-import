@@ -68,7 +68,7 @@ const modelPart = ({
     vitestWorkers: workers,
     forced: false,
     sharedCache: true,
-    continueOnFailure: false,
+    continueOnFailure: true,
     propertyRuns,
     readsRuns: false,
     times: O.some(times)
@@ -122,7 +122,8 @@ const plain = (timeoutMinutes: number) =>
  */
 export const packingCeiling = 480
 
-const longest = ["@beep/repo-cli", "@inventory/catalog-domain"]
+const catalogDomain = "@inventory/catalog-domain"
+const longest = ["@beep/repo-cli", catalogDomain]
 const screens = "@inventory/catalog-web"
 const docsSite = "@inventory/docs"
 const vocabulary = "@beep/vocabulary"
@@ -470,7 +471,13 @@ export const partitions: ReadonlyArray<Partition> = [
     id: "verify",
     name: "The search of the model",
     required: "Proofs",
-    work: PartitionWork.cases.Turbo.make({ tasks: ["verify"], selection: all, slowShard: O.none(), extras: [] }),
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["verify"],
+      selection: all,
+      slowShard: O.none(),
+      ahead: O.some(catalogDomain),
+      extras: []
+    }),
     runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
     reach: profiled("verify"),
     weight: 692,
@@ -494,6 +501,7 @@ export const partitions: ReadonlyArray<Partition> = [
       tasks: ["mutants:sample"],
       selection: all,
       slowShard: O.none(),
+      ahead: O.some(catalogDomain),
       extras: []
     }),
     runner: modelPart({ times: "turbo-runs-mutants", propertyRuns: "Full", workers: O.some(2) }),

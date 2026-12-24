@@ -224,7 +224,7 @@ jobs:
           PLAN: ${{ needs.plan.outputs.plan }}
         run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
       - name: Install scratchpad dependencies
-        if: ${{ !contains(matrix.partitions, 'laws-documentation') && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ matrix.rootLaws && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
       # On a push, compare the ledgers with an earlier passing push so an increase in a failed or skipped run is
@@ -262,19 +262,14 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # A merge group runs every law again with `--force`, and the queue's push to main replays them. The CLI caps
-      # this width by the partition table and runs schema-operations alone after the other scans.
+      # A merge group runs every law again with `--force`, and the queue's push to main replays them. The runner runs
+      # the laws the table gives each partition it holds (`--part`, one for each), of either half. The CLI caps this
+      # width by the partition table and runs schema-operations alone after the other scans.
       # The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it
-      # always used. A step runs when the runner holds its partition, and after another partition's failure too. The root
-      # laws' step runs the laws the table gives each partition this runner holds (`--part`, one for each).
-      - name: The root laws
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && !contains(matrix.partitions, 'laws-documentation') }}
-        run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 1
-      - name: The documentation laws
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
-        run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+      # always used.
+      - name: The laws the plan gives this runner
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' }}
+        run: bun run beep check laws --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
@@ -295,34 +290,19 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  # Every other partition "Check, test and build" waits for, a runner a row of the plan's matrix, each partition a step
-  # (or a few) that runs when the runner holds it, after another partition's failure too, so a red run says everything
-  # that is wrong. The partitions, as the table has them:
-  # - The CLI and the catalog's domain, whose tests (`@beep/repo-cli#test`, 190 to 330 s, and
-  #   `@inventory/catalog-domain#test`, 240 to 260 s cold) are the two longest of the package checks, and every other
-  #   package but the catalog's screens: type-check, lint, the fast tests and the production build, the package tasks
-  #   of `check:ci` (`check packages`), in three more runners: the documentation site, whose build writes the model of
-  #   every package and whose static reference is read in a browser; the app with the workspaces whose tests take
-  #   longest after it; and the rest. A package added later lands in the rest, which names the ones it leaves out.
-  # - The catalog's screens: their fast tests are a long task of the check (the import's draft held against a model of
-  #   it, over thousands of orderings), with their type-check and lint.
-  # - The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
-  #   test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real
-  #   browser. The app's slow tests are two halves (`SLOW_SHARD`, which the app's `slowShard` reads): the first, with
-  #   WriteLimits (255 to 368 s on cold runs), has the runner alone; the second shares its runner with the app's live
-  #   test, and every other workspace's slow tests share a runner with the browser grid.
-  # - Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
-  #   step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read
-  #   after a reload. Username and import-series share a second runner. Both runners follow the same profile
-  #   (Benjamin, 2026-11-29: "On relevant pull requests"); `--expect chosen` holds the review on the model, played on
-  #   the local two-Worker stack (`bun run beep infra dev`).
+  # Every other partition "Check, test and build" waits for, a runner a row of the plan's matrix: the package checks
+  # (type-check, lint, the fast tests and the production build), the catalog's screens, the slow tests (workerd, a real
+  # D1 database, sign-in), the one test that calls a real service, and the browser journeys. The partition table
+  # (packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts) says what each one runs, at what width and why it
+  # is cut there. No step names a partition: one step runs the turbo work of every partition the runner holds
+  # (`ci work`), and each extra and each journey has a step the plan's row turns on. A step runs after another's failure
+  # too, so a red run says everything that is wrong.
   # Turbo would start ten tasks at once and each test run a worker per core, which made tests several times slower
-  # than they are on four cores; two tasks at a time with one test worker each (two for slow tests and rest-longest) is what four
-  # cores carry (docs/standards/engineering.md, "The check on CI"). `--continue` runs every task even after one fails.
+  # than they are on four cores (docs/standards/engineering.md, "The check on CI").
   # A merge group runs every task again with `--force`, and so does the nightly run of everything on main (which writes
   # nothing to the shared cache); the group writes its results over what was there: a result a pull request replayed
-  # from a workstation is made again on CI before the queue merges it. The queue pushes to main the commit its group passed, so that push replays every task; a push to main the queue
-  # did not make forces and writes as a group does.
+  # from a workstation is made again on CI before the queue merges it. The queue pushes to main the commit its group
+  # passed, so that push replays every task; a push to main the queue did not make forces and writes as a group does.
   parts:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'parts') }}
@@ -341,10 +321,12 @@ jobs:
     # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
     environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from.
+      # The whole history, so the change can be compared with the commit it started from. An old file's text is
+      # fetched when git asks for it.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -367,144 +349,51 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # The slow tests come before the step below that may shorten the property runs, which they never are: two test
-      # workers each, not one, as the app's slow files ran one after another with three of the four cores idle
-      # (run 47050687871; goals/ci-speed, step 15).
-      - name: The slow tests and the live one
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-others') }}
-        run: bunx turbo run test:slow test:live --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 2
-          SLOW_SHARD: 2/2
-      # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
-      # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
-      # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
-      # whether the grid still stores what is typed.
+      # The browser the runner image already has (CHROME_BIN in actions/runner-images), for a journey or an extra that
+      # opens one. The browser says its version first, so a path that is wrong fails on that line with the path in it.
       - name: Install Chromium for browser steps
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.extras, 'UiVerification') || contains(matrix.partitions, 'slow-grid') || contains(matrix.partitions, 'two-reviewers') || contains(matrix.partitions, 'journeys-second') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (join(matrix.journeys, ' ') != '' || contains(matrix.extras, 'UiVerification') || contains(matrix.extras, 'DataGrid') || contains(matrix.extras, 'StaticReference')) }}
         uses: ./.github/actions/setup-fleet-tools
         with:
           chrome: "true"
-      - name: Verify kit and Result controls in Chromium
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'UiVerification') }}
-        run: bun run beep app journey ui-verification
-      # Every other workspace's slow tests, sharing a runner with the browser grid: no `SLOW_SHARD`, which only the app's read.
-      - name: The other workspaces' slow tests
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
-        run: bunx turbo run test:slow test:live --filter='!@inventory/app' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 2
-      - name: Type on the data grid
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') && contains(matrix.extras, 'DataGrid') }}
-        run: |
-          "$CHROME_PATH" --version
-          bun run --cwd apps/inventory grid:keys
-      - name: The app's slow tests, the first half
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-app-first') }}
-        run: bunx turbo run test:slow --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 2
-          SLOW_SHARD: 1/2
-      - name: Two reviewers, one draft
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
-        run: |
-          "$CHROME_PATH" --version
-          bun run --cwd apps/inventory two-reviewers -- --expect chosen
-      - name: Send a read from each development API reference document
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
-        run: bun run beep app journey api-reference
-      - name: Switch and sign out two accounts on one browser
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
-        run: bun run beep app journey browser-accounts
-      - name: Change a sign-in username and verify both sign-in methods
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'journeys-second') || (contains(matrix.partitions, 'two-reviewers') && !contains(fromJSON(needs.plan.outputs.check), 'journeys-second'))) }}
-        run: bun run beep app journey username
-      - name: Redeem a browser handoff and refuse its reuse
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'two-reviewers') }}
-        run: bun run beep app journey browser-handoff
-      - name: Repeat sample imports and take back the final upload
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'journeys-second') || (contains(matrix.partitions, 'two-reviewers') && !contains(fromJSON(needs.plan.outputs.check), 'journeys-second'))) }}
-        run: bun run beep app journey import-series
-      - name: Keep the disposable import evidence
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'journeys-second') || (contains(matrix.partitions, 'two-reviewers') && !contains(fromJSON(needs.plan.outputs.check), 'journeys-second'))) }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: import-series-${{ github.run_attempt }}
-          path: .scratch/shots/verify-import/import-series/
-          include-hidden-files: true
-          if-no-files-found: warn
-          retention-days: 7
-      # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
-      # 2026-11-26), and only while no cache is shared, in the package checks and the catalog's screens, whose steps
-      # come after this one. A merge group and a push leave the variable unset, as a workstation does: turbo hashes
-      # unset apart from any value, and the group, a push the queue did not make and the workstation are the cache's
-      # only writers, so a pull request that set it could replay no test, and the queue's push replays its group's
-      # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
-      # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
-      - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-drivers') || contains(matrix.partitions, 'rest-modeling-heavy') || contains(matrix.partitions, 'rest-modeling') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'rest-docs') || contains(matrix.partitions, 'rest-app') || contains(matrix.partitions, 'web')) }}
-        run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Install ripgrep for the CLI's published search test
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'Ripgrep') }}
         uses: ./.github/actions/setup-fleet-tools
         with:
           ripgrep: "true"
-      - name: Check, test and build of the CLI and the catalog's domain
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-longest') }}
-        run: bun run beep check packages --part rest-longest -- --filter=@beep/repo-cli --filter=@inventory/catalog-domain --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+      # Every package check and test this runner holds, as the partition table gives them: the workspaces, how many
+      # tasks turbo starts at once, the workers of each test run and the part of the app's slow tests. So a pull
+      # request can cut the table anew without waiting for this file, which it reads from main.
+      # The longest properties run fewer times on a pull request (vitest.shared.ts; Benjamin's decision of
+      # 2026-11-26), and only while no cache is shared, in the partitions whose settings say so: the package checks and
+      # the catalog's screens, never the slow tests. A merge group and a push leave the variable unset, as a
+      # workstation does: turbo hashes unset apart from any value, and the group, a push the queue did not make and the
+      # workstation are the cache's only writers, so a pull request that set it could replay no test, and the queue's
+      # push replays its group's results only because both leave it unset. Once the cache exists a pull request leaves it
+      # unset too, and pays today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
+      - name: The work the plan gives this runner
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' }}
+        run: bun run beep ci work ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }} ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && '--short-properties' || '' }} ${{ join(matrix.partitions, ' ') }}
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 2
-      # The CLI's fast tests are two sets of files (its vitest.config.ts): `test`, the first, runs in the step above
-      # with the rest of the CLI's checks, and `test:second` here, on a runner of its own when the plan gives it one.
-      - name: The CLI's tests, the second set
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
-        run: bunx turbo run test:second --filter=@beep/repo-cli --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 1
-      - name: Check, test and build (drivers)
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-drivers') }}
-        run: bun run beep check packages --part rest-drivers -- --filter='./packages/drivers/**' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 1
-      - name: Check, test and build (heaviest modeling)
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-modeling-heavy') }}
-        run: bun run beep check packages --part rest-modeling-heavy -- --filter=@beep/yaml --filter=@beep/markdown --filter=@beep/glob --filter=@beep/annotation --filter=@beep/rdf --filter=@beep/lockfiles --filter=@beep/toml --filter=@beep/epistemics --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 1
-      - name: Check, test and build (modeling)
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-modeling') }}
-        run: bun run beep check packages --part rest-modeling -- --filter='./packages/foundation/modeling/**' --filter='!@beep/vocabulary' --filter='!@beep/yaml' --filter='!@beep/markdown' --filter='!@beep/glob' --filter='!@beep/annotation' --filter='!@beep/rdf' --filter='!@beep/lockfiles' --filter='!@beep/toml' --filter='!@beep/epistemics' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 1
-      - name: Check, test and build (all but the two longest)
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
-        run: bun run beep check packages --part rest-others -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --filter='!@inventory/docs' --filter='!@inventory/app' --filter='!@beep/agent-record' --filter='!@inventory/model-app' --filter='!@inventory/patches' --filter='!@inventory/review' --filter='!@inventory/client' --filter='!@beep/vocabulary' --filter='!@inventory/catalog-contract' --filter='!./packages/drivers/**' --filter='!./packages/foundation/modeling/**' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 1
-      - name: Check, test and build of the documentation site
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') }}
-        run: bun run beep check packages --part rest-docs -- --filter=@inventory/docs --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 1
-      - name: Check, test and build of the app and the longest tests
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') }}
-        run: bun run beep check packages --part rest-app -- --filter=@inventory/app --filter=@beep/agent-record --filter=@inventory/model-app --filter=@inventory/patches --filter=@inventory/review --filter=@inventory/client --filter=@beep/vocabulary --filter=@inventory/catalog-contract --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          PLAN: ${{ needs.plan.outputs.plan }}
-          VITEST_MAX_WORKERS: 1
+      # The steps beside a partition's turbo work, each after it and after its failure too, so a red run says whether
+      # the grid still stores what is typed.
+      - name: Verify kit and Result controls in Chromium
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'UiVerification') }}
+        run: bun run beep app journey ui-verification
+      # The data grid's typing, in a real browser: what is typed on a cell is what is stored.
+      - name: Type on the data grid
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'DataGrid') }}
+        run: |
+          "$CHROME_PATH" --version
+          bun run --cwd apps/inventory grid:keys
       # The static reference is read in the Chrome the runner image already has, as the data grid is, so no browser is
       # installed for it.
       - name: Read the static reference and load its graphs
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'StaticReference') }}
         run: bun run --cwd apps/docs test:reference
       - name: Keep the static reference screenshots
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'StaticReference') }}
         uses: actions/upload-artifact@v7
         with:
           name: docs-reference-screenshots
@@ -512,15 +401,40 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Record Website startup CPU
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-app') && contains(matrix.extras, 'StartupCpu') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'StartupCpu') }}
         continue-on-error: true
         timeout-minutes: 2
         run: bun run beep app build startup
-      - name: Check, lint and test the catalog's screens
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'web') }}
-        run: bunx turbo run ${{ matrix.webTasks }} --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
-        env:
-          VITEST_MAX_WORKERS: 1
+      # The browser journeys of the partitions this runner holds, each a step, after another's failure too.
+      - name: Two reviewers, one draft
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'TwoReviewers') }}
+        run: |
+          "$CHROME_PATH" --version
+          bun run --cwd apps/inventory two-reviewers -- --expect chosen
+      - name: Send a read from each development API reference document
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ApiReference') }}
+        run: bun run beep app journey api-reference
+      - name: Switch and sign out two accounts on one browser
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'BrowserAccounts') }}
+        run: bun run beep app journey browser-accounts
+      - name: Change a sign-in username and verify both sign-in methods
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'Username') }}
+        run: bun run beep app journey username
+      - name: Redeem a browser handoff and refuse its reuse
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'BrowserHandoff') }}
+        run: bun run beep app journey browser-handoff
+      - name: Repeat sample imports and take back the final upload
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ImportSeries') }}
+        run: bun run beep app journey import-series
+      - name: Keep the disposable import evidence
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ImportSeries') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: import-series-${{ github.run_attempt }}
+          path: .scratch/shots/verify-import/import-series/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
       # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.
@@ -545,6 +459,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -619,10 +534,12 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.model) }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from.
+      # The whole history, so the change can be compared with the commit it started from. An old file's text is
+      # fetched when git asks for it.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -645,30 +562,17 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
-      - name: The model's proofs
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'prove') }}
-        run: bunx turbo run prove --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
-      - name: The model against the review region
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'fold') }}
-        run: bunx turbo run fold --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
-      - name: A sample of the models' mutants
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
-        run: |
-          # Start the longest sample immediately. The other slot takes the remaining domains in turn.
-          bunx turbo run mutants:sample --filter=@inventory/catalog-domain --concurrency=1 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }} &
-          catalog=$!
-          status=0
-          bunx turbo run mutants:sample --filter='!@inventory/catalog-domain' --concurrency=1 --continue --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }} || status=$?
-          wait "$catalog" && exit "$status"
-        env:
-          VITEST_MAX_WORKERS: 2
+      # The model's checks this runner holds, as the partition table gives them: two tasks at a time and no more, since
+      # the runner has four cores and each proof file starts its own solver. The mutants and the search start the
+      # catalog's domain, the longest, at once in a run of its own, beside the other domains one after another.
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads
       # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
       # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.
-      - name: The search of the model
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'verify') }}
-        run: bunx turbo run verify --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
+      - name: The work the plan gives this runner
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' }}
+        run: bun run beep ci work ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }} ${{ join(matrix.partitions, ' ') }}
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
       # Turbo's own time for each task of this runner (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.
@@ -832,10 +736,12 @@ jobs:
     strategy:
       matrix: ${{ fromJSON(needs.plan.outputs.reason) }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from.
+      # The whole history, so the change can be compared with the commit it started from. An old file's text is
+      # fetched when git asks for it.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
