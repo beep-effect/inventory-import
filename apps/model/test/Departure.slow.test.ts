@@ -19,7 +19,8 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import * as RemoveOrganization from "@inventory/access-domain/Organization/commands/RemoveOrganization.command"
-import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -82,22 +83,42 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
         .RemoveOrganization(RemoveOrganization.Command.make({ organizationId }), { headers })
         .pipe(Effect.flip, Effect.orDie)
       expect(bypass._tag).toBe("NotAnOperator")
-      expect((yield* depart({ models, headers: Headers.empty, request })).status).toBe(404)
-      expect(
-        (yield* depart({ models, headers, request: DepartureRequest.make({ organizationId, slug: "ORG_PRAIRIE" }) }))
-          .status
-      ).toBe(409)
+      const anonymous = yield* depart({ models, headers: Headers.empty, request })
+      expect(anonymous.status).toBe(404)
+      const wrong = yield* depart({
+        models,
+        headers,
+        request: DepartureRequest.make({ organizationId, slug: "ORG_PRAIRIE" })
+      })
+      expect(wrong.status).toBe(409)
       const { records } = yield* Effect.fromOption(models.departure).pipe(Effect.orDie)
       const send = depart({ models, headers, request })
       const busy = yield* records.write({ organizationId, run: send.pipe(Effect.map((reply) => reply.status)) })
       assertSome(busy, 409)
-      expect((yield* send).status).toBe(200)
-      expect(yield* records.write({ organizationId, run: Effect.succeed(true) })).toEqual(O.none())
-      assertSome(
-        yield* records.write({ organizationId: OrganizationId.make("org_northline"), run: Effect.succeed(true) }),
-        true
-      )
-      expect((yield* send).status).toBe(409)
+      const first = yield* send
+      expect(first.status).toBe(200)
+      const after = yield* records.write({ organizationId, run: Effect.succeed(true) })
+      expect(after).toEqual(O.none())
+      const other = yield* records.write({
+        organizationId: OrganizationId.make("org_northline"),
+        run: Effect.succeed(true)
+      })
+      assertSome(other, true)
+      const repeated = yield* send
+      expect(repeated.status).toBe(409)
+      // Retrying an old operator founding must not bring a deleted id back to life.
+      const reused = yield* raw
+        .FoundOrganization(
+          FoundOrganization.Command.make({
+            organizationId,
+            name: "Prairie",
+            memberId: MemberId.make("new-member"),
+            userId: UserId.make("new-account")
+          }),
+          { headers }
+        )
+        .pipe(Effect.exit)
+      expect(reused._tag).toBe("Failure")
     })
   )
 })

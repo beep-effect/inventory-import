@@ -155,6 +155,8 @@ export interface OrganizationRecordsShape {
   /** Run a write only while the organization exists and is open. None means the write was refused. */
   readonly write: <A, E, R>(input: {
     readonly organizationId: OrganizationId
+    /** Only a verified founding may precede the organization's first projected row. */
+    readonly founding?: boolean
     readonly run: Effect.Effect<A, E, R>
   }) => Effect.Effect<O.Option<A>, E | StorageUnavailable, R>
   /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */

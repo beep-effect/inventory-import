@@ -503,7 +503,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
-      ...(host.departure === undefined ? {} : { departure: host.departure }),
+      ...R.getSomes({ departure: O.fromUndefinedOr(host.departure) }),
       platform: host.platform,
       sessions: Layer.effect(
         SessionLookup,

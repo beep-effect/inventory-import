@@ -92,7 +92,7 @@ const privateApi = ({ hosted, at }: { readonly hosted: HostedApis; readonly at: 
   if (at(assistantPath)) return O.some(hosted.assistant)
   if (at(usernameServerPath)) return O.some(hosted.usernameServer.fetch)
   if (at(demoFoundingPath)) return O.some(hosted.demoFounding)
-  if (at(departurePath) && hosted.departure !== undefined) return O.some(hosted.departure)
+  if (at(departurePath)) return O.fromUndefinedOr(hosted.departure)
   if (at(accessAdminPath)) return O.some(hosted.accessAdmin.fetch)
   return O.none()
 }

@@ -69,6 +69,7 @@ import { serveDeparture } from "./Departure.host.ts"
 import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
+import { protectPlatform } from "./OrganizationWrites.host.ts"
 import { AccessAdminSession, AccessSession, CatalogSession, KnowledgeSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
@@ -155,8 +156,9 @@ export interface HostedModelsShape {
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
   /** The access model, its session and its internals. */
   readonly access: Context.Context<Layer.Success<typeof accessModel> | Domain.ReceiptKey>
-  /** The access model's private operation for verified demo claims. */
+  /** Organization departure is available only with the associated write gate. */
   readonly departure: O.Option<Departure>
+  /** The access model's private operation for verified demo claims. */
   readonly demoFounding: DemoFoundingShape
   /** The knowledge model, its session and its internals. */
   readonly knowledge: Context.Context<Layer.Success<typeof knowledgeModel> | Domain.ReceiptKey>
@@ -194,7 +196,7 @@ type CatalogHostServices =
  * the receipt key.
  */
 type ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6> = {
-  readonly platform: Layer.Layer<A, E, R>
+  readonly platform: Layer.Layer<A | Domain.Platform, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<CatalogHostServices, E3, R3>
   readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
@@ -226,9 +228,17 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
-      const shared = yield* Layer.build(
+      const built = yield* Layer.build(
         Layer.mergeAll(host.platform, host.sessions, host.catalogStores, host.accessStores, host.knowledgeStores)
       )
+      const departure: HostedModelsShape["departure"] = O.fromUndefinedOr(host.departure)
+      const shared = O.isNone(departure)
+        ? built
+        : Context.add(
+            built,
+            Domain.Platform,
+            protectPlatform({ platform: Context.get(built, Domain.Platform), records: departure.value.records })
+          )
       const receipts = yield* Layer.build(host.receipts)
       const usageBuilt = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
       const usage: HostedModelsShape["usage"] = Context.merge(usageBuilt, receipts)
@@ -269,7 +279,6 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const demoFounding: HostedModelsShape["demoFounding"] = { found }
       const knowledgeBuilt = yield* Layer.build(knowledgeModel).pipe(Effect.provideContext(shared))
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
-      const departure: HostedModelsShape["departure"] = O.fromUndefinedOr(host.departure)
       return HostedModels.of({
         departure,
         assistant,

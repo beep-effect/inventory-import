@@ -152,8 +152,8 @@ export const departureRun = Effect.gen(function* () {
     )
 })
 
-const writerStatements = Effect.gen(function* () {
-  const admit = yield* Drizzle.statement({
+const admission = (founding: boolean) =>
+  Drizzle.statement({
     Request: Writer,
     Result: S.Array(S.Struct({ ticket: S.NonEmptyString })),
     build: ({ db, request }) =>
@@ -161,11 +161,21 @@ const writerStatements = Effect.gen(function* () {
         .insert(organizationWriter)
         .select(
           db
-            .select({ organizationId: organization.id, ticket: sql<string>`${request.ticket}`.as("ticket") })
-            .from(organization)
+            .select({
+              organizationId: sql<string>`${request.organizationId}`.as("organizationId"),
+              ticket: sql<string>`${request.ticket}`.as("ticket")
+            })
+            .from(sql`(SELECT 1)`)
             .where(
               and(
-                eq(organization.id, request.organizationId),
+                founding
+                  ? undefined
+                  : exists(
+                      db
+                        .select({ id: organization.id })
+                        .from(organization)
+                        .where(eq(organization.id, request.organizationId))
+                    ),
                 notExists(
                   db
                     .select({ one: sql`1` })
@@ -177,6 +187,9 @@ const writerStatements = Effect.gen(function* () {
         )
         .returning({ ticket: organizationWriter.ticket })
   })
+const writerStatements = Effect.gen(function* () {
+  const admit = yield* admission(false)
+  const found = yield* admission(true)
   const leave = yield* Drizzle.statement({
     Request: Writer,
     Result: NoRows,
@@ -196,7 +209,7 @@ const writerStatements = Effect.gen(function* () {
     Result: S.Array(S.Struct({ organizationId: OrganizationId })),
     build: sameDeparture
   })
-  return { admit, leave, begin, confirmed }
+  return { admit, found, leave, begin, confirmed }
 })
 
 const recordStatements = Effect.gen(function* () {
@@ -257,13 +270,16 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
   OrganizationRecords,
   Effect.gen(function* () {
     const { batch, run } = yield* D1
-    const { admit, leave, begin, confirmed } = yield* writerStatements
+    const { admit, found, leave, begin, confirmed } = yield* writerStatements
     const { rememberKeys, list, forget } = yield* recordStatements
-    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation }) =>
+    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding }) =>
       Effect.suspend(() => {
         const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
         return Effect.acquireUseRelease(
-          run(admit(writer)).pipe(writeRefused("OrganizationRecords.admit"), Effect.map(A.isReadonlyArrayNonEmpty)),
+          run(founding === true ? found(writer) : admit(writer)).pipe(
+            writeRefused("OrganizationRecords.admit"),
+            Effect.map(A.isReadonlyArrayNonEmpty)
+          ),
           (admitted) => (admitted ? Effect.asSome(operation) : Effect.succeedNone),
           (admitted) =>
             admitted ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), Effect.asVoid) : Effect.void

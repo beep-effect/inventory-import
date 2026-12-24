@@ -466,6 +466,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
       // Choosing another organization is checked on the server: Tom is not a member of Example Works. (Better Auth also
       // clears his active organization; he then acts in his earliest one, still Sample Supply.)
+      const bySlug = yield* tom.send("/api/auth/organization/set-active", {
+        method: "POST",
+        body: O.some({ organizationSlug: "org_prairie", data: { organizationId: "org_northline" } }),
+        extra: {}
+      })
+      expect(bySlug.status).toBe(400)
       const switched = yield* tom.send("/api/auth/organization/set-active", {
         method: "POST",
         body: O.some({ organizationId: "org_prairie" }),
