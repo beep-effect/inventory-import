@@ -62,6 +62,3 @@ answers for it: if one is not refused there, the change moves to the third.
   spare. The root laws and the schemas took 192 and 291 seconds for the same work, and are weighed again.
 - 2026-12-24. The similar code review was blamed on its halving. Its log says the first pass, which embeds the changed
   functions, took 141 of 189 seconds. The job is under the ceiling, so its part of the fourth pull request is dropped.
-- 2026-12-24. #2364 landed as `e1b2153895`, its merge group green (run 51675509656). CodeRabbit's two findings on it hold
-  and are fixed in one pull request after it: a [release branch runs its own CI steps](../../explorations/ci-sharding/decisions/2026-12-24-a-release-branch-runs-its-own-ci-steps.md),
-  and the census gives no verdict on a job an event started and measured fewer than 20 times.
