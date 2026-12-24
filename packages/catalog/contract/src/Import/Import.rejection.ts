@@ -435,6 +435,8 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace ImportKept {
   /**

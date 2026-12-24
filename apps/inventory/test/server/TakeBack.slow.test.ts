@@ -342,7 +342,7 @@ layer(testAppOn(host.models), { timeout: "60 seconds" })("Remove during a take-b
         const before = yield* recorded(key)
         const refused = yield* client.imports.remove({ params, payload: removeOf(back) }).pipe(marcus, Effect.result)
         assertTrue(Result.isFailure(refused), "Remove must refuse until the walk is recorded")
-        assertTrue(refused.failure instanceof ImportKept, "the refusal must keep the import")
+        assertTrue(ImportKept.is(refused.failure), "the refusal must keep the import")
         expect(refused.failure.detail).toEqual(ReviewFailure.cases.KeptDuringTakeBack.make({}))
         expect(refused.failure.reason).toBe("This import is still being taken back. Remove it once that finishes.")
         const current = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
