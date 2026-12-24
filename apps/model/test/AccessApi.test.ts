@@ -20,6 +20,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as Headers from "effect/http/Headers"
 import * as TestClock from "effect/testing/TestClock"
@@ -268,7 +269,7 @@ const nameOf = Match.type<Servable>().pipe(
 )
 
 const viewer = Actor.make({ organizationId: hal.organizationId, memberId: ivy.memberId, role: "viewer" })
-const prairieAdmin = Actor.make({ ...ana, role: "admin" })
+const prairieAdmin = Actor.make(Struct.assign(ana, { role: "admin" as const }))
 const bo = MemberId.make("bo")
 const signedOut = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
 const refusedWith =
