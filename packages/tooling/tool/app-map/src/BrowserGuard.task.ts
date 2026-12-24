@@ -209,7 +209,9 @@ const socketsRefused = (required: ReadonlyArray<string>) =>
 
 // Only the guard's browser session may resume shared and service workers. Playwright's root resumes even
 // targets it detaches from, and a frame can also attach to its origin's service worker. Keep Chrome's default
-// browser and tab exclusions when supplying the filter. Dedicated workers still attach through their parent.
+// browser and tab exclusions when supplying the filter. Dedicated workers attach through their parent after
+// the worker agent is bound. Sessions attached while it waits share the V8 pause, so Playwright alone cannot
+// end it. A shared worker can receive Playwright's resume before its session binds to the agent and joins that pause.
 const parentAutoAttach = {
   autoAttach: true,
   waitForDebuggerOnStart: true,
@@ -1252,7 +1254,7 @@ const installHold = Effect.fnUntraced(function* (input: {
   )
   // Transfer ownership only after the guard is listening, while all contexts are still offline.
   yield* send({ session: root, method: "Target.setAutoAttach", params: parentAutoAttach }).pipe(
-    Effect.mapError(() => "Could not reserve shared and service workers for the guard")
+    Effect.mapError(() => holdError(ranBefore))
   )
   // Chrome reports the targets already running before it answers `setAutoAttach`.
   if (A.isReadonlyArrayNonEmpty(ranBefore)) return yield* Effect.fail(ranBeforeMessage(ranBefore))
