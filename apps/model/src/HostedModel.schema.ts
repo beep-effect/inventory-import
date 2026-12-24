@@ -85,6 +85,7 @@ export const modelLiveReadParam = "read"
  *
  * Which of a model's two APIs a path's second segment names.
  *
+ * @see {@link ApiSegment.Encoded} for the input alternatives `"member"` and `"server"`
  * @category models
  */
 // literal-case: the model's second URL path segment
@@ -101,6 +102,7 @@ export declare namespace ApiSegment {
   /**
    * The audience in the second URL segment, either member or server.
    *
+   * @see {@link ApiSegment} for the schema that distinguishes the cases `"member"` and `"server"`
    * @category models
    */
   // literal-case: the model's second URL path segment
@@ -114,6 +116,7 @@ export declare namespace ApiSegment {
  *
  * The hosted model a path names, and which of its two Apis.
  *
+ * @see {@link ModelAddressParts.Encoded} for the `model` and `api` fields
  * @category models
  */
 export class ModelAddressParts extends S.Opaque<ModelAddressParts, { readonly brand: unique symbol }>()(
@@ -131,6 +134,7 @@ export declare namespace ModelAddressParts {
   /**
    * The model name and API segment as they appear on the wire.
    *
+   * @see {@link ModelAddressParts} for the schema that checks the `model` and `api` fields
    * @category models
    */
   export interface Encoded {
@@ -158,6 +162,7 @@ export declare namespace ModelAddressParts {
  * O.map(address, ({ model, api }) => [model, api]) // => O.some(["usage", "member"])
  * ```
  *
+ * @see {@link ModelAddress.Encoded} for the model address supplied as a string
  * @category models
  */
 export const ModelAddress = S.String.pipe(
@@ -192,6 +197,7 @@ export declare namespace ModelAddress {
   /**
    * The request path before it is decoded into model and API segments.
    *
+   * @see {@link ModelAddress} for the schema that checks the model address supplied as a string
    * @category models
    */
   export type Encoded = string

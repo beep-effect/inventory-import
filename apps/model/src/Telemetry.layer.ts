@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is
  * added (`/v1/traces`, `/v1/logs`, `/v1/metrics`), and the `authorization` header it asks for, when it asks for one.
  *
+ * @see {@link Collector.Encoded} for the `url` and `authorization` fields
  * @category models
  */
 export class Collector extends S.Opaque<Collector, { readonly brand: unique symbol }>()(
@@ -63,6 +64,7 @@ export declare namespace Collector {
   /**
    * The wire configuration keeps the base URL and the optional authorization header redacted.
    *
+   * @see {@link Collector} for the schema that checks the `url` and `authorization` fields
    * @category models
    */
   export interface Encoded {
