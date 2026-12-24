@@ -44,6 +44,7 @@ const reLowSurrogate = /^[\uDC00-\uDFFF]$/
 /**
  * The length and flanking capabilities shared by emphasis and strikethrough.
  *
+ * @see {@link DelimiterRun.Encoded} for fields such as `canClose` and `canOpen`
  * @category models
  
  */
@@ -67,6 +68,7 @@ export declare namespace DelimiterRun {
   /**
    * The plain encoded fields of {@link DelimiterRun}.
    *
+   * @see {@link DelimiterRun} for the schema that checks fields such as `canClose` and `canOpen`
    * @category models
    */
   export interface Encoded {

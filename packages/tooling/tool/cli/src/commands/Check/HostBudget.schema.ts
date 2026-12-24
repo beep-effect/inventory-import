@@ -10,7 +10,7 @@
  * (`~/.config/beep/host-budget.json`, schema `fleet-host-budget/v1`), and last the host itself: the CPUs this process
  * may use (`os.availableParallelism()`, which honours a CPU quota and a cpuset) and its memory.
  *
- * Those widths are what one run may use when it is the only one. Check runs at the same time on one host share them:
+ * A host slot gives one run those widths. Without slots or after the hour limit, runs share them:
  * a run that starts beside others takes its part of the CPUs (`sharedWidths`), so four runs on a 12-CPU host start two
  * tasks with one worker each and not three with three. A run that starts several turbo runs side by side (`check
  * laws`) is one run whose turbo runs split its part. A run whose caller named turbo's width is taken as it is.
@@ -21,16 +21,16 @@
  * its steps in place of exact widths, with the budget file and the push's own run named by path (`BEEP_HOST_BUDGET`,
  * `BEEP_HOST_RUN`), since its steps run with a home of their own.
  *
- * Memory bounds a run as well, and is the one thing a run waits for: while the host's
+ * After host admission a run waits for memory: while the host's
  * available memory is under a floor (`memoryBudget.floor`, 24 GiB on the workstation, `BEEP_MEMORY_FLOOR_GIB` to name
  * another), a run waits before it starts and says so; once it starts, turbo starts no more tasks at once than the
- * memory above the floor carries at what one task was measured to hold (`memoryBudget.perTask`, `memoryWidths`). CPUs
- * are never waited for. On CI no floor holds a run unless the variable names one, and then for at most
+ * memory above the floor carries at what one task was measured to hold (`memoryBudget.perTask`, `memoryWidths`).
+ * On CI no floor holds a run unless the variable names one, and then for at most
  * `ciMemoryWaitLimit`.
  *
  * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
  * what they were, whatever ceilings are set; `VITEST_MAX_WORKERS` is let through by turbo without being hashed
- * (`passThroughEnv`), and the four `BEEP_*` variables are in no `turbo.json` list, so no width enters a cache key.
+ * (`passThroughEnv`), as are the host registration and budget paths, so no width enters a cache key.
  *
  * @packageDocumentation
  */
@@ -165,13 +165,14 @@ export declare namespace MemoryFloorText {
  *
  * **Details**
  *
- * None is named in a `turbo.json` list, so under turbo's strict environment none reaches a task or a hash.
+ * Turbo passes the run, slot and budget paths to nested checks without hashing them.
  *
  * @category constants
  */
 export const hostVariables = {
   budget: "BEEP_HOST_BUDGET",
   run: "BEEP_HOST_RUN",
+  slot: "BEEP_HOST_SLOT",
   turboCeiling: "BEEP_TURBO_CEILING",
   vitestCeiling: "BEEP_VITEST_CEILING",
   memoryFloor: "BEEP_MEMORY_FLOOR_GIB"
@@ -691,8 +692,8 @@ export declare namespace Width {
  *
  * **Details**
  *
- * The file under the home's `.config/beep`, as the fleet's host budget writes it: only the two widths of a check run
- * are read, the rest of it is the host's own record.
+ * The file under the home's `.config/beep`, as the fleet's host budget writes it: the two widths of a check run
+ * and, when present, the CPU counts that determine how many runs may start.
  *
  * @category models
  */
@@ -701,11 +702,25 @@ export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: u
     // literal-case: the fleet host budget file's format name, written by the fleet's tool
     schema: S.Literal("fleet-host-budget/v1").pipe(S.annotateKey({ description: "The file's format" })),
     budget: S.Struct({
+      agent_pool_cpus: Count.pipe(
+        S.annotateKey({ description: "CPUs available to all agents" }),
+        S.OptionFromOptionalKey,
+        S.withConstructorDefault(Effect.succeedNone)
+      ),
+      run_cpus: Count.pipe(
+        S.annotateKey({ description: "CPUs budgeted per run" }),
+        S.OptionFromOptionalKey,
+        S.withConstructorDefault(Effect.succeedNone)
+      ),
       turbo_concurrency: Count.pipe(S.annotateKey({ description: "How many tasks turbo starts at once" })),
       vitest_max_workers: Count.pipe(S.annotateKey({ description: "How many workers each vitest run starts" }))
     }).pipe(S.annotateKey({ description: "The widths of one check run on this host" }))
   }).pipe($I.annotate("HostBudgetFile", { description: "The host's budget file, fleet-host-budget/v1" }))
 ) {
+  /** How many runs fit in the agent pool. Older budgets only set widths. */
+  static readonly slots = ({ budget }: HostBudgetFile): O.Option<number> =>
+    O.flatMap(budget.agent_pool_cpus, (pool) => O.map(budget.run_cpus, (run) => Math.max(1, Math.floor(pool / run))))
+
   static readonly FromJson = S.fromJsonString(HostBudgetFile).pipe(
     withStatics((codec) => ({
       decodeOption: S.decodeOption(codec)
@@ -722,6 +737,8 @@ export declare namespace HostBudgetFile {
   export interface Encoded {
     readonly schema: "fleet-host-budget/v1"
     readonly budget: {
+      readonly agent_pool_cpus?: number
+      readonly run_cpus?: number
       readonly turbo_concurrency: number
       readonly vitest_max_workers: number
     }
@@ -861,6 +878,10 @@ export declare namespace Ceilings {
  */
 export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }>()(
   S.Struct({
+    admitted: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether this run holds a host slot" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
     runs: Count.pipe(S.annotateKey({ description: "The check runs on the host, this one too" })),
     file: S.String.pipe(
       S.annotateKey({
@@ -869,15 +890,36 @@ export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("HostRun", { description: "A check run among the host's" }))
-) {}
+) {
+  /** Count only earlier registrations, breaking equal timestamps by file name. */
+  static readonly ahead = ({
+    live,
+    own
+  }: {
+    readonly live: ReadonlyArray<HostRun.Registration>
+    readonly own: HostRun.Registration
+  }): number =>
+    A.filter(live, (entry) => entry.born < own.born || (entry.born === own.born && entry.name < own.name)).length
+}
 
 export declare namespace HostRun {
+  /**
+   * A live file and its birth time in milliseconds, falling back to its modification time.
+   *
+   * @category models
+   */
+  export interface Registration {
+    readonly name: string
+    readonly born: number
+  }
+
   /**
    * `HostRun` as it is written.
    *
    * @category models
    */
   export interface Encoded {
+    readonly admitted: boolean
     readonly runs: number
     readonly file?: string
   }
@@ -1259,8 +1301,7 @@ export declare namespace MemoryAtStart {
  * when the host's memory was read. The sharing comes before the ceiling, so a run gets the lower of its ceiling and
  * its part: a ceiling divided too would cut a run that asks for little a second time. On a four by four budget under
  * ceilings of 10 and 1, a run alone in two lanes gets three by one. A stage that derives from the final widths (a
- * thread count from the final vitest count, say) goes after the memory, here. A law partition can further lower
- * the resulting turbo width, including one the caller supplied explicitly.
+ * thread count from the final vitest count, say) goes after the memory, here.
  *
  * @category getters
  */
@@ -1269,38 +1310,51 @@ export const runWidths = (input: {
   readonly host: HostReadings
   readonly run: HostRun
   readonly lanes: number
-  readonly partitionWidth?: O.Option<number>
   readonly memory?: MemoryAtStart
 }): CheckWidths => {
-  const shared = ceilingWidths({
+  const capped = ceilingWidths({
     widths: sharedWidths({
       widths: checkWidths({ args: input.args, host: input.host }),
-      runs: input.run.runs,
+      runs: input.run.admitted ? 1 : input.run.runs,
       lanes: input.lanes
     }),
     host: input.host
   })
-  const widths =
-    input.memory === undefined
-      ? shared
-      : memoryWidths({
-          widths: shared,
-          memory: input.memory.memory,
-          floor: input.memory.floor,
-          cpus: input.host.cpus,
-          lanes: input.lanes
-        })
-  if (input.partitionWidth === undefined || O.isNone(input.partitionWidth)) return widths
-  return CheckWidths.make({
-    turbo: capped({
-      width: widths.turbo,
-      ceiling: O.some(`${input.partitionWidth.value}`),
-      variable: "law partition",
-      cpus: input.host.cpus
-    }),
-    vitest: widths.vitest
-  })
+  return input.memory === undefined
+    ? capped
+    : memoryWidths({
+        widths: capped,
+        memory: input.memory.memory,
+        floor: input.memory.floor,
+        cpus: input.host.cpus,
+        lanes: input.lanes
+      })
 }
+
+/**
+ * The law partition caps Turbo after host budgeting, even for explicit caller widths.
+ * Vitest keeps the host decision. A host slot changes sharing only, never this limit.
+ *
+ * @category combinators
+ */
+export const limitByPartition = (input: {
+  readonly widths: CheckWidths
+  readonly limit: O.Option<number>
+  readonly cpus: number
+}): CheckWidths =>
+  O.match(input.limit, {
+    onNone: () => input.widths,
+    onSome: (count) =>
+      CheckWidths.make({
+        turbo: capped({
+          width: input.widths.turbo,
+          ceiling: O.some(String(count)),
+          variable: "law partition",
+          cpus: input.cpus
+        }),
+        vitest: input.widths.vitest
+      })
+  })
 
 /** The reading in words: available memory and free swap. */
 const readingWords = (memory: HostMemory): string =>
@@ -1403,7 +1457,8 @@ export const ceilingsWords = (ceilings: Ceilings): string =>
 
 /**
  * What a push hands its steps, which run with a home of their own: the budget file it read (`BEEP_HOST_BUDGET`), and
- * the run file that counts the push (`BEEP_HOST_RUN`), each when there is one.
+ * the run file that counts the push (`BEEP_HOST_RUN`). Only a holder repeats its path in `BEEP_HOST_SLOT`,
+ * so a step inherits full widths even on CI and a push that timed out still shares them.
  *
  * @category converting
  */
@@ -1415,7 +1470,13 @@ export const hostRunEnv = (input: {
     onNone: () => ({}),
     onSome: (path) => R.singleton(hostVariables.budget, path)
   }),
-  ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => R.singleton(hostVariables.run, file) })
+  ...O.match(input.run.file, {
+    onNone: () => ({}),
+    onSome: (file) => ({
+      [hostVariables.run]: file,
+      ...(input.run.admitted ? R.singleton(hostVariables.slot, file) : {})
+    })
+  })
 })
 
 /**
@@ -1432,7 +1493,7 @@ export class PushHost extends S.Opaque<PushHost, { readonly brand: unique symbol
   S.Struct({
     run: HostRun.pipe(S.annotateKey({ description: "The run that counts the push, its steps too" })),
     env: S.Record(S.String, S.String).pipe(
-      S.annotateKey({ description: "BEEP_HOST_BUDGET and BEEP_HOST_RUN, each when there is one, for every step" })
+      S.annotateKey({ description: "The budget, run and admitted slot paths for every step" })
     )
   }).pipe($I.annotate("PushHost", { description: "A push among the host's check runs, as its steps are told it" }))
 ) {}

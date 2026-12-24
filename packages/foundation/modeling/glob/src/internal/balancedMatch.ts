@@ -35,6 +35,7 @@ import { $I } from "./identity.ts"
  * section.body // => "a{b}c"
  * ```
  *
+ * @see {@link BalancedResult.Encoded} for fields such as `body` and `end`
  * @category models
  */
 export class BalancedResult extends S.Opaque<BalancedResult, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace BalancedResult {
   /**
    * `BalancedResult` as it is encoded.
    *
+   * @see {@link BalancedResult} for the schema that checks fields such as `body` and `end`
    * @category models
    */
   export interface Encoded {

@@ -203,6 +203,7 @@ const LibKit = LiteralKit([
  * S.decodeResult(Target)("ES2025")
  * ```
  *
+ * @see {@link Target.Encoded} for the target supplied as a string
  * @category models
  */
 export const Target = caseInsensitiveLiterals(TargetKit).pipe(
@@ -214,6 +215,7 @@ export declare namespace Target {
   /**
    * `Target` as it is encoded.
    *
+   * @see {@link Target} for the schema that checks the target supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -235,6 +237,7 @@ export declare namespace Target {
  * S.decodeResult(Module)("CommonJS")
  * ```
  *
+ * @see {@link Module.Encoded} for the module supplied as a string
  * @category models
  */
 export const Module = caseInsensitiveLiterals(ModuleKit).pipe(
@@ -246,6 +249,7 @@ export declare namespace Module {
   /**
    * `Module` as it is encoded.
    *
+   * @see {@link Module} for the schema that checks the module supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -267,6 +271,7 @@ export declare namespace Module {
  * S.decodeResult(ModuleResolution)("Bundler")
  * ```
  *
+ * @see {@link ModuleResolution.Encoded} for the module resolution supplied as a string
  * @category models
  */
 export const ModuleResolution = caseInsensitiveLiterals(ModuleResolutionKit).pipe(
@@ -278,6 +283,7 @@ export declare namespace ModuleResolution {
   /**
    * `ModuleResolution` as it is encoded.
    *
+   * @see {@link ModuleResolution} for the schema that checks the module resolution supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -299,6 +305,7 @@ export declare namespace ModuleResolution {
  * S.decodeResult(Jsx)("React-JSX")
  * ```
  *
+ * @see {@link Jsx.Encoded} for the jsx supplied as a string
  * @category models
  */
 export const Jsx = caseInsensitiveLiterals(JsxKit).pipe($I.annotate("Jsx", { description: "The JSX emit mode." }))
@@ -308,6 +315,7 @@ export declare namespace Jsx {
   /**
    * `Jsx` as it is encoded.
    *
+   * @see {@link Jsx} for the schema that checks the jsx supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -325,6 +333,7 @@ export declare namespace Jsx {
  * S.decodeResult(NewLine)("LF")
  * ```
  *
+ * @see {@link NewLine.Encoded} for the new line supplied as a string
  * @category models
  */
 export const NewLine = caseInsensitiveLiterals(NewLineKit).pipe(
@@ -336,6 +345,7 @@ export declare namespace NewLine {
   /**
    * `NewLine` as it is encoded.
    *
+   * @see {@link NewLine} for the schema that checks the new line supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -353,6 +363,7 @@ export declare namespace NewLine {
  * S.decodeResult(ModuleDetection)("Force")
  * ```
  *
+ * @see {@link ModuleDetection.Encoded} for the module detection supplied as a string
  * @category models
  */
 export const ModuleDetection = caseInsensitiveLiterals(ModuleDetectionKit).pipe(
@@ -364,6 +375,7 @@ export declare namespace ModuleDetection {
   /**
    * `ModuleDetection` as it is encoded.
    *
+   * @see {@link ModuleDetection} for the schema that checks the module detection supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -385,6 +397,7 @@ export declare namespace ModuleDetection {
  * S.decodeResult(Lib)("DOM.Iterable")
  * ```
  *
+ * @see {@link Lib.Encoded} for the lib supplied as a string
  * @category models
  */
 export const Lib = caseInsensitiveLiterals(LibKit).pipe(
@@ -396,6 +409,7 @@ export declare namespace Lib {
   /**
    * `Lib` as it is encoded.
    *
+   * @see {@link Lib} for the schema that checks the lib supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -855,6 +869,7 @@ const compilerOptionsFields = {
  * S.decodeResult(CompilerOptions)({ target: "ESNext", strict: true, futureOption: "kept" })
  * ```
  *
+ * @see {@link CompilerOptions.Encoded} for the compiler options with additional string keys
  * @category models
  */
 export const CompilerOptions = S.StructWithRest(S.Struct(compilerOptionsFields), [S.Record(S.String, S.Unknown)]).pipe(
@@ -874,6 +889,7 @@ export declare namespace CompilerOptions {
   /**
    * The encoded (on-disk JSON) `compilerOptions` shape.
    *
+   * @see {@link CompilerOptions} for the schema that checks the compiler options with additional string keys
    * @category models
    */
   export type Encoded = Types.Simplify<ClosedCompilerOptions.Encoded & { readonly [x: string]: unknown }>
@@ -896,6 +912,8 @@ export declare namespace CompilerOptions {
  * S.decodeResult(ClosedCompilerOptions)({ strict: true }, { onExcessProperty: "error" })
  * ```
  *
+ * @see {@link ClosedCompilerOptions.Encoded} for fields such as `target` and `module`
+ * @see {@link CompilerOptions} for the schema that preserves unknown options
  * @category models
  */
 export class ClosedCompilerOptions extends S.Opaque<ClosedCompilerOptions, { readonly brand: unique symbol }>()(
@@ -916,6 +934,7 @@ export declare namespace ClosedCompilerOptions {
   /**
    * The encoded (on-disk JSON) closed `compilerOptions` shape.
    *
+   * @see {@link ClosedCompilerOptions} for the schema that checks fields such as `target` and `module`
    * @category models
    */
   export interface Encoded {

@@ -27,6 +27,8 @@ import { ComparatorParts, VersionParts, versionConstructor } from "./order.ts"
  * S.is(PartialParts)({ major: 1, minor: null, patch: null, prerelease: [], build: [] }) // => true
  * ```
  *
+ * @see {@link PartialParts.Encoded} for fields such as `major` and `minor`
+ * @see {@link VersionParts} for the shared prerelease and build fields
  * @category models
  */
 export class PartialParts extends S.Opaque<PartialParts, { readonly brand: unique symbol }>()(
@@ -58,6 +60,7 @@ export declare namespace PartialParts {
   /**
    * `PartialParts` as it is encoded.
    *
+   * @see {@link PartialParts} for the schema that checks fields such as `major` and `minor`
    * @category models
    */
   export interface Encoded {

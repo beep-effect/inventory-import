@@ -64,6 +64,7 @@ import { unescape as unescapePattern } from "./unescape.ts"
  * error.message // => "Invalid extglob child"
  * ```
  *
+ * @see {@link AstError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class AstError extends S.TaggedError<AstError, { readonly brand: unique symbol }>($I.id("AstError"))(
@@ -84,6 +85,7 @@ export declare namespace AstError {
   /**
    * `AstError` as it is encoded.
    *
+   * @see {@link AstError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -110,6 +112,7 @@ export declare namespace AstError {
  * S.is(ExtglobType)("x") // => false
  * ```
  *
+ * @see {@link ExtglobType.Encoded} for the five extended glob prefixes
  * @category models
  */
 // literal-case: the extglob operators of glob syntax, read as written
@@ -124,6 +127,7 @@ export declare namespace ExtglobType {
   /**
    * `ExtglobType` as it is encoded.
    *
+   * @see {@link ExtglobType} for the schema that checks the five extended glob prefixes
    * @category models
    */
   export type Encoded = "@" | "!" | "?" | "+" | "*"

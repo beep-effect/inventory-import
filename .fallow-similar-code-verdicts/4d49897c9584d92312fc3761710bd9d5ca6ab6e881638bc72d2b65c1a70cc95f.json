@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4d49897c9584d92312fc3761710bd9d5ca6ab6e881638bc72d2b65c1a70cc95f",
+  "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "LicenseRefNode.toString and WithExceptionNode.toString each override a separate S.Class prototype. Both delegate to serializeCanonical(this), which already shares the formatting logic and dispatches on the node tag. Removing either override would expose that schema class's default string representation."
+}

@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Result of an atomic compare-and-swap update on a stored connection
  *
+ * @see {@link CompareAndSwapResult.Encoded} for the input alternatives `Updated.Encoded` and `Conflict.Encoded`
  * @category models
  */
 export const CompareAndSwapResult = S.TaggedUnion({
@@ -95,6 +96,7 @@ export declare namespace CompareAndSwapResult {
   /**
    * Encoded compare-and-swap outcome union.
    *
+   * @see {@link CompareAndSwapResult} for the schema that distinguishes the cases `Updated.Encoded` and `Conflict.Encoded`
    * @category models
    */
   export type Encoded = Updated.Encoded | Conflict.Encoded

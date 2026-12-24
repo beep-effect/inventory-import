@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The decoded kind.
  *
+ * @see {@link TermKind.Encoded} for the input alternatives including `"Class"` and `"ObjectProperty"`
  * @category models
  */
 export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty", "Scheme", "Concept"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace TermKind {
   /**
    * The kind in the static index.
    *
+   * @see {@link TermKind} for the schema that checks the `"Class" | "ObjectProperty" | "DatatypeProperty" | "Scheme" | "Concept"` input
    * @category models
    */
   export type Encoded = "Class" | "ObjectProperty" | "DatatypeProperty" | "Scheme" | "Concept"
@@ -43,6 +45,7 @@ export declare namespace TermKind {
  *
  * The decoded kind.
  *
+ * @see {@link RelationKind.Encoded} for the input alternatives including `"Parent"` and `"Domain"`
  * @category models
  */
 export const RelationKind = LiteralKit([
@@ -60,6 +63,7 @@ export declare namespace RelationKind {
   /**
    * The kind in the static index.
    *
+   * @see {@link RelationKind} for the schema that distinguishes the cases including `"Parent"` and `"Domain"`
    * @category models
    */
   export type Encoded =
@@ -80,6 +84,7 @@ const target = S.NonEmptyString.pipe(
 /**
  * A directed statement from the current term to another identifier.
  *
+ * @see {@link Relation.Encoded} for the relation kind and target fields
  * @category models
  */
 export const Relation = RelationKind.toTaggedUnion("kind")({
@@ -97,6 +102,7 @@ export declare namespace Relation {
   /**
    * Relation in the generated index.
    *
+   * @see {@link Relation} for the schema that checks the relation kind and target fields
    * @category models
    */
   export type Encoded<K extends RelationKind = RelationKind> = {
@@ -154,6 +160,8 @@ const termCase = <K extends TermKind, T extends S.Top>({
 /**
  * A public vocabulary term whose kind determines its outgoing statements.
  *
+ * @see {@link Term.Encoded} for the input alternatives including `Class` and `ObjectProperty`
+ * @see {@link Relation} for the statements returned by `outgoing`
  * @category models
  */
 export const Term = S.Union([
@@ -226,6 +234,7 @@ export declare namespace Term {
   /**
    * Term in the generated index.
    *
+   * @see {@link Term} for the schema that distinguishes the cases including `Class` and `ObjectProperty`
    * @category models
    */
   export type Encoded = Class | ObjectProperty | DatatypeProperty | Scheme | Concept
@@ -234,6 +243,7 @@ export declare namespace Term {
 /**
  * A public read-only snapshot of the ERP vocabulary.
  *
+ * @see {@link Taxonomy.Encoded} for the `version` and `terms` fields
  * @category models
  */
 export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol }>()(
@@ -256,6 +266,7 @@ export declare namespace Taxonomy {
   /**
    * Taxonomy in the generated index.
    *
+   * @see {@link Taxonomy} for the schema that checks the `version` and `terms` fields
    * @category models
    */
   export interface Encoded {

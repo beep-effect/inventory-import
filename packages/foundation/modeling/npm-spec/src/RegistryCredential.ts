@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  * void error.message
  * ```
  *
+ * @see {@link InvalidBasicAuthUsernameError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class InvalidBasicAuthUsernameError extends S.TaggedError<
@@ -43,6 +44,7 @@ export declare namespace InvalidBasicAuthUsernameError {
   /**
    * `InvalidBasicAuthUsernameError` as it is encoded.
    *
+   * @see {@link InvalidBasicAuthUsernameError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -67,6 +69,7 @@ export declare namespace InvalidBasicAuthUsernameError {
  * TokenCredential.make({ kind: "Token", token: Redacted.make("example-token") })
  * ```
  *
+ * @see {@link TokenCredential.Encoded} for the `kind` and `token` fields
  * @category models
  */
 export class TokenCredential extends S.Opaque<TokenCredential, { readonly brand: unique symbol }>()(
@@ -83,6 +86,7 @@ export declare namespace TokenCredential {
   /**
    * `TokenCredential` as it is encoded.
    *
+   * @see {@link TokenCredential} for the schema that checks the `kind` and `token` fields
    * @category models
    */
   export interface Encoded {
@@ -107,6 +111,7 @@ export declare namespace TokenCredential {
  * BasicCredential.make({ kind: "Basic", encoded: Redacted.make("dXNlcjpwYXNz") })
  * ```
  *
+ * @see {@link BasicCredential.Encoded} for the `kind` and `encoded` fields
  * @category models
  */
 export class BasicCredential extends S.Opaque<BasicCredential, { readonly brand: unique symbol }>()(
@@ -123,6 +128,7 @@ export declare namespace BasicCredential {
   /**
    * `BasicCredential` as it is encoded.
    *
+   * @see {@link BasicCredential} for the schema that checks the `kind` and `encoded` fields
    * @category models
    */
   export interface Encoded {
@@ -148,6 +154,7 @@ export declare namespace BasicCredential {
  * RegistryCredential.guards.Token(credential)
  * ```
  *
+ * @see {@link RegistryCredential.Encoded} for the input alternatives `TokenCredential.Encoded` and `BasicCredential.Encoded`
  * @category models
  */
 export const RegistryCredential = S.Union([TokenCredential, BasicCredential]).pipe(
@@ -162,6 +169,7 @@ export declare namespace RegistryCredential {
   /**
    * `RegistryCredential` as it is encoded.
    *
+   * @see {@link RegistryCredential} for the schema that distinguishes the cases `TokenCredential.Encoded` and `BasicCredential.Encoded`
    * @category models
    */
   export type Encoded = TokenCredential.Encoded | BasicCredential.Encoded

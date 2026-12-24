@@ -34,6 +34,7 @@ const description = (of: string) =>
  *
  * One flag of a command, declared on that command.
  *
+ * @see {@link FlagHelp.Encoded} for fields such as `name` and `aliases`
  * @category models
  */
 export class FlagHelp extends S.Opaque<FlagHelp, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace FlagHelp {
   /**
    * The flag spelling and optional description as printed by the command tree.
    *
+   * @see {@link FlagHelp} for the schema that checks fields such as `name` and `aliases`
    * @category models
    */
   export interface Encoded {
@@ -67,6 +69,7 @@ export declare namespace FlagHelp {
  *
  * One positional argument of a command.
  *
+ * @see {@link ArgumentHelp.Encoded} for fields such as `name` and `type`
  * @category models
  */
 export class ArgumentHelp extends S.Opaque<ArgumentHelp, { readonly brand: unique symbol }>()(
@@ -82,6 +85,7 @@ export declare namespace ArgumentHelp {
   /**
    * A positional argument's name and optional description.
    *
+   * @see {@link ArgumentHelp} for the schema that checks fields such as `name` and `type`
    * @category models
    */
   export interface Encoded {
@@ -100,6 +104,7 @@ export declare namespace ArgumentHelp {
  *
  * One example of a command: a whole line a person can type, and what it does.
  *
+ * @see {@link ExampleHelp.Encoded} for the `command` and `description` fields
  * @category models
  */
 export class ExampleHelp extends S.Opaque<ExampleHelp, { readonly brand: unique symbol }>()(
@@ -112,6 +117,7 @@ export declare namespace ExampleHelp {
   /**
    * An example invocation and the text explaining the task it performs.
    *
+   * @see {@link ExampleHelp} for the schema that checks the `command` and `description` fields
    * @category models
    */
   export interface Encoded {
@@ -127,6 +133,7 @@ export declare namespace ExampleHelp {
  *
  * One command of a tree, the root and each group among them, in the order `--help` lists them.
  *
+ * @see {@link CommandHelp.Encoded} for fields such as `path` and `description`
  * @category models
  */
 export class CommandHelp extends S.Opaque<CommandHelp, { readonly brand: unique symbol }>()(
@@ -149,6 +156,7 @@ export declare namespace CommandHelp {
   /**
    * One command's words, description, flags, arguments and examples.
    *
+   * @see {@link CommandHelp} for the schema that checks fields such as `path` and `description`
    * @category models
    */
   export interface Encoded {
@@ -168,6 +176,7 @@ export declare namespace CommandHelp {
  *
  * The help of one CLI: the words a person types to reach its root from the repository's root, and every command.
  *
+ * @see {@link HelpTree.Encoded} for the `door` and `commands` fields
  * @category models
  */
 export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol }>()(
@@ -191,6 +200,7 @@ export declare namespace HelpTree {
   /**
    * A CLI's invocation prefix and the command records sent to the help reader.
    *
+   * @see {@link HelpTree} for the schema that checks the `door` and `commands` fields
    * @category models
    */
   export interface Encoded {
@@ -207,6 +217,7 @@ export declare namespace HelpTree {
  * An example as a command's own file writes it: the words after the command's path, and what the line does. The door
  * and the path come from where the command is mounted (`withExamplesAt`).
  *
+ * @see {@link CommandExample.Encoded} for the `words` and `does` fields
  * @category models
  */
 export class CommandExample extends S.Opaque<CommandExample, { readonly brand: unique symbol }>()(
@@ -222,6 +233,7 @@ export declare namespace CommandExample {
   /**
    * The invocation words and explanation used to add an example to a command.
    *
+   * @see {@link CommandExample} for the schema that checks the `words` and `does` fields
    * @category models
    */
   export interface Encoded {
@@ -262,6 +274,7 @@ export const commandLine = (options: { readonly tree: HelpTree; readonly command
  *
  * What a tree lacks: a command, a flag or an argument with no description, or a command with no example.
  *
+ * @see {@link HelpGap.Encoded} for the encoded cases for missing descriptions and examples
  * @category models
  */
 export const HelpGap = S.TaggedUnion({
@@ -391,6 +404,7 @@ export declare namespace HelpGap {
   /**
    * A tagged description or example gap in the published command tree.
    *
+   * @see {@link HelpGap} for how the schema distinguishes missing descriptions from missing examples
    * @category models
    */
   export type Encoded =

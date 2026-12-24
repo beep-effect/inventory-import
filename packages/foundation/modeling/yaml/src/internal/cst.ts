@@ -29,6 +29,7 @@ import { $I } from "./identity.ts"
  * CstNodeType.is["BlockMap"]("BlockMap") // => true
  * ```
  *
+ * @see {@link CstNodeType.Encoded} for the input alternatives including `"Tag"` and `"Anchor"`
  * @category models
  */
 export const CstNodeType = LiteralKit([
@@ -55,6 +56,7 @@ export declare namespace CstNodeType {
   /**
    * `CstNodeType` as it is encoded.
    *
+   * @see {@link CstNodeType} for the schema that distinguishes the cases including `"Tag"` and `"Anchor"`
    * @category models
    */
   export type Encoded =
@@ -100,6 +102,7 @@ const cstNodeFields = {
  * CstNode.is(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] })) // => true
  * ```
  *
+ * @see {@link CstNode.Encoded} for fields such as `length` and `offset`
  * @category models
  */
 export class CstNode extends S.Class<CstNode, { readonly brand: unique symbol }>($I.id("CstNode"))(
@@ -121,6 +124,7 @@ export declare namespace CstNode {
   /**
    * `CstNode` as it is encoded.
    *
+   * @see {@link CstNode} for the schema that checks fields such as `length` and `offset`
    * @category models
    */
   export interface Encoded {

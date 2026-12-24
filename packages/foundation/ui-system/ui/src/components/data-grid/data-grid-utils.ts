@@ -122,6 +122,7 @@ export function stringifyUnknown(value: unknown): string {
  * write, a row made, a file uploaded or deleted). Kept whole for the log; the person reads the grid's own sentence
  * for the step, never the error's own text, which can hold a provider's message or a path. The encoded failure retains its tag and cause.
  *
+ * @see {@link GridActionFailed.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly brand: unique symbol }>(
@@ -138,6 +139,7 @@ export declare namespace GridActionFailed {
   /**
    * The encoded form accepted by the `GridActionFailed` schema, with `cause`.
    *
+   * @see {@link GridActionFailed} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -460,6 +462,7 @@ export const serializeCellValue: {
 /**
  * The display and editing variants a grid column can use.
  *
+ * @see {@link ColumnVariants.Encoded} for the `ColumnVariant` input
  * @category models
  */
 export const ColumnVariants = LiteralKit([
@@ -479,6 +482,7 @@ export declare namespace ColumnVariants {
   /**
    * The variant names used in grid configuration.
    *
+   * @see {@link ColumnVariants} for the schema that checks the `ColumnVariant` input
    * @category models
    */
   export type Encoded = ColumnVariant
@@ -487,6 +491,7 @@ export declare namespace ColumnVariants {
 /**
  * The directions a keyboard action can move through a grid.
  *
+ * @see {@link NavigationDirections.Encoded} for the `NavigationDirection` input
  * @category models
  */
 export const NavigationDirections = LiteralKit([
@@ -516,6 +521,7 @@ export declare namespace NavigationDirections {
   /**
    * The direction names used in grid keyboard navigation.
    *
+   * @see {@link NavigationDirections} for the schema that checks the `NavigationDirection` input
    * @category models
    */
   export type Encoded = NavigationDirection

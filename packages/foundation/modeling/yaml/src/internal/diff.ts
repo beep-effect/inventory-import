@@ -29,6 +29,7 @@ const lineSeparator = "\n"
  * S.is(RawEdit)({ offset: 0, length: 3, content: "new" }) // => true
  * ```
  *
+ * @see {@link RawEdit.Encoded} for fields such as `offset` and `length`
  * @category models
  */
 export class RawEdit extends S.Opaque<RawEdit, { readonly brand: unique symbol }>()(
@@ -47,6 +48,7 @@ export declare namespace RawEdit {
   /**
    * `RawEdit` as it is encoded.
    *
+   * @see {@link RawEdit} for the schema that checks fields such as `offset` and `length`
    * @category models
    */
   export interface Encoded {

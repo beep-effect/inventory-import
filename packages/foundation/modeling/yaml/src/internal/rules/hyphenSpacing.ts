@@ -47,6 +47,7 @@ import { positiveIntegerOption } from "./util.ts"
  * options.maxSpacesAfter // => 1
  * ```
  *
+ * @see {@link hyphenSpacingOptions.Encoded} for the `severity` and `maxSpacesAfter` fields
  * @category models
  */
 export class hyphenSpacingOptions extends S.Opaque<hyphenSpacingOptions, { readonly brand: unique symbol }>()(
@@ -74,6 +75,7 @@ export declare namespace hyphenSpacingOptions {
   /**
    * `hyphenSpacingOptions` as it is encoded.
    *
+   * @see {@link hyphenSpacingOptions} for the schema that checks the `severity` and `maxSpacesAfter` fields
    * @category models
    */
   export interface Encoded {

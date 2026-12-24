@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A ClickHouse server, the user statements run as, and the database the table and views are in.
  *
+ * @see {@link ClickHouseServer.Encoded} for fields such as `url` and `user`
  * @category models
  */
 export class ClickHouseServer extends S.Opaque<ClickHouseServer, { readonly brand: unique symbol }>()(
@@ -47,6 +48,7 @@ export declare namespace ClickHouseServer {
   /**
    * A server as it is encoded.
    *
+   * @see {@link ClickHouseServer} for the schema that checks fields such as `url` and `user`
    * @category models
    */
   export interface Encoded {

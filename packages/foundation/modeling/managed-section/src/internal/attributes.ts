@@ -42,6 +42,7 @@ export const ATTRIBUTE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/
  * valid("9owner") // => false
  * ```
  *
+ * @see {@link AttributeName.Encoded} for the attribute name supplied as a string
  * @category models
  */
 export const AttributeName = S.String.check(
@@ -63,6 +64,7 @@ export declare namespace AttributeName {
   /**
    * `AttributeName` as it is encoded.
    *
+   * @see {@link AttributeName} for the schema that checks the attribute name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -82,6 +84,7 @@ export declare namespace AttributeName {
  * valid('Ada"') // => false
  * ```
  *
+ * @see {@link AttributeValue.Encoded} for the attribute value supplied as a string
  * @category models
  */
 export const AttributeValue = S.String.check(
@@ -102,6 +105,7 @@ export declare namespace AttributeValue {
   /**
    * `AttributeValue` as it is encoded.
    *
+   * @see {@link AttributeValue} for the schema that checks the attribute value supplied as a string
    * @category models
    */
   export type Encoded = string

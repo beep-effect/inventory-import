@@ -157,6 +157,31 @@ describe("the Items page after a confirm made in this tab", () => {
   )
 
   it.effect(
+    "follows a second confirmation of the same import after its take-back has finished",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* itemsOnScreen()
+      const id = importNo(84)
+      const registry = t.registry
+      putConfirmed({ registry, view: viewAt({ id, revision: 11, status: "Imported" }) })
+      yield* t.push(written)
+      yield* settle
+      expect(MutableRef.get(t.reads)).toBe(3)
+      followItemsLeaving({ registry, view: viewAt({ id, revision: 12, status: "TakenBack" }) })
+      yield* t.push(walked)
+      yield* settle
+      expect(MutableRef.get(t.reads)).toBe(4)
+
+      putConfirmed({ registry, view: viewAt({ id, revision: 14, status: "Imported" }) })
+      yield* t.push(ImportState.Open.make(Struct.assign(open, { changes: 5, confirmedAt: 5 })))
+      yield* settle
+      expect(MutableRef.get(t.reads)).toBe(5)
+      yield* t.push(ImportState.Open.make(Struct.assign(open, { changes: 5, confirmedAt: 5, writtenAt: 5 })))
+      yield* settle
+      expect(MutableRef.get(t.reads)).toBe(6)
+    })
+  )
+
+  it.effect(
     "of an import staged before the model, follows no status",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* itemsOnScreen()

@@ -43,6 +43,7 @@ export const DEFAULT_REGISTRY = "https://registry.npmjs.org"
  * RegistryKind.is("GithubPackages")
  * ```
  *
+ * @see {@link RegistryKind.Encoded} for the input alternatives including `"Npm"` and `"GithubPackages"`
  * @category models
  */
 export const RegistryKind = LiteralKit(["Npm", "GithubPackages", "Jsr", "Custom"]).pipe(
@@ -54,6 +55,7 @@ export declare namespace RegistryKind {
   /**
    * `RegistryKind` as it is encoded.
    *
+   * @see {@link RegistryKind} for the schema that distinguishes the cases including `"Npm"` and `"GithubPackages"`
    * @category models
    */
   export type Encoded = "Npm" | "GithubPackages" | "Jsr" | "Custom"

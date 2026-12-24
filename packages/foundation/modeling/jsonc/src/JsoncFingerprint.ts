@@ -69,6 +69,7 @@ import { MAX_NESTING_DEPTH } from "./internal/limits.ts"
  * JsoncCanonicalizeErrorCode.is.LoneSurrogate("LoneSurrogate") // => true
  * ```
  *
+ * @see {@link JsoncCanonicalizeErrorCode.Encoded} for the input alternatives including `"UnrepresentableValue"` and `"BigIntValue"`
  * @category models
  */
 export const JsoncCanonicalizeErrorCode = LiteralKit([
@@ -90,6 +91,7 @@ export declare namespace JsoncCanonicalizeErrorCode {
   /**
    * `JsoncCanonicalizeErrorCode` as it is encoded.
    *
+   * @see {@link JsoncCanonicalizeErrorCode} for the schema that distinguishes the cases including `"UnrepresentableValue"` and `"BigIntValue"`
    * @category models
    */
   export type Encoded =
@@ -123,6 +125,7 @@ export declare namespace JsoncCanonicalizeErrorCode {
  * error.path // => "/a/b"
  * ```
  *
+ * @see {@link JsoncCanonicalizeError.Encoded} for fields such as `_tag` and `code`
  * @category errors
  */
 export class JsoncCanonicalizeError extends S.TaggedError<JsoncCanonicalizeError, { readonly brand: unique symbol }>(
@@ -163,6 +166,7 @@ export declare namespace JsoncCanonicalizeError {
   /**
    * `JsoncCanonicalizeError` as it is encoded.
    *
+   * @see {@link JsoncCanonicalizeError} for the schema that checks fields such as `_tag` and `code`
    * @category models
    */
   export interface Encoded {
@@ -197,6 +201,8 @@ export declare namespace JsoncCanonicalizeError {
  * fail typed with the option set, and so does a member key with an unpaired
  * surrogate even when its value is `undefined`.
  *
+ * {@link JsoncFingerprint.canonicalizeResultWith} applies these settings. See {@link JsoncCanonicalizeErrorCode} for the possible failure codes.
+ *
  * **Example** (Leave out unset optional members)
  *
  * ```ts
@@ -210,6 +216,7 @@ export declare namespace JsoncCanonicalizeError {
  * JsoncCanonicalizeOptions.make({}).omitUndefinedMembers // => false
  * ```
  *
+ * @see {@link JsoncCanonicalizeOptions.Encoded} for the `omitUndefinedMembers` field
  * @category models
  */
 export class JsoncCanonicalizeOptions extends S.Opaque<JsoncCanonicalizeOptions, { readonly brand: unique symbol }>()(
@@ -228,6 +235,7 @@ export declare namespace JsoncCanonicalizeOptions {
   /**
    * `JsoncCanonicalizeOptions` as it is encoded.
    *
+   * @see {@link JsoncCanonicalizeOptions} for the schema that checks the `omitUndefinedMembers` field
    * @category models
    */
   export interface Encoded {
@@ -256,6 +264,7 @@ export declare namespace JsoncCanonicalizeOptions {
  * JsoncTextHashOptions.make({ normalizeEol: true }).normalizeEol // => true
  * ```
  *
+ * @see {@link JsoncTextHashOptions.Encoded} for the `normalizeEol` field
  * @category models
  */
 export class JsoncTextHashOptions extends S.Opaque<JsoncTextHashOptions, { readonly brand: unique symbol }>()(
@@ -274,6 +283,7 @@ export declare namespace JsoncTextHashOptions {
   /**
    * `JsoncTextHashOptions` as it is encoded.
    *
+   * @see {@link JsoncTextHashOptions} for the schema that checks the `normalizeEol` field
    * @category models
    */
   export interface Encoded {

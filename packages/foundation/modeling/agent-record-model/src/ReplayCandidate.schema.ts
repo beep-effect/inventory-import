@@ -28,6 +28,7 @@ const FailureKind = LiteralKit(["Reworked", "Reverted"]).pipe(
 /**
  * A merge whose lines were rewritten within thirty days
  *
+ * @see {@link Reworked.Encoded} for fields such as `kind` and `by`
  * @category models
  */
 export class Reworked extends S.Opaque<Reworked, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace Reworked {
   /**
    * A reworked failure, as stored.
    *
+   * @see {@link Reworked} for the schema that checks fields such as `kind` and `by`
    * @category models
    */
   export interface Encoded {
@@ -56,6 +58,7 @@ export declare namespace Reworked {
 /**
  * A merge a later commit reverted
  *
+ * @see {@link Reverted.Encoded} for the `kind` and `by` fields
  * @category models
  */
 export class Reverted extends S.Opaque<Reverted, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace Reverted {
   /**
    * A reverted failure, as stored.
    *
+   * @see {@link Reverted} for the schema that checks the `kind` and `by` fields
    * @category models
    */
   export interface Encoded {
@@ -80,6 +84,7 @@ export declare namespace Reverted {
 /**
  * Why a merge counts as failed
  *
+ * @see {@link Failure.Encoded} for the input alternatives {@link Reworked.Encoded} and {@link Reverted.Encoded}
  * @category models
  */
 export const Failure = FailureKind.mapMembers(() => Tuple.make(Reworked, Reverted)).pipe(
@@ -91,6 +96,7 @@ export declare namespace Failure {
   /**
    * A failure, as stored.
    *
+   * @see {@link Failure} for the schema that distinguishes the cases {@link Reworked.Encoded} and {@link Reverted.Encoded}
    * @category models
    */
   export type Encoded = Reworked.Encoded | Reverted.Encoded
@@ -104,6 +110,7 @@ export declare namespace Failure {
  * It holds the session, the merge it is linked to and why that merge failed, and the redacted text of the session's
  * own files with the segments it was read from.
  *
+ * @see {@link ReplayCandidate.Encoded} for fields such as `repository` and `session`
  * @category models
  */
 export class ReplayCandidate extends S.Opaque<ReplayCandidate, { readonly brand: unique symbol }>()(
@@ -141,6 +148,7 @@ export declare namespace ReplayCandidate {
   /**
    * A replay candidate, as stored.
    *
+   * @see {@link ReplayCandidate} for the schema that checks fields such as `repository` and `session`
    * @category models
    */
   export interface Encoded {
@@ -163,6 +171,7 @@ export declare namespace ReplayCandidate {
  * segment's bytes do not match its digest, the bytes are not text, or an erase removed the session or one of its
  * segments from the record.
  *
+ * @see {@link UncutReason.Encoded} for the accepted uncut reason values
  * @category models
  */
 export const UncutReason = LiteralKit([
@@ -193,6 +202,7 @@ export declare namespace UncutReason {
   /**
    * A reason a case was not cut, as stored.
    *
+   * @see {@link UncutReason} for the schema that checks the accepted uncut reason values
    * @category models
    */
   export type Encoded = UncutReason
@@ -201,6 +211,7 @@ export declare namespace UncutReason {
 /**
  * A failed merge whose session could not be cut
  *
+ * @see {@link Uncut.Encoded} for fields such as `repository` and `merge`
  * @category models
  */
 export class Uncut extends S.Opaque<Uncut, { readonly brand: unique symbol }>()(
@@ -215,6 +226,7 @@ export declare namespace Uncut {
   /**
    * A merge that was not cut, as stored.
    *
+   * @see {@link Uncut} for the schema that checks fields such as `repository` and `merge`
    * @category models
    */
   export interface Encoded {
