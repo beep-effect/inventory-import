@@ -61,6 +61,7 @@ import {
 } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
+  databaseSeedFiles,
   givenPasswordSource,
   givenTestPassword,
   localWorkerName,
@@ -470,9 +471,10 @@ export const inventory = Effect.gen(function* () {
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
+  const seedFiles = databaseSeedFiles({ plan, dev: yield* Alchemy.ALCHEMY_DEV, kept: yield* KeptAcrossRestarts })
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
-    importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
+    importFiles: A.map(seedFiles, (file) => path.join(app, "seeds", file))
   }).pipe(Alchemy.RemovalPolicy.protect(keepsStorage))
 
   const signInSecret = yield* workerSignInSecret

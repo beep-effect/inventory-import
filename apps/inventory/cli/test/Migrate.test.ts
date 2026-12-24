@@ -176,7 +176,8 @@ describe("db migrate", () => {
           applyRun,
           twinRowsRun,
           ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
-          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
+          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"],
+          ["bun", wrangler, "d1", "execute", "--file", "seeds/local-memberships.sql", "DB", "--local"]
         ])
         expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
         expect(run.result).toEqual(Result.succeed(undefined))
@@ -369,7 +370,8 @@ describe("db reset", () => {
           applyRun,
           twinRowsRun,
           ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
-          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
+          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"],
+          ["bun", wrangler, "d1", "execute", "--file", "seeds/local-memberships.sql", "DB", "--local"]
         ])
         expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
         expect(run.result).toEqual(Result.succeed(undefined))
@@ -388,8 +390,10 @@ describe("db accounts", () => {
       const lines = A.flatMap(run.out, Str.split("\n"))
       expect(A.take(lines, 2)).toEqual([
         "-- Test accounts, written by `bun cli/src/bin.main.ts db accounts`. Applied locally by `bun run db:migrate`; never to production.",
-        `-- Every account's password is '${testAccountPassword}'. Re-running it changes nothing (INSERT OR IGNORE, guarded UPDATE).`
+        `-- Every account's password is '${testAccountPassword}'. Re-running it changes nothing (INSERT OR IGNORE).`
       ])
+      expect(A.join(lines, "\n")).not.toMatch(/\bmember\b/i)
+      expect(A.length(lines)).toBe(2 + 2 * A.length(seededAccounts))
       const hashes = A.filterMap(
         lines,
         Filter.fromPredicateOption((line) =>

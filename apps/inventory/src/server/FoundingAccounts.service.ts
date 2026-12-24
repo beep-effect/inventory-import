@@ -92,7 +92,14 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
         Request: OrganizationId,
         Result: StoredFounding,
         execute: (organizationId) => sql`
-          SELECT organization.name, admin.id AS memberId, admin.userId
+          -- A linked admin always wins. Only the two reserved first admins can found from a
+          -- never-linked row. Check the matching test account too, including its verified address.
+          WITH reserved(organizationId, memberId, userId, email) AS (VALUES
+            ('org_prairie', 'mem_dana', 'usr_dana', 'dana@example-works.test'),
+            ('org_northline', 'mem_elena', 'usr_elena', 'elena@sample-supply.test')
+          )
+          SELECT organization.name, COALESCE(admin.id, pending.id) AS memberId,
+                 COALESCE(admin.userId, CASE WHEN pending.id IS NOT NULL THEN account.id END) AS userId
           FROM organization
           LEFT JOIN member AS admin ON admin.id = (
             SELECT id FROM member
@@ -101,6 +108,13 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
             ORDER BY createdAt, id
             LIMIT 1
           )
+          LEFT JOIN reserved ON reserved.organizationId = organization.id AND admin.id IS NULL
+          LEFT JOIN "user" AS account ON account.id = reserved.userId
+            AND account.email = reserved.email AND account.emailVerified = 1
+            AND NOT EXISTS (SELECT 1 FROM member WHERE organizationId = organization.id AND userId = reserved.userId)
+          LEFT JOIN member AS pending ON pending.id = reserved.memberId AND account.id IS NOT NULL
+            AND pending.organizationId = organization.id AND pending.role = 'admin'
+            AND pending.removedAt IS NULL AND pending.userId IS NULL
           WHERE organization.id = ${organizationId}
         `
       })

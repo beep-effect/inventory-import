@@ -898,7 +898,11 @@ export const send = Effect.fn("test.send")(function* (options: {
 })
 
 /** The local test accounts, written into the test database the way `bun run dev` writes them. */
-const accountsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+const credentialsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+const accountsSeed = D1Test.seed(new URL("../../../seeds/local-memberships.sql", import.meta.url)).pipe(
+  Layer.provide(credentialsSeed),
+  Layer.orDie
+)
 
 /** Local test accounts on the default database. */
 export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
@@ -946,7 +950,7 @@ export const signInApp = (options: {
             models: options.memberRowsD1 ? modelsWithMemberRows : ModelsInMemory,
             sessions: SessionLookupLive
           }),
-          accountsSeed.pipe(Layer.provide(database))
+          (options.memberRowsD1 ? credentialsSeed : accountsSeed).pipe(Layer.provide(database))
         ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
       )
     })

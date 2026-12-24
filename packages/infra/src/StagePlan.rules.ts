@@ -51,6 +51,27 @@ import {
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Which seed files this database imports, in order
+ *
+ * **Details**
+ *
+ * The two persistent local stacks have no seed operator. Their local fixture links the accounts after
+ * both seed files have run. A disposable stack exercises the signed-in seeding command instead.
+ *
+ * @category rules
+ */
+export const databaseSeedFiles = (input: {
+  readonly plan: StagePlan
+  readonly dev: boolean
+  readonly kept: boolean
+}): ReadonlyArray<string> => {
+  const files = A.map(input.plan.seeds, (seed) => `${seed}.sql`)
+  return StagePlan.guards.Personal(input.plan) && input.dev && input.kept
+    ? A.append(files, "local-memberships.sql")
+    : files
+}
+
+/**
  * The environment key holding the preview access list.
  *
  * @category constants

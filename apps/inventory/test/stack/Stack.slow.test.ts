@@ -147,7 +147,22 @@ const filesUnder = Effect.fnUntraced(function* (
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
 const seedEmail = "priya@example-works.test"
-const stack = beforeAll(deploy(InventoryDev).pipe(withSeedOperator(seedEmail)), { timeout: 240_000 })
+// The disposable stack starts without the persistent local fixture. Exercise the same operator
+// founding and two admin sign-ins as a rehearsal before any test opens the site as a member.
+const stack = beforeAll(
+  deploy(InventoryDev).pipe(
+    withSeedOperator(seedEmail),
+    Effect.tap((outputs) =>
+      Effect.gen(function* () {
+        const url = String(outputs.url)
+        const { password } = yield* testAccountsAt(url)
+        const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
+        yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
+      })
+    )
+  ),
+  { timeout: 240_000 }
+)
 
 afterAll(
   Effect.gen(function* () {
@@ -971,11 +986,6 @@ test(
   "Access refuses a role change without a cookie and shows the admin's change on the model Worker at its receipt",
   Effect.gen(function* () {
     const url = String((yield* stack).url)
-    // Existing test memberships start in D1. The site's seed founds each organization in the model and
-    // adopts its existing ids. Only the operator signs the founding. Elena acts under her own cookie.
-    const { password } = yield* testAccountsAt(url)
-    const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
-    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
     const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
     const admin = yield* memberOf(url, cookie)
     const page = { origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }

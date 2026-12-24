@@ -1168,6 +1168,9 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-24: The test accounts' seed keeps only Better Auth's rows: the membership lines of `accounts.sql` become the model's facts _(in progress)_
 
+- **December 23 engineering choice**. On preview and staging the two files reserve six unlinked ids and create five sign-in accounts. FoundOrganization links the two first admins. They add the other four memberships through the People page's route. The [seed test](../../apps/inventory/test/server/SeedPeople.slow.test.ts) interrupts both steps and checks replay. A real preview or staging run stays open while hosting is off.
+- **Local exception to the original proposal**. Plain Vite and the persistent local Alchemy stack have separate databases and no seed operator. Both still link members in SQL with a [local fixture](../../apps/inventory/seeds/local-memberships.sql). The proposed AddMember path for `bun run dev` has changed. The stack test and browser journeys give their disposable stacks a test operator and run the signed-in seed before opening the site.
+
 - **December 21**. The replay test checks all six stored memberships across five accounts, including Dana as a viewer in Northline. The current seed adopts stored rows as the December 15 decisions specify. The SQL membership statements remain in place and this item stays open. The original proposal follows.
 
 - **Block**: Decision, Api clients, Projection

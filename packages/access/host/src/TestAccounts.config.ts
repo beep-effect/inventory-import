@@ -1,8 +1,8 @@
 /**
  * LOCAL TEST ACCOUNTS. Five real accounts in the two seeded organizations, all three roles, and one person in both,
  * so nobody who runs the app has to sign up to see it. `bun run dev` writes them into the local database (the
- * migration applies the account seed that the app CLI's `db accounts` writes from the list in
- * {@link seededAccounts}), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development;
+ * local database imports the credentials from `db accounts`, then a separate fixture links the reserved ids
+ * from {@link seededAccounts}), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development;
  * off in a production build). They are ordinary Better Auth accounts with a scrypt password hash: nothing about
  * signing in as one differs from signing in as anyone else.
  *
@@ -154,11 +154,12 @@ export declare namespace SeededMembershipRow {
 }
 
 /**
- * A membership linked or created by the account seed
+ * A membership reserved for a test account
  *
  * **Details**
  *
- * Converts a {@link SeededMembershipRow} to the {@link MembershipAction} the seed will take.
+ * Decodes the original {@link SeededMembershipRow} format. Both kinds of id are now reserved in organizations.sql.
+ * The credential generator leaves all membership writes to the local fixture or the signed-in seed.
  *
  * @see {@link SeededMembership.Encoded} for the CLI row written for each operation
  * @category models
@@ -180,7 +181,7 @@ export const SeededMembership = SeededMembershipRow.pipe(
       })
     })
   ),
-  $I.annotate("SeededMembership", { description: "A membership linked or created by the account seed" })
+  $I.annotate("SeededMembership", { description: "A membership reserved for a test account" })
 )
 
 export type SeededMembership = typeof SeededMembership.Type

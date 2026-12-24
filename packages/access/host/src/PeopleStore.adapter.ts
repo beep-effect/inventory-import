@@ -21,7 +21,7 @@ import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 
 import type { SQL } from "drizzle-orm"
-import { and, eq, exists, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -53,6 +53,7 @@ import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { PeopleListD1 } from "./PeopleList.adapter.ts"
+import { decodedSeededAccounts } from "./TestAccounts.config.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
 import type { StoredMember, StoredUser } from "./internal/authRead.ts"
@@ -300,12 +301,24 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       }).pipe(Effect.map(O.flatMap((row) => row.userId)), readRefused("People.accountOf"))
     })
 
-    const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = (scope) =>
-      query((db) =>
+    // Founding and AddMember both adopt the reserved ids of a fresh rehearsal. A current
+    // account link wins. Never offer a removed row or a row that belongs to another account.
+    const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = (scope) => {
+      const reserved = A.findFirst(decodedSeededAccounts, (account) => account.userId === scope.userId).pipe(
+        O.flatMap((account) => A.findFirst(account.memberships, (row) => row.organizationId === scope.organization)),
+        O.map((row) => and(eq(member.id, row.memberId), isNull(member.userId), isNull(member.removedAt)))
+      )
+      return query((db) =>
         db
           .select({ memberId: member.id, role: member.role, removedAt: member.removedAt })
           .from(member)
-          .where(and(eq(member.organizationId, scope.organization), eq(member.userId, scope.userId)))
+          .where(
+            and(
+              eq(member.organizationId, scope.organization),
+              or(eq(member.userId, scope.userId), O.getOrUndefined(reserved))
+            )
+          )
+          .orderBy(desc(member.userId))
           .limit(1)
       ).pipe(
         Effect.map(A.head),
@@ -322,6 +335,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
         ),
         readRefused("People.membershipOfAccount")
       )
+    }
 
     // The People page's list is the one `PeopleList` reads, which the access model's `People` query reads too.
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (

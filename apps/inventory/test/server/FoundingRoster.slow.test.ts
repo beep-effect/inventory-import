@@ -98,6 +98,27 @@ layer(App)("the stored founding and membership roster", (it) => {
         )
       )
       expect(otherRow).toEqual(O.none())
+
+      // A reservation is available only to its own account, and only until removal.
+      const elena = UserId.make("usr_elena")
+      yield* sql`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES
+        (${elena}, 'Elena', 'elena@sample-supply.test', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+      const reservation = { organization: northline, userId: elena }
+      expect(yield* people.membershipOfAccount(reservation)).toEqual(
+        O.some(AccountMembership.make({ memberId: MemberId.make("mem_elena"), role: "admin", removed: false }))
+      )
+      expect(yield* accounts.storedFounding(northline)).toEqual(
+        O.some(
+          StoredFounding.make({
+            name: OrganizationName.make("Sample Supply Co. (test)"),
+            memberId: O.some(MemberId.make("mem_elena")),
+            userId: O.some(elena)
+          })
+        )
+      )
+      yield* sql`UPDATE member SET removedAt = '2026-11-05T00:00:00.000Z' WHERE id = 'mem_elena'`
+      expect(yield* people.membershipOfAccount(reservation)).toEqual(O.none())
+      expect(yield* accounts.storedFounding(northline)).toEqual(empty)
     })
   )
 })

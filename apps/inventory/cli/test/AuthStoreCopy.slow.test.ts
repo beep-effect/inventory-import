@@ -1,6 +1,6 @@
 /**
- * Staging's store move end to end, without a provider: a D1 stand-in built from the app's migrations and staging's
- * seeds plus one row of each kind of value, copied into a real PostgreSQL migrated as the integration stage's branch
+ * Staging's store move end to end, without a provider: a D1 stand-in built from the app's migrations and the local
+ * fixture for a seeded roster plus one row of each kind of value, copied into a real PostgreSQL migrated as the integration stage's branch
  * is, then read back from both. A second copy and a row changed after the copy are each refused, and nothing printed
  * holds an email, a token or a password hash.
  *
@@ -52,7 +52,7 @@ VALUES ('ver_one', 'sign-in-otp-dana@example-works.test', 'otp-private', '2026-1
 
 const failed = () => CommandFailed.make({ message: "The D1 stand-in refused a read." })
 
-/** The app's migrations and staging's two seeds, in order, on an in-memory SQLite database. */
+/** The local fixture stands in for an already linked roster in the database being copied. */
 const d1StandIn = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -69,7 +69,8 @@ const d1StandIn = Effect.gen(function* () {
   const files = [
     ...A.map(folders, (folder) => path.join(app, "migrations", folder, "migration.sql")),
     path.join(app, "seeds", "organizations.sql"),
-    path.join(app, "seeds", "accounts.sql")
+    path.join(app, "seeds", "accounts.sql"),
+    path.join(app, "seeds", "local-memberships.sql")
   ]
   yield* Effect.forEach(files, (file) => Effect.map(fs.readFileString(file), (sql) => db.exec(sql)), {
     concurrency: 1,
@@ -106,6 +107,31 @@ const migratedPostgres = Effect.gen(function* () {
 layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypto), { timeout: "180 seconds" })(
   "staging's authentication store move",
   (it) => {
+    it.effect(
+      "a local restart preserves reassigned and removed memberships and a second Northline id is never linked",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope
+      > {
+        const { db } = yield* d1StandIn
+        db.exec(`
+            UPDATE member SET userId = NULL, removedAt = '${at}' WHERE id = 'mem_marcus';
+            UPDATE member SET userId = 'usr_tom' WHERE id = 'mem_priya';
+            UPDATE member SET id = 'mem_other_dana', role = 'editor' WHERE id = 'mem_dana_northline';
+          `)
+        const linked = db.prepare("SELECT id, role, userId FROM member WHERE userId IS NOT NULL ORDER BY id")
+        const before = linked.all()
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        for (const file of ["organizations.sql", "accounts.sql", "local-memberships.sql"]) {
+          db.exec(yield* fs.readFileString(path.resolve(import.meta.dirname, "../../seeds", file)))
+        }
+        expect(linked.all()).toEqual(before)
+        expect(db.prepare("SELECT userId FROM member WHERE id = 'mem_marcus'").get()).toEqual({ userId: null })
+      }, Effect.scoped)
+    )
+
     it.effect(
       "copies staging's seeded D1 into an empty PostgreSQL, reads the same back and refuses a second copy",
       Effect.fnUntraced(

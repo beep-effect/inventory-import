@@ -35,7 +35,7 @@ import type { State } from "alchemy/State"
 import { authTrialWorkflow } from "@beep/infra/AuthTrialWorkflow"
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
-import { GivenLocalSettings, KeptAcrossRestarts, inventory } from "@beep/infra/Inventory"
+import { GivenLocalSettings, KeptAcrossRestarts, ServeProductionBuild, inventory } from "@beep/infra/Inventory"
 import {
   MissingModelKey,
   MissingPreviewAccess,
@@ -650,38 +650,49 @@ const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 const localInventory = inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
 
-layer(
-  Layer.merge(
-    declarationLayer({ stage: "dev_ada", env: {} }),
-    Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
-  )
-)("local inventory HTTPS", (it) => {
-  it.effect(
-    "the named local model Worker reads the secure cookie and excludes the disposable test operator",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      RenderError,
-      Effect.Services<typeof localInventory> | Alchemy.Stack | State
-    > {
-      const origin = "https://inventory-checkout.localhost:2443"
-      yield* localInventory.pipe(
-        Effect.provideService(KeptAcrossRestarts, true),
-        Effect.provideService(GivenLocalSettings, { AUTH_OPERATOR_EMAILS: Redacted.make("ada@example.test") }),
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({ PORTLESS_URL: origin, PORT: "4456", USER: "ada" })
+for (const name of ["inventory", "inventory-preview"]) {
+  layer(
+    Layer.merge(
+      declarationLayer({ stage: "dev_ada", env: {} }),
+      Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
+    )
+  )(`local ${name} HTTPS`, (it) => {
+    it.effect(
+      "the named local model Worker reads the secure cookie and excludes the disposable test operator",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RenderError,
+        Effect.Services<typeof localInventory> | Alchemy.Stack | State
+      > {
+        const origin = "https://inventory-checkout.localhost:2443"
+        yield* localInventory.pipe(
+          Effect.provideService(KeptAcrossRestarts, true),
+          Effect.provideService(ServeProductionBuild, name === "inventory-preview"),
+          Effect.provideService(GivenLocalSettings, { AUTH_OPERATOR_EMAILS: Redacted.make("ada@example.test") }),
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ PORTLESS_URL: origin, PORT: "4456", USER: "ada" })
+          )
         )
-      )
-      const stack = yield* Alchemy.Stack
-      const model = stack.resources.ModelWorker
-      assertDefined(model)
-      expect(model.Props.env.BETTER_AUTH_SECURE_COOKIES).toBe("true")
-      expect(model.Props.env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
-      expect(websiteEnv(stack).BETTER_AUTH_URL).toBe(origin)
-    })
-  )
-})
-
+        const stack = yield* Alchemy.Stack
+        const path = yield* Path.Path
+        const seeds = path.resolve(import.meta.dirname, "../../../apps/inventory/seeds")
+        expect(resourceProps(stack, "Database")).toMatchObject({
+          importFiles: [
+            path.join(seeds, "organizations.sql"),
+            path.join(seeds, "accounts.sql"),
+            path.join(seeds, "local-memberships.sql")
+          ]
+        })
+        const model = stack.resources.ModelWorker
+        assertDefined(model)
+        expect(model.Props.env.BETTER_AUTH_SECURE_COOKIES).toBe("true")
+        expect(model.Props.env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+        expect(websiteEnv(stack).BETTER_AUTH_URL).toBe(origin)
+      })
+    )
+  })
+}
 layer(
   Layer.merge(
     declarationLayer({ stage: "dev_ada", env: {} }),
@@ -708,6 +719,11 @@ layer(
       const stack = yield* Alchemy.Stack
       const model = stack.resources.ModelWorker
       assertDefined(model)
+      const path = yield* Path.Path
+      const seeds = path.resolve(import.meta.dirname, "../../../apps/inventory/seeds")
+      expect(resourceProps(stack, "Database")).toMatchObject({
+        importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
+      })
       const modelEndpoint = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_ENDPOINT)
       const modelHeaders = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_HEADERS)
       expect(modelEndpoint).toBe(endpoint)
