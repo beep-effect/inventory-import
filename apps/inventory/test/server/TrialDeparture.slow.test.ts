@@ -51,6 +51,34 @@ layer(services, { timeout: "120 seconds" })("trial departure", (it) => {
         ('code','first','{"type":"authorization_code","referenceId":"org_prairie"}',now(),now(),now()),
         ('other','second','{"type":"authorization_code","referenceId":"org_northline"}',now(),now(),now()),
         ('bad','bad','malformed',now(),now(),now())`)
+      yield* sql(`INSERT INTO team(id,name,"organizationId","createdAt") VALUES ('t','First','org_prairie',now());
+        INSERT INTO "teamMember"(id,"teamId","userId","createdAt") VALUES ('tm','t','u',now());
+        INSERT INTO "organizationRole"(id,"organizationId",role,permission,base) VALUES ('r','org_prairie','lead','{}','editor');
+        INSERT INTO invitation(id,"organizationId",email,"expiresAt","createdAt","inviterId") VALUES ('i','org_prairie','invite@example.test',now(),now(),'u');
+        INSERT INTO session(id,token,"expiresAt","createdAt","updatedAt","userId","activeOrganizationId","activeTeamId") VALUES
+          ('active','active',now(),now(),now(),'u','org_prairie','t'),('other','other',now(),now(),now(),'u','org_northline','t');
+        INSERT INTO subscription(id,plan,"referenceId") VALUES ('s','base','org_prairie');
+        INSERT INTO "deviceCode"(id,"deviceCode","userCode","expiresAt",status) VALUES ('d','d','u',now(),'approved');
+        INSERT INTO verification(id,identifier,value,"expiresAt","createdAt","updatedAt") VALUES ('device','device-org:d','org_prairie',now(),now(),now());
+        INSERT INTO "oauthClient"(id,"clientId","redirectUris","referenceId") VALUES ('org','org','[]','org_prairie'),('public','public','[]',NULL);
+        INSERT INTO "oauthRefreshToken"(id,token,"clientId","userId","referenceId","expiresAt","createdAt",scopes) VALUES ('refresh','r','public','u','org_prairie',now(),now(),'[]');
+        INSERT INTO "oauthAccessToken"(id,token,"clientId","referenceId","expiresAt","createdAt",scopes) VALUES ('access','a','public','org_prairie',now(),now(),'[]');
+        INSERT INTO "oauthConsent"(id,"clientId","referenceId",scopes,"createdAt","updatedAt") VALUES ('consent','public','org_prairie','[]',now(),now());
+        INSERT INTO "ssoProvider"(id,issuer,"userId","providerId","organizationId",domain) VALUES ('provider','issuer','u','p','org_prairie','example.test');
+        INSERT INTO "directoryLink"(id,"connectionId","organizationId","externalId","userId","memberId","actorId",revision,applied)
+          VALUES ('link','c','org_prairie','person','u','a','a',1,1);
+        INSERT INTO "heldDirectoryChange"("organizationId","linkId",revision,payload) VALUES ('org_prairie','link',1,'{}');
+        INSERT INTO "scimConnectionBinding"(id,"connectionId","connectionKey","provisioningDomainId","createdAt") VALUES ('binding','c','key','org_prairie',now());
+        INSERT INTO "scimUser"(id,"connectionId","provisioningDomainId","userId","connectionUserKey","userName","userNameKey","primaryEmail","workEmailValueIndex","emailValueIndex","displayName","formattedName","serializedEmails",active,"orderKey","createdAt","updatedAt")
+          VALUES ('person','c','org_prairie','u','cu','Shared','shared','shared@example.test','','','Shared','Shared','[]',true,'first',now(),now());
+        INSERT INTO "scimSubject"(id,"userId","profileSourceId",revision,"createdAt","updatedAt") VALUES ('subject','u','person',1,now(),now());
+        INSERT INTO "scimGroup"(id,"connectionId","provisioningDomainId","displayName","displayNameKey","orderKey","createdAt","updatedAt")
+          VALUES ('g','c','org_prairie','Group','group','first',now(),now());
+        INSERT INTO "scimGroupMember"(id,"connectionId","groupId","scimUserId","membershipKey","createdAt") VALUES ('gm','c','g','person','gm',now());
+        INSERT INTO "scimProjectionGrant"(id,"connectionId","provisioningDomainId","scimUserId","userId","sourceKind","sourceId",role,"grantKey","createdAt","updatedAt")
+          VALUES ('grant','c','org_prairie','person','u','group','g','editor','key',now(),now());
+        INSERT INTO "scimIdentityTombstone"(id,"connectionId","provisioningDomainId","externalId","externalIdKey","userId",profile,"deletedAt")
+          VALUES ('gone','c','org_prairie','former','key','u','{}',now())`)
       const trial = yield* trialDeparture(Effect.succeed(pool))
       const refused = yield* trial.close(stale)
       expect(refused).toBe(false)
@@ -79,6 +107,38 @@ layer(services, { timeout: "120 seconds" })("trial departure", (it) => {
       expect(codes.rows).toEqual([{ id: "bad" }, { id: "other" }])
       const members = yield* sql('SELECT id, "userId" FROM member')
       expect(members.rows).toEqual([{ id: "b", userId: "u" }])
+      for (const table of [
+        "team",
+        "teamMember",
+        "organizationRole",
+        "invitation",
+        "subscription",
+        "deviceCode",
+        "oauthRefreshToken",
+        "oauthAccessToken",
+        "oauthConsent",
+        "ssoProvider",
+        "directoryLink",
+        "heldDirectoryChange",
+        "scimConnectionBinding",
+        "scimGroupMember",
+        "scimProjectionGrant",
+        "scimUser",
+        "scimGroup",
+        "scimIdentityTombstone"
+      ]) {
+        const rows = yield* sql(`SELECT 1 FROM "${table}"`)
+        expect(rows.rows, table).toEqual([])
+      }
+      const clients = yield* sql('SELECT id FROM "oauthClient"')
+      expect(clients.rows).toEqual([{ id: "public" }])
+      const subjects = yield* sql('SELECT "userId","profileSourceId" FROM "scimSubject"')
+      expect(subjects.rows).toEqual([{ userId: "u", profileSourceId: null }])
+      const sessions = yield* sql('SELECT id,"activeOrganizationId","activeTeamId" FROM session ORDER BY id')
+      expect(sessions.rows).toEqual([
+        { id: "active", activeOrganizationId: null, activeTeamId: null },
+        { id: "other", activeOrganizationId: "org_northline", activeTeamId: null }
+      ])
       const accounts = yield* sql('SELECT id FROM "user"')
       expect(accounts.rows).toEqual([{ id: "u" }])
     }),

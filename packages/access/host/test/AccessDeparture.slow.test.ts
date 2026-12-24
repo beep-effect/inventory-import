@@ -103,6 +103,48 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
         VALUES ('action_one', 'usr_dana', 'Dana', 'usr_marcus', 'Marcus', 'ban', '2026-12-01T00:00:00.000Z')`.pipe(
         Effect.orDie
       )
+      const now = "2026-12-24T00:00:00.000Z"
+      yield* sql`INSERT INTO activity (id,organizationId,actorId,actorName,action,detail,createdAt)
+      VALUES ('00000000-0000-4000-8000-000000000111',${prairie},'mem_dana','Dana','Changed people','',${now})`.pipe(
+        Effect.orDie
+      )
+      yield* sql`INSERT INTO oauthClient (id,clientId,redirectUris) VALUES ('shared','public','[]')`.pipe(Effect.orDie)
+      for (const id of [prairie, north]) {
+        yield* sql`INSERT INTO team (id,name,organizationId,createdAt) VALUES (${id},'Supply',${id},${now})`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO teamMember (id,teamId,userId,createdAt) VALUES (${id},${id},'usr_dana',${now})`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO organizationRole (id,organizationId,role,permission,base) VALUES (${id},${id},'lead','{}','admin')`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO invitation (id,organizationId,email,status,expiresAt,createdAt,inviterId) VALUES (${id},${id},'invite@example.test','pending',${now},${now},'usr_dana')`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO subscription (id,plan,referenceId) VALUES (${id},'base',${id})`.pipe(Effect.orDie)
+        yield* sql`INSERT INTO deviceCode (id,deviceCode,userCode,expiresAt,status) VALUES (${id},${id},${id},${now},'approved')`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO verification (id,identifier,value,expiresAt,createdAt,updatedAt) VALUES (${id},${"device-org:" + id},${id},${now},${now},${now})`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO oauthClient (id,clientId,redirectUris,referenceId) VALUES (${id},${id},'[]',${id})`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO oauthRefreshToken (id,token,clientId,userId,referenceId,expiresAt,createdAt,scopes) VALUES (${id},${id},'public','usr_dana',${id},${now},${now},'[]')`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO oauthAccessToken (id,token,clientId,referenceId,expiresAt,createdAt,scopes) VALUES (${id},${id},'public',${id},${now},${now},'[]')`.pipe(
+          Effect.orDie
+        )
+        yield* sql`INSERT INTO oauthConsent (id,clientId,referenceId,scopes,createdAt,updatedAt) VALUES (${id},'public',${id},'[]',${now},${now})`.pipe(
+          Effect.orDie
+        )
+      }
+      yield* sql`UPDATE session SET activeOrganizationId=${prairie},activeTeamId=${prairie} WHERE userId='usr_marcus'`.pipe(
+        Effect.orDie
+      )
       const audit = sql`SELECT * FROM operatorActivity ORDER BY id`.pipe(Effect.orDie)
       const before = yield* audit
       expect(before.length).toBeGreaterThan(0)
@@ -131,6 +173,27 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
           Effect.orDie
         )
       expect(codes).toEqual([{ id: "bad" }, { id: "other" }, { id: "unrelated" }])
+      const selections =
+        yield* sql`SELECT activeOrganizationId,activeTeamId FROM session WHERE userId='usr_marcus'`.pipe(Effect.orDie)
+      expect(selections).toContainEqual({ activeOrganizationId: null, activeTeamId: null })
+      const activity = yield* sql`SELECT id FROM activity WHERE organizationId=${prairie}`.pipe(Effect.orDie)
+      expect(activity).toEqual([])
+      for (const table of [
+        "team",
+        "teamMember",
+        "organizationRole",
+        "invitation",
+        "subscription",
+        "deviceCode",
+        "verification",
+        "oauthClient",
+        "oauthRefreshToken",
+        "oauthAccessToken",
+        "oauthConsent"
+      ]) {
+        const remaining = yield* sql`SELECT id FROM ${sql(table)} WHERE id IN (${prairie},${north})`.pipe(Effect.orDie)
+        expect(remaining, table).toEqual([{ id: north }])
+      }
       const keys = yield* sql`SELECT name FROM apikey ORDER BY name`.pipe(Effect.orDie)
       expect(keys).toEqual([{ name: "North" }, { name: "Unknown" }])
       const memberships =
