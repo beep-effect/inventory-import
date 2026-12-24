@@ -25,7 +25,7 @@ export class Sweeping extends Domain.Decision(Sweep, {
   keyOf: (cmd) => ({ counter: cmd.counterId }),
   decide: ({ counter }) => (counter.state.count === 0 ? [] : [counter.record(Zeroed.make({}))]),
   transitions: {
-    OnlyAnAdminSweeps: Effect.fnUntraced(function* ({ after, before }) {
+    OnlyAnAdminSweeps: Effect.fnUntraced(function* ({ after, before }): Effect.fn.Return<boolean, never, Operator> {
       return after.counter.count === before.counter.count || (yield* Operator).admin
     })
   }

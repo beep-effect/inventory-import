@@ -53,7 +53,10 @@ export class Counter extends Domain.Aggregate("Counter", {
   },
   evolve: { Zeroed: () => ({ count: 0 }) },
   transitions: {
-    OnlyAnAdminSetsItToZero: Effect.fnUntraced(function* ({ after, before }) {
+    OnlyAnAdminSetsItToZero: Effect.fnUntraced(function* ({
+      after,
+      before
+    }): Effect.fn.Return<boolean, never, Operator> {
       return after.count === before.count || (yield* Operator).admin
     })
   }

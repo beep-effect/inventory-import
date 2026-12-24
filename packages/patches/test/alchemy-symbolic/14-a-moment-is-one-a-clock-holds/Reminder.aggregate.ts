@@ -5,6 +5,7 @@
  */
 
 import * as DateTime from "effect/DateTime"
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -32,7 +33,7 @@ export class Reminder extends Domain.Aggregate("Reminder", {
   evolve: { ReminderSet: (_reminder, event) => ({ due: event.due }) },
   transitions: {
     AClockHoldsTheMoment: ({ after }) =>
-      DateTime.toEpochMillis(after.due) >= -last && DateTime.toEpochMillis(after.due) <= last,
+      Num.between(DateTime.toEpochMillis(after.due), { minimum: -last, maximum: last }),
     NeverTheFirstMoment: ({ after }) => DateTime.toEpochMillis(after.due) > -last
   }
 }) {}
