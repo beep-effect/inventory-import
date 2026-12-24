@@ -26,7 +26,8 @@ import {
 } from "../src/commands/Laws/Shapes.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
-import { helpersNotDual, mutableProperties } from "../src/commands/Laws/internal/shapesCode.ts"
+import { helpersNotDual, mutableProperties, nodesOf } from "../src/commands/Laws/internal/shapesCode.ts"
+import { nodes, parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 
 const lines: {
@@ -164,6 +165,44 @@ const live = Layer.effect(Store, Effect.gen(function* () {
 }))
 `
     expect(lines(source, helpersNotDual)).toEqual([6])
+  })
+
+  it("finds a service's helper past one of its name, nearer the layer, in a block the layer is not in", () => {
+    const source = `import * as Layer from "effect/Layer"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+const read = (organization: string, query: string) => 1
+const unrelated = Effect.gen(function* () {
+  const read = dual(2, (self: string, query: string) => 1)
+  return { read }
+})
+const live = Layer.succeed(Store, { read })
+`
+    expect(lines(source, helpersNotDual)).toEqual([9])
+  })
+
+  it("answers for the file it is asked about, however often and after whichever other file", () => {
+    const treeOf = (source: string) => O.getOrThrow(parsedAs({ file: "a.ts", source }).program)
+    const kept = treeOf("export const one = (input: string) => input\n")
+    const broken = treeOf("export const told = (method: string, cause: unknown) => [method, cause]\n")
+    expect(A.map([kept, broken, kept, broken], (program) => helpersNotDual(program))).toEqual([[], [13], [], [13]])
+    expect(nodesOf(broken)).toBe(nodesOf(broken))
+    // A part of a file's tree gives its own nodes, not the file's.
+    const program = treeOf("const a = [1]\nconst b = [2]\n")
+    const parts = nodes(program["body"])
+    expect(parts).toHaveLength(2)
+    for (const part of parts) {
+      expect(A.map(nodesOf(part), ({ type }) => type)).toEqual([
+        "VariableDeclaration",
+        "VariableDeclarator",
+        "ArrayExpression",
+        "Literal",
+        "Identifier"
+      ])
+      expect(nodesOf(part)).toEqual(
+        A.filter(nodesOf(program), (node) => node.start >= part.start && node.end <= part.end)
+      )
+    }
   })
 
   it("accepts multi-argument currying and optional-argument predicates, and rejects a shadowed dual", () => {

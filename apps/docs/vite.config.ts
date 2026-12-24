@@ -21,7 +21,7 @@ import { createHighlighter } from "shiki"
 import type { Plugin } from "vite"
 import { defineConfig, loadEnv } from "vite"
 
-import { DocModel } from "@beep/doc-model/DocModel.schema"
+import { DocModel, DocSignatures } from "@beep/doc-model/DocModel.schema"
 
 import { languages } from "./src/Highlight.rules.ts"
 import { markdownOf, packageLlms, referenceOf, rootLlms } from "./src/Reference.rules.ts"
@@ -44,9 +44,9 @@ const emitReference = (origin: string): Plugin => ({
       FileSystem.FileSystem | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
-      const reference = yield* fs
-        .readFileString(modelFile)
-        .pipe(Effect.flatMap(DocModel.FromJson.decodeEffect), Effect.map(referenceOf))
+      const model = yield* fs.readFileString(modelFile).pipe(Effect.flatMap(DocModel.FromJson.decodeEffect))
+      if (!DocSignatures.is.Every(model.signatures)) fail("The documentation model omits signatures the pages show.")
+      const reference = referenceOf(model)
       if (A.isReadonlyArrayEmpty(reference.modules)) fail("The documentation model contains no public modules.")
       const highlighter = yield* Effect.acquireRelease(
         Effect.promise(() => createHighlighter({ themes: ["github-light"], langs: [...languages] })),

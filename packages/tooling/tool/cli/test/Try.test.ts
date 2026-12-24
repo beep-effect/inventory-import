@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -10,7 +11,9 @@ import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { TryFinding, tryStatements } from "../src/commands/Laws/Try.check.ts"
-import { scanWords } from "../src/commands/Laws/internal/tryCode.ts"
+import { nodesOf } from "../src/commands/Laws/internal/shapesCode.ts"
+import type { Node } from "../src/commands/Laws/internal/tryCode.ts"
+import { children, isNode, keyedChildren, parsedAs, scanWords } from "../src/commands/Laws/internal/tryCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -276,6 +279,68 @@ const ownCode = `/**
 export const y = 1
 `
 
+const leaf = (start: number): Node => ({ type: "Identifier", start, end: start + 1 })
+
+describe("the children every law walks by", () => {
+  it("are the nodes of a node's own fields, each list's in its order, and nothing a field holds deeper", () => {
+    const holes = A.allocate<Node>(3)
+    holes[1] = leaf(5)
+    const held: unknown = Object.setPrototypeOf(
+      {
+        type: "Holder",
+        start: 0,
+        end: 9,
+        parent: leaf(90),
+        last: leaf(1),
+        name: "word",
+        count: 3,
+        flag: true,
+        nothing: null,
+        absent: undefined,
+        list: [leaf(2), null, "text", leaf(3), undefined, [leaf(91)], { type: "Loose", inner: leaf(92) }, leaf(4)],
+        value: { raw: "word", inner: leaf(93) },
+        empty: [],
+        holes,
+        first: leaf(6)
+      },
+      { inherited: leaf(94) }
+    )
+    const node = O.getOrThrow(O.liftPredicate(held, isNode))
+    expect(A.map(keyedChildren(node), ([key, next]) => [key, next.start])).toEqual([
+      ["last", 1],
+      ["list", 2],
+      ["list", 3],
+      ["list", 4],
+      ["holes", 5],
+      ["first", 6]
+    ])
+    expect(A.map(children(node), (next) => next.start)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it("are, for every node of a parsed file, the very nodes its entries hold, in their order", () => {
+    const source = `export const [, second = /a/u, ...rest] = [1n, , "text", \`a\${1}b\`]
+export class Kept<T> {
+  static count?: number
+  read(this: Kept<T>, { a, ...more }: { readonly a: 1 }) {
+    for (;;) if (a) return a ?? more
+  }
+}
+`
+    const program = O.getOrThrow(parsedAs({ file: "a.ts", source }).program)
+    expect(nodesOf(program).length).toBeGreaterThan(40)
+    for (const node of nodesOf(program)) {
+      const held = A.flatMap(R.toEntries(node), ([key, value]) =>
+        key === "parent" ? [] : A.map(A.filter(A.ensure(value), isNode), (next) => ({ key, next }))
+      )
+      const keyed = keyedChildren(node)
+      expect(A.map(keyed, ([key]) => key)).toEqual(A.map(held, ({ key }) => key))
+      expect(A.every(keyed, ([, next], index) => next === held[index]?.next)).toBe(true)
+      expect(children(node)).toHaveLength(held.length)
+      expect(A.every(children(node), (next, index) => next === held[index]?.next)).toBe(true)
+    }
+  })
+})
+
 describe("laws try", () => {
   it("visits words in order and skips the quoted and commented words", () => {
     const expected = ["first", "last"][Symbol.iterator]()
@@ -382,6 +447,24 @@ describe("laws try", () => {
         `err: ${file}:20  a try statement with a finally in a doc comment's example: show ${forFinally}`,
         `err: ${file}:22  a try statement with a catch and a finally in a doc comment's example: show ${forCatch}; ${forFinally}`,
         `err: ${file}:31  ${inExample}`
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a try with no blank around it, in the code and in an example that is no module",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/a/src/Code.ts": "export const a = () => {;try{b()}catch{}}\n",
+          "packages/a/src/Example.ts": "/**\n * @example\n *{ ...;try{b()}catch{} }\n */\nexport const a = 1\n"
+        },
+        inRepository
+      )
+      expect(printed(report)).toEqual([
+        refused,
+        `err: packages/a/src/Code.ts:1  ${caught}`,
+        `err: packages/a/src/Example.ts:3  ${inExample}`
       ])
     })
   )

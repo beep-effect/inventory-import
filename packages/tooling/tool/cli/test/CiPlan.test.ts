@@ -192,9 +192,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 26 jobs of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(29)
-    expect(A.dedupe(everyId)).toHaveLength(29)
+  it("holds the 29 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(32)
+    expect(A.dedupe(everyId)).toHaveLength(32)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -269,16 +269,17 @@ describe("the root laws' partitions", () => {
     )
 
   it("gives each root law to one partition: a named law to the partition naming it, every other to the rest", () => {
-    expect(heldBy("laws-ledgers")).toEqual(
-      O.some(["@beep/repo-cli#promises:check", "@beep/repo-cli#ledger-laws:check"])
+    expect(heldBy("laws-promises")).toEqual(O.some(["@beep/repo-cli#promises:check"]))
+    expect(heldBy("laws-ledgers")).toEqual(O.some(["@beep/repo-cli#ledger-laws:check"]))
+    expect(heldBy("laws-scratch")).toEqual(
+      O.some(expect.arrayContaining(["@beep/repo-cli#shared-laws:check", "@beep/repo-cli#configs-tests:check"]))
     )
-    expect(heldBy("laws-scratch")).toEqual(O.some(expect.arrayContaining(["@beep/repo-cli#shared-laws:check"])))
     expect(heldBy("laws-root")).toEqual(O.some(unnamed))
     expect(heldBy("laws-documentation")).toEqual(O.some([documentationLaw]))
     expect(heldBy("web")).toEqual(O.some([]))
   })
 
-  it("keeps configs and schema-operations on separate runners even when all the root laws would fit", () => {
+  it("keeps schema-operations on a runner of its own even when all the root laws would fit", () => {
     const plan = planFor({
       event: "merge_group",
       change: ChangeRead.cases.Unread.make({ why: "no base" }),
@@ -287,27 +288,26 @@ describe("the root laws' partitions", () => {
     const rows = matrixFor({ plan, table: partitions, job: "laws", ceiling: 2000 })
     const byRunner = A.map(rows, (row) => A.flatMap(row.partitions, (id) => O.getOrElse(heldBy(id), A.empty<string>)))
     expect(A.sort(A.flatten(byRunner), Str.Order)).toEqual(A.sort(laws, Str.Order))
-    const configs = "@beep/repo-cli#configs:check"
     const schema = "@beep/repo-cli#schema-operations:check"
-    expect(heldBy("laws-configs")).toEqual(O.some([configs]))
-    expect(byRunner).toContainEqual([configs])
+    expect(heldBy("laws-operations")).toEqual(O.some([schema]))
+    expect(byRunner).toContainEqual([schema])
     expect(byRunner).toContainEqual([documentationLaw])
     expect(byRunner).toContainEqual(["@beep/repo-cli#companion-links:check"])
-    expect(
-      A.findFirst(partitions, (partition) => partition.id === "laws-heavy").pipe(
-        O.flatMap((partition) => partition.runner.concurrency)
-      )
-    ).toEqual(O.some(3))
-    expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining([schema])))
-    expect(A.some(byRunner, (group) => A.contains(group, configs) && A.contains(group, schema))).toBe(false)
+    // The two halves of the configs never compete for one runner, whatever the weights say of the rest.
+    const halves = ["@beep/repo-cli#configs:check", "@beep/repo-cli#configs-tests:check"]
+    const cut = matrixFor({ plan, table: partitions, job: "laws", ceiling: packingCeiling })
+    for (const row of cut) {
+      const held = A.flatMap(row.partitions, (id) => O.getOrElse(heldBy(id), A.empty<string>))
+      expect(A.intersection(held, halves).length, row.name).toBeLessThan(2)
+    }
   })
 
   it("caps each turbo run by the tightest partition that actually supplies a law to it", () => {
-    const parts = ["laws-heavy", "laws-root", "laws-ledgers"] as const
+    const parts = ["laws-operations", "laws-root", "laws-companions"] as const
     const width = (group: ReadonlyArray<string>) => lawWidth({ table: partitions, parts, laws: group })
-    expect(width([...unnamed, "@beep/repo-cli#record-counts:check"])).toEqual(O.some(3))
-    expect(width(["@beep/repo-cli#promises:check"])).toEqual(O.some(10))
-    expect(width(unnamed)).toEqual(O.some(10))
+    expect(width([...unnamed, "@beep/repo-cli#schema-operations:check"])).toEqual(O.some(1))
+    expect(width(["@beep/repo-cli#companion-links:check"])).toEqual(O.some(10))
+    expect(width(unnamed)).toEqual(O.some(4))
     expect(lawWidth({ table: partitions, parts: [], laws })).toEqual(O.none())
   })
 
@@ -351,7 +351,14 @@ describe("the root laws' partitions", () => {
         laws,
         table: named({
           id: "laws-heavy",
-          names: ["@beep/repo-cli#schema-operations:check", "@beep/repo-cli#scratch:check"]
+          names: [
+            "@beep/repo-cli#record-counts:check",
+            "@beep/repo-cli#model-inputs:check",
+            "@beep/repo-cli#collections:check",
+            "@beep/repo-cli#deprecated:check",
+            "@beep/repo-cli#literal-case:check",
+            "@beep/repo-cli#scratch:check"
+          ]
         })
       }),
       CiPartitionsFinding.guards.Twice
@@ -368,7 +375,7 @@ describe("the root laws' partitions", () => {
       CiPartitionsFinding.guards.Missing
     )
     expect(A.map(missing, (finding) => finding.unit)).toEqual(unnamed)
-    const gone = named({ id: "laws-ledgers", names: ["@beep/repo-cli#promises:check", "@beep/repo-cli#gone:check"] })
+    const gone = named({ id: "laws-ledgers", names: ["@beep/repo-cli#ledger-laws:check", "@beep/repo-cli#gone:check"] })
     const unknown = A.filter(partitionFindings({ packages, laws, table: gone }), CiPartitionsFinding.guards.UnknownName)
     expect(unknown).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "laws-ledgers", name: "@beep/repo-cli#gone:check" })
@@ -385,7 +392,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(29)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(32)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -404,9 +411,12 @@ describe("the plan of a run", () => {
       "rest-others",
       "rest-docs",
       "rest-app",
+      "laws-promises",
       "laws-ledgers",
       "laws-scratch",
+      "laws-code",
       "laws-heavy",
+      "laws-operations",
       "laws-configs",
       "laws-companions",
       "laws-root",
@@ -543,8 +553,8 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 27 of 29 partitions allocated"))
-    expect(lines).toHaveLength(30)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 30 of 32 partitions allocated"))
+    expect(lines).toHaveLength(33)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
@@ -559,9 +569,19 @@ describe("the plan of a run", () => {
 })
 
 describe("the first stage of a plan", () => {
-  const rootLaws = ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-configs", "laws-companions", "laws-root"]
+  const rootLaws = [
+    "laws-promises",
+    "laws-ledgers",
+    "laws-scratch",
+    "laws-code",
+    "laws-heavy",
+    "laws-operations",
+    "laws-configs",
+    "laws-companions",
+    "laws-root"
+  ]
 
-  it("is `laws-root` alone for a documents-only pull request, and all seven law partitions for a code pull request", () => {
+  it("is `laws-root` alone for a documents-only pull request, and every law partition for a code pull request", () => {
     const docsPlan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
     expect(firstStage({ plan: docsPlan, table: partitions, shard: "Root" })).toEqual(["laws-root"])
     expect(firstStage({ plan: docsPlan, table: partitions, shard: "Documentation" })).toEqual([])
@@ -582,13 +602,9 @@ describe("the first stage of a plan", () => {
       allocated: A.filter(whole.allocated, (entry) => entry.partition !== "laws-scratch"),
       leftOut: whole.leftOut
     })
-    expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual([
-      "laws-ledgers",
-      "laws-heavy",
-      "laws-configs",
-      "laws-companions",
-      "laws-root"
-    ])
+    expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual(
+      A.filter(rootLaws, (id) => id !== "laws-scratch")
+    )
   })
 })
 
@@ -615,9 +631,12 @@ describe("the jobs of the workflow", () => {
       [
         "laws",
         [
+          "laws-promises",
           "laws-ledgers",
           "laws-scratch",
+          "laws-code",
           "laws-heavy",
+          "laws-operations",
           "laws-configs",
           "laws-companions",
           "laws-root",
@@ -648,7 +667,7 @@ describe("the jobs of the workflow", () => {
     ])
   })
 
-  it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
+  it("packs within a job by weight, heaviest first: at the table's weights only the short root laws share a runner", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["slow-others"],
       ["rest-docs"],
@@ -671,24 +690,36 @@ describe("the jobs of the workflow", () => {
       ["fold"],
       ["mutants"]
     ])
-    // The packable root laws fill separate bins. The remaining rows require their own runners.
+    // The rows that run alone come last. The others share a runner where their work fits one job.
     expect(A.map(rowsOf({ plan: all, job: "laws" }), (row) => row.partitions)).toEqual([
-      ["laws-ledgers"],
+      ["laws-promises"],
+      ["laws-code"],
       ["laws-scratch"],
-      ["laws-root"],
-      ["laws-heavy"],
-      ["laws-configs"],
+      ["laws-root", "laws-heavy"],
+      ["laws-ledgers", "laws-configs"],
+      ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Twenty-six runners for twenty-six partitions: a runner a partition.
-    expect(runners).toHaveLength(26)
+    // Twenty-seven runners for twenty-nine partitions.
+    expect(runners).toHaveLength(27)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
-    const root = A.findFirst(rowsOf({ plan: all, job: "laws" }), (row) => A.contains(row.partitions, "laws-root"))
-    expect(root).toEqual(
+    const root = rowsOf({ plan: all, job: "laws" })
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-root"))).toEqual(
+      O.some(
+        expect.objectContaining({
+          name: "The root laws + The root laws, the schemas",
+          timeoutMinutes: 30,
+          times: "turbo-runs-laws-root-laws-heavy"
+        })
+      )
+    )
+    // Documents alone reach the root laws and nothing else, so the row is that partition's own.
+    const documents = planFor({ event: "merge_group", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(A.head(rowsOf({ plan: documents, job: "laws" }))).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
     // A ceiling with room for the screens and the two reviewers, 322 s and 350 s, packs them.
@@ -715,6 +746,22 @@ describe("the jobs of the workflow", () => {
     expect(A.findFirst(model, (row) => A.contains(row.partitions, "verify"))).toEqual(
       O.some(
         expect.objectContaining({ name: "The search of the model", timeoutMinutes: 60, times: "turbo-runs-verify" })
+      )
+    )
+  })
+
+  it("names each row's journeys, and whether it runs laws of the root half, for the steps the workflow turns on", () => {
+    const rows = A.flatMap(jobs, (job) => rowsOf({ plan: all, job }))
+    const withJourneys = A.filter(rows, (row) => A.isReadonlyArrayNonEmpty(row.journeys))
+    expect(A.map(withJourneys, (row) => [row.partitions, row.journeys])).toEqual([
+      [["two-reviewers"], ["TwoReviewers", "ApiReference", "BrowserAccounts", "BrowserHandoff"]],
+      [["journeys-second"], ["Username", "ImportSeries"]]
+    ])
+    const root = A.flatMap(rows, (row) => (row.rootLaws ? row.partitions : []))
+    expect(A.sort(root, Str.Order)).toEqual(
+      A.sort(
+        A.filter(matrixIds, (id) => Str.startsWith("laws-")(id) && id !== "laws-documentation"),
+        Str.Order
       )
     )
   })
@@ -816,9 +863,12 @@ describe("the check an allocated job runs on its plan", () => {
       "rest-others",
       "rest-docs",
       "rest-app",
+      "laws-promises",
       "laws-ledgers",
       "laws-scratch",
+      "laws-code",
       "laws-heavy",
+      "laws-operations",
       "laws-configs",
       "laws-root",
       "web"
@@ -882,9 +932,12 @@ describe("the check an allocated job runs on its plan", () => {
     expect(ids(mcpPlan)).toEqual([
       "rest-longest",
       "cli-tests-second",
+      "laws-promises",
       "laws-ledgers",
       "laws-scratch",
+      "laws-code",
       "laws-heavy",
+      "laws-operations",
       "laws-configs",
       "laws-root"
     ])
@@ -1123,7 +1176,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(29)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(32)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
@@ -1133,6 +1186,23 @@ describe("packing by weight", () => {
     expect(A.map(together, (bin) => bin.weight)).toEqual([672])
     const apart = packByWeight({ partitions: short, ceiling: 480 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["two-reviewers"], ["web"]])
+  })
+
+  it("puts each into the lightest bin with room, so no runner fills up while another stands short", () => {
+    const weighed = ({ id, weight }: { readonly id: PartitionId; readonly weight: number }) =>
+      A.flatMap(partitions, (partition) =>
+        partition.id === id ? [Partition.make(Struct.assign(partition, { weight, alone: O.none() }))] : []
+      )
+    const bins = packByWeight({
+      partitions: A.flatten([
+        weighed({ id: "laws-root", weight: 100 }),
+        weighed({ id: "laws-ledgers", weight: 90 }),
+        weighed({ id: "laws-configs", weight: 60 })
+      ]),
+      ceiling: 170
+    })
+    // Sixty fits beside either. The first bin would then hold 160 seconds and the second 90.
+    expect(A.map(bins, (bin) => bin.weight)).toEqual([100, 150])
   })
 })
 
@@ -1186,7 +1256,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 29 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 32 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

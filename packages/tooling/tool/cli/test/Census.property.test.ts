@@ -18,7 +18,9 @@ import { percentile } from "../src/commands/Ci/Census.rules.ts"
 import {
   AnswerTally,
   Census,
+  CensusEvent,
   CensusSpan,
+  CensusWorkflow,
   CiEvent,
   Conclusion,
   EventTally,
@@ -39,6 +41,8 @@ import { RunRef, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
 describe("the census's schemas", () => {
   it("generate only valid values", () => {
     new TestSchema.Asserts(CiEvent).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CensusEvent).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CensusWorkflow).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Conclusion).arbitrary().verifyGeneration()
     new TestSchema.Asserts(WorkflowRun).arbitrary().verifyGeneration()
     new TestSchema.Asserts(WorkflowJob).arbitrary().verifyGeneration()

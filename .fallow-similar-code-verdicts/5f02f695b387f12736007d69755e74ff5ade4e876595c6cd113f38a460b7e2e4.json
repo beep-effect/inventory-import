@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5f02f695b387f12736007d69755e74ff5ade4e876595c6cd113f38a460b7e2e4",
+  "review_key": "similar-code:review:v1:1657834593150f1682abad3c96b5025a405ffa476ed312efe862beda1f1d89dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionsOf writes turbo's options for a partition from the table. turboWords rewrites the words a caller typed: it drops the options the runner owns and keeps the words after the separator. One has no caller's words to keep."
+}

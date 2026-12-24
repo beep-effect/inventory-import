@@ -48,6 +48,8 @@ const withResolution = (resolution: unknown) =>
 const refusals: ReadonlyArray<readonly [string, unknown]> = [
   ["a version the schema does not know", { ...fixture, version: 2 }],
   ["a time that is not a time", { ...fixture, generatedAt: "yesterday" }],
+  ["a model that does not say which signatures it prints", Struct.omit(fixture, ["signatures"])],
+  ["a choice of signatures the schema does not know", { ...fixture, signatures: "Values" }],
   [
     "a module hash that is not a sha256",
     { ...fixture, modules: A.map(fixture.modules, (module) => ({ ...module, hash: "abc" })) }

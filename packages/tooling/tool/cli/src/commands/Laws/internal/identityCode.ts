@@ -257,11 +257,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   const memberValue = (at: {
     readonly object: Node
     readonly key: string
-    readonly seen: HashSet.HashSet<Node>
+    readonly seen: ReadonlyArray<Node>
   }): O.Option<Node> => {
     const object = resolve(at.object)
-    if (HashSet.has(at.seen, object)) return O.none()
-    const seen = HashSet.add(at.seen, object)
+    if (A.some(at.seen, (passed) => passed === object)) return O.none()
+    const seen = A.append(at.seen, object)
     if (object.type === "MemberExpression") {
       const inner = O.flatMap(bareAt(object, "object"), (base) =>
         O.flatMap(memberProperty(object), (key) => memberValue({ object: base, key, seen }))
@@ -286,17 +286,19 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     }
     return O.none()
   }
-  type Reachable = HashMap.HashMap<Node, string>
+  // Keyed by the node itself, as the maps of nodes below are: an Effect map hashes and compares a node by its content,
+  // down to its leaves, and here the only question is whether it is the same node. Each step hands on the one map.
+  type Reachable = WeakMap<Node, string>
   const expose: {
     (at: { readonly node: Node; readonly name: string }): (reachable: Reachable) => Reachable
     (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable
   } = dual(2, (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable => {
     const value = resolve(at.node)
-    if (HashMap.has(reachable, value)) return reachable
-    const next = HashMap.set(reachable, value, at.name)
+    if (reachable.has(value)) return reachable
+    const next = reachable.set(value, at.name)
     if (value.type === "MemberExpression") {
       const member = O.flatMap(bareAt(value, "object"), (object) =>
-        O.flatMap(memberProperty(value), (key) => memberValue({ object, key, seen: HashSet.empty() }))
+        O.flatMap(memberProperty(value), (key) => memberValue({ object, key, seen: [] }))
       )
       return O.match(member, { onNone: () => next, onSome: (node) => expose(next, { node, name: at.name }) })
     }
@@ -344,14 +346,15 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       return bound
     })
   })
-  const reachable = exposeExports(HashMap.empty(), program)
+  const reachable = exposeExports(new WeakMap<Node, string>(), program)
   // These indexes are shared by declaration readers and the pre-order walk.
   let declarationNames = HashMap.empty<number, string>()
+  // Kept by content, not by reference: the set is listed too, and its order says which finding of a line comes first.
   let annotationRecords = HashSet.empty<Node>()
   const markRecord = (record: O.Option<Node>): void => {
     if (O.isSome(record)) annotationRecords = HashSet.add(annotationRecords, resolve(record.value))
   }
-  let identifierRecords = HashMap.empty<Node, Node>()
+  const identifierRecords = new WeakMap<Node, Node>()
   let idPositions = HashSet.empty<number>()
   let sharedWireNames = HashSet.empty<number>()
   const placed = placedIn(source)
@@ -698,8 +701,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }
 
   // A persisted key participates in R4 by its full suffix, independently of a flat service name.
-  let requestKeys = HashMap.empty<Node, string>()
-  let serviceCalls = HashSet.empty<Node>()
+  const requestKeys = new WeakMap<Node, string>()
+  const serviceCalls = new WeakSet<Node>()
   const requestCall = (node: Node): boolean =>
     node.type === "CallExpression" &&
     bareAt(node, "callee").pipe(
@@ -719,8 +722,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       (O.exists(inner, (call) => argumentsOf(call).length === 1) &&
         O.exists(outer, (call) => argumentsOf(call).length === 1))
     const parts = O.all({ key, group, leaf })
-    if (O.isSome(parts))
-      requestKeys = HashMap.set(requestKeys, parts.value.key, parts.value.group + "/" + parts.value.leaf)
+    if (O.isSome(parts)) requestKeys.set(parts.value.key, parts.value.group + "/" + parts.value.leaf)
     return { group, leaf, arity }
   }
 
@@ -730,7 +732,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     base,
     name
   }: Pick<ClassRead, "node" | "heritage" | "base" | "name">): Seen => {
-    serviceCalls = HashSet.add(serviceCalls, heritage)
+    serviceCalls.add(heritage)
     const { group, leaf, arity } = readRequestKey(heritage)
     const { pinned, accepts } = requestGroupRule({ packageName: input.package.name, name: O.getOrElse(name, () => "") })
     const valid =
@@ -833,7 +835,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     readonly kind: Extract<Declaration["kind"], "Service" | "Middleware">
   }): Seen => {
     const { node, heritage, base } = read
-    serviceCalls = HashSet.add(serviceCalls, heritage)
+    serviceCalls.add(heritage)
     const slot = O.match(argumentAt(heritage, 0), { onNone: () => unnamed, onSome: slotOf(context) })
     const declaration: Declaration = {
       ...base,
@@ -998,7 +1000,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           replace: O.none(),
           instead: at.chain.pipe(
             O.map((chain) => {
-              const ordered = [...A.filter(chain.steps, (one) => !A.contains(annotations, one)), ...annotations]
+              const ordered = [
+                ...A.filter(chain.steps, (one) => !A.some(annotations, (annotation) => annotation === one)),
+                ...annotations
+              ]
               return A.reduce(ordered, sourceOf(chain.base), (expression, one) => {
                 const args = A.map(argumentsOf(one.node), sourceOf)
                 if (one.node.start <= chain.base.start && one.node.end >= chain.base.end) {
@@ -1020,7 +1025,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   /** What a const's readers share: its initialiser, its name, whether it is reachable, and the call it is. */
   const constRead = (at: { readonly init: Node; readonly scope: Scope; readonly name: string }): ConstRead => {
     const { init, scope, name } = at
-    const isExported = scope.exported || HashMap.has(reachable, init)
+    const isExported = scope.exported || reachable.has(init)
     const base = {
       name: O.liftPredicate(name, Str.isNonEmpty),
       exported: isExported,
@@ -1150,7 +1155,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }
 
   const readReference = (read: ConstRead): ReadonlyArray<Seen> => {
-    serviceCalls = HashSet.add(serviceCalls, read.init)
+    serviceCalls.add(read.init)
     if (A.isReadonlyArrayEmpty(argumentsOf(read.init))) return []
     // The journal constructor forwards its caller's key. Check the supplied value at Journal.Service sites.
     if (
@@ -1167,7 +1172,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     O.exists(member, ({ object, property }) => property === "RequestContext" && serviceModule(object, domainModules))
 
   const anonymousService = (node: Node): boolean => {
-    if (node.type !== "CallExpression" || HashSet.has(serviceCalls, node) || A.isReadonlyArrayEmpty(argumentsOf(node)))
+    if (node.type !== "CallExpression" || serviceCalls.has(node) || A.isReadonlyArrayEmpty(argumentsOf(node)))
       return false
     const member = O.flatMap(bareAt(node, "callee"), serviceMember)
     return isReferenceMaker(member) || isRequestMaker(member)
@@ -1328,7 +1333,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   const rememberIdentifier = (node: Node): void => {
     const identifier = O.flatMap(propertyIn(node, "identifier"), bareAt("value"))
     if (O.isSome(identifier) && O.contains(composerVerb(identifier.value, context), "id"))
-      identifierRecords = HashMap.set(identifierRecords, identifier.value, node)
+      identifierRecords.set(identifier.value, node)
   }
 
   // A hand-written identifier, wherever it is written: the declarations' own records are taken off later.
@@ -1396,7 +1401,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         "Extract a named class or const and compose its key"
       )
     if (requestCall(node)) {
-      yield HashMap.get(requestKeys, node).pipe(
+      yield O.fromUndefinedOr(requestKeys.get(node)).pipe(
         O.match({
           onNone: () =>
             refuse("R7", "$I.requestContext belongs in a request context key", "Use $I.id for ordinary service keys"),
@@ -1434,8 +1439,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         return refuse(
           "R7",
           "$I.id belongs in an identifier argument",
-          identifierRecords.pipe(
-            HashMap.get(node),
+          O.fromUndefinedOr(identifierRecords.get(node)).pipe(
             O.match({
               onSome: withoutIdentifier,
               onNone: () => "Use the declaration’s identifier argument: ⟪constructor⟫($I.id(⟪class name in quotes⟫))"
@@ -1712,7 +1716,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     readonly local: ReadonlyArray<Seen>
   }): ReadonlyArray<Seen> => {
     const { node, scope } = at
-    const publicName = HashMap.get(reachable, bare(node))
+    const publicName = O.fromUndefinedOr(reachable.get(bare(node)))
     return O.isSome(publicName) &&
       O.exists(at.parent, (parent) => parent.type !== "VariableDeclarator" && !A.contains(wrappers, parent.type)) &&
       isSchemaValue(bare(node), context)
@@ -1771,7 +1775,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const init = bareAt(node, "init")
     const binding = O.all({ name, init })
     const forwarded = O.flatMap(binding, forwardedKey)
-    if (O.isSome(forwarded)) serviceCalls = HashSet.add(serviceCalls, forwarded.value)
+    if (O.isSome(forwarded)) serviceCalls.add(forwarded.value)
     const declared = O.match(binding, {
       onNone: () => [],
       onSome: ({ init: value, name: bound }) =>

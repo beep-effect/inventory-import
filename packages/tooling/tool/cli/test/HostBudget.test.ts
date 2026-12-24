@@ -40,6 +40,8 @@ import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { checkLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { checkRun, turboWords } from "../src/commands/Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
+import { PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
   Ceilings,
   CheckWidths,
@@ -61,6 +63,7 @@ import {
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { workRuns } from "../src/commands/Ci/CiWork.rules.ts"
 import { pushHost } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { toolThreadArgs } from "../src/internal/toolThreads.ts"
 import { consoleMark, linesSince, printedSince } from "./support/console.ts"
@@ -1312,7 +1315,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("CI's check", (it) => {
   it.effect(
-    "installs the scratchpad and runs every root partition without a list of partition names",
+    "installs the scratchpad for the root half and runs every law partition without a list of partition names",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const repo = yield* Repo
       const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
@@ -1320,19 +1323,15 @@ layer(here)("CI's check", (it) => {
       const steps = O.match(R.get(jobs, "laws"), { onNone: A.empty<Step>, onSome: (job) => job.steps ?? [] })
       const step = (name: string) => A.findFirst(steps, (entry) => entry.name === name)
       expect(O.map(step("Install scratchpad dependencies"), (entry) => entry.if)).toEqual(
-        O.some("${{ !contains(matrix.partitions, 'laws-documentation') && hashFiles('scratchpad/bun.lock') != '' }}")
+        O.some("${{ matrix.rootLaws && hashFiles('scratchpad/bun.lock') != '' }}")
       )
-      const root = step("The root laws")
-      expect(O.map(root, (entry) => entry.if)).toEqual(
-        O.some(
-          "${{ !cancelled() && steps.verified.outcome == 'success' && !contains(matrix.partitions, 'laws-documentation') }}"
-        )
+      const held = step("The laws the plan gives this runner")
+      expect(O.map(held, (entry) => entry.if)).toEqual(
+        O.some("${{ !cancelled() && steps.verified.outcome == 'success' }}")
       )
-      expect(O.map(root, (entry) => entry.run)).toEqual(
+      expect(O.map(held, (entry) => entry.run)).toEqual(
         O.some(
-          expect.stringContaining(
-            "check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10"
-          )
+          expect.stringContaining("check laws --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10")
         )
       )
     })
@@ -1344,12 +1343,23 @@ layer(here)("CI's check", (it) => {
       const repo = yield* Repo
       const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
       const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parse(source))
-      const runs = A.filter(
+      const laws = A.filter(
         A.flatMap(R.values(jobs), (job) => job.steps ?? []),
         (step) => O.exists(O.fromUndefinedOr(step.run), (run) => /beep check (packages|laws)\b/.test(run))
       )
-      // The seven parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
-      expect(runs.length).toBe(11)
+      // The step of the laws matrix, and the two first-stage laws in `plan`.
+      expect(laws.length).toBe(3)
+      // The package checks start from the partition table, through `ci work`.
+      const packages = A.flatMap(partitions, (partition) =>
+        PartitionWork.guards.Packages(partition.work)
+          ? A.map(workRuns({ partition, tasks: [], force: true, shortProperties: false }), ({ args, env }) => ({
+              run: A.join(args, " "),
+              env
+            }))
+          : []
+      )
+      expect(packages.length).toBeGreaterThan(0)
+      const runs = [...A.map(laws, ({ run, env }) => ({ run, env })), ...packages]
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),

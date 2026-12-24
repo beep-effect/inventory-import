@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da63d1ec34b05a11fe8870b05a8a1c1cf17f44bac6166b3a3b9950c1dee75d45",
+  "review_key": "similar-code:review:v1:0dee2f057f98d598f9398a9d815e14e0f1e3fd80e5b2e72ad86d836caff7592d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both print a census as text, over different records: one the runs, answers and jobs of a workflow, the other the billed minutes and gate times of merged pull requests. They already share alignedRows, groupedCount and secondText. No table is the same."
+}

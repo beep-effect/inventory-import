@@ -11,11 +11,13 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -244,7 +246,7 @@ const reported: {
     report: O.some(
       VitestReport.make({
         testResults: A.filterMap(run.files, (file) => {
-          const cases = file === proofFile ? tests.proof : file === storyFile ? tests.story : []
+          const cases = Str.endsWith(".prove.test.ts")(file) ? tests.proof : file === storyFile ? tests.story : []
           const status = A.some(cases, (test) => test.status === "failed") ? "failed" : "passed"
           return A.isReadonlyArrayNonEmpty(cases)
             ? Result.succeed(
@@ -1363,6 +1365,127 @@ const runEnded: {
       })
     )
 )
+
+const buyProof = "test/Buy.prove.test.ts"
+const countProof = "test/Count.prove.test.ts"
+const refundProof = "test/Refund.prove.test.ts"
+const sellProof = "test/Sell.prove.test.ts"
+
+/** Four proofs, in the order a run starts their unchanged copies. */
+const fourProofs = [buyProof, countProof, refundProof, sellProof]
+
+/** A tree with a mutant for each of the four proofs, so a run has four unchanged copies to pass before any mutant. */
+const withFourProofs = holding(
+  A.map(fourProofs, (proof, at) =>
+    Mutant.make(Struct.assign(sellNegative, { key: `sell-negative-${at + 1}`, proof: O.some(proof) }))
+  )
+)
+
+/** Whether a run is of an unchanged copy, by the folder it was given. */
+const isBaseline = (one: InCopy) => Str.includes("/baseline-")(one.copy)
+
+/** A run whose proof fails, whatever its copy says. */
+const proofBroken: Answer = (one) =>
+  Effect.succeed(reported(one, { ...asTheTestsDo(one), proof: [failed("Shop is proved", ruleBroke)] }))
+
+/** The two ways an unchanged copy does not pass: a run that finds something, and one that could not be made. */
+const notPassing: ReadonlyArray<{ readonly name: string; readonly later: Answer }> = [
+  { name: "fails", later: proofBroken },
+  {
+    name: "cannot be run",
+    later: () => Effect.fail(RepoError.make({ path: "vitest", message: "test runner failed" }))
+  }
+]
+
+mutantTests("beep mutants: the unchanged copies side by side", (it) => {
+  it.effect(
+    "with --jobs 2 two unchanged copies run at once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const running = yield* Ref.make(0)
+      const most = yield* Ref.make(0)
+      const beside = yield* Deferred.make<void>()
+      // The first ends only once a second runs beside it: one at a time, it waits until the test's own time limit.
+      const meeting: Answer = Effect.fnUntraced(function* (one: InCopy): Effect.fn.Return<VitestAnswer, RepoError> {
+        if (!isBaseline(one)) return yield* asVitestDoes(one)
+        const now = yield* Ref.updateAndGet(running, Num.increment)
+        yield* Ref.update(most, Num.max(now))
+        if (now === 2) yield* Deferred.succeed(beside, undefined)
+        yield* Deferred.await(beside)
+        yield* Ref.update(running, Num.decrement)
+        return yield* asVitestDoes(one)
+      })
+      const result = yield* run({ all: true, jobs: 2 }, { files: withFourProofs, answer: meeting })
+      const widest = yield* Ref.get(most)
+      expect(widest).toBe(2)
+      expect(result.report.failed).toBe(false)
+    })
+  )
+
+  it.effect(
+    "no mutant starts before the unchanged copy of every proof has passed, the slowest included, each once in a folder of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const kinds = yield* Ref.make(A.empty<string>())
+      const lastEnded = yield* Deferred.make<void>()
+      // The first proof's copy is held until the last proof's has ended, so the other slot is free for three copies'
+      // time: a mutant that did not wait for the held one would start in it.
+      const firstHeld: Answer = Effect.fnUntraced(function* (one: InCopy): Effect.fn.Return<VitestAnswer, RepoError> {
+        const kind = isBaseline(one) ? "baseline" : "mutant"
+        yield* Ref.update(kinds, A.append(kind))
+        if (isBaseline(one) && A.contains(one.files, buyProof)) yield* Deferred.await(lastEnded)
+        if (isBaseline(one) && A.contains(one.files, sellProof)) yield* Deferred.succeed(lastEnded, undefined)
+        yield* Ref.update(kinds, A.append(kind))
+        return yield* asVitestDoes(one)
+      })
+      const result = yield* run({ all: true, jobs: 2 }, { files: withFourProofs, answer: firstHeld })
+      const order = yield* Ref.get(kinds)
+      expect(A.dedupeAdjacent(order)).toEqual(["baseline", "mutant"])
+      expect(A.sort(A.filter(result.said, Str.startsWith("out: baseline")), Order.String)).toEqual(
+        A.map(fourProofs, (proof) => `out: baseline ${proof} and the stories pass, # s`)
+      )
+      // Four unchanged copies and four mutants.
+      expect(A.dedupe(result.copies).length).toBe(8)
+      expect(result.report.failed).toBe(false)
+    })
+  )
+
+  it.effect.each(notPassing)(
+    "an unchanged copy that fails is the one named though a later proof's $name before it, and neither the proof after them nor a mutant starts",
+    Effect.fnUntraced(function* ({ later }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* inTree(
+        withFourProofs,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const seen = MutableRef.make<Seen>({ copies: [], files: [], proofs: [] })
+          const refundCopy = yield* Deferred.make<string>()
+          const failing: Answer = Effect.fnUntraced(function* (one: InCopy): Effect.fn.Return<VitestAnswer, RepoError> {
+            if (A.contains(one.files, refundProof)) {
+              yield* Deferred.succeed(refundCopy, one.copy)
+              return yield* later(one)
+            }
+            if (!A.contains(one.files, countProof)) return yield* asVitestDoes(one)
+            // The earlier proof fails only once the later one's copy is gone, which is when that one's run is over.
+            const copy = yield* Deferred.await(refundCopy)
+            yield* Effect.repeat(repo.exists(copy), { until: (there) => !there })
+            return yield* proofBroken(one)
+          })
+          const findings = yield* mutants(flags({ all: true, jobs: 2 }), () => Effect.void).pipe(
+            withVitestStandIn(standIn(repo, seen, { answer: failing }))
+          )
+          return {
+            lines: A.map(printed(render(MutantsFindingSchema.mutantsSentence)(findings)), timeless),
+            files: MutableRef.get(seen).files
+          }
+        })
+      )
+      expect(result.lines).toEqual([
+        "err: BASELINE FAILS for test/Count.prove.test.ts (# s): rule NeverNegative (Sell violated)\nevery mutant would look held; nothing more is run"
+      ])
+      expect(A.sort(A.map(result.files, A.join(" and ")), Order.String)).toEqual(
+        A.map([buyProof, countProof, refundProof], (proof) => `${proof} and ${storyFile}`)
+      )
+    })
+  )
+})
 
 mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
   it.effect(

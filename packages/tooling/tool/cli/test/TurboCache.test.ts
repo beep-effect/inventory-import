@@ -329,19 +329,20 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect(
-    "every file of another package the CLI's tests read is an input of their task, so a change there is never replayed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  // Each set of the CLI's fast tests is held to the whole list, so a test file the cut moves keeps what it reads.
+  it.effect.each([{ set: "test" }, { set: "test:second" }])(
+    "every file of another package the CLI's tests read is an input of $set, so a change there is never replayed",
+    Effect.fnUntraced(function* ({ set }): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const inputs = A.flatMap(files, ({ file, decoded }) =>
         file === "turbo.json"
-          ? R.get(decoded.tasks, "@beep/repo-cli#test").pipe(
+          ? R.get(decoded.tasks, `${lawPackage}#${set}`).pipe(
               O.flatMap((task) => task.inputs),
               O.toArray,
               A.flatten
             )
           : file === "packages/tooling/tool/cli/turbo.json"
-            ? R.get(decoded.tasks, "test").pipe(
+            ? R.get(decoded.tasks, set).pipe(
                 O.flatMap((task) => task.inputs),
                 O.toArray,
                 A.flatten
@@ -349,6 +350,15 @@ layer(here)("turbo's results, shared between machines", (it) => {
             : []
       )
       expect(inputs).toContain("$TURBO_EXTENDS$")
+      // A test of each set reads every turbo.json, and another the installed packages.
+      expect(inputs).toEqual(
+        expect.arrayContaining(
+          A.map(
+            ["turbo.json", "apps/*/turbo.json", "packages/**/turbo.json", "bun.lock", "node_modules/*/package.json"],
+            (glob) => `$TURBO_ROOT$/${glob}`
+          )
+        )
+      )
       expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
       expect(inputs).toEqual(expect.arrayContaining(A.map(vitestConfigGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
       // A file is covered by its own path from the root, a folder by every file under it.
@@ -378,17 +388,25 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect(
-    "runs Effect project coverage as an uncached root law",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  it.effect.each([
+    { half: "every project but the tests'", name: "configs:check", script: "bun src/bin.main.ts laws configs" },
+    { half: "the tests' projects", name: "configs-tests:check", script: "bun src/bin.main.ts laws configs --tests" }
+  ])(
+    "runs Effect project coverage of $half as an uncached root law of its own",
+    Effect.fnUntraced(function* ({ name, script }): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
       const files = yield* turboFiles
       const task = A.flatMap(files, ({ file, decoded }) =>
-        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, "configs:check")) : []
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, name)) : []
       )
       expect(task).toHaveLength(1)
       expect(A.flatMap(task, (entry) => O.toArray(entry.cache))).toEqual([false])
+      // Two tasks that ran the same half would both pass and leave the other half's projects unread.
+      const source = yield* repo.text(repo.join(repo.root, "packages/tooling/tool/cli/package.json"))
+      const cli = yield* decodeJsonc(Manifest)("packages/tooling/tool/cli/package.json", source)
+      expect(cli.scripts.pipe(O.flatMap(R.get(name)), O.getOrUndefined)).toBe(script)
       const laws = yield* rootLaws()
-      expect(laws).toContain("@beep/repo-cli#configs:check")
+      expect(laws).toContain(`@beep/repo-cli#${name}`)
     })
   )
 

@@ -14,6 +14,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -27,7 +28,9 @@ import type { RunRead, SpanListing, WorkflowJob, WorkflowRun } from "./Census.sc
 import {
   AnswerTally,
   Census,
+  CensusEvent,
   CensusSpan,
+  CensusWorkflow,
   CiEvent,
   Conclusion,
   EventTally,
@@ -182,16 +185,28 @@ export const firstAttempts = (
   return { first, reruns }
 }
 
-/** The event a run counts under, none for an event the census does not count. */
-const eventOf = (run: WorkflowRun): O.Option<CiEvent> => (CiEvent.is(run.event) ? O.some(run.event) : O.none())
-
 /**
- * The runs whose jobs the census reads: first attempts of a pull request, a merge group or a push.
+ * The events a workflow's census counts: those a change or a push to main starts it on. Its nights and the runs a
+ * person asks for are other events.
  *
  * @category getters
  */
-export const toMeasure = (runs: ReadonlyArray<WorkflowRun>): ReadonlyArray<WorkflowRun> =>
-  A.filter(firstAttempts(runs).first, (run) => O.isSome(eventOf(run)))
+export const countedEvents: (workflow: CensusWorkflow) => ReadonlyArray<CensusEvent> = CensusWorkflow.match({
+  "ci.yml": () => CiEvent.literals,
+  "hold.yml": () => CiEvent.pick(["pull_request", "merge_group"]).literals,
+  "fallow.yml": () => A.of(CensusEvent.Enum.push),
+  "reference.yml": () => A.of(CensusEvent.Enum.workflow_run)
+})
+
+/**
+ * The runs of a workflow whose jobs the census reads: first attempts of the events it counts.
+ *
+ * @category getters
+ */
+export const toMeasure =
+  (workflow: CensusWorkflow) =>
+  (runs: ReadonlyArray<WorkflowRun>): ReadonlyArray<WorkflowRun> =>
+    A.filter(firstAttempts(runs).first, (run) => A.some(countedEvents(workflow), (event) => event === run.event))
 
 /**
  * Whether something ended with one of these conclusions.
@@ -213,7 +228,7 @@ const measured = (job: WorkflowJob): O.Option<{ readonly wait: Duration.Duration
       }))
 
 /** How the runs of one event ended. */
-const eventTally = (input: { readonly event: CiEvent; readonly runs: ReadonlyArray<WorkflowRun> }): EventTally => {
+const eventTally = (input: { readonly event: CensusEvent; readonly runs: ReadonlyArray<WorkflowRun> }): EventTally => {
   const as = (conclusion: Conclusion) =>
     A.length(A.filter(input.runs, (run) => endedAs({ conclusion: run.conclusion, as: [conclusion] })))
   const success = as("success")
@@ -231,7 +246,7 @@ const eventTally = (input: { readonly event: CiEvent; readonly runs: ReadonlyArr
 
 /** The time from each run being made to a required name's answer. */
 const answerTally = (input: {
-  readonly event: CiEvent
+  readonly event: CensusEvent
   readonly name: string
   readonly reads: ReadonlyArray<RunRead>
 }): AnswerTally => {
@@ -258,7 +273,7 @@ const byName = Order.mapInput(Order.String, (entry: readonly [string, ReadonlyAr
 
 /** Each job's wait and work on one event, by the job's name. */
 const jobTallies = (input: {
-  readonly event: CiEvent
+  readonly event: CensusEvent
   readonly reads: ReadonlyArray<RunRead>
 }): ReadonlyArray<JobTally> =>
   A.map(
@@ -289,38 +304,50 @@ const jobTallies = (input: {
  *
  * **Details**
  *
- * `listed` is every completed run the listing gave; `reads` are the runs of `toMeasure(listed)` with their jobs. Every
- * count is of first attempts; the reruns and the runs of another event are counted apart. A push to main that
- * concluded failure is a failed push of main.
+ * `listed` is every completed run of the workflow the listing gave; `reads` are the runs {@link toMeasure} picks of them,
+ * with their jobs. Every count is of first attempts; the reruns and the runs of another event are counted apart. A push
+ * to main that concluded failure is a failed push of main. Only `ci.yml` holds the required names, so another workflow's
+ * census has no answers.
  *
  * @category getters
  */
 export const censusOf = (input: {
+  readonly workflow: CensusWorkflow
   readonly span: CensusSpan
   readonly listed: ReadonlyArray<WorkflowRun>
   readonly reads: ReadonlyArray<RunRead>
 }): Census => {
   const { first, reruns } = firstAttempts(input.listed)
-  const counted = A.filter(first, (run) => O.isSome(eventOf(run)))
-  const runsOf = (event: CiEvent) => A.filter(counted, (run) => O.contains(eventOf(run), event))
-  const readsOf = (event: CiEvent) => A.filter(input.reads, (read) => O.contains(eventOf(read.run), event))
+  const events = countedEvents(input.workflow)
+  const counted = toMeasure(input.workflow)(input.listed)
+  const runsOf = (event: CensusEvent) => A.filter(counted, (run) => run.event === event)
+  const readsOf = (event: CensusEvent) => A.filter(input.reads, (read) => read.run.event === event)
+  const answered = input.workflow === CensusWorkflow.Enum["ci.yml"] ? requiredNames : A.empty<string>()
   const mainPushes = A.filter(runsOf("push"), (run) => O.contains(run.head_branch, "main"))
   return Census.make({
+    workflow: input.workflow,
     span: input.span,
     runsRead: A.dedupeWith(input.listed, (one, other) => one.id === other.id).length,
     rerunsLeftOut: reruns.length,
     otherEventsLeftOut: first.length - counted.length,
-    events: A.map(CiEvent.literals, (event) => eventTally({ event, runs: runsOf(event) })),
+    events: A.map(events, (event) => eventTally({ event, runs: runsOf(event) })),
     main: MainTally.make({
       runs: mainPushes.length,
       failed: A.length(A.filter(mainPushes, (run) => endedAs({ conclusion: run.conclusion, as: ["failure"] })))
     }),
-    answers: A.flatMap(CiEvent.literals, (event) =>
-      A.map(requiredNames, (name) => answerTally({ event, name, reads: readsOf(event) }))
+    answers: A.flatMap(events, (event) =>
+      A.map(answered, (name) => answerTally({ event, name, reads: readsOf(event) }))
     ),
-    jobs: A.flatMap(CiEvent.literals, (event) => jobTallies({ event, reads: readsOf(event) }))
+    jobs: A.flatMap(events, (event) => jobTallies({ event, reads: readsOf(event) }))
   })
 }
+
+/**
+ * A time in whole seconds.
+ *
+ * @category formatting
+ */
+export const secondsWord = (time: Duration.Duration): string => time.pipe(Duration.toSeconds, groupedCount)
 
 /**
  * A time in whole seconds, or a dash for none measured.
@@ -328,7 +355,50 @@ export const censusOf = (input: {
  * @category formatting
  */
 export const secondsCell = (time: O.Option<Duration.Duration>): string =>
-  O.match(time, { onNone: () => "-", onSome: (some) => some.pipe(Duration.toSeconds, groupedCount) })
+  O.match(time, { onNone: () => "-", onSome: secondsWord })
+
+/**
+ * The fewest answered runs of an event whose p95 is judged: by nearest rank, the first count that lets one run be slow.
+ *
+ * @category constants
+ */
+export const answeredFloor = 20
+
+/**
+ * What keeps a census from passing a ceiling on each job's work, one sentence for each reason.
+ *
+ * **Details**
+ *
+ * A job is over when the p95 of its work on one event is longer than the ceiling. A job at the ceiling passes. An event
+ * with fewer than {@link answeredFloor} runs that ended in success or failure is a reason too, so a window
+ * that saw no merge group cannot pass.
+ *
+ * @category getters
+ */
+export const ceilingProblems = (input: {
+  readonly census: Census
+  readonly ceiling: Duration.Duration
+}): ReadonlyArray<string> => {
+  const { census, ceiling } = input
+  const tooFew = (tally: EventTally): O.Option<string> => {
+    const answered = tally.success + tally.failure
+    return answered < answeredFloor
+      ? O.some(`${tally.event}: ${groupedCount(answered)} answered runs in this window; a p95 needs ${answeredFloor}.`)
+      : O.none()
+  }
+  const over = (tally: JobTally): O.Option<string> =>
+    tally.work.p95.pipe(
+      O.filter(Duration.isGreaterThan(ceiling)),
+      O.map(
+        (p95) =>
+          `${tally.event}: ${tally.name} takes ${secondsWord(p95)} s at p95 over ${groupedCount(tally.runs - tally.leftOut)} runs, more than ${secondsWord(ceiling)} s.`
+      )
+    )
+  return [
+    ...A.filterMap(census.events, Filter.fromPredicateOption(tooFew)),
+    ...A.filterMap(census.jobs, Filter.fromPredicateOption(over))
+  ]
+}
 
 /** The line on main's pushes, which names a window in which main was red. */
 const mainLine = (main: MainTally): string =>
@@ -338,16 +408,34 @@ const mainLine = (main: MainTally): string =>
         main.failed === 0 ? ": main was green in this window." : ": main was red in this window."
       }`
 
+/** The table of the time to each required name's answer, a blank line before it. */
+const answerLines = (answers: ReadonlyArray<AnswerTally>): ReadonlyArray<string> => [
+  "",
+  "From a run being made to a required name's answer",
+  ...alignedRows([
+    ["Event", "Required name", "Answered", "No answer", "p50", "p95"],
+    ...A.map(answers, (tally) => [
+      tally.event,
+      tally.name,
+      groupedCount(tally.answered),
+      groupedCount(tally.unanswered),
+      secondsCell(tally.time.p50),
+      secondsCell(tally.time.p95)
+    ])
+  ])
+]
+
 /**
- * The census as a person reads it: the window, what was read and left out, main's pushes, then three tables in
- * seconds: each event's runs, the time to each required name's answer, and each job's wait and work.
+ * The census as a person reads it: the workflow and the window, what was read and left out, main's pushes where it runs on
+ * them, then the tables in seconds: each event's runs, the time to each required name's answer where it holds them, and
+ * each job's wait and work.
  *
  * @category formatting
  */
 export const censusLines = (census: Census): ReadonlyArray<string> => [
-  `ci.yml runs made from ${secondText(census.span.since)} to ${secondText(census.span.until)}`,
+  `${census.workflow} runs made from ${secondText(census.span.since)} to ${secondText(census.span.until)}`,
   `${groupedCount(census.runsRead)} completed runs read; ${groupedCount(census.rerunsLeftOut)} reruns (run_attempt above 1) and ${groupedCount(census.otherEventsLeftOut)} runs of other events left out: first attempts only.`,
-  mainLine(census.main),
+  ...(A.some(census.events, (tally) => tally.event === CensusEvent.Enum.push) ? [mainLine(census.main)] : []),
   "Times in seconds; percentiles by nearest rank. A job cancelled, skipped or never run is left out of its wait and work, and counted under Left out.",
   "",
   "Runs by event",
@@ -362,19 +450,7 @@ export const censusLines = (census: Census): ReadonlyArray<string> => [
       groupedCount(tally.other)
     ])
   ]),
-  "",
-  "From a run being made to a required name's answer",
-  ...alignedRows([
-    ["Event", "Required name", "Answered", "No answer", "p50", "p95"],
-    ...A.map(census.answers, (tally) => [
-      tally.event,
-      tally.name,
-      groupedCount(tally.answered),
-      groupedCount(tally.unanswered),
-      secondsCell(tally.time.p50),
-      secondsCell(tally.time.p95)
-    ])
-  ]),
+  ...(A.isReadonlyArrayNonEmpty(census.answers) ? answerLines(census.answers) : []),
   "",
   "Each job's wait for a runner and its work",
   ...alignedRows([

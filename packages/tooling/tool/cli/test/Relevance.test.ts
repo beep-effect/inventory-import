@@ -269,6 +269,8 @@ describe("what a job is to a change", () => {
     const scratch = "The root laws, the scratchpad's tests"
     expect(jobVerdict({ name: ledgers, allocated: ["laws-ledgers"], table: partitions })).toBe("Reached")
     expect(jobVerdict({ name: scratch, allocated: ["laws-root"], table: partitions })).toBe("NotReached")
+    for (const name of ["The root laws, promises and the ledgers", "The root laws, the ledgers"])
+      expect(jobVerdict({ name, allocated: ["laws-ledgers"], table: partitions }), name).toBe("Reached")
     expect(timesArtifactOf({ name: ledgers, table: partitions })).toEqual(O.some("turbo-runs-laws-ledgers"))
     expect(timesArtifactOf({ name: scratch, table: partitions })).toEqual(O.some("turbo-runs-laws-scratch"))
   })

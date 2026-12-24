@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { ModelInputsFinding, globFits, modelInputs } from "../src/commands/Laws/ModelInputs.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -351,6 +353,54 @@ describe("laws model-inputs", () => {
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/src/Lazy.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/Lazy.ts" to its inputs',
         'err:   packages/shop/src/C.cts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/C.cts" to its inputs'
+      ])
+    })
+  )
+
+  // The file system gives the packages in no fixed order, so the lines are compared sorted.
+  it.effect(
+    "names what a shared file imports for every package whose walk reaches it, not only the first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const tasks = json({ tasks: { verify: { inputs: ["src/**", "$TURBO_ROOT$/packages/shared/Money.ts"] } } })
+      const report = yield* inTree(
+        {
+          "packages/bag/package.json": json({ name: "@x/bag", beep: { layer: "domain" } }),
+          "packages/bag/turbo.json": tasks,
+          "packages/bag/src/Bag.model.ts": 'import { money } from "../../shared/Money.ts"\n',
+          "packages/cart/package.json": json({ name: "@x/cart", beep: { layer: "domain" } }),
+          "packages/cart/turbo.json": tasks,
+          "packages/cart/src/Cart.model.ts": 'import { money } from "../../shared/Money.ts"\n',
+          "packages/shared/Money.ts": 'import { rate } from "./Rate.ts"\nimport { gone } from "./Gone.ts"\n',
+          "packages/shared/Rate.ts": "export const rate = 1\n"
+        },
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
+      )
+      expect(A.sort(A.drop(printed(report), 1), Order.String)).toEqual([
+        'err:   packages/shared/Money.ts imports "./Gone.ts", which names no file: write the path of the file it means',
+        'err:   packages/shared/Money.ts imports "./Gone.ts", which names no file: write the path of the file it means',
+        'err:   packages/shared/Rate.ts, which packages/bag/src/Bag.model.ts imports, is in no input of verify in packages/bag/turbo.json: add "$TURBO_ROOT$/packages/shared/Rate.ts" to its inputs',
+        'err:   packages/shared/Rate.ts, which packages/cart/src/Cart.model.ts imports, is in no input of verify in packages/cart/turbo.json: add "$TURBO_ROOT$/packages/shared/Rate.ts" to its inputs'
+      ])
+    })
+  )
+
+  it.effect(
+    "reads each file again on the next run, so an import written between two runs is held",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = render(ModelInputsFinding.modelInputsSentence)
+      const { before, after } = yield* inTree(
+        tree('"src/**/*.{model,aggregate,view}.ts", "src/Sum.ts"'),
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const before = yield* modelInputs()
+          yield* repo.write(repo.join(repo.root, "packages/shop/src/Sum.ts"), 'import { late } from "./Late.ts"\n')
+          const after = yield* modelInputs()
+          return { before, after }
+        })
+      )
+      expect(printed(said(before))).toEqual([expect.stringContaining("out: model-inputs:check OK")])
+      expect(A.drop(printed(said(after)), 1)).toEqual([
+        'err:   packages/shop/src/Sum.ts imports "./Late.ts", which names no file: write the path of the file it means'
       ])
     })
   )

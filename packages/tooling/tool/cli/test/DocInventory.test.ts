@@ -69,7 +69,8 @@ export function read(value: string) { return value }
     const source = tree.compilerNode
     const { apis } = readSource({
       context: { root: "/", file, moduleName: "Read", exported: true, checker: program.getTypeChecker(), program },
-      sourceFile: source
+      sourceFile: source,
+      signatures: "Overloads"
     })
     const { blocks, errors } = reviewBlocks({ source, checker: program.getTypeChecker(), file, apis })
     expect(errors).toEqual([])

@@ -380,6 +380,36 @@ export declare namespace DocUnresolvedReason {
   export type Encoded = "NotFound" | "Ambiguous"
 }
 
+/**
+ * Which signatures a model prints: each value's and type twin's, or only the overloads of a dual
+ *
+ * **Details**
+ *
+ * The reference site shows every signature. The documentation laws read a dual's overloads and no other text, and
+ * printing the rest makes the type-checker spell out types that no law asks for.
+ *
+ * @see {@link DocSignatures.Encoded} for the words a model's file holds
+ * @see {@link DocModel} for the snapshot that says which signatures it prints
+ * @category models
+ */
+export const DocSignatures = LiteralKit(["Every", "Overloads"]).pipe(
+  $I.annotate("DocSignatures", {
+    description: "Which signatures a model prints: each value's and type twin's, or only the overloads of a dual"
+  })
+)
+
+export type DocSignatures = typeof DocSignatures.Type
+
+export declare namespace DocSignatures {
+  /**
+   * Whether a snapshot holds every printed signature or stops at the overloads of its duals.
+   *
+   * @see {@link DocSignatures} for the schema that tells a whole snapshot from the laws' own
+   * @category models
+   */
+  export type Encoded = "Every" | "Overloads"
+}
+
 // Two offsets in order. A pair drawn at random and then checked is out of order half the time, and a model holds many
 // of them, so a test's draw ran out: a stretch is drawn as a start and a length instead.
 const OrderedOffsets = S.Tuple([
@@ -918,7 +948,9 @@ export class DocTwin extends S.Opaque<DocTwin, { readonly brand: unique symbol }
   S.Struct({
     form: DocTwinForm.pipe(S.annotateKey({ description: "The twin's syntax: type, interface or namespace" })),
     signature: S.NonEmptyString.pipe(
-      S.annotateKey({ description: "The twin's text as the type-checker prints it" }),
+      S.annotateKey({
+        description: "The twin's text as the type-checker prints it, when the model prints every signature"
+      }),
       S.OptionFromNullOr
     ),
     source: DocSource.pipe(S.annotateKey({ description: "Where the twin is declared" })),
@@ -1031,7 +1063,9 @@ const docApiFields = {
   apiName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name it is exported under" })),
   localName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name it is declared under" })),
   signature: S.NonEmptyString.pipe(
-    S.annotateKey({ description: "Its type as the type-checker prints it, when it has one" }),
+    S.annotateKey({
+      description: "Its type as the type-checker prints it, when it has one and the model prints every signature"
+    }),
     S.OptionFromNullOr
   ),
   parentApiName: S.NonEmptyString.pipe(
@@ -1367,6 +1401,9 @@ const docModelFields = {
     S.check(S.isPattern(/^[0-9a-f]{64}$/, { expected: "a sha256 in 64 hexadecimal digits" })),
     S.OptionFromNullOr
   ),
+  signatures: DocSignatures.pipe(
+    S.annotateKey({ description: "Which signatures it prints; a reader that shows them needs every one" })
+  ),
   modules: S.Array(DocModule).pipe(S.annotateKey({ description: "One record for each module" })),
   apis: S.Array(DocApi).pipe(S.annotateKey({ description: "One record for each export, namespace and member" }))
 }
@@ -1618,6 +1655,7 @@ export declare namespace DocModel {
     readonly generatedBy: "@beep/repo-cli"
     readonly generatedAt: string
     readonly inputHash: string | null
+    readonly signatures: DocSignatures.Encoded
     readonly modules: ReadonlyArray<DocModule.Encoded>
     readonly apis: ReadonlyArray<DocApi.Encoded>
   }

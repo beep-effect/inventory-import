@@ -2,6 +2,11 @@
  * Account for every TypeScript source with the pinned Effect diagnostics engine, and keep the browser's DOM library out
  * of what the Workers are type-checked with.
  *
+ * **Details**
+ *
+ * The law runs in two halves: the projects of the tests (every `tsconfig.test.json`), and every other project. A
+ * project's file name alone says which half reads it, so a new project is always in exactly one.
+ *
  * @packageDocumentation
  */
 
@@ -11,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -22,14 +28,17 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { decodeJsonc } from "../../Text.schema.ts"
+import { decodeJsonc, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { rayonWidth } from "../../internal/toolThreads.ts"
 import { diagnosticLines, leakingLines, uncheckedLines } from "../Scratch/ScratchDirectives.rules.ts"
 import { diagnosticsLeftOut } from "./Diagnostics.check.ts"
 import { committedFiles, isBombadilSpec } from "./internal/listed.ts"
 
 const source = /\.(?:[cm]?ts|tsx)$/
 const project = /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/
+/** A project of the tests: the one thing that puts a project in a half of the law. */
+const testProject = /(?:^|\/)tsconfig\.test\.json$/
 const profile = "tsconfig.base.json"
 const engineSchema = "node_modules/@effect/tsgo/schema.json"
 // noStaticLayerOnService reports the service shape "Building a feature" prescribes, a layer kept on its service class.
@@ -55,6 +64,9 @@ const domLibrary = "/lib.dom.d.ts"
  * runner's own typings bring in the DOM. No Worker is bundled from it, and each Worker's source has a project of its own.
  */
 const nodeConfigurations = "tsconfig.config.json"
+
+/** Compilers side by side, one thread each: four, or as many as the task's runner gives it when that is fewer. */
+const projectsAtOnce = Effect.map(rayonWidth, O.match({ onNone: () => 4, onSome: Num.min(4) }))
 
 class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -174,6 +186,36 @@ class EffectDiagnosticReport extends S.Opaque<EffectDiagnosticReport, { readonly
   )
 }
 
+/** The request `effect-tsgo diagnostics --project <file> --format json --list-files` hands its compiler. */
+class EffectDiagnosticRequest extends S.Opaque<EffectDiagnosticRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cwd: S.String.pipe(S.annotateKey({ description: "The folder the wrapper is started in" })),
+    project: S.String.pipe(S.annotateKey({ description: "The project's file, absolute as the wrapper resolves it" })),
+    // literal-case: the diagnostics engine reads this format name
+    format: S.Literal("json").pipe(S.annotateKey({ description: "The machine-readable report" })),
+    strict: S.Literal(false).pipe(S.annotateKey({ description: "Whether a warning changes the exit code" })),
+    progress: S.Literal(false).pipe(S.annotateKey({ description: "Whether each file is named as it is read" })),
+    listFiles: S.Literal(true).pipe(S.annotateKey({ description: "Whether the report names the files it checked" }))
+  }).pipe(
+    $I.annotate("EffectDiagnosticRequest", { description: "What the diagnostics engine is asked about one project" })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(EffectDiagnosticRequest).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+/** A project as the compiler resolves it. */
+class ResolvedProject extends S.Opaque<ResolvedProject, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Each file its files and include name, never one only an import brings in" })
+    )
+  }).pipe($I.annotate("ResolvedProject", { description: "The files a TypeScript project names, from its folder" }))
+) {}
+
 // The shared profile's one Effect plugin, declared directly in it.
 const onePlugin = (config: EffectProject): Effect.Effect<unknown, RepoError> => {
   const plugins = config.compilerOptions?.plugins ?? []
@@ -271,15 +313,40 @@ const checkInheritance = Effect.fn("EffectProjects.inheritance")(function* ({
   }
 })
 
-const checkProject = Effect.fn("EffectProjects.project")(function* (
-  file: string
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+// The wrapper starts Node on its whole bundle to find this binary and hand it one request. It is asked once here, so
+// each project pays for its compiler alone.
+const diagnosticsEngine = Effect.fn("EffectProjects.engine")(function* (): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
-  const answer = yield* repo.run(
-    repo.join(repo.root, "node_modules", ".bin", "effect-tsgo"),
-    ["diagnostics", "--project", file, "--format", "json", "--list-files"],
-    { env: R.singleton("GOMAXPROCS", "2") }
-  )
+  const answer = yield* repo.run(repo.join(repo.root, "node_modules", ".bin", "effect-tsgo"), ["get-exe-path"])
+  const engine = yield* readLine(answer.stdout)
+  if (answer.code === 0 && (yield* repo.exists(engine))) return engine
+  return yield* RepoError.make({
+    path: "node_modules/@effect/tsgo",
+    message: `The Effect diagnostics engine was not found, so no project was checked: effect-tsgo get-exe-path exited ${answer.code} and named "${engine}"\n${answer.stderr}`
+  })
+})
+
+const checkProject = Effect.fn("EffectProjects.project")(function* ({
+  engine,
+  file
+}: {
+  readonly engine: string
+  readonly file: string
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const request = yield* EffectDiagnosticRequest.FromJson.encodeEffect(
+    EffectDiagnosticRequest.make({
+      cwd: repo.root,
+      project: repo.join(repo.root, file),
+      format: "json",
+      strict: false,
+      progress: false,
+      listFiles: true
+    })
+  ).pipe(Effect.mapError(RepoError.fromPathError(file)))
+  const answer = yield* repo.run(engine, ["--effect-cli-diagnostics", request], {
+    env: R.singleton("GOMAXPROCS", "1")
+  })
   const report = yield* EffectDiagnosticReport.FromJson.decodeEffect(answer.stdout).pipe(
     Effect.mapError((error) =>
       RepoError.make({
@@ -307,6 +374,18 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
     })
   }
   return A.map(report.files, (entry) => repo.relative(entry.file, repo.root))
+})
+
+/** Each project's checked files or its findings, in the projects' order. Without an engine, that one failure. */
+const projectReports = Effect.fn("EffectProjects.reports")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<Result.Result<ReadonlyArray<string>, RepoError>>, never, Repo> {
+  const engine = yield* Effect.result(diagnosticsEngine())
+  if (Result.isFailure(engine)) return [Result.fail(engine.failure)]
+  const width = yield* projectsAtOnce
+  return yield* Effect.forEach(files, (file) => Effect.result(checkProject({ engine: engine.success, file })), {
+    concurrency: width
+  })
 })
 
 const checkSourceDirectives = Effect.fn("EffectProjects.directives")(function* (
@@ -354,16 +433,19 @@ const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
   }
 })
 
-// The diagnostics engine lists checked source files. It does not promise to list the external
-// declarations and default libraries that decide this rule. Ask for the compiler's reasons in one call.
-const programFiles = Effect.fn("EffectProjects.programFiles")(function* (
-  file: string
-): Effect.fn.Return<string, RepoError, Repo> {
+// What the compiler prints of a project without checking it. One thread, since the projects run side by side.
+const listing = Effect.fn("EffectProjects.listing")(function* ({
+  file,
+  flags
+}: {
+  readonly file: string
+  readonly flags: ReadonlyArray<string>
+}): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "tsrs"),
-    ["-p", file, "--listFilesOnly", "--explainFiles", "--pretty", "false"],
-    {}
+    ["-p", file, ...flags, "--pretty", "false"],
+    { env: R.singleton("RAYON_NUM_THREADS", "1") }
   )
   if (answer.code === 0) return answer.stdout
   // The files are listed after the errors, in their thousands.
@@ -372,6 +454,34 @@ const programFiles = Effect.fn("EffectProjects.programFiles")(function* (
     path: file,
     message: `Listing the project's files exited ${answer.code}\n${A.join(errors, "\n")}${answer.stderr}`
   })
+})
+
+// The diagnostics engine lists checked source files. It does not promise to list the external
+// declarations and default libraries that decide this rule. Ask for the compiler's reasons in one call.
+const programFiles = (file: string) => listing({ file, flags: ["--listFilesOnly", "--explainFiles"] })
+
+// The engine reports the files a project names, not those an import brings in, and so does the resolved project. With
+// a list of the whole program, the tests' half would answer for each file a test only imports, and refuse it though
+// the other half checks it.
+const namedFiles = Effect.fn("EffectProjects.namedFiles")(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const resolved = yield* listing({ file, flags: ["--showConfig"] })
+  const { files } = yield* decodeJsonc(ResolvedProject)(file, resolved)
+  const folder = repo.dirname(repo.join(repo.root, file))
+  return A.map(files, (named) => repo.relative(repo.resolve(folder, named), repo.root))
+})
+
+/** Every file a project of the tests names. Read by both halves, so that each source file is answered for by one. */
+const testFiles = Effect.fn("EffectProjects.testFiles")(function* (
+  projects: ReadonlyArray<string>
+): Effect.fn.Return<HashSet.HashSet<string>, RepoError, Repo> {
+  const width = yield* projectsAtOnce
+  const named = yield* Effect.forEach(projects, (file) => Effect.result(namedFiles(file)), { concurrency: width })
+  // The first project that cannot be read, in the projects' order.
+  const read = yield* Effect.fromResult(Result.all(named))
+  return HashSet.fromIterable(A.flatten(read))
 })
 
 // The compiler prints each file of a project on a line of its own, then, indented, every reason it was loaded for.
@@ -406,10 +516,11 @@ const undeclaredDom = Effect.fn("EffectProjects.undeclaredDom")(function* (
 const workerLibraryFailures = Effect.fn("EffectProjects.workerLibraries")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<RepoError>, never, Repo> {
+  const width = yield* projectsAtOnce
   const loaded = yield* Effect.forEach(
     A.filter(files, (file) => file !== nodeConfigurations),
     (file) => undeclaredDom(file).pipe(Effect.map(A.map((askedBy) => ({ file, askedBy }))), Effect.result),
-    { concurrency: 1 }
+    { concurrency: width }
   )
   const [listed, unlisted] = A.separate(loaded)
   const found = A.flatten(listed)
@@ -428,19 +539,29 @@ const workerLibraryFailures = Effect.fn("EffectProjects.workerLibraries")(functi
  * Fail when a project changes its Effect profile, a rule fires, a TypeScript file has no checked project, or a Worker's
  * project loads the DOM library it does not declare.
  *
+ * **Details**
+ *
+ * With `tests`, the projects are every `tsconfig.test.json`; without it, every other one. A source file that a project
+ * of the tests names is answered for by the tests' half, and every other source file by the other half: each half
+ * refuses a file it answers for that no project of its own checked, so a file no project checks is always refused.
+ *
+ * Both halves refuse a changed profile and a project that does not inherit it, since the engine's reports prove
+ * nothing under another profile. The half without the tests alone reads every source for a directive that stops the
+ * compiler. A project of the scratchpad or of an agent skill has no package task, so its half type-checks it too.
+ *
  * @category programs
  */
-export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (): Effect.fn.Return<
-  void,
-  RepoError,
-  Repo
-> {
+export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* ({
+  tests
+}: {
+  readonly tests: boolean
+}): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   yield* checkProfile()
   const paths = yield* committedFiles((file) => source.test(file) || project.test(file))
   if (Result.isFailure(paths)) return yield* RepoError.make({ path: ".", message: paths.failure })
   const sources = A.filter(paths.success, (file) => source.test(file) && !isBombadilSpec(file))
-  yield* checkSourceDirectives(sources)
+  if (!tests) yield* checkSourceDirectives(sources)
   const declarations = yield* Effect.forEach(
     A.filter(paths.success, (file) => project.test(file) && file !== profile),
     Effect.fnUntraced(function* (file: string): Effect.fn.Return<readonly [string, EffectProject], RepoError> {
@@ -467,10 +588,12 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     }),
     { concurrency: 1 }
   )
+  const files = A.map(projects, ([file]) => file)
+  const own = A.filter(files, (file) => testProject.test(file) === tests)
   // Every project runs to its end, so one failing project never hides another's findings, nor a Worker's library.
-  const libraries = yield* workerLibraryFailures(A.map(projects, ([file]) => file))
-  const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 2 })
-  const [checked, undiagnosed] = A.separate(results)
+  const libraries = yield* workerLibraryFailures(own)
+  const reports = yield* projectReports(own)
+  const [checked, undiagnosed] = A.separate(reports)
   const failed = [...libraries, ...undiagnosed]
   if (A.isReadonlyArrayNonEmpty(failed)) {
     const [first] = failed
@@ -478,14 +601,16 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
       ? first
       : RepoError.make({
           path: first.path,
-          message: `${failed.length} checks of ${projects.length} Effect diagnostics projects failed.\n\n${A.join(
+          message: `${failed.length} checks of ${own.length} Effect diagnostics projects failed.\n\n${A.join(
             A.map(failed, (error) => `${error.path}: ${error.message}`),
             "\n\n"
           )}`
         })
   }
   const covered = HashSet.fromIterable(A.flatten(checked))
-  const missing = A.filter(sources, (file) => !HashSet.has(covered, file))
+  const namedByTests = yield* testFiles(A.filter(files, (file) => testProject.test(file)))
+  const answeredFor = A.filter(sources, (file) => HashSet.has(namedByTests, file) === tests)
+  const missing = A.filter(answeredFor, (file) => !HashSet.has(covered, file))
   if (A.isReadonlyArrayNonEmpty(missing)) {
     return yield* RepoError.make({
       path: profile,
@@ -494,11 +619,11 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
   }
   // The workspace and root configuration checks type-check their own projects. These projects have no package task.
   const ordinaryChecks = A.filter(
-    projects,
-    ([file]) => Str.startsWith(".agents/")(file) || Str.startsWith("scratchpad/")(file)
+    own,
+    (file) => Str.startsWith(".agents/")(file) || Str.startsWith("scratchpad/")(file)
   )
-  yield* Effect.forEach(ordinaryChecks, ([file]) => typeCheck(file), { concurrency: 2, discard: true })
+  yield* Effect.forEach(ordinaryChecks, typeCheck, { concurrency: 2, discard: true })
   yield* Console.log(
-    `Effect diagnostics checked ${sources.length} repository TypeScript files across ${projects.length} projects`
+    `Effect diagnostics checked ${answeredFor.length} repository TypeScript files across ${own.length} projects`
   )
 })

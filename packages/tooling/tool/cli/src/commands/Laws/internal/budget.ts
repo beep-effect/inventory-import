@@ -12,7 +12,9 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -374,9 +376,15 @@ export const parseFailure = (
     unread: Unread.cases.Unparsed.make({ message: first.message })
   }))
 
+/** Whether a text is one of `words`, by a lookup: the scan asks it of each word and each sign of a file. */
+const among = (words: ReadonlyArray<string>): ((word: string) => boolean) => {
+  const kept = MutableHashSet.fromIterable(words)
+  return (word) => MutableHashSet.has(kept, word)
+}
+
 // What the scan tells apart.
 const operators = A.fromIterable("+-*/%&|^!~<>=?:.")
-const isOperator = (char: string): boolean => A.contains(operators, char)
+const isOperator = among(operators)
 const isAsciiLetter = (char: string): boolean => (char >= "A" && char <= "Z") || (char >= "a" && char <= "z")
 const isWordChar = (char: string): boolean =>
   (char >= "0" && char <= "9") || isAsciiLetter(char) || char === "_" || char === "$" || char > "\x7f"
@@ -384,6 +392,7 @@ const isSpace = (char: string): boolean =>
   char === " " || char === "\t" || char === "\r" || char === "\n" || char === "﻿"
 /** The words that join what is before them to what is after: a line end beside one ends nothing. */
 const joiningWords = ["else", "as", "in", "instanceof", "extends", "satisfies", "is"]
+const isJoiningWord = among(joiningWords)
 /** The words that join what follows them only: a line end after one ends nothing. */
 const leadingWords = [
   "typeof",
@@ -399,13 +408,14 @@ const leadingWords = [
   "asserts",
   "do"
 ]
+const isLeadingWord = among(leadingWords)
 /**
  * The words that open a statement's head: once its parentheses close, they join the statement it governs to them, so
  * heads nested without braces (`if (a)` on each line, as the parser reads them, one inside another) chain as one.
  */
-const headWords = ["if", "while", "for", "with"]
+const isHeadWord = among(["if", "while", "for", "with"])
 /** The words after which a `/` starts a regular expression. */
-const beforeRegex = [
+const isBeforeRegex = among([
   "return",
   "case",
   "do",
@@ -420,7 +430,28 @@ const beforeRegex = [
   "await",
   "typeof",
   "instanceof"
-]
+])
+
+const anyOf = (marks: ReadonlyArray<string>): string => A.join(A.map(marks, Regex.escape), "|")
+const timesIn =
+  (pattern: RegExp) =>
+  (source: string): number =>
+    O.match(Str.match(pattern)(source), { onNone: () => 0, onSome: A.length })
+
+const openingBrackets = ["(", "[", "{"]
+/** How many brackets a text could open: the scan opens one at each of these characters at most, and nowhere else. */
+const bracketsIn = timesIn(new RegExp(anyOf(openingBrackets), "g"))
+/**
+ * How many links a text could chain. The scan counts one at an operator, at an opening bracket (a template's `${` at
+ * its brace) and at a word of the two lists, once each and nowhere else, and it reads a word only where no letter,
+ * digit or underscore touches it. So it never counts more than this. What it skips or ends only makes this larger.
+ */
+const linksIn = timesIn(
+  new RegExp(
+    `\\b(?:${anyOf(A.appendAll(joiningWords, leadingWords))})\\b|${anyOf(A.appendAll(operators, openingBrackets))}`,
+    "g"
+  )
+)
 
 /**
  * Where a law refuses `source` before parsing it, and why, if it does: longer than `maxFileSize`, brackets deeper than
@@ -442,7 +473,8 @@ const beforeRegex = [
 export const unreadable = (source: string): Stopped | undefined => {
   const length = source.length
   if (length > maxFileSize) return { at: 0, unread: Unread.cases.Large.make({}) }
-  return scanNesting(source)
+  // The scan refuses only past one of these limits, so a text that could reach neither is not scanned.
+  return bracketsIn(source) <= maxBrackets && linksIn(source) <= maxChain ? undefined : scanNesting(source)
 }
 
 const scanNesting = (source: string): Stopped | undefined => {
@@ -545,18 +577,18 @@ const scanNesting = (source: string): Stopped | undefined => {
     // An else continues the statement ended by a semicolon. A newline between two non-joining words ends a chain.
     if (endPending && word !== "else") end()
     endPending = false
-    if (lineEnded && !joins && !isOperator(charAt(at)) && !A.contains(joiningWords, word)) end()
+    if (lineEnded && !joins && !isOperator(charAt(at)) && !isJoiningWord(word)) end()
     lineEnded = false
   }
 
   const isQuote = (char: string): boolean => char === "'" || char === '"'
   const wordToken = (word: string): Stopped | undefined => {
     at += word.length
-    const chains = A.contains(joiningWords, word) || A.contains(leadingWords, word)
+    const chains = isJoiningWord(word) || isLeadingWord(word)
     if (chains && !count()) return nested(at)
     joins = chains
-    regexNext = A.contains(beforeRegex, word)
-    headNext = A.contains(headWords, word) || (headNext && word === "await")
+    regexNext = isBeforeRegex(word)
+    headNext = isHeadWord(word) || (headNext && word === "await")
     // A quote straight after a letter is part of the text it is in.
     while (isQuote(charAt(at))) at += 1
     return undefined

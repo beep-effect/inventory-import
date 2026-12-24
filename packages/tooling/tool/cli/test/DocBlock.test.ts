@@ -33,7 +33,8 @@ const sourceOf = (source: string) => {
   const tree = project.createSourceFile(file, source)
   return readSource({
     context: { root: "/", file, moduleName: "Rows", exported: true, checker: project.getTypeChecker().compilerObject },
-    sourceFile: tree.compilerNode
+    sourceFile: tree.compilerNode,
+    signatures: "Overloads"
   })
 }
 

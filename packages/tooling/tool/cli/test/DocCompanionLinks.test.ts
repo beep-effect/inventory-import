@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -165,6 +166,79 @@ describe("companion link callers", () => {
 
 const complete = Str.replace("Input.Encoded", "Account.Encoded")(tree[reader])
 const reversed = Str.replace(" * @see {@link Account} for the schema that derives the key.", " *")(complete)
+
+// Each shape a leading link can take: imported under another name, wrapped onto the next line, written through a
+// namespace, named only by a sibling package's barrel, followed by a second link, and pointing at the wrong type.
+const shapes = {
+  "packages/fixture/src/Shapes.ts": `
+import type { Account as Renamed } from "./Account"
+import * as Accounts from "./Account"
+declare class Base {
+  static readonly ast: unknown
+  static readonly Rebuild: unknown
+  static readonly DecodingServices: never
+  static readonly EncodingServices: never
+}
+/**
+ * Wrapped.
+ *
+ * @see {@link
+ * Wrapped.Encoded} for the supplied fields.
+ */
+export class Wrapped extends Base {}
+export declare namespace Wrapped {
+  /**
+   * Supplied fields.
+   *
+   * @see {@link Wrapped} for the schema, unlike {@link Renamed}.
+   * @see {@link Wrapped} for the same schema again.
+   */
+  export interface Encoded { readonly email: string }
+}
+/**
+ * Wrong target.
+ *
+ * @see {@link Renamed.Encoded} for the supplied fields.
+ */
+export class Wrong extends Base {}
+export declare namespace Wrong {
+  /**
+   * Supplied fields.
+   *
+   * @see {@link Accounts.Account} for another schema.
+   * @see plain words that name {@link Wrong} too late.
+   */
+  export interface Encoded { readonly email: string }
+}
+`,
+  "packages/other/package.json": json({ name: "@fixture/other", type: "module" }),
+  "packages/other/tsconfig.json": config,
+  "packages/other/src/index.ts": "export * from '../../fixture/src/Shapes'"
+}
+
+describe("links tied only where a direction needs them", () => {
+  it.effect("finds in the workspace what a scan that ties every link finds", () =>
+    inGitTree(
+      { ...tree, [reader]: complete, ...shapes },
+      Effect.gen(function* () {
+        const code = A.filter(R.keys({ ...tree, ...shapes }), Str.endsWith(".ts"))
+        const every = yield* checkCompanions(O.some(code))
+        const leading = yield* checkCompanions(O.none())
+        expect(leading).toEqual(every)
+        expect(leading.deferred).toEqual([])
+        expect(A.map(leading.missing, (gap) => [gap.from, gap.direction])).toEqual([
+          ["NamespaceDeclaration:Type:@fixture/docs/Shapes.Wrong.Encoded", "encoded-to-schema"],
+          ["RootDeclaration:Value:@fixture/docs/Shapes.Wrong", "schema-to-encoded"]
+        ])
+        expect(leading.missing).toMatchObject([
+          { actual: [{ target: "Accounts.Account", resolution: { apiFqn: "@fixture/docs/Account.Account" } }] },
+          { actual: [{ target: "Renamed.Encoded", resolution: { apiFqn: "@fixture/docs/Account.Account.Encoded" } }] }
+        ])
+        expect(leading.duplicates).toMatchObject([{ expected: "@fixture/docs/Shapes.Wrapped" }])
+      })
+    )
+  )
+})
 
 describe("absolute companion gate", () => {
   it.effect("rejects an unchanged missing direction and accepts its repair without a main ref", () =>
