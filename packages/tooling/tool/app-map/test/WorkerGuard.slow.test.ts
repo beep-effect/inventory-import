@@ -9,6 +9,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -359,6 +360,8 @@ const startup = Effect.fnUntraced(function* ({
   }).pipe(stage("popup worker reply"))
   checkPopup({ answer: popup, committed, evidence, refusals, diagnostic })
   if (committed) return
+  const outcome = popup === null ? "refused " + A.join(evidence.failures, ", ") : "guarded reply"
+  yield* Console.log("Same-turn popup persistent=" + String(persistent) + " " + outcome)
   const shared = yield* Effect.promise(() =>
     page.evaluate(`(async () => {
         const shared = new SharedWorker("/shared.js")
@@ -399,12 +402,13 @@ const startup = Effect.fnUntraced(function* ({
   expect([shared, service]).toEqual([true, true])
 }, Effect.scoped)
 
-layer(NodeServices.layer)("worker startup", (it) => {
+layer(NodeServices.layer, { excludeTestServices: true })("worker startup", (it) => {
   const contexts = [{ persistent: false }, { persistent: true }]
   it.effect.each(contexts)(
     "only the guard resumes shared and service workers and the same-turn popup worker starts guarded or Chrome blocks its script (persistent=$persistent)",
     ({ persistent }) => startup({ persistent, committed: false }),
-    { timeout: 15000 }
+    // Temporary hosted proof. Remove repeats and live logging before merging.
+    { timeout: 15000, repeats: 19 }
   )
   it.effect.each(contexts)(
     "a worker in a committed popup must reply guarded (persistent=$persistent)",
