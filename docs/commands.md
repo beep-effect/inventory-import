@@ -171,7 +171,7 @@ ledger rises once for a new rule").
 | `test-asserts:check` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
 | `test-bodies:check` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
 | `throw:check` | No throw statement is written, in any code file git would commit or its doc comments' examples |
-| `tracked-ignored:check` | Git must track neither files named by .gitignore nor files under `test/doc-examples`. Cached laws omit generated examples even if an ignore rule changes. |
+| `tracked-ignored:check` | Git must never track ignored files, generated examples, Encoded tests, documentation outputs or Turbo and Fallow caches. Cached laws omit reserved outputs even if an ignore rule changes. |
 | `try:check` | No try statement is written, in any code file git would commit or its doc comments' examples |
 | `type-imports:check` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
 | `typed-lint:check` | The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]; typescript/no-useless-default-assignment: no default where the value is always there; typescript/no-implied-eval: no code run from text) find nothing, in any code file git would commit outside .agents (and, for no-implied-eval, app-map's Shapes.test.ts), the scratchpad included, read from every file's types in one run, with no rule turned off |
@@ -540,7 +540,7 @@ The repository's rules over its own source
 | `bun run beep laws test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws test-bodies` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws throw` | No throw statement is written, in any code file git would commit or its doc comments' examples |
-| `bun run beep laws tracked-ignored` | Git must track neither files named by .gitignore nor files under `test/doc-examples`. Cached laws omit generated examples even if an ignore rule changes. |
+| `bun run beep laws tracked-ignored` | Git must never track ignored files, generated examples, Encoded tests, documentation outputs or Turbo and Fallow caches. Cached laws omit reserved outputs even if an ignore rule changes. |
 | `bun run beep laws try` | No try statement is written, in any code file git would commit or its doc comments' examples |
 | `bun run beep laws type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
 | `bun run beep laws typed-lint` | The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]; typescript/no-useless-default-assignment: no default where the value is always there; typescript/no-implied-eval: no code run from text) find nothing, in any code file git would commit outside .agents (and, for no-implied-eval, app-map's Shapes.test.ts), the scratchpad included, read from every file's types in one run, with no rule turned off |

@@ -47,12 +47,14 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { listPresentFiles } from "../Laws/internal/listed.ts"
 import { kindOfFile } from "./DocFacets.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
 import type { FingerprintSource, ModuleParts, SourceContext } from "./DocSource.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
+import { isWrittenExample } from "./Examples.rules.ts"
 
 /**
  * One package the documentation extractor reads
@@ -496,7 +498,14 @@ const compileConfig = (input: {
       languageVersionOrOptions,
       fresh: shouldCreateNewSourceFile === true
     })
-  const rootNames = A.filter(parsed.fileNames, session.fs.fileExists)
+  // A project may include its test folder. Generated tests must not become roots merely because
+  // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
+  const rootNames = A.filter(
+    parsed.fileNames,
+    (file) =>
+      (input.roots !== undefined || (!isWrittenExample(file) && !Str.endsWith(`/${encodedTestFile}`)(file))) &&
+      session.fs.fileExists(file)
+  )
   const program = ts.createProgram(
     O.match(O.fromUndefinedOr(parsed.projectReferences), {
       onNone: () => ({ rootNames, options: parsed.options, host }),

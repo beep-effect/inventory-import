@@ -1656,11 +1656,11 @@ export const throwCommand = Command.make("throw", {}, () =>
 export const trackedIgnoredCommand = Command.make("tracked-ignored", {}, () =>
   Effect.flatMap(trackedIgnored(), emit(TrackedIgnoredFinding.trackedIgnoredSentence))
 ).pipe(
-  Command.withShortDescription("Keep ignored files and generated examples out of Git"),
+  Command.withShortDescription("Keep ignored files and reserved build outputs out of Git"),
   Command.withDescription(
-    "Git must track neither files named by .gitignore nor files under `test/doc-examples`. Cached laws omit generated examples even if an ignore rule changes."
+    "Git must never track ignored files, generated examples, Encoded tests, documentation outputs or Turbo and Fallow caches. Cached laws omit reserved outputs even if an ignore rule changes."
   ),
-  example({ does: "Checks for tracked ignored files and generated examples" })
+  example({ does: "Checks for tracked ignored files and reserved build outputs" })
 )
 
 /**

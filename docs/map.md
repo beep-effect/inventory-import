@@ -187,7 +187,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files listed | offered to beep-effect |
 | `test-bodies` | A test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen, but in the files listed | offered to beep-effect |
 | `throw` | No throw statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
-| `tracked-ignored` | Keep ignored files and generated examples out of Git | offered to the kit |
+| `tracked-ignored` | Keep ignored files and reserved build outputs out of Git | offered to the kit |
 | `try` | No try statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
 | `typed-lint` | The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run | offered to beep-effect |

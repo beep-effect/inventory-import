@@ -44,12 +44,16 @@ export const ghAtOnce = 4
 
 /**
  * A `gh` call tried again twice, a second then two apart, since GitHub's API answers a long read with an
- * occasional 502. Its failure stays the call's own.
+ * occasional 502. A 403 stops immediately. Its failure stays the call's own.
  *
  * @category combinators
  */
 export const ghAgain = <A, R>(call: Effect.Effect<A, RepoError, R>): Effect.Effect<A, RepoError, R> =>
-  Effect.retry(call, { times: 2, schedule: Schedule.exponential("1 second") })
+  Effect.retry(call, {
+    times: 2,
+    schedule: Schedule.exponential("1 second"),
+    while: (failure) => !/\b403\b/.test(failure.message)
+  })
 
 /**
  * What a census command is given on its command line.
