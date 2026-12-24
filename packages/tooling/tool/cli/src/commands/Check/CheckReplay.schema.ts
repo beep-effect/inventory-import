@@ -41,9 +41,8 @@ const profileJobOf = (partition: Partition): O.Option<ProfileJob> =>
       })(partition.reach)
 
 /**
- * Non-law partitions reached by a profile job, derived from the partition table and earlier job names so replay
- * cannot drift from CI's matrix. Laws partitions are excluded from `rest` replay because every non-law change runs them
- * alongside code checks.
+ * Non-law partitions reached by a profile job, derived from the partition table so replay cannot drift from CI's
+ * matrix. Laws partitions are excluded from `rest` replay because every non-law change runs them alongside code checks.
  *
  * @category constants
  */
@@ -51,17 +50,12 @@ export const replayPartitions: ReadonlyArray<{
   readonly job: ProfileJob
   readonly partition: PartitionId
   readonly name: string
-  readonly previousNames: ReadonlyArray<string>
 }> = A.getSomes(
   A.map(partitions, (partition) =>
     O.map(profileJobOf(partition), (job) => ({
       job,
       partition: partition.id,
-      name: partition.name,
-      previousNames: A.map(
-        A.filter(previousPartitionNames, (previous) => previous.id === partition.id),
-        (previous) => previous.name
-      )
+      name: partition.name
     }))
   )
 )
@@ -230,7 +224,8 @@ const isInconclusive = (conclusion: string): boolean => conclusion !== "success"
 /**
  * How a job's checks last ended on a commit across every current and earlier check name belonging to the job: a red
  * conclusion (`failure` or `timed_out`) wins first, then any inconclusive ending (such as `cancelled`) so a passing
- * sibling never hides an unfinished or cancelled set, then `"success"`, else the last recorded conclusion.
+ * sibling never hides a cancelled set, then `"success"`, else the last recorded conclusion. A run that has not ended
+ * is not read.
  *
  * @category getters
  */
@@ -319,16 +314,22 @@ export declare namespace ReplayRow {
 export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique symbol }>()(
   S.Struct({
     job: ProfileJob.pipe(S.annotateKey({ description: "The job" })),
-    ended: S.Int.pipe(S.annotateKey({ description: "Commits on which the job passed or failed" })),
-    red: S.Int.pipe(S.annotateKey({ description: "Of those, how many it failed on" })),
+    ended: S.Int.pipe(
+      S.annotateKey({
+        description: "Checks of the job that passed or failed, one for each partition or earlier name on a commit"
+      })
+    ),
+    red: S.Int.pipe(S.annotateKey({ description: "Of those, how many failed" })),
     wouldSkip: S.Int.pipe(S.annotateKey({ description: "Of the ended, how many the profile would skip" })),
     skippedRed: S.Array(S.String).pipe(
-      S.annotateKey({ description: "Each commit the profile would skip on which the job was red, as #pull@commit" })
+      S.annotateKey({
+        description: "The commit of each red check the profile would skip, as #pull@commit, once for each check"
+      })
     ),
     skippedFlake: S.Array(S.String).pipe(
       S.annotateKey({
         description:
-          "Each commit the profile would skip on which the job was red and passed on a later commit with no change reaching it"
+          "The commit of each red check the profile would skip that passed on a later commit with no change reaching it, as #pull@commit, once for each check"
       }),
       S.withConstructorDefault(Effect.succeed([]))
     )
@@ -449,15 +450,15 @@ export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<Repla
   })
 
 /**
- * A line as the command prints it.
+ * A line as the command prints it: the counts are of checks, and each commit is named once.
  *
  * @category formatting
  */
 export const replaySentence = (line: ReplayLine): string => {
   const base = `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
-    A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(line.skippedRed, ", ")})` : ""
+    A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(A.dedupe(line.skippedRed), ", ")})` : ""
   }`
   return A.isReadonlyArrayNonEmpty(line.skippedFlake)
-    ? `${base}; ${line.skippedFlake.length} flake${line.skippedFlake.length === 1 ? "" : "s"} cleared by a later pass (${A.join(line.skippedFlake, ", ")})`
+    ? `${base}; ${line.skippedFlake.length} flake${line.skippedFlake.length === 1 ? "" : "s"} cleared by a later pass (${A.join(A.dedupe(line.skippedFlake), ", ")})`
     : base
 }

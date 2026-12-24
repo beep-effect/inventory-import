@@ -196,6 +196,17 @@ describe("a job's check on a commit", () => {
     expect(skipsOf(oldGrid)).toEqual(O.some(false))
     expect(skipsOf(oldFirst)).toEqual(O.some(true))
   })
+  it("counts a red under a job's earlier name as reached when only the partition cut from it is allocated", () => {
+    const oldMutants = "A sample of the models' mutants"
+    const catalogOnly = CiPlan.make({
+      event: "pull_request",
+      allocated: [Allocation.make({ partition: "mutants-catalog", why: "the catalog's model changed" })],
+      leftOut: []
+    })
+    const runs = [run(oldMutants, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
+    const rows = commitReplayRows({ pull: 11, commit: "11abcdef01234567", plan: catalogOnly, runs })
+    expect(A.map(rows, (entry) => [entry.check, entry.skips])).toEqual([[O.some(oldMutants), false]])
+  })
 })
 
 describe("the replay's lines", () => {
@@ -224,6 +235,24 @@ describe("the replay's lines", () => {
     )
     expect(O.map(line("web"), replaySentence)).toEqual(
       O.some("web: 4 runs, 2 red; 2 would be skipped, 1 of them red (#3@3abcdef0)")
+    )
+  })
+  it("counts every red check the profile would skip and names their commit once", () => {
+    const red = (check: string) =>
+      ReplayRow.make({
+        pull: 7,
+        commit: "7abcdef012345678",
+        job: "slow",
+        check: O.some(check),
+        skips: true,
+        conclusion: O.some("failure")
+      })
+    const found = A.findFirst(
+      replayLines([red("The app's slow tests, the first set"), red("The app's slow tests, the second set")]),
+      (each) => each.job === "slow"
+    )
+    expect(O.map(found, replaySentence)).toEqual(
+      O.some("slow: 2 runs, 2 red; 2 would be skipped, 2 of them red (#7@7abcdef0)")
     )
   })
   it("clears skipped reds resolved by a later passing commit into skippedFlake while leaving unresolved ones in skippedRed", () => {
