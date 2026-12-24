@@ -15,9 +15,9 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
-export interface SocketPeer {
+export interface SocketPeer<E = string> {
   readonly send: (data: string | Buffer) => void
-  readonly close: (code: number, reason?: string) => Effect.Effect<void, string>
+  readonly close: (event: { readonly code: number; readonly reason?: string }) => Effect.Effect<void, E>
   readonly onClose: (listener: (code: number, reason: string) => void) => void
   readonly onMessage: (listener: (data: string | Buffer) => void) => void
 }
@@ -27,7 +27,7 @@ export interface SocketPeer {
  *
  * @category models
  */
-export interface PageSocket extends SocketPeer {
+export interface PageSocket extends SocketPeer<never> {
   readonly frame: Frame
   readonly id: string
   readonly url: string

@@ -50,7 +50,6 @@ interface Listener {
 interface FrameEvent {
   readonly kind: StreamKind
   readonly requestId: string
-  readonly timestamp: number
   readonly response: { readonly opcode: number; readonly payloadData: string }
 }
 
@@ -69,22 +68,39 @@ const observe: {
     if (isEventSourceResource(type)) remember({ id: requestId, url: response.url })
   })
   session.on("Network.webSocketCreated", ({ requestId, url }) => remember({ id: requestId, url }))
-  session.on("Network.eventSourceMessageReceived", ({ requestId, timestamp, eventName, eventId, data }) => {
+  session.on("Network.eventSourceMessageReceived", ({ requestId, eventName, eventId, data }) => {
     const url = MutableHashMap.get(urls, requestId)
     if (O.isSome(url))
-      emit({ source, requestId, url: url.value, timestamp, kind: "EventSource", eventName, eventId, data })
+      emit({
+        source,
+        requestId,
+        url: url.value,
+        timestamp: performance.now() / 1000,
+        kind: "EventSource",
+        eventName,
+        eventId,
+        data
+      })
   })
   const frame = (event: FrameEvent) => {
-    const { kind, requestId, timestamp, response } = event
+    const { kind, requestId, response } = event
     const url = MutableHashMap.get(urls, requestId)
     if (O.isSome(url))
-      emit({ source, requestId, url: url.value, timestamp, kind, opcode: response.opcode, data: response.payloadData })
+      emit({
+        source,
+        requestId,
+        url: url.value,
+        timestamp: performance.now() / 1000,
+        kind,
+        opcode: response.opcode,
+        data: response.payloadData
+      })
   }
-  session.on("Network.webSocketFrameSent", ({ requestId, timestamp, response }) =>
-    frame({ kind: "SocketSent", requestId, timestamp, response })
+  session.on("Network.webSocketFrameSent", ({ requestId, response }) =>
+    frame({ kind: "SocketSent", requestId, response })
   )
-  session.on("Network.webSocketFrameReceived", ({ requestId, timestamp, response }) =>
-    frame({ kind: "SocketReceived", requestId, timestamp, response })
+  session.on("Network.webSocketFrameReceived", ({ requestId, response }) =>
+    frame({ kind: "SocketReceived", requestId, response })
   )
   session.on("Network.webSocketClosed", ({ requestId }) => MutableHashMap.remove(urls, requestId))
   session.on("Network.loadingFinished", ({ requestId }) => MutableHashMap.remove(urls, requestId))

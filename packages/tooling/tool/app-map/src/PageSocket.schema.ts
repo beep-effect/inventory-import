@@ -15,6 +15,8 @@ const protocol = S.String.check(S.isPattern(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/))
 /**
  * An untrusted page message routed to the recorder
  *
+ * **Details**
+ *
  * A page asks to open a socket, send a text frame, report unsupported binary data or close the socket.
  *
  * @see {@link PageSocketRequest.Encoded} for the four messages accepted by the binding
@@ -30,8 +32,8 @@ export const PageSocketRequest = S.TaggedUnion({
   Binary: { id },
   Close: {
     id,
-    code: S.Union([S.Literal(1000), S.Int.check(S.isBetween({ minimum: 3000, maximum: 4999 }))]).pipe(
-      S.annotateKey({ description: "A normal or application close code" })
+    code: S.Union([S.Literal(1000), S.Literal(1005), S.Int.check(S.isBetween({ minimum: 3000, maximum: 4999 }))]).pipe(
+      S.annotateKey({ description: "A normal or application close code, or 1005 for an omitted code" })
     ),
     reason: S.String.pipe(S.annotateKey({ description: "The page's close reason" }))
   }

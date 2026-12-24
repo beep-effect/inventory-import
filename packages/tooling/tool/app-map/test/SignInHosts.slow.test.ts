@@ -66,7 +66,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       const app = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((request) => {
-            if (request.url === "/fixture-icon.ico" || request.url === "/receipt.txt") {
+            if (A.contains(["/fixture-icon.ico", "/receipt.txt"], request.url)) {
               assets.push(request.url)
               return HttpServerResponse.text("fixture")
             }
@@ -101,7 +101,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
               return HttpServerResponse.redirect(origins.app + "/callback", {
                 headers: R.singleton("set-cookie", "auth_session=ready; Path=/; HttpOnly")
               })
-            if (request.url === "/oauth/sign-in" && request.method === "POST")
+            if (request.method + " " + request.url === "POST /oauth/sign-in")
               return HttpServerResponse.text("{}", { contentType: "application/json" })
             if (request.url === "/oauth/token" && request.method === "POST")
               return HttpServerResponse.text('{"token":"fresh"}', {

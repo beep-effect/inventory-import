@@ -75,9 +75,9 @@ export const installSocketGuard = Effect.fn("Map.installSocketGuard")(function* 
       handle: (page) =>
         Effect.sync(() =>
           input.onRefusal({ method: "WEBSOCKET", url: page.url, reason: "Sockets are refused under the mapping guard" })
-        ).pipe(Effect.andThen(page.close(1008, "Refused by the mapping guard")), Effect.orDie)
+        ).pipe(Effect.andThen(page.close({ code: 1008, reason: "Refused by the mapping guard" })))
     })
-  ).pipe(Effect.provide(PageSocketsLive))
+  ).pipe(Effect.provideService(PageSockets, PageSocketsLive))
 })
 
 /**

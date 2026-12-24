@@ -5,8 +5,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -32,7 +32,7 @@ const script =
 
 const decode = S.decodeUnknownOption(PageSocketRequest)
 type Handler = Parameters<PageSocketsShape["install"]>[0]["handle"]
-const installed = new WeakMap<BrowserContext, { handle: Handler }>()
+const installed = new WeakMap<BrowserContext, MutableRef.MutableRef<Handler>>()
 const failure = "Could not install the document socket guard."
 
 type Receiver = JSHandle<(event: S.JsonObject) => void>
@@ -52,7 +52,7 @@ interface Entry {
 
 const entry = (input: {
   readonly frame: Frame
-  readonly request: Extract<PageSocketRequest, { _tag: "Open" }>
+  readonly request: Extract<PageSocketRequest, { readonly _tag: "Open" }>
   readonly handle: Handler
   readonly remove: () => void
   readonly fork: (effect: Effect.Effect<void>) => void
@@ -86,14 +86,17 @@ const entry = (input: {
       }).pipe(
         Effect.asVoid,
         Effect.catch(() => Effect.sync(dispose)),
-        Effect.ensuring(event["type"] === "close" ? releaseReceiver(target) : Effect.void),
+        Effect.ensuring(
+          event["type"] === "close" ? releaseReceiver(target).pipe(Effect.andThen(Effect.sync(remove))) : Effect.void
+        ),
         delivery.withPermits(1)
       )
     )
   }
   const checkDocument = () => {
     const target = receiver
-    if (target === undefined) return dispose()
+    // During startup the receiver lookup itself checks the original document.
+    if (target === undefined) return
     fork(
       Effect.tryPromise({ try: () => target.evaluate(() => true), catch: () => failure }).pipe(
         Effect.asVoid,
@@ -104,7 +107,7 @@ const entry = (input: {
   const ended: PageSocket["ended"] = (event) => {
     if (!live) return
     live = false
-    remove()
+    // Keep acknowledging late sends while queued messages drain before close.
     notify({ type: "close", code: event.code, reason: event.reason, clean: event.clean })
   }
   const receive = (command: PageSocketRequest) => {
@@ -129,7 +132,7 @@ const entry = (input: {
       notify(
         P.isString(data) ? { type: "message", data } : { type: "message", binary: true, data: data.toString("base64") }
       ),
-    close: (code, reason = "") => Effect.sync(() => ended({ code, reason, clean: true })),
+    close: ({ code, reason = "" }) => Effect.sync(() => ended({ code, reason, clean: true })),
     onMessage: (listener) => {
       onMessage = listener
     },
@@ -158,7 +161,7 @@ const entry = (input: {
 
 const binding = (input: {
   readonly context: BrowserContext
-  readonly policy: { handle: Handler }
+  readonly policy: MutableRef.MutableRef<Handler>
   readonly fork: (effect: Effect.Effect<void>) => void
 }) => {
   const entries = MutableHashMap.empty<string, Entry>()
@@ -193,7 +196,7 @@ const binding = (input: {
     const item = entry({
       frame,
       request,
-      handle: input.policy.handle,
+      handle: MutableRef.get(input.policy),
       remove: () => MutableHashMap.remove(entries, request.id),
       fork: input.fork
     })
@@ -209,10 +212,10 @@ const install: PageSocketsShape["install"] = Effect.fn("PageSockets.install")(fu
 }: Parameters<PageSocketsShape["install"]>[0]): Effect.fn.Return<void, string> {
   const existing = installed.get(context)
   if (existing !== undefined) {
-    existing.handle = handle
+    MutableRef.set(existing, handle)
     return
   }
-  const policy = { handle }
+  const policy = MutableRef.make(handle)
   const services = yield* Effect.context<never>()
   const receive = binding({ context, policy, fork: Effect.runForkWith(services) })
   yield* Effect.tryPromise({
@@ -225,6 +228,6 @@ const install: PageSocketsShape["install"] = Effect.fn("PageSockets.install")(fu
 
 /**
  * One installation per context. Capture replaces the read-only handler before navigation.
- * @category layers
+ * @category services
  */
-export const PageSocketsLive = Layer.succeed(PageSockets, PageSockets.of({ install }))
+export const PageSocketsLive = PageSockets.of({ install })

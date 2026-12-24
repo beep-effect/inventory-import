@@ -70,7 +70,7 @@ export const transportProbe = Effect.fn("Fixture.transportProbe")(function* (): 
   yield* Effect.callback<void, string>((resume) => {
     udp.once("message", () => resume(Effect.void))
     udp.send("control", port, host, (error) => {
-      if (error) resume(Effect.fail(unavailable))
+      if (error !== null) resume(Effect.fail(unavailable))
     })
   })
   return { port, arrivals }

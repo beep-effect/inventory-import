@@ -56,20 +56,25 @@ const record = (input: {
   })
 }
 
-const documentOrigin = (frame: Frame): string => {
-  const address = frame.url()
-  const parent = frame.parentFrame()
-  if (parent !== null && (address === "about:blank" || address === "about:srcdoc")) return documentOrigin(parent)
-  return URL.parse(address)?.origin ?? "null"
+// A blank or srcdoc frame may have inherited its initiator's origin instead of its parent's.
+// Only a network document supplies enough information here to authenticate a connection.
+const documentOrigin = (frame: Frame): string | undefined => {
+  const address = URL.parse(frame.url())
+  if (address === null || !A.contains(["http:", "https:"], address.protocol)) return undefined
+  return address.origin
 }
 
-const sameSiteHost = (input: { readonly origin: string; readonly target: URL }): boolean => {
-  const site = URL.parse(input.origin)
-  return (
-    site !== null &&
-    site.hostname === input.target.hostname &&
-    site.protocol === Str.replace(input.target.protocol, /^ws/, "http")
+const sameSiteChain = (input: { readonly frame: Frame; readonly target: URL }): boolean => {
+  const { frame, target } = input
+  const site = URL.parse(frame.url())
+  if (
+    site === null ||
+    site.hostname !== target.hostname ||
+    site.protocol !== Str.replace(target.protocol, /^ws/, "http")
   )
+    return false
+  const parent = frame.parentFrame()
+  return parent === null || sameSiteChain({ frame: parent, target })
 }
 
 const socketAddress = (address: string): URL | undefined => {
@@ -84,6 +89,7 @@ const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return
   const target = socketAddress(page.url)
   if (target === undefined) return yield* Effect.fail(unavailable)
   const origin = documentOrigin(page.frame)
+  if (origin === undefined) return yield* Effect.fail(unavailable)
   const context = page.frame.page().context()
   const browser = context.browser()
   if (browser === null) return yield* Effect.fail(unavailable)
@@ -97,7 +103,7 @@ const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return
   )
   const http = Str.replace(page.url, /^ws/, "http")
   const cookies = yield* Effect.tryPromise({ try: () => context.cookies(http), catch: () => unavailable })
-  const sameHost = sameSiteHost({ origin, target }) && sameSiteHost({ origin: page.frame.page().url(), target })
+  const sameHost = sameSiteChain({ frame: page.frame, target })
   const cookie = pipe(
     cookies,
     A.filter((entry) => entry.partitionKey === undefined && (sameHost || entry.sameSite === "None")),
@@ -116,7 +122,7 @@ const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return
 export const openOwnerSocket = Effect.fn("Map.openOwnerSocket")(function* (input: {
   readonly page: PageSocket
   readonly halted: () => boolean
-}): Effect.fn.Return<SocketPeer, string> {
+}): Effect.fn.Return<SocketPeer & { readonly terminate: () => void }, string> {
   const { page, halted } = input
   const handshake = yield* headers(page)
   if (halted() || !page.active()) return yield* Effect.fail(unavailable)
@@ -130,6 +136,9 @@ export const openOwnerSocket = Effect.fn("Map.openOwnerSocket")(function* (input
     catch: () => unavailable
   })
   socket.binaryType = "arraybuffer"
+  const context = page.frame.page().context()
+  const terminate = () => socket.terminate()
+  context.once("close", terminate)
   let message: Parameters<SocketPeer["onMessage"]>[0] = () => undefined
   let close: Parameters<SocketPeer["onClose"]>[0] = () => undefined
   socket.addEventListener("open", () => {
@@ -141,16 +150,18 @@ export const openOwnerSocket = Effect.fn("Map.openOwnerSocket")(function* (input
     const data = P.isString(event.data)
       ? event.data
       : A.isArray(event.data)
-        ? Buffer.concat(event.data)
+        ? Buffer.from(A.flatMap(event.data, (chunk) => A.fromIterable(chunk)))
         : Buffer.from(new Uint8Array(event.data))
     record({ page, kind: "SocketReceived", data })
     message(data)
   })
   socket.addEventListener("close", (event) => {
+    context.off("close", terminate)
     page.ended({ code: event.code, reason: event.reason, clean: event.wasClean })
     close(event.code, event.reason)
   })
   return {
+    terminate,
     onMessage: (listener) => {
       message = listener
     },
@@ -162,6 +173,7 @@ export const openOwnerSocket = Effect.fn("Map.openOwnerSocket")(function* (input
       socket.send(data)
       record({ page, kind: "SocketSent", data })
     },
-    close: (code, reason = "") => Effect.try({ try: () => socket.close(code, reason), catch: () => unavailable })
+    close: ({ code, reason = "" }) =>
+      Effect.try({ try: () => (code === 1005 ? socket.close() : socket.close(code, reason)), catch: () => unavailable })
   }
 })

@@ -63,15 +63,21 @@ export const socketScript = `(() => {
       this.#buffered += size
       if (this.#state === 1) this.#post(binary ? {_tag:"Binary"} : {_tag:"Text",data:text}, size)
     }
-    close(code = 1000, reason = "") {
-      code = Number(code)
+    close(code, reason = "") {
+      const omitted = code === undefined
+      code = omitted ? 1000 : Number(code)
       reason = String(reason)
       if (code !== 1000 && !(Number.isInteger(code) && code >= 3000 && code <= 4999))
         throw new DOMException("Invalid close code", "InvalidAccessError")
       if (bytes.encode(reason).length > 123) throw syntax("Close reason exceeds 123 bytes")
       if (this.#state >= 2) return
+      const connecting = this.#state === 0
       this.#state = 2
-      this.#post({_tag:"Close",code,reason})
+      this.#post({_tag:"Close",code:omitted && !reason ? 1005 : code,reason})
+      if (connecting) queueMicrotask(() => {
+        this.#accept({type:"error"})
+        this.#accept({type:"close", code:1006, reason:"", clean:false})
+      })
     }
     #accept(event) {
       if (this.#state === 3) return
@@ -96,7 +102,7 @@ export const socketScript = `(() => {
       }
     }
   }
-  Object.defineProperty(globalThis, "WebSocket", {value:WebSocket, writable:false, configurable:false})
+  Object.defineProperty(globalThis, "WebSocket", {value:WebSocket, writable:true, configurable:false})
   for (const [name,value] of Object.entries({CONNECTING:0, OPEN:1, CLOSING:2, CLOSED:3})) {
     for (const object of [WebSocket, WebSocket.prototype])
       Object.defineProperty(object, name, {value, enumerable:true})

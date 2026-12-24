@@ -5,12 +5,18 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import type { CDPSession } from "playwright-core"
+
+import { JsonValue } from "@beep/schema/Wire"
 
 import { PageSockets } from "../src/PageSocket.service.ts"
 import { PageSocketsLive } from "../src/PageSocket.task.ts"
@@ -18,42 +24,124 @@ import { installSocketGuard } from "../src/ReadGuard.task.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { transportProbe } from "./fixtures/Transport.fixture.ts"
 
-const attempt = (port: number) => `(async () => {
-  for (const rel of ["preconnect","prefetch"]) {
-    const link = document.createElement("link")
-    link.rel = rel
-    link.href = "http://transport.test:${port}/" + rel
-    document.head.append(link)
-  }
+const hosts = ["127.0.0.1", "transport.test"]
+const kinds = ["WebSocket", "WebSocketStream", "WebTransport", "udp", "tcp", "preconnect", "prefetch"]
+const destinations = A.flatMap(hosts, (host) => A.map(kinds, (kind) => ({ host, kind })))
+
+const attempt = (destinationsJson: string) => `(async () => {
   const peers = []
   const attempts = []
-  for (const host of ["127.0.0.1","transport.test"]) {
-    const endpoint = host + ":${port}"
-    for (const name of ["WebSocket","WebSocketStream","WebTransport"]) {
-      if (!(name in globalThis)) continue
-      attempts.push(name + " " + host)
-      try {
-        const peer = new globalThis[name]((name === "WebTransport" ? "https://" : "ws://") + endpoint + "/probe")
+  for (const {host,kind,port} of ${destinationsJson}) {
+    const endpoint = host + ":" + port
+    const label = kind + " " + host
+    try {
+      if (kind === "preconnect" || kind === "prefetch") {
+        const link = document.createElement("link")
+        link.rel = kind
+        link.href = "http://" + endpoint + "/" + kind
+        document.head.append(link)
+        attempts.push("requested " + label)
+      } else if (kind === "udp" || kind === "tcp") {
+        const peer = new RTCPeerConnection({iceServers:[{urls:"turn:" + endpoint + "?transport=" + kind,username:"test",credential:"test"}]})
         peers.push(peer)
+        attempts.push("constructed " + label)
+        peer.createDataChannel("trial")
+        await peer.setLocalDescription(await peer.createOffer())
+      } else {
+        const peer = new globalThis[kind]((kind === "WebTransport" ? "https://" : "ws://") + endpoint + "/probe")
+        peers.push(peer)
+        attempts.push("constructed " + label)
         peer.ready?.catch(() => {})
         peer.opened?.catch(() => {})
         peer.closed?.catch(() => {})
-      } catch {}
-    }
-    for (const transport of ["udp","tcp"]) {
-      attempts.push(transport + " " + host)
-      try {
-        const peer = new RTCPeerConnection({iceServers:[{urls:"turn:" + endpoint + "?transport=" + transport,username:"test",credential:"test"}]})
-        peers.push(peer)
-        peer.createDataChannel("trial")
-        await peer.setLocalDescription(await peer.createOffer())
-      } catch {}
-    }
+      }
+    } catch (error) { attempts.push(error.name + " " + label) }
   }
   await new Promise(resolve => setTimeout(resolve,1500))
   for (const peer of peers) { try { peer.close() } catch {} }
   return attempts
 })()`
+
+// Every destination and world gets its own TCP/UDP pair so one working constructor cannot mask another.
+const exercise = Effect.fnUntraced(function* (input: {
+  readonly session: CDPSession
+  readonly realm: { readonly contextId?: number }
+  readonly guarded: boolean
+}): Effect.fn.Return<void, string | S.SchemaError, Scope.Scope> {
+  const probes = yield* Effect.forEach(
+    destinations,
+    ({ host, kind }) => transportProbe().pipe(Effect.map((probe) => ({ host, kind, probe }))),
+    { concurrency: 1 }
+  )
+  for (const { probe } of probes) expect(probe.arrivals).toEqual(["tcp", "udp"])
+  const addresses = yield* JsonValue.FromJson.encodeEffect(
+    A.map(probes, ({ host, kind, probe }) => ({ host, kind, port: probe.port }))
+  )
+  const result = yield* Effect.promise(() =>
+    input.session.send("Runtime.evaluate", {
+      expression: attempt(addresses),
+      awaitPromise: true,
+      returnByValue: true,
+      ...input.realm
+    })
+  )
+  expect(result.exceptionDetails).toBeUndefined()
+  const attempts = yield* S.decodeUnknownEffect(S.Array(S.String))(result.result.value)
+  const evidence = A.map(probes, ({ host, kind, probe }) => ({ host, kind, arrivals: A.drop(probe.arrivals, 2) }))
+  yield* Effect.logInfo("Browser transport observations", {
+    guarded: input.guarded,
+    realm: input.realm,
+    attempts,
+    evidence
+  })
+  for (const { host, kind, arrivals } of evidence) {
+    if (input.guarded) expect(arrivals).toEqual([])
+    if (kind !== "WebSocket") continue
+    expect(attempts).toContain("constructed WebSocket " + host)
+    if (!input.guarded) expect(arrivals).toContain("tcp")
+  }
+})
+
+const exerciseBrowser = Effect.fnUntraced(function* (
+  guarded: boolean
+): Effect.fn.Return<
+  void,
+  string | ReadonlyArray<string> | PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+> {
+  const { context } = yield* fixtureBrowser({ ownerTransport: guarded, probeHost: true })
+  const refusals: string[] = []
+  yield* Effect.promise(() => context.grantPermissions(["local-network-access"]))
+  if (guarded)
+    yield* installSocketGuard({
+      context,
+      onRefusal: (refusal) => {
+        refusals.push(refusal.url)
+      }
+    })
+  const services = yield* Effect.context<never>()
+  const run = Effect.runPromiseWith(services)
+  yield* Effect.promise(() =>
+    context.route("http://127.0.0.1/", (route) =>
+      run(
+        Effect.tryPromise({
+          try: () => route.fulfill({ contentType: "text/html", body: "<title>probe</title>" }),
+          catch: () => "Could not serve the transport trial page."
+        })
+      )
+    )
+  )
+  const page = yield* Effect.promise(() => context.newPage())
+  yield* Effect.promise(() => page.goto("http://127.0.0.1/"))
+  const session = yield* Effect.promise(() => context.newCDPSession(page))
+  const { frameTree } = yield* Effect.promise(() => session.send("Page.getFrameTree"))
+  const world = yield* Effect.promise(() =>
+    session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "transport trial" })
+  )
+  for (const realm of [{}, { contextId: world.executionContextId }]) yield* exercise({ session, realm, guarded })
+  expect(refusals).toHaveLength(guarded ? 2 : 0)
+  yield* Effect.promise(() => session.detach())
+}, Effect.scoped)
 
 layer(NodeServices.layer)("capture browser transports", (it) => {
   it.effect(
@@ -74,8 +162,18 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
               peer.opened({ protocol: "trial", extensions: "fixture" })
             })
         })
-      ).pipe(Effect.provide(PageSocketsLive))
+      ).pipe(Effect.provideService(PageSockets, PageSocketsLive))
       const page = yield* Effect.promise(() => context.newPage())
+      const aborted = yield* Effect.promise(() =>
+        page.evaluate(`new Promise(resolve=>{
+        const socket=new WebSocket("ws://127.0.0.1/early")
+        const seen=[]
+        socket.onerror=()=>seen.push("error")
+        socket.onclose=event=>resolve([...seen,event.code,event.wasClean])
+        socket.close()
+      })`)
+      )
+      expect(aborted).toEqual(["error", 1006, false])
       const events = yield* Effect.promise(() =>
         page.evaluate(`new Promise(resolve => {
         const seen = []
@@ -83,7 +181,14 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
         for (const run of [() => new WebSocket("ftp://example.test/"), () => new WebSocket(url, ["x","x"])]) {
           try { run() } catch (error) { seen.push(error.name) }
         }
+        const original = window.WebSocket
+        ;(() => {
+          "use strict"
+          window.WebSocket = original
+          window.WebSocket = class Wrapped extends original {}
+        })()
         const ws = new WebSocket(url, "trial")
+        queueMicrotask(() => history.replaceState({}, "", "#opening"))
         seen.push(ws instanceof WebSocket, ws.readyState === ws.CONNECTING, ws.binaryType)
         try { ws.send("early") } catch (error) { seen.push(error.name) }
         ws.addEventListener("open", () => seen.push(ws.protocol, ws.extensions, ws.readyState === WebSocket.OPEN))
@@ -134,69 +239,7 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
 
   it.effect(
     "denies loopback and mapped hosts in page and isolated worlds",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      string | ReadonlyArray<string> | PlatformError.PlatformError,
-      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
-    > {
-      const { port, arrivals } = yield* transportProbe()
-      expect(arrivals).toEqual(["tcp", "udp"])
-      // A second Chrome uses the same test resolver without the proxy. This catches a bad hostname mapping.
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const control = yield* fixtureBrowser({ probeHost: true })
-          const browser = yield* Effect.promise(() => control.context.newPage())
-          for (const host of ["127.0.0.1", "transport.test"]) {
-            yield* Effect.promise(() =>
-              browser.evaluate(`new Promise(resolve => {
-            const socket = new WebSocket("ws://${host}:${port}/control")
-            socket.onclose = () => resolve(true)
-          })`)
-            )
-          }
-        })
-      )
-      const controls = ["tcp", "udp", "tcp", "tcp"]
-      expect(arrivals).toEqual(controls)
-      const { context } = yield* fixtureBrowser({ ownerTransport: true, probeHost: true })
-      const refusals: string[] = []
-      yield* installSocketGuard({
-        context,
-        onRefusal: (refusal) => {
-          refusals.push(refusal.url)
-        }
-      })
-      yield* Effect.promise(() =>
-        context.route("http://127.0.0.1/**", (route) =>
-          route.fulfill({ contentType: "text/html", body: "<title>probe</title>" })
-        )
-      )
-      const page = yield* Effect.promise(() => context.newPage())
-      yield* Effect.promise(() => page.goto("http://127.0.0.1/"))
-      const session = yield* Effect.promise(() => context.newCDPSession(page))
-      const { frameTree } = yield* Effect.promise(() => session.send("Page.getFrameTree"))
-      const world = yield* Effect.promise(() =>
-        session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "transport trial" })
-      )
-      for (const realm of [{}, { contextId: world.executionContextId }]) {
-        const result = yield* Effect.promise(() =>
-          session.send("Runtime.evaluate", {
-            expression: attempt(port),
-            awaitPromise: true,
-            returnByValue: true,
-            ...realm
-          })
-        )
-        expect(result.exceptionDetails).toBeUndefined()
-        for (const host of ["127.0.0.1", "transport.test"]) {
-          for (const name of ["WebSocket", "WebTransport", "udp", "tcp"])
-            expect(result.result.value).toContain(name + " " + host)
-        }
-        expect(arrivals).toEqual(controls)
-      }
-      expect(refusals).toHaveLength(2)
-      yield* Effect.promise(() => session.detach())
-    }, Effect.scoped),
-    { timeout: 15000 }
+    () => exerciseBrowser(false).pipe(Effect.andThen(exerciseBrowser(true))),
+    { timeout: 30000 }
   )
 })

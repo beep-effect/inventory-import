@@ -259,7 +259,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     const modern = protocol === "graphql-transport-ws"
     const active = MutableHashSet.empty<string>()
     let phase: Phase = Phase.Enum.Opening
-    let downstream: SocketPeer | undefined
+    let downstream: (SocketPeer & { readonly terminate: () => void }) | undefined
     let closed = false
 
     const finish = () => {
@@ -274,10 +274,14 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     const close = (code: number) =>
       Effect.suspend(() => {
         if (!finish()) return Effect.void
-        return Effect.all([downstream?.close(1000) ?? Effect.void, page.close(code)], { concurrency: 2, discard: true })
+        return Effect.all([downstream?.close({ code: 1000 }) ?? Effect.void, page.close({ code })], {
+          concurrency: 2,
+          discard: true
+        })
       }).pipe(Effect.catch(() => Effect.sync(stopAll)))
 
     const dispose = () => {
+      downstream?.terminate()
       fork(close(1000))
     }
 
@@ -572,9 +576,14 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     if (halted()) return yield* close(1000)
     MutableHashSet.add(sockets, dispose)
     page.onClose((code, reason) => {
+      if (!page.active()) {
+        downstream?.terminate()
+        finish()
+        return
+      }
       if (!finish()) return
       if (downstream === undefined) return page.ended({ code, reason, clean: false })
-      fork(downstream.close(code, reason).pipe(Effect.catch(() => Effect.sync(stopAll))))
+      fork(downstream.close({ code, reason }).pipe(Effect.catch(() => Effect.sync(stopAll))))
     })
     page.onMessage(queueFrame)
 
@@ -598,7 +607,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       context,
       handle: (page) => handle(page).pipe(Effect.catchCause(() => Effect.sync(stopAll)))
     })
-  ).pipe(Effect.provide(PageSocketsLive))
+  ).pipe(Effect.provideService(PageSockets, PageSocketsLive))
   context.once("close", () => {
     stopped = true
     for (const close of A.fromIterable(sockets)) close()

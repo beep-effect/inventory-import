@@ -16,9 +16,12 @@ The recorder opens the connection after admission. It reads cookies for the dest
 context, including HttpOnly cookies, and supplies the document origin, Chrome user agent and protocols.
 The platform's NodeWS adapter exposes negotiation and close events needed by the page. A failed handshake
 produces an error followed by an abnormal close. Stream recording takes the owner's frames as source zero.
-The browser's other stream sources start at one. The owner delivers events through a handle bound to the original document.
+The browser's other stream sources start at one. All stream rows use the recorder's monotonic clock in
+seconds at observation time. The owner delivers events through a handle bound to the original document.
 Closing a page, replacing its document or detaching its frame releases the peer. A same-document history
-change keeps the handle valid.
+change keeps the handle valid. A closing socket drains its pending replies before removing the binding
+entry. A page may wrap or replace the stand-in without obtaining a native socket. A page-initiated close
+uses the closing handshake. Losing the document or context terminates the peer immediately.
 
 ## Why Chrome gets a refusing proxy
 
@@ -36,17 +39,28 @@ refusals.
 
 ## Evidence and limits
 
-The sign-in trial exercises redirects between two origins, a CORS preflight, a favicon and a download. The
-transport trial checks real TCP and UDP listeners, a mapped hostname, loopback, page and isolated worlds,
-speculative links, WebSocket, WebTransport and TURN over UDP and TCP. A browser may suppress speculative
-traffic or lack WebSocketStream. Zero arrivals alone cannot prove which suppression mechanism acted.
-Chrome flags and these trials are specific to the tested browser. They give no operating-system isolation.
+The sign-in trial exercises redirects between two origins, a CORS preflight, a favicon and a download.
+The transport trial grants local network access to both browsers. It runs the same script on the same
+fixture page and in an isolated world with and without the proxy. Each hostname and transport gets
+separate TCP and UDP counters. The test requires successful control connections for native WebSocket
+on both loopback and the mapped hostname, and no new arrivals on the guarded listeners.
 
-The subscription trial runs the same handshake on Node and Bun. The attack trial checks a live read,
-a subscription, blocked frames and access to the former mock's native handles. These are CI trials.
-A passing run is required before treating any of these cases as verified.
+The trial logs which constructors succeeded and which unguarded listeners received traffic. Without a
+positive control, zero guarded arrivals cannot establish that the proxy stopped WebSocketStream,
+WebTransport, TURN over UDP or TCP, preconnect or prefetch. A browser may suppress speculative requests
+or lack a constructor. No claim of isolation covers those cases without the corresponding positive
+observation. These trials cover only the tested Chrome version and give no operating-system isolation.
 
-Cookie selection is conservative. Partitioned cookies are omitted and hosts with different names or schemes
-receive only SameSite=None cookies. An inherited blank frame uses its parent URL for origin. Sandboxed opaque
-origins, browser-specific cookie exceptions and user-agent overrides lack parity evidence. The page reports
-bytes waiting for the binding, not the kernel send queue. A service relying on any of these differences needs a separate fixture.
+The subscription trial runs the same handshake on Node and Bun. The lifecycle trial checks navigation,
+frame removal, page closure, malformed commands and commands from another frame. The recorded-stream
+trial reads the file produced by capture, checks source zero in both directions and excludes a second host.
+The attack trial checks a live read, a subscription, blocked frames and the former mock's native handles.
+Each new case still needs a passing hosted run.
+
+The first implementation inferred an inherited document's origin from its parent and skipped intermediate
+ancestors when selecting cookies. A sibling can initiate a blank navigation and an intermediate frame can
+be cross-site. The owner now refuses blank and srcdoc initiators. It omits partitioned cookies and sends
+only SameSite=None cookies when any ancestor has a different hostname or scheme from the destination.
+The credential trial covers sibling navigation and a same-host frame nested under another host.
+Sandboxed opaque origins, browser-specific cookie exceptions and user-agent overrides lack parity evidence.
+The reported buffered amount measures bytes waiting for the binding. Kernel buffering remains unobserved.
