@@ -24,8 +24,8 @@ import {
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
  * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second and third test sets, the
- * app, and the catalog's screens, which take three. Thirty minutes: the documentation site alone takes about thirteen
- * on a two-core runner, and a limit close to a job's own time cancels it on a slow day.
+ * app, and the catalog's screens, which take three. Thirty minutes, since a limit close to a job's own time cancels it
+ * on a slow day.
  */
 const packageChecks = ({
   times,
@@ -281,7 +281,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-longest", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 165, // Estimate until the next census.
+    weight: 170, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -294,7 +294,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-catalog-domain", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 75, // Estimate until the next census.
+    weight: 80, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -309,7 +309,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-cli-tests-second", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 165, // Estimate until the next census.
+    weight: 170, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -324,7 +324,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-cli-tests-third", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 57, // Estimate until the next census.
+    weight: 60, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -341,7 +341,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-drivers" }),
     reach: profiled("rest"),
-    weight: 167, // Estimate until the next census.
+    weight: 150, // Estimate until the next census.
     alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
   }),
   Partition.make({
@@ -396,7 +396,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest" }),
     reach: profiled("rest"),
-    weight: 172, // Estimate until the next census.
+    weight: 150, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -409,7 +409,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-short" }),
     reach: profiled("rest"),
-    weight: 35, // Estimate until the next census.
+    weight: 40, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -422,7 +422,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-docs" }),
     reach: profiled("rest"),
-    weight: 260, // Estimate until the next census.
+    weight: 155, // Derived: the model of the published modules (about 105), the pages and their browser test (about 50).
     alone: O.none()
   }),
   Partition.make({
@@ -435,7 +435,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-app", concurrency: 2, workers: 3 }),
     reach: profiled("rest"),
-    weight: 165, // Estimate until the next census.
+    weight: 170, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -576,8 +576,8 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 2, times: "turbo-runs-documentation", timeoutMinutes: 35 }),
     reach: profiled("rest"),
-    weight: 459,
-    alone: O.some("its compilers would compete with the root laws for the runner's cores")
+    weight: 160, // Derived: one TypeScript pass over the workspace (about 135), then the laws in one process.
+    alone: O.some("its TypeScript pass over the whole workspace takes most of the runner's memory")
   }),
   Partition.make({
     id: "web",
@@ -591,7 +591,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-web", workers: 3 }),
     reach: profiled("web"),
-    weight: 73, // Its hosted work at one test worker, scaled to three workers.
+    weight: 78, // Its hosted work at one test worker, scaled to three workers, with the generated tests' one task.
     alone: O.none()
   }),
   Partition.make({

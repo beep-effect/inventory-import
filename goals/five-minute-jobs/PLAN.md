@@ -78,3 +78,12 @@ answers for it: if one is not refused there, the change moves to the third.
   properties' counts, which are unchanged. The fold's two weights still describe the sets before this.
 - 2026-12-24. Two comments of `fleet-ci.yml` wait for the next pull request that edits it: the search is two partitions and
   starts nothing ahead, and `patches:prove` runs two vitest processes at a time, one worker each.
+- 2026-12-24. The third pull request, the documentation, is built on its branch. The seven documentation laws read every
+  package's model in one process after the one TypeScript pass, in place of a task for each package. The generated tests
+  of every package are written by one task, `@inventory/patches#generated:write`, whose hash names no package's sources.
+  The site's model reads the 2,533 files that packages export, of 4,245. No partition was added: a forced merge group
+  stays at 40 jobs.
+- 2026-12-24. The CLI's first set of tests holds the examples of its own doc blocks and did not wait for the task that
+  writes them, so a run could collect none of them. It waits now. An example that fails there was not run before.
+- 2026-12-24. The third pull request's weights are derived, not measured: 160 for the documentation laws and 155 for the
+  site, from the parts timed in step 1. The next forced run answers for them, and for the memory of the site's model.
