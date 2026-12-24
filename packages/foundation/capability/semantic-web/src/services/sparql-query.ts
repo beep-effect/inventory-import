@@ -1,6 +1,7 @@
 /**
- * {@link SparqlQueryService} returns one result matching the requested query profile. Until a driver
- * supplies an engine, {@link UnsupportedSparqlQueryServiceLive} refuses every query.
+ * Drivers implementing {@link SparqlQueryService} must choose the result that matches the requested profile.
+ * The result union alone cannot enforce that match. {@link UnsupportedSparqlQueryServiceLive} fails every
+ * query with `Unimplemented`.
  *
  * @packageDocumentation
  */
