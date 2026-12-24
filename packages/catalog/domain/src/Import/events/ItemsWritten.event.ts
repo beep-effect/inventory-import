@@ -22,6 +22,7 @@ import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
  * The server finished writing every item in the staged plan.
  *
  * @see {@link Event.Encoded} for the tag, plan and inherited write totals
+ * @see {@link ItemWriteTotals} for the counts recorded alongside the plan
  * @category models
  */
 export class Event extends Domain.Event(

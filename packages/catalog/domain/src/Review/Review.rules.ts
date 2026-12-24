@@ -281,7 +281,7 @@ export declare namespace Problem {
  * The outcome of a row in the brief's words: the contract's `ReviewOutcome` (Ready, Needs a decision, Cannot import,
  * left out by the person, or already there), which the screens read without this package.
  *
- * @see {@link RowOutcome.Encoded} for the `ReviewOutcome.Encoded` input for RowOutcome
+ * @see {@link RowOutcome.Encoded} for the encoded outcome, which preserves the contract’s five literal values
  * @see {@link ReviewOutcome} for the contract that defines the five outcome cases
  * @category models
  */

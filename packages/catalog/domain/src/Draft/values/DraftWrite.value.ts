@@ -199,12 +199,12 @@ export declare namespace DraftWriteKind {
  *
  * **Details**
  *
- * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched (and
- * the rows that hold none now), the act it adds to the history, the parts a match took back that it names, and the
- * import's place after it. Its `kind` says which input it is: staging adds the draft's start and upload Activity,
- * reopening and removal add their Activity, and removal clears the draft's stored rows. Each match whose place the
- * input passed adds its "Matched a
- * column" line, keyed by the match itself, so the line is written once however often it is handed.
+ * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched
+ * (and the rows that hold none now), the act it adds to the history, the parts a match took back that it names,
+ * and the import's place after it. Its {@link DraftWriteKind} identifies the input. Staging adds the draft's start
+ * and upload Activity, reopening and removal add their Activity, and removal clears the draft's stored rows. Each
+ * match whose place the input passed adds its "Matched a column" line, keyed by the match itself, so the line is
+ * written once however often it is handed.
  *
  * **Gotchas**
  *

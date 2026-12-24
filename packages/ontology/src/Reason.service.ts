@@ -893,7 +893,8 @@ export declare namespace ReasonOutcome {
  * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
  * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
  *
- * @see {@link ReasonOutcomeFromResult.Encoded} for the `RobotResult.Encoded` input for ReasonOutcomeFromResult
+ * @see {@link ReasonOutcomeFromResult.Encoded} for the encoded reasoner result before decoding
+ * @see {@link RobotResult} for the Exited and Stopped cases the decoder reads
  * @category models
  */
 export const ReasonOutcomeFromResult = RobotResult.pipe(

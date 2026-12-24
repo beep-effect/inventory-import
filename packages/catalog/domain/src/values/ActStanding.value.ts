@@ -19,6 +19,7 @@ import { $I } from "../internal/identity.ts"
  * Whether an act still gives its rows what it decided, or was undone
  *
  * @see {@link ActStandingKind.Encoded} for the input alternatives `"InForce"` and `"Undone"`
+ * @see {@link ActStanding} for the union these tags distinguish
  * @category models
  */
 export const ActStandingKind = LiteralKit(["InForce", "Undone"]).pipe(
@@ -125,8 +126,8 @@ export declare namespace ActStanding {
  *
  * **Details**
  *
- * An act's `undoneAt` read as its {@link ActStanding}, and written back as the same number: 0 is in force, a change from 1 is
- * the change that undid it. A negative number is refused.
+ * An act's `undoneAt` read as its {@link ActStanding}, and written back as the same number: 0 is in force, a
+ * change from 1 is the change that undid it. A negative number is refused.
  *
  * The stored column and the state keep the number. The model's lock reads `undoneAt === 0` as written
  * (`DecideGroup.InForce`, `UndoGroup.AGroupIsTakenBackOnce`).

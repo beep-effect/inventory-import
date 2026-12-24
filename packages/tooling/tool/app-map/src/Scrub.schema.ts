@@ -151,7 +151,7 @@ export declare namespace CaptureInput {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link CaptureInput} for the schema that checks `har` and `streams`
+   * @see {@link CaptureInput} for the schema that checks `har`, `streams` and `secrets`
    * @category models
    */
   export interface Encoded {

@@ -311,8 +311,8 @@ export declare namespace StoredPlanTexts {
  *
  * **Details**
  *
- * The history as the import's state and row hold it (`ConfirmPlanHistory`'s two texts) read as a {@link PlanHistory}, and
- * written back with the accepted plans' tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
+ * The two texts in {@link ConfirmPlanHistory} decode to a {@link PlanHistory}. Encoding writes the accepted plans'
+ * tokens or `unrecordedPlanHistory` for unknown history. Earlier snapshots
  * may contain a lowercase sentinel, which also decodes as unknown history.
  *
  * @see {@link PlanHistoryFromStored.Encoded} for the `accepted` and `fenced` fields

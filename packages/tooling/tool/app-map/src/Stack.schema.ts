@@ -679,7 +679,7 @@ export declare namespace CaptureEntry {
   /**
    * Fields carried by the encoded representation.
    *
-   * @see {@link CaptureEntry} for the schema that checks the request and response
+   * @see {@link CaptureEntry} for the schema that checks `request`, `response` and `_resourceType`
    * @category models
    */
   export interface Encoded {
