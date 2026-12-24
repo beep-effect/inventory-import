@@ -557,3 +557,46 @@ export declare namespace TestRun {
     readonly numFailedTests: number
   }
 }
+
+/**
+ * The packages a package.json names
+ *
+ * **Details**
+ *
+ * What a proof reads of a `package.json` to know which packages import which. A published package keeps its
+ * `devDependencies`, which nobody who installs it gets.
+ *
+ * @category models
+ */
+export class ImportingManifest extends S.Class<ImportingManifest, { readonly brand: unique symbol }>(
+  $I.id("ImportingManifest")
+)(
+  {
+    dependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The packages it is installed with" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    peerDependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The packages it finds beside it" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    devDependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The packages it is only built and tested with" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    )
+  },
+  { description: "The packages a package.json names" }
+) {}
+
+export declare namespace ImportingManifest {
+  /**
+   * `ImportingManifest` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly dependencies?: { readonly [x: string]: string }
+    readonly peerDependencies?: { readonly [x: string]: string }
+    readonly devDependencies?: { readonly [x: string]: string }
+  }
+}
