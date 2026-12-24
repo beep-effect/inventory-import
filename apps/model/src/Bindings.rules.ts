@@ -126,8 +126,9 @@ export const modelWorkerEnv = (bound: {
       ...R.getSomes({ OPENROUTER_API_KEY: O.fromUndefinedOr(key) })
     })
   }),
-  // The key the Decider scores a model fix with, read by `DeciderFromSettings`; none, and no fix shows a score.
+  // Staging alone binds the private Git Worker for organization import history.
   ...R.getSomes({ CATALOGUE: O.fromUndefinedOr(bound.catalogue) }),
+  // The key the Decider scores a model fix with, read by `DeciderFromSettings`; none, and no fix shows a score.
   ...R.getSomes({ TYPESAFE_AI_API_KEY: O.fromUndefinedOr(bound.scoreKey) }),
   // The token the team channel's notice is posted with, read by `TeamChannelFromSettings`; none, and no channel is told.
   ...R.getSomes({ DISCORD_BOT_TOKEN: O.fromUndefinedOr(bound.channelToken) }),

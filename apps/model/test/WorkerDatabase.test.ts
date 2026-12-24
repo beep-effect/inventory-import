@@ -3,6 +3,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import type * as Config from "effect/Config"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -17,6 +18,7 @@ import { vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 import { modelsWorker } from "@inventory/model-app/Models"
@@ -75,8 +77,9 @@ it.effect(
       const DB = { prepare, batch: vi.fn() }
       const services = yield* modelServices(Domain.InMemory).pipe(
         Layer.build,
-        Effect.provideService(WorkerEnvironment, { DB })
+        Effect.provideService(WorkerEnvironment, { DB, CATALOGUE: { catalogue: vi.fn() } })
       )
+      expect(O.isSome(Context.getOption(services, CatalogueHistory))).toBe(true)
       const { fetch } = yield* modelsWorker.pipe(Effect.provideContext(services))
       expect(SQL.D1Layer).toHaveBeenCalledTimes(1)
       expect(prepare).not.toHaveBeenCalled()

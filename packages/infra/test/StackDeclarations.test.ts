@@ -784,6 +784,7 @@ layer(
       expect(resourceProps(stack, "Database")).toMatchObject({
         importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
       })
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.CATALOGUE")
       const modelEndpoint = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_ENDPOINT)
       const modelHeaders = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_HEADERS)
       expect(modelEndpoint).toBe(endpoint)
@@ -876,6 +877,7 @@ layer(
       })
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("domain")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_EMAIL")
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.CATALOGUE")
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_EMAIL_FROM")
       expect(resourceProps(stack, "AuthSender")).toMatchObject({
         name: "mail.auth-integration.example.test",
@@ -930,6 +932,7 @@ layer(
         workersDev: true,
         env: { ...bindings, AUTH_TRIAL_ACCESS_ONLY: "true", MODEL: { LogicalId: "ModelWorker" } }
       })
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.CATALOGUE")
       expect(resourceProps(stack, "ModelWorker")).toMatchObject({ workersDev: false, env: bindings })
       expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({
         orgId: "org-synthetic",
@@ -1280,6 +1283,7 @@ layer(
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "protect")
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.CATALOGUE")
       expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "protect")
       expect(stack.resources.Website).toHaveProperty("RemovalPolicy", "destroy")
     })
@@ -1447,6 +1451,7 @@ layer(
         importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
       })
       expect(stack.resources.Database).toHaveProperty("RemovalPolicy", "destroy")
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.CATALOGUE")
       expect(stack.resources.ModelWorker).toHaveProperty("RemovalPolicy", "destroy")
       expect(stack.resources).not.toHaveProperty("AuthTrialProject")
       expect(stack.resources).not.toHaveProperty("AuthDatabase")

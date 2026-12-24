@@ -132,14 +132,15 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A | Domain.Platform
           )
         })
       ).pipe(Layer.provide(ModelLogging))
+      const catalogStores = O.match(departure.history, {
+        onNone: () => CatalogStoresD1,
+        onSome: (history) => Layer.merge(CatalogStoresD1, history.layer(departure.records))
+      })
       const models = modelsOn({
         departure,
         platform,
         sessions: signedIn,
-        catalogStores: O.match(departure.history, {
-          onNone: () => CatalogStoresD1,
-          onSome: (history) => Layer.merge(CatalogStoresD1, history.layer(departure.records))
-        }),
+        catalogStores,
         accessStores: signedIn,
         demoClaims: { grant: (invitationId) => Effect.flatMap(database, (db) => demoClaims(db).grant(invitationId)) },
         knowledgeStores: KnowledgeStoresD1,
@@ -148,7 +149,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A | Domain.Platform
       })
       // The item seed's cron reads the items stored before the model from the same database the models write, and the
       // probe recheck's cron reads the knowledge model's version rows and probes as the model does.
-      return Layer.mergeAll(models, CatalogStoresD1, ItemsBeforeTheModelD1, KnowledgeStoresD1, ModelObservability).pipe(
+      return Layer.mergeAll(models, catalogStores, ItemsBeforeTheModelD1, KnowledgeStoresD1, ModelObservability).pipe(
         Layer.provide(sql)
       )
     })
