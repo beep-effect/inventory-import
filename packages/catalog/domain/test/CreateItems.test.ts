@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -22,10 +23,12 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
+import * as DurableClock from "effect/workflow/DurableClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
-import { Story, type StoryFailure } from "@alchemy.run/domain/Story"
+import type { StoryFailure } from "@alchemy.run/domain/Story"
+import { Story } from "@alchemy.run/domain/Story"
 
 import * as English from "@beep/locale/English"
 
@@ -173,6 +176,9 @@ it.effect(
       ),
       Story.then(ref, confirmed, written)
     ] as const
+    // Story.advance fires workflow timers. Use the durable host threshold so the 10 s and 30 s
+    // retries also suspend the workflow instead of blocking the story on an activity sleep.
+    const durable = Effect.provideService(DurableClock.InMemoryThreshold, Duration.zero)
     const attempt = Story.call(CatalogueHistory.write, { entry })
     const outage = Story.fail(CatalogueHistory.write, StorageUnavailable.make({ during: "Write" }))
     yield* story(
@@ -186,7 +192,7 @@ it.effect(
       Story.succeed(CatalogueHistory.write, O.some({ commit: "1234567890123456789012345678901234567890" })),
       Story.advance("2 hours"),
       completed
-    )
+    ).pipe(durable)
     yield* story(
       ...start,
       attempt,
@@ -196,7 +202,7 @@ it.effect(
       Story.succeed(CatalogueHistory.write, O.none()),
       Story.advance("2 hours"),
       completed
-    )
+    ).pipe(durable)
   })
 )
 

@@ -32,7 +32,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
-import { Story, type StoryFailure } from "@alchemy.run/domain/Story"
+import type { StoryFailure } from "@alchemy.run/domain/Story"
+import { Story } from "@alchemy.run/domain/Story"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -62,7 +63,11 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
-import { CatalogueEntry, CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
+import {
+  CatalogueAction,
+  CatalogueEntry,
+  CatalogueKey
+} from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -384,18 +389,22 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
     "writes one file per completed press and never repeats the walk on restart",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* walkedAfter("Replaced")
-      expect(run.history).toMatchObject([
+      const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
+      const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+      const created = CatalogueAction.cases.Created.make({ version: `${confirmId}/2/0`, fields: ready.item })
+      const updated = CatalogueAction.cases.Updated.make({ version: `${confirmId}/3/0`, fields: update.item })
+      expect(run.history).toEqual([
         {
           key: { organizationId, importId, change: 1 },
-          result: { _tag: "ImportIn", created: 1, updated: 1, already: 1, notImported: 1 },
-          actions: [{ _tag: "Created" }, { _tag: "Updated" }]
+          result: ImportNotice.cases.ImportIn.make({ created: 1, updated: 1, already: 1, notImported: 1 }),
+          actions: [created, updated]
         },
         {
           key: { organizationId, importId, change: 2 },
-          result: { _tag: "ImportTakenBack", removed: 1, restored: 0, kept: 0, keptReplaced: 1 },
+          result: ImportNotice.cases.ImportTakenBack.make({ removed: 1, restored: 0, kept: 0, keptReplaced: 1 }),
           actions: [
-            { _tag: "Kept", sku: run.replaced, why: "ReplacedChangedSince" },
-            { _tag: "Removed", sku: run.created }
+            CatalogueAction.cases.Kept.make({ sku: run.replaced, after: updated.version, why: "ReplacedChangedSince" }),
+            CatalogueAction.cases.Removed.make({ sku: run.created, after: created.version })
           ]
         }
       ])
