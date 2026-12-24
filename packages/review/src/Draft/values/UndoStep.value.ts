@@ -36,6 +36,7 @@ export const undoLabelMax = 200
  *
  * One thing the person did, as undo holds it: the decisions its rows had before, and where focus returns.
  *
+ * @see {@link UndoStep.Encoded} for fields such as `label` and `notice`
  * @category models
  */
 export const UndoStep = S.Struct({
@@ -52,6 +53,7 @@ export declare namespace UndoStep {
   /**
    * `UndoStep` as it is encoded.
    *
+   * @see {@link UndoStep} for the schema that checks fields such as `label` and `notice`
    * @category models
    */
   export interface Encoded {

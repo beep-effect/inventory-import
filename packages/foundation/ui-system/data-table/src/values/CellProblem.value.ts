@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  *
  * What a kit could not take of the cells it was given. Every kit is tested to have none.
  *
+ * @see {@link CellProblem.Encoded} for the input alternatives including `CellShapeRefused.Encoded` and `CellNamedTwice.Encoded`
  * @category models
  */
 export const CellProblem = S.TaggedUnion({
@@ -115,6 +116,7 @@ export declare namespace CellProblem {
   /**
    * `CellProblem` on the wire.
    *
+   * @see {@link CellProblem} for the schema that distinguishes the cases including `CellShapeRefused.Encoded` and `CellNamedTwice.Encoded`
    * @category models
    */
   export type Encoded = CellShapeRefused.Encoded | CellNamedTwice.Encoded | NotACellName.Encoded

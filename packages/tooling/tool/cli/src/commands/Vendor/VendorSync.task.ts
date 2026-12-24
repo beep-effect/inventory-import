@@ -71,6 +71,7 @@ import {
  *
  * What `vendor sync` says: each package it wrote, then the commit it copied from.
  *
+ * @see {@link VendorSyncFinding.Encoded} for the input alternatives `Vendored.Encoded` and `From.Encoded`
  * @category models
  */
 export const VendorSyncFinding = S.TaggedUnion({
@@ -146,6 +147,7 @@ export declare namespace VendorSyncFinding {
   /**
    * The encoded form accepted by the `VendorSyncFinding` schema.
    *
+   * @see {@link VendorSyncFinding} for the schema that distinguishes the cases `Vendored.Encoded` and `From.Encoded`
    * @category models
    */
   export type Encoded = Vendored.Encoded | From.Encoded

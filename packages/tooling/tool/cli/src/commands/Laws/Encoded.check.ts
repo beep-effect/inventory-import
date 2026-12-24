@@ -93,6 +93,7 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
  * What is wrong with a drift test: it is missing, it is not what the written-out Encoded types give, or no schema of
  * its package writes its Encoded out, so it is not needed.
  *
+ * @see {@link StaleReason.Encoded} for the input alternatives including `"Missing"` and `"Stale"`
  * @category models
  */
 export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
@@ -113,6 +114,7 @@ export declare namespace StaleReason {
   /**
    * The encoded value of `StaleReason`, written out.
    *
+   * @see {@link StaleReason} for the schema that distinguishes the cases including `"Missing"` and `"Stale"`
    * @category models
    */
   export type Encoded = "Missing" | "Stale" | "Unneeded"
@@ -125,6 +127,7 @@ export declare namespace StaleReason {
  *
  * What `laws encoded` finds: every package's drift test is current, or what is wrong with one.
  *
+ * @see {@link EncodedFinding.Encoded} for the cases tagged `Clean` and `Wrote` among others
  * @category models
  */
 export const EncodedFinding = S.TaggedUnion({
@@ -171,6 +174,7 @@ export declare namespace EncodedFinding {
   /**
    * The encoded form accepted by the `EncodedFinding` schema.
    *
+   * @see {@link EncodedFinding} for the schema that checks the cases tagged `Clean` and `Wrote` among others
    * @category models
    */
   export type Encoded =
@@ -188,6 +192,7 @@ export declare namespace EncodedFinding {
  *
  * Selects whether to write drift tests and whether to read one package or the entire workspace.
  *
+ * @see {@link EncodedRun.Encoded} for the `write` and `only` fields
  * @category models
  */
 export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique symbol }>()(
@@ -207,6 +212,7 @@ export declare namespace EncodedRun {
   /**
    * The encoded value of `EncodedRun`, written out.
    *
+   * @see {@link EncodedRun} for the schema that checks the `write` and `only` fields
    * @category models
    */
   export interface Encoded {

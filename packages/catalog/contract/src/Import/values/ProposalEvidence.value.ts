@@ -54,6 +54,7 @@ const costsFitFilled = S.makeFilter(
  *
  * File facts behind a proposal, or the original wording of a stored suggestion.
  *
+ * @see {@link ProposalEvidence.Encoded} for the input alternatives including `TrimSpaces.Encoded` and `EquivalentSpelling.Encoded`
  * @category models
  */
 export const ProposalEvidence = S.Union([
@@ -923,6 +924,7 @@ export declare namespace ProposalEvidence {
   /**
    * The encoded form accepted by the `ProposalEvidence` schema.
    *
+   * @see {@link ProposalEvidence} for the schema that distinguishes the cases including `TrimSpaces.Encoded` and `EquivalentSpelling.Encoded`
    * @category models
    */
   export type Encoded =

@@ -19,6 +19,7 @@ import { $I } from "../internal/identity.ts"
  * The offers a property inherits: its value type's, where the kit's entry for its value type (of the same data type)
  * says them (`FromValueType`), else the floor's for its data type (`FromDataType`), which the kit gives by the tag.
  *
+ * @see {@link OffersLevel.Encoded} for the input alternatives `FromValueType.Encoded` and `FromDataType.Encoded`
  * @category models
  */
 export const OffersLevel = S.TaggedUnion({
@@ -85,6 +86,7 @@ export declare namespace OffersLevel {
   /**
    * Encoded form of {@link OffersLevel}.
    *
+   * @see {@link OffersLevel} for the schema that distinguishes the cases `FromValueType.Encoded` and `FromDataType.Encoded`
    * @category models
    */
   export type Encoded = FromValueType.Encoded | FromDataType.Encoded

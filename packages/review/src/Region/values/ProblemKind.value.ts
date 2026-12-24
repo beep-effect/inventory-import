@@ -14,6 +14,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Amber for a choice only the person can make, red for a value that cannot be imported as it is.
  *
+ * @see {@link ProblemTone.Encoded} for the input alternatives `"Decision"` and `"Blocker"`
  * @category models
  */
 export const ProblemTone = LiteralKit(["Decision", "Blocker"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace ProblemTone {
   /**
    * The encoded value of `ProblemTone`, written out.
    *
+   * @see {@link ProblemTone} for the schema that distinguishes the cases `"Decision"` and `"Blocker"`
    * @category models
    */
   export type Encoded = "Decision" | "Blocker"
@@ -39,6 +41,7 @@ export declare namespace ProblemTone {
  *
  * One reason a row can need the person. `label` is the tag in the Problem column: three words or fewer.
  *
+ * @see {@link ProblemKind.Encoded} for fields such as `id` and `label`
  * @category models
  */
 export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace ProblemKind {
   /**
    * `ProblemKind` as it is encoded.
    *
+   * @see {@link ProblemKind} for the schema that checks fields such as `id` and `label`
    * @category models
    */
   export interface Encoded {

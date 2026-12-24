@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The five things a confirm can have done with a row.
  *
+ * @see {@link OutcomeKind.Encoded} for the input alternatives including `"Created"` and `"Updated"`
  * @category models
  */
 export const OutcomeKind = LiteralKit(["Created", "Updated", "Already", "NotImported", "TakenBack"]).pipe(
@@ -28,6 +29,7 @@ export declare namespace OutcomeKind {
   /**
    * The encoded value of `OutcomeKind`, written out.
    *
+   * @see {@link OutcomeKind} for the schema that distinguishes the cases including `"Created"` and `"Updated"`
    * @category models
    */
   export type Encoded = "Created" | "Updated" | "Already" | "NotImported" | "TakenBack"

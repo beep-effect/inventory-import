@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  * A piece of the page's code could not be loaded: after a deploy, the page asks for a chunk that is no longer served.
  * `cause` is what the browser rejected with, kept whole with its stack for the log; it stays in the page.
  *
+ * @see {@link ChunkNotLoaded.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly brand: unique symbol }>(
@@ -46,6 +47,7 @@ export declare namespace ChunkNotLoaded {
   /**
    * `ChunkNotLoaded` as it is encoded.
    *
+   * @see {@link ChunkNotLoaded} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {

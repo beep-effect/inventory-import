@@ -50,6 +50,7 @@ import {
  * There is no `/proc` on this host, or this process's own stat is not there. `reason` is the sentence a record keeps
  * in place of a number.
  *
+ * @see {@link ProcUnreadable.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class ProcUnreadable extends S.TaggedError<ProcUnreadable, { readonly brand: unique symbol }>(
@@ -64,6 +65,7 @@ export declare namespace ProcUnreadable {
   /**
    * `ProcUnreadable` as it is written.
    *
+   * @see {@link ProcUnreadable} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

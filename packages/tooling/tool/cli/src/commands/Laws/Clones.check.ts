@@ -66,6 +66,7 @@ const decodeReport = S.decodeUnknownResult(S.fromJsonString(DupesReport))
  * What `laws clones` finds: none, with the count of files read; or a refusal with the totals and then each group by
  * its fingerprint and the places of its copies; or that fallow failed or printed a report the law cannot read.
  *
+ * @see {@link ClonesFinding.Encoded} for the cases tagged `NoClones` and `Refused` among others
  * @category models
  */
 export const ClonesFinding = S.TaggedUnion({
@@ -99,6 +100,7 @@ export declare namespace ClonesFinding {
   /**
    * `ClonesFinding` encoded.
    *
+   * @see {@link ClonesFinding} for the schema that checks the cases tagged `NoClones` and `Refused` among others
    * @category models
    */
   export type Encoded =

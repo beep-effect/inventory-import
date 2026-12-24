@@ -39,6 +39,7 @@ export { operatorsFor } from "./values/CatalogColumn.value.ts"
  *
  * A request the assistant could turn into changes, and who read it.
  *
+ * @see {@link ViewAnswer.Encoded} for fields such as `changes` and `answeredBy`
  * @category models
  */
 export class ViewAnswer extends S.Opaque<ViewAnswer, { readonly brand: unique symbol }>()(
@@ -57,6 +58,7 @@ export declare namespace ViewAnswer {
   /**
    * `ViewAnswer` on the wire.
    *
+   * @see {@link ViewAnswer} for the schema that checks fields such as `changes` and `answeredBy`
    * @category models
    */
   export interface Encoded {
@@ -73,6 +75,7 @@ export declare namespace ViewAnswer {
  *
  * A request the assistant would not apply, said for the person. Nothing in the view changes.
  *
+ * @see {@link ViewRefusal.Encoded} for fields such as `reason` and `answeredBy`
  * @category models
  */
 export class ViewRefusal extends S.Opaque<ViewRefusal, { readonly brand: unique symbol }>()(
@@ -93,6 +96,7 @@ export declare namespace ViewRefusal {
   /**
    * `ViewRefusal` on the wire.
    *
+   * @see {@link ViewRefusal} for the schema that checks fields such as `reason` and `answeredBy`
    * @category models
    */
   export interface Encoded {
@@ -109,6 +113,7 @@ export declare namespace ViewRefusal {
  *
  * The outcome of a request: changes to apply, or a refusal. Answered with 200 either way.
  *
+ * @see {@link ViewOutcome.Encoded} for the result carrying a view answer or a refusal
  * @category models
  */
 export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).pipe(
@@ -124,6 +129,7 @@ export declare namespace ViewOutcome {
   /**
    * `ViewOutcome` on the wire.
    *
+   * @see {@link ViewOutcome} for the schema that checks the result carrying a view answer or a refusal
    * @category models
    */
   export type Encoded = Result.Result<ViewAnswer.Encoded, ViewRefusal.Encoded>

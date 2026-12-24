@@ -14,6 +14,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * The messages and parameters used by review-region controls.
  *
+ * @see {@link RegionControl.Encoded} for the cases tagged `MatchToImport` and `NotReady` among others
  * @category models
  */
 export const RegionControl = S.TaggedUnion({
@@ -216,6 +217,7 @@ export declare namespace RegionControl {
   /**
    * A review-region control message tag and its parameters before decoding.
    *
+   * @see {@link RegionControl} for the schema that checks the cases tagged `MatchToImport` and `NotReady` among others
    * @category models
    */
   export type Encoded =

@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * The key a browser chooses for one file, so a begin sent twice is one upload.
  *
+ * @see {@link UploadKey.Encoded} for the upload key supplied as a string
  * @category models
  */
 export const UploadKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -29,6 +30,7 @@ export declare namespace UploadKey {
   /**
    * The encoded value of `UploadKey`, written out.
    *
+   * @see {@link UploadKey} for the schema that checks the upload key supplied as a string
    * @category models
    */
   export type Encoded = string

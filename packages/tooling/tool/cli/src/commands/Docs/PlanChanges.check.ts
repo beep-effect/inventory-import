@@ -57,6 +57,7 @@ const line = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, 
  *
  * What `docs check` finds when it holds the plans against `main`.
  *
+ * @see {@link PlanChangesFinding.Encoded} for the input alternatives including `RowChanged.Encoded` and `RowRemoved.Encoded`
  * @category models
  */
 export const PlanChangesFinding = S.TaggedUnion({
@@ -326,6 +327,7 @@ export declare namespace PlanChangesFinding {
   /**
    * The encoded form accepted by the `PlanChangesFinding` schema.
    *
+   * @see {@link PlanChangesFinding} for the schema that distinguishes the cases including `RowChanged.Encoded` and `RowRemoved.Encoded`
    * @category models
    */
   export type Encoded =

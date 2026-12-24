@@ -44,7 +44,7 @@ const invalid: {
  * **Details**
  *
  * Models the `<name>@<version>[+<integrity>]` triple in its `package.json` field form. Shares
- * `SemVer.PinnableVersionString` and `CorepackIntegrityHash` with `@beep/npm-spec`'s `PackageManagerPin`, while
+ * {@link SemVer.PinnableVersionString} and {@link CorepackIntegrityHash} with `@beep/npm-spec`'s `PackageManagerPin`, while
  * accepting any lowercase manager name so real published manifests remain representable.
  *
  * **Example** (Construct a package manager pin without integrity)
@@ -57,6 +57,7 @@ const invalid: {
  * pm.hasIntegrity // => false
  * ```
  *
+ * @see {@link PackageManager.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class PackageManager extends S.Class<PackageManager, { readonly brand: unique symbol }>($I.id("PackageManager"))(
@@ -177,6 +178,7 @@ export declare namespace PackageManager {
   /**
    * `PackageManager` as it is encoded.
    *
+   * @see {@link PackageManager} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {

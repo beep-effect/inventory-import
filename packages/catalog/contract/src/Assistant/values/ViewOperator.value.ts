@@ -14,6 +14,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Every comparison a filter may use. Which of them a column allows is `operatorsFor` its type.
  *
+ * @see {@link ViewOperator.Encoded} for the input alternatives including `"iLike"` and `"notILike"`
  * @category models
  */
 export const ViewOperator = FilterOperator.pick([
@@ -40,6 +41,7 @@ export declare namespace ViewOperator {
   /**
    * The encoded value of `ViewOperator`, written out.
    *
+   * @see {@link ViewOperator} for the schema that distinguishes the cases including `"iLike"` and `"notILike"`
    * @category models
    */
   export type Encoded =

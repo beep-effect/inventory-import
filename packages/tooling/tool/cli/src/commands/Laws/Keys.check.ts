@@ -33,6 +33,7 @@ const pattern = "sk-or-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|-----BEGIN [
  *
  * What `laws keys` finds: nothing, or a refusal and each place a key-shaped string is. Never the string.
  *
+ * @see {@link KeysFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const KeysFinding = S.TaggedUnion({
@@ -125,6 +126,7 @@ export declare namespace KeysFinding {
   /**
    * The encoded form accepted by the `KeysFinding` schema.
    *
+   * @see {@link KeysFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded

@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * // => "tokenize"
  * ```
  *
+ * @see {@link WinkWorkflowObservationOptions.Encoded} for the `name` field
  * @category models
  */
 export class WinkWorkflowObservationOptions extends S.Opaque<
@@ -54,6 +55,7 @@ export declare namespace WinkWorkflowObservationOptions {
   /**
    * Encoded representation of {@link WinkWorkflowObservationOptions}.
    *
+   * @see {@link WinkWorkflowObservationOptions} for the schema that checks the `name` field
    * @category models
    */
   export interface Encoded {
@@ -73,6 +75,7 @@ export declare namespace WinkWorkflowObservationOptions {
  * // => false
  * ```
  *
+ * @see {@link WinkToolObservationOptions.Encoded} for fields such as `operation` and `retryable`
  * @category models
  */
 export class WinkToolObservationOptions extends S.Opaque<
@@ -98,6 +101,7 @@ export declare namespace WinkToolObservationOptions {
   /**
    * Encoded representation of {@link WinkToolObservationOptions}.
    *
+   * @see {@link WinkToolObservationOptions} for the schema that checks fields such as `operation` and `retryable`
    * @category models
    */
   export interface Encoded {

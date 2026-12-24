@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * a row's tag says `ready`, `out`, `stored` or what happened to it (`auto`, `accepted`, `kept`, `edited`, `chosen`).
  * `nothingNew` ends a review whose every row is already there, in place of the import button.
  *
+ * @see {@link ReviewWords.Encoded} for fields such as `needs` and `cannot`
  * @category models
  */
 export class ReviewWords extends S.Opaque<ReviewWords, { readonly brand: unique symbol }>()(
@@ -94,6 +95,7 @@ export declare namespace ReviewWords {
   /**
    * The encoded value of `ReviewWords`, written out.
    *
+   * @see {@link ReviewWords} for the schema that checks fields such as `needs` and `cannot`
    * @category models
    */
   export interface Encoded {

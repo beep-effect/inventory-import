@@ -18,6 +18,7 @@ import { ImportChange } from "./ImportChange.value.ts"
  *
  * A row to import: its values as they stand, and every value that differs from the file.
  *
+ * @see {@link ReadyRow.Encoded} for fields such as `id` and `line`
  * @category models
  */
 export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace ReadyRow {
   /**
    * `ReadyRow` as it is encoded.
    *
+   * @see {@link ReadyRow} for the schema that checks fields such as `id` and `line`
    * @category models
    */
   export interface Encoded {

@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * generation.pipe(Result.getOrThrow).at.pipe(O.isNone) // => true
  * ```
  *
+ * @see {@link Generation.Encoded} for fields such as `run` and `content`
  * @category models
  */
 export class Generation extends S.Opaque<Generation, { readonly brand: unique symbol }>()(
@@ -74,6 +75,7 @@ export declare namespace Generation {
   /**
    * Encoded generation record with the optional timestamp in epoch milliseconds.
    *
+   * @see {@link Generation} for the schema that checks fields such as `run` and `content`
    * @category models
    */
   export interface Encoded {

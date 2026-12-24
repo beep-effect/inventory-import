@@ -72,6 +72,7 @@ import { $I } from "../internal/identity.ts"
  * S.is(NanopubId)(`sha256:${Str.repeat(64)("a")}`) // => true
  * ```
  *
+ * @see {@link NanopubId.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const NanopubId = ContentHash.pipe(
@@ -87,6 +88,7 @@ export declare namespace NanopubId {
   /**
    * Encoded representation of {@link NanopubId}.
    *
+   * @see {@link NanopubId} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`
@@ -116,6 +118,7 @@ export declare namespace NanopubId {
  * metadata.publisher // => "https://example.org/publisher"
  * ```
  *
+ * @see {@link PublicationMetadata.Encoded} for fields such as `publisher` and `publishedAt`
  * @category models
  */
 export class PublicationMetadata extends S.Opaque<PublicationMetadata, { readonly brand: unique symbol }>()(
@@ -139,6 +142,7 @@ export declare namespace PublicationMetadata {
   /**
    * Encoded representation of {@link PublicationMetadata}.
    *
+   * @see {@link PublicationMetadata} for the schema that checks fields such as `publisher` and `publishedAt`
    * @category models
    */
   export interface Encoded {
@@ -294,6 +298,9 @@ export const mintNanopubId: {
  * NanopubIris.equivalence(nanopubIris(id), nanopubIris(id)) // => true
  * ```
  *
+ * @see {@link NanopubIris.Encoded} for fields such as `publication` and `head`
+ * @see {@link NanopubId} for the identifier used to derive the IRIs
+ * @see {@link nanopubIris} for how to derive the IRIs from a publication identifier
  * @category models
  */
 export class NanopubIris extends S.Opaque<NanopubIris, { readonly brand: unique symbol }>()(
@@ -316,6 +323,7 @@ export declare namespace NanopubIris {
   /**
    * Encoded representation of {@link NanopubIris}.
    *
+   * @see {@link NanopubIris} for the schema that checks fields such as `publication` and `head`
    * @category models
    */
   export interface Encoded {
@@ -369,6 +377,7 @@ export const nanopubIris = (id: NanopubId): NanopubIris => {
  * NanopubProfileTerm.is("np:hasAssertion") // => true
  * ```
  *
+ * @see {@link NanopubProfileTerm.Encoded} for the RDF and nanopublication terms used by the profile
  * @category models
  */
 // literal-case: RDF vocabulary CURIEs (rdf, np, prov, dcterms, xsd) and this registry's epistemic terms, as published
@@ -395,6 +404,7 @@ export declare namespace NanopubProfileTerm {
   /**
    * Encoded representation of {@link NanopubProfileTerm}.
    *
+   * @see {@link NanopubProfileTerm} for the schema that checks the RDF and nanopublication terms used by the profile
    * @category models
    */
   export type Encoded =
@@ -425,6 +435,7 @@ export declare namespace NanopubProfileTerm {
  * NanopubRefusal.is("StalePublicationId") // => true
  * ```
  *
+ * @see {@link NanopubRefusal.Encoded} for the input alternatives including `"BlankGraphName"` and `"PublicationCount"`
  * @category models
  */
 export const NanopubRefusal = LiteralKit([
@@ -454,6 +465,7 @@ export declare namespace NanopubRefusal {
   /**
    * Encoded representation of {@link NanopubRefusal}.
    *
+   * @see {@link NanopubRefusal} for the schema that distinguishes the cases including `"BlankGraphName"` and `"PublicationCount"`
    * @category models
    */
   export type Encoded =
@@ -485,6 +497,7 @@ export declare namespace NanopubRefusal {
  * NanopubRefused.make({ reason: "PublicationCount", input: Rdf.makeDataset([]) })._tag // => "Refused"
  * ```
  *
+ * @see {@link NanopubRefused.Encoded} for fields such as `_tag` and `reason`
  * @category models
  */
 export class NanopubRefused extends S.Opaque<NanopubRefused, { readonly brand: unique symbol }>()(
@@ -504,6 +517,7 @@ export declare namespace NanopubRefused {
   /**
    * Encoded representation of {@link NanopubRefused}.
    *
+   * @see {@link NanopubRefused} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -535,6 +549,7 @@ export declare namespace NanopubRefused {
  * foreign._tag // => "Foreign"
  * ```
  *
+ * @see {@link NanopubForeign.Encoded} for fields such as `_tag` and `publication`
  * @category models
  */
 export class NanopubForeign extends S.Opaque<NanopubForeign, { readonly brand: unique symbol }>()(
@@ -554,6 +569,7 @@ export declare namespace NanopubForeign {
   /**
    * Encoded representation of {@link NanopubForeign}.
    *
+   * @see {@link NanopubForeign} for the schema that checks fields such as `_tag` and `publication`
    * @category models
    */
   export interface Encoded {
@@ -575,6 +591,7 @@ export declare namespace NanopubForeign {
  * NanopubNormalized.make({ dataset: Rdf.makeDataset([]), residual: Rdf.makeDataset([]) })._tag // => "Normalized"
  * ```
  *
+ * @see {@link NanopubNormalized.Encoded} for fields such as `_tag` and `dataset`
  * @category models
  */
 export class NanopubNormalized extends S.Opaque<NanopubNormalized, { readonly brand: unique symbol }>()(
@@ -592,6 +609,7 @@ export declare namespace NanopubNormalized {
   /**
    * Encoded representation of {@link NanopubNormalized}.
    *
+   * @see {@link NanopubNormalized} for the schema that checks fields such as `_tag` and `dataset`
    * @category models
    */
   export interface Encoded {
@@ -617,6 +635,7 @@ export declare namespace NanopubNormalized {
  * NanopubNormalizeResult.guards.Refused(result) // => true
  * ```
  *
+ * @see {@link NanopubNormalizeResult.Encoded} for the input alternatives including `NanopubNormalized.Encoded` and `NanopubForeign.Encoded`
  * @category models
  */
 export const NanopubNormalizeResult = S.Union([NanopubNormalized, NanopubForeign, NanopubRefused]).pipe(
@@ -632,6 +651,7 @@ export declare namespace NanopubNormalizeResult {
   /**
    * Encoded representation of {@link NanopubNormalizeResult}.
    *
+   * @see {@link NanopubNormalizeResult} for the schema that distinguishes the cases including `NanopubNormalized.Encoded` and `NanopubForeign.Encoded`
    * @category models
    */
   export type Encoded = NanopubNormalized.Encoded | NanopubForeign.Encoded | NanopubRefused.Encoded

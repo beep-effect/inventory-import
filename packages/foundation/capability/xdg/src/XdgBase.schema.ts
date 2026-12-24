@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
  * XdgBaseKind.is.State("State") // => true
  * ```
  *
+ * @see {@link XdgBaseKind.Encoded} for the accepted xdg base kind values
  * @category models
  */
 export const XdgBaseKind = LiteralKit(["Config", "Data", "Cache", "State", "Runtime"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace XdgBaseKind {
   /**
    * {@link XdgBaseKind} as it is encoded.
    *
+   * @see {@link XdgBaseKind} for the schema that checks the accepted xdg base kind values
    * @category models
    */
   export type Encoded = XdgBaseKind
@@ -62,6 +64,7 @@ export declare namespace XdgBaseKind {
  * XdgBaseEnv.make({ home: O.some("/srv/ada") }).value // => O.none()
  * ```
  *
+ * @see {@link XdgBaseEnv.Encoded} for the `value` and `home` fields
  * @category models
  */
 export class XdgBaseEnv extends S.Opaque<XdgBaseEnv, { readonly brand: unique symbol }>()(
@@ -87,6 +90,7 @@ export declare namespace XdgBaseEnv {
   /**
    * {@link XdgBaseEnv} as it is encoded.
    *
+   * @see {@link XdgBaseEnv} for the schema that checks the `value` and `home` fields
    * @category models
    */
   export interface Encoded {

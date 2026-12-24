@@ -59,6 +59,7 @@ const onTop = S.Array(S.String).pipe(
  * What `patches prove` finds for each patch: its test fails without it, passes without it, fails for a later
  * patch's sake, or did not run.
  *
+ * @see {@link PatchesProveFinding.Encoded} for the input alternatives including `Proved.Encoded` and `Held.Encoded`
  * @category models
  */
 export const PatchesProveFinding = S.TaggedUnion({
@@ -281,6 +282,7 @@ export declare namespace PatchesProveFinding {
   /**
    * The encoded form accepted by the `PatchesProveFinding` schema.
    *
+   * @see {@link PatchesProveFinding} for the schema that distinguishes the cases including `Proved.Encoded` and `Held.Encoded`
    * @category models
    */
   export type Encoded =

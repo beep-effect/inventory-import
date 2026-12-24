@@ -87,6 +87,7 @@ class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique sym
  * Decoded with `onExcessProperty: "error"` (`decodeStrict`): another include, another rule turned off, any other
  * option key, a third override or a missing one fails the decode.
  *
+ * @see {@link PluginOverrides.Encoded} for input fields such as `include` and `options`
  * @category models
  */
 export const PluginOverrides = S.Tuple([
@@ -114,6 +115,7 @@ export declare namespace PluginOverrides {
   /**
    * The overrides as the profile writes them.
    *
+   * @see {@link PluginOverrides} for the schema that checks input fields such as `include` and `options`
    * @category models
    */
   export type Encoded = readonly [

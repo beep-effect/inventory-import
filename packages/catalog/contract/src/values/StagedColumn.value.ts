@@ -21,6 +21,7 @@ export const lastColumnIndex = MAX_COLUMN
 /**
  * A column of the file: its position, Excel's letter and the heading as shown
  *
+ * @see {@link StagedColumn.Encoded} for fields such as `index` and `letter`
  * @category models
  */
 export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: unique symbol }>()(
@@ -55,6 +56,7 @@ export declare namespace StagedColumn {
   /**
    * The encoded value of `StagedColumn`, written out.
    *
+   * @see {@link StagedColumn} for the schema that checks fields such as `index` and `letter`
    * @category models
    */
   export interface Encoded {

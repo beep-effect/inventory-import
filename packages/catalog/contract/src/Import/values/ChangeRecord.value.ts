@@ -25,6 +25,7 @@ import { Change, ChangeHowWords } from "./Change.value.ts"
  *
  * One changed value of an imported row as the activity view shows it: the file it came from, when, and who.
  *
+ * @see {@link ChangeRecord.Encoded} for fields such as `importId` and `fileName`
  * @category models
  */
 export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace ChangeRecord {
   /**
    * `ChangeRecord` on the wire.
    *
+   * @see {@link ChangeRecord} for the schema that checks fields such as `importId` and `fileName`
    * @category models
    */
   export interface Encoded {

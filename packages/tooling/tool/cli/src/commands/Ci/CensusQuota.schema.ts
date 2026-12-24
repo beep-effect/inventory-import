@@ -27,6 +27,7 @@ const count = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * The calls the account may make to GitHub's REST API in the hour, how many of them are left, and when the count
  * starts again. Every session of the account draws on the same quota.
  *
+ * @see {@link CoreQuota.Encoded} for fields such as `limit` and `remaining`
  * @category models
  */
 export class CoreQuota extends S.Opaque<CoreQuota, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace CoreQuota {
   /**
    * `CoreQuota` on the wire.
    *
+   * @see {@link CoreQuota} for the schema that checks fields such as `limit` and `remaining`
    * @category models
    */
   export interface Encoded {
@@ -59,6 +61,7 @@ export declare namespace CoreQuota {
  * the runs whose jobs are not, the quota as it stood before the listing, and the budget given with `--budget`, none
  * when none was given.
  *
+ * @see {@link CallCount.Encoded} for fields such as `listing` and `cached`
  * @category models
  */
 export class CallCount extends S.Opaque<CallCount, { readonly brand: unique symbol }>()(
@@ -80,6 +83,7 @@ export declare namespace CallCount {
   /**
    * `CallCount` on the wire.
    *
+   * @see {@link CallCount} for the schema that checks fields such as `listing` and `cached`
    * @category models
    */
   export interface Encoded {
@@ -100,6 +104,8 @@ export declare namespace CallCount {
  * remained, or the budget, never more than remained); `reads` is how many runs not kept it reads now, the oldest first,
  * and `left` how many it leaves for the next census. A refused census reads none.
  *
+ * @see {@link CallPlan.Encoded} for fields such as `need` and `allowed`
+ * @see {@link CallCount} for the units used to budget requests
  * @category models
  */
 export class CallPlan extends S.Opaque<CallPlan, { readonly brand: unique symbol }>()(
@@ -116,6 +122,7 @@ export declare namespace CallPlan {
   /**
    * `CallPlan` on the wire.
    *
+   * @see {@link CallPlan} for the schema that checks fields such as `need` and `allowed`
    * @category models
    */
   export interface Encoded {
@@ -136,6 +143,8 @@ export declare namespace CallPlan {
  * followed, the calls made to GitHub, how many runs came from the cache, and the quota left at the end. While the
  * plan leaves runs for the next census, `reads` holds only part of the runs chosen.
  *
+ * @see {@link RunsWithJobs.Encoded} for fields such as `listed` and `reads`
+ * @see {@link CallPlan} for how the budget limits the runs read
  * @category models
  */
 export class RunsWithJobs extends S.Opaque<RunsWithJobs, { readonly brand: unique symbol }>()(
@@ -153,6 +162,7 @@ export declare namespace RunsWithJobs {
   /**
    * `RunsWithJobs` on the wire.
    *
+   * @see {@link RunsWithJobs} for the schema that checks fields such as `listed` and `reads`
    * @category models
    */
   export interface Encoded {
@@ -173,6 +183,8 @@ export declare namespace RunsWithJobs {
  * The census is none while the read left runs for the next census: a table of part of the runs would read as the
  * whole.
  *
+ * @see {@link CensusTake.Encoded} for the `census` and `read` fields
+ * @see {@link RunsWithJobs} for the read that may leave runs for the next census
  * @category models
  */
 export class CensusTake extends S.Opaque<CensusTake, { readonly brand: unique symbol }>()(
@@ -186,6 +198,7 @@ export declare namespace CensusTake {
   /**
    * `CensusTake` on the wire.
    *
+   * @see {@link CensusTake} for the schema that checks the `census` and `read` fields
    * @category models
    */
   export interface Encoded {

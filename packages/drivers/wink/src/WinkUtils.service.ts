@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Result of an n-gram analysis: the count of each n-gram, the total and the number of distinct n-grams.
  *
+ * @see {@link NGramResult.Encoded} for fields such as `ngrams` and `totalNGrams`
  * @category models
  */
 export class NGramResult extends S.Opaque<NGramResult, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace NGramResult {
   /**
    * Encoded representation of {@link NGramResult}.
    *
+   * @see {@link NGramResult} for the schema that checks fields such as `ngrams` and `totalNGrams`
    * @category models
    */
   export interface Encoded {
@@ -57,6 +59,7 @@ export declare namespace NGramResult {
 /**
  * Failure raised while calling wink-nlp-utils helpers.
  *
+ * @see {@link WinkUtilsError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class WinkUtilsError extends S.TaggedError<WinkUtilsError, { readonly brand: unique symbol }>(
@@ -120,6 +123,7 @@ export declare namespace WinkUtilsError {
   /**
    * Encoded representation of {@link WinkUtilsError}.
    *
+   * @see {@link WinkUtilsError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

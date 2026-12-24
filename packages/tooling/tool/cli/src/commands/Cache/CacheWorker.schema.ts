@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The token is redacted, so a call printed or formatted never shows it.
  *
+ * @see {@link WorkerCall.Encoded} for fields such as `api` and `team`
  * @category models
  */
 export class WorkerCall extends S.Opaque<WorkerCall, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace WorkerCall {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkerCall} for the schema that checks input fields such as `api` and `team`
    * @category models
    */
   export interface Encoded {
@@ -48,6 +50,7 @@ export declare namespace WorkerCall {
  *
  * Its status and its body's bytes.
  *
+ * @see {@link WorkerAnswer.Encoded} for the `status` and `body` fields
  * @category models
  */
 export class WorkerAnswer extends S.Opaque<WorkerAnswer, { readonly brand: unique symbol }>()(
@@ -63,6 +66,7 @@ export declare namespace WorkerAnswer {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkerAnswer} for the schema that checks input fields such as `status` and `body`
    * @category models
    */
   export interface Encoded {
@@ -78,6 +82,7 @@ export declare namespace WorkerAnswer {
  *
  * Only its code is read, such as `read_only`.
  *
+ * @see {@link WorkerRefusal.Encoded} for the `code` field
  * @category models
  */
 export class WorkerRefusal extends S.Opaque<WorkerRefusal, { readonly brand: unique symbol }>()(
@@ -90,6 +95,7 @@ export declare namespace WorkerRefusal {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkerRefusal} for the schema that checks input field `code`
    * @category models
    */
   export interface Encoded {
@@ -112,6 +118,7 @@ export const refusalCodeOf = (text: string): O.Option<string> =>
  *
  * `cache probe` stores its bytes under the SHA-256 of a random value, which no turbo task's hash (16 digits) can be.
  *
+ * @see {@link ArtifactHash.Encoded} for the artifact hash supplied as a string
  * @category models
  */
 export const ArtifactHash = S.String.check(
@@ -123,6 +130,7 @@ export declare namespace ArtifactHash {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link ArtifactHash} for the schema that checks the artifact hash supplied as a string
    * @category models
    */
   export type Encoded = string

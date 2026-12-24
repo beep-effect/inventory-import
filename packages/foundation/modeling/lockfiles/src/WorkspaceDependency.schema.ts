@@ -35,6 +35,8 @@ import { $I } from "./internal/identity.ts"
  * edge.constraint // => "workspace:*"
  * ```
  *
+ * @see {@link WorkspaceDependency.Encoded} for fields such as `from` and `to`
+ * @see {@link DependencyField} for the manifest section that introduced the dependency
  * @category models
  */
 export class WorkspaceDependency extends S.Class<WorkspaceDependency, { readonly brand: unique symbol }>(
@@ -137,6 +139,7 @@ export declare namespace WorkspaceDependency {
   /**
    * `WorkspaceDependency` as it is encoded.
    *
+   * @see {@link WorkspaceDependency} for the schema that checks fields such as `from` and `to`
    * @category models
    */
   export interface Encoded {

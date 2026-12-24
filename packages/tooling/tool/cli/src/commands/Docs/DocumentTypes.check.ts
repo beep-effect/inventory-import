@@ -65,6 +65,7 @@ const frontmatterKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The f
  *
  * A folder whose README names, for a person, the words a key of its packets' frontmatter takes.
  *
+ * @see {@link ReadmeFolder.Encoded} for the input alternatives `"goals"` and `"explorations"`
  * @category models
  */
 export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
@@ -77,6 +78,7 @@ export declare namespace ReadmeFolder {
   /**
    * The encoded value of `ReadmeFolder`, written out.
    *
+   * @see {@link ReadmeFolder} for the schema that distinguishes the cases `"goals"` and `"explorations"`
    * @category models
    */
   export type Encoded = "goals" | "explorations"
@@ -89,6 +91,7 @@ export declare namespace ReadmeFolder {
  *
  * A key whose words a README names: a packet's `status`, an exploration's `stage`.
  *
+ * @see {@link ReadmeKey.Encoded} for the input alternatives `"status"` and `"stage"`
  * @category models
  */
 // literal-case: names of Markdown frontmatter fields
@@ -102,6 +105,7 @@ export declare namespace ReadmeKey {
   /**
    * `ReadmeKey` encodes as `"status"` or `"stage"`.
    *
+   * @see {@link ReadmeKey} for the schema that distinguishes the cases `"status"` and `"stage"`
    * @category models
    */
   export type Encoded = "status" | "stage"
@@ -110,6 +114,7 @@ export declare namespace ReadmeKey {
 /**
  * How many documents of one type were held
  *
+ * @see {@link TypeHeld.Encoded} for the `type` and `documents` fields
  * @category models
  */
 export class TypeHeld extends S.Opaque<TypeHeld, { readonly brand: unique symbol }>()(
@@ -125,6 +130,7 @@ export declare namespace TypeHeld {
   /**
    * The encoded value of `TypeHeld`, written out.
    *
+   * @see {@link TypeHeld} for the schema that checks the `type` and `documents` fields
    * @category models
    */
   export interface Encoded {
@@ -143,6 +149,7 @@ export declare namespace TypeHeld {
  * `vocabulary`, a term outside the glossary terms folder, a README whose words for a key differ from the
  * schema's, or that every document holds.
  *
+ * @see {@link TypeFinding.Encoded} for the input alternatives including `TermDefinition.Encoded` and `MisplacedTerm.Encoded`
  * @category models
  */
 export const TypeFinding = S.TaggedUnion({
@@ -444,6 +451,7 @@ export declare namespace TypeFinding {
   /**
    * The encoded form accepted by the `TypeFinding` schema.
    *
+   * @see {@link TypeFinding} for the schema that distinguishes the cases including `TermDefinition.Encoded` and `MisplacedTerm.Encoded`
    * @category models
    */
   export type Encoded =

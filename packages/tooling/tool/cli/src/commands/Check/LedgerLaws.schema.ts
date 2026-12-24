@@ -30,6 +30,7 @@ import { LawRun } from "./LawsByFile.schema.ts"
  * name with `:check` after it. The list is the one the tooling package's `turbo.json` says it of ("Its ledger is
  * compared with main's"), held by the CLI's turbo cache test.
  *
+ * @see {@link LedgerLaw.Encoded} for the input alternatives including `"assertions"` and `"atom-builds"`
  * @category models
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
@@ -65,6 +66,7 @@ export declare namespace LedgerLaw {
   /**
    * `LedgerLaw` as it is written: the name of a command under `bun run beep laws`.
    *
+   * @see {@link LedgerLaw} for the schema that distinguishes the cases including `"assertions"` and `"atom-builds"`
    * @category models
    */
   export type Encoded =
@@ -101,6 +103,7 @@ export declare namespace LedgerLaw {
  * How one law ended in the run: `Passed`, or `Failed`, whether it found problems or could not do its work (it printed
  * why either way).
  *
+ * @see {@link LawOutcome.Encoded} for the input alternatives `"Passed"` and `"Failed"`
  * @category models
  */
 // literal-case: the two words a verdict prints
@@ -114,6 +117,7 @@ export declare namespace LawOutcome {
   /**
    * `LawOutcome` as it is written.
    *
+   * @see {@link LawOutcome} for the schema that distinguishes the cases `"Passed"` and `"Failed"`
    * @category models
    */
   export type Encoded = "Passed" | "Failed"
@@ -127,6 +131,7 @@ export declare namespace LawOutcome {
  * What one law of the run answered, under its own name: whether it passed, how long it took, and whether it was run
  * by file or whole. What it found is what it printed, as it prints alone; the verdict is the line said after it.
  *
+ * @see {@link LawVerdict.Encoded} for fields such as `law` and `outcome`
  * @category models
  */
 export class LawVerdict extends S.Class<LawVerdict, { readonly brand: unique symbol }>($I.id("LawVerdict"))(
@@ -152,6 +157,7 @@ export declare namespace LawVerdict {
   /**
    * `LawVerdict` as it is written.
    *
+   * @see {@link LawVerdict} for the schema that checks fields such as `law` and `outcome`
    * @category models
    */
   export interface Encoded {
@@ -178,6 +184,7 @@ export const ledgerLawTask = (law: LedgerLaw): string => `${law}:check`
  * What a worker thread answers for one law: whether it passed, how long it took there, and every line it printed, in
  * order, held so that the run prints it whole under the law's name.
  *
+ * @see {@link LawAnswer.Encoded} for fields such as `outcome` and `took`
  * @category models
  */
 export class LawAnswer extends S.Class<LawAnswer, { readonly brand: unique symbol }>($I.id("LawAnswer"))(
@@ -193,6 +200,7 @@ export declare namespace LawAnswer {
   /**
    * `LawAnswer` as it is written.
    *
+   * @see {@link LawAnswer} for the schema that checks fields such as `outcome` and `took`
    * @category models
    */
   export interface Encoded {

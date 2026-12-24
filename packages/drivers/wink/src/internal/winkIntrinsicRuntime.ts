@@ -71,6 +71,7 @@ const OovMethod = S.declare<(form: string) => unknown>((value): value is (form: 
 /**
  * Driver-private procedural SDK handle, never a serialized or product-domain value.
  *
+ * @see {@link IntrinsicCache.Encoded} for the `hasSamePOS` and `isOOV` fields
  * @category models
  */
 export class IntrinsicCache extends S.Opaque<IntrinsicCache, { readonly brand: unique symbol }>()(
@@ -94,6 +95,7 @@ export declare namespace IntrinsicCache {
   /**
    * The encoded value of `IntrinsicCache`, written out: the two membership methods as the factory gave them.
    *
+   * @see {@link IntrinsicCache} for the schema that checks the `hasSamePOS` and `isOOV` fields
    * @category models
    */
   export interface Encoded {

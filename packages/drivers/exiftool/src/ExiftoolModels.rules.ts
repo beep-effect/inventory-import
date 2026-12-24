@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  * PositiveMilliseconds.is(0) // => false
  * ```
  *
+ * @see {@link PositiveMilliseconds.Encoded} for the positive milliseconds supplied as a number
  * @category models
  */
 export const PositiveMilliseconds = S.Finite.check(
@@ -55,6 +56,7 @@ export declare namespace PositiveMilliseconds {
   /**
    * {@link PositiveMilliseconds} as it is encoded.
    *
+   * @see {@link PositiveMilliseconds} for the schema that checks the positive milliseconds supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -74,6 +76,7 @@ export declare namespace PositiveMilliseconds {
  * O.isNone(EpochMilliseconds.decodeOption(-1)) // => true
  * ```
  *
+ * @see {@link EpochMilliseconds.Encoded} for the epoch milliseconds supplied as a number
  * @category models
  */
 export const EpochMilliseconds = S.Finite.check(
@@ -92,6 +95,7 @@ export declare namespace EpochMilliseconds {
   /**
    * {@link EpochMilliseconds} as it is encoded.
    *
+   * @see {@link EpochMilliseconds} for the schema that checks the epoch milliseconds supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -108,6 +112,7 @@ export declare namespace EpochMilliseconds {
  * TagCount.make(3) // => 3
  * ```
  *
+ * @see {@link TagCount.Encoded} for the tag count supplied as a number
  * @category models
  */
 export const TagCount = S.Int.check(
@@ -123,6 +128,7 @@ export declare namespace TagCount {
   /**
    * {@link TagCount} as it is encoded.
    *
+   * @see {@link TagCount} for the schema that checks the tag count supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -145,6 +151,8 @@ export declare namespace TagCount {
  * SafeTagName.is("tag=value") // => false
  * ```
  *
+ * @see {@link SafeTagName.Encoded} for the safe tag name supplied as a string
+ * @see {@link TagAssignment} for how the tag name is paired with its value
  * @category models
  */
 export const SafeTagName = S.String.check(
@@ -177,6 +185,7 @@ export declare namespace SafeTagName {
   /**
    * {@link SafeTagName} as it is encoded.
    *
+   * @see {@link SafeTagName} for the schema that checks the safe tag name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -199,6 +208,7 @@ export declare namespace SafeTagName {
  * ExiftoolWritableExtension.is("webm") // => false
  * ```
  *
+ * @see {@link ExiftoolWritableExtension.Encoded} for the input alternatives including `"png"` and `"jpg"`
  * @category models
  */
 // literal-case: file endings, which must equal the extension of the file exiftool writes
@@ -214,6 +224,7 @@ export declare namespace ExiftoolWritableExtension {
   /**
    * {@link ExiftoolWritableExtension} as it is encoded.
    *
+   * @see {@link ExiftoolWritableExtension} for the schema that distinguishes the cases including `"png"` and `"jpg"`
    * @category models
    */
   export type Encoded = "png" | "jpg" | "jpeg" | "gif" | "webp"
@@ -231,6 +242,8 @@ export declare namespace ExiftoolWritableExtension {
  * ExiftoolConfigInput.make({}).forceKillAfterMillis // => 2000
  * ```
  *
+ * @see {@link ExiftoolConfigInput.Encoded} for the `exiftoolPath` and `forceKillAfterMillis` fields
+ * @see {@link ExiftoolConfig} for the settings after defaults are applied
  * @category models
  */
 export class ExiftoolConfigInput extends S.Opaque<ExiftoolConfigInput, { readonly brand: unique symbol }>()(
@@ -258,6 +271,7 @@ export declare namespace ExiftoolConfigInput {
   /**
    * {@link ExiftoolConfigInput} as it is encoded: the overrides a caller may leave out.
    *
+   * @see {@link ExiftoolConfigInput} for the schema that checks the `exiftoolPath` and `forceKillAfterMillis` fields
    * @category models
    */
   export interface Encoded {
@@ -278,6 +292,8 @@ export declare namespace ExiftoolConfigInput {
  * // => "/usr/bin/exiftool"
  * ```
  *
+ * @see {@link ExiftoolConfig.Encoded} for the `exiftoolPath` and `forceKillAfterMillis` fields
+ * @see {@link ExiftoolConfigInput} for the overrides accepted before resolving defaults
  * @category models
  */
 export class ExiftoolConfig extends S.Opaque<ExiftoolConfig, { readonly brand: unique symbol }>()(
@@ -301,6 +317,7 @@ export declare namespace ExiftoolConfig {
   /**
    * {@link ExiftoolConfig} as it is encoded.
    *
+   * @see {@link ExiftoolConfig} for the schema that checks the `exiftoolPath` and `forceKillAfterMillis` fields
    * @category models
    */
   export interface Encoded {
@@ -328,6 +345,7 @@ export declare namespace ExiftoolConfig {
  * O.isNone(metadata.imageWidth) // => true
  * ```
  *
+ * @see {@link ExifMetadata.Encoded} for fields such as `createDate` and `dateTimeOriginal`
  * @category models
  */
 export class ExifMetadata extends S.Opaque<ExifMetadata, { readonly brand: unique symbol }>()(
@@ -431,6 +449,7 @@ export declare namespace ExifMetadata {
   /**
    * {@link ExifMetadata} as it is encoded.
    *
+   * @see {@link ExifMetadata} for the schema that checks fields such as `createDate` and `dateTimeOriginal`
    * @category models
    */
   export interface Encoded {
@@ -465,6 +484,7 @@ export declare namespace ExifMetadata {
  * ReadTagsRequest.make({ filePath: "./frame.png" }).numeric // => false
  * ```
  *
+ * @see {@link ReadTagsRequest.Encoded} for the `filePath` and `numeric` fields
  * @category models
  */
 export class ReadTagsRequest extends S.Opaque<ReadTagsRequest, { readonly brand: unique symbol }>()(
@@ -489,6 +509,7 @@ export declare namespace ReadTagsRequest {
   /**
    * {@link ReadTagsRequest} as it is encoded.
    *
+   * @see {@link ReadTagsRequest} for the schema that checks the `filePath` and `numeric` fields
    * @category models
    */
   export interface Encoded {
@@ -509,6 +530,7 @@ export declare namespace ReadTagsRequest {
  * // => "/frames/frame.png"
  * ```
  *
+ * @see {@link ReadTagsResult.Encoded} for the `filePath` and `metadata` fields
  * @category models
  */
 export class ReadTagsResult extends S.Opaque<ReadTagsResult, { readonly brand: unique symbol }>()(
@@ -524,6 +546,7 @@ export declare namespace ReadTagsResult {
   /**
    * {@link ReadTagsResult} as it is encoded.
    *
+   * @see {@link ReadTagsResult} for the schema that checks the `filePath` and `metadata` fields
    * @category models
    */
   export interface Encoded {
@@ -543,6 +566,8 @@ export declare namespace ReadTagsResult {
  * TagAssignment.make({ tagName: "XMP-beepQA:sessionId", value: "qa-round-1" }).value // => "qa-round-1"
  * ```
  *
+ * @see {@link TagAssignment.Encoded} for the `tagName` and `value` fields
+ * @see {@link SafeTagName} for the constraints on the tag name in an argument
  * @category models
  */
 export class TagAssignment extends S.Opaque<TagAssignment, { readonly brand: unique symbol }>()(
@@ -560,6 +585,7 @@ export declare namespace TagAssignment {
   /**
    * {@link TagAssignment} as it is encoded.
    *
+   * @see {@link TagAssignment} for the schema that checks the `tagName` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -587,6 +613,7 @@ export declare namespace TagAssignment {
  * request.assignments.length // => 1
  * ```
  *
+ * @see {@link WriteTagsRequest.Encoded} for the `assignments` and `filePath` fields
  * @category models
  */
 export class WriteTagsRequest extends S.Opaque<WriteTagsRequest, { readonly brand: unique symbol }>()(
@@ -615,6 +642,7 @@ export declare namespace WriteTagsRequest {
   /**
    * {@link WriteTagsRequest} as it is encoded.
    *
+   * @see {@link WriteTagsRequest} for the schema that checks the `assignments` and `filePath` fields
    * @category models
    */
   export interface Encoded {
@@ -634,6 +662,7 @@ export declare namespace WriteTagsRequest {
  * WriteTagsResult.make({ filePath: "/frames/frame.png", tagsWritten: 1 }).tagsWritten // => 1
  * ```
  *
+ * @see {@link WriteTagsResult.Encoded} for the `filePath` and `tagsWritten` fields
  * @category models
  */
 export class WriteTagsResult extends S.Opaque<WriteTagsResult, { readonly brand: unique symbol }>()(
@@ -647,6 +676,7 @@ export declare namespace WriteTagsResult {
   /**
    * {@link WriteTagsResult} as it is encoded.
    *
+   * @see {@link WriteTagsResult} for the schema that checks the `filePath` and `tagsWritten` fields
    * @category models
    */
   export interface Encoded {
@@ -674,6 +704,7 @@ export declare namespace WriteTagsResult {
  * O.isNone(provenance.commitSha) // => true
  * ```
  *
+ * @see {@link BeepQaProvenance.Encoded} for fields such as `actionId` and `capturedAtEpochMs`
  * @category models
  */
 export class BeepQaProvenance extends S.Opaque<BeepQaProvenance, { readonly brand: unique symbol }>()(
@@ -724,6 +755,7 @@ export declare namespace BeepQaProvenance {
   /**
    * {@link BeepQaProvenance} as it is encoded.
    *
+   * @see {@link BeepQaProvenance} for the schema that checks fields such as `actionId` and `capturedAtEpochMs`
    * @category models
    */
   export interface Encoded {
@@ -758,6 +790,8 @@ export declare namespace BeepQaProvenance {
  * request.provenance.sessionId // => "qa-round-1"
  * ```
  *
+ * @see {@link WriteXmpPacketRequest.Encoded} for the `filePath` and `provenance` fields
+ * @see {@link BeepQaProvenance} for the provenance written to the packet
  * @category models
  */
 export class WriteXmpPacketRequest extends S.Opaque<WriteXmpPacketRequest, { readonly brand: unique symbol }>()(
@@ -786,6 +820,7 @@ export declare namespace WriteXmpPacketRequest {
   /**
    * {@link WriteXmpPacketRequest} as it is encoded.
    *
+   * @see {@link WriteXmpPacketRequest} for the schema that checks the `filePath` and `provenance` fields
    * @category models
    */
   export interface Encoded {

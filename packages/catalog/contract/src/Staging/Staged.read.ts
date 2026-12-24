@@ -41,6 +41,7 @@ export const maxPart = 9_999
  * An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the
  * review needs. Nothing in it is an item yet.
  *
+ * @see {@link StagedTable.Encoded} for fields such as `fileName` and `kind`
  * @category models
  */
 export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
@@ -74,6 +75,7 @@ export declare namespace StagedTable {
   /**
    * `StagedTable` on the wire.
    *
+   * @see {@link StagedTable} for the schema that checks fields such as `fileName` and `kind`
    * @category models
    */
   export interface Encoded {

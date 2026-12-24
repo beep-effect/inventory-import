@@ -30,6 +30,7 @@ import { checkoutOf } from "./Scripts.check.ts"
  *
  * What the hook reads of Claude Code's payload: the file an edit wrote.
  *
+ * @see {@link FormatHookInput.Encoded} for the `tool_input` field
  * @category models
  */
 export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace FormatHookInput {
   /**
    * The encoded form accepted by the `FormatHookInput` schema, with `tool_input`, `file_path`.
    *
+   * @see {@link FormatHookInput} for the schema that checks the `tool_input` field
    * @category models
    */
   export interface Encoded {

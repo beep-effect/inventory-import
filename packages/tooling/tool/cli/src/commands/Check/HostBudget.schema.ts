@@ -58,6 +58,7 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
  *
  * A count of at least one, or a share of the CPUs (`50%`).
  *
+ * @see {@link WidthText.Encoded} for the width text supplied as a string
  * @category models
  */
 export const WidthText = S.String.check(
@@ -70,6 +71,7 @@ export declare namespace WidthText {
   /**
    * `WidthText` as it is written.
    *
+   * @see {@link WidthText} for the schema that checks the width text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -83,6 +85,7 @@ export declare namespace WidthText {
  * A count of at least one. Vitest reads the variable with `Number.parseInt`, after its own handling of a percentage,
  * so `50%` would start fifty workers, not half the CPUs.
  *
+ * @see {@link WorkerCountText.Encoded} for the worker count text supplied as a string
  * @category models
  */
 export const WorkerCountText = S.String.check(
@@ -102,6 +105,7 @@ export declare namespace WorkerCountText {
   /**
    * `WorkerCountText` as it is written.
    *
+   * @see {@link WorkerCountText} for the schema that checks the worker count text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -114,6 +118,8 @@ export declare namespace WorkerCountText {
  *
  * `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING` are read as this: a count of at least one, which only lowers a width.
  *
+ * @see {@link CeilingText.Encoded} for the ceiling text supplied as a string
+ * @see {@link Width} for how the ceiling limits parallelism
  * @category models
  */
 export const CeilingText = S.String.check(
@@ -126,6 +132,7 @@ export declare namespace CeilingText {
   /**
    * `CeilingText` as it is written.
    *
+   * @see {@link CeilingText} for the schema that checks the ceiling text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -138,6 +145,8 @@ export declare namespace CeilingText {
  *
  * `0` turns the floor off. `24`, `12.5` and `0` are floors; `24G`, `-1` and `24 GiB` are not, and are said and passed over.
  *
+ * @see {@link MemoryFloorText.Encoded} for the memory floor text supplied as a string
+ * @see {@link MemoryFloor} for how the environment setting affects the reserve
  * @category models
  */
 export const MemoryFloorText = S.String.check(
@@ -154,6 +163,7 @@ export declare namespace MemoryFloorText {
   /**
    * `MemoryFloorText` as it is written.
    *
+   * @see {@link MemoryFloorText} for the schema that checks the memory floor text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -185,6 +195,7 @@ export const hostVariables = {
  *
  * It reads `<pid>-<random>`. A file named otherwise is no run's, and `BEEP_HOST_RUN` naming one is passed over.
  *
+ * @see {@link RunFileName.Encoded} for the run file name supplied as a string
  * @category models
  */
 export const RunFileName = S.String.check(
@@ -202,6 +213,7 @@ export declare namespace RunFileName {
   /**
    * `RunFileName` as it is written.
    *
+   * @see {@link RunFileName} for the schema that checks the run file name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -222,6 +234,7 @@ export const runsFolderName = "host-runs"
  * `source` says what the number rests on, a decision or a measurement, so the one who changes it knows what to read
  * first.
  *
+ * @see {@link MemoryFigure.Encoded} for the `gib` and `source` fields
  * @category models
  */
 export class MemoryFigure extends S.Opaque<MemoryFigure, { readonly brand: unique symbol }>()(
@@ -237,6 +250,7 @@ export declare namespace MemoryFigure {
   /**
    * `MemoryFigure` as it is written.
    *
+   * @see {@link MemoryFigure} for the schema that checks the `gib` and `source` fields
    * @category models
    */
   export interface Encoded {
@@ -253,6 +267,7 @@ export declare namespace MemoryFigure {
  * A run starts while the host's available memory is at or above `floor`; under it, the run waits and says so. Once it
  * starts, turbo starts no more tasks at once than the memory above the floor carries at `perTask` each.
  *
+ * @see {@link MemoryBudget.Encoded} for the `floor` and `perTask` fields
  * @category models
  */
 export class MemoryBudget extends S.Opaque<MemoryBudget, { readonly brand: unique symbol }>()(
@@ -272,6 +287,7 @@ export declare namespace MemoryBudget {
   /**
    * `MemoryBudget` as it is written.
    *
+   * @see {@link MemoryBudget} for the schema that checks the `floor` and `perTask` fields
    * @category models
    */
   export interface Encoded {
@@ -327,6 +343,8 @@ export const ciMemoryWaitLimit = Duration.minutes(10)
  * unless the variable names one, the variable at `0`, the host's memory unread, or a floor at or above all the host's
  * memory, which waiting could never meet.
  *
+ * @see {@link MemoryFloor.Encoded} for the input alternatives including `Budget.Encoded` and `Environment.Encoded`
+ * @see {@link MemoryBudget} for the floor specified by the workstation
  * @category models
  */
 export const MemoryFloor = S.TaggedUnion({
@@ -427,6 +445,7 @@ export declare namespace MemoryFloor {
   /**
    * `MemoryFloor` as it is written.
    *
+   * @see {@link MemoryFloor} for the schema that distinguishes the cases including `Budget.Encoded` and `Environment.Encoded`
    * @category models
    */
   export type Encoded = Budget.Encoded | Environment.Encoded | Off.Encoded
@@ -441,6 +460,8 @@ export declare namespace MemoryFloor {
  * host's budget file, or derived from the host; or this run's part of one of the last three, when check runs share the
  * host; or a ceiling the caller named, when it is lower; or the tasks the memory above the floor carries, when that is lower.
  *
+ * @see {@link Width.Encoded} for the input alternatives including `Caller.Encoded` and `Environment.Encoded`
+ * @see {@link HostBudgetFile} for the file that supplies the host limit
  * @category models
  */
 export const Width = S.TaggedUnion({
@@ -675,6 +696,7 @@ export declare namespace Width {
   /**
    * `Width` as it is written.
    *
+   * @see {@link Width} for the schema that distinguishes the cases including `Caller.Encoded` and `Environment.Encoded`
    * @category models
    */
   export type Encoded =
@@ -695,6 +717,7 @@ export declare namespace Width {
  * The file under the home's `.config/beep`, as the fleet's host budget writes it: the two widths of a check run
  * and, when present, the CPU counts that determine how many runs may start.
  *
+ * @see {@link HostBudgetFile.Encoded} for the `schema` and `budget` fields
  * @category models
  */
 export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: unique symbol }>()(
@@ -732,6 +755,7 @@ export declare namespace HostBudgetFile {
   /**
    * `HostBudgetFile` as it is written.
    *
+   * @see {@link HostBudgetFile} for the schema that checks the `schema` and `budget` fields
    * @category models
    */
   export interface Encoded {
@@ -754,6 +778,7 @@ export declare namespace HostBudgetFile {
  * valid and where it was looked for, the CPUs and memory this process may use, the memory floor the caller names, and whether the run is on CI or a step
  * of a push.
  *
+ * @see {@link HostReadings.Encoded} for fields such as `turboVariable` and `vitestVariable`
  * @category models
  */
 export class HostReadings extends S.Opaque<HostReadings, { readonly brand: unique symbol }>()(
@@ -818,6 +843,7 @@ export declare namespace HostReadings {
   /**
    * `HostReadings` as it is written.
    *
+   * @see {@link HostReadings} for the schema that checks fields such as `turboVariable` and `vitestVariable`
    * @category models
    */
   export interface Encoded {
@@ -843,6 +869,7 @@ export declare namespace HostReadings {
  * Turbo's always, vitest's when its tasks start tests. The pre-push hook gives each of its steps these in place of an
  * exact `--concurrency` and `VITEST_MAX_WORKERS`.
  *
+ * @see {@link Ceilings.Encoded} for the `turbo` and `vitest` fields
  * @category models
  */
 export class Ceilings extends S.Opaque<Ceilings, { readonly brand: unique symbol }>()(
@@ -859,6 +886,7 @@ export declare namespace Ceilings {
   /**
    * `Ceilings` as it is written.
    *
+   * @see {@link Ceilings} for the schema that checks the `turbo` and `vitest` fields
    * @category models
    */
   export interface Encoded {
@@ -874,6 +902,7 @@ export declare namespace Ceilings {
  *
  * How many runs there are, this one too, and the file that counts it, its own or the push's that started it.
  *
+ * @see {@link HostRun.Encoded} for the `runs` and `file` fields
  * @category models
  */
 export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }>()(
@@ -916,6 +945,7 @@ export declare namespace HostRun {
   /**
    * `HostRun` as it is written.
    *
+   * @see {@link HostRun} for the schema that checks the `runs` and `file` fields
    * @category models
    */
   export interface Encoded {
@@ -939,6 +969,7 @@ export const uncountedRun: HostRun = HostRun.make({ runs: 1, file: O.none() })
  *
  * The tasks turbo starts at once, and the workers each vitest run starts.
  *
+ * @see {@link CheckWidths.Encoded} for the `turbo` and `vitest` fields
  * @category models
  */
 export class CheckWidths extends S.Opaque<CheckWidths, { readonly brand: unique symbol }>()(
@@ -952,6 +983,7 @@ export declare namespace CheckWidths {
   /**
    * `CheckWidths` as it is written.
    *
+   * @see {@link CheckWidths} for the schema that checks the `turbo` and `vitest` fields
    * @category models
    */
   export interface Encoded {
@@ -1266,6 +1298,7 @@ export const memoryWidths = (input: {
  *
  * What the runner read when the run started, after any wait, for the last stage of `runWidths`.
  *
+ * @see {@link MemoryAtStart.Encoded} for the `memory` and `floor` fields
  * @category models
  */
 export class MemoryAtStart extends S.Opaque<MemoryAtStart, { readonly brand: unique symbol }>()(
@@ -1283,6 +1316,7 @@ export declare namespace MemoryAtStart {
   /**
    * `MemoryAtStart` as it is written.
    *
+   * @see {@link MemoryAtStart} for the schema that checks the `memory` and `floor` fields
    * @category models
    */
   export interface Encoded {
@@ -1462,6 +1496,7 @@ export const hostRunEnv = (input: {
  * The run that counts it for its whole life, and the variables (`hostRunEnv`) that name that run's file and the budget
  * file to a step running with a home of its own.
  *
+ * @see {@link PushHost.Encoded} for the `run` and `env` fields
  * @category models
  */
 export class PushHost extends S.Opaque<PushHost, { readonly brand: unique symbol }>()(
@@ -1477,6 +1512,7 @@ export declare namespace PushHost {
   /**
    * `PushHost` as it is written.
    *
+   * @see {@link PushHost} for the schema that checks the `run` and `env` fields
    * @category models
    */
   export interface Encoded {

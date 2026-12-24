@@ -21,11 +21,9 @@ export const maxRowNumber = 9_999_999
  *
  * **Details**
  *
- * A row of the file as Excel numbers it: from 1, and no higher than a row id can carry. Row 0 does not exist in a
- * spreadsheet, and a row id of it would be refused (`RowId`), so it is refused here.
+ * Excel starts at 1. {@link maxRowNumber} is the highest row number that fits in a row id.
  *
- * A row of the file as Excel numbers it.
- *
+ * @see {@link RowNumber.Encoded} for the row number supplied as a number
  * @category models
  */
 export const RowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: maxRowNumber })).pipe(
@@ -39,6 +37,7 @@ export declare namespace RowNumber {
   /**
    * The encoded value of `RowNumber`, written out.
    *
+   * @see {@link RowNumber} for the schema that checks the row number supplied as a number
    * @category models
    */
   export type Encoded = number

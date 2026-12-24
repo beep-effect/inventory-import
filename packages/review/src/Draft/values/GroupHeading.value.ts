@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * How a group of fixes is named in its heading and on its button: by the one value its rows end in, by the caller's
  * label for the change, or, when its rows end in different values and no label was given, by no value at all.
  *
+ * @see {@link GroupHeadingKind.Encoded} for the input alternatives including `"Value"` and `"Labelled"`
  * @category models
  */
 export const GroupHeadingKind = LiteralKit(["Value", "Labelled", "Mixed"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace GroupHeadingKind {
   /**
    * The encoded value of `GroupHeadingKind`, written out.
    *
+   * @see {@link GroupHeadingKind} for the schema that distinguishes the cases including `"Value"` and `"Labelled"`
    * @category models
    */
   export type Encoded = "Value" | "Labelled" | "Mixed"
@@ -47,6 +49,7 @@ export declare namespace GroupHeadingKind {
  * different values and the caller gave no label, so the heading and its button name no value at all ("Accept for the
  * 2 ticked"), and each row shows its own old and new value. Branch with `GroupHeading.match`.
  *
+ * @see {@link GroupHeading.Encoded} for the input alternatives including `Value.Encoded` and `Labelled.Encoded`
  * @category models
  */
 export const GroupHeading = GroupHeadingKind.toTaggedUnion("kind")({
@@ -80,6 +83,7 @@ export declare namespace GroupHeading {
   /**
    * The encoded form accepted by the `GroupHeading` schema.
    *
+   * @see {@link GroupHeading} for the schema that distinguishes the cases including `Value.Encoded` and `Labelled.Encoded`
    * @category models
    */
   export type Encoded = Value.Encoded | Labelled.Encoded | Mixed.Encoded

@@ -82,6 +82,7 @@ class DefaultsPlace extends S.Opaque<DefaultsPlace, { readonly brand: unique sym
 /**
  * What a source file holds for the defaults law
  *
+ * @see {@link DefaultsRead.Encoded} for the input alternatives `Read.Encoded` and `Unread.Encoded`
  * @category models
  */
 export const DefaultsRead = S.TaggedUnion({
@@ -157,6 +158,7 @@ export declare namespace DefaultsRead {
   /**
    * A completed or refused defaults read as encoded data.
    *
+   * @see {@link DefaultsRead} for the schema that distinguishes the cases `Read.Encoded` and `Unread.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Unread.Encoded

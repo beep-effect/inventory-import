@@ -17,6 +17,7 @@ import { page } from "../ReviewQueue.data.ts"
  *
  * Where one queue is: the card shown, and how many rows of a plain list are drawn.
  *
+ * @see {@link Place.Encoded} for the `at` and `shown` fields
  * @category models
  */
 export class Place extends S.Opaque<Place, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace Place {
   /**
    * `Place` as it is encoded.
    *
+   * @see {@link Place} for the schema that checks the `at` and `shown` fields
    * @category models
    */
   export interface Encoded {

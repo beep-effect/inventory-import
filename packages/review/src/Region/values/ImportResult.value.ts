@@ -17,6 +17,7 @@ import { ReadyRow } from "./ReadyRow.value.ts"
  *
  * What the import button hands the caller: the rows to import and the rows held back, every row in one of them.
  *
+ * @see {@link ImportResult.Encoded} for the `ready` and `held` fields
  * @category models
  */
 export class ImportResult extends S.Opaque<ImportResult, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace ImportResult {
   /**
    * `ImportResult` as it is encoded.
    *
+   * @see {@link ImportResult} for the schema that checks the `ready` and `held` fields
    * @category models
    */
   export interface Encoded {

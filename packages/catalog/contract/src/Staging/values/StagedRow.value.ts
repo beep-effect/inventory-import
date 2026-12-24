@@ -29,6 +29,7 @@ export const maxColumns = 200
  * `rowNumber` is the row the person sees in Excel: a row's identity, and, with its part,
  * the identity of each item the row holds (`rowId`). Never offset to tell a row's items apart.
  *
+ * @see {@link StagedRow.Encoded} for the `rowNumber` and `cells` fields
  * @category models
  */
 export class StagedRow extends S.Opaque<StagedRow, { readonly brand: unique symbol }>()(
@@ -58,6 +59,7 @@ export declare namespace StagedRow {
   /**
    * `StagedRow` on the wire.
    *
+   * @see {@link StagedRow} for the schema that checks the `rowNumber` and `cells` fields
    * @category models
    */
   export interface Encoded {
