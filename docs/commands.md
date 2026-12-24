@@ -587,6 +587,7 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 | Command | What it does |
 | --- | --- |
 | `bun run beep mutants patches` | Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`. |
+| `bun run beep mutants record` | Write what runs with `--judge compare` saw into each package's `mutants/mutants.json`: the stories that failed for a mutant a story holds, each after its file's name, and the seconds its recorded evidence took, by which a night's parts are dealt. A mutant no run saw keeps its record. The files need formatting before a commit. |
 
 ### `bun run beep orchestrator`
 

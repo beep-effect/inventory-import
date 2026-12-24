@@ -1,7 +1,8 @@
 /**
  * `mutants <package>`: a domain package's mutants, each one change to its source that its proof or its stories must
  * notice, run in copies of the package (`Mutants.task.ts`; the catalog's mutants note, Mutants of the review's model).
- * `mutants patches` runs the patches' mutants instead (`PatchMutants.command.ts`).
+ * `mutants patches` runs the patches' mutants instead (`PatchMutants.command.ts`), and `mutants record` writes what
+ * comparing runs saw into the mutants files (`MutantRecord.command.ts`).
  *
  * @packageDocumentation
  */
@@ -15,6 +16,8 @@ import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
+import { recordMutantsCommand } from "./MutantRecord.command.ts"
+import { JudgeMode } from "./Mutants.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
 import { MutantsFinding as MutantsFindingSchema, mutants } from "./Mutants.task.ts"
 import { patchMutantsCommand } from "./PatchMutants.command.ts"
@@ -37,8 +40,22 @@ const except = Flag.String("except").pipe(
   Flag.withDefault("")
 )
 const shard = Flag.String("shard").pipe(
-  Flag.withDescription("Run one slice of the chosen mutants, as <index>/<total> (e.g. 1/4)"),
+  Flag.withDescription(
+    "Run one slice of the chosen mutants, as <index>/<total> (e.g. 1/4): every nth, or one dealt by weight when --judge is not every-file"
+  ),
   Flag.optional
+)
+const turn = Flag.String("turn").pipe(
+  Flag.withDescription(
+    "Run one part of the chosen mutants, the next one each day, as <total>; or <index>/<total> to run one again"
+  ),
+  Flag.optional
+)
+const judge = Flag.Literals("judge", JudgeMode.literals).pipe(
+  Flag.withDescription(
+    "What a mutant is judged on: every-file runs its proof and every story file; evidence-first runs the file on record as holding it, and every file only where that no longer does; compare runs both and fails where they differ"
+  ),
+  Flag.withDefault(JudgeMode.Enum["every-file"])
 )
 const jobs = Flag.Int("jobs").pipe(
   Flag.withDescription("Copies run at once: the unchanged ones first, then the mutants"),
@@ -75,13 +92,14 @@ const said = (finding: MutantsFinding) => {
 }
 
 /**
- * `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants.
+ * `mutants <package> --all | --sample | --only <keys> | --list`, `mutants patches` for the patches' mutants, and
+ * `mutants record` for the records.
  *
  * @category programs
  */
 export const mutantsCommand = Command.make(
   "mutants",
-  { folder, all, sample, list, only, except, shard, jobs, keep, baseline, nice, timeout, proofLimit },
+  { folder, all, sample, list, only, except, shard, turn, judge, jobs, keep, baseline, nice, timeout, proofLimit },
   (flags) => Effect.flatMap(mutants(flags, said), emit(MutantsFindingSchema.mutantsSentence))
 ).pipe(
   Command.withShortDescription(
@@ -97,5 +115,5 @@ export const mutantsCommand = Command.make(
     },
     { words: "packages/catalog/domain --list", does: "Lists the catalog domain's mutants, and runs nothing" }
   ]),
-  Command.withSubcommands([patchMutantsCommand])
+  Command.withSubcommands([patchMutantsCommand, recordMutantsCommand])
 )

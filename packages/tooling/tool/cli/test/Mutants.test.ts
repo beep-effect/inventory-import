@@ -183,6 +183,8 @@ const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   only: O.none(),
   except: "",
   shard: O.none(),
+  turn: O.none(),
+  judge: "every-file",
   jobs: 2,
   keep: false,
   baseline: true,
