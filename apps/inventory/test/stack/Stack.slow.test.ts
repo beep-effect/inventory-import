@@ -103,7 +103,6 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { CommandFailed } from "../../cli/src/Cli.errors.ts"
-import { retryAfterDelay } from "../../cli/src/commands/Auth/TrialSite.task.ts"
 import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
 import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -156,17 +155,20 @@ const seedEmail = "priya@example-works.test"
 // The disposable stack starts without the persistent local fixture. Exercise the same operator
 // founding and two admin sign-ins as a rehearsal before any test opens the site as a member.
 const stack = beforeAll(
-  deploy(InventoryDev).pipe(
-    withSeedOperator(seedEmail),
-    Effect.tap((outputs) =>
-      Effect.gen(function* () {
-        const url = String(outputs.url)
-        const { password } = yield* testAccountsAt(url)
-        const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
-        yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
-      })
-    )
-  ),
+  Effect.gen(function* () {
+    const outputs = yield* deploy(InventoryDev).pipe(withSeedOperator(seedEmail))
+    const url = String(outputs.url)
+    const { password } = yield* testAccountsAt(url)
+    const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
+    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
+    // Share four sessions across the suite. Only the two tests that sign out need their own.
+    // With the operator and both founding admins that makes nine email sign-ins, under the limit of ten.
+    const dana = yield* signInAs(url, O.some("dana@example-works.test"))
+    const elena = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const priya = yield* signInAs(url, O.some(seedEmail))
+    const marcus = yield* signInAs(url, O.some("marcus@example-works.test"))
+    return { url, dana, elena, priya, marcus }
+  }),
   { timeout: 240_000 }
 )
 
@@ -290,17 +292,12 @@ const signInAs: {
       }),
       Effect.fromOption
     )
-    const request = http.execute(
+    const signedIn = yield* http.execute(
       HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
         HttpClientRequest.setHeader("origin", url),
         HttpClientRequest.bodyJsonUnsafe({ email: account.email, password })
       )
     )
-    // The seed and these tests share the runner's address. Better Auth allows ten email
-    // sign-ins per minute. Respect its retry window once, then report the actual refusal.
-    const first = yield* request
-    const signedIn =
-      first.status === 429 ? yield* Effect.sleep(retryAfterDelay(first.headers)).pipe(Effect.andThen(request)) : first
     if (signedIn.status !== 200) {
       // Never include a session, password or cookie in a diagnostic.
       const refusal = yield* signedIn.json.pipe(
@@ -317,10 +314,6 @@ const signInAs: {
     )
   })
 )
-
-// Once ten sign-ins are possible, allow one rate-limit window plus the retry
-// in addition to the original time for each test's own work.
-const signInWait = 65_000
 
 /** The first test account signed in. */
 const signIn = (url: string) => signInAs(url, O.none())
@@ -446,10 +439,7 @@ const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { re
 test(
   "a test account signs in over HTTP, imports items_clean.csv and reads 25 items back; the secret is in no file",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
-
-    const sent = yield* signIn(url)
+    const { url, dana: sent } = yield* stack
 
     // The app's own client, as the page's: the cookie, and the origin a write from the page carries.
     const client = yield* HttpApiClient.make(Api, {
@@ -542,9 +532,8 @@ test(
 test(
   "items_messy.csv confirms the reviewed rows and the event, Result and stored items agree",
   Effect.gen(function* () {
-    const url = String((yield* stack).url)
     // The clean sample belongs to the first organization. Review this file in the second.
-    const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const { url, elena: cookie } = yield* stack
     const headers = { origin: url, cookie }
     const client = yield* HttpApiClient.make(Api, {
       baseUrl: url,
@@ -672,14 +661,9 @@ test(
 test(
   "Usage answers one list of calls the same in memory and on Durable Objects, and the site forwards a page's reads to it",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    // The second organization's admin uses up its day. Each run has its own Worker and usage records.
+    const { url, elena: admin, priya: viewer, dana: editor } = yield* stack
     const model = yield* modelWorkerUrl
-    // The second organization's admin, who uses up its day; a viewer and an editor of the first. Each run's model
-    // Worker has objects of its own, so nothing was taken for the second organization before this test.
-    const admin = yield* signInAs(url, O.some("elena@sample-supply.test"))
-    const viewer = yield* signInAs(url, O.some("priya@example-works.test"))
-    const editor = yield* signInAs(url, O.some("dana@example-works.test"))
     const elena = yield* memberOf(url, admin)
     const dana = yield* memberOf(url, editor)
     const as = (cookie: string) => ({ headers: R.singleton("cookie", cookie) })
@@ -824,10 +808,8 @@ test(
 test(
   "Catalog stages on Durable Objects and the site forwards the member's status read",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url, dana: cookie } = yield* stack
     const model = yield* modelWorkerUrl
-    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const actor = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
     const columns = yield* ColumnsText.encodeEffect(
@@ -852,23 +834,20 @@ test(
     const history = yield* reader.MySteps({ importId }, afterStage)
     deepStrictEqual(history.entries, [])
   }).pipe(Effect.scoped),
-  { timeout: 60_000 + signInWait }
+  { timeout: 60_000 }
 )
 
 const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   void,
   | Effect.Error<typeof stack>
   | Effect.Error<typeof modelWorkerUrl>
-  | Effect.Error<ReturnType<typeof signIn>>
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof beginUpload>>
   | Effect.Error<ReturnType<typeof sendChunk>>
   | Effect.Error<ReturnType<typeof finishUpload>>,
   Effect.Services<typeof stack> | Effect.Services<typeof modelWorkerUrl> | HttpClient.HttpClient | Scope.Scope
 > {
-  const outputs = yield* stack
-  const url = String(outputs.url)
-  const cookie = yield* signInAs(url, O.some("marcus@example-works.test"))
+  const { url, marcus: cookie } = yield* stack
   const headers = { origin: url, cookie }
   const client = yield* HttpApiClient.make(Api, {
     baseUrl: url,
@@ -912,17 +891,15 @@ test(
   "an editor can retry a finished upload across both Workers after the first answer is lost",
   retryFinishedUpload(),
   {
-    timeout: 60_000 + signInWait
+    timeout: 60_000
   }
 )
 
 test(
   "the model's Worker takes a call as the member whose cookie it is sent with, and refuses one sent with none",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url, dana: cookie } = yield* stack
     const model = yield* modelWorkerUrl
-    const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const withCookie = { headers: R.singleton("cookie", cookie) }
     const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
@@ -948,7 +925,7 @@ test(
     const unchanged = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
     deepStrictEqual(unchanged?.taken, after?.taken)
   }).pipe(saidPerCall, Effect.scoped),
-  { timeout: 60_000 + signInWait }
+  { timeout: 60_000 }
 )
 
 type StagingClient = Effect.Success<ReturnType<typeof CatalogServerApi.clientHttp>>
@@ -1007,8 +984,7 @@ const quietCatalogWatch = Effect.fnUntraced(function* ({
 test(
   "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url } = yield* stack
     const http = yield* HttpClient.HttpClient
     const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const { watching, delivered } = yield* quietCatalogWatch({
@@ -1028,14 +1004,13 @@ test(
     deepStrictEqual(further, 0)
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
-  { timeout: 120_000 + signInWait }
+  { timeout: 120_000 }
 )
 
 test(
   "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url } = yield* stack
     const model = yield* modelWorkerUrl
     const http = yield* HttpClient.HttpClient
     const cookie = yield* signIn(url)
@@ -1073,14 +1048,13 @@ test(
     // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
     deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
   }).pipe(saidPerCall, Effect.scoped),
-  { timeout: 120_000 + signInWait }
+  { timeout: 120_000 }
 )
 
 test(
   "Access refuses a role change without a cookie and shows the admin's change on the model Worker at its receipt",
   Effect.gen(function* () {
-    const url = String((yield* stack).url)
-    const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const { url, elena: cookie } = yield* stack
     const admin = yield* memberOf(url, cookie)
     const page = { origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
     const headers = { ...page, cookie }
@@ -1105,18 +1079,16 @@ test(
     const people = yield* onWorker.People({}, { headers, atLeast: receipt.commits })
     deepStrictEqual(targetRole(people), O.some("viewer"))
   }).pipe(Effect.scoped),
-  { timeout: 120_000 + signInWait }
+  { timeout: 120_000 }
 )
 
 test(
   "a quiet Catalog watch ends at expiry when the admin removes its reader",
   Effect.gen(function* () {
-    const url = String((yield* stack).url)
-    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const { url, dana: cookie, marcus: readerCookie } = yield* stack
     const admin = yield* memberOf(url, cookie)
     const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
     const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
-    const readerCookie = yield* signInAs(url, O.some("marcus@example-works.test"))
     const { watching, delivered, member } = yield* quietCatalogWatch({
       url,
       cookie: readerCookie,
@@ -1139,5 +1111,5 @@ test(
     const further = yield* Queue.size(delivered)
     deepStrictEqual(further, 0)
   }).pipe(Effect.scoped),
-  { timeout: 150_000 + signInWait }
+  { timeout: 150_000 }
 )

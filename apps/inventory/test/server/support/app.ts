@@ -937,25 +937,26 @@ export const signInApp = (options: {
       const services = yield* Effect.context<Layer.Success<typeof TestDatabase>>()
       const database = Layer.succeedContext(services)
       return TestFetch.layer(
-        // One layer, so the database, Better Auth and the seeding share one test database.
-        Layer.merge(
-          makeApp({
-            access: AccessLive,
-            database,
-            identity: SessionIdentityLive,
-            auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
-            production: options.production,
-            docs: options.docs,
-            http: noNetwork,
-            limit: options.limit,
-            models: O.match(options.memberRowsD1, { onNone: () => ModelsInMemory, onSome: modelsWithMemberRows }),
-            sessions: SessionLookupLive
-          }),
-          (O.isSome(options.memberRowsD1) ? credentialsSeed : accountsSeed).pipe(Layer.provide(database))
-        ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
+        makeApp({
+          access: AccessLive,
+          database,
+          identity: SessionIdentityLive,
+          auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
+          production: options.production,
+          docs: options.docs,
+          http: noNetwork,
+          limit: options.limit,
+          models: O.match(options.memberRowsD1, { onNone: () => ModelsInMemory, onSome: modelsWithMemberRows }),
+          sessions: SessionLookupLive
+        }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
       )
     })
-  ).pipe(Layer.provideMerge(TestDatabase))
+  ).pipe(
+    // TestFetch starts its web handler asynchronously. Finish inserting users in the fixture's
+    // own layer before any dependent seed can link member.userId, even before the first request.
+    Layer.provide(O.match(options.memberRowsD1, { onNone: () => accountsSeed, onSome: () => credentialsSeed })),
+    Layer.provideMerge(TestDatabase)
+  )
 
 interface BrowserRequest {
   // literal-case: HTTP method names.

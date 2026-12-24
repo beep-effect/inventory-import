@@ -41,7 +41,13 @@ import { TestFetch, answerAs, browser, signInApp, signInStart, standInHttp, test
 
 const operatorEmail = "priya@example-works.test"
 
-class SeedPlatform extends Context.Service<SeedPlatform, InMemoryPlatform.Control>()($I.id("SeedPlatform")) {}
+/** The seed fixture needs only the delivery status of the shared in-memory platform. */
+export interface SeedPlatformShape {
+  /** Whether all queued projections have settled. */
+  readonly idle: InMemoryPlatform.Control["idle"]
+}
+
+class SeedPlatform extends Context.Service<SeedPlatform, SeedPlatformShape>()($I.id("SeedPlatform")) {}
 
 const snapshot = Effect.gen(function* () {
   // A command receipt can precede its detached MemberRows delivery, especially when
@@ -127,11 +133,11 @@ const fixture = Layer.unwrap(
       memberRowsD1: O.some(memory.layer),
       production: true
     })
-    return Effect.succeed(
-      Layer.mergeAll(seedClient, Drizzle.layer, Layer.succeed(SeedPlatform, memory.control)).pipe(
-        Layer.provideMerge(site)
-      )
-    )
+    const platform = Layer.sync(SeedPlatform, () => {
+      const idle: SeedPlatformShape["idle"] = memory.control.idle
+      return SeedPlatform.of({ idle })
+    })
+    return Effect.succeed(Layer.mergeAll(seedClient, Drizzle.layer, platform).pipe(Layer.provideMerge(site)))
   })
 )
 
