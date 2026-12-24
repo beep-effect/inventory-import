@@ -1144,6 +1144,19 @@
       ]
     },
     {
+      "key": "remove-still-taken-back",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/commands/RemoveImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.RemoveImport\")"],
+      "old": "    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnImportWithNothingInForceIsRemoved"],
+      "trialStories": []
+    },
+    {
       "key": "remove-inforce",
       "target": "import",
       "kind": "Check",

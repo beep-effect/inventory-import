@@ -15,7 +15,14 @@ import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, openSeenImport } from "../Import.rejection.ts"
+import {
+  ImportNotFound,
+  NotOpen,
+  NotPermitted,
+  ReviewMovedOn,
+  StillBeingTakenBack,
+  openSeenImport
+} from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
@@ -54,7 +61,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { importId: ImportKey, seen: Change },
     events: [ImportRemoved.Event],
-    rejects: [NotPermitted, ImportNotFound, NotOpen, ReviewMovedOn, HasItemsInForce]
+    rejects: [NotPermitted, ImportNotFound, NotOpen, ReviewMovedOn, StillBeingTakenBack, HasItemsInForce]
   },
   $I.named("RemoveImport", { description: "Remove an open import with nothing in force, naming its last change" })
 ) {}
@@ -71,7 +78,7 @@ export type Decided = ReadonlyArray<ImportRemoved.Event>
  *
  * @category errors
  */
-export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
+export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn | StillBeingTakenBack
 
 /**
  * Removes an open import with nothing in force, recording one `ImportRemoved` at the next change number.
@@ -81,6 +88,7 @@ export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
  * for an import never staged or another organization's; `NotOpen` for an import that is not open;
  * `ReviewMovedOn` when `seen` is not the last change;
+ * `StillBeingTakenBack` until the last take-back has recorded its walk;
  * `HasItemsInForce` when an item it created is in force or a confirm of it stands.
  *
  * @category combinators
@@ -137,6 +145,9 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
+    // The press clears standing before the walk removes and restores items. HasItemsInForce can let D1 remove
+    // the draft on its own, so the unfinished walk must take precedence.
+    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
     return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId, operator: actor.operator })]
   })

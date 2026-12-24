@@ -10,10 +10,12 @@
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { SchemaError } from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -57,11 +59,11 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
+import { TypedApp, as, heldStores, logMark, loggedSince, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
-import { pressed, takeBackOf } from "./support/press.ts"
+import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { savedBy, savedIn } from "./support/saved.ts"
 import { editAsMarcus, itemsAs, pastImportsOf, storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
@@ -311,6 +313,63 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
 })
 
 const replaceRow2 = () => importWithReplacement(false)
+
+const host = heldStores()
+layer(testAppOn(host.models), { timeout: "60 seconds" })("Remove during a take-back", (it) => {
+  it.effect(
+    "keeps the reopened draft until the new SKU is gone and the replaced item is restored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Cause.NoSuchElementError
+      | Effect.Error<ReturnType<typeof importWithReplacement>>
+      | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>
+      | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
+      | Effect.Error<ReturnType<TestClient["imports"]["remove"]>>,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"imports" | "activity"> | Models | Scope.Scope
+    > {
+      const { client, marcus, second } = yield* importWithReplacement(true)
+      const params = { id: second.id }
+      const key = { importId: second.id, memberId: "mem_marcus" }
+      const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
+      yield* host.takeBackRead.close
+      const draft = yield* Effect.gen(function* () {
+        const back = yield* client.imports.takeBack({ params, payload: takeBackOf(reopened) }).pipe(marcus)
+        yield* host.readingItems.await
+        expect(back).toMatchObject({ status: "Open", createdRows: [], takeBack: { confirms: [] } })
+        const before = yield* recorded(key)
+        const refused = yield* client.imports.remove({ params, payload: removeOf(back) }).pipe(marcus, Effect.result)
+        expect(refused).toMatchObject({
+          _tag: "Failure",
+          failure: {
+            _tag: "ImportKept",
+            detail: { _tag: "KeptDuringTakeBack" },
+            reason: "This import is still being taken back. Remove it once that finishes."
+          }
+        })
+        const current = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
+        expect(current).toEqual(back)
+        const recordedAfter = yield* recorded(key)
+        expect(recordedAfter).toEqual(before)
+        const pending = yield* itemsAs(key.memberId)
+        expect(A.some(pending, (item) => item.sku === "AAA-0002")).toBe(true)
+        const replaced = yield* Effect.fromOption(A.findFirst(pending, (item) => item.sku === "SHH-9574"))
+        expect([replaced.name, digits(replaced.unitCost)]).toEqual(["Oak Foam Insert XL", "14.1"])
+        return current
+      }).pipe(Effect.ensuring(host.takeBackRead.open))
+
+      const press = yield* Effect.fromOption(draft.press)
+      yield* itemsTakenBack({ ...key, reopenedAt: press.seen })
+      const after = yield* itemsAs(key.memberId)
+      expect(A.some(after, (item) => item.sku === "AAA-0002")).toBe(false)
+      const restored = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
+      expect([restored.name, digits(restored.unitCost)]).toEqual(["Oak Foam Insert", "12.33"])
+      yield* client.imports.remove({ params, payload: removeOf(draft) }).pipe(marcus)
+      const gone = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus, Effect.result)
+      expect(gone).toMatchObject({ _tag: "Failure", failure: { _tag: "ImportNotFound" } })
+    })
+  )
+})
 
 layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => {
   it.effect(

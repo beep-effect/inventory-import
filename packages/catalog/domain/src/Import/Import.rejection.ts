@@ -152,8 +152,8 @@ export class MatchedSince extends Domain.Rejection(
  *
  * **Details**
  *
- * A take-back stands whose items are not all back yet (`tookBackAt` is not `walkedAt`); `ReopenImport` and
- * `ConfirmImport` wait for its `ItemsTakenBack`.
+ * A take-back stands whose items are not all back yet (`tookBackAt` differs from `walkedAt`).
+ * `ReopenImport`, `ConfirmImport` and `RemoveImport` wait for its `ItemsTakenBack`.
  *
  * @category errors
  */

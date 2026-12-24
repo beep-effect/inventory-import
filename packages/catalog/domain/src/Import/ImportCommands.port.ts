@@ -81,7 +81,13 @@ export type ReopenRefused =
  *
  * @category errors
  */
-export type RemoveRefused = HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn
+export type RemoveRefused =
+  | HasItemsInForce
+  | ImportNotFound
+  | NotOpen
+  | NotPermitted
+  | ReviewMovedOn
+  | StillBeingTakenBack
 
 /**
  * The import's commands as the endpoints send them, and what a press names.

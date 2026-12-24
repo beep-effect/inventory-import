@@ -154,6 +154,10 @@ confirmed"): the `StillBeingTakenBack` check taken out of `ReopenImport` (`reope
 `ConfirmImport` (`confirm-still-taken-back`). Run together (`--only`), both as recorded: held by the rule
 `NothingReopensOrConfirmsWhileItemsAreTakenBack`, each naming its own command.
 
+The Remove guard has its own mutant, `remove-still-taken-back`. Dropping that check permits removal with no
+items in force before the walk finishes. The expected rule is `OnlyAnImportWithNothingInForceIsRemoved`.
+The first hosted run will establish the result.
+
 Eighteen more came with the upload (2026-12-15, target `upload`, against `test/Upload.prove.test.ts`, and three
 of them in `StageImport`), and `StageImport`'s eleven were written again (target `StageImport`, against
 `test/Staging.prove.test.ts`) when staging became a decision over the upload and the import. In the upload's three
