@@ -561,12 +561,24 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
   const { refusal, hint } = answer.value
   if (O.isSome(refusal)) return yield* refuse(refusalWords({ refusal: refusal.value, hint }))
   if (Str.isEmpty(hint)) return
+  yield* sayAdvice(hint)
+})
+
+/**
+ * Prints advice on standard output as the JSON whose `additionalContext` reaches the agent, and reports whether it was
+ * written. A harness reads a hook's standard output as one JSON object, so a call prints at most one.
+ *
+ * @category programs
+ */
+export const sayAdvice = Effect.fn("EditHook.sayAdvice")(function* (
+  advice: string
+): Effect.fn.Return<boolean, never, Stdio.Stdio> {
   const line = yield* Effect.option(
     IdiomHookOutput.FromJson.encodeEffect(
-      IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hint } })
+      IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: advice } })
     )
   )
-  yield* sayOnStandardOutput({ line, what: "The idioms hint" })
+  return yield* sayOnStandardOutput({ line, what: "The idioms hint" })
 })
 
 /**

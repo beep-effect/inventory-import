@@ -886,48 +886,96 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
 
   it.effect(
     "returns each local file's ownership advice once in patch order beside a refusal",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
-      Services | Scope.Scope
-    > {
-      vi.stubEnv("BEEP_EDIT_HARNESS", "cursor")
-      const path = yield* Path.Path
-      const source = `${header}import * as S from "effect/Schema"
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
+        Services | Scope.Scope
+      > {
+        vi.stubEnv("BEEP_EDIT_HARNESS", "cursor")
+        const path = yield* Path.Path
+        const source = `${header}import * as S from "effect/Schema"
 
 class Wire extends S.Class<Wire>("Wire")({ value: S.String }) {}
 export const read = S.decodeEffect(Wire)
 `
-      const folder = yield* plantedIn(".data")({
-        "second.ts": source,
-        "bad.ts": `${header}${spacedFallbacks}`,
-        "first.ts": source,
-        "clean.ts": `${header}export const count = 1\n`
+        const folder = yield* plantedIn(".data")({
+          "second.ts": source,
+          "bad.ts": `${header}${spacedFallbacks}`,
+          "first.ts": source,
+          "clean.ts": `${header}export const count = 1\n`
+        })
+        const files = A.map(
+          ["second.ts", "bad.ts", "first.ts", "clean.ts"],
+          (name) => `*** Update File: ${path.join(folder, name)}`
+        )
+        const record = yield* recordFile()
+        const stdin = json({ tool_input: { patch: A.join(files, "\n") } })
+        const ran = yield* hooked({ hook: "edit", stdin }).pipe(recordedAt(record))
+        assertSuccess(ran.ended, undefined)
+        const context = CursorEditReply.FromJson.decodeOption(ran.out)
+        const reply = yield* Effect.fromOption(context)
+        expect(reply.additional_context).toMatch(
+          /second\.ts:\d+  Use Wire\.decodeEffect[\s\S]*dual:check[\s\S]*first\.ts:\d+  Use Wire\.decodeEffect/
+        )
+        expect(Str.split("Use Wire.decodeEffect")(reply.additional_context)).toHaveLength(3)
+        const { lines } = yield* recordsIn(record)
+        expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Refused", "Passed", "Passed"])
+        expect(A.map(lines, (line) => line.programBuilt)).toEqual([
+          O.some(true),
+          O.some(false),
+          O.some(true),
+          O.some(false)
+        ])
+        expect(A.map(lines, ({ ms }) => O.isSome(ms.advice))).toEqual([true, false, true, false])
+        expect(A.every(lines, ({ ms }) => O.isSome(ms.format) && O.isSome(ms.laws) && O.isSome(ms.types))).toBe(true)
+      },
+      Effect.scoped,
+      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))
+    )
+  )
+
+  it.effect(
+    "prints the advice of a patch's files as one JSON object, in file order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const lower = Str.replace(header, `${header}export const one = 1\n\n`)(switchSource)
+      const folder = yield* planted({
+        "second.ts": lower,
+        "clean.ts": editedFiles["good.ts"],
+        "first.ts": switchSource
       })
-      const files = A.map(
-        ["second.ts", "bad.ts", "first.ts", "clean.ts"],
-        (name) => `*** Update File: ${path.join(folder, name)}`
+      const files = A.map(["second.ts", "clean.ts", "first.ts"], (name) => path.join(folder, name))
+      const patch = A.join(
+        A.map(files, (file) => `*** Update File: ${file}`),
+        "\n"
       )
-      const record = yield* recordFile()
-      const stdin = json({ tool_input: { patch: A.join(files, "\n") } })
-      const ran = yield* hooked({ hook: "edit", stdin }).pipe(recordedAt(record))
+      const ran = yield* hooked({ hook: "edit", stdin: json({ tool_input: { patch } }) })
       assertSuccess(ran.ended, undefined)
-      const context = CursorEditReply.FromJson.decodeOption(ran.out)
-      const reply = yield* Effect.fromOption(context)
-      expect(reply.additional_context).toMatch(
-        /second\.ts:\d+  Use Wire\.decodeEffect[\s\S]*dual:check[\s\S]*first\.ts:\d+  Use Wire\.decodeEffect/
+      expect(ran.err).toEqual([])
+      const alone = yield* Effect.forEach(files, (file) => hooked({ hook: "edit", stdin: edit(file) }), {
+        concurrency: 1
+      })
+      const hints = A.filter(
+        A.map(alone, (one) => hintOf(one.out)),
+        Str.isNonEmpty
       )
-      expect(Str.split("Use Wire.decodeEffect")(reply.additional_context)).toHaveLength(3)
-      const { lines } = yield* recordsIn(record)
-      expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Refused", "Passed", "Passed"])
-      expect(A.map(lines, (line) => line.programBuilt)).toEqual([
-        O.some(true),
-        O.some(false),
-        O.some(true),
-        O.some(false)
-      ])
-      expect(A.map(lines, ({ ms }) => O.isSome(ms.advice))).toEqual([true, false, true, false])
-      expect(A.every(lines, ({ ms }) => O.isSome(ms.format) && O.isSome(ms.laws) && O.isSome(ms.types))).toBe(true)
+      expect(hints).toHaveLength(2)
+      expect(A.dedupe(hints)).toHaveLength(2)
+      expect(hintOf(ran.out)).toBe(A.join(hints, "\n\n"))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says a passing file's advice on standard error beside another file's refusal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({ "advice.ts": switchSource, "refuse.ts": `${header}${spacedFallbacks}` })
+      const files = A.map(["advice.ts", "refuse.ts"], (name) => `*** Update File: ${path.join(folder, name)}`)
+      const ran = yield* hooked({ hook: "edit", stdin: json({ tool_input: { patch: A.join(files, "\n") } }) })
+      assertFailure(ran.ended, HookRefused.make({}))
+      expect(ran.out).toBe("")
+      expect(A.join(ran.err, "\n")).toMatch(/effect\/Match[\s\S]*dual:check/)
     }, Effect.scoped)
   )
 

@@ -34,6 +34,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -77,7 +78,7 @@ import {
   lawHooksAnswerOn,
   relayHarness,
   saidAsOne,
-  sayAnswer,
+  sayAdvice,
   sayOnStandardOutput,
   selectEdit
 } from "./EditHook.task.ts"
@@ -93,13 +94,13 @@ import {
   editNotice,
   lawCountsOf
 } from "./EditOnce.schema.ts"
-import { cursorDeliveryOf, payloadsOf } from "./EditPayload.schema.ts"
+import { cursorDeliveryOf, payloadsOf, replySeparator } from "./EditPayload.schema.ts"
 import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { editStageLaws } from "./EditStage.data.ts"
 import { codeFile } from "./Hook.rules.ts"
 import { EditWrite } from "./Hook.schema.ts"
-import { within } from "./Hook.task.ts"
+import { refuse, within } from "./Hook.task.ts"
 import { linkedCheckout } from "./LatestEdit.task.ts"
 
 /** What the hook needs of the platform: files, paths, processes and a digest. */
@@ -1142,28 +1143,44 @@ const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
   return { refused: false, complete: sent ? complete : 0 }
 })
 
-const deliver = Effect.fn("EditOnce.deliver")(function* (input: {
+/**
+ * Says the answers of one call's files, in file order, and counts the files whose words went out.
+ *
+ * **Details**
+ *
+ * With no refusal, the advice of every file goes out as one JSON object on standard output, because a harness reads
+ * one object there and loses the advice when it finds more. When any file refused, the words of every file go to
+ * standard error, the advice of the files that passed among them, because on exit 2 the agent is given nothing else.
+ *
+ * @category programs
+ */
+export const deliver = Effect.fn("EditOnce.deliver")(function* (input: {
   readonly answers: ReadonlyArray<O.Option<LawHookAnswer>>
   readonly recipient: Recipient
 }): Effect.fn.Return<Delivery, never, Stdio.Stdio> {
   const { answers, recipient } = input
   if (O.contains(recipient.harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
-  const refused = yield* Effect.forEach(
+  const said = A.filterMap(answers, Filter.fromPredicateOption(O.flatMap(answerWords)))
+  const refused = A.some(
     answers,
-    (answer) =>
-      sayAnswer(answer).pipe(
-        Effect.as(false),
-        Effect.catchTag("HookRefused", () => Effect.succeed(true))
-      ),
-    { concurrency: 1 }
+    O.exists((answer: LawHookAnswer) => O.isSome(answer.refusal))
   )
-  return { refused: A.some(refused, (one) => one), complete: answers.length }
+  if (refused) {
+    yield* Effect.forEach(said, (words) => refuse(words).pipe(Effect.catchTag("HookRefused", () => Effect.void)), {
+      concurrency: 1,
+      discard: true
+    })
+    return { refused, complete: answers.length }
+  }
+  const sent = A.isReadonlyArrayEmpty(said) || (yield* sayAdvice(A.join(said, replySeparator)))
+  return { refused, complete: sent ? answers.length : 0 }
 })
 
 /**
  * The program of `hook edit`: the refusals on standard error with exit 2, the notice and the idioms hint after them;
  * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0. A payload that names
- * several files is judged one file at a time, and the call refuses at the end when any of them refused. For Cursor
+ * several files is judged one file at a time, and the call refuses at the end when any of them refused; the words of
+ * all its files then go to standard error, and otherwise their advice goes out as one JSON object. For Cursor
  * (`BEEP_EDIT_HARNESS=cursor`) the same words go out as one `CursorEditReply` on standard output, with exit 0.
  *
  * @category programs

@@ -17,6 +17,8 @@ import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Sink from "effect/Sink"
+import * as Stdio from "effect/Stdio"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -33,11 +35,13 @@ import {
   adviceFits,
   adviceGroups,
   adviceInTime,
+  deliver,
   judgedReply,
   withinDeadline,
   writtenOnce
 } from "../src/commands/Hook/EditOnce.task.ts"
 import type { EditWrite } from "../src/commands/Hook/Hook.schema.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import { exportsLaw, lets, stopping } from "./support/toyLaws.ts"
 import { inGitTree, inTree } from "./support/tree.ts"
@@ -354,6 +358,21 @@ it("says the type reply when the laws ran out of time, and reports a timeout onl
   expect(judgedReply({ judging: O.none(), types: O.none() })).toEqual({ answer: O.none(), timedOut: true })
   expect(judgedReply({ judging: O.some(O.none()), types: O.none() })).toEqual({ answer: O.none(), timedOut: false })
 })
+
+it.effect(
+  "counts a call's files as delivered when its one object went out, and none when the write failed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const recipient = { shared: false, harness: O.none(), relay: false }
+    const answers = [O.some({ refusal: O.none(), hint: "one", refused: [] }), O.none()]
+    const closed = Stdio.layerTest({ stdout: () => Sink.die("closed") })
+    const sent = yield* deliver({ answers, recipient }).pipe(within(Stdio.layerTest({})))
+    const lost = yield* deliver({ answers, recipient }).pipe(within(closed))
+    const silent = yield* deliver({ answers: [O.none(), O.none()], recipient }).pipe(within(closed))
+    expect(sent).toEqual({ refused: false, complete: 2 })
+    expect(lost).toEqual({ refused: false, complete: 0 })
+    expect(silent).toEqual({ refused: false, complete: 2 })
+  })
+)
 
 it("keeps a slow file from spending another file's time for advice", () => {
   const setup = 3000
