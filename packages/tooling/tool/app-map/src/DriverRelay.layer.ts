@@ -34,6 +34,17 @@ interface Connection {
   readonly stop: Deferred.Deferred<never, string>
 }
 
+// Only a request gets a reply. A destroyed execution context event is simply omitted.
+const destroyedReply = (message: S.JsonObject) => {
+  if (message["id"] === undefined) return undefined
+  const encoded = JsonValue.FromJson.encodeResult({
+    id: message["id"],
+    sessionId: message["sessionId"] ?? "",
+    error: { code: -32000, message: "Execution context was destroyed." }
+  })
+  return Result.isSuccess(encoded) ? encoded.success : undefined
+}
+
 const exchange = Effect.fnUntraced(function* (
   input: Connection & {
     readonly socket: Socket.Socket
@@ -52,21 +63,14 @@ const exchange = Effect.fnUntraced(function* (
   const emit = (message: S.JsonObject, before?: Effect.Effect<boolean, string>) => {
     const encoded = JsonValue.FromJson.encodeResult(message)
     if (Result.isFailure(encoded)) return refuse()
-    const gone =
-      before !== undefined && message["id"] !== undefined
-        ? JsonValue.FromJson.encodeResult({
-            id: message["id"],
-            sessionId: message["sessionId"] ?? "",
-            error: { code: -32000, message: "Execution context was destroyed." }
-          })
-        : undefined
+    const gone = before === undefined ? undefined : destroyedReply(message)
     units += encoded.success.length
     if (
       units > 32 * 1024 * 1024 ||
       !Queue.offerUnsafe(replies, {
         text: encoded.success,
         before,
-        gone: gone !== undefined && Result.isSuccess(gone) ? gone.success : undefined
+        gone
       })
     )
       refuse(overflow)

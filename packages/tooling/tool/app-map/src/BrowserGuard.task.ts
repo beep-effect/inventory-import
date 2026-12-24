@@ -46,6 +46,7 @@ import {
 } from "./BrowserGuard.schema.ts"
 import type { Decision } from "./Guard.rules.ts"
 import { Decision as Decisions } from "./Guard.rules.ts"
+import { call, liveImplementation, send } from "./internal/cdp.ts"
 import { gatedMethod } from "./internal/locked.ts"
 
 /**
@@ -251,26 +252,6 @@ const isCdpSession = (value: unknown): value is object =>
   P.isFunction(Reflect.get(value, "on")) &&
   P.isFunction(Reflect.get(value, "createChildSession"))
 
-const call = (input: {
-  readonly session: object
-  readonly method: string
-  readonly args: ReadonlyArray<unknown>
-}): unknown => Reflect.apply(Reflect.get(input.session, input.method), input.session, [...input.args])
-
-const send = (input: {
-  readonly session: object
-  readonly method: string
-  readonly params?: object
-}): Effect.Effect<unknown, string> =>
-  Effect.try({
-    try: () => call({ session: input.session, method: "send", args: [input.method, input.params] }),
-    catch: () => input.method + " failed"
-  }).pipe(
-    // Every call of the server's DevTools session is asynchronous: anything but a pending reply is a failed call.
-    Effect.filterOrFail(P.isPromiseLike, () => input.method + " failed"),
-    Effect.flatMap((reply) => Effect.tryPromise({ try: () => reply, catch: () => input.method + " failed" }))
-  )
-
 // A worker may lack peer connections, but it must positively identify the guarded WebSocket before resuming.
 const guardWorker = (child: object) =>
   send({
@@ -467,14 +448,8 @@ const refuseUndispatchedLaunch = ({
 const serverOf = (client: object): unknown => {
   const connection: unknown = Reflect.get(client, "_connection")
   if (!P.isObject(connection)) return undefined
-  const toImpl = A.findFirst(held, (entry) => entry.connection === connection).pipe(
-    O.map((entry) => entry.toImpl),
-    O.orElse(() => {
-      const live: unknown = Reflect.get(connection, "toImpl")
-      return isToImpl(live) ? O.some((owner: object) => Reflect.apply(live, connection, [owner])) : O.none()
-    })
-  )
-  return O.isSome(toImpl) ? toImpl.value(client) : undefined
+  const captured = A.findFirst(held, (entry) => entry.connection === connection)
+  return O.isSome(captured) ? captured.value.toImpl(client) : liveImplementation(client)
 }
 
 const field = (input: { readonly value: unknown; readonly key: string }): unknown =>

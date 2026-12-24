@@ -19,6 +19,7 @@ import { DocumentTargetType, EvaluatedFlag, TargetAttached, TargetDetached } fro
 import { guardIsolatedWorld } from "./BrowserGuard.task.ts"
 import { driverArguments } from "./DriverCommand.rules.ts"
 import type { DriverCommand } from "./DriverCommand.schema.ts"
+import { call, liveImplementation, send } from "./internal/cdp.ts"
 
 interface PipeEvent {
   readonly method: string
@@ -38,18 +39,10 @@ const page = S.is(DocumentTargetType)
 const objectReply = S.is(S.JsonObject)
 const unavailable = "Could not attach the recording driver to the browser pipe."
 
-// Same server-side CRSession methods as BrowserGuard. Never look up an incoming id in Playwright's
-// connection-wide session map: it contains the owner's sessions and the guard itself.
-const call = (input: {
-  readonly owner: object
-  readonly key: string
-  readonly args: ReadonlyArray<unknown>
-}): unknown => Reflect.apply(Reflect.get(input.owner, input.key), input.owner, [...input.args])
-
+// Only the guard may recover the captured implementation of a locked test worker. The relay
+// requires an unlocked recording client, and sees only the subtree of its own browser session.
 const serverSession = (client: object) => {
-  const connection: unknown = Reflect.get(client, "_connection")
-  if (!P.isObject(connection)) return O.none<{ readonly root: object; readonly server: object }>()
-  const server = call({ owner: connection, key: "toImpl", args: [client] })
+  const server = liveImplementation(client)
   if (!P.isObject(server)) return O.none<{ readonly root: object; readonly server: object }>()
   const root: unknown = Reflect.get(server, "_session")
   return P.isObject(root) ? O.some({ root, server }) : O.none()
@@ -72,7 +65,7 @@ const routing = (bridge: Bridge) => {
     MutableHashSet.add(retired, id)
     if (child.value.page) MutableHashSet.add(retiredPages, child.value.targetId)
     MutableHashMap.remove(children, id)
-    call({ owner: child.value.parent, key: "disposeChildSession", args: [id] })
+    call({ session: child.value.parent, method: "disposeChildSession", args: [id] })
   }
   const attach = (input: { readonly parent: object; readonly event: TargetAttached }): boolean => {
     const { targetInfo, sessionId } = input.event
@@ -80,8 +73,8 @@ const routing = (bridge: Bridge) => {
     // The filter excludes workers before Chrome creates a session. Never expose an unexpected one.
     if (!document && targetInfo.type !== "browser") return false
     const child = call({
-      owner: input.parent,
-      key: "createChildSession",
+      session: input.parent,
+      method: "createChildSession",
       args: [
         sessionId,
         (method: string, params: S.JsonObject) => {
@@ -115,14 +108,30 @@ const routing = (bridge: Bridge) => {
     bridge.emit({ method, params, ...address(input.sessionId) }, before)
   }
   const closed = (command: DriverCommand) => {
-    const { method, params = {}, sessionId } = command
-    if (sessionId !== undefined && MutableHashSet.has(retired, sessionId)) return sessionGone
-    const id = params["sessionId"]
-    if (method === "Target.detachFromTarget" && P.isString(id) && MutableHashSet.has(retired, id)) return sessionGone
-    const target = params["targetId"]
+    const { method, params = {} } = command
+    if (method === "Target.detachFromTarget") {
+      const id = params["sessionId"]
+      return P.isString(id) && MutableHashSet.has(retired, id) ? sessionGone : undefined
+    }
     if (method !== "Target.attachToTarget" && method !== "Target.closeTarget") return undefined
+    const target = params["targetId"]
     return P.isString(target) && MutableHashSet.has(retiredPages, target) ? targetGone : undefined
   }
+  const rejected = (input: { readonly command: DriverCommand; readonly missing: boolean }) =>
+    Effect.sync(() => {
+      const { command, missing } = input
+      const error = missing
+        ? MutableHashSet.has(retired, command.sessionId ?? "")
+          ? sessionGone
+          : undefined
+        : closed(command)
+      if (error !== undefined) return bridge.emit({ id: command.id, ...address(command.sessionId), error })
+      const reason =
+        missing || Str.startsWith("Target.")(command.method)
+          ? "unknown target or session for "
+          : "refused arguments for "
+      bridge.refuse("The capture stopped because of " + reason + command.method)
+    })
   const forward = (input: { readonly command: DriverCommand; readonly root: object }) => {
     const { command, root } = input
     const session =
@@ -137,17 +146,7 @@ const routing = (bridge: Bridge) => {
         child.page ? O.some(child.targetId) : O.none()
       )
     })
-    if (O.isNone(session) || O.isNone(params)) {
-      const error = closed(command)
-      if (error !== undefined && (O.isSome(session) || MutableHashSet.has(retired, command.sessionId ?? ""))) {
-        return Effect.sync(() => bridge.emit({ id: command.id, ...address(command.sessionId), error }))
-      }
-      const reason =
-        O.isSome(session) && !Str.startsWith("Target.")(command.method)
-          ? "refused arguments for "
-          : "unknown target or session for "
-      return Effect.sync(() => bridge.refuse("The capture stopped because of " + reason + command.method))
-    }
+    if (O.isNone(session) || O.isNone(params)) return rejected({ command, missing: O.isNone(session) })
     const owner = session.value
     const args = command.method === "Page.addScriptToEvaluateOnNewDocument" ? guardScript(params.value) : params.value
     return issue({ session: owner, method: command.method, params: args }).pipe(
@@ -188,12 +187,7 @@ const chromeError = (cause: unknown) => {
 }
 
 const issue = (input: { readonly session: object; readonly method: string; readonly params: S.JsonObject }) =>
-  Effect.try({
-    try: () => call({ owner: input.session, key: "send", args: [input.method, input.params] }),
-    catch: () => unavailable
-  }).pipe(
-    Effect.filterOrFail(P.isPromiseLike, () => unavailable),
-    Effect.flatMap((pending) => Effect.tryPromise({ try: () => pending, catch: chromeError })),
+  send({ ...input, failure: unavailable, onError: chromeError }).pipe(
     Effect.filterOrFail(objectReply, () => unavailable)
   )
 
@@ -262,12 +256,12 @@ export const driverPipe = Effect.fn("Map.driverPipe")(function* (
   const route = routing(input)
   const listener = (event: PipeEvent) => route.receive({ owner: root, event })
   yield* Effect.try({
-    try: () => call({ owner: server, key: "on", args: ["event", listener] }),
+    try: () => call({ session: server, method: "on", args: ["event", listener] }),
     catch: () => unavailable
   })
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
-      call({ owner: server, key: "off", args: ["event", listener] })
+      call({ session: server, method: "off", args: ["event", listener] })
       route.dispose()
     })
   )

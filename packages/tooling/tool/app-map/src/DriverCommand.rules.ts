@@ -53,24 +53,15 @@ const contextArguments = (input: {
   readonly contexts: ReadonlyArray<string>
 }): O.Option<S.JsonObject> => {
   const { method, params = {} } = input.command
-  const browserContextId = params["browserContextId"]
-  if (method === "Browser.setDownloadBehavior") {
-    if (browserContextId === undefined) return O.some({ behavior: "deny" })
-    return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({
-      browserContextId: id,
-      behavior: "deny"
-    }))
-  }
-  if (method === "Target.disposeBrowserContext") {
-    return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({ browserContextId: id }))
-  }
+  const id = params["browserContextId"]
+  const context = known({ ids: input.contexts, id }).pipe(O.map((browserContextId) => ({ browserContextId })))
+  if (method === "Target.disposeBrowserContext") return context
+  // Downloads and new tabs may use the default context. Disposing it is never permitted.
+  const destination: O.Option<S.JsonObject> = id === undefined ? O.some({}) : context
+  if (method === "Browser.setDownloadBehavior") return O.map(destination, (fields) => ({ ...fields, behavior: "deny" }))
   if (method !== "Target.createTarget") return walkArguments(input.command)
   if (params["url"] !== "about:blank") return O.none()
-  if (browserContextId === undefined) return O.some({ url: "about:blank" })
-  return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({
-    url: "about:blank",
-    browserContextId: id
-  }))
+  return O.map(destination, (fields) => ({ ...fields, url: "about:blank" }))
 }
 
 const drag = S.decodeUnknownOption(
@@ -81,6 +72,10 @@ const walkArguments = (command: DriverCommand): O.Option<S.JsonObject> => {
   const { method, params = {} } = command
   if (method === "Input.dispatchDragEvent" && O.isNone(drag(params))) return O.none()
   if (method !== "Page.navigate") return O.some(params)
+  return navigation(params)
+}
+
+const navigation = (params: S.JsonObject): O.Option<S.JsonObject> => {
   const url = params["url"]
   if (url === "about:blank") return O.some(params)
   if (!P.isString(url)) return O.none()
