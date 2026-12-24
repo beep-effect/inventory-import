@@ -765,13 +765,12 @@ const protocolDetail = (message: string) => {
   return "The RPC response was invalid"
 }
 
-const isNotSignedIn = S.is(NotSignedIn)
 const isRpcFailure = S.is(RpcClientError.RpcClientError)
 const isHttpFailure = S.is(HttpClientError.HttpClientErrorSchema)
 const isProtocolDefect = S.is(RpcClientError.RpcClientDefect)
 
 const workerDiagnostic = (failure: unknown) => {
-  if (isNotSignedIn(failure)) return { type: failure._tag, detail: "The model refused the session" }
+  if (NotSignedIn.is(failure)) return { type: failure._tag, detail: "The model refused the session" }
   if (!isRpcFailure(failure)) {
     return { type: failure instanceof Error ? "Error" : "Unknown", detail: "The model operation failed" }
   }
