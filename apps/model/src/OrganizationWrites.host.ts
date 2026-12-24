@@ -18,7 +18,14 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { AggregateStore, DecisionStore, ModelHost, Platform } from "@alchemy.run/domain/Platform"
+import type {
+  AggregateStore,
+  DecisionStore,
+  ImportResult,
+  ModelHost,
+  Platform,
+  SendResult
+} from "@alchemy.run/domain/Platform"
 
 import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -117,6 +124,9 @@ const admitted = <Value>({
         })
         .pipe(storageInBackground, Effect.flatMap(O.match({ onNone: () => refused, onSome: Effect.succeed })))
 
+const changedStream = (result: SendResult | ImportResult) =>
+  "receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events)
+
 const guardedStore = ({
   aggregate,
   store,
@@ -130,6 +140,16 @@ const guardedStore = ({
     const known = fromAddress({ aggregate, id }).pipe(O.orElse(() => ownerOf(context[CurrentActor.key])))
     return O.isSome(known) ? Effect.succeed(known) : store.state(id).pipe(Effect.map(({ state }) => ownerOf(state)))
   }
+  const committedAddress =
+    (instance: string) =>
+    ({
+      result,
+      organizationId
+    }: {
+      readonly result: SendResult | ImportResult
+      readonly organizationId: OrganizationId
+    }) =>
+      changedStream(result) ? [OrganizationRecordKey.make({ organizationId, aggregate, instance })] : []
   const send: AggregateStore["send"] = (id, command, meta) => {
     // The sole direct Organization command runs inside the confirmed departure itself.
     if (aggregate === "Organization" && removesOrganization(command)) return store.send(id, command, meta)
@@ -148,8 +168,7 @@ const guardedStore = ({
               return operation.pipe(
                 Effect.tap((result) =>
                   Effect.sync(() => {
-                    if ("receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events))
-                      MutableHashSet.add(piece.value.changed, id)
+                    if (changedStream(result)) MutableHashSet.add(piece.value.changed, id)
                   })
                 )
               )
@@ -159,10 +178,7 @@ const guardedStore = ({
               reads: [`${aggregate}/${id}`],
               owner: known,
               operation: () => operation,
-              addresses: ({ result, organizationId }) =>
-                "receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events)
-                  ? [OrganizationRecordKey.make({ organizationId, aggregate, instance: id })]
-                  : []
+              addresses: committedAddress(id)
             })
           })
         )
@@ -190,10 +206,7 @@ const guardedStore = ({
       ),
       reads: [`${aggregate}/${id}`],
       operation: () => append.value(id, events, meta),
-      addresses: ({ result, organizationId }) =>
-        "receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events)
-          ? [OrganizationRecordKey.make({ organizationId, aggregate, instance: id })]
-          : []
+      addresses: committedAddress(id)
     })
   return { ...store, send, schedule, import: importEvents }
 }
@@ -233,7 +246,12 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
         operation: () => original(input)
       })
     }
-    const base = host.aggregate(model, Object.assign(kit, { handle }))
+    const base = host.aggregate(
+      model,
+      new Proxy(kit, {
+        get: (target, property): unknown => (property === "handle" ? handle : Reflect.get(target, property))
+      })
+    )
     return base.pipe(
       Effect.tap((store) => Ref.update(stores, (prior) => HashMap.set(prior, name, store))),
       Effect.tap((store) => {
@@ -274,8 +292,9 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
                 }),
                 addresses: ({ organizationId, result }) => {
                   if (!("receipt" in result) || A.isReadonlyArrayEmpty(result.receipt.events)) return []
-                  return A.getSomes(
-                    A.map(reads, (read) =>
+                  return A.filterMap(
+                    reads,
+                    Filter.fromPredicateOption((read) =>
                       owned(read.aggregate) && A.some(result.receipt.commits, (commit) => commit.stream === read.stream)
                         ? O.some(
                             OrganizationRecordKey.make({

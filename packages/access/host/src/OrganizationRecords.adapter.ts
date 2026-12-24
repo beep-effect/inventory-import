@@ -43,15 +43,26 @@ import { countUnresolved, heldDeparture } from "./internal/departureQueries.ts"
 import { Writer, boundedWrite, releaseWriter } from "./internal/organizationWriter.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
-const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly request: DepartureRequest.Encoded }) =>
+const matches = (request: DepartureRequest.Encoded) =>
+  and(eq(organizationDeparture.organizationId, request.organizationId), eq(organizationDeparture.slug, request.slug))
+
+const sameDeparture = ({
+  db,
+  request,
+  holder
+}: {
+  readonly db: DrizzleBuilders
+  readonly request: DepartureRequest.Encoded
+  readonly holder?: string | undefined
+}) =>
   db
     .select({ organizationId: organizationDeparture.organizationId })
     .from(organizationDeparture)
     .where(
-      and(
-        eq(organizationDeparture.organizationId, request.organizationId),
-        eq(organizationDeparture.slug, request.slug)
-      )
+      O.match(O.fromUndefinedOr(holder), {
+        onNone: () => matches(request),
+        onSome: (holder) => heldDeparture({ request, holder })
+      })
     )
 
 // Give a lost RPC an hour to finish. All named streams still require a probe before erasure.
@@ -120,15 +131,7 @@ export const closeAtTrial = Effect.gen(function* () {
  */
 export const departureRun = Effect.gen(function* () {
   const { run } = yield* D1
-  const matches = (request: DepartureRequest.Encoded) =>
-    and(eq(organizationDeparture.organizationId, request.organizationId), eq(organizationDeparture.slug, request.slug))
   const claimFields = { request: DepartureRequest, holder: S.NonEmptyString }
-  const current = ({ request, holder }: { readonly request: DepartureRequest.Encoded; readonly holder: string }) =>
-    and(
-      matches(request),
-      eq(organizationDeparture.holder, holder),
-      gt(organizationDeparture.expiresAt, sql`unixepoch()`)
-    )
   const deadline = sql<number>`unixepoch() + 600`
   const take = yield* Drizzle.statement({
     Request: S.Struct(claimFields),
@@ -179,7 +182,7 @@ export const departureRun = Effect.gen(function* () {
       return db
         .update(organizationDeparture)
         .set(fields)
-        .where(current(request))
+        .where(heldDeparture(request))
         .returning({ organizationId: organizationDeparture.organizationId })
     }
   })
@@ -303,19 +306,6 @@ const writerStatements = Effect.gen(function* () {
   return { admit, found, leave, begin, confirmed }
 })
 
-const leased = ({
-  db,
-  request,
-  holder
-}: {
-  readonly db: DrizzleBuilders
-  readonly request: DepartureRequest.Encoded
-  readonly holder: string
-}) =>
-  db
-    .select({ id: organizationDeparture.organizationId })
-    .from(organizationDeparture)
-    .where(heldDeparture({ request, holder }))
 const settlementStatements = Effect.gen(function* () {
   const next = yield* Drizzle.statement({
     Request: S.Struct({ request: DepartureRequest, holder: S.NonEmptyString }),
@@ -328,7 +318,7 @@ const settlementStatements = Effect.gen(function* () {
           and(
             eq(organizationWriter.organizationId, request.organizationId),
             gt(organizationWriter.stream, ""),
-            exists(leased({ db, request, holder }))
+            exists(sameDeparture({ db, request, holder }))
           )
         )
         .orderBy(asc(organizationWriter.stream))
@@ -344,7 +334,7 @@ const settlementStatements = Effect.gen(function* () {
           and(
             eq(organizationWriter.organizationId, request.organizationId),
             eq(organizationWriter.stream, stream),
-            exists(leased({ db, request, holder }))
+            exists(sameDeparture({ db, request, holder }))
           )
         )
   })
@@ -438,14 +428,7 @@ const recordStatements = Effect.gen(function* () {
             eq(organizationRecord.aggregate, key.aggregate),
             eq(organizationRecord.instance, key.instance),
             eq(organizationRecord.acknowledged, pass - 1),
-            exists(
-              O.fromUndefinedOr(holder).pipe(
-                O.match({
-                  onNone: () => sameDeparture({ db, request }),
-                  onSome: (holder) => leased({ db, request, holder })
-                })
-              )
-            )
+            exists(sameDeparture({ db, request, holder }))
           )
         )
   })
