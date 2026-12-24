@@ -389,7 +389,8 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
         ])
       )
     ).toEqual(tagsOf(Catalog.commands))
-    // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`), its acts, the review its
+    // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`), the count its
+    // organization's Items pages follow (`ItemsSettled.api.test.ts`), an import's acts, the review its
     // Review step opens on (`ImportReview.api.test.ts`) and the member's own history (`MySteps.api.test.ts`).
     expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual([
       "Command",

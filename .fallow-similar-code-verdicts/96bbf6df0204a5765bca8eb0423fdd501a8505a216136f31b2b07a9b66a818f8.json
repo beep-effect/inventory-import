@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:96bbf6df0204a5765bca8eb0423fdd501a8505a216136f31b2b07a9b66a818f8",
-  "review_key": "similar-code:review:v1:700a827e8059b10c60d959101c623bf9fd51e8402def56dca18bd0150cfc84d1",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "itemsArrived and itemsLeft are two different predicates over the import's state: a standing confirm whose writtenAt reached it, against a recorded take-back with no confirm standing and its walk done. They share only the guards that the state is staged and not removed."
-}

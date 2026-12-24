@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:e2cfafec06c89103a46d1a5d5cf63b549473431c49f3354cf7e153fef10a1f4e",
-  "review_key": "similar-code:review:v1:070e967400d107276fadfb7b504d784193a1f8fb949e7dd6b4d2ee5be768ccd1",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "followItemsLeaving follows an import's status until its take-back walk is recorded; putConfirmed puts a confirm's view in place, invalidates what the confirm wrote and then follows arrival. Different effects on the registry; they share only the input shape."
-}

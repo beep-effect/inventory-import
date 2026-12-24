@@ -20,23 +20,16 @@ import * as RpcClientError from "effect/rpc/RpcClientError"
 import { vi } from "vitest"
 
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
-import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
+import { ItemsSettledState } from "@inventory/catalog-domain/Import/ItemsSettled.view"
 import { askedWhenRefused, readerRefused } from "@inventory/catalog-web/Import/ReaderRefused.runtime"
-import { followItemsLeaving } from "@inventory/catalog-web/Items/ItemsArrival.atoms"
+import { itemsSettledFollowed } from "@inventory/catalog-web/Items/ItemsSettled.atoms"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 
-import {
-  importNo,
-  itemsModelStart,
-  itemsModelWith,
-  registryOnTestClock,
-  registryStart,
-  viewAt
-} from "../support/catalog.ts"
+import { itemsModelStart, itemsModelWith, registryOnTestClock, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 vi.hoisted(() => {
@@ -57,7 +50,7 @@ const notAMember = NotPermitted.make({ required: "viewer" })
 /** The read's connection lost: not a refusal. */
 const lostConnection = RpcClientError.RpcClientError.make({
   reason: RpcClientError.RpcClientDefect.make({
-    message: "Live read ImportStatus.watch lost its connection",
+    message: "Live read ItemsSettled.watch lost its connection",
     cause: undefined
   })
 })
@@ -141,6 +134,21 @@ describe("a live read of an import that ends in a failure", () => {
   )
 
   it.effect(
+    "a read refused after the session named the same member: asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* page()
+      yield* t.endedIn(notThere)
+      yield* settle
+      yield* t.session.answer(dana)
+      yield* settle
+      expect([t.session.times(), t.session.left.times]).toEqual([1, 0])
+      yield* t.endedIn(notAMember)
+      yield* settle
+      expect([t.session.times(), t.session.left.times]).toEqual([2, 0])
+    })
+  )
+
+  it.effect(
     "a lost connection, or a session refusal: this rule asks nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* page()
@@ -170,7 +178,8 @@ describe("a live read of an import that ends in a failure", () => {
 })
 
 /**
- * Dana sees the pending take-back before removal. The model then refuses the watch and any later attempt to open it.
+ * Dana's Items page is told a count before Dana is removed. The model then refuses the watch and any later attempt to
+ * open it.
  */
 const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
@@ -186,20 +195,14 @@ const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
   const session = sessionStandIn(dana)
   const opened = MutableRef.make(0)
   const removed = yield* Deferred.make<void>()
-  const state = ImportState.Open.make({
-    organizationId: "org_prairie",
-    rows: 3,
-    columns: "sku=A",
-    changes: 3,
-    tookBackAt: 3
-  })
+  const state = ItemsSettledState.make({ settled: 3 })
   const model = yield* itemsModelWith({
     ...itemsModelStart,
-    status: () => {
+    settled: () => {
       MutableRef.update(opened, Num.increment)
-      if (MutableRef.get(opened) > 1) return Stream.fail(notThere)
+      if (MutableRef.get(opened) > 1) return Stream.fail(notAMember)
       return Stream.succeed({ state, cursor: 1, position: null }).pipe(
-        Stream.concat(removed.pipe(Deferred.await, Effect.andThen(Effect.fail(notThere)), Stream.fromEffect))
+        Stream.concat(removed.pipe(Deferred.await, Effect.andThen(Effect.fail(notAMember)), Stream.fromEffect))
       )
     }
   })
@@ -213,17 +216,18 @@ const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
   })
   registry.mount(memberKey)
   yield* settle
-  const view = viewAt({ id: importNo(91), revision: 12, status: "TakenBack" })
   return {
     session,
     registry,
     opened,
     remove: Deferred.succeed(removed, undefined).pipe(Effect.asVoid),
-    follow: () => followItemsLeaving({ registry, view })
+    follow: () => {
+      registry.mount(itemsSettledFollowed)
+    }
   }
 })
 
-describe("a removed person's page that follows an import's status", () => {
+describe("a removed person's Items page, which follows the organization's finished imports", () => {
   it.effect.each([
     { who: "nobody", next: O.none<Member>() },
     { who: "another person", next: memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }) },
@@ -253,7 +257,7 @@ describe("a removed person's page that follows an import's status", () => {
   )
 
   it.effect(
-    "answered as the same member: the page stays, the watch is not opened again, and a watch refused again asks again",
+    "answered as the same member: the page stays, and the refused watch is not opened again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* removedWhileFollowing()
       t.follow()
@@ -266,13 +270,6 @@ describe("a removed person's page that follows an import's status", () => {
       yield* settle
       // The session still names the member: nothing reopens the refused watch, and nobody is asked again by itself.
       expect([MutableRef.get(t.opened), t.session.times(), t.session.left.times]).toEqual([openedFirst, 1, 0])
-      t.follow()
-      yield* settle
-      expect(MutableRef.get(t.opened)).toBeGreaterThan(openedFirst)
-      expect([t.session.times(), t.session.left.times]).toEqual([2, 0])
-      yield* t.session.answer(O.none())
-      yield* settle
-      expect(t.session.left.times).toBe(1)
     })
   )
 })

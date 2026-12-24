@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:86b35c710cca6dc1e5375b9b305c0117d42dce9952a2e67ba0c060edbd34832d",
-  "review_key": "similar-code:review:v1:8dc2548e10ab4059ee352746e5b1c8800d2f00e196ae9d04a641b518fd7a842a",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "followItemsArriving and followItemsLeaving already share their one body, follow; each is a one-line entry that names which status it waits for (ItemsWritten after a confirm, ItemsTakenBack after a take-back). Two named programs keep the call sites saying which moment they follow."
-}
