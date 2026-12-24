@@ -218,7 +218,7 @@
       ],
       "outputs": []
     },
-    // fallow dupes finds no clone group (`beep laws clones`): it reads every source file fallow does, under the
+    // fallow duplication finds no clone group (`beep laws clones`): it reads every source file fallow does, under the
     // folders and ignore lists of .fallowrc.jsonc, with the fallow the lockfile pins.
     "clones:check": {
       "dependsOn": ["transit"],

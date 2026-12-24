@@ -36,7 +36,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow health --format badge --quiet > "$RUNNER_TEMP/health.svg"
+      - run: bunx fallow health --format badge --quiet --no-findings-gate > "$RUNNER_TEMP/health.svg"
       # The badge is the only file of an orphan branch that has no history worth keeping, so each push replaces it.
       # Five git lines, kept as glue rather than a command: they only hand a file to git.
       - name: Write it to the badges branch
@@ -173,9 +173,13 @@ jobs:
       - name: Unused code
         continue-on-error: true
         run: bunx fallow dead-code --format json --quiet > "$RUNNER_TEMP/dead-code.json"
+      # Import cycles were part of the unused code report until Fallow 4 gave them a command of their own.
+      - name: Import cycles
+        continue-on-error: true
+        run: bunx fallow architecture --format json --quiet > "$RUNNER_TEMP/architecture.json"
       - name: Clone groups
         continue-on-error: true
-        run: bunx fallow dupes --format json --quiet > "$RUNNER_TEMP/dupes.json"
+        run: bunx fallow duplication --format json --quiet > "$RUNNER_TEMP/duplication.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -183,7 +187,8 @@ jobs:
           path: |
             ${{ runner.temp }}/complexity.json
             ${{ runner.temp }}/dead-code.json
-            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/architecture.json
+            ${{ runner.temp }}/duplication.json
           if-no-files-found: warn
 
   # CRAP from measured coverage (goals/fallow-burndown, step 7; decision 2026-12-04-fallow-crap-proof): a package's own

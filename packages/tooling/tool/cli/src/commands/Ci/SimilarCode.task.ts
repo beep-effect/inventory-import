@@ -78,7 +78,7 @@ const CompletionStatus = LiteralKit(["complete", "partial"]).pipe(
 )
 
 // literal-case: fallow writes how a verdict matched a candidate in kebab case.
-const VerdictMatch = LiteralKit(["candidate-id", "review-key", "unverified", "ambiguous"]).pipe(
+const VerdictMatch = LiteralKit(["candidate-id", "review-key", "unverified", "ambiguous-review-key"]).pipe(
   $I.annotate("VerdictMatch", { description: "How a verdict matched a similar-code candidate, if one did" })
 )
 
@@ -260,7 +260,9 @@ class ReviewedCandidate extends S.Opaque<ReviewedCandidate, { readonly brand: un
   S.Struct({
     candidate: Candidate.pipe(S.annotateKey({ description: "The candidate as the discovery listed it" })),
     verdict_match: S.String.pipe(
-      S.annotateKey({ description: "How a verdict matched it: candidate-id, review-key, unverified or ambiguous" })
+      S.annotateKey({
+        description: "How a verdict matched it: candidate-id, review-key, unverified or ambiguous-review-key"
+      })
     )
   }).pipe($I.annotate("ReviewedCandidate", { description: "A candidate joined with its verdict, if one matched" }))
 ) {}

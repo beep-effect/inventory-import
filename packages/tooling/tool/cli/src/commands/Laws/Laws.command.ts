@@ -557,7 +557,7 @@ export const clientsCommand = Command.make("clients", {}, () =>
 )
 
 /**
- * `laws clones`: `fallow dupes` finds no clone group in the repository.
+ * `laws clones`: `fallow duplication` finds no clone group in the repository.
  *
  * @category programs
  */
@@ -567,11 +567,11 @@ export const clonesCommand = Command.make("clones", {}, () =>
     ({ clones, clonesSentence }) => Effect.flatMap(clones(), emit(clonesSentence))
   )
 ).pipe(
-  Command.withShortDescription("fallow dupes finds no clone group in the repository"),
+  Command.withShortDescription("fallow duplication finds no clone group in the repository"),
   Command.withDescription(
-    "fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc"
+    "fallow duplication finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplication.ignoredClones entry in .fallowrc.jsonc"
   ),
-  example({ does: "Checks that fallow dupes finds no clone group" })
+  example({ does: "Checks that fallow duplication finds no clone group" })
 )
 
 /**
