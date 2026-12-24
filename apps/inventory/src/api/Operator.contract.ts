@@ -13,7 +13,7 @@ import * as OpenApi from "effect/http-api/OpenApi"
 
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
+import { DepartureStatus, DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 
 import {
   Founded,
@@ -50,17 +50,17 @@ class Founding extends HttpApiGroup.make("access").add(
   ),
   HttpApiEndpoint.post("removeOrganization", departureRoute, {
     payload: DepartureRequest,
-    success: DepartureReport,
+    success: [DepartureReport, DepartureStatus.pipe(HttpApiSchema.status(202))],
     error: [
       CrossSiteRequest,
       HttpApiSchema.Empty(400),
       HttpApiSchema.Empty(404),
-      HttpApiSchema.Empty(409),
+      DepartureStatus.pipe(HttpApiSchema.status(409)),
       HttpApiSchema.Empty(503)
     ]
   }).annotate(
     OpenApi.Description,
-    "An operator must type the exact stored slug. Deletion is permanent. A 409 means no matching organization, a wrong slug or an active operation. Retry an interrupted removal with the same id and slug."
+    "An operator must type the exact stored slug. Deletion is permanent. Repeat a 202 with the same id and slug. A 409 distinguishes completed deletion, unknown id, wrong slug, an active operation or pending settlement. Retry an interrupted removal with the same id and slug."
   )
 ) {}
 

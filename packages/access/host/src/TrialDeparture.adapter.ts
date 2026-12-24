@@ -16,7 +16,7 @@ import type * as Scope from "effect/Scope"
 import type { Pool, PoolClient } from "pg"
 
 import type { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
-import { OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
+import { DepartureStatus, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { organizationKeyConfigId, personalKeyConfigId } from "./OrganizationKeys.config.ts"
@@ -110,6 +110,7 @@ const cleanup = [
 ]
 
 interface TrialRemoval {
+  readonly reason: (request: DepartureRequest) => Effect.Effect<DepartureStatus, StorageUnavailable>
   readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
   readonly sweep: (
     request: DepartureRequest,
@@ -156,5 +157,13 @@ export const trialDeparture = Effect.fn("trialDeparture")(function* (
         return missing
       })
     )
-  return { close, sweep }
+  const reason = (request: DepartureRequest) =>
+    locked(
+      Effect.fnUntraced(function* (client: PoolClient): Effect.fn.Return<DepartureStatus, StorageUnavailable> {
+        const current = yield* lockedSlug({ client, request })
+        if (O.isNone(current)) return yield* records.reason(request)
+        return DepartureStatus.make({ reason: current.value === request.slug ? "BusyWriter" : "WrongSlug" })
+      })
+    )
+  return { reason, close, sweep }
 })

@@ -238,7 +238,11 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
         : Context.add(
             built,
             Domain.Platform,
-            protectPlatform({ platform: Context.get(built, Domain.Platform), records: departure.value.records })
+            protectPlatform({
+              platform: Context.get(built, Domain.Platform),
+              records: departure.value.records,
+              stores: departure.value.stores
+            })
           )
       const receipts = yield* Layer.build(host.receipts)
       const usageBuilt = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))

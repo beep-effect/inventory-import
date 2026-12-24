@@ -21,7 +21,7 @@ import type { StorageUnavailable } from "./Storage.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Aggregate names in deletion order. Children precede their import and the organization goes last.
+ * The ten organization-owned aggregates. The protocol orders full stream names at run time.
  *
  * @see {@link OwnedAggregate.Encoded} for the stored names
  * @category models
@@ -116,6 +116,46 @@ export declare namespace DepartureRequest {
   }
 }
 
+/** The next action for an operator when a deletion has no final report yet.
+ * @see {@link DepartureStatus.Encoded}
+ * @category models
+ */
+export class DepartureStatus extends S.Opaque<DepartureStatus, { readonly brand: unique symbol }>()(
+  S.Struct({
+    reason: S.Literals([
+      "More",
+      "BusyWriter",
+      "BusyRemoval",
+      "WrongSlug",
+      "Missing",
+      "AlreadyRemoved",
+      "StillSettling"
+    ]).pipe(S.annotateKey({ description: "Why there is no new final report" })),
+    stream: S.optionalKey(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The unresolved decision address, only when settlement is pending" })
+    )
+  }).pipe($I.annotate("DepartureStatus", { description: "Progress or refusal during organization removal" }))
+) {
+  static readonly decodeJsonEffect = S.decodeEffect(S.fromJsonString(this))
+}
+export declare namespace DepartureStatus {
+  /** Wire form of a progress or refusal answer.
+   * @see {@link DepartureStatus}
+   * @category models
+   */
+  export interface Encoded {
+    readonly reason:
+      | "More"
+      | "BusyWriter"
+      | "BusyRemoval"
+      | "WrongSlug"
+      | "Missing"
+      | "AlreadyRemoved"
+      | "StillSettling"
+    readonly stream?: string
+  }
+}
+
 /**
  * Report only counts. Neither key contents nor unowned addresses belong in an operator response.
  *
@@ -205,22 +245,36 @@ export interface OrganizationRecordsShape {
     readonly organizationId: OrganizationId
     /** Only a verified founding may precede the organization's first projected row. */
     readonly founding?: boolean
-    readonly decision?: boolean
+    readonly reads?: ReadonlyArray<string>
     readonly run: Effect.Effect<A, E, R>
   }) => Effect.Effect<O.Option<A>, E | StorageUnavailable, R>
   /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */
   readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
   /** Check an exact retry, including after the trial store has committed its part. */
   readonly closed: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
+  /** Read tentative addresses only under a departure claim. They confer no ownership. */
+  readonly pending: (input: {
+    readonly request: DepartureRequest
+    readonly holder: string
+  }) => Effect.Effect<ReadonlyArray<string>, StorageUnavailable>
+  readonly settled: (input: {
+    readonly request: DepartureRequest
+    readonly holder: string
+    readonly stream: string
+  }) => Effect.Effect<void, StorageUnavailable>
+  readonly reason: (request: DepartureRequest) => Effect.Effect<DepartureStatus, StorageUnavailable>
   /** Read a bounded page from the closed list. A failed page stays available on retry. */
   readonly page: (input: {
     readonly request: DepartureRequest
-    readonly aggregate: OwnedAggregate
+    readonly aggregate?: OwnedAggregate
+    readonly pass?: number
   }) => Effect.Effect<ReadonlyArray<OrganizationRecordKey>, StorageUnavailable>
   /** Remove only the acknowledged instance, after the owning model has confirmed the rewrite. */
   readonly acknowledge: (input: {
     readonly request: DepartureRequest
     readonly key: OrganizationRecordKey
+    readonly pass?: number
+    readonly holder?: string
   }) => Effect.Effect<void, StorageUnavailable>
 }
 

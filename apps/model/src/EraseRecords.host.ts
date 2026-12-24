@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import type * as Domain from "@alchemy.run/domain"
 import type * as Rewrite from "@alchemy.run/domain/Rewrite"
@@ -34,17 +35,18 @@ import type {
   OrganizationRecordKey,
   OrganizationRecordsShape
 } from "@inventory/kernel/OrganizationRecords"
-import { OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
+import { DepartureStatus, OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ForgetWorkItem } from "@inventory/knowledge-domain/WorkItem/ForgetWorkItem.rewrite"
 import { WorkItem } from "@inventory/knowledge-domain/WorkItem/WorkItem.aggregate"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { ForgetAllowance } from "@inventory/usage-domain/Allowance/ForgetAllowance.rewrite"
 
+import { orderedStreams } from "./DepartureSettlement.host.ts"
 import type { HostedModelsShape } from "./Models.host.ts"
 
 type Failure = Rewrite.InvariantBroken | Domain.ConsistencyTimeout
-type Erase = (key: OrganizationRecordKey) => Effect.Effect<void, Failure>
+type Erase = (input: { readonly key: OrganizationRecordKey; readonly pass: number }) => Effect.Effect<void, Failure>
 
 /**
  * The key selects an internal model client. No member or server Api receives a rewrite.
@@ -62,76 +64,89 @@ export const eraseOn = (models: HostedModelsShape): Erase => {
   const upload = Context.get(models.catalog, Upload)
   const workItem = Context.get(models.knowledge, WorkItem)
   const allowance = Context.get(models.usage, Allowance)
-  return (key) => {
-    const options = { rewriteId: `departure/${key.organizationId}` }
+  return ({ key, pass }) => {
+    const options = {
+      rewriteId: pass === 1 ? `departure/${key.organizationId}` : `departure/${key.organizationId}/verify`
+    }
     return OwnedAggregate.match(key.aggregate, {
       Member: () =>
         member
           .rewrite(key.instance, ForgetMember.make({}), options)
-          .pipe(Effect.flatMap((receipt) => member.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => member.rewritten(receipt, { timeout: "45 seconds" }))),
       MemberAccount: () =>
         memberAccount
           .rewrite(key.instance, ForgetMemberAccount.make({}), options)
-          .pipe(Effect.flatMap((receipt) => memberAccount.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => memberAccount.rewritten(receipt, { timeout: "45 seconds" }))),
       Organization: () =>
         organization
           .rewrite(key.organizationId, ForgetOrganization.make({}), options)
-          .pipe(Effect.flatMap((receipt) => organization.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => organization.rewritten(receipt, { timeout: "45 seconds" }))),
       Row: () =>
         row
           .rewrite(key.instance, ForgetRow.make({}), options)
-          .pipe(Effect.flatMap((receipt) => row.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => row.rewritten(receipt, { timeout: "45 seconds" }))),
       Group: () =>
         group
           .rewrite(key.instance, ForgetGroup.make({}), options)
-          .pipe(Effect.flatMap((receipt) => group.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => group.rewritten(receipt, { timeout: "45 seconds" }))),
       Item: () =>
         item
           .rewrite(key.instance, ForgetItem.make({}), options)
-          .pipe(Effect.flatMap((receipt) => item.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => item.rewritten(receipt, { timeout: "45 seconds" }))),
       Import: () =>
         imports
           .rewrite(ImportId.make(key.instance), ForgetImport.make({}), options)
-          .pipe(Effect.flatMap((receipt) => imports.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => imports.rewritten(receipt, { timeout: "45 seconds" }))),
       Upload: () =>
         upload
           .rewrite(ImportId.make(key.instance), ForgetUpload.make({}), options)
-          .pipe(Effect.flatMap((receipt) => upload.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => upload.rewritten(receipt, { timeout: "45 seconds" }))),
       WorkItem: () =>
         workItem
           .rewrite(key.instance, ForgetWorkItem.make({}), options)
-          .pipe(Effect.flatMap((receipt) => workItem.rewritten(receipt))),
+          .pipe(Effect.flatMap((receipt) => workItem.rewritten(receipt, { timeout: "45 seconds" }))),
       Allowance: () =>
         allowance
           .rewrite(key.organizationId, ForgetAllowance.make({}), options)
-          .pipe(Effect.flatMap((receipt) => allowance.rewritten(receipt)))
+          .pipe(Effect.flatMap((receipt) => allowance.rewritten(receipt, { timeout: "45 seconds" })))
     })
   }
 }
 
 /**
- * The D1 list is the restart point. Rewriting a page never advances a cursor over an unacknowledged key.
- *
+ * Both passes order the full aggregate/id stream, just like the decision kernel. This places
+ * each primary before its participants, even for two different Members. Pass two uses fresh
+ * ids for every address so a changed primary always has its participants revisited, even
+ * after a retry. Eight addresses is the maximum across both passes in a request.
  * @category programs
  */
 export const eraseRecords = Effect.fn("OrganizationRecords.erase")(function* ({
   request,
   records,
-  erase
+  erase,
+  renew = Effect.void,
+  holder
 }: {
   readonly request: DepartureRequest
   readonly records: OrganizationRecordsShape
   readonly erase: Erase
-}): Effect.fn.Return<void, Failure | StorageUnavailable> {
-  for (const aggregate of OwnedAggregate.literals) {
-    const read = records.page({ request, aggregate })
-    let keys = yield* read
-    while (A.isReadonlyArrayNonEmpty(keys)) {
-      for (const key of keys) {
-        yield* erase(key)
-        yield* records.acknowledge({ request, key })
-      }
-      keys = yield* read
+  readonly renew?: Effect.Effect<void, StorageUnavailable>
+  readonly holder?: string
+}): Effect.fn.Return<O.Option<DepartureStatus>, Failure | StorageUnavailable> {
+  let budget = 8
+  for (const pass of [1, 2]) {
+    yield* renew
+    const keys = yield* records.page({ request, pass })
+    const streams = A.map(keys, (key) => `${key.aggregate}/${key.instance}`)
+    const sorted = orderedStreams(streams)
+    if (O.isNone(sorted) || !A.every(streams, (stream, index) => sorted.value[index] === stream))
+      return O.some(DepartureStatus.make({ reason: "StillSettling" }))
+    for (const key of keys) {
+      if (budget === 0) return O.some(DepartureStatus.make({ reason: "More" }))
+      yield* erase({ key, pass })
+      yield* records.acknowledge({ request, key, pass, ...(holder === undefined ? {} : { holder }) })
+      budget -= 1
     }
   }
+  return O.none()
 })

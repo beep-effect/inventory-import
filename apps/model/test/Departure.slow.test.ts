@@ -61,7 +61,8 @@ const calls: Array<unknown> = []
 const history = catalogueOn(() => ({
   catalogue: (call: unknown) => {
     calls.push(call)
-    if (P.hasProperty(call, "_tag") && call._tag === "Locate") return Promise.resolve({ repositoryId })
+    if (P.hasProperty(call, "_tag") && call._tag === "Locate")
+      return Promise.resolve({ repositoryId: calls.length === 1 ? repositoryId : null })
     return Promise.resolve({ erased: calls.length === 3 })
   }
 }))
@@ -120,7 +121,8 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       expect(calls).toEqual([
         { _tag: "Locate", organizationId },
         { _tag: "Erase", organizationId, repositoryId },
-        { _tag: "Erase", organizationId, repositoryId }
+        { _tag: "Erase", organizationId, repositoryId },
+        { _tag: "Locate", organizationId }
       ])
       const after = yield* records.write({ organizationId, run: Effect.succeed(true) })
       expect(after).toEqual(O.none())

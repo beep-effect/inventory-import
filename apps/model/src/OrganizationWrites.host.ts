@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
@@ -23,6 +24,7 @@ import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRec
 import { OrganizationRecordKey, OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { orderedStreams, type settlementStores } from "./DepartureSettlement.host.ts"
 import { withDirectory } from "./OrganizationRecords.host.ts"
 
 const owned = S.is(OwnedAggregate)
@@ -44,13 +46,13 @@ const admitted = <Value>({
   records,
   owner,
   operation,
-  decision,
+  reads = [],
   founding
 }: {
   readonly records: OrganizationRecordsShape
   readonly owner: O.Option<OrganizationId>
   readonly operation: (organizationId: OrganizationId) => Effect.Effect<Value>
-  readonly decision?: boolean
+  readonly reads?: ReadonlyArray<string>
   readonly founding?: boolean
 }): Effect.Effect<Value> =>
   O.isNone(owner)
@@ -59,7 +61,7 @@ const admitted = <Value>({
         .write({
           organizationId: owner.value,
           founding: founding === true,
-          decision: decision === true,
+          ...(A.isReadonlyArrayNonEmpty(reads) ? { reads } : {}),
           run: operation(owner.value)
         })
         .pipe(Effect.orDie, Effect.flatMap(O.match({ onNone: () => refused, onSome: Effect.succeed })))
@@ -137,8 +139,10 @@ type WasRemoved = (id: string) => Effect.Effect<boolean>
 
 const protect = Effect.fn("OrganizationWrites.protect")(function* ({
   records,
+  stores,
   host
 }: {
+  readonly stores: Effect.Success<typeof settlementStores>
   readonly records: OrganizationRecordsShape
   readonly host: ModelHost
 }): Effect.fn.Return<ModelHost> {
@@ -161,6 +165,7 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
       }
     })
     return base.pipe(
+      Effect.tap((store) => Ref.update(stores, (prior) => HashMap.set(prior, name, store))),
       Effect.tap((store) => {
         const status = O.fromUndefinedOr(store.rewriteStatus)
         if (name !== "Organization" || O.isNone(status)) return Effect.void
@@ -177,36 +182,46 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
       Effect.map((store) => {
         const founding = kit.name === "FoundOrganization"
         const send: DecisionStore["send"] = (command, meta) =>
-          admitted({
-            records,
-            founding,
-            decision: true,
-            owner: ownerOf(command).pipe(O.orElse(() => ownerOf(meta.context[CurrentActor.key]))),
-            operation: Effect.fnUntraced(function* (
-              organizationId: OrganizationId
-            ): Effect.fn.Return<Effect.Success<ReturnType<DecisionStore["send"]>>> {
-              if (
-                founding &&
-                (yield* Ref.get(removed).pipe(Effect.flatMap((wasRemoved) => wasRemoved(organizationId))))
-              )
-                return yield* refused
-              const result = yield* store.send(command, meta)
-              if (result._tag === "Accepted" && A.isReadonlyArrayNonEmpty(result.receipt.events)) {
-                const reads = yield* kit.reads(command, meta.context)
-                const keys = A.getSomes(
-                  A.map(reads, (read) =>
-                    owned(read.aggregate) && A.some(result.receipt.commits, (commit) => commit.stream === read.stream)
-                      ? O.some(
-                          OrganizationRecordKey.make({ organizationId, aggregate: read.aggregate, instance: read.id })
-                        )
-                      : O.none()
+          kit.reads(command, meta.context).pipe(
+            Effect.flatMap((reads) => {
+              const sorted = orderedStreams(A.map(reads, (read) => read.stream))
+              if (O.isNone(sorted) || A.isReadonlyArrayEmpty(sorted.value)) return refused
+              return admitted({
+                records,
+                founding,
+                reads: sorted.value,
+                owner: ownerOf(command).pipe(O.orElse(() => ownerOf(meta.context[CurrentActor.key]))),
+                operation: Effect.fnUntraced(function* (
+                  organizationId: OrganizationId
+                ): Effect.fn.Return<Effect.Success<ReturnType<DecisionStore["send"]>>> {
+                  if (
+                    founding &&
+                    (yield* Ref.get(removed).pipe(Effect.flatMap((wasRemoved) => wasRemoved(organizationId))))
                   )
-                )
-                yield* records.remember(keys).pipe(Effect.orDie)
-              }
-              return result
+                    return yield* refused
+                  const result = yield* store.send(command, meta)
+                  if (result._tag === "Accepted" && A.isReadonlyArrayNonEmpty(result.receipt.events)) {
+                    const keys = A.getSomes(
+                      A.map(reads, (read) =>
+                        owned(read.aggregate) &&
+                        A.some(result.receipt.commits, (commit) => commit.stream === read.stream)
+                          ? O.some(
+                              OrganizationRecordKey.make({
+                                organizationId,
+                                aggregate: read.aggregate,
+                                instance: read.id
+                              })
+                            )
+                          : O.none()
+                      )
+                    )
+                    yield* records.remember(keys).pipe(Effect.orDie)
+                  }
+                  return result
+                })
+              })
             })
-          })
+          )
         return { send }
       })
     )
@@ -220,8 +235,10 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
  */
 export const protectPlatform = ({
   platform,
+  stores,
   records
 }: {
+  readonly stores: Effect.Success<typeof settlementStores>
   readonly platform: Platform["Service"]
   readonly records: OrganizationRecordsShape
 }): Platform["Service"] => ({
@@ -229,5 +246,5 @@ export const protectPlatform = ({
   model: (model) =>
     model.modelName === "Usernames"
       ? platform.model(model)
-      : platform.model(model).pipe(Effect.flatMap((host) => protect({ records, host })))
+      : platform.model(model).pipe(Effect.flatMap((host) => protect({ records, host, stores })))
 })

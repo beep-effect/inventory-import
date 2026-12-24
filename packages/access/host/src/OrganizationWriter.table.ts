@@ -16,9 +16,8 @@ const checks = checksForRow({
   table: "organizationWriter",
   row: S.Struct({
     ...Writer.fields,
-    admittedAt: S.NullOr(S.Natural).pipe(
-      S.annotateKey({ description: "D1 admission time for a bounded write, or null until a decision can be settled" })
-    )
+    admittedAt: S.NullOr(S.Natural).pipe(S.annotateKey({ description: "D1 admission time in epoch seconds" })),
+    stream: S.String.pipe(S.annotateKey({ description: "A tentative decision read, empty for a single write" }))
   })
 })
 
@@ -33,7 +32,8 @@ export const organizationWriter = sqliteTable(
     // A verified founding may hold a ticket before the organization anchor exists.
     organizationId: text("organizationId").notNull(),
     ticket: text("ticket").notNull(),
-    admittedAt: integer("admittedAt")
+    admittedAt: integer("admittedAt"),
+    stream: text("stream").notNull().default("")
   },
-  (t) => [...checks(t), primaryKey({ columns: [t.organizationId, t.ticket] })]
+  (t) => [...checks(t), primaryKey({ columns: [t.organizationId, t.stream, t.ticket] })]
 )

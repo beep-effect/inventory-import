@@ -148,10 +148,14 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
           expect(again).toEqual(first)
           const importsClient = Context.get(after, Import)
           const memberClient = Context.get(after, MemberAccount)
-          const erase = Effect.fnUntraced(function* (
-            key: OrganizationRecordKey
-          ): Effect.fn.Return<void, Rewrite.InvariantBroken | Domain.ConsistencyTimeout> {
-            const options = { rewriteId: "departure/retry" }
+          const erase = Effect.fnUntraced(function* ({
+            key,
+            pass
+          }: {
+            readonly key: OrganizationRecordKey
+            readonly pass: number
+          }): Effect.fn.Return<void, Rewrite.InvariantBroken | Domain.ConsistencyTimeout> {
+            const options = { rewriteId: `departure/retry/${pass}` }
             if (key.aggregate === "Import") {
               const receipt = yield* importsClient.rewrite(importId, ForgetImport.make({}), options)
               yield* memory.control.drain
@@ -183,10 +187,11 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
           yield* eraseRecords({
             request,
             records,
-            erase: (key) => erase(key).pipe(Effect.andThen(Ref.update(erased, (previous) => [...previous, key])))
+            erase: (input) =>
+              erase(input).pipe(Effect.andThen(Ref.update(erased, (previous) => [...previous, input.key])))
           }).pipe(Effect.orDie)
           const acknowledged = yield* Ref.get(erased)
-          expect(acknowledged).toEqual([...imports, ...claims])
+          expect(acknowledged).toEqual([...imports, ...claims, ...imports, ...claims])
           const remaining = yield* records.page({ request, aggregate: "MemberAccount" })
           expect(remaining).toEqual([])
           yield* records.remember([...imports, ...claims])

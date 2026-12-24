@@ -17,7 +17,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { RequestId } from "@inventory/kernel/Ids"
-import { DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
+import { DepartureStatus, DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 
 import {
   Founded,
@@ -160,23 +160,41 @@ const remove = Command.make(
       HttpClientRequest.schemaBodyJson(DepartureRequest)(body),
       Effect.mapError(() => failed("The departure request could not be written."))
     )
-    const response = yield* request.pipe(
+    const send = request.pipe(
       HttpClientRequest.bearerToken(token),
       HttpClient.execute,
-      Effect.mapError(() => failed("The site did not answer. Check the organization before retrying the same request."))
+      Effect.mapError(() => failed("The site did not answer. Retry with the same id and slug."))
     )
-    if (response.status === 409)
-      return yield* failed(
-        "Check the organization id and exact slug. An active write or removal can also prevent deletion."
+    for (;;) {
+      const response = yield* send
+      if (response.status === 202 || response.status === 409) {
+        const reply = yield* response.text.pipe(
+          Effect.flatMap(DepartureStatus.decodeJsonEffect),
+          Effect.mapError(() => failed("The site did not return a valid removal status."))
+        )
+        if (response.status === 202 && reply.reason === "More") continue
+        if (response.status !== 409) return yield* failed("The site returned an inconsistent removal status.")
+        if (reply.reason === "AlreadyRemoved")
+          return yield* Console.log(`This organization was already removed. ${accountHistory}`)
+        if (reply.reason === "BusyWriter") return yield* failed("A write is active. Retry after it finishes.")
+        if (reply.reason === "BusyRemoval") return yield* failed("Another removal is running. Retry after it finishes.")
+        if (reply.reason === "Missing") return yield* failed("No organization has that id.")
+        if (reply.reason === "WrongSlug") return yield* failed("The slug does not match this organization.")
+        if (reply.reason === "StillSettling")
+          return yield* failed(
+            `A decision is still settling${reply.stream === undefined ? "" : ` on ${reply.stream}`}. Retry with the same id and slug.`
+          )
+        return yield* failed("The site returned an inconsistent removal status.")
+      }
+      if (response.status !== 200) return yield* failed(`The site did not confirm deletion (HTTP ${response.status}).`)
+      const report = yield* response.text.pipe(
+        Effect.flatMap(DepartureReport.decodeJsonEffect),
+        Effect.mapError(() => failed("The site did not return a departure report."))
       )
-    if (response.status !== 200) return yield* failed(`The site did not confirm deletion (HTTP ${response.status}).`)
-    const report = yield* response.text.pipe(
-      Effect.flatMap(DepartureReport.decodeJsonEffect),
-      Effect.mapError(() => failed("The site did not return a departure report."))
-    )
-    yield* Console.log(
-      `Organization removed. Abandoned writes: ${report.abandoned}. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}. ${accountHistory}`
-    )
+      return yield* Console.log(
+        `Organization removed. Abandoned writes: ${report.abandoned}. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}. ${accountHistory}`
+      )
+    }
   })
 ).pipe(
   Command.withDescription(

@@ -51,11 +51,14 @@ CREATE TABLE `organizationWriter` (
 	`organizationId` text NOT NULL,
 	`ticket` text NOT NULL,
 	`admittedAt` integer,
-	CONSTRAINT `organizationWriter_pk` PRIMARY KEY(`organizationId`, `ticket`),
+	`stream` text DEFAULT '' NOT NULL,
+	CONSTRAINT `organizationWriter_pk` PRIMARY KEY(`organizationId`, `stream`, `ticket`),
 	CONSTRAINT "organizationWriter_organizationId_encoded" CHECK(typeof("organizationId") = 'text'),
 	CONSTRAINT "organizationWriter_ticket_encoded" CHECK(typeof("ticket") = 'text' AND "ticket" <> ''),
-	CONSTRAINT "organizationWriter_admittedAt_encoded" CHECK("admittedAt" IS NULL OR (typeof("admittedAt") = 'integer' AND "admittedAt" >= 0))
+	CONSTRAINT "organizationWriter_admittedAt_encoded" CHECK("admittedAt" IS NULL OR (typeof("admittedAt") = 'integer' AND "admittedAt" >= 0)),
+	CONSTRAINT "organizationWriter_stream_encoded" CHECK(typeof("stream") = 'text')
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `demoReturn_origin_email` ON `demoReturn` (`origin`,`email`);--> statement-breakpoint
+CREATE INDEX `organizationRecord_pass_idx` ON `organizationRecord` (`organizationId`,`acknowledged`,"aggregate" || '/' || "instance");--> statement-breakpoint
 CREATE UNIQUE INDEX `organizationRecord_instance_uidx` ON `organizationRecord` (`aggregate`,`instance`);

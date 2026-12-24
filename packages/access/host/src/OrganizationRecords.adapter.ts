@@ -8,8 +8,10 @@
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -23,6 +25,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import {
   DepartureRequest,
+  DepartureStatus,
   HistoricalAddress,
   unknownOwner,
   OrganizationRecordKey,
@@ -50,7 +53,7 @@ const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly
     )
 
 // Single writes have a five-minute deadline and no persistent decision plan. Give a lost RPC
-// a full hour before considering it abandoned. An unsolved decision has no expiry.
+// a full hour before considering it abandoned. A decision older than this still requires a probe of every stream before erasure.
 const activeWriter = or(
   isNull(organizationWriter.admittedAt),
   gt(organizationWriter.admittedAt, sql`unixepoch() - 3600`)
@@ -72,7 +75,7 @@ const beginAt = (trial: boolean) =>
               expiresAt: sql<number>`0`.as("expiresAt"),
               unresolved: sql<null>`NULL`.as("unresolved"),
               abandoned:
-                sql<number>`(SELECT count(*) FROM ${organizationWriter} WHERE ${organizationWriter.organizationId} = ${request.organizationId})`.as(
+                sql<number>`(SELECT count(DISTINCT ${organizationWriter.ticket}) FROM ${organizationWriter} WHERE ${organizationWriter.organizationId} = ${request.organizationId})`.as(
                   "abandoned"
                 ),
               repositoryId: sql<null>`NULL`.as("repositoryId"),
@@ -167,18 +170,11 @@ export const departureRun = Effect.gen(function* () {
     build: ({ db, request }) => {
       const { change } = request
       const fields = () => {
-        switch (change.kind) {
-          case "Release":
-            return { holder: null, expiresAt: 0 }
-          case "Record":
-            return { recorded: 1 }
-          case "Fill":
-            return { unresolved: change.unresolved }
-          case "Pin":
-            return { repositoryId: change.repositoryId }
-          case "Renew":
-            return { expiresAt: deadline }
-        }
+        if (change.kind === "Release") return { holder: null, expiresAt: 0 }
+        if (change.kind === "Record") return { recorded: 1 }
+        if (change.kind === "Fill") return { unresolved: change.unresolved }
+        if (change.kind === "Pin") return { repositoryId: change.repositoryId }
+        return { expiresAt: deadline }
       }
       return db
         .update(organizationDeparture)
@@ -239,9 +235,9 @@ export const departureRun = Effect.gen(function* () {
     })
 })
 
-const admission = (founding: boolean, decision: boolean) =>
+const admission = (founding: boolean) =>
   Drizzle.statement({
-    Request: Writer,
+    Request: S.Struct({ ...Writer.fields, reads: S.fromJsonString(S.NonEmptyArray(S.String)) }),
     Result: S.Array(S.Struct({ ticket: S.NonEmptyString })),
     build: ({ db, request }) =>
       db
@@ -251,9 +247,10 @@ const admission = (founding: boolean, decision: boolean) =>
             .select({
               organizationId: sql<string>`${request.organizationId}`.as("organizationId"),
               ticket: sql<string>`${request.ticket}`.as("ticket"),
-              admittedAt: (decision ? sql<null>`NULL` : sql<number>`unixepoch()`).as("admittedAt")
+              admittedAt: sql<number>`unixepoch()`.as("admittedAt"),
+              stream: sql<string>`value`.as("stream")
             })
-            .from(sql`(SELECT 1)`)
+            .from(sql`json_each(${request.reads})`)
             .where(
               and(
                 founding
@@ -276,9 +273,8 @@ const admission = (founding: boolean, decision: boolean) =>
         .returning({ ticket: organizationWriter.ticket })
   })
 const writerStatements = Effect.gen(function* () {
-  const admit = yield* admission(false, false)
-  const decide = yield* admission(false, true)
-  const found = yield* admission(true, true)
+  const admit = yield* admission(false)
+  const found = yield* admission(true)
   const leave = yield* Drizzle.statement({
     Request: Writer,
     Result: NoRows,
@@ -298,7 +294,84 @@ const writerStatements = Effect.gen(function* () {
     Result: S.Array(S.Struct({ organizationId: OrganizationId })),
     build: sameDeparture
   })
-  return { admit, decide, found, leave, begin, confirmed }
+  return { admit, found, leave, begin, confirmed }
+})
+
+const leased = ({
+  db,
+  request,
+  holder
+}: {
+  readonly db: DrizzleBuilders
+  readonly request: DepartureRequest.Encoded
+  readonly holder: string
+}) =>
+  db
+    .select({ id: organizationDeparture.organizationId })
+    .from(organizationDeparture)
+    .where(
+      and(
+        eq(organizationDeparture.organizationId, request.organizationId),
+        eq(organizationDeparture.slug, request.slug),
+        eq(organizationDeparture.holder, holder),
+        gt(organizationDeparture.expiresAt, sql`unixepoch()`)
+      )
+    )
+const settlementStatements = Effect.gen(function* () {
+  const next = yield* Drizzle.statement({
+    Request: S.Struct({ request: DepartureRequest, holder: S.NonEmptyString }),
+    Result: S.Array(S.Struct({ stream: S.NonEmptyString })),
+    build: ({ db, request: { request, holder } }) =>
+      db
+        .selectDistinct({ stream: organizationWriter.stream })
+        .from(organizationWriter)
+        .where(
+          and(
+            eq(organizationWriter.organizationId, request.organizationId),
+            gt(organizationWriter.stream, ""),
+            exists(leased({ db, request, holder }))
+          )
+        )
+        .orderBy(asc(organizationWriter.stream))
+        .limit(9)
+  })
+  const done = yield* Drizzle.statement({
+    Request: S.Struct({ request: DepartureRequest, holder: S.NonEmptyString, stream: S.NonEmptyString }),
+    Result: NoRows,
+    build: ({ db, request: { request, holder, stream } }) =>
+      db
+        .delete(organizationWriter)
+        .where(
+          and(
+            eq(organizationWriter.organizationId, request.organizationId),
+            eq(organizationWriter.stream, stream),
+            exists(leased({ db, request, holder }))
+          )
+        )
+  })
+  const current = yield* Drizzle.statement({
+    Request: DepartureRequest,
+    Result: S.Array(S.Struct({ slug: S.String })),
+    build: ({ db, request }) =>
+      db.select({ slug: organization.slug }).from(organization).where(eq(organization.id, request.organizationId))
+  })
+  const removed = yield* Drizzle.statement({
+    Request: DepartureRequest,
+    Result: S.Array(S.Struct({ instance: S.String })),
+    build: ({ db, request }) =>
+      db
+        .select({ instance: organizationRecord.instance })
+        .from(organizationRecord)
+        .where(
+          and(
+            eq(organizationRecord.organizationId, request.organizationId),
+            eq(organizationRecord.aggregate, "Organization"),
+            eq(organizationRecord.instance, request.organizationId),
+            eq(organizationRecord.acknowledged, 2)
+          )
+        )
+  })
+  return { next, done, current, removed }
 })
 
 const recordStatements = Effect.gen(function* () {
@@ -324,9 +397,9 @@ const recordStatements = Effect.gen(function* () {
         .where(eq(organizationRecord.organizationId, unknownOwner))
   })
   const list = yield* Drizzle.statement({
-    Request: S.Struct({ request: DepartureRequest, aggregate: OwnedAggregate }),
+    Request: S.Struct({ request: DepartureRequest, aggregate: S.optionalKey(OwnedAggregate), pass: S.Natural }),
     Result: S.Array(OrganizationRecordKey),
-    build: ({ db, request: { request, aggregate } }) =>
+    build: ({ db, request: { request, aggregate, pass } }) =>
       db
         .select({
           organizationId: organizationRecord.organizationId,
@@ -337,28 +410,34 @@ const recordStatements = Effect.gen(function* () {
         .where(
           and(
             eq(organizationRecord.organizationId, request.organizationId),
-            eq(organizationRecord.aggregate, aggregate),
-            eq(organizationRecord.acknowledged, 0),
+            aggregate === undefined ? undefined : eq(organizationRecord.aggregate, aggregate),
+            eq(organizationRecord.acknowledged, pass - 1),
             exists(sameDeparture({ db, request }))
           )
         )
-        .orderBy(asc(organizationRecord.instance))
+        .orderBy(asc(sql`${organizationRecord.aggregate} || '/' || ${organizationRecord.instance}`))
         .limit(64)
   })
   const forget = yield* Drizzle.statement({
-    Request: S.Struct({ request: DepartureRequest, key: OrganizationRecordKey }),
+    Request: S.Struct({
+      request: DepartureRequest,
+      key: OrganizationRecordKey,
+      pass: S.Natural,
+      holder: S.optionalKey(S.String)
+    }),
     Result: NoRows,
-    build: ({ db, request: { request, key } }) =>
+    build: ({ db, request: { request, key, pass, holder } }) =>
       db
         .update(organizationRecord)
-        .set({ acknowledged: 1 })
+        .set({ acknowledged: pass })
         .where(
           and(
             eq(organizationRecord.organizationId, request.organizationId),
             eq(organizationRecord.organizationId, key.organizationId),
             eq(organizationRecord.aggregate, key.aggregate),
             eq(organizationRecord.instance, key.instance),
-            exists(sameDeparture({ db, request }))
+            eq(organizationRecord.acknowledged, pass - 1),
+            exists(holder === undefined ? sameDeparture({ db, request }) : leased({ db, request, holder }))
           )
         )
   })
@@ -374,19 +453,29 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
   OrganizationRecords,
   Effect.gen(function* () {
     const { batch, run } = yield* D1
-    const { admit, decide, found, leave, begin, confirmed } = yield* writerStatements
+    const { admit, found, leave, begin, confirmed } = yield* writerStatements
     const { rememberKeys, list, forget, count } = yield* recordStatements
-    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding, decision }) =>
+    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding, reads }) =>
       Effect.suspend(() => {
         const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
         return Effect.acquireUseRelease(
-          run(founding === true ? found(writer) : decision === true ? decide(writer) : admit(writer)).pipe(
-            writeRefused("OrganizationRecords.admit"),
-            Effect.map(A.isReadonlyArrayNonEmpty)
-          ),
-          (admitted) => (admitted ? Effect.asSome(boundedWrite(operation)) : Effect.succeedNone),
-          (admitted) =>
-            admitted ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), releaseWriter) : Effect.void
+          run(
+            (founding === true ? found : admit)({
+              ...writer,
+              reads: reads !== undefined && A.isReadonlyArrayNonEmpty(reads) ? reads : [""]
+            })
+          ).pipe(writeRefused("OrganizationRecords.admit"), Effect.map(A.isReadonlyArrayNonEmpty)),
+          (admitted) => (admitted ? Effect.asSome(boundedWrite(Effect.result(operation))) : Effect.succeedNone),
+          (admitted, exit) =>
+            admitted &&
+            Exit.isSuccess(exit) &&
+            (reads === undefined || (O.isSome(exit.value) && Result.isSuccess(exit.value.value)))
+              ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), releaseWriter)
+              : Effect.void
+        ).pipe(
+          Effect.flatMap(
+            O.match({ onNone: () => Effect.succeedNone, onSome: (result) => Effect.asSome(Effect.fromResult(result)) })
+          )
         )
       })
     const close: OrganizationRecordsShape["close"] = Effect.fn("OrganizationRecords.close")(function* (
@@ -403,15 +492,44 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
         writeRefused("OrganizationRecords.remember")
       )
     const page: OrganizationRecordsShape["page"] = (input) =>
-      run(list(input)).pipe(readRefused("OrganizationRecords.page"))
+      run(list({ pass: 1, ...input })).pipe(readRefused("OrganizationRecords.page"))
     const acknowledge: OrganizationRecordsShape["acknowledge"] = (input) =>
-      run(forget(input)).pipe(writeRefused("OrganizationRecords.acknowledge"), Effect.asVoid)
+      run(forget({ pass: 1, ...input })).pipe(writeRefused("OrganizationRecords.acknowledge"), Effect.asVoid)
     const closed: OrganizationRecordsShape["closed"] = (request) =>
       run(confirmed(request)).pipe(readRefused("OrganizationRecords.closed"), Effect.map(A.isReadonlyArrayNonEmpty))
     const unresolved = run(count(undefined)).pipe(
       readRefused("OrganizationRecords.count"),
       Effect.map((rows) => A.reduce(rows, 0, (n, row) => n + row.total))
     )
-    return OrganizationRecords.of({ unresolved, remember, write, close, closed, page, acknowledge })
+    const { next, done, current, removed } = yield* settlementStatements
+    const pending: OrganizationRecordsShape["pending"] = (input) =>
+      run(next(input)).pipe(
+        readRefused("OrganizationRecords.pending"),
+        Effect.map((rows) => A.map(rows, (row) => row.stream))
+      )
+    const settled: OrganizationRecordsShape["settled"] = (input) =>
+      run(done(input)).pipe(writeRefused("OrganizationRecords.settled"), Effect.asVoid)
+    const reason: OrganizationRecordsShape["reason"] = Effect.fn("OrganizationRecords.reason")(function* (
+      request: DepartureRequest
+    ): Effect.fn.Return<DepartureStatus, StorageUnavailable> {
+      const [active, erased] = yield* batch([current(request), removed(request)]).pipe(
+        writeRefused("OrganizationRecords.reason")
+      )
+      if (A.isReadonlyArrayNonEmpty(active))
+        return DepartureStatus.make({ reason: active[0].slug === request.slug ? "BusyWriter" : "WrongSlug" })
+      return DepartureStatus.make({ reason: A.isReadonlyArrayNonEmpty(erased) ? "AlreadyRemoved" : "Missing" })
+    })
+    return OrganizationRecords.of({
+      pending,
+      settled,
+      reason,
+      unresolved,
+      remember,
+      write,
+      close,
+      closed,
+      page,
+      acknowledge
+    })
   })
 ).pipe(Layer.provide(Drizzle.layer))

@@ -26,6 +26,7 @@ import { trialDeparture } from "@inventory/access-host/TrialDeparture"
 import { catalogDeparture } from "@inventory/catalog-host/CatalogDeparture"
 import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import {
+  DepartureStatus,
   DepartureReport,
   DepartureRequest,
   OrganizationRecordKey,
@@ -35,6 +36,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { knowledgeDeparture } from "@inventory/knowledge-host/KnowledgeDeparture"
 
 import type { catalogueOn } from "./CatalogueHistory.host.ts"
+import { settlementStores, settlePending } from "./DepartureSettlement.host.ts"
 import { eraseOn, eraseRecords } from "./EraseRecords.host.ts"
 import type { HostedModelsShape } from "./Models.host.ts"
 import { directoriesOf, fillRecords, historyReady } from "./OrganizationRecords.host.ts"
@@ -74,12 +76,13 @@ type Trial = Parameters<typeof trialDeparture>[0]
  */
 export interface Departure {
   readonly history: O.Option<ReturnType<typeof catalogueOn>>
+  readonly stores: Effect.Success<typeof settlementStores>
   readonly records: OrganizationRecords["Service"]
   readonly run: (input: {
     readonly models: HostedModelsShape
     readonly request: DepartureRequest
     readonly userId: UserId
-  }) => Effect.Effect<O.Option<DepartureReport>, StorageUnavailable>
+  }) => Effect.Effect<DepartureReport | DepartureStatus, StorageUnavailable>
 }
 
 // The alarm releases the name before draining the repository. Never start it until D1
@@ -105,7 +108,7 @@ const purge = Effect.fn("Departure.purge")(function* ({
   yield* history.value.erase({ organizationId, repositoryId: id.value })
 })
 
-const stores = Layer.merge(Drizzle.layer, OrganizationRecordsD1)
+const storage = Layer.merge(Drizzle.layer, OrganizationRecordsD1)
 
 /**
  * Select the trial authority at request time. On a normal deployment the trial connection never opens.
@@ -121,12 +124,14 @@ export const departureOn = Effect.fn("Departure.build")(
     readonly history: Departure["history"]
   }): Effect.fn.Return<Departure, never, D1 | Drizzle | OrganizationRecords> {
     const records = yield* OrganizationRecords
+    const stores = yield* settlementStores
     const exclusive = yield* departureRun
     const sweep = yield* accessDeparture
     const children = [...(yield* catalogDeparture), ...(yield* knowledgeDeparture)]
     const trialOn = yield* Effect.context<Effect.Services<ReturnType<typeof trialDeparture>>>()
     return {
       history,
+      stores,
       records,
       run: Effect.fn("Departure.run")(function* ({
         models,
@@ -136,17 +141,21 @@ export const departureOn = Effect.fn("Departure.build")(
         readonly models: HostedModelsShape
         readonly request: DepartureRequest
         readonly userId: UserId
-      }): Effect.fn.Return<O.Option<DepartureReport>, StorageUnavailable> {
+      }): Effect.fn.Return<DepartureReport | DepartureStatus, StorageUnavailable> {
         const authority = yield* O.match(trial(), {
           onNone: () =>
-            Effect.succeed({ close: records.close, sweep: (_request: DepartureRequest) => Effect.succeed(0) }),
+            Effect.succeed({
+              close: records.close,
+              reason: records.reason,
+              sweep: (_request: DepartureRequest) => Effect.succeed(0)
+            }),
           onSome: (connection) => trialDeparture(connection).pipe(Effect.provideContext(trialOn))
         })
         const directories = directoriesOf(models)
         if (!(yield* historyReady(directories))) return yield* failed()
-        if (!(yield* authority.close(request))) return O.none()
+        if (!(yield* authority.close(request))) return yield* authority.reason(request)
         const organizationId = request.organizationId
-        return yield* exclusive({
+        const result = yield* exclusive({
           request,
           execute: Effect.fnUntraced(function* ({
             holder,
@@ -158,7 +167,9 @@ export const departureOn = Effect.fn("Departure.build")(
             repositoryId,
             saveRepository,
             checkpoint
-          }): Effect.fn.Return<DepartureReport, StorageUnavailable> {
+          }): Effect.fn.Return<DepartureReport | DepartureStatus, StorageUnavailable> {
+            const waiting = yield* settlePending({ stores, records, holder, request, renew })
+            if (O.isSome(waiting)) return waiting.value
             const unresolved = O.isSome(previous) ? previous : yield* fillRecords({ directories, records })
             if (O.isNone(unresolved)) return yield* failed()
             if (O.isNone(previous)) yield* filled(unresolved.value)
@@ -170,7 +181,14 @@ export const departureOn = Effect.fn("Departure.build")(
               yield* checkpoint
             }
             yield* purge({ history, organizationId, repositoryId, saveRepository })
-            yield* eraseRecords({ request, records, erase: eraseOn(models) }).pipe(Effect.mapError(failed))
+            const next = yield* eraseRecords({ request, holder, renew, records, erase: eraseOn(models) }).pipe(
+              Effect.mapError(failed)
+            )
+            if (O.isSome(next)) return next.value
+            yield* renew
+            // A lost first write may have created the repository after the original lookup.
+            // Pin its id before starting the alarm, just as for the original repository.
+            yield* purge({ history, organizationId, repositoryId: O.none(), saveRepository })
             const trialMissing = yield* authority.sweep(request, renew)
             const primaryMissing = yield* sweep({ request, holder, children })
             return DepartureReport.make({
@@ -180,10 +198,11 @@ export const departureOn = Effect.fn("Departure.build")(
             })
           })
         })
+        return O.getOrElse(result, () => DepartureStatus.make({ reason: "BusyRemoval" }))
       })
     }
   },
-  (build) => Layer.build(stores).pipe(Effect.flatMap((context) => Effect.provideContext(build, context)))
+  (build) => Layer.build(storage).pipe(Effect.flatMap((context) => Effect.provideContext(build, context)))
 )
 
 /**
@@ -204,11 +223,10 @@ export const depart = Effect.fn("Departure.answer")(function* ({
   if (O.isNone(operator)) return HttpServerResponse.empty({ status: 404 })
   if (O.isNone(models.departure)) return HttpServerResponse.empty({ status: 503 })
   return yield* models.departure.value.run({ models, request, userId: operator.value }).pipe(
-    Effect.flatMap(
-      O.match({
-        onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 409 })),
-        onSome: (report) => HttpServerResponse.schemaJson(DepartureReport)(report)
-      })
+    Effect.flatMap((answer) =>
+      "reason" in answer
+        ? HttpServerResponse.schemaJson(DepartureStatus)(answer, { status: answer.reason === "More" ? 202 : 409 })
+        : HttpServerResponse.schemaJson(DepartureReport)(answer)
     ),
     Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 503 }))
   )

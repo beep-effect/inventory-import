@@ -64,7 +64,11 @@ const guard = Drizzle.statement({
               .where(
                 and(
                   eq(organizationWriter.organizationId, request.organizationId),
-                  or(isNull(organizationWriter.admittedAt), gt(organizationWriter.admittedAt, sql`unixepoch() - 3600`))
+                  or(
+                    gt(organizationWriter.stream, ""),
+                    isNull(organizationWriter.admittedAt),
+                    gt(organizationWriter.admittedAt, sql`unixepoch() - 3600`)
+                  )
                 )
               )
           ),
@@ -75,7 +79,7 @@ const guard = Drizzle.statement({
               .where(
                 and(
                   eq(organizationRecord.organizationId, request.organizationId),
-                  eq(organizationRecord.acknowledged, 0)
+                  sql`${organizationRecord.acknowledged}<2`
                 )
               )
           )

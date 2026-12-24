@@ -6,7 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
+import { sql } from "drizzle-orm"
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 import { checksForRow } from "@beep/d1/ViolationRules"
 
@@ -36,6 +37,11 @@ export const organizationRecord = sqliteTable(
   },
   (t) => [
     ...checks(t),
+    index("organizationRecord_pass_idx").on(
+      t.organizationId,
+      t.acknowledged,
+      sql`${t.aggregate} || '/' || ${t.instance}`
+    ),
     primaryKey({ columns: [t.organizationId, t.aggregate, t.instance] }),
     uniqueIndex("organizationRecord_instance_uidx").on(t.aggregate, t.instance)
   ]

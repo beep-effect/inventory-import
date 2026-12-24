@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "937870a2-4930-4abc-adda-6ca7d0c169ad",
+  "id": "3c57f802-c3c5-42c5-a7b1-21f421b2fea1",
   "prevIds": [
     "d2691ec6-a922-4678-87e2-e717a1555792"
   ],
@@ -2623,6 +2623,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationWriter",
+      "name": "stream",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -6988,6 +6998,28 @@
     },
     {
       "table": "organizationRecord",
+      "name": "organizationRecord_pass_idx",
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false
+        },
+        {
+          "value": "acknowledged",
+          "isExpression": false
+        },
+        {
+          "value": "\"aggregate\" || '/' || \"instance\"",
+          "isExpression": true
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organizationRecord",
       "name": "organizationRecord_instance_uidx",
       "columns": [
         {
@@ -8963,6 +8995,7 @@
       "name": "organizationWriter_pk",
       "columns": [
         "organizationId",
+        "stream",
         "ticket"
       ],
       "nameExplicit": false,
@@ -11108,6 +11141,12 @@
       "table": "organizationWriter",
       "name": "organizationWriter_admittedAt_encoded",
       "value": "\"admittedAt\" IS NULL OR (typeof(\"admittedAt\") = 'integer' AND \"admittedAt\" >= 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationWriter",
+      "name": "organizationWriter_stream_encoded",
+      "value": "typeof(\"stream\") = 'text'",
       "entityType": "checks"
     },
     {
