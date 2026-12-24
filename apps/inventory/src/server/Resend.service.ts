@@ -6,6 +6,7 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
 import * as HttpClient from "effect/http/HttpClient"
 
@@ -33,13 +34,13 @@ export const sendThroughResend = ({
     readonly to: string
     readonly subject: string
     readonly text: string
-    readonly idempotencyKey?: string
+    readonly idempotencyKey: O.Option<string>
   }) =>
     Resend.createEmail({
       from,
       to: [mail.to],
       subject: mail.subject,
       text: mail.text,
-      ...(mail.idempotencyKey === undefined ? {} : { idempotencyKey: mail.idempotencyKey })
+      ...O.match(mail.idempotencyKey, { onNone: () => ({}), onSome: (idempotencyKey) => ({ idempotencyKey }) })
     }).pipe(Effect.provideContext(provider), Effect.asVoid)
 }

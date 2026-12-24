@@ -44,14 +44,17 @@ export class MailOnConfirm extends Domain.Policy(
 
 // Use the press attached to this completion. A later read of the aggregate can already see another plan.
 const noticeOf = ({
-  state,
+  state: source,
   event
 }: TriggerOf<typeof MailOnConfirm>): O.Option<{
   readonly organizationId: string
   readonly by: string
   readonly notice: ImportNotice
 }> => {
-  if (state === null || O.isNone(state.organizationId)) return O.none()
+  const recipient = O.fromNullOr(source)
+  if (O.isNone(recipient)) return O.none()
+  const state = recipient.value
+  if (O.isNone(state.organizationId)) return O.none()
   const organizationId = state.organizationId.value
   if (ItemsWritten.Event.is(event)) {
     return O.filter(state.confirmation, (pressed) => pressed.plan === event.plan).pipe(

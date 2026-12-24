@@ -119,7 +119,7 @@ export const restrictedSender = ({
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
   return (mail: OutboundMail): Effect.Effect<void, SignInCodeUndelivered> => {
     if (!allows(mail.to)) return Effect.fail(refused())
-    return send(mail).pipe(Effect.mapError(refused))
+    return send({ ...mail, idempotencyKey: O.none() }).pipe(Effect.mapError(refused))
   }
 }
 

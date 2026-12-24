@@ -58,7 +58,7 @@ export const noticeMailer = (sender: O.Option<Sender>) => {
         to: Redacted.value(to),
         subject: body.subject,
         text: body.text,
-        idempotencyKey: key
+        idempotencyKey: O.some(key)
       }).pipe(
         Effect.catchTag("IdempotencyKeyReused", () => Effect.void),
         Effect.catch(() => Effect.die(Invariant.make({ message: "The notice could not be delivered" }))),

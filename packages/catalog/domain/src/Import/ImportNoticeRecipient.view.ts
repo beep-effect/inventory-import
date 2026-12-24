@@ -16,18 +16,22 @@ import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 
-const recipient = S.Struct({
-  organizationId: S.OptionFromNullOr(S.String).annotateKey({ description: "The organization that staged the import" }),
-  confirmation: S.OptionFromNullOr(ImportConfirmed.Event).annotateKey({
-    description: "The last standing confirmation"
-  }),
-  correction: S.OptionFromNullOr(
-    S.Struct({
-      takeBack: Change.annotateKey({ description: "The change that started the take-back" }),
-      by: S.String.annotateKey({ description: "The member who confirmed the import" })
-    })
-  ).annotateKey({ description: "The confirmation to correct when the walk finishes" })
-}).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which member receives the next import result" }))
+class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.OptionFromNullOr(S.String).annotateKey({
+      description: "The organization that staged the import"
+    }),
+    confirmation: S.OptionFromNullOr(ImportConfirmed.Event).annotateKey({
+      description: "The last standing confirmation"
+    }),
+    correction: S.OptionFromNullOr(
+      S.Struct({
+        takeBack: Change.annotateKey({ description: "The change that started the take-back" }),
+        by: S.String.annotateKey({ description: "The member who confirmed the import" })
+      })
+    ).annotateKey({ description: "The confirmation to correct when the walk finishes" })
+  }).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which member receives the next import result" }))
+) {}
 
 /**
  * The confirmer and the counts promised when they pressed Confirm
@@ -47,16 +51,22 @@ export class ImportNoticeRecipient extends Domain.View(
   {
     from: [Import],
     key: Import,
-    state: recipient,
-    initial: recipient.make({ organizationId: O.none(), confirmation: O.none(), correction: O.none() }),
+    state: ImportNoticeRecipientState,
+    initial: ImportNoticeRecipientState.make({
+      organizationId: O.none(),
+      confirmation: O.none(),
+      correction: O.none()
+    }),
     evolve: {
-      ImportStaged: (state, event) => ({ ...state, organizationId: O.some(event.organizationId) }),
-      ImportConfirmed: (state, event) => ({ ...state, confirmation: O.some(event) }),
-      ImportTakenBack: (state, event) => ({
-        ...state,
-        correction: O.map(state.confirmation, ({ by }) => ({ takeBack: event.change, by })),
-        confirmation: O.none()
-      }),
+      ImportStaged: (state, event) =>
+        ImportNoticeRecipientState.make({ ...state, organizationId: O.some(event.organizationId) }),
+      ImportConfirmed: (state, event) => ImportNoticeRecipientState.make({ ...state, confirmation: O.some(event) }),
+      ImportTakenBack: (state, event) =>
+        ImportNoticeRecipientState.make({
+          ...state,
+          correction: O.map(state.confirmation, ({ by }) => ({ takeBack: event.change, by })),
+          confirmation: O.none()
+        }),
       ImportRemoved: () => null
     },
     events: [ItemsWritten.Event, ItemsTakenBack.Event]
