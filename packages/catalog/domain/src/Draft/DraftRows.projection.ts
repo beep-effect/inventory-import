@@ -582,25 +582,27 @@ const touchedBy: {
 })
 
 /**
- * The act that last shaped a row: the latest group in force laid over it after its own decision, else that decision.
+ * Answers, for a row, the act that last shaped it: the latest group in force laid over it after its own decision, else
+ * that decision. The groups' rows are read once here, whatever the number of rows asked about.
  */
-const shapedBy: {
-  (row: string): (known: Known) => O.Option<{ readonly holds: number; readonly by: string }>
-  (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }>
-} = dual(2, (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }> => {
-  const own = R.get(known.own, row)
-  const over = A.filter(
-    known.groups,
-    (group) =>
-      group.undoneAt === 0 &&
-      !O.exists(own, (mine) => group.change <= mine.made.change) &&
-      A.some(group.parts, (part) => A.contains(part.rows, row))
+const shapingOf = (known: Known): ((row: string) => O.Option<{ readonly holds: number; readonly by: string }>) => {
+  const inForce = A.sort(
+    A.filter(known.groups, (group) => group.undoneAt === 0),
+    byChange
   )
-  return A.last(A.sort(over, byChange)).pipe(
-    O.map((group) => ({ holds: group.change, by: group.by })),
-    O.orElse(() => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by })))
+  // Laid in the order of their changes, so the latest group over a row is the one kept.
+  const latest = HashMap.fromIterable(
+    A.flatMap(inForce, (group) => A.map(rowsOfGroup(group), (row) => [row, group] as const))
   )
-})
+  return (row) => {
+    const own = R.get(known.own, row)
+    return HashMap.get(latest, row).pipe(
+      O.filter((group) => !O.exists(own, (mine) => group.change <= mine.made.change)),
+      O.map((group) => ({ holds: group.change, by: group.by })),
+      O.orElse(() => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by })))
+    )
+  }
+}
 
 /** What a match recorded at `change`, of matching `matching`, took back: read from the facts made before it. */
 const namedAt = (input: {
@@ -690,9 +692,10 @@ export const writesOf = (input: {
       const after = placeOf(facts)
       const known = knownOf(facts)
       const found = foundOf(known, input.compared)
+      const shapedBy = shapingOf(known)
       const rows = A.map(touchedBy(one, known), (row) => ({
         row,
-        written: O.zipWith(R.get(found.reads, row), shapedBy(known, row), (decision, shaped) =>
+        written: O.zipWith(R.get(found.reads, row), shapedBy(row), (decision, shaped) =>
           DecisionRow.make({ row: RowKey.make(row), decision, holds: shaped.holds, by: shaped.by })
         )
       }))
