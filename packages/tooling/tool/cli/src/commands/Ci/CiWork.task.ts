@@ -13,7 +13,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
-import { ToolFailed } from "../../Tool.schema.ts"
+import type { ToolFailed } from "../../Tool.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { plannedTasks } from "../Check/CheckPackages.command.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
@@ -73,9 +73,9 @@ export const ciWorkStep = Effect.fn("Ci.work")(function* (input: {
     failed,
     ({ id, cause }) =>
       Console.error(
-        ToolFailed.is(cause)
-          ? `ci work ${id}: failed, ${cause.tool} exited ${cause.code}`
-          : `ci work ${id}: failed, ${cause.path}: ${cause.message}`
+        RepoError.is(cause)
+          ? `ci work ${id}: failed, ${cause.path}: ${cause.message}`
+          : `ci work ${id}: failed, ${cause.tool} exited ${cause.code}`
       ),
     { concurrency: 1, discard: true }
   )

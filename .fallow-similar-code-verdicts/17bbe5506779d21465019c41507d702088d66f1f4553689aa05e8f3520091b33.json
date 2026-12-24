@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17bbe5506779d21465019c41507d702088d66f1f4553689aa05e8f3520091b33",
+  "review_key": "similar-code:review:v1:4ba437e5d1abe89b2f28ff6f9ff6835cf101afababec2a90f7f6ff081e9e2548",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "slowTests and modelPart each write out every setting of one kind of runner. They differ in the time limit, the forced run, and in who chooses the test workers and the property runs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87da2230956245c8f90c3ebe629fd0fad14f6e0bca1ebb963d7d8a4ac89798f9",
+  "review_key": "similar-code:review:v1:30c5d9dfcffe0927a289710fcc6045d14b3b74586f8599b31634e1460fccce34",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf reads packages through the compiler into a documentation model. reportOf counts and groups records that were already read, for a person. One makes the records, the other summarises them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa823f883e6bd07cb7663512dcb1467a79e8e5f4bdfa4e0eccfba2ef6cef2156",
+  "review_key": "similar-code:review:v1:3607db18729d18050c8654c7a7913ff2961552ab0c4de83ece8901affbb6a158",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "censusOf counts first attempts of one workflow's runs and judges its jobs. pullsCensusOf counts every run at its latest attempt, bills its minutes and divides them by the merged pull requests. The rules on which runs count are opposite."
+}

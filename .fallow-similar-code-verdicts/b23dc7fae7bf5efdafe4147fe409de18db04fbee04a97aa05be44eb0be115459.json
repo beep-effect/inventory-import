@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b23dc7fae7bf5efdafe4147fe409de18db04fbee04a97aa05be44eb0be115459",
+  "review_key": "similar-code:review:v1:7066f17a7ab058666c5364dc87949ae37f51754032eab8a4fe24c5eae552149a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws and modelPart each write out every setting of one kind of runner. The laws take their own width, are forced, stop at the first failure and read the workflow's runs. The model's parts do none of these."
+}

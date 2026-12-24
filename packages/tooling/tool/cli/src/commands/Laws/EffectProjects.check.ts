@@ -467,7 +467,8 @@ const namedFiles = Effect.fn("EffectProjects.namedFiles")(function* (
   file: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const { files } = yield* decodeJsonc(ResolvedProject)(file, yield* listing({ file, flags: ["--showConfig"] }))
+  const resolved = yield* listing({ file, flags: ["--showConfig"] })
+  const { files } = yield* decodeJsonc(ResolvedProject)(file, resolved)
   const folder = repo.dirname(repo.join(repo.root, file))
   return A.map(files, (named) => repo.relative(repo.resolve(folder, named), repo.root))
 })
@@ -479,7 +480,8 @@ const testFiles = Effect.fn("EffectProjects.testFiles")(function* (
   const width = yield* projectsAtOnce
   const named = yield* Effect.forEach(projects, (file) => Effect.result(namedFiles(file)), { concurrency: width })
   // The first project that cannot be read, in the projects' order.
-  return HashSet.fromIterable(A.flatten(yield* Effect.fromResult(Result.all(named))))
+  const read = yield* Effect.fromResult(Result.all(named))
+  return HashSet.fromIterable(A.flatten(read))
 })
 
 // The compiler prints each file of a project on a line of its own, then, indented, every reason it was loaded for.
@@ -590,7 +592,8 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
   const own = A.filter(files, (file) => testProject.test(file) === tests)
   // Every project runs to its end, so one failing project never hides another's findings, nor a Worker's library.
   const libraries = yield* workerLibraryFailures(own)
-  const [checked, undiagnosed] = A.separate(yield* projectReports(own))
+  const reports = yield* projectReports(own)
+  const [checked, undiagnosed] = A.separate(reports)
   const failed = [...libraries, ...undiagnosed]
   if (A.isReadonlyArrayNonEmpty(failed)) {
     const [first] = failed
