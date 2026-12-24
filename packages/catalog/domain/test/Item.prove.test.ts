@@ -41,6 +41,7 @@ import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value
 
 import * as Rule from "../src/Item/Item.transition.ts"
 import { aggregateFailures, standingOf, whatBroke } from "./proving.ts"
+import { ReadableEdit, stored, submitted } from "./readableEdit.ts"
 import { recordOf, valuesOf } from "./support.ts"
 
 const witnessKey = { organizationId: "prairie", sku: "BLT-0042" }
@@ -78,6 +79,10 @@ layer(NodeServices.layer)("Item", (it) => {
         source: new URL("../src/Item/Item.aggregate.ts", import.meta.url)
       })
       const said = whatBroke(Prove.render(report))
+      expect(
+        A.filter(aggregateFailures(report), (failure) => failure !== "acceptance unknown  EditItem"),
+        said
+      ).toEqual([])
       // The solver's strings need not read as records, so it may leave EditItem's acceptance unknown. A real edit of a
       // readable record settles it: one event recorded, and only that command's acceptance is excused.
       const recorded = yield* EditItem.decide(witnessState, witnessCommand, { commandId: "witness", version: 1 }).pipe(
@@ -87,10 +92,6 @@ layer(NodeServices.layer)("Item", (it) => {
       expect(A.map(recorded, (event) => [event.by, event.audit])).toEqual([
         ["dana", O.some(EditAudit.make({ operator: "" }))]
       ])
-      expect(
-        A.filter(aggregateFailures(report), (failure) => failure !== "acceptance unknown  EditItem"),
-        said
-      ).toEqual([])
       // The sixteen rules, each asked of each of the five commands.
       expect(report.transitions.length, said).toBe(16)
       expect(
@@ -126,6 +127,26 @@ layer(NodeServices.layer)("Item", (it) => {
       expect(report.unkept).toEqual([])
     }),
     600_000
+  )
+  // The mutant runner collects both failed tests. A failed replay must never hide the unrestricted
+  // report, and a rule the solver could not decide there still gets a readable counterexample here.
+  it.effect(
+    "checks the edit and retry rules again with fields that the production codecs can read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const input = { fields: stored, values: submitted }
+      expect(canMergeItemValues(input)).toBe(true)
+      expect(sameItemValues(input)).toBe(true)
+      const replay = yield* Prove.report(ReadableEdit, {
+        opaque: [canMergeItemValues, mergeItemValues, sameItemValues],
+        source: new URL("./readableEdit.ts", import.meta.url)
+      })
+      const replayed = whatBroke(Prove.render(replay))
+      expect(replay.transitions.length, replayed).toBe(2)
+      expect(
+        A.filter(aggregateFailures(replay), (failure) => failure !== "acceptance unknown  EditItem"),
+        replayed
+      ).toEqual([])
+    })
   )
 })
 

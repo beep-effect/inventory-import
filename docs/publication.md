@@ -22,6 +22,9 @@ A checkout installed before it registers the hook with `bun install`.
 
 ### Push a feature branch
 
+Do not stack pull requests. Fold dependent work into the open parent pull request or wait for it to land
+and open the next one against `main`.
+
 Agents can push their own feature branch and open its pull request without asking. Run `bun run beep push` from
 the branch you own. It checks the push URL and sends only the checked-out feature branch to the branch of the
 same name on `origin`. It sets upstream and prints the commit GitHub reports. If the remote branch has work
@@ -87,6 +90,6 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-When your pull request is green, merge it with `bun run beep pr merge <n> --wait --head <sha>` and tell Benjamin
-after it lands. Remove your own clean, merged worktree and local branch. List worktrees with changes or unmerged
-branches for Benjamin. See [releasing](releasing.md) for the rest of the path.
+When your pull request is green, merge only through `bun run beep pr merge <n> --wait --head <sha>`.
+Never use a systemd timer or a direct `gh pr merge`. Tell Benjamin after it lands. Remove your own clean,
+merged worktree and local branch. List worktrees with changes or unmerged branches for Benjamin. See [releasing](releasing.md) for the rest of the path.

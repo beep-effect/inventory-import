@@ -7,14 +7,15 @@ tags: [tooling, dependencies, patches, verify]
 
 # For the authors of `@alchemy.run/domain`: let a lock follow a rule's name to its declaration
 
-An issue for this is open upstream since 2026-11-29: https://github.com/alchemy-run/alchemy/issues/3859, "Domain
-Verify: the lock keeps a rule listed by name as its name, so a change where it is declared is never seen". The
-header of `packages/patches/alchemy-domain/04-a-rule-by-its-name.patch` holds that address in its `Upstream` line.
-This page is the note behind it; the issue's own text was not compared with this page. The patch is a diff of
-`lib/Prove/internal/Lock.js` and `src/Prove/internal/Lock.ts`, against the build this repository pins
-(`vendor/alchemy/alchemy.run-domain-449ba5c.tgz`).
+**The library does this itself since https://github.com/alchemy-run/alchemy/pull/4654, so the patch is gone.** The
+repository dropped it with the pin at `06c177d` (2026-12-23), and this page stays as the record of what it did.
 
-## What happens today
+The issue was https://github.com/alchemy-run/alchemy/issues/3859, opened on 2026-11-29: "Domain Verify: the lock keeps
+a rule listed by name as its name, so a change where it is declared is never seen". This page is the note behind it;
+the issue's own text was not compared with this page. The patch was a diff of `lib/Prove/internal/Lock.js` and
+`src/Prove/internal/Lock.ts`, against the build pinned that day (`alchemy.run-domain-449ba5c.tgz`).
+
+## What happened before
 
 A lock keeps each rule as the text written at its place in the aggregate, the decision or the model
 (`Paths.textOf(definition, node)`). For a rule written inline that is the rule. For a rule listed by name the text
@@ -72,7 +73,7 @@ It uses only what `inspect` already holds: each module's `declarations`, `import
 
 ## How it was tested
 
-`packages/patches/test/alchemy-domain/04-a-rule-by-its-name/`, three aggregates each with its lock:
+The patch's own test had three aggregates, each with its lock:
 
 - `Tally`: one invariant read through a namespace and one transition imported by name, both declared in
   `Tally.rules.ts`, locked as their text there. Verify keeps the lock and writes nothing again (`relocked` is empty).
@@ -82,8 +83,8 @@ It uses only what `inspect` already holds: each module's `declarations`, `import
 - `Loosened`: the invariant, read through a namespace, says less than the locked one. Verify refuses with
   "ACountIsNeverNegative says less than the rule locked".
 
-`bun run beep patches prove` runs the test with this patch alone left out and the others applied: one of its tests
-fails. The patch has no mutants of its own.
+`bun run beep patches prove` ran the test with this patch alone left out and the others applied: one of its tests
+failed. The patch has no mutants of its own.
 
 The model it was written for: every aggregate and decision of this repository's three models lists its rules by
 name from a `.transition.ts` file, and Verify holds each to its lock.

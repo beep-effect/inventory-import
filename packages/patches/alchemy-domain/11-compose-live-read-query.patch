@@ -1,12 +1,12 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
 Upstream: not yet reported
 Why: A live read dropped its read parameter when the API address already included a query.
 Remove-when: Socket requests replace the read parameter, preserve other query options, omit fragments and leave HTTP RPC addresses intact.
 Test: test/alchemy-domain/11-compose-live-read-query/ComposeLiveReadQuery.test.ts
 
 diff --git a/lib/Api.js b/lib/Api.js
-index 552dd64..79d7852 100644
+index 40f7ee8..f2cea8f 100644
 --- a/lib/Api.js
 +++ b/lib/Api.js
 @@ -796,6 +796,15 @@ const LiveFrame = Schema.StructWithRest(Schema.Struct({ _tag: Schema.String, cur
@@ -35,10 +35,10 @@ index 552dd64..79d7852 100644
              while (!ended) {
                  for (const text of yield* pull) {
 diff --git a/src/Api.ts b/src/Api.ts
-index 6c0df98..5604f68 100644
+index 82bde65..34f71ea 100644
 --- a/src/Api.ts
 +++ b/src/Api.ts
-@@ -1680,6 +1680,16 @@ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFra
+@@ -1685,6 +1685,16 @@ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFra
  /** The RPCs served as live reads. */
  const isLiveRead = (tag: string) => tag.endsWith(".watch") || tag.endsWith(".events");
  
@@ -55,14 +55,12 @@ index 6c0df98..5604f68 100644
  /** Consecutive reconnect attempts allowed after a live read receives a frame. */
  const RECONNECTS = 8;
  
-@@ -1746,9 +1756,7 @@ export const protocolWebSocket = (
-                 ? { traceId: request.traceId, spanId: request.spanId, sampled: request.sampled }
-                 : {}),
-             };
--            const socket = yield* Socket.makeWebSocket(
--              `${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`,
--            );
-+            const socket = yield* Socket.makeWebSocket(liveReadAddress(socketUrl, live));
-             const pull = yield* Socket.readerString(socket);
-             while (!ended) {
-               for (const text of yield* pull) {
+@@ -1751,7 +1761,7 @@ export const protocolWebSocket = (
+               : {}),
+           };
+           const socket = yield* Socket.makeWebSocket(
+-            `${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`,
++            liveReadAddress(socketUrl, live),
+           );
+           const pull = yield* Socket.readerString(socket);
+           while (!ended) {

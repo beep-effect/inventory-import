@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:877080b8c4808b6d74a22c40905c6197ae9d702679d64d051c182377e06b0ede",
+  "review_key": "similar-code:review:v1:58bbae71268d7e60ca67d343403833531f45009741f70fd8e7c27f0db692dfae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "confirmAgain drives commands on an existing import and expects events and a mail call in order. The departure story's sample builds references, initial events and state assertions for Upload, Import, Row, Group and Item. The story calls it once per organization to check that deleting one preserves the other. Replaying a confirmation would change the histories that sample is meant to hold fixed."
+}

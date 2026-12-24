@@ -41,7 +41,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/domain": "2.0.0-beta.88-06c177d",
     "@beep/layer-tests": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",

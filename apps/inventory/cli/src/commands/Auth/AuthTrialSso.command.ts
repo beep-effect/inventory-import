@@ -48,7 +48,13 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { interceptRedirect, openBrowserContext, submitAndWaitPost, waitForChallenge } from "./TrialBrowser.task.ts"
+import {
+  interceptRedirect,
+  launchTrialChromium,
+  openBrowserContext,
+  submitAndWaitPost,
+  waitForChallenge
+} from "./TrialBrowser.task.ts"
 import { pressImport, pressOf, stageTemporaryImport, temporaryUploadBody } from "./TrialImport.task.ts"
 import { extractRelayState, makeTrialSamlIdp } from "./TrialSamlIdp.task.ts"
 import {
@@ -58,7 +64,6 @@ import {
   hasSessionCookie,
   holds,
   kept,
-  launchTrialChromium,
   locationOf,
   northlineId,
   northlineOnly,

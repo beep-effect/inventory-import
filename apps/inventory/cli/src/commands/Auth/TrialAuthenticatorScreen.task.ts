@@ -20,8 +20,14 @@ import type { Locator, Page } from "playwright-core"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { leaveSecurity, openSecurity, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
-import { failed, holds, launchTrialChromium, northlineOnly, operator } from "./TrialSite.task.ts"
+import {
+  launchTrialChromium,
+  leaveSecurity,
+  openSecurity,
+  signInOnScreen,
+  signOutAccountMenu
+} from "./TrialBrowser.task.ts"
+import { failed, holds, northlineOnly, operator } from "./TrialSite.task.ts"
 
 const memberMenuButton = /^Northline member\. Settings, theme and sign out$/
 const resetEntryText = "Trial operator reset the authenticator."

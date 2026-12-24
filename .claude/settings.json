@@ -65,8 +65,7 @@
     "fallow",
     "traits",
     "firecrawl",
-    "ui-skills",
-    "paper"
+    "ui-skills"
   ],
   "hooks": {
     "PreToolUse": [

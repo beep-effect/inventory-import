@@ -15,34 +15,35 @@ All of them come from the same commit because one `node_modules` holds one `alch
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `6f7c0aa` of the library's `main`, pinned on 2026-12-15: 25 packages, 45.8 MB as files.
+The commit is `06c177d` of the library's `main`, pinned on 2026-12-23: 26 packages, 59.7 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
 | `@alchemy.run/1password` | 2.0.0-beta.88 | Apache-2.0 | 22.9 kB | 1 |
-| `@alchemy.run/acme` | 2.0.0-beta.88 | Apache-2.0 | 61.8 kB | 2 |
+| `@alchemy.run/acme` | 2.0.0-beta.88 | Apache-2.0 | 61.2 kB | 2 |
 | `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 67.7 kB | 8 |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 4.0 MB | 11 |
-| `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
-| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 340.4 kB | 1 |
-| `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 8 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.1 kB | 3 |
-| `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
-| `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 228.6 kB | 5 |
-| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 136.8 kB | 1 |
-| `@alchemy.run/stripe` | 2.0.0-beta.88 | Apache-2.0 | 523.0 kB | 4 |
-| `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.2 kB | 1 |
-| `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
-| `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 44.0 kB | 1 |
-| `@distilled.cloud/cloudflare` | 1.0.0-rc.23 | Apache-2.0 | 6.7 MB | 2 |
-| `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 436.4 kB | 0 |
-| `@distilled.cloud/github` | 1.0.0-rc.23 | Apache-2.0 | 2.4 MB | 1 |
-| `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.2 kB | 1 |
-| `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 270.0 kB | 1 |
-| `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 487.2 kB | 3 |
-| `@distilled.cloud/stripe` | 1.0.0-rc.23 | Apache-2.0 | 2.5 MB | 1 |
-| `@distilled.cloud/upload` | 1.0.0-rc.23 | Apache-2.0 | 8.4 kB | 0 |
+| `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.8 MB | 2 |
+| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 341.5 kB | 1 |
+| `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 1.8 MB | 9 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.0 kB | 3 |
+| `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 345.9 kB | 6 |
+| `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 86.7 kB | 0 |
+| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 242.5 kB | 5 |
+| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 136.6 kB | 1 |
+| `@alchemy.run/stripe` | 2.0.0-beta.88 | Apache-2.0 | 524.8 kB | 4 |
+| `@alchemy.run/symbolic` | 2.0.0-beta.88 | Apache-2.0 | 14.5 MB | 5 |
+| `@distilled.cloud/acme` | 1.0.0-rc.24 | Apache-2.0 | 56.5 kB | 1 |
+| `@distilled.cloud/aws` | 1.0.0-rc.24 | Apache-2.0 | 21.0 MB | 2 |
+| `@distilled.cloud/aws4signer` | 1.0.0-rc.24 | Apache-2.0 | 49.2 kB | 1 |
+| `@distilled.cloud/cloudflare` | 1.0.0-rc.24 | Apache-2.0 | 6.0 MB | 2 |
+| `@distilled.cloud/core` | 1.0.0-rc.24 | Apache-2.0 | 465.7 kB | 0 |
+| `@distilled.cloud/github` | 1.0.0-rc.24 | Apache-2.0 | 2.5 MB | 1 |
+| `@distilled.cloud/iceberg` | 1.0.0-rc.24 | Apache-2.0 | 101.6 kB | 1 |
+| `@distilled.cloud/neon` | 1.0.0-rc.24 | Apache-2.0 | 281.4 kB | 1 |
+| `@distilled.cloud/s3` | 1.0.0-rc.24 | Apache-2.0 | 491.6 kB | 3 |
+| `@distilled.cloud/stripe` | 1.0.0-rc.24 | Apache-2.0 | 2.5 MB | 1 |
+| `@distilled.cloud/upload` | 1.0.0-rc.24 | Apache-2.0 | 8.1 kB | 0 |
 | `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 2.1 MB | 2 |
 <!-- pin:end -->
 
@@ -70,6 +71,10 @@ file, byte for byte: the table shows 0 for it, and in `sources.json` its SHA-256
 ## How it is wired
 
 - The root `package.json` has one `overrides` line per package, `file:vendor/alchemy/<file>`.
+- One line under `overrides` is not a package kept here: `@distilled.cloud/gcp>@distilled.cloud/core`. `@distilled.cloud/gcp`
+  comes from npm (`packages/drivers/google-workspace` uses it) and was built against npm's `@distilled.cloud/core` 1.0.0-rc.24.
+  The core kept here has the same version but later code, whose `encodeLabel` answers an Effect, so the two do not work
+  together. The line gives gcp the core it was built with. It goes when npm has a gcp built against the core of the pin.
 - A workspace that uses one asks for `<version>-<commit>` (`packages/infra`), and so does the root for one it uses itself.
 - `bun.lock` names each one that is installed by its file here, with the hash of its bytes.
 

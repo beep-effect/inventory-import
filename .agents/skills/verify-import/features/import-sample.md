@@ -30,7 +30,7 @@ Preconditions:
 - **Confirm.** `record.txt` reads `Confirm: Import 155 items`; `03-confirm.png` shows the dialog "Import 155 items?".
 - **Result.** `record.txt` reads `Result, Rows to show: Not imported 45 · Imported 155 · Already there 0 · All 200`;
   `04-result.png` shows the heading "Imported items_messy.csv".
-- **Stored, a second view.** Open `<origin>/items` in the headless browser: the count line starts `155 items`.
+- **Stored, a second view.** Open `<origin>/items` and check that the count line starts `155 items`. Use T3’s `preview_*` tools for main-agent checks and isolated headless Playwright for the `qa` agent. See [The browser for QA](../../../../docs/kit.md#the-browser-for-qa).
 
 ## Gotchas
 
