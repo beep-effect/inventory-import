@@ -42,8 +42,9 @@ export const maxDescriptionLength = 32_767
  * not among the values, since only an import writes them. The aisle label is the other way round: only an edit writes it, never an import. An edit made on an
  * older revision is refused instead of overwriting a change the person did not see.
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
- * is not on the calendar, and (through `Stocking`) discontinued and active at once.
+ * is not on the calendar, and (through {@link Stocking}) discontinued and active at once.
  *
+ * @see {@link ItemEdit.Encoded} for fields such as `revision` and `sku`
  * @category models
  */
 export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol }>()(
@@ -122,6 +123,7 @@ export declare namespace ItemEdit {
   /**
    * `ItemEdit` on the wire.
    *
+   * @see {@link ItemEdit} for the schema that checks fields such as `revision` and `sku`
    * @category models
    */
   export interface Encoded {

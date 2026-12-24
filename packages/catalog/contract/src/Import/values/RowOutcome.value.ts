@@ -53,6 +53,7 @@ export { maxReason } from "../RowReason.catalog.ts"
 /**
  * The original wording or recorded reasons for a confirmed row outcome.
  *
+ * @see {@link OutcomeReason.Encoded} for the cases tagged `AsWritten` and `RowReasons`
  * @category models
  */
 export const OutcomeReason = S.Union([
@@ -88,6 +89,7 @@ export declare namespace OutcomeReason {
   /**
    * The encoded form accepted by the `OutcomeReason` schema.
    *
+   * @see {@link OutcomeReason} for the schema that checks the cases tagged `AsWritten` and `RowReasons`
    * @category models
    */
   export type Encoded =
@@ -175,6 +177,7 @@ class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbo
  *
  *
  *
+ * @see {@link RowOutcome.Encoded} for the input alternatives including `Created.Encoded` and `Updated.Encoded`
  * @category models
  */
 export const RowOutcome = OutcomeKind.mapMembers(() =>
@@ -208,6 +211,7 @@ export declare namespace RowOutcome {
   /**
    * `RowOutcome` on the wire.
    *
+   * @see {@link RowOutcome} for the schema that distinguishes the cases including `Created.Encoded` and `Updated.Encoded`
    * @category models
    */
   export type Encoded = Created.Encoded | Updated.Encoded | Already.Encoded | NotImported.Encoded | TakenBack.Encoded

@@ -101,6 +101,7 @@ export const markdownMarkers = (lines: ReadonlyArray<string>): ReadonlyArray<num
  *
  * What `laws conflict-markers` finds: nothing, or a refusal and each place one is.
  *
+ * @see {@link ConflictMarkersFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const ConflictMarkersFinding = S.TaggedUnion({
@@ -201,6 +202,7 @@ export declare namespace ConflictMarkersFinding {
   /**
    * The encoded form accepted by the `ConflictMarkersFinding` schema.
    *
+   * @see {@link ConflictMarkersFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded

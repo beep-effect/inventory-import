@@ -401,6 +401,7 @@ export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+
  * S.is(LocalPath)("file:./a.tgz") // => false
  * ```
  *
+ * @see {@link LocalPath.Encoded} for the local path supplied as a string
  * @category models
  */
 export const LocalPath = S.String.check(
@@ -422,6 +423,7 @@ export declare namespace LocalPath {
   /**
    * The encoded value of `LocalPath`, written out.
    *
+   * @see {@link LocalPath} for the schema that checks the local path supplied as a string
    * @category models
    */
   export type Encoded = string

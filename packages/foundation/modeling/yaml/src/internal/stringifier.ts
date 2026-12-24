@@ -78,6 +78,7 @@ const isYamlAlias = S.is(YamlAlias)
  * failure.reason // => "Circular reference detected"
  * ```
  *
+ * @see {@link StringifyFailure.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class StringifyFailure extends S.TaggedError<StringifyFailure, { readonly brand: unique symbol }>(
@@ -133,6 +134,7 @@ export declare namespace StringifyFailure {
   /**
    * `StringifyFailure` as it is encoded.
    *
+   * @see {@link StringifyFailure} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {
@@ -165,6 +167,7 @@ export declare namespace StringifyFailure {
  * StringifyDepthExceeded.new().message // => "Nesting depth exceeded maximum of 256"
  * ```
  *
+ * @see {@link StringifyDepthExceeded.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class StringifyDepthExceeded extends S.TaggedError<StringifyDepthExceeded, { readonly brand: unique symbol }>(
@@ -219,6 +222,7 @@ export declare namespace StringifyDepthExceeded {
   /**
    * `StringifyDepthExceeded` as it is encoded.
    *
+   * @see {@link StringifyDepthExceeded} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -234,6 +238,8 @@ export declare namespace StringifyDepthExceeded {
  *
  * Either failure the stringifier returns: a circular reference or a nesting depth past the limit.
  *
+ * {@link StringifyFailure} describes a failure while writing a value. {@link StringifyDepthExceeded} reports the depth limit.
+ *
  * **Example** (Tell a stringify failure by its tag)
  *
  * ```ts
@@ -242,6 +248,7 @@ export declare namespace StringifyDepthExceeded {
  * StringifyError.guards.StringifyDepthExceeded(StringifyDepthExceeded.new()) // => true
  * ```
  *
+ * @see {@link StringifyError.Encoded} for the input alternatives `StringifyFailure.Encoded` and `StringifyDepthExceeded.Encoded`
  * @category models
  */
 export const StringifyError = S.Union([StringifyFailure, StringifyDepthExceeded]).pipe(
@@ -257,6 +264,7 @@ export declare namespace StringifyError {
   /**
    * `StringifyError` as it is encoded.
    *
+   * @see {@link StringifyError} for the schema that distinguishes the cases `StringifyFailure.Encoded` and `StringifyDepthExceeded.Encoded`
    * @category models
    */
   export type Encoded = StringifyFailure.Encoded | StringifyDepthExceeded.Encoded

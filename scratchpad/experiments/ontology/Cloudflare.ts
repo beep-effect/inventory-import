@@ -33,8 +33,13 @@ import { $I } from "./internal/identity.ts"
 import { namespaceOf } from "./internal/text.ts"
 
 /**
- * How an ontology's lake on Cloudflare is declared. A setting left out is the resource's own default.
+ * How an ontology's lake on Cloudflare is declared.
  *
+ * **Details**
+ *
+ * A setting left out is the resource's own default.
+ *
+ * @see {@link DataLakeOptions.Encoded} for fields such as `token` and `interval`
  * @category models
  */
 export class DataLakeOptions extends S.Opaque<DataLakeOptions, { readonly brand: unique symbol }>()(
@@ -68,6 +73,7 @@ export declare namespace DataLakeOptions {
   /**
    * A lake's options on Cloudflare as they are encoded.
    *
+   * @see {@link DataLakeOptions} for the schema that checks fields such as `token` and `interval`
    * @category models
    */
   export interface Encoded {

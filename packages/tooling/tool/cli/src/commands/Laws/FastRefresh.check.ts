@@ -84,6 +84,7 @@ const silences = (rules: ReadonlyArray<string>) =>
  *
  * What `laws fast-refresh` finds.
  *
+ * @see {@link FastRefreshFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const FastRefreshFinding = S.TaggedUnion({
@@ -295,6 +296,7 @@ export declare namespace FastRefreshFinding {
   /**
    * The encoded form accepted by the `FastRefreshFinding` schema.
    *
+   * @see {@link FastRefreshFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

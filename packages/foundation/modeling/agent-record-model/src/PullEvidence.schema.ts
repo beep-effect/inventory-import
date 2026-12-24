@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Private evidence from an observed merged pull request
  *
+ * @see {@link PullEvidence.Encoded} for fields such as `merge` and `headRepository`
  * @category models
  */
 export class PullEvidence extends S.Opaque<PullEvidence, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace PullEvidence {
   /**
    * The serialized merge identifier, optional head reference and opener claims.
    *
+   * @see {@link PullEvidence} for the schema that checks fields such as `merge` and `headRepository`
    * @category models
    */
   export interface Encoded {

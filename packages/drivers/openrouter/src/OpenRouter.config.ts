@@ -39,6 +39,7 @@ const holdsKey = (key: Redacted.Redacted<string>): boolean => key.pipe(Redacted.
  * The model settings, as the host reads them. AI is on only when `enabled` is true and a key is set; a blank key is
  * no key.
  *
+ * @see {@link OpenRouterSettings.Encoded} for fields such as `enabled` and `model`
  * @category models
  */
 export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly brand: unique symbol }>()(
@@ -84,6 +85,7 @@ export declare namespace OpenRouterSettings {
   /**
    * Environment-facing model configuration before the key and optional settings are decoded.
    *
+   * @see {@link OpenRouterSettings} for the schema that checks fields such as `enabled` and `model`
    * @category models
    */
   export interface Encoded {
@@ -118,6 +120,7 @@ const Bound = S.Duration.check(
  * unreachable) is tried again up to `retries` more times with exponential, jittered backoff, and the whole call has a
  * deadline. A refused key or an answer that does not fit is never tried again.
  *
+ * @see {@link ModelPolicy.Encoded} for fields such as `attemptTimeout` and `retries`
  * @category models
  */
 export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique symbol }>()(
@@ -159,6 +162,7 @@ export declare namespace ModelPolicy {
   /**
    * The attempt timeout, retry count, backoff and total deadline as configuration reads them.
    *
+   * @see {@link ModelPolicy} for the schema that checks fields such as `attemptTimeout` and `retries`
    * @category models
    */
   export interface Encoded {

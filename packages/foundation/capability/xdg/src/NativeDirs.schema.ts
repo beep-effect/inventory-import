@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
  * dirs.config === dirs.state // => true
  * ```
  *
+ * @see {@link NativeDirs.Encoded} for fields such as `config` and `data`
  * @category models
  */
 export class NativeDirs extends S.Opaque<NativeDirs, { readonly brand: unique symbol }>()(
@@ -131,6 +132,7 @@ export declare namespace NativeDirs {
   /**
    * {@link NativeDirs} as it is encoded.
    *
+   * @see {@link NativeDirs} for the schema that checks fields such as `config` and `data`
    * @category models
    */
   export interface Encoded {

@@ -58,6 +58,7 @@ const cutBy = ParserVersion.make("replay-cut@1")
  *
  * The sessions are those linked to the merge by their own git facts.
  *
+ * @see {@link FailedMerge.Encoded} for fields such as `merge` and `failure`
  * @category models
  */
 export class FailedMerge extends S.Opaque<FailedMerge, { readonly brand: unique symbol }>()(
@@ -76,6 +77,7 @@ export declare namespace FailedMerge {
   /**
    * A failed merge, as written out.
    *
+   * @see {@link FailedMerge} for the schema that checks fields such as `merge` and `failure`
    * @category models
    */
   export interface Encoded {
@@ -92,6 +94,7 @@ export declare namespace FailedMerge {
  *
  * What the run read, wrote and could not do, each as a count, with every merge it could not cut and why.
  *
+ * @see {@link CutSummary.Encoded} for fields such as `sessionsRead` and `mergesJudged`
  * @category models
  */
 export class CutSummary extends S.Opaque<CutSummary, { readonly brand: unique symbol }>()(
@@ -110,6 +113,7 @@ export declare namespace CutSummary {
   /**
    * A run of the replay cut, as written out.
    *
+   * @see {@link CutSummary} for the schema that checks fields such as `sessionsRead` and `mergesJudged`
    * @category models
    */
   export interface Encoded {

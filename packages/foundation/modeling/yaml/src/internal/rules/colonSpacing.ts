@@ -38,6 +38,7 @@ import { nonNegativeIntegerOption, positiveIntegerOption } from "./util.ts"
  * options.maxSpacesAfter // => 1
  * ```
  *
+ * @see {@link colonSpacingOptions.Encoded} for fields such as `severity` and `maxSpacesBefore`
  * @category models
  */
 export class colonSpacingOptions extends S.Opaque<colonSpacingOptions, { readonly brand: unique symbol }>()(
@@ -70,6 +71,7 @@ export declare namespace colonSpacingOptions {
   /**
    * `colonSpacingOptions` as it is encoded.
    *
+   * @see {@link colonSpacingOptions} for the schema that checks fields such as `severity` and `maxSpacesBefore`
    * @category models
    */
   export interface Encoded {

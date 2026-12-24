@@ -25,6 +25,7 @@ const queueHead = S.String.check(S.isPattern(/^[0-9a-f]{40}$/)).pipe(
  *
  * GitHub places the number in the second segment of both the PR merge ref and the queue ref for main.
  *
+ * @see {@link HoldCheckRef.Encoded} for the pull request and merge queue reference patterns
  * @category models
  */
 export const HoldCheckRef = S.Union([
@@ -42,6 +43,7 @@ export declare namespace HoldCheckRef {
   /**
    * An Actions ref as GitHub supplies it.
    *
+   * @see {@link HoldCheckRef} for the schema that checks the pull request and merge queue reference patterns
    * @category models
    */
   export type Encoded = `refs/pull/${string}/merge` | `refs/heads/gh-readonly-queue/main/pr-${string}-${string}`
@@ -50,6 +52,7 @@ export declare namespace HoldCheckRef {
 /**
  * The labels on a pull request returned by GitHub
  *
+ * @see {@link PullRequestLabels.Encoded} for the `labels` field
  * @category models
  */
 export class PullRequestLabels extends S.Opaque<PullRequestLabels, { readonly brand: unique symbol }>()(
@@ -72,6 +75,7 @@ export declare namespace PullRequestLabels {
   /**
    * The labels as GitHub's pull request API returns them.
    *
+   * @see {@link PullRequestLabels} for the schema that checks the `labels` field
    * @category models
    */
   export interface Encoded {

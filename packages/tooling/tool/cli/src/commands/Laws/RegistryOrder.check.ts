@@ -33,6 +33,7 @@ import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
  * What `laws registry-order` finds: the scripts and turbo tasks of the root and of the tooling package in name
  * order, or a refusal and each name out of its place, with the name before it that sorts after it.
  *
+ * @see {@link RegistryOrderFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const RegistryOrderFinding = S.TaggedUnion({
@@ -143,6 +144,7 @@ export declare namespace RegistryOrderFinding {
   /**
    * The encoded form accepted by the `RegistryOrderFinding` schema.
    *
+   * @see {@link RegistryOrderFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded

@@ -450,6 +450,7 @@ const substituteConfigDir: {
  * ResolvedTsconfig.merge(base, { compilerOptions: { strict: false } }, "/project/tsconfig.json")
  * ```
  *
+ * @see {@link ResolvedTsconfig.Encoded} for fields such as `configPath` and `extendedPaths`
  * @category models
  */
 export class ResolvedTsconfig extends S.Opaque<ResolvedTsconfig, { readonly brand: unique symbol }>()(
@@ -628,6 +629,7 @@ export declare namespace ResolvedTsconfig {
   /**
    * `ResolvedTsconfig` as it is encoded.
    *
+   * @see {@link ResolvedTsconfig} for the schema that checks fields such as `configPath` and `extendedPaths`
    * @category models
    */
   export interface Encoded {

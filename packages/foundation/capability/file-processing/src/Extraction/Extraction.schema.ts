@@ -30,6 +30,7 @@ import { $I } from "../internal/identity.ts"
  * span.startOffset // => 12
  * ```
  *
+ * @see {@link TextSpanBase.Encoded} for fields such as `endOffset` and `startOffset`
  * @category models
  */
 export class TextSpanBase extends S.Opaque<TextSpanBase, { readonly brand: unique symbol }>()(
@@ -48,6 +49,7 @@ export declare namespace TextSpanBase {
   /**
    * Encoded representation of {@link TextSpanBase}.
    *
+   * @see {@link TextSpanBase} for the schema that checks fields such as `endOffset` and `startOffset`
    * @category models
    */
   export interface Encoded {
@@ -68,6 +70,7 @@ export declare namespace TextSpanBase {
  * SourceProcessingStatus.is.Skipped("Skipped") // => true
  * ```
  *
+ * @see {@link SourceProcessingStatus.Encoded} for the input alternatives including `"Succeeded"` and `"Skipped"`
  * @category models
  */
 export const SourceProcessingStatus = LiteralKit(["Succeeded", "Skipped", "Failed"]).pipe(
@@ -82,6 +85,7 @@ export declare namespace SourceProcessingStatus {
   /**
    * Encoded representation of {@link SourceProcessingStatus}.
    *
+   * @see {@link SourceProcessingStatus} for the schema that distinguishes the cases including `"Succeeded"` and `"Skipped"`
    * @category models
    */
   export type Encoded = "Succeeded" | "Skipped" | "Failed"
@@ -109,6 +113,7 @@ export declare namespace SourceProcessingStatus {
  * reference.artifact.relativePath // => "text/README.txt"
  * ```
  *
+ * @see {@link TextArtifactReference.Encoded} for the `artifact` and `operationId` fields
  * @category models
  */
 export class TextArtifactReference extends S.Opaque<TextArtifactReference, { readonly brand: unique symbol }>()(
@@ -126,6 +131,7 @@ export declare namespace TextArtifactReference {
   /**
    * Encoded representation of {@link TextArtifactReference}.
    *
+   * @see {@link TextArtifactReference} for the schema that checks the `artifact` and `operationId` fields
    * @category models
    */
   export interface Encoded {
@@ -149,6 +155,8 @@ export declare namespace TextArtifactReference {
  * TextSpan.make({ endOffset: 5, startOffset: 0, text: "hello" }).text // => "hello"
  * ```
  *
+ * @see {@link TextSpan.Encoded} for fields such as `endOffset` and `startOffset`
+ * @see {@link TextSpanBase} for the offsets before the span checks run
  * @category models
  */
 export const TextSpan = TextSpanBase.check(
@@ -176,6 +184,7 @@ export declare namespace TextSpan {
   /**
    * Encoded representation of {@link TextSpan}.
    *
+   * @see {@link TextSpan} for the schema that checks fields such as `endOffset` and `startOffset`
    * @category models
    */
   export interface Encoded {
@@ -208,6 +217,7 @@ export declare namespace TextSpan {
  * result.metadata.language // => "en"
  * ```
  *
+ * @see {@link ExtractionResult.Encoded} for fields such as `engine` and `engineVersion`
  * @category models
  */
 export class ExtractionResult extends S.Opaque<ExtractionResult, { readonly brand: unique symbol }>()(
@@ -232,6 +242,7 @@ export declare namespace ExtractionResult {
   /**
    * Encoded representation of {@link ExtractionResult}.
    *
+   * @see {@link ExtractionResult} for the schema that checks fields such as `engine` and `engineVersion`
    * @category models
    */
   export interface Encoded {
@@ -268,6 +279,7 @@ export declare namespace ExtractionResult {
  * result.engine // => "libpff"
  * ```
  *
+ * @see {@link ArchiveExportResult.Encoded} for fields such as `children` and `engine`
  * @category models
  */
 export class ArchiveExportResult extends S.Opaque<ArchiveExportResult, { readonly brand: unique symbol }>()(
@@ -288,6 +300,7 @@ export declare namespace ArchiveExportResult {
   /**
    * Encoded representation of {@link ArchiveExportResult}.
    *
+   * @see {@link ArchiveExportResult} for the schema that checks fields such as `children` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -333,6 +346,7 @@ export declare namespace ArchiveExportResult {
  * result.resultKind // => "Extracted"
  * ```
  *
+ * @see {@link ExtractedProcessFileResult.Encoded} for fields such as `engine` and `extraction`
  * @category models
  */
 export class ExtractedProcessFileResult extends S.Opaque<
@@ -358,6 +372,7 @@ export declare namespace ExtractedProcessFileResult {
   /**
    * Encoded representation of {@link ExtractedProcessFileResult}.
    *
+   * @see {@link ExtractedProcessFileResult} for the schema that checks fields such as `engine` and `extraction`
    * @category models
    */
   export interface Encoded {
@@ -403,6 +418,7 @@ export declare namespace ExtractedProcessFileResult {
  * result.resultKind // => "ArchiveExported"
  * ```
  *
+ * @see {@link ArchiveExportProcessFileResult.Encoded} for fields such as `archiveExport` and `engine`
  * @category models
  */
 export class ArchiveExportProcessFileResult extends S.Opaque<
@@ -428,6 +444,7 @@ export declare namespace ArchiveExportProcessFileResult {
   /**
    * Encoded representation of {@link ArchiveExportProcessFileResult}.
    *
+   * @see {@link ArchiveExportProcessFileResult} for the schema that checks fields such as `archiveExport` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -464,6 +481,7 @@ export declare namespace ArchiveExportProcessFileResult {
  * result.skipReason // => "FormatOutOfScope"
  * ```
  *
+ * @see {@link SkippedProcessFileResult.Encoded} for fields such as `engine` and `format`
  * @category models
  */
 export class SkippedProcessFileResult extends S.Opaque<SkippedProcessFileResult, { readonly brand: unique symbol }>()(
@@ -486,6 +504,7 @@ export declare namespace SkippedProcessFileResult {
   /**
    * Encoded representation of {@link SkippedProcessFileResult}.
    *
+   * @see {@link SkippedProcessFileResult} for the schema that checks fields such as `engine` and `format`
    * @category models
    */
   export interface Encoded {
@@ -527,6 +546,7 @@ export declare namespace SkippedProcessFileResult {
  * ProcessFileResult.guards.Skipped(result) // => true
  * ```
  *
+ * @see {@link ProcessFileResult.Encoded} for the input alternatives including `ExtractedProcessFileResult.Encoded` and `ArchiveExportProcessFileResult.Encoded`
  * @category models
  */
 export const ProcessFileResult = S.Union([
@@ -549,6 +569,7 @@ export declare namespace ProcessFileResult {
   /**
    * Encoded representation of {@link ProcessFileResult}.
    *
+   * @see {@link ProcessFileResult} for the schema that distinguishes the cases including `ExtractedProcessFileResult.Encoded` and `ArchiveExportProcessFileResult.Encoded`
    * @category models
    */
   export type Encoded =

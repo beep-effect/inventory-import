@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  * The record's name as it was when its editor opened (`Saved`: a record removed since is still named), else as the
  * rows hold it now (`Current`), else only its key (`KeyOnly`: a record the rows do not hold).
  *
+ * @see {@link RecordTitle.Encoded} for the input alternatives including `Saved.Encoded` and `Current.Encoded`
  * @category models
  */
 export const RecordTitle = S.TaggedUnion({
@@ -96,6 +97,7 @@ export declare namespace RecordTitle {
   /**
    * Encoded form of {@link RecordTitle}.
    *
+   * @see {@link RecordTitle} for the schema that distinguishes the cases including `Saved.Encoded` and `Current.Encoded`
    * @category models
    */
   export type Encoded = Saved.Encoded | Current.Encoded | KeyOnly.Encoded

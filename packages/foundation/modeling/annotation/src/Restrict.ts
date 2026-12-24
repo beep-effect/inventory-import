@@ -45,6 +45,7 @@ import { $I } from "./internal/identity.ts"
  * HashSet.has(RestrictionNotClosed.make({ missing: HashSet.make("Mention") }).missing, "Mention") // => true
  * ```
  *
+ * @see {@link RestrictionNotClosed.Encoded} for the `_tag` and `missing` fields
  * @category errors
  */
 export class RestrictionNotClosed extends S.TaggedError<RestrictionNotClosed, { readonly brand: unique symbol }>(
@@ -59,6 +60,7 @@ export declare namespace RestrictionNotClosed {
   /**
    * Wire shape of a {@link RestrictionNotClosed}: the missing kind names ascending.
    *
+   * @see {@link RestrictionNotClosed} for the schema that checks the `_tag` and `missing` fields
    * @category models
    */
   export interface Encoded {

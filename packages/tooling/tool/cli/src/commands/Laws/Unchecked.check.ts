@@ -76,6 +76,7 @@ export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/", "scra
  * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
+ * @see {@link UncheckedFinding.Encoded} for the cases tagged `Clean` and `At`
  * @category models
  */
 export const UncheckedFinding = S.TaggedUnion({
@@ -117,6 +118,7 @@ export declare namespace UncheckedFinding {
   /**
    * The encoded form accepted by the `UncheckedFinding` schema.
    *
+   * @see {@link UncheckedFinding} for the schema that checks the cases tagged `Clean` and `At`
    * @category models
    */
   export type Encoded =

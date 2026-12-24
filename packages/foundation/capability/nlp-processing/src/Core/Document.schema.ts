@@ -35,6 +35,7 @@ import { Token } from "./Token.ts"
  * DocumentId.make("doc-1") // => "doc-1"
  * ```
  *
+ * @see {@link DocumentId.Encoded} for the document id supplied as a string
  * @category models
  */
 export const DocumentId = S.NonEmptyString.pipe(
@@ -50,6 +51,7 @@ export declare namespace DocumentId {
   /**
    * Encoded representation of {@link DocumentId}.
    *
+   * @see {@link DocumentId} for the schema that checks the document id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -66,6 +68,7 @@ export declare namespace DocumentId {
  * DocumentIndex.make(0) // => 0
  * ```
  *
+ * @see {@link DocumentIndex.Encoded} for the document index supplied as a number
  * @category models
  */
 export const DocumentIndex = S.Natural.pipe(
@@ -81,6 +84,7 @@ export declare namespace DocumentIndex {
   /**
    * Encoded representation of {@link DocumentIndex}.
    *
+   * @see {@link DocumentIndex} for the schema that checks the document index supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -148,6 +152,7 @@ const filterSentence =
  * document.tokenCount // => 0
  * ```
  *
+ * @see {@link Document.Encoded} for fields such as `id` and `text`
  * @category models
  */
 export class Document extends S.Class<Document, { readonly brand: unique symbol }>($I.id("Document"))(
@@ -540,6 +545,7 @@ export declare namespace Document {
   /**
    * Encoded representation of {@link Document}.
    *
+   * @see {@link Document} for the schema that checks fields such as `id` and `text`
    * @category models
    */
   export interface Encoded {

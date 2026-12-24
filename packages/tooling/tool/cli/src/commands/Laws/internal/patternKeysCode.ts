@@ -41,6 +41,7 @@ import { isVendoredUi, kitFolder, libraryOpens } from "./uiPackages.ts"
  * What a key written as a pattern is to the registry: the maker's key for a kind the layer opens, a kind the layer
  * opens with another target, or no kind the layer opens (an unknown kind, a closed one, a folder under a pattern).
  *
+ * @see {@link PatternReading.Encoded} for the input alternatives including `Opened.Encoded` and `WrongTarget.Encoded`
  * @category models
  */
 export const PatternReading = S.TaggedUnion({
@@ -124,6 +125,7 @@ export declare namespace PatternReading {
   /**
    * The encoded form accepted by the `PatternReading` schema.
    *
+   * @see {@link PatternReading} for the schema that distinguishes the cases including `Opened.Encoded` and `WrongTarget.Encoded`
    * @category models
    */
   export type Encoded = Opened.Encoded | WrongTarget.Encoded | NotOpened.Encoded
@@ -180,6 +182,7 @@ export const readPatternKey = ({
  *
  * decision: 2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay
  *
+ * @see {@link PatternKeysException.Encoded} for fields such as `dir` and `key`
  * @category models
  */
 export class PatternKeysException extends S.Opaque<PatternKeysException, { readonly brand: unique symbol }>()(
@@ -199,6 +202,7 @@ export declare namespace PatternKeysException {
   /**
    * The encoded value of `PatternKeysException`, written out.
    *
+   * @see {@link PatternKeysException} for the schema that checks fields such as `dir` and `key`
    * @category models
    */
   export interface Encoded {
@@ -272,6 +276,8 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
  * Why a key is kept: the manifest's own key, a named exception, a key into the kit's vendored folders, the pattern key of a
  * kind the layer opens, or a `null` that closes an `internal/` folder.
  *
+ * @see {@link KeptAs.Encoded} for the input alternatives including `"PackageJson"` and `"Exception"`
+ * @see {@link PatternKeysException} for the exceptions that let a key stay
  * @category models
  */
 export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opened", "Denied"]).pipe(
@@ -286,6 +292,7 @@ export declare namespace KeptAs {
   /**
    * The encoded value of `KeptAs`, written out.
    *
+   * @see {@link KeptAs} for the schema that distinguishes the cases including `"PackageJson"` and `"Exception"`
    * @category models
    */
   export type Encoded = "PackageJson" | "Exception" | "Vendored" | "Opened" | "Denied"
@@ -294,6 +301,7 @@ export declare namespace KeptAs {
 /**
  * What one export key of a UI package is to the law
  *
+ * @see {@link KeyReading.Encoded} for the input alternatives including `Kept.Encoded` and `Exact.Encoded`
  * @category models
  */
 export const KeyReading = S.TaggedUnion({
@@ -426,6 +434,7 @@ export declare namespace KeyReading {
   /**
    * The encoded form accepted by the `KeyReading` schema.
    *
+   * @see {@link KeyReading} for the schema that distinguishes the cases including `Kept.Encoded` and `Exact.Encoded`
    * @category models
    */
   export type Encoded = Kept.Encoded | Exact.Encoded | WrongTarget.Encoded | NotOpened.Encoded | NotAPath.Encoded

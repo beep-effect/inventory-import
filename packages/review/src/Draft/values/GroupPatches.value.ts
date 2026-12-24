@@ -15,6 +15,7 @@ import { Patch } from "./Patch.value.ts"
 /**
  * A group act's patches as one text: its distinct patches, in the order of its parts.
  *
+ * @see {@link GroupPatches.Encoded} for the group patches supplied as a string
  * @category models
  */
 export const GroupPatches = Patch.pipe(
@@ -34,6 +35,7 @@ export declare namespace GroupPatches {
   /**
    * `GroupPatches` as it is encoded.
    *
+   * @see {@link GroupPatches} for the schema that checks the group patches supplied as a string
    * @category models
    */
   export type Encoded = string

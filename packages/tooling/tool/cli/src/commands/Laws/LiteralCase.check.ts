@@ -62,6 +62,7 @@ export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "sc
  * What `laws literal-case` finds: nothing; a refusal and each member; a mark with no why; that git could not list
  * the files; and a file it could not read.
  *
+ * @see {@link LiteralCaseFinding.Encoded} for the cases tagged `Clean` and `Broken` among others
  * @category models
  */
 export const LiteralCaseFinding = S.TaggedUnion({
@@ -122,6 +123,7 @@ export declare namespace LiteralCaseFinding {
   /**
    * The encoded form accepted by the `LiteralCaseFinding` schema.
    *
+   * @see {@link LiteralCaseFinding} for the schema that checks the cases tagged `Clean` and `Broken` among others
    * @category models
    */
   export type Encoded =

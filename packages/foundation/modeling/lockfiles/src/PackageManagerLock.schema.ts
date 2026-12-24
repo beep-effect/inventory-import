@@ -45,6 +45,7 @@ import { $I } from "./internal/identity.ts"
  * manager.version // => "12.7.0"
  * ```
  *
+ * @see {@link PackageManagerLock.Encoded} for fields such as `name` and `specifier`
  * @category models
  */
 export class PackageManagerLock extends S.Opaque<PackageManagerLock, { readonly brand: unique symbol }>()(
@@ -117,6 +118,7 @@ export declare namespace PackageManagerLock {
   /**
    * `PackageManagerLock` as it is encoded.
    *
+   * @see {@link PackageManagerLock} for the schema that checks fields such as `name` and `specifier`
    * @category models
    */
   export interface Encoded {

@@ -15,6 +15,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * How a file's cells are read: as today, whatever language its reader speaks
  *
+ * @see {@link FileReading.Encoded} for the `"AsToday"` input for FileReading
  * @category models
  */
 export const FileReading = LiteralKit(["AsToday"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace FileReading {
   /**
    * The setting that keeps the current interpretation of file cells independent of the reader's language.
    *
+   * @see {@link FileReading} for the schema that checks the `"AsToday"` input for FileReading
    * @category models
    */
   export type Encoded = "AsToday"

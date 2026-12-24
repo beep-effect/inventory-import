@@ -75,6 +75,7 @@ const permittedMatch = ({ file, match }: { readonly file: string; readonly match
  *
  * What `laws private-paths` finds: nothing, or a refusal and each place one is. Never what was found.
  *
+ * @see {@link PrivatePathsFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const PrivatePathsFinding = S.TaggedUnion({
@@ -174,6 +175,7 @@ export declare namespace PrivatePathsFinding {
   /**
    * The encoded form accepted by the `PrivatePathsFinding` schema.
    *
+   * @see {@link PrivatePathsFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded

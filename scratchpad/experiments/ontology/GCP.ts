@@ -71,8 +71,13 @@ export const columns: Array<TableField> = [
 const detail = (message: string): string => (Str.isNonEmpty(message) ? ` (${message})` : "")
 
 /**
- * How an ontology's lake in BigQuery is declared. A location or a clean-up left out is the resource's own default.
+ * How an ontology's lake in BigQuery is declared.
  *
+ * **Details**
+ *
+ * A location or a clean-up left out is the resource's own default.
+ *
+ * @see {@link DataLakeOptions.Encoded} for fields such as `location` and `iceberg`
  * @category models
  */
 export class DataLakeOptions extends S.Opaque<DataLakeOptions, { readonly brand: unique symbol }>()(
@@ -104,6 +109,7 @@ export declare namespace DataLakeOptions {
   /**
    * A lake's options in BigQuery as they are encoded.
    *
+   * @see {@link DataLakeOptions} for the schema that checks fields such as `location` and `iceberg`
    * @category models
    */
   export interface Encoded {
@@ -447,8 +453,13 @@ export const SpannerStore: {
 )
 
 /**
- * How an ontology is published to a Dataplex glossary. A setting left out is the resource's own default.
+ * How an ontology is published to a Dataplex glossary.
  *
+ * **Details**
+ *
+ * A setting left out is the resource's own default.
+ *
+ * @see {@link GlossaryOptions.Encoded} for the `description` and `location` fields
  * @category models
  */
 export class GlossaryOptions extends S.Opaque<GlossaryOptions, { readonly brand: unique symbol }>()(
@@ -466,6 +477,7 @@ export declare namespace GlossaryOptions {
   /**
    * A glossary's options as they are encoded.
    *
+   * @see {@link GlossaryOptions} for the schema that checks the `description` and `location` fields
    * @category models
    */
   export interface Encoded {

@@ -25,6 +25,7 @@ import { $I } from "../internal/identity.ts"
  * LangExtractErrorReason.is.ModelOutputParseFailed("ModelOutputParseFailed") // => true
  * ```
  *
+ * @see {@link LangExtractErrorReason.Encoded} for the input alternatives including `"RemotePolicyDenied"` and `"SourceTextMismatch"`
  * @category models
  */
 export const LangExtractErrorReason = LiteralKit([
@@ -47,6 +48,7 @@ export declare namespace LangExtractErrorReason {
   /**
    * Encoded representation of {@link LangExtractErrorReason}.
    *
+   * @see {@link LangExtractErrorReason} for the schema that distinguishes the cases including `"RemotePolicyDenied"` and `"SourceTextMismatch"`
    * @category models
    */
   export type Encoded =
@@ -76,6 +78,7 @@ interface FromReasonOptions {
  * error.reason // => "ModelOutputParseFailed"
  * ```
  *
+ * @see {@link LangExtractError.Encoded} for fields such as `_tag` and `details`
  * @category errors
  */
 export class LangExtractError extends S.TaggedError<LangExtractError, { readonly brand: unique symbol }>(
@@ -137,6 +140,7 @@ export declare namespace LangExtractError {
   /**
    * Encoded representation of {@link LangExtractError}.
    *
+   * @see {@link LangExtractError} for the schema that checks fields such as `_tag` and `details`
    * @category models
    */
   export interface Encoded {
@@ -163,6 +167,7 @@ export declare namespace LangExtractError {
  * ExtractionInvariant.make({ step: "annotation mint" }).step // => "annotation mint"
  * ```
  *
+ * @see {@link ExtractionInvariant.Encoded} for the `_tag` and `step` fields
  * @category errors
  */
 export class ExtractionInvariant extends S.TaggedError<ExtractionInvariant, { readonly brand: unique symbol }>(
@@ -180,6 +185,7 @@ export declare namespace ExtractionInvariant {
   /**
    * Encoded representation of {@link ExtractionInvariant}.
    *
+   * @see {@link ExtractionInvariant} for the schema that checks the `_tag` and `step` fields
    * @category models
    */
   export interface Encoded {

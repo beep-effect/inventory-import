@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held.
  *
+ * @see {@link LockRefused.Encoded} for fields such as `_tag` and `lock`
  * @category errors
  */
 export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>($I.id("LockRefused"))(
@@ -52,6 +53,7 @@ export declare namespace LockRefused {
   /**
    * `LockRefused` written out.
    *
+   * @see {@link LockRefused} for the schema that checks fields such as `_tag` and `lock`
    * @category models
    */
   export interface Encoded {

@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * An empty answer can be required; an inventory answer is reported as it grows.
  *
+ * @see {@link KnowledgeQuestion.Encoded} for fields such as `id` and `wording`
  * @category models
  */
 export class KnowledgeQuestion extends S.Opaque<KnowledgeQuestion, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace KnowledgeQuestion {
   /**
    * The written form of a question.
    *
+   * @see {@link KnowledgeQuestion} for the schema that checks fields such as `id` and `wording`
    * @category models
    */
   export interface Encoded {

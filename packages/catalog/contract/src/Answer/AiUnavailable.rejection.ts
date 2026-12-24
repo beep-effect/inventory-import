@@ -109,6 +109,7 @@ export const modelSentences = R.map(englishTroubles, (_text, kind) => English.wo
  * did not fit. `reason` is what `modelTroubles` says for `kind`, a sentence for the person (`aiUnavailable` makes it); the
  * provider's own text goes to the log, never to the screen.
  *
+ * @see {@link AiUnavailable.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: unique symbol }>(
@@ -147,6 +148,7 @@ export declare namespace AiUnavailable {
   /**
    * `AiUnavailable` on the wire.
    *
+   * @see {@link AiUnavailable} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {

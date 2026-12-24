@@ -115,7 +115,15 @@ const Closure = S.Option(ClosedDate).pipe(
   S.annotateKey({ description: "The day the supplier closed" })
 )
 
-/** The supplier as sent, with the closure date governed by its standing. */
+/**
+ * A supplier and its standing as sent from the form
+ *
+ * **Details**
+ *
+ * The standing determines whether the closure date is required.
+ *
+ * @see {@link Supplier.Encoded} for the active, inactive and closed supplier records
+ */
 export const Supplier = S.Union([
   S.Struct({ ...supplierDetails, standing: S.tag("Active"), closedOn: NoClosure }),
   S.Struct({ ...supplierDetails, standing: S.tag("Inactive"), closedOn: NoClosure }),
@@ -143,8 +151,14 @@ class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique s
 ) {}
 
 /**
- * The supplier form's fields read into the supplier that is sent. Its encoded side is what the form holds: the text
- * of each box and the choices as they are.
+ * The supplier form from draft text and choices to a submitted supplier
+ *
+ * **Details**
+ *
+ * The supplier form's fields read into the {@link Supplier} that is sent. Its encoded side is what the form holds:
+ * the text of each box and the choices as they are.
+ *
+ * @see {@link SupplierForm.Encoded} for draft fields such as `revision` and `name`
  */
 export const SupplierForm = SupplierFields.pipe(
   S.decodeTo(
@@ -169,6 +183,12 @@ export type SupplierForm = typeof SupplierForm.Type
 
 /** What the supplier form holds as typed: the text of each box and the choices as they are. */
 export declare namespace SupplierForm {
+  /**
+   * The input representation of `SupplierForm`.
+   *
+   * @see {@link SupplierForm} for the schema that checks draft fields such as `revision` and `name`
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly name: string
@@ -184,6 +204,12 @@ export type SupplierValues = SupplierForm.Encoded
 
 /** `Supplier` as it is encoded. */
 export declare namespace Supplier {
+  /**
+   * The input representation of `Supplier`.
+   *
+   * @see {@link Supplier} for the schema that checks the active, inactive and closed supplier records
+   * @category models
+   */
   export type Encoded =
     | {
         readonly revision: number

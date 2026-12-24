@@ -99,6 +99,7 @@ const defaultGraph = DefaultGraph.make({ termType: "DefaultGraph", value: "" })
  * error.message // => "Unsupported PROV record"
  * ```
  *
+ * @see {@link ProvRdfCodecError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class ProvRdfCodecError extends S.TaggedError<ProvRdfCodecError, { readonly brand: unique symbol }>(
@@ -133,6 +134,7 @@ export declare namespace ProvRdfCodecError {
   /**
    * Wire shape of a {@link ProvRdfCodecError}.
    *
+   * @see {@link ProvRdfCodecError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -157,6 +159,7 @@ export declare namespace ProvRdfCodecError {
  * O.isSome(options.graph) // => true
  * ```
  *
+ * @see {@link ProvRdfCodecOptions.Encoded} for the `graph` field
  * @category models
  */
 export class ProvRdfCodecOptions extends S.Opaque<ProvRdfCodecOptions, { readonly brand: unique symbol }>()(
@@ -173,6 +176,7 @@ export declare namespace ProvRdfCodecOptions {
   /**
    * Wire shape of {@link ProvRdfCodecOptions}.
    *
+   * @see {@link ProvRdfCodecOptions} for the schema that checks the `graph` field
    * @category models
    */
   export interface Encoded {

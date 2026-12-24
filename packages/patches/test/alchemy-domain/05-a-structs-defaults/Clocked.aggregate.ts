@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-/** A reading, with where it starts worked out when asked. */
+/**
+ * The meter reading and the starting steps
+ *
+ * **Details**
+ *
+ * The starting value is computed on demand.
+ *
+ * @see {@link Reading.Encoded} for the input fields `reading` and `steps`
+ */
 export const Reading = S.Struct({
   reading: S.Int.pipe(
     S.annotateKey({ description: "The meter reading" }),
@@ -22,6 +30,12 @@ export const Reading = S.Struct({
 export type Reading = typeof Reading.Type
 /** `Reading` on the wire. */
 export declare namespace Reading {
+  /**
+   * The input representation of `Reading`.
+   *
+   * @see {@link Reading} for the schema that checks the input fields `reading` and `steps`
+   * @category models
+   */
   export type Encoded = { readonly reading: number; readonly steps: number }
 }
 
@@ -45,7 +59,11 @@ export class ClockedMeter extends Domain.Aggregate("ClockedMeter", {
   evolve: { Clocked: (_meter, event) => Reading.make({ steps: event.steps }) }
 }) {}
 
-/** A meter enclosure with a reading nested inside it. */
+/**
+ * A meter enclosure with its reading
+ *
+ * @see {@link Enclosure.Encoded} for the input field `meter`
+ */
 export class Enclosure extends S.Opaque<Enclosure, { readonly brand: unique symbol }>()(
   S.Struct({
     meter: Reading.pipe(S.annotateKey({ description: "The reading and starting steps of the enclosed meter" }))
@@ -53,6 +71,12 @@ export class Enclosure extends S.Opaque<Enclosure, { readonly brand: unique symb
 ) {}
 /** `Enclosure` on the wire. */
 export declare namespace Enclosure {
+  /**
+   * The input representation of `Enclosure`.
+   *
+   * @see {@link Enclosure} for the schema that checks the input field `meter`
+   * @category models
+   */
   export interface Encoded {
     readonly meter: Reading.Encoded
   }

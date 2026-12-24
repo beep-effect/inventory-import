@@ -35,6 +35,7 @@ const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * `Erred`: a fix stopped, or the stage failed. `OutOfTime`: the stage passed its bound. Every end but `Settled` leaves
  * the file as formatted only.
  *
+ * @see {@link FixStageEnd.Encoded} for the input alternatives including `"NotRun"` and `"Settled"`
  * @category models
  */
 export const FixStageEnd = LiteralKit([
@@ -53,6 +54,7 @@ export declare namespace FixStageEnd {
   /**
    * `FixStageEnd` as it is written.
    *
+   * @see {@link FixStageEnd} for the schema that distinguishes the cases including `"NotRun"` and `"Settled"`
    * @category models
    */
   export type Encoded = "NotRun" | "Settled" | "Unsettled" | "Unreadable" | "Broken" | "Erred" | "OutOfTime"
@@ -67,6 +69,7 @@ export declare namespace FixStageEnd {
  * nothing (a payload it could not read, a file it does not read, a file that changed under it, laws past the
  * deadline). `Erred`: the hook itself failed and said nothing.
  *
+ * @see {@link EditOutcome.Encoded} for the input alternatives including `"Passed"` and `"Refused"`
  * @category models
  */
 export const EditOutcome = LiteralKit(["Passed", "Refused", "Skipped", "Erred"]).pipe(
@@ -79,6 +82,7 @@ export declare namespace EditOutcome {
   /**
    * `EditOutcome` as it is written.
    *
+   * @see {@link EditOutcome} for the schema that distinguishes the cases including `"Passed"` and `"Refused"`
    * @category models
    */
   export type Encoded = "Passed" | "Refused" | "Skipped" | "Erred"
@@ -91,6 +95,7 @@ export declare namespace EditOutcome {
  *
  * It is the only word of a record line that comes from the file.
  *
+ * @see {@link EditEnding.Encoded} for the input alternatives including `"ts"` and `"tsx"`
  * @category models
  */
 // literal-case: file endings, as the file's name writes them
@@ -123,6 +128,7 @@ export declare namespace EditEnding {
   /**
    * `EditEnding` as it is written.
    *
+   * @see {@link EditEnding} for the schema that distinguishes the cases including `"ts"` and `"tsx"`
    * @category models
    */
   export type Encoded =
@@ -147,6 +153,7 @@ export declare namespace EditEnding {
 /**
  * The places one law's safe fix rewrote in the edited file
  *
+ * @see {@link LawFixed.Encoded} for the `law` and `places` fields
  * @category models
  */
 export class LawFixed extends S.Opaque<LawFixed, { readonly brand: unique symbol }>()(
@@ -160,6 +167,7 @@ export declare namespace LawFixed {
   /**
    * `LawFixed` as it is written.
    *
+   * @see {@link LawFixed} for the schema that checks the `law` and `places` fields
    * @category models
    */
   export interface Encoded {
@@ -171,6 +179,7 @@ export declare namespace LawFixed {
 /**
  * What one judging law said when it refused the written file
  *
+ * @see {@link LawRefused.Encoded} for fields such as `law` and `useful`
  * @category models
  */
 export class LawRefused extends S.Opaque<LawRefused, { readonly brand: unique symbol }>()(
@@ -187,6 +196,7 @@ export declare namespace LawRefused {
   /**
    * `LawRefused` as it is written.
    *
+   * @see {@link LawRefused} for the schema that checks fields such as `law` and `useful`
    * @category models
    */
   export interface Encoded {
@@ -218,6 +228,8 @@ const fixLeft = {
  * What it wrote, what the fixes and repairs made of the text, and how long the fixing took. `fixed` and `repaired` hold what the written text carries: they are empty when nothing was written, or when the
  * fixing ended other than `Settled` and the file was formatted only.
  *
+ * @see {@link EditDone.Encoded} for fields such as `fileBytes` and `written`
+ * @see {@link FixStageEnd} for the outcome of the fix stage
  * @category models
  */
 export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol }>()(
@@ -241,6 +253,7 @@ export declare namespace EditDone {
   /**
    * `EditDone` as it is written.
    *
+   * @see {@link EditDone} for the schema that checks fields such as `fileBytes` and `written`
    * @category models
    */
   export interface Encoded {
@@ -265,6 +278,7 @@ export declare namespace EditDone {
  * The places its fix rewrote, and the lines its refusal said. `refusedLines` is not a count of places: the judging laws hand the hook their report as rendered lines, so it counts
  * those lines, a heading or a summary line among them. A law that refuses one place says one line or more.
  *
+ * @see {@link LawCount.Encoded} for fields such as `law` and `fixed`
  * @category models
  */
 export class LawCount extends S.Opaque<LawCount, { readonly brand: unique symbol }>()(
@@ -281,6 +295,7 @@ export declare namespace LawCount {
   /**
    * `LawCount` as it is written.
    *
+   * @see {@link LawCount} for the schema that checks fields such as `law` and `fixed`
    * @category models
    */
   export interface Encoded {
@@ -297,6 +312,7 @@ export declare namespace LawCount {
  *
  * Each time is in whole milliseconds.
  *
+ * @see {@link EditTimes.Encoded} for the `fix` and `total` fields
  * @category models
  */
 export class EditTimes extends S.Opaque<EditTimes, { readonly brand: unique symbol }>()(
@@ -315,6 +331,7 @@ export declare namespace EditTimes {
   /**
    * `EditTimes` as it is written.
    *
+   * @see {@link EditTimes} for the schema that checks the `fix` and `total` fields
    * @category models
    */
   export interface Encoded {
@@ -335,6 +352,7 @@ export declare namespace EditTimes {
  * recorded reads them back as none. The optional digest identifies the hook sources shared by both checkouts.
  * `EditRecord.FromJson` is one line as JSON text, as it is appended and read back.
  *
+ * @see {@link EditRecord.Encoded} for fields such as `v` and `at`
  * @category models
  */
 export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique symbol }>()(
@@ -455,6 +473,7 @@ export declare namespace EditRecord {
   /**
    * `EditRecord` as it is written.
    *
+   * @see {@link EditRecord} for the schema that checks fields such as `v` and `at`
    * @category models
    */
   export interface Encoded {

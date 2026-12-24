@@ -29,6 +29,7 @@ import { $I } from "../internal/identity.ts"
  * PathSafetyViolationReason.is.EscapesRoot("RootNotResolvable") // => false
  * ```
  *
+ * @see {@link PathSafetyViolationReason.Encoded} for the input alternatives including `"EscapesRoot"` and `"CanonicalRootNotAbsolute"`
  * @category models
  */
 export const PathSafetyViolationReason = LiteralKit([
@@ -49,6 +50,7 @@ export declare namespace PathSafetyViolationReason {
   /**
    * Encoded representation of {@link PathSafetyViolationReason}.
    *
+   * @see {@link PathSafetyViolationReason} for the schema that distinguishes the cases including `"EscapesRoot"` and `"CanonicalRootNotAbsolute"`
    * @category models
    */
   export type Encoded = "EscapesRoot" | "CanonicalRootNotAbsolute" | "RootNotResolvable" | "CandidateNotResolvable"
@@ -75,6 +77,7 @@ export declare namespace PathSafetyViolationReason {
  * error.reason // => "EscapesRoot"
  * ```
  *
+ * @see {@link PathSafetyError.Encoded} for fields such as `_tag` and `candidate`
  * @category errors
  */
 export class PathSafetyError extends S.TaggedError<PathSafetyError, { readonly brand: unique symbol }>(
@@ -225,6 +228,7 @@ export declare namespace PathSafetyError {
   /**
    * Encoded representation of {@link PathSafetyError}.
    *
+   * @see {@link PathSafetyError} for the schema that checks fields such as `_tag` and `candidate`
    * @category models
    */
   export interface Encoded {

@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The three ways a field's column was settled.
  *
+ * @see {@link MatchHow.Encoded} for the input alternatives including `"Heading"` and `"Person"`
  * @category models
  */
 export const MatchHow = LiteralKit(["Heading", "Person", "None"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace MatchHow {
   /**
    * The encoded value of `MatchHow`, written out.
    *
+   * @see {@link MatchHow} for the schema that distinguishes the cases including `"Heading"` and `"Person"`
    * @category models
    */
   export type Encoded = "Heading" | "Person" | "None"

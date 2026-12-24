@@ -61,6 +61,7 @@ export const readSwitches = (input: { readonly file: string; readonly source: st
 /**
  * A finding from the switch statement law
  *
+ * @see {@link SwitchFinding.Encoded} for the cases tagged `Clean` and `Refused` among others
  * @category models
  */
 export const SwitchFinding = S.TaggedUnion({
@@ -101,6 +102,7 @@ export declare namespace SwitchFinding {
   /**
    * The switch law findings as they are encoded.
    *
+   * @see {@link SwitchFinding} for the schema that checks the cases tagged `Clean` and `Refused` among others
    * @category models
    */
   export type Encoded =

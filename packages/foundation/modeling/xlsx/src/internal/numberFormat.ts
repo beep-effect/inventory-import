@@ -34,6 +34,7 @@ import { partsOf, roundedParts } from "./serial.ts"
  *
  * Branch with `RawFormatKind.match`.
  *
+ * @see {@link RawFormatKind.Encoded} for the cases tagged `General` and `Date` among others
  * @category models
  */
 export const RawFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"])
@@ -52,6 +53,7 @@ export declare namespace RawFormatKind {
   /**
    * The format kind and any display settings it carries.
    *
+   * @see {@link RawFormatKind} for the schema that checks the cases tagged `General` and `Date` among others
    * @category models
    */
   export type Encoded =

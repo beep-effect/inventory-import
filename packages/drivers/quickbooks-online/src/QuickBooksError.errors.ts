@@ -17,6 +17,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * One error entry inside an Intuit Fault envelope
  *
+ * @see {@link QuickBooksFaultItem.Encoded} for fields such as `code` and `message`
  * @category models
  */
 export class QuickBooksFaultItem extends S.Opaque<QuickBooksFaultItem, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace QuickBooksFaultItem {
   /**
    * Encoded Intuit fault item.
    *
+   * @see {@link QuickBooksFaultItem} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {
@@ -65,6 +67,7 @@ const emptyFaultItemsEffect = Effect.succeed<ReadonlyArray<QuickBooksFaultItem>>
 /**
  * Decoded Intuit Fault payload preserving fault type, codes, field elements, HTTP status and transaction identifier
  *
+ * @see {@link QuickBooksFault.Encoded} for fields such as `faultType` and `status`
  * @category models
  */
 export class QuickBooksFault extends S.Opaque<QuickBooksFault, { readonly brand: unique symbol }>()(
@@ -101,6 +104,7 @@ export declare namespace QuickBooksFault {
   /**
    * Encoded Intuit fault payload.
    *
+   * @see {@link QuickBooksFault} for the schema that checks fields such as `faultType` and `status`
    * @category models
    */
   export interface Encoded {
@@ -120,6 +124,7 @@ const sharedFaultFields = {
 /**
  * QuickBooks Online rejected the request due to invalid input or business validation rules
  *
+ * @see {@link QuickBooksValidationError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksValidationError extends S.TaggedError<
@@ -135,6 +140,7 @@ export declare namespace QuickBooksValidationError {
   /**
    * Encoded validation error.
    *
+   * @see {@link QuickBooksValidationError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -148,6 +154,7 @@ export declare namespace QuickBooksValidationError {
 /**
  * QuickBooks Online rejected authentication credentials on an API call
  *
+ * @see {@link QuickBooksAuthError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksAuthError extends S.TaggedError<QuickBooksAuthError, { readonly brand: unique symbol }>(
@@ -162,6 +169,7 @@ export declare namespace QuickBooksAuthError {
   /**
    * Encoded authentication error.
    *
+   * @see {@link QuickBooksAuthError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -175,6 +183,7 @@ export declare namespace QuickBooksAuthError {
 /**
  * Reasons a QuickBooks Online connection requires re-authorization
  *
+ * @see {@link ReconnectReason.Encoded} for the input alternatives including `"RefreshTokenRevoked"` and `"RefreshTokenExpired"`
  * @category models
  */
 export const ReconnectReason = LiteralKit([
@@ -194,6 +203,7 @@ export declare namespace ReconnectReason {
   /**
    * Encoded reconnect reason literal.
    *
+   * @see {@link ReconnectReason} for the schema that distinguishes the cases including `"RefreshTokenRevoked"` and `"RefreshTokenExpired"`
    * @category models
    */
   export type Encoded = "RefreshTokenRevoked" | "RefreshTokenExpired" | "ConnectionRevoked" | "ConnectionMissing"
@@ -202,6 +212,7 @@ export declare namespace ReconnectReason {
 /**
  * The authorized QuickBooks Online grant is revoked or expired and the user must reconnect
  *
+ * @see {@link QuickBooksReconnectRequired.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class QuickBooksReconnectRequired extends S.TaggedError<
@@ -231,6 +242,7 @@ export declare namespace QuickBooksReconnectRequired {
   /**
    * Encoded reconnect-required error.
    *
+   * @see {@link QuickBooksReconnectRequired} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -246,6 +258,7 @@ export declare namespace QuickBooksReconnectRequired {
 /**
  * QuickBooks Online refused access to the requested resource or feature
  *
+ * @see {@link QuickBooksForbiddenError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksForbiddenError extends S.TaggedError<
@@ -261,6 +274,7 @@ export declare namespace QuickBooksForbiddenError {
   /**
    * Encoded forbidden error.
    *
+   * @see {@link QuickBooksForbiddenError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -274,6 +288,7 @@ export declare namespace QuickBooksForbiddenError {
 /**
  * QuickBooks Online could not locate the requested entity or endpoint
  *
+ * @see {@link QuickBooksNotFoundError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksNotFoundError extends S.TaggedError<QuickBooksNotFoundError, { readonly brand: unique symbol }>(
@@ -288,6 +303,7 @@ export declare namespace QuickBooksNotFoundError {
   /**
    * Encoded not-found error.
    *
+   * @see {@link QuickBooksNotFoundError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -301,6 +317,7 @@ export declare namespace QuickBooksNotFoundError {
 /**
  * Optimistic concurrency conflict caused by a stale SyncToken (Intuit fault code 5010)
  *
+ * @see {@link QuickBooksStaleSyncTokenError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksStaleSyncTokenError extends S.TaggedError<
@@ -332,6 +349,7 @@ export declare namespace QuickBooksStaleSyncTokenError {
   /**
    * Encoded stale SyncToken conflict error.
    *
+   * @see {@link QuickBooksStaleSyncTokenError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -347,6 +365,7 @@ export declare namespace QuickBooksStaleSyncTokenError {
 /**
  * Conflict reported by QuickBooks Online such as duplicate name or document number
  *
+ * @see {@link QuickBooksConflictError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksConflictError extends S.TaggedError<QuickBooksConflictError, { readonly brand: unique symbol }>(
@@ -361,6 +380,7 @@ export declare namespace QuickBooksConflictError {
   /**
    * Encoded conflict error.
    *
+   * @see {@link QuickBooksConflictError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -374,6 +394,7 @@ export declare namespace QuickBooksConflictError {
 /**
  * QuickBooks Online throttled the request with HTTP 429
  *
+ * @see {@link QuickBooksRateLimitError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksRateLimitError extends S.TaggedError<
@@ -405,6 +426,7 @@ export declare namespace QuickBooksRateLimitError {
   /**
    * Encoded rate-limit error.
    *
+   * @see {@link QuickBooksRateLimitError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -419,6 +441,7 @@ export declare namespace QuickBooksRateLimitError {
 /**
  * Transient QuickBooks Online server failure or dropped network transport
  *
+ * @see {@link QuickBooksTransientError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksTransientError extends S.TaggedError<
@@ -461,6 +484,7 @@ export declare namespace QuickBooksTransientError {
   /**
    * Encoded transient transport error.
    *
+   * @see {@link QuickBooksTransientError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -477,6 +501,7 @@ export declare namespace QuickBooksTransientError {
 /**
  * Boundary decoding failure when an Intuit response did not match the expected schema
  *
+ * @see {@link QuickBooksDecodeError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksDecodeError extends S.TaggedError<QuickBooksDecodeError, { readonly brand: unique symbol }>(
@@ -503,6 +528,7 @@ export declare namespace QuickBooksDecodeError {
   /**
    * Encoded boundary decode error.
    *
+   * @see {@link QuickBooksDecodeError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {
@@ -516,6 +542,7 @@ export declare namespace QuickBooksDecodeError {
 /**
  * Failure reason kinds for the QuickBooks Online OAuth 2.0 flow
  *
+ * @see {@link OAuthFailureKind.Encoded} for the input alternatives including `"AccessDenied"` and `"StateMismatch"`
  * @category models
  */
 export const OAuthFailureKind = LiteralKit([
@@ -541,6 +568,7 @@ export declare namespace OAuthFailureKind {
   /**
    * Encoded OAuth failure kind literal.
    *
+   * @see {@link OAuthFailureKind} for the schema that distinguishes the cases including `"AccessDenied"` and `"StateMismatch"`
    * @category models
    */
   export type Encoded =
@@ -559,6 +587,7 @@ export declare namespace OAuthFailureKind {
 /**
  * Failure during QuickBooks Online OAuth authorization, callback verification, exchange, refresh or revocation
  *
+ * @see {@link QuickBooksOAuthError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class QuickBooksOAuthError extends S.TaggedError<QuickBooksOAuthError, { readonly brand: unique symbol }>(
@@ -596,6 +625,7 @@ export declare namespace QuickBooksOAuthError {
   /**
    * Encoded OAuth error.
    *
+   * @see {@link QuickBooksOAuthError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -611,6 +641,7 @@ export declare namespace QuickBooksOAuthError {
 /**
  * Invalid or missing QuickBooks Online driver configuration
  *
+ * @see {@link QuickBooksConfigError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class QuickBooksConfigError extends S.TaggedError<QuickBooksConfigError, { readonly brand: unique symbol }>(
@@ -631,6 +662,7 @@ export declare namespace QuickBooksConfigError {
   /**
    * Encoded configuration error.
    *
+   * @see {@link QuickBooksConfigError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -642,6 +674,7 @@ export declare namespace QuickBooksConfigError {
 /**
  * Idempotency rule violation such as an oversized requestid or refusing an unsafe retry on a write operation
  *
+ * @see {@link QuickBooksIdempotencyError.Encoded} for fields such as `_tag` and `operationId`
  * @category errors
  */
 export class QuickBooksIdempotencyError extends S.TaggedError<
@@ -665,6 +698,7 @@ export declare namespace QuickBooksIdempotencyError {
   /**
    * Encoded idempotency error.
    *
+   * @see {@link QuickBooksIdempotencyError} for the schema that checks fields such as `_tag` and `operationId`
    * @category models
    */
   export interface Encoded {

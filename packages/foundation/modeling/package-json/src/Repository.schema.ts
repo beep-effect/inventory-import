@@ -218,6 +218,7 @@ const directoryPathOf = (url: string): O.Option<string> =>
  * repo.browseUrl // => O.some("https://github.com/effected/kit")
  * ```
  *
+ * @see {@link Repository.Encoded} for fields such as `type` and `url`
  * @category models
  */
 export class Repository extends S.Class<Repository, { readonly brand: unique symbol }>($I.id("Repository"))(
@@ -405,6 +406,7 @@ export declare namespace Repository {
   /**
    * `Repository` as it is encoded.
    *
+   * @see {@link Repository} for the schema that checks fields such as `type` and `url`
    * @category models
    */
   export interface Encoded {
@@ -432,6 +434,7 @@ export declare namespace Repository {
  * contact.email // => "bugs@example.com"
  * ```
  *
+ * @see {@link Bugs.Encoded} for fields such as `url` and `email`
  * @category models
  */
 export class Bugs extends S.Class<Bugs, { readonly brand: unique symbol }>($I.id("Bugs"))(
@@ -508,6 +511,7 @@ export declare namespace Bugs {
   /**
    * `Bugs` as it is encoded.
    *
+   * @see {@link Bugs} for the schema that checks fields such as `url` and `email`
    * @category models
    */
   export interface Encoded {

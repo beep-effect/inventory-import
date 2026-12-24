@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One finding of the help law: a gap in a CLI's help, or the help of every CLI whole.
  *
+ * @see {@link HelpFinding.Encoded} for the input alternatives `Lacks.Encoded` and `Whole.Encoded`
  * @category models
  */
 export const HelpFinding = S.TaggedUnion({
@@ -82,6 +83,7 @@ export declare namespace HelpFinding {
   /**
    * The encoded form accepted by the `HelpFinding` schema.
    *
+   * @see {@link HelpFinding} for the schema that distinguishes the cases `Lacks.Encoded` and `Whole.Encoded`
    * @category models
    */
   export type Encoded = Lacks.Encoded | Whole.Encoded

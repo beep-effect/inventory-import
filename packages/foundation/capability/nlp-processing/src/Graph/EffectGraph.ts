@@ -40,6 +40,7 @@ import { $I } from "../internal/identity.ts"
  * // => "node-1"
  * ```
  *
+ * @see {@link NodeId.Encoded} for the node id supplied as a string
  * @category models
  */
 export const NodeId = S.String.pipe(
@@ -53,6 +54,7 @@ export declare namespace NodeId {
   /**
    * Encoded representation of {@link NodeId}.
    *
+   * @see {@link NodeId} for the schema that checks the node id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -93,6 +95,7 @@ export const generateNodeId: Effect.Effect<NodeId> = Effect.zipWith(
  * // => "node-1"
  * ```
  *
+ * @see {@link NodeNotFoundError.Encoded} for the `_tag` and `nodeId` fields
  * @category errors
  */
 export class NodeNotFoundError extends S.TaggedError<NodeNotFoundError, { readonly brand: unique symbol }>(
@@ -109,6 +112,7 @@ export declare namespace NodeNotFoundError {
   /**
    * Encoded representation of {@link NodeNotFoundError}.
    *
+   * @see {@link NodeNotFoundError} for the schema that checks the `_tag` and `nodeId` fields
    * @category models
    */
   export interface Encoded {
@@ -130,6 +134,7 @@ export declare namespace NodeNotFoundError {
  * // => 0
  * ```
  *
+ * @see {@link NodeMetadata.Encoded} for fields such as `depth` and `operation`
  * @category models
  */
 export class NodeMetadata extends S.Opaque<NodeMetadata, { readonly brand: unique symbol }>()(
@@ -148,6 +153,7 @@ export declare namespace NodeMetadata {
   /**
    * Encoded representation of {@link NodeMetadata}.
    *
+   * @see {@link NodeMetadata} for the schema that checks fields such as `depth` and `operation`
    * @category models
    */
   export interface Encoded {
@@ -181,6 +187,7 @@ export interface GraphNode<A> {
  * // => "Child"
  * ```
  *
+ * @see {@link GraphEdge.Encoded} for the `relation` field
  * @category models
  */
 export class GraphEdge extends S.Opaque<GraphEdge, { readonly brand: unique symbol }>()(
@@ -197,6 +204,7 @@ export declare namespace GraphEdge {
   /**
    * Encoded representation of {@link GraphEdge}.
    *
+   * @see {@link GraphEdge} for the schema that checks the `relation` field
    * @category models
    */
   export interface Encoded {

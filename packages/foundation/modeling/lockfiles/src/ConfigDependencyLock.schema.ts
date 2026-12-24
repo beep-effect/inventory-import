@@ -38,6 +38,7 @@ import { $I } from "./internal/identity.ts"
  * dependency.integrity // => "sha512-YWJj"
  * ```
  *
+ * @see {@link ConfigDependencyLock.Encoded} for fields such as `name` and `specifier`
  * @category models
  */
 export class ConfigDependencyLock extends S.Opaque<ConfigDependencyLock, { readonly brand: unique symbol }>()(
@@ -103,6 +104,7 @@ export declare namespace ConfigDependencyLock {
   /**
    * `ConfigDependencyLock` as it is encoded.
    *
+   * @see {@link ConfigDependencyLock} for the schema that checks fields such as `name` and `specifier`
    * @category models
    */
   export interface Encoded {

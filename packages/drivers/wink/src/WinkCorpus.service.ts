@@ -58,6 +58,7 @@ export interface CorpusManagerErrorOptions {
 /**
  * Failure raised while managing a stateful wink BM25 corpus.
  *
+ * @see {@link CorpusManagerError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class CorpusManagerError extends S.TaggedError<CorpusManagerError, { readonly brand: unique symbol }>(
@@ -168,6 +169,7 @@ export declare namespace CorpusManagerError {
   /**
    * Encoded representation of {@link CorpusManagerError}.
    *
+   * @see {@link CorpusManagerError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

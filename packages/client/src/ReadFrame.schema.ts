@@ -11,6 +11,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The entries and caught-up marker read from a model's event stream.
  *
+ * @see {@link ReadFrame.Encoded} for the input alternatives `Entry.Encoded` and `CaughtUp.Encoded`
  * @category models
  */
 export const ReadFrame = S.TaggedUnion({
@@ -75,6 +76,7 @@ export declare namespace ReadFrame {
   /**
    * The encoded form accepted by the `ReadFrame` schema.
    *
+   * @see {@link ReadFrame} for the schema that distinguishes the cases `Entry.Encoded` and `CaughtUp.Encoded`
    * @category models
    */
   export type Encoded = Entry.Encoded | CaughtUp.Encoded

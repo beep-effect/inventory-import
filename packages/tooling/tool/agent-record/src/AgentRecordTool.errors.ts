@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The enrollment file is missing or does not hold an enrollment.
  *
+ * @see {@link EnrollmentUnreadable.Encoded} for fields such as `_tag` and `file`
  * @category errors
  */
 export class EnrollmentUnreadable extends S.TaggedError<EnrollmentUnreadable, { readonly brand: unique symbol }>(
@@ -52,6 +53,7 @@ export declare namespace EnrollmentUnreadable {
   /**
    * The enrollment file that failed to load and the reason.
    *
+   * @see {@link EnrollmentUnreadable} for the schema that checks fields such as `_tag` and `file`
    * @category models
    */
   export interface Encoded {
@@ -68,6 +70,7 @@ export declare namespace EnrollmentUnreadable {
  *
  * The capture ledger is there and does not hold a ledger. The run stops rather than capture everything again.
  *
+ * @see {@link LedgerUnreadable.Encoded} for fields such as `_tag` and `file`
  * @category errors
  */
 export class LedgerUnreadable extends S.TaggedError<LedgerUnreadable, { readonly brand: unique symbol }>(
@@ -101,6 +104,7 @@ export declare namespace LedgerUnreadable {
   /**
    * The capture ledger that failed to load and the reason.
    *
+   * @see {@link LedgerUnreadable} for the schema that checks fields such as `_tag` and `file`
    * @category models
    */
   export interface Encoded {
@@ -117,6 +121,7 @@ export declare namespace LedgerUnreadable {
  *
  * The outbox or the ledger could not be written.
  *
+ * @see {@link OutboxUnwritable.Encoded} for fields such as `_tag` and `file`
  * @category errors
  */
 export class OutboxUnwritable extends S.TaggedError<OutboxUnwritable, { readonly brand: unique symbol }>(
@@ -151,6 +156,7 @@ export declare namespace OutboxUnwritable {
   /**
    * The outbox path that could not be written and the reason.
    *
+   * @see {@link OutboxUnwritable} for the schema that checks fields such as `_tag` and `file`
    * @category models
    */
   export interface Encoded {
@@ -167,6 +173,7 @@ export declare namespace OutboxUnwritable {
  *
  * A harness's store could not be listed, so the run captured nothing.
  *
+ * @see {@link CaptureStopped.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class CaptureStopped extends S.TaggedError<CaptureStopped, { readonly brand: unique symbol }>(
@@ -191,6 +198,7 @@ export declare namespace CaptureStopped {
   /**
    * The reason the command could not list a harness's source store.
    *
+   * @see {@link CaptureStopped} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -207,6 +215,7 @@ export declare namespace CaptureStopped {
  * A broken invariant of the capture's own values: a digest that is not a digest, or a record of ours that does not
  * encode. Right code rules it out, so it is a defect, said in words.
  *
+ * @see {@link CaptureInvariant.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class CaptureInvariant extends S.TaggedError<CaptureInvariant, { readonly brand: unique symbol }>(
@@ -221,6 +230,7 @@ export declare namespace CaptureInvariant {
   /**
    * The violated capture invariant's diagnostic message.
    *
+   * @see {@link CaptureInvariant} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -235,6 +245,7 @@ export declare namespace CaptureInvariant {
  *
  * The transfer failed before the Worker or the local filesystem acknowledged it.
  *
+ * @see {@link TransferStopped.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class TransferStopped extends S.TaggedError<TransferStopped, { readonly brand: unique symbol }>(
@@ -259,6 +270,7 @@ export declare namespace TransferStopped {
   /**
    * The reason an evidence transfer did not finish.
    *
+   * @see {@link TransferStopped} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -274,6 +286,7 @@ export declare namespace TransferStopped {
  *
  * The local engine could not write the replacement Witness tables.
  *
+ * @see {@link RebuildStopped.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class RebuildStopped extends S.TaggedError<RebuildStopped, { readonly brand: unique symbol }>(
@@ -302,6 +315,7 @@ export declare namespace RebuildStopped {
   /**
    * The reason the derived evidence tables could not be rebuilt.
    *
+   * @see {@link RebuildStopped} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -317,6 +331,7 @@ export declare namespace RebuildStopped {
  *
  * The local viewer could not open the requested Witness session.
  *
+ * @see {@link ViewStopped.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class ViewStopped extends S.TaggedError<ViewStopped, { readonly brand: unique symbol }>($I.id("ViewStopped"))(
@@ -333,6 +348,7 @@ export declare namespace ViewStopped {
   /**
    * The reason the local evidence viewer could not start or display a trace.
    *
+   * @see {@link ViewStopped} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

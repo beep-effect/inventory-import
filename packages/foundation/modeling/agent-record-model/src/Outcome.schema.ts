@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A commit, as its full 40-digit hex id.
  *
+ * @see {@link CommitId.Encoded} for the commit id supplied as a string
  * @category models
  */
 export const CommitId = S.String.check(
@@ -39,6 +40,7 @@ export declare namespace CommitId {
   /**
    * The encoded form accepted by the `CommitId` schema.
    *
+   * @see {@link CommitId} for the schema that checks the commit id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -47,6 +49,7 @@ export declare namespace CommitId {
 /**
  * The state GitHub reports for a pull request
  *
+ * @see {@link PullState.Encoded} for the accepted pull state values
  * @category models
  */
 // literal-case: GitHub returns these state names through gh pr view and gh pr list
@@ -58,6 +61,7 @@ export declare namespace PullState {
   /**
    * The state as returned by GitHub.
    *
+   * @see {@link PullState} for the schema that checks the accepted pull state values
    * @category models
    */
   export type Encoded = PullState
@@ -70,6 +74,7 @@ export declare namespace PullState {
  *
  * How a check run ended; "Unknown" when its result was not read.
  *
+ * @see {@link Conclusion.Encoded} for the accepted conclusion values
  * @category models
  */
 export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skipped", "Unknown"]).pipe(
@@ -80,6 +85,7 @@ export declare namespace Conclusion {
   /**
    * The encoded form accepted by the `Conclusion` schema.
    *
+   * @see {@link Conclusion} for the schema that checks the accepted conclusion values
    * @category models
    */
   export type Encoded = Conclusion
@@ -92,6 +98,7 @@ export declare namespace Conclusion {
  *
  * One check run of a merge's pull request.
  *
+ * @see {@link CheckRun.Encoded} for the `name` and `conclusion` fields
  * @category models
  */
 export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
@@ -107,6 +114,7 @@ export declare namespace CheckRun {
   /**
    * `CheckRun` on the wire.
    *
+   * @see {@link CheckRun} for the schema that checks the `name` and `conclusion` fields
    * @category models
    */
   export interface Encoded {
@@ -129,6 +137,7 @@ const merge = CommitId.pipe(S.annotateKey({ description: "The merge commit on th
  *
  * A merge to the main line, its pull request and its check runs.
  *
+ * @see {@link Merge.Encoded} for fields such as `kind` and `repository`
  * @category models
  */
 export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
@@ -157,6 +166,7 @@ export declare namespace Merge {
   /**
    * `Merge` on the wire.
    *
+   * @see {@link Merge} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -172,6 +182,7 @@ export declare namespace Merge {
 /**
  * Lines a merge added that a later commit rewrote
  *
+ * @see {@link Rework.Encoded} for fields such as `kind` and `repository`
  * @category models
  */
 export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>()(
@@ -195,6 +206,7 @@ export declare namespace Rework {
   /**
    * `Rework` on the wire.
    *
+   * @see {@link Rework} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -210,6 +222,7 @@ export declare namespace Rework {
 /**
  * A merge undone by a revert
  *
+ * @see {@link Revert.Encoded} for fields such as `kind` and `repository`
  * @category models
  */
 export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>()(
@@ -225,6 +238,7 @@ export declare namespace Revert {
   /**
    * `Revert` on the wire.
    *
+   * @see {@link Revert} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -243,6 +257,7 @@ export declare namespace Revert {
  * A unit of work, of a kind the repository declares (an exploration, a goal, a step): one neutral record, so the
  * model names no repository's own things.
  *
+ * @see {@link UnitOfWork.Encoded} for fields such as `kind` and `repository`
  * @category models
  */
 export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique symbol }>()(
@@ -266,6 +281,7 @@ export declare namespace UnitOfWork {
   /**
    * `UnitOfWork` on the wire.
    *
+   * @see {@link UnitOfWork} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -281,6 +297,7 @@ export declare namespace UnitOfWork {
 /**
  * Whether the recorded answer followed the recommendation
  *
+ * @see {@link Agreement.Encoded} for the input alternatives including `"Agree"` and `"Against"`
  * @category models
  */
 export const Agreement = LiteralKit(["Agree", "Against", "Unknown"]).pipe(
@@ -293,6 +310,7 @@ export declare namespace Agreement {
   /**
    * The encoded decision agreement.
    *
+   * @see {@link Agreement} for the schema that distinguishes the cases including `"Agree"` and `"Against"`
    * @category models
    */
   export type Encoded = "Agree" | "Against" | "Unknown"
@@ -301,6 +319,7 @@ export declare namespace Agreement {
 /**
  * Agreement for one decision in a committed tree
  *
+ * @see {@link DecisionOutcome.Encoded} for fields such as `kind` and `repository`
  * @category models
  */
 export class DecisionOutcome extends S.Opaque<DecisionOutcome, { readonly brand: unique symbol }>()(
@@ -324,6 +343,7 @@ export declare namespace DecisionOutcome {
   /**
    * A decision outcome on the wire.
    *
+   * @see {@link DecisionOutcome} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -338,6 +358,7 @@ export declare namespace DecisionOutcome {
 /**
  * A row of the Outcome layer
  *
+ * @see {@link Outcome.Encoded} for the input alternatives including `Merge.Encoded` and `Rework.Encoded`
  * @category models
  */
 export const Outcome = OutcomeKind.mapMembers(() =>
@@ -348,6 +369,7 @@ export declare namespace Outcome {
   /**
    * The encoded form accepted by the `Outcome` schema.
    *
+   * @see {@link Outcome} for the schema that distinguishes the cases including `Merge.Encoded` and `Rework.Encoded`
    * @category models
    */
   export type Encoded = Merge.Encoded | Rework.Encoded | Revert.Encoded | UnitOfWork.Encoded | DecisionOutcome.Encoded

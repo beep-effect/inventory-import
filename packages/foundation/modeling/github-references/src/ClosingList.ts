@@ -73,6 +73,7 @@ import { parseEachLine } from "./internal/lines.ts"
  * S.is(ReferenceKeyword)("refs") // => true
  * ```
  *
+ * @see {@link ReferenceKeyword.Encoded} for the input alternatives including `"ref"` and `"refs"`
  * @category models
  */
 // literal-case: the reference keywords as GitHub reads them in prose
@@ -86,6 +87,7 @@ export declare namespace ReferenceKeyword {
   /**
    * A reference keyword as it is written.
    *
+   * @see {@link ReferenceKeyword} for the schema that distinguishes the cases including `"ref"` and `"refs"`
    * @category models
    */
   export type Encoded = "ref" | "refs" | "references"
@@ -110,6 +112,10 @@ export const REFERENCE_KEYWORDS = ReferenceKeyword.literals
 /**
  * A closing or non-closing keyword accepted by the list dialect.
  *
+ * **Details**
+ *
+ * {@link ClosingKeyword} identifies words that close an issue. {@link ReferenceKeyword} identifies words that only refer to it.
+ *
  * **Example** (Recognize both keyword sets)
  *
  * ```ts
@@ -120,6 +126,7 @@ export const REFERENCE_KEYWORDS = ReferenceKeyword.literals
  * S.is(ListKeyword)("refs") // => true
  * ```
  *
+ * @see {@link ListKeyword.Encoded} for the input alternatives including `"close"` and `"closes"`
  * @category models
  */
 export const ListKeyword = LiteralKit([...ClosingKeyword.literals, ...ReferenceKeyword.literals]).pipe(
@@ -132,6 +139,7 @@ export declare namespace ListKeyword {
   /**
    * A list keyword as it is written.
    *
+   * @see {@link ListKeyword} for the schema that distinguishes the cases including `"close"` and `"closes"`
    * @category models
    */
   export type Encoded =
@@ -164,6 +172,7 @@ const CLOSING_KEYWORD_BY_NAME: R.ReadonlyRecord<string, ClosingKeyword> = Closin
  * S.is(ClosingList)({ keyword: "closes", issueNumbers: [12, 12] }) // => true
  * ```
  *
+ * @see {@link ClosingList.Encoded} for the `keyword` and `issueNumbers` fields
  * @category models
  */
 export class ClosingList extends S.Opaque<ClosingList, { readonly brand: unique symbol }>()(
@@ -185,6 +194,7 @@ export declare namespace ClosingList {
   /**
    * `ClosingList` as it is encoded.
    *
+   * @see {@link ClosingList} for the schema that checks the `keyword` and `issueNumbers` fields
    * @category models
    */
   export interface Encoded {
@@ -213,6 +223,7 @@ const ClosingFlagMatchesKeyword = S.makeFilter(
  * S.is(ReferenceList)({ keyword: "refs", closing: false, issueNumbers: [7, 8] }) // => true
  * ```
  *
+ * @see {@link ReferenceList.Encoded} for fields such as `keyword` and `closing`
  * @category models
  */
 export class ReferenceList extends S.Opaque<ReferenceList, { readonly brand: unique symbol }>()(
@@ -240,6 +251,7 @@ export declare namespace ReferenceList {
   /**
    * `ReferenceList` as it is encoded.
    *
+   * @see {@link ReferenceList} for the schema that checks fields such as `keyword` and `closing`
    * @category models
    */
   export interface Encoded {
@@ -576,6 +588,8 @@ const isJsRegexWhitespaceWithoutARegex = (char: string | undefined): boolean =>
  * // => true
  * ```
  *
+ * @see {@link HarvestedReferenceList.Encoded} for fields such as `keyword` and `closing`
+ * @see {@link ReferenceList} for the reference fields before source offsets are added
  * @category models
  */
 export class HarvestedReferenceList extends S.Opaque<HarvestedReferenceList, { readonly brand: unique symbol }>()(
@@ -611,6 +625,7 @@ export declare namespace HarvestedReferenceList {
   /**
    * `HarvestedReferenceList` as it is encoded.
    *
+   * @see {@link HarvestedReferenceList} for the schema that checks fields such as `keyword` and `closing`
    * @category models
    */
   export interface Encoded {

@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The zone is kept and sent as its IANA name, such as `America/Mexico_City`, and decoded to a named zone.
  *
+ * @see {@link Reader.Encoded} for the `tag` and `zone` fields
  * @category models
  */
 export class Reader extends S.Opaque<Reader, { readonly brand: unique symbol }>()(
@@ -30,6 +31,7 @@ export declare namespace Reader {
   /**
    * The reader's language tag and time-zone name.
    *
+   * @see {@link Reader} for the schema that checks the `tag` and `zone` fields
    * @category models
    */
   export interface Encoded {

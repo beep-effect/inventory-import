@@ -56,6 +56,7 @@ const isBackendOperationErrorDataFirst = (args: IArguments): boolean => args.len
  * // => "BackendNotSupported"
  * ```
  *
+ * @see {@link BackendNotSupported.Encoded} for fields such as `_tag` and `backend`
  * @category errors
  */
 export class BackendNotSupported extends S.TaggedError<BackendNotSupported, { readonly brand: unique symbol }>(
@@ -119,6 +120,7 @@ export declare namespace BackendNotSupported {
   /**
    * Wire shape of a {@link BackendNotSupported} failure.
    *
+   * @see {@link BackendNotSupported} for the schema that checks fields such as `_tag` and `backend`
    * @category models
    */
   export interface Encoded {
@@ -150,6 +152,7 @@ export declare namespace BackendNotSupported {
  * // => "wink-nlp"
  * ```
  *
+ * @see {@link BackendInitError.Encoded} for fields such as `_tag` and `backend`
  * @category errors
  */
 export class BackendInitError extends S.TaggedError<BackendInitError, { readonly brand: unique symbol }>(
@@ -210,6 +213,7 @@ export declare namespace BackendInitError {
   /**
    * Wire shape of a {@link BackendInitError} failure.
    *
+   * @see {@link BackendInitError} for the schema that checks fields such as `_tag` and `backend`
    * @category models
    */
   export interface Encoded {
@@ -242,6 +246,7 @@ export declare namespace BackendInitError {
  * // => "posTag"
  * ```
  *
+ * @see {@link BackendOperationError.Encoded} for fields such as `_tag` and `backend`
  * @category errors
  */
 export class BackendOperationError extends S.TaggedError<BackendOperationError, { readonly brand: unique symbol }>(
@@ -306,6 +311,7 @@ export declare namespace BackendOperationError {
   /**
    * Wire shape of a {@link BackendOperationError} failure.
    *
+   * @see {@link BackendOperationError} for the schema that checks fields such as `_tag` and `backend`
    * @category models
    */
   export interface Encoded {
@@ -333,6 +339,10 @@ export declare namespace BackendOperationError {
  * // => true
  * ```
  *
+ * @see {@link NLPBackendError.Encoded} for the input alternatives including `BackendNotSupported.Encoded` and `BackendInitError.Encoded`
+ * @see {@link BackendOperationError} for failures during an operation
+ * @see {@link BackendInitError} for failures during initialization
+ * @see {@link BackendNotSupported} for the error for an unsupported backend
  * @category models
  */
 export const NLPBackendError = S.Union([BackendNotSupported, BackendInitError, BackendOperationError]).pipe(
@@ -349,6 +359,7 @@ export declare namespace NLPBackendError {
   /**
    * Wire shape of any {@link NLPBackendError}.
    *
+   * @see {@link NLPBackendError} for the schema that distinguishes the cases including `BackendNotSupported.Encoded` and `BackendInitError.Encoded`
    * @category models
    */
   export type Encoded = BackendNotSupported.Encoded | BackendInitError.Encoded | BackendOperationError.Encoded
@@ -381,6 +392,7 @@ export declare namespace NLPBackendError {
  * // => true
  * ```
  *
+ * @see {@link BackendCapabilities.Encoded} for fields such as `constituencyParsing` and `coreferenceResolution`
  * @category models
  */
 export class BackendCapabilities extends S.Opaque<BackendCapabilities, { readonly brand: unique symbol }>()(
@@ -403,6 +415,7 @@ export declare namespace BackendCapabilities {
   /**
    * Wire shape of {@link BackendCapabilities}.
    *
+   * @see {@link BackendCapabilities} for the schema that checks fields such as `constituencyParsing` and `coreferenceResolution`
    * @category models
    */
   export interface Encoded {

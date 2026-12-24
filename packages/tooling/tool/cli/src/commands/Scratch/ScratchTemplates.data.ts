@@ -25,6 +25,7 @@ import { contextStem } from "../Laws/internal/moduleFoldersCode.ts"
  * (`service`), a screen on its own page with the design system and atoms (`screen`), a domain model checked by the
  * prover (`verify`), or a model with a view, a policy and an outside system, served through its Api (`served`).
  *
+ * @see {@link Template.Encoded} for the input alternatives including `"probe"` and `"service"`
  * @category models
  */
 // literal-case: typed on the command line (`beep scratch new --template`) and written to an experiment note
@@ -55,6 +56,7 @@ export declare namespace Template {
   /**
    * `Template` on the wire.
    *
+   * @see {@link Template} for the schema that distinguishes the cases including `"probe"` and `"service"`
    * @category models
    */
   export type Encoded = "probe" | "service" | "screen" | "verify" | "served"

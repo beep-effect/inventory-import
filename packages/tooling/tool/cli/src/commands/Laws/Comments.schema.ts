@@ -25,6 +25,7 @@ import { $I } from "../../internal/identity.ts"
  * One entry of a decision's `governs:` list: the file it governs, from the root, and the declaration in it when the
  * entry names one.
  *
+ * @see {@link GovernsEntry.Encoded} for the `file` and `declaration` fields
  * @category models
  */
 export class GovernsEntry extends S.Opaque<GovernsEntry, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace GovernsEntry {
   /**
    * The encoded form accepted by the `GovernsEntry` schema, with `file`, `declaration`.
    *
+   * @see {@link GovernsEntry} for the schema that checks the `file` and `declaration` fields
    * @category models
    */
   export interface Encoded {
@@ -71,7 +73,7 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
  *
  * **Details**
  *
- * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a `GovernsEntry`.
+ * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a {@link GovernsEntry}.
  *
  * **Example** (A governs entry as written: a file, maybe with #declaration)
  *
@@ -84,6 +86,7 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
  * O.flatMap(entry, (line) => line.declaration) // => O.some("make")
  * ```
  *
+ * @see {@link GovernsLine.Encoded} for the text before the entry is parsed
  * @category models
  */
 export const GovernsLine = S.String.pipe(
@@ -104,6 +107,7 @@ export declare namespace GovernsLine {
   /**
    * The encoded value of `GovernsLine`, written out.
    *
+   * @see {@link GovernsLine} for the schema that checks the governs line supplied as a string
    * @category models
    */
   export type Encoded = string

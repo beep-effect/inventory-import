@@ -87,6 +87,7 @@ export type { ParseReturn } from "./types.ts"
  * error.message // => "Unexpected matching state"
  * ```
  *
+ * @see {@link MinimatchError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class MinimatchError extends S.TaggedError<MinimatchError, { readonly brand: unique symbol }>(
@@ -114,6 +115,7 @@ export declare namespace MinimatchError {
   /**
    * `MinimatchError` as it is encoded.
    *
+   * @see {@link MinimatchError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

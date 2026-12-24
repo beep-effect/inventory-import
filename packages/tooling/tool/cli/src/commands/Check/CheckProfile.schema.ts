@@ -30,6 +30,7 @@ import { TaskSpec, workspaceTaskReached } from "./TaskInputs.schema.ts"
  * own selection of packages cannot be trusted after it changes; `Rules` is what decides a skip, so a pull request
  * that changes it is never judged by its own change.
  *
+ * @see {@link AlwaysRunKind.Encoded} for the input alternatives `"Install"` and `"Rules"`
  * @category models
  */
 export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
@@ -42,6 +43,7 @@ export declare namespace AlwaysRunKind {
   /**
    * The encoded value of `AlwaysRunKind`, written out.
    *
+   * @see {@link AlwaysRunKind} for the schema that distinguishes the cases `"Install"` and `"Rules"`
    * @category models
    */
   export type Encoded = "Install" | "Rules"
@@ -57,6 +59,7 @@ const kind = AlwaysRunKind.pipe(S.annotateKey({ description: "Why a change to it
  * One entry of the always-run list: a file at an exact path, everything under a folder, or a file of one name in
  * any folder.
  *
+ * @see {@link AlwaysRunPath.Encoded} for the input alternatives including `File.Encoded` and `Folder.Encoded`
  * @category models
  */
 export const AlwaysRunPath = S.TaggedUnion({
@@ -159,6 +162,7 @@ export declare namespace AlwaysRunPath {
   /**
    * The encoded form accepted by the `AlwaysRunPath` schema.
    *
+   * @see {@link AlwaysRunPath} for the schema that distinguishes the cases including `File.Encoded` and `Folder.Encoded`
    * @category models
    */
   export type Encoded = File.Encoded | Folder.Encoded | Named.Encoded
@@ -296,6 +300,7 @@ export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
  * root. Everything else is code, a path nothing here knows included; and so is a document a package task names as an
  * input, which the profile reads from every `turbo.json` when it is asked (`CheckProfile.rules.ts`).
  *
+ * @see {@link DocumentsTable.Encoded} for the `folders` and `extensions` fields
  * @category models
  */
 export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: unique symbol }>()(
@@ -313,6 +318,7 @@ export declare namespace DocumentsTable {
   /**
    * The encoded value of `DocumentsTable`, written out.
    *
+   * @see {@link DocumentsTable} for the schema that checks the `folders` and `extensions` fields
    * @category models
    */
   export interface Encoded {
@@ -359,6 +365,7 @@ export const isDocument: (path: string) => boolean = isDocumentIn(documents)
  *
  * The jobs that ask for a profile: CI's, the preview deploy and the fallow audit.
  *
+ * @see {@link ProfileJob.Encoded} for the input alternatives including `"rest"` and `"web"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check profile <job>`, by the CI workflows)
@@ -386,6 +393,7 @@ export declare namespace ProfileJob {
   /**
    * The encoded form accepted by the `ProfileJob` schema.
    *
+   * @see {@link ProfileJob} for the schema that distinguishes the cases including `"rest"` and `"web"`
    * @category models
    */
   export type Encoded =
@@ -410,6 +418,7 @@ export declare namespace ProfileJob {
  * `types`, fast and slow `test` suites, production `build`, model `proof` (`prove`, `verify`, `fold`,
  * `mutants:sample`), root `laws`, `fallow` checks (`audit`, `similar-code-review`), and `preview` deploys.
  *
+ * @see {@link TaskKind.Encoded} for the input alternatives including `"Lint"` and `"Format"`
  * @category models
  */
 export const TaskKind = LiteralKit([
@@ -430,6 +439,7 @@ export declare namespace TaskKind {
   /**
    * The encoded value of `TaskKind`, written out.
    *
+   * @see {@link TaskKind} for the schema that distinguishes the cases including `"Lint"` and `"Format"`
    * @category models
    */
   export type Encoded = "Lint" | "Format" | "Types" | "Test" | "Build" | "Proof" | "Laws" | "Fallow" | "Preview"
@@ -444,6 +454,7 @@ export declare namespace TaskKind {
  * `alwaysRun` list or the lockfile: each lists the task kinds that read it (either directly or through generated
  * files) so a change to a lint profile runs lint and laws without tests, builds, proofs or deploys.
  *
+ * @see {@link RootSetting.Encoded} for fields such as `path` and `kinds`
  * @category models
  */
 export class RootSetting extends S.Opaque<RootSetting, { readonly brand: unique symbol }>()(
@@ -462,6 +473,7 @@ export declare namespace RootSetting {
   /**
    * The encoded value of `RootSetting`, written out.
    *
+   * @see {@link RootSetting} for the schema that checks fields such as `path` and `kinds`
    * @category models
    */
   export interface Encoded {
@@ -760,6 +772,7 @@ const files = S.Int.pipe(S.annotateKey({ description: "How many files changed" }
  * neither a document nor in any workspace. `Documents` runs
  * the root laws and no package task. `Code` runs the jobs its files reach.
  *
+ * @see {@link ChangeKind.Encoded} for the input alternatives including `Unreadable.Encoded` and `Rules.Encoded`
  * @category models
  */
 export const ChangeKind = S.TaggedUnion({
@@ -910,6 +923,7 @@ export declare namespace ChangeKind {
   /**
    * The encoded form accepted by the `ChangeKind` schema.
    *
+   * @see {@link ChangeKind} for the schema that distinguishes the cases including `Unreadable.Encoded` and `Rules.Encoded`
    * @category models
    */
   export type Encoded = Unreadable.Encoded | Rules.Encoded | Unknown.Encoded | Documents.Encoded | Code.Encoded
@@ -923,6 +937,7 @@ export declare namespace ChangeKind {
  * The answer a job is given: what the change is, whether the job's own work runs, and the sentence it prints. A job
  * skips only on `run` false, which only a change that was read and understood can give.
  *
+ * @see {@link ChangeProfile.Encoded} for fields such as `job` and `change`
  * @category models
  */
 export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: unique symbol }>()(
@@ -942,6 +957,7 @@ export declare namespace ChangeProfile {
   /**
    * The encoded value of `ChangeProfile`, written out.
    *
+   * @see {@link ChangeProfile} for the schema that checks fields such as `job` and `change`
    * @category models
    */
   export interface Encoded {
@@ -959,6 +975,7 @@ export declare namespace ChangeProfile {
  *
  * One workspace as the profile reads it.
  *
+ * @see {@link ProfilePackage.Encoded} for fields such as `name` and `dir`
  * @category models
  */
 export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: unique symbol }>()(
@@ -980,6 +997,7 @@ export declare namespace ProfilePackage {
   /**
    * The encoded value of `ProfilePackage`, written out.
    *
+   * @see {@link ProfilePackage} for the schema that checks fields such as `name` and `dir`
    * @category models
    */
   export interface Encoded {
@@ -999,6 +1017,7 @@ export declare namespace ProfilePackage {
  * `turbo.json`): a change to it is a change to that workspace. `Every` is an input the root's `turbo.json` gives a
  * task of every workspace.
  *
+ * @see {@link TaskRead.Encoded} for the input alternatives `One.Encoded` and `Every.Encoded`
  * @category models
  */
 export const TaskRead = S.TaggedUnion({
@@ -1072,6 +1091,7 @@ export declare namespace TaskRead {
   /**
    * The encoded form accepted by the `TaskRead` schema.
    *
+   * @see {@link TaskRead} for the schema that distinguishes the cases `One.Encoded` and `Every.Encoded`
    * @category models
    */
   export type Encoded = One.Encoded | Every.Encoded
@@ -1080,6 +1100,8 @@ export declare namespace TaskRead {
 /**
  * One workspace task that names a root settings file as an input
  *
+ * @see {@link SettingTouch.Encoded} for the `workspace` and `task` fields
+ * @see {@link RootSetting} for the root file that can affect a workspace task
  * @category models
  */
 export class SettingTouch extends S.Opaque<SettingTouch, { readonly brand: unique symbol }>()(
@@ -1098,6 +1120,7 @@ export declare namespace SettingTouch {
   /**
    * The encoded value of `SettingTouch`, written out.
    *
+   * @see {@link SettingTouch} for the schema that checks the `workspace` and `task` fields
    * @category models
    */
   export interface Encoded {
@@ -1117,6 +1140,7 @@ export declare namespace SettingTouch {
  * section the root manifest writes changed, or the change reaches the root's own tools. `NotRead` is a profile asked
  * without the lock read, and runs every job when the lockfile changed.
  *
+ * @see {@link LockReach.Encoded} for the input alternatives including `NotRead.Encoded` and `Workspaces.Encoded`
  * @category models
  */
 export const LockReach = S.TaggedUnion({
@@ -1202,6 +1226,7 @@ export declare namespace LockReach {
   /**
    * The encoded form accepted by the `LockReach` schema.
    *
+   * @see {@link LockReach} for the schema that distinguishes the cases including `NotRead.Encoded` and `Workspaces.Encoded`
    * @category models
    */
   export type Encoded = NotRead.Encoded | Workspaces.Encoded | Everything.Encoded
@@ -1225,6 +1250,7 @@ const lockField = LockReach.pipe(
  *
  * A job's rule.
  *
+ * @see {@link JobRule.Encoded} for the input alternatives including `RootLaws.Encoded` and `EveryCodeChange.Encoded`
  * @category models
  */
 export const JobRule = S.TaggedUnion({
@@ -1309,6 +1335,7 @@ export declare namespace JobRule {
   /**
    * The encoded form accepted by the `JobRule` schema.
    *
+   * @see {@link JobRule} for the schema that distinguishes the cases including `RootLaws.Encoded` and `EveryCodeChange.Encoded`
    * @category models
    */
   export type Encoded = RootLaws.Encoded | EveryCodeChange.Encoded | Reaches.Encoded
@@ -1374,6 +1401,7 @@ const changeFields = {
  *
  * Everything the profile needs, read from git, the manifests and every `turbo.json`.
  *
+ * @see {@link ProfileInput.Encoded} for fields such as `job` and `base`
  * @category models
  */
 export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
@@ -1387,6 +1415,7 @@ export declare namespace ProfileInput {
   /**
    * The encoded value of `ProfileInput`, written out.
    *
+   * @see {@link ProfileInput} for the schema that checks fields such as `job` and `base`
    * @category models
    */
   export interface Encoded {
@@ -1913,6 +1942,9 @@ export const skipsWork = (profile: ChangeProfile): boolean =>
  * tasks read from outside their own, the task specs, the changed paths and the lockfile reach; `Unread` says which part could not be read, and runs
  * every job.
  *
+ * {@link ProfilePackage} describes a workspace. {@link TaskRead} records external inputs and {@link LockReach} covers the lockfile.
+ *
+ * @see {@link ChangeRead.Encoded} for the input alternatives `Read.Encoded` and `Unread.Encoded`
  * @category models
  */
 export const ChangeRead = S.TaggedUnion({
@@ -1980,6 +2012,7 @@ export declare namespace ChangeRead {
   /**
    * The encoded form accepted by the `ChangeRead` schema.
    *
+   * @see {@link ChangeRead} for the schema that distinguishes the cases `Read.Encoded` and `Unread.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Unread.Encoded
@@ -2009,6 +2042,10 @@ export const profileOfRead =
  * tasks and extras. `DocumentsOnly`: only documents changed. `SettingsOnly`: only root settings files (and optionally
  * documents) changed, so each partition runs only the tasks and extras whose kind or workspace the settings reach.
  *
+ * In the settings-only case, {@link RootSetting} identifies a root file, {@link TaskKind} names a kind of task
+ * and {@link SettingTouch} identifies the workspace tasks affected.
+ *
+ * @see {@link ChangeTaskScope.Encoded} for the input alternatives including `All.Encoded` and `DocumentsOnly.Encoded`
  * @category models
  */
 export const ChangeTaskScope = S.TaggedUnion({
@@ -2102,6 +2139,7 @@ export declare namespace ChangeTaskScope {
   /**
    * The encoded form accepted by the `ChangeTaskScope` schema.
    *
+   * @see {@link ChangeTaskScope} for the schema that distinguishes the cases including `All.Encoded` and `DocumentsOnly.Encoded`
    * @category models
    */
   export type Encoded = All.Encoded | DocumentsOnly.Encoded | SettingsOnly.Encoded

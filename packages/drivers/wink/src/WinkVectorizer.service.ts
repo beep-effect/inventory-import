@@ -39,6 +39,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Failure raised while learning or querying wink BM25 vectors.
  *
+ * @see {@link VectorizerError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class VectorizerError extends S.TaggedError<VectorizerError, { readonly brand: unique symbol }>(
@@ -144,6 +145,7 @@ export declare namespace VectorizerError {
   /**
    * Encoded representation of {@link VectorizerError}.
    *
+   * @see {@link VectorizerError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

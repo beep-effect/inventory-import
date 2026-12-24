@@ -19,6 +19,7 @@ import { minimumSecretLength } from "./internal/signingSecret.ts"
  *
  * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
  *
+ * @see {@link BetterAuthOperation.Encoded} for the input alternatives including `"Start"` and `"Handle"`
  * @category models
  */
 export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pipe(
@@ -34,6 +35,7 @@ export declare namespace BetterAuthOperation {
   /**
    * The driver operation as `Start`, `Handle` or `Session`.
    *
+   * @see {@link BetterAuthOperation} for the schema that distinguishes the cases including `"Start"` and `"Handle"`
    * @category models
    */
   export type Encoded = "Start" | "Handle" | "Session"
@@ -46,6 +48,7 @@ export declare namespace BetterAuthOperation {
  *
  * What is wrong with the sign-in secret in production: not set, or shorter than the signing minimum.
  *
+ * @see {@link BetterAuthConfigProblem.Encoded} for the input alternatives `"MissingSecret"` and `"ShortSecret"`
  * @category models
  */
 export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret"]).pipe(
@@ -60,6 +63,7 @@ export declare namespace BetterAuthConfigProblem {
   /**
    * The configuration failure as `MissingSecret` or `ShortSecret`.
    *
+   * @see {@link BetterAuthConfigProblem} for the schema that distinguishes the cases `"MissingSecret"` and `"ShortSecret"`
    * @category models
    */
   export type Encoded = "MissingSecret" | "ShortSecret"
@@ -70,9 +74,10 @@ export declare namespace BetterAuthConfigProblem {
  *
  * **Details**
  *
- * A call into Better Auth threw or rejected. `operation` names which; `cause` keeps what it threw, for the log. A host
+ * A call into Better Auth threw or rejected. The {@link BetterAuthOperation} identifies the call and `cause` keeps what it threw, for the log. A host
  * ends it as a server error: nothing a person sent can cause it.
  *
+ * @see {@link BetterAuthError.Encoded} for fields such as `_tag` and `operation`
  * @category errors
  */
 export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly brand: unique symbol }>(
@@ -107,6 +112,7 @@ export declare namespace BetterAuthError {
   /**
    * The failed driver operation and its serialized cause.
    *
+   * @see {@link BetterAuthError} for the schema that checks fields such as `_tag` and `operation`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +130,7 @@ export declare namespace BetterAuthError {
  * The settings cannot sign sessions safely: in production the secret is missing or shorter than the signing minimum.
  * Sessions signed with a guessable key could be forged, so the service does not start.
  *
+ * @see {@link BetterAuthConfigError.Encoded} for the `_tag` and `problem` fields
  * @category errors
  */
 export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, { readonly brand: unique symbol }>(
@@ -154,6 +161,7 @@ export declare namespace BetterAuthConfigError {
   /**
    * The reason the production signing configuration was refused.
    *
+   * @see {@link BetterAuthConfigError} for the schema that checks the `_tag` and `problem` fields
    * @category models
    */
   export interface Encoded {
@@ -171,6 +179,7 @@ export declare namespace BetterAuthConfigError {
  * was not a web request. These are defects because correct code and deployment rule them out. The driver uses its
  * own defect tag without depending on the kernel. The message names the broken invariant without including values.
  *
+ * @see {@link BetterAuthInvariant.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class BetterAuthInvariant extends S.TaggedError<BetterAuthInvariant, { readonly brand: unique symbol }>(
@@ -187,6 +196,7 @@ export declare namespace BetterAuthInvariant {
   /**
    * The message identifying the driver's broken invariant.
    *
+   * @see {@link BetterAuthInvariant} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

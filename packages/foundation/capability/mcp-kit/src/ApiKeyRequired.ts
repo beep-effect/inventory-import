@@ -78,6 +78,8 @@ type ApiKeyRequiredFailureParamsInput = Exclude<(typeof ApiKeyRequiredFailurePar
  * failure.error // => "api_key_required"
  * ```
  *
+ * @see {@link ApiKeyRequiredFailure.Encoded} for fields such as `error` and `tool`
+ * @see {@link SourceAuthRegistration} for the credential policy for the source
  * @category models
  */
 export class ApiKeyRequiredFailure extends S.Opaque<ApiKeyRequiredFailure, { readonly brand: unique symbol }>()(
@@ -119,6 +121,7 @@ export declare namespace ApiKeyRequiredFailure {
   /**
    * Encoded representation of {@link ApiKeyRequiredFailure}.
    *
+   * @see {@link ApiKeyRequiredFailure} for the schema that checks fields such as `error` and `tool`
    * @category models
    */
   export interface Encoded {
@@ -193,6 +196,7 @@ export const isApiKeyRequiredFailure = ApiKeyRequiredFailure.is
  * payload.encodedResult // => { error: "other" }
  * ```
  *
+ * @see {@link ToolHandlerPayload.Encoded} for the `result` and `encodedResult` fields
  * @category models
  */
 export class ToolHandlerPayload extends S.Opaque<ToolHandlerPayload, { readonly brand: unique symbol }>()(
@@ -212,6 +216,7 @@ export declare namespace ToolHandlerPayload {
   /**
    * Encoded representation of {@link ToolHandlerPayload}.
    *
+   * @see {@link ToolHandlerPayload} for the schema that checks the `result` and `encodedResult` fields
    * @category models
    */
   export interface Encoded {

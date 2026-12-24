@@ -31,6 +31,7 @@ const cannotDescription =
  * What a model answers to a request: the changes, in order, and in one sentence anything asked that they cannot do.
  * This Schema is what the model is shown and what its reply is decoded against.
  *
+ * @see {@link ViewCommand.Encoded} for the `changes` and `cannot` fields
  * @category models
  */
 export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique symbol }>()(
@@ -55,6 +56,7 @@ export declare namespace ViewCommand {
   /**
    * `ViewCommand` on the wire.
    *
+   * @see {@link ViewCommand} for the schema that checks the `changes` and `cannot` fields
    * @category models
    */
   export interface Encoded {

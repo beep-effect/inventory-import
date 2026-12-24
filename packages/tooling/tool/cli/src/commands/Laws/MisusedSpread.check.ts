@@ -68,6 +68,7 @@ const fail = (message: string): Line => err(`misused-spread:check FAIL  ${messag
  * The typed-rule cases come with them, among them `Loosened` when the profile is not the one rule alone and
  * `Silenced` when a comment turns the rule off.
  *
+ * @see {@link MisusedSpreadFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const MisusedSpreadFinding = S.TaggedUnion({
@@ -266,6 +267,7 @@ export declare namespace MisusedSpreadFinding {
   /**
    * The encoded form accepted by the `MisusedSpreadFinding` schema.
    *
+   * @see {@link MisusedSpreadFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

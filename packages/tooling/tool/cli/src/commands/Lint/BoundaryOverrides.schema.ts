@@ -45,6 +45,7 @@ const outcomeFields = {
 /**
  * Result of synchronizing the catalog-domain Oxlint boundary override on disk
  *
+ * @see {@link BoundaryOverrideSyncOutcome.Encoded} for the input alternatives including `Created.Encoded` and `Updated.Encoded`
  * @category models
  */
 export const BoundaryOverrideSyncOutcome = S.TaggedUnion({
@@ -166,6 +167,7 @@ export declare namespace BoundaryOverrideSyncOutcome {
   /**
    * The encoded form accepted by the `BoundaryOverrideSyncOutcome` schema.
    *
+   * @see {@link BoundaryOverrideSyncOutcome} for the schema that distinguishes the cases including `Created.Encoded` and `Updated.Encoded`
    * @category models
    */
   export type Encoded = Created.Encoded | Updated.Encoded | Unchanged.Encoded
@@ -174,6 +176,7 @@ export declare namespace BoundaryOverrideSyncOutcome {
 /**
  * Classification-relevant fields of one workspace manifest
  *
+ * @see {@link BoundaryManifestEntry.Encoded} for fields such as `dir` and `name`
  * @category models
  */
 export class BoundaryManifestEntry extends S.Opaque<BoundaryManifestEntry, { readonly brand: unique symbol }>()(
@@ -208,6 +211,7 @@ export declare namespace BoundaryManifestEntry {
   /**
    * The encoded value of `BoundaryManifestEntry`, written out.
    *
+   * @see {@link BoundaryManifestEntry} for the schema that checks fields such as `dir` and `name`
    * @category models
    */
   export interface Encoded {
@@ -222,6 +226,8 @@ export declare namespace BoundaryManifestEntry {
 /**
  * Canonical workspace inventory snapshot used to detect manifest changes relevant to boundary overrides
  *
+ * @see {@link BoundaryManifestSnapshot.Encoded} for the `rootWorkspaces` and `packages` fields
+ * @see {@link BoundaryManifestEntry} for the fields recorded for each package
  * @category models
  */
 export class BoundaryManifestSnapshot extends S.Opaque<BoundaryManifestSnapshot, { readonly brand: unique symbol }>()(
@@ -247,6 +253,7 @@ export declare namespace BoundaryManifestSnapshot {
   /**
    * The encoded value of `BoundaryManifestSnapshot`, written out.
    *
+   * @see {@link BoundaryManifestSnapshot} for the schema that checks the `rootWorkspaces` and `packages` fields
    * @category models
    */
   export interface Encoded {
@@ -258,6 +265,8 @@ export declare namespace BoundaryManifestSnapshot {
 /**
  * Outcome of handling one file-change event in the boundary-override refresh controller
  *
+ * @see {@link BoundaryRefreshResult.Encoded} for the input alternatives including `IgnoredPath.Encoded` and `ManifestUnchanged.Encoded`
+ * @see {@link BoundaryOverrideSyncOutcome} for the result of synchronizing the configuration
  * @category models
  */
 export const BoundaryRefreshResult = S.TaggedUnion({
@@ -414,6 +423,7 @@ export declare namespace BoundaryRefreshResult {
   /**
    * The encoded form accepted by the `BoundaryRefreshResult` schema.
    *
+   * @see {@link BoundaryRefreshResult} for the schema that distinguishes the cases including `IgnoredPath.Encoded` and `ManifestUnchanged.Encoded`
    * @category models
    */
   export type Encoded =
@@ -427,6 +437,7 @@ export declare namespace BoundaryRefreshResult {
 /**
  * Details of an override config file change passed to an LSP notification callback
  *
+ * @see {@link BoundaryConfigChange.Encoded} for fields such as `file` and `uri`
  * @category models
  */
 export class BoundaryConfigChange extends S.Opaque<BoundaryConfigChange, { readonly brand: unique symbol }>()(
@@ -446,6 +457,7 @@ export declare namespace BoundaryConfigChange {
   /**
    * The encoded value of `BoundaryConfigChange`, written out.
    *
+   * @see {@link BoundaryConfigChange} for the schema that checks fields such as `file` and `uri`
    * @category models
    */
   export interface Encoded {
