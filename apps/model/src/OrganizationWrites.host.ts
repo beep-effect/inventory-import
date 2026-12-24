@@ -42,17 +42,24 @@ const admitted = <Value>({
   records,
   owner,
   operation,
+  decision,
   founding
 }: {
   readonly records: OrganizationRecordsShape
   readonly owner: O.Option<OrganizationId>
   readonly operation: (organizationId: OrganizationId) => Effect.Effect<Value>
+  readonly decision?: boolean
   readonly founding?: boolean
 }): Effect.Effect<Value> =>
   O.isNone(owner)
     ? refused
     : records
-        .write({ organizationId: owner.value, founding: founding === true, run: operation(owner.value) })
+        .write({
+          organizationId: owner.value,
+          founding: founding === true,
+          decision: decision === true,
+          run: operation(owner.value)
+        })
         .pipe(Effect.orDie, Effect.flatMap(O.match({ onNone: () => refused, onSome: Effect.succeed })))
 
 const guardedStore = ({

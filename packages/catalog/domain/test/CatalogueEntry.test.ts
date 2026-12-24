@@ -88,7 +88,20 @@ it.effect(
     })
     const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
     const result = { created: 1, updated: 0, already: 1, notImported: 2 }
+    const wrong = CatalogueKey.make({ ...owner, organizationId: OrganizationId.make("org_northline"), change: 1 })
+    const rejected = yield* Effect.exit(
+      confirmedEntry({
+        owner,
+        key: wrong,
+        plan,
+        confirmId,
+        outcomes: [{ _tag: "Created" }, { _tag: "Skipped" }],
+        result
+      })
+    )
+    expect(rejected._tag).toBe("Failure")
     const received = yield* confirmedEntry({
+      owner,
       key,
       plan,
       confirmId,
@@ -100,6 +113,7 @@ it.effect(
       { _tag: "Created", version: `${confirmId}/2/0`, fields: { sku: "AAA-0001", name: "Crate" } }
     ])
     const replaced = yield* confirmedEntry({
+      owner,
       key,
       plan,
       confirmId,
@@ -118,7 +132,15 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const detail = ItemKept.make({ row: RowId.make("row-3"), why: "ReplacedChangedSince" })
     const walk = TakeBackWalk.make({ removed: 1, restored: 1, kept: 0, keptReplaced: 1, keptRows: [detail] })
+    for (const wrong of [
+      CatalogueKey.make({ ...owner, organizationId: OrganizationId.make("org_northline"), change: 2 }),
+      CatalogueKey.make({ ...owner, importId: ImportId.make("00000000-0000-4000-8000-000000000099"), change: 2 })
+    ]) {
+      const rejected = yield* Effect.exit(takenBackEntry({ owner, key: wrong, steps: [], outcomes: [], result: walk }))
+      expect(rejected._tag).toBe("Failure")
+    }
     const entry = yield* takenBackEntry({
+      owner,
       key: next,
       steps: [
         { _tag: "Restore", sku: "AAA-0001", after: "second", version: "first" },

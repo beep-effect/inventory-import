@@ -278,9 +278,14 @@ export const CreateItemsLive = CreateItems.toLayer(
       if (O.isSome(history) && change > 0) {
         yield* savedResult(Effect.succeed(final))
         const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
-        const entry = yield* confirmedEntry({ key, plan: staged.value.plan, confirmId, outcomes, result: final }).pipe(
-          stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" })
-        )
+        const entry = yield* confirmedEntry({
+          key,
+          owner: { organizationId: OrganizationId.make(organizationId), importId },
+          plan: staged.value.plan,
+          confirmId,
+          outcomes,
+          result: final
+        }).pipe(stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" }))
         yield* retriedStep({
           name: "CreateItems.history",
           success: S.Void,

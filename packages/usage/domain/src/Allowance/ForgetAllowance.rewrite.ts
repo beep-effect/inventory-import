@@ -26,4 +26,6 @@ export class ForgetAllowance extends Domain.Rewrite(
   "ForgetAllowance",
   { of: Allowance, delete: true },
   $I.named("ForgetAllowance", { description: "Remove one organization's model calls and closed days" })
-) {}
+) {
+  static readonly tag = this.rewriteName
+}

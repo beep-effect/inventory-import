@@ -408,7 +408,13 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       })
       if (pending && recorded) {
         const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
-        const entry = yield* takenBackEntry({ key, steps: toWalk, outcomes: walked, result: done })
+        const entry = yield* takenBackEntry({
+          key,
+          owner: { organizationId: OrganizationId.make(organizationId), importId },
+          steps: toWalk,
+          outcomes: walked,
+          result: done
+        })
         yield* retriedStep({
           name: "TakeBackItems.history",
           success: S.Void,

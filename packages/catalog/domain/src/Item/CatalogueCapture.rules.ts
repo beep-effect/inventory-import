@@ -22,6 +22,10 @@ import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
 
+type Owner = Pick<CatalogueKey, "organizationId" | "importId">
+const matches = (owner: Owner, key: CatalogueKey) =>
+  key.organizationId === owner.organizationId && key.importId === owner.importId
+
 const mismatched = Effect.die(Invariant.make({ message: "An import history result does not match its work" }))
 
 /**
@@ -32,19 +36,21 @@ const mismatched = Effect.die(Invariant.make({ message: "An import history resul
  */
 export const confirmedEntry = Effect.fn("CatalogueCapture.confirmed")(function* ({
   key,
+  owner,
   plan,
   confirmId,
   outcomes,
   result
 }: {
   readonly key: CatalogueKey
+  readonly owner: Owner
   readonly plan: ConfirmPlan
   readonly confirmId: ConfirmId
   readonly outcomes: ReadonlyArray<{ readonly _tag: "Created" | "Updated" | "Skipped" }>
   readonly result: Omit<ImportNotice.ImportIn, "_tag">
 }): Effect.fn.Return<CatalogueEntry, S.SchemaError> {
   const writes = plannedItems(plan)
-  if (key.importId !== plan.draft || writes.length !== outcomes.length) return yield* mismatched
+  if (!matches(owner, key) || key.importId !== plan.draft || writes.length !== outcomes.length) return yield* mismatched
   const actions = yield* Effect.forEach(
     A.zip(writes, outcomes),
     Effect.fnUntraced(function* ([row, outcome]): Effect.fn.Return<O.Option<CatalogueAction>, S.SchemaError> {
@@ -84,16 +90,18 @@ type Outcome = { readonly _tag: "Removed" | "Restored" } | { readonly _tag: "Kep
  */
 export const takenBackEntry = Effect.fn("CatalogueCapture.takenBack")(function* ({
   key,
+  owner,
   steps,
   outcomes,
   result
 }: {
   readonly key: CatalogueKey
+  readonly owner: Owner
   readonly steps: ReadonlyArray<ItemStep>
   readonly outcomes: ReadonlyArray<Outcome>
   readonly result: TakeBackWalk
 }): Effect.fn.Return<CatalogueEntry> {
-  if (steps.length !== outcomes.length) return yield* mismatched
+  if (!matches(owner, key) || steps.length !== outcomes.length) return yield* mismatched
   const actions = yield* Effect.forEach(
     A.zip(steps, outcomes),
     ([step, outcome]): Effect.Effect<CatalogueAction> => {
