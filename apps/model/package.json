@@ -20,7 +20,8 @@
     "./Models": "./src/Models.host.ts",
     "./TraceSampling": "./src/TraceSampling.config.ts",
     "./AccessHost": "./src/Access.host.ts",
-    "./CatalogHost": "./src/Catalog.host.ts"
+    "./CatalogHost": "./src/Catalog.host.ts",
+    "./Resend": "./src/Resend.service.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -44,6 +45,7 @@
     "@beep/schema": "workspace:*",
     "@beep/text": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
+    "@distilled.cloud/resend": "1.0.0-rc.23-70dd6f7",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-domain": "workspace:*",
     "@inventory/access-host": "workspace:*",

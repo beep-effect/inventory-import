@@ -18,6 +18,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { Mailer } from "@inventory/access-domain/People/Mailer.external"
 import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
 import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
@@ -29,6 +30,8 @@ import { OrganizationMirrorBetterAuth } from "@inventory/access-host/Organizatio
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { NoticeRecipientsShape } from "@inventory/kernel/NoticeRecipients"
+import { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
@@ -118,10 +121,16 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrailStore.count")((organization) =>
             Context.get(current(), AuditTrailStore).count(organization)
           )
+          const recipientOf: NoticeRecipientsShape["recipientOf"] = Effect.fn("NoticeRecipients.recipientOf")(
+            (member) => Context.get(current(), NoticeRecipients).recipientOf(member)
+          )
           return Context.make(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf })).pipe(
             Context.add(MemberRowStore, MemberRowStore.of({ write })),
             Context.add(PeopleList, PeopleList.of({ list })),
-            Context.add(AuditTrailStore, AuditTrailStore.of({ recent, count }))
+            Context.add(AuditTrailStore, AuditTrailStore.of({ recent, count })),
+            Context.add(NoticeRecipients, NoticeRecipients.of({ recipientOf })),
+            // The sender reads no database, so both lookups share it.
+            Context.add(Mailer, Context.get(primary, Mailer))
           )
         })
       ).pipe(Layer.provide(ModelLogging))

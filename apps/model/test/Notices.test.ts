@@ -5,9 +5,11 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertInstanceOf, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertInstanceOf, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import type * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -20,46 +22,75 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Mailer } from "@inventory/access-domain/People/Mailer.external"
+import { authRowsBy } from "@inventory/access-host/AccessTest"
 import { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
 import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
-import { noticeMailer } from "../../src/server/Mailer.layer.ts"
+import { importWords, membershipWords } from "../src/NoticeWords.rules.ts"
+import { NoticeMailersFromSettings, NoticeRecipientsFromSettings, noticeMailer } from "../src/Notices.layer.ts"
 
 const organizationId = OrganizationId.make("org_prairie")
+const organizationName = DisplayName.make("Example Works (test)")
 const by = MemberId.make("ana")
 const added = {
   organizationId,
+  organizationName,
   by,
   role: "editor",
   key: `Organization/${organizationId}/2`
 } as const
+const decodeBody = UnknownValue.FromJson.decodeUnknownEffect
 const accepted = { delivery: "Sent" } as const
 type Delivery =
   | Context.Service.Identifier<typeof Mailer>
   | Context.Service.Identifier<typeof ImportMailer>
   | RuntimeContext
-layer(Layer.merge(noticeMailer(O.none()), RuntimeContext.phantom))("disabled delivery", (it) => {
-  it.effect(
-    "returns NotSent without a client",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Delivery> {
-      const mailer = yield* Mailer
-      const to = yield* AccountEmail.decodeEffect("bo@example.test")
-      const response = yield* mailer.added({ ...added, to })
-      expect(response).toEqual({ delivery: "NotSent" })
-      const imports = yield* ImportMailer
-      const result = yield* imports.send({
-        organizationId,
-        to,
-        key: "Import/example/2",
-        notice: ImportNotice.cases.ImportIn.make({ created: 1, updated: 0, already: 0, notImported: 0 })
-      })
-      expect(result).toEqual({ delivery: "NotSent" })
-    })
+
+// Any read of the accounts is a defect here, so a lookup made while delivery is off fails the test.
+const unreadable = authRowsBy(() => Effect.die(Invariant.make({ message: "No account may be read" })))
+const withSettings = (settings: Readonly<Record<string, string>>) =>
+  Layer.mergeAll(NoticeMailersFromSettings, NoticeRecipientsFromSettings, RuntimeContext.phantom).pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(settings, { preserveEmptyStrings: true }))),
+    Layer.provide(unreadable)
   )
+
+const sendsNothing = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  S.SchemaError | StorageUnavailable,
+  Delivery | NoticeRecipients
+> {
+  const recipients = yield* NoticeRecipients
+  const found = yield* recipients.recipientOf({ organizationId, memberId: by })
+  assertNone(found)
+  const mailer = yield* Mailer
+  const to = yield* AccountEmail.decodeEffect("bo@example.test")
+  const response = yield* mailer.added({ ...added, to })
+  expect(response).toEqual({ delivery: "NotSent" })
+  const imports = yield* ImportMailer
+  const result = yield* imports.send({
+    organizationId,
+    organizationName,
+    to,
+    key: "Import/example/2",
+    notice: ImportNotice.cases.ImportIn.make({ created: 1, updated: 0, already: 0, notImported: 0 })
+  })
+  expect(result).toEqual({ delivery: "NotSent" })
+})
+
+layer(withSettings({}))("a stage without a notice key", (it) => {
+  it.effect("looks nobody up and sends nothing", sendsNothing)
+})
+layer(withSettings({ NOTICE_RESEND_KEY: "  " }))("a stage with a blank notice key", (it) => {
+  it.effect("looks nobody up and sends nothing", sendsNothing)
 })
 
 // Only a changed payload conflicts with an accepted key. A concurrent attempt has no receipt yet.
@@ -95,15 +126,11 @@ const provider = (busyOnce: O.Option<string>) => {
       })
     })
   )
-  const configured = noticeMailer(
-    O.some({
-      key: Redacted.make("synthetic"),
-      from: "noreply@example.test",
-      allows: (address) => A.contains(["ana@example.test", "bo@example.test"], Redacted.value(address)),
-      words: () => ({ subject: "Test", text: "Test notice" }),
-      http
-    })
-  )
+  const configured = noticeMailer({
+    key: Redacted.make("synthetic"),
+    allows: (address) => A.contains(["ana@example.test", "bo@example.test"], Redacted.value(address)),
+    http
+  })
   return { layer: Layer.merge(configured, RuntimeContext.phantom), attempts, deliveries }
 }
 
@@ -131,6 +158,12 @@ layer(membership.layer)("restricted delivery", (it) => {
         { key: added.key, status: 409 }
       ])
       expect(membership.deliveries).toHaveLength(1)
+      const body = yield* decodeBody(membership.deliveries[0]?.body)
+      expect(body).toEqual({
+        from: "Inventory <inventory@updates.krieg.cloud>",
+        to: ["bo@example.test"],
+        ...membershipWords({ organizationName, role: "editor" })
+      })
     })
   )
 })
@@ -143,11 +176,17 @@ layer(corrections.layer)("a take-back with two confirmers", (it) => {
     "leaves a concurrent 409 for retry and delivers each member's correction only once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Delivery> {
       const imports = yield* ImportMailer
-      const notice = ImportNotice.cases.ImportTakenBack.make({ removed: 1, restored: 2, kept: 3, keptReplaced: 4 })
+      const notice = ImportNotice.cases.ImportTakenBack.make({
+        confirmedAt: DateTime.makeUnsafe("2026-12-24T14:05:00.000Z"),
+        removed: 1,
+        restored: 2,
+        kept: 3,
+        keptReplaced: 4
+      })
       const ana = yield* AccountEmail.decodeEffect("ana@example.test")
       const bo = yield* AccountEmail.decodeEffect("bo@example.test")
-      const first = { organizationId, to: ana, key: anaKey, notice }
-      const second = { organizationId, to: bo, key: boKey, notice }
+      const first = { organizationId, organizationName, to: ana, key: anaKey, notice }
+      const second = { organizationId, organizationName, to: bo, key: boKey, notice }
       const sent = yield* imports.send(first)
       const busy = yield* Effect.exit(imports.send(second))
       expect(sent).toEqual(accepted)
@@ -163,6 +202,12 @@ layer(corrections.layer)("a take-back with two confirmers", (it) => {
         { key: boKey, status: 200 }
       ])
       expect(A.map(corrections.deliveries, (delivery) => delivery.key)).toEqual([anaKey, boKey])
+      const body = yield* decodeBody(corrections.deliveries[1]?.body)
+      expect(body).toEqual({
+        from: "Inventory <inventory@updates.krieg.cloud>",
+        to: ["bo@example.test"],
+        ...importWords({ organizationName, notice })
+      })
     })
   )
 })

@@ -183,6 +183,7 @@
         "@beep/schema": "workspace:*",
         "@beep/text": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
+        "@distilled.cloud/resend": "1.0.0-rc.23-70dd6f7",
         "@effect/sql-d1": "catalog:",
         "@inventory/access-domain": "workspace:*",
         "@inventory/access-host": "workspace:*",

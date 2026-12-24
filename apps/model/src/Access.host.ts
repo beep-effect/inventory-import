@@ -25,6 +25,7 @@ import { MemberRowStoreD1 } from "@inventory/access-host/MemberRowStoreD1"
 import { PeopleListD1 } from "@inventory/access-host/PeopleListD1"
 
 import { ImportLinesFromCatalogD1 } from "./Catalog.host.ts"
+import { NoticeMailersFromSettings, NoticeRecipientsFromSettings } from "./Notices.layer.ts"
 
 /**
  * How the Worker hosts the access model, apart from its handlers.
@@ -62,4 +63,10 @@ export const AccessStoresD1: Layer.Layer<
   AccessModelPorts,
   never,
   BetterAuth | D1 | D1Client.D1Client | OrganizationMirror
-> = Layer.mergeAll(MemberRowStoreD1, PeopleListD1, AuditTrailStoreD1.pipe(Layer.provide(ImportLinesFromCatalogD1)))
+> = Layer.mergeAll(
+  MemberRowStoreD1,
+  PeopleListD1,
+  AuditTrailStoreD1.pipe(Layer.provide(ImportLinesFromCatalogD1)),
+  NoticeRecipientsFromSettings,
+  NoticeMailersFromSettings
+)
