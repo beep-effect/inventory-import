@@ -293,6 +293,7 @@ const jobTallies = (input: {
         name,
         runs: jobs.length,
         leftOut: jobs.length - times.length,
+        skipped: A.length(A.filter(jobs, (job) => endedAs({ conclusion: job.conclusion, as: ["skipped"] }))),
         wait: spreadOf(A.map(times, (time) => time.wait)),
         work: spreadOf(A.map(times, (time) => time.work))
       })
@@ -358,11 +359,58 @@ export const secondsCell = (time: O.Option<Duration.Duration>): string =>
   O.match(time, { onNone: () => "-", onSome: secondsWord })
 
 /**
- * The fewest answered runs of an event whose p95 is judged: by nearest rank, the first count that lets one run be slow.
+ * The fewest answered runs of an event, and the fewest measured runs of a job on it, whose p95 is judged: by nearest
+ * rank, the first count that lets one run be slow.
  *
  * @category constants
  */
 export const answeredFloor = 20
+
+/** What an event asked of one job over the window: how many runs started it, and how many of those were measured. */
+const askedOf = (census: Census) => (event: CensusEvent) => {
+  const held = A.flatMap(
+    A.filter(census.jobs, (tally) => tally.event === event),
+    (tally) =>
+      A.map(Str.split(" + ")(tally.name), (name) => ({
+        name,
+        started: tally.runs - tally.skipped,
+        measured: tally.runs - tally.leftOut
+      }))
+  )
+  const names = A.sort(A.dedupe(A.map(held, (one) => one.name)), Order.String)
+  return A.map(names, (name) => {
+    const ofJob = A.filter(held, (one) => one.name === name)
+    return {
+      name,
+      started: Num.sumAll(A.map(ofJob, (one) => one.started)),
+      measured: Num.sumAll(A.map(ofJob, (one) => one.measured))
+    }
+  })
+}
+
+/**
+ * The jobs each event skipped in every run of the window, one sentence for each event that has any.
+ *
+ * **Details**
+ *
+ * A ceiling holds on each event that starts a job, so a job an event never started is no reason against the verdict. It
+ * is named all the same: the verdict says nothing about it.
+ *
+ * @category getters
+ */
+export const notStarted = (census: Census): ReadonlyArray<string> =>
+  A.filterMap(
+    census.events,
+    Filter.fromPredicateOption(({ event }: EventTally) => {
+      const names = A.map(
+        A.filter(askedOf(census)(event), (job) => job.started === 0),
+        (job) => job.name
+      )
+      return A.isReadonlyArrayNonEmpty(names)
+        ? O.some(`${event}: not started in this window, so not judged: ${A.join(names, ", ")}.`)
+        : O.none()
+    })
+  )
 
 /**
  * What keeps a census from passing a ceiling on each job's work, one sentence for each reason.
@@ -371,7 +419,12 @@ export const answeredFloor = 20
  *
  * A job is over when the p95 of its work on one event is longer than the ceiling. A job at the ceiling passes. An event
  * with fewer than {@link answeredFloor} runs that ended in success or failure is a reason too, so a window
- * that saw no merge group cannot pass.
+ * that saw no merge group cannot pass. So is a job the event started and that has fewer than {@link answeredFloor}
+ * measured runs, or none.
+ *
+ * The plan packs short jobs onto one runner, whose name joins theirs with " + ", and packs them differently from one
+ * pull request to the next. So a job's measured runs are counted over every runner that held it, while each runner's own
+ * time is what the ceiling judges. {@link notStarted} names the jobs an event only skipped.
  *
  * @category getters
  */
@@ -386,6 +439,12 @@ export const ceilingProblems = (input: {
       ? O.some(`${tally.event}: ${groupedCount(answered)} answered runs in this window; a p95 needs ${answeredFloor}.`)
       : O.none()
   }
+  const undersampled = ({ event }: EventTally): ReadonlyArray<string> =>
+    A.map(
+      A.filter(askedOf(census)(event), (job) => job.started > 0 && job.measured < answeredFloor),
+      (job) =>
+        `${event}: ${job.name} was measured in ${groupedCount(job.measured)} of the ${groupedCount(job.started)} runs that started it; a p95 needs ${answeredFloor}.`
+    )
   const over = (tally: JobTally): O.Option<string> =>
     tally.work.p95.pipe(
       O.filter(Duration.isGreaterThan(ceiling)),
@@ -396,6 +455,7 @@ export const ceilingProblems = (input: {
     )
   return [
     ...A.filterMap(census.events, Filter.fromPredicateOption(tooFew)),
+    ...A.flatMap(census.events, undersampled),
     ...A.filterMap(census.jobs, Filter.fromPredicateOption(over))
   ]
 }
