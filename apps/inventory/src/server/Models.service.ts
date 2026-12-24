@@ -26,11 +26,14 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
@@ -130,7 +133,7 @@ import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/Uploa
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { ViewReaderOpenRouter, hostedReader, remoteReader } from "@inventory/catalog-host/ViewReader"
-import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -744,6 +747,47 @@ const StagingRefused = S.Union([ImportNotFound, NotPermitted, NotUploading]).pip
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
+// A transport cause can include the request and an RPC defect can include the entire command.
+// Only report known failure descriptions, even when the driver's message starts with one of them.
+const transportDetail = (cause: unknown) => {
+  if (!(cause instanceof Error)) return "The binding did not answer"
+  if (Str.startsWith("Cannot perform I/O on behalf of a different request")(cause.message)) {
+    return "The Worker rejected I/O from another request"
+  }
+  if (Str.startsWith("Network connection lost")(cause.message)) return "The binding lost its connection"
+  return "The binding did not answer"
+}
+
+const protocolDetail = (message: string) => {
+  if (message === "Received empty HTTP response from RPC server") return "The RPC response was empty"
+  if (message === "HTTP response ended before RPC request completed") return "The RPC response ended early"
+  if (message === "Error decoding HTTP response") return "The RPC response could not be decoded"
+  return "The RPC response was invalid"
+}
+
+const isRpcFailure = S.is(RpcClientError.RpcClientError)
+const isHttpFailure = S.is(HttpClientError.HttpClientErrorSchema)
+const isProtocolDefect = S.is(RpcClientError.RpcClientDefect)
+
+const workerDiagnostic = (failure: unknown) => {
+  if (NotSignedIn.is(failure)) return { type: failure._tag, detail: "The model refused the session" }
+  if (!isRpcFailure(failure)) {
+    return { type: failure instanceof Error ? "Error" : "Unknown", detail: "The model operation failed" }
+  }
+  const { reason } = failure
+  if (isHttpFailure(reason)) {
+    const detail =
+      reason.cause instanceof HttpClientError.TransportError
+        ? transportDetail(reason.cause.cause)
+        : "The HTTP exchange failed"
+    return { type: reason.kind, detail }
+  }
+  if (isProtocolDefect(reason)) {
+    return { type: reason._tag, detail: protocolDetail(reason.message) }
+  }
+  return { type: failure._tag, detail: "The RPC client failed" }
+}
+
 /**
  * Maps an unreachable catalog Worker or a failed model operation to `StorageUnavailable`, preserving the
  * distinction between a read and a write. An existing storage refusal passes through unchanged.
@@ -760,13 +804,14 @@ const StagingRefused = S.Union([ImportNotFound, NotPermitted, NotUploading]).pip
  */
 export const workerFailed =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>
-  (failure: unknown): Effect.Effect<never, StorageUnavailable> =>
-    StorageUnavailable.is(failure)
-      ? Effect.fail(failure)
-      : Effect.logWarning("The catalog model's Worker failed").pipe(
-          Effect.annotateLogs("app.step", step),
-          Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
-        )
+  (failure: unknown): Effect.Effect<never, StorageUnavailable> => {
+    if (StorageUnavailable.is(failure)) return Effect.fail(failure)
+    const diagnostic = workerDiagnostic(failure)
+    return Effect.logWarning(`The catalog model's Worker failed. ${diagnostic.detail}`).pipe(
+      Effect.annotateLogs({ "app.step": step, "error.type": diagnostic.type }),
+      Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
+    )
+  }
 
 /** The refusals the access model answers a founding with, read by their tag; anything else is a defect of the call. */
 const FoundingRefused = S.Union([...FoundOrganization.Command.rejects]).pipe(
