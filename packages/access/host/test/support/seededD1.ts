@@ -27,7 +27,11 @@ const app = new URL("../../../../../apps/inventory/", import.meta.url)
 export const database = D1Test.layer(
   D1TestOptions.make({
     migrations: new URL("migrations/", app),
-    seeds: [new URL("seeds/organizations.sql", app), new URL("seeds/accounts.sql", app)]
+    seeds: [
+      new URL("seeds/organizations.sql", app),
+      new URL("seeds/accounts.sql", app),
+      new URL("seeds/local-memberships.sql", app)
+    ]
   })
 )
 

@@ -13,7 +13,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 import * as Headers from "effect/http/Headers"
@@ -21,16 +20,12 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
-import type { Browser } from "playwright-core"
-import { chromium } from "playwright-core"
-
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { IntegrationHost } from "@inventory/access-host/IntegrationStage"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
-import { step } from "../Journey/Journey.service.ts"
 
 /**
  * A failure in the command's own words.
@@ -157,21 +152,6 @@ export const retryAfterDelay = (headers: R.ReadonlyRecord<string, string | undef
 /** The response's `retry-after` or `x-retry-after` in seconds, or a minute, the limits' window. */
 const retryAfter = (response: HttpClientResponse.HttpClientResponse): Duration.Duration =>
   retryAfterDelay(response.headers)
-
-/**
- * Launch headless Chromium from `CHROME_PATH` for live integration stage checks, closing it on scope release.
- *
- * @category programs
- */
-export const launchTrialChromium = Effect.fn("TrialSite.launchTrialChromium")(function* (
-  refusal: string
-): Effect.fn.Return<Browser, CommandFailed | Config.ConfigError, Scope.Scope> {
-  const executablePath = yield* Config.String("CHROME_PATH")
-  return yield* Effect.acquireRelease(
-    step(refusal)(() => chromium.launch({ executablePath, args: ["--no-sandbox"] })),
-    (opened) => Effect.promise(() => opened.close())
-  )
-})
 
 /** One request to the site, and the status it must answer with. */
 type Call = {

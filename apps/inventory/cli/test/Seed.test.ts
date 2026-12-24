@@ -72,11 +72,46 @@ it.effect(
   })
 )
 
-const dana = { memberId: "mem_dana", name: "Dana Whitfield", role: "admin", email: null, joinedAt: null } as const
-const marcus = { memberId: "mem_marcus", name: "Marcus Oyelaran", role: "editor", email: null, joinedAt: null } as const
-const priya = { memberId: "mem_priya", name: "Priya Raman", role: "viewer", email: null, joinedAt: null } as const
-const elena = { memberId: "mem_elena", name: "Elena Sokolova", role: "admin", email: null, joinedAt: null } as const
-const tom = { memberId: "mem_tom", name: "Tom Becker", role: "editor", email: null, joinedAt: null } as const
+const dana = {
+  memberId: "mem_dana",
+  userId: "usr_dana",
+  name: "Dana Whitfield",
+  role: "admin",
+  email: null,
+  joinedAt: null
+} as const
+const marcus = {
+  memberId: "mem_marcus",
+  userId: "usr_marcus",
+  name: "Marcus Oyelaran",
+  role: "editor",
+  email: null,
+  joinedAt: null
+} as const
+const priya = {
+  memberId: "mem_priya",
+  userId: "usr_priya",
+  name: "Priya Raman",
+  role: "viewer",
+  email: null,
+  joinedAt: null
+} as const
+const elena = {
+  memberId: "mem_elena",
+  userId: "usr_elena",
+  name: "Elena Sokolova",
+  role: "admin",
+  email: null,
+  joinedAt: null
+} as const
+const tom = {
+  memberId: "mem_tom",
+  userId: "usr_tom",
+  name: "Tom Becker",
+  role: "editor",
+  email: null,
+  joinedAt: null
+} as const
 const danaNorth = { ...dana, memberId: "mem_dana_northline", role: "viewer" } as const
 
 const prairieRoster = [dana, marcus, priya]
@@ -369,16 +404,34 @@ it.effect(
   })
 )
 
+const notYetLinked = () =>
+  Response.json(
+    {
+      code: AuthRefusalCode.Enum.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION,
+      message: "User is not a member of the organization"
+    },
+    { status: 403 }
+  )
+it.effect(
+  "retries organization selection with the same session while the accepted founding reaches the roster",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
+    const accepted = Response.json({ organizationId: "org_prairie", memberId: "mem_dana" }, { status: 201 })
+    yield* scenario([
+      ...foundings(accepted),
+      ...open({ ...prairieAdmin, response: notYetLinked() }),
+      ...A.drop(openPrairie(prairieRoster), 1),
+      addMarcus,
+      addPriya,
+      get({ actor: prairieAdmin.actor, roster: prairieRoster }),
+      ...seedNorthline()
+    ]).pipe(withRosterRetries)
+  })
+)
+
 it.effect(
   "leaves Prairie as it is when Better Auth confirms Dana is no longer a member",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
-    const response = Response.json(
-      {
-        code: AuthRefusalCode.Enum.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION,
-        message: "User is not a member of the organization"
-      },
-      { status: 403 }
-    )
+    const response = notYetLinked()
     const lines = yield* scenario([...foundings(conflict), ...open({ ...prairieAdmin, response }), ...seedNorthline()])
     expect(A.take(lines, 3)).toEqual(["Prairie (org_prairie)", leftAsItIs, "Northline (org_northline)"])
   })
@@ -504,6 +557,59 @@ it.effect(
       wrongRole,
       CommandFailed.make({
         message: "Adding Marcus Oyelaran to Prairie as editor was refused. They are already a member as viewer."
+      })
+    )
+  })
+)
+
+it.effect(
+  "stops when an accepted founding has not linked its first admin",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const accepted = Response.json({ organizationId: "org_prairie", memberId: "mem_dana" }, { status: 201 })
+    const refused = yield* scenario([
+      ...foundings(accepted),
+      ...openPrairie([{ ...dana, userId: null }, marcus, priya])
+    ]).pipe(Effect.result)
+    assertFailure(
+      refused,
+      CommandFailed.make({
+        message: "Founding Prairie was accepted but its first admin is unavailable. Run the seed again."
+      })
+    )
+  })
+)
+
+it.effect(
+  "refuses a substituted account before making any add",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const refused = yield* scenario([
+      ...foundings(conflict),
+      ...openPrairie([dana, { ...marcus, userId: "usr_other" }, priya])
+    ]).pipe(Effect.result)
+    assertFailure(
+      refused,
+      CommandFailed.make({
+        message: "The stored membership for Marcus Oyelaran in Prairie belongs to a different account."
+      })
+    )
+  })
+)
+
+it.effect(
+  "refuses success if the add left the reserved id unlinked",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const pending = [dana, { ...marcus, userId: null }, priya]
+    const refused = yield* scenario([
+      ...foundings(conflict),
+      ...openPrairie(pending),
+      addMarcus,
+      addPriya,
+      ...A.replicate(get({ actor: prairieAdmin.actor, roster: pending }), 6)
+    ]).pipe(withRosterRetries, Effect.result)
+    assertFailure(
+      refused,
+      CommandFailed.make({
+        message: "The People list for Prairie contradicts the seed outcome for Marcus Oyelaran (mem_marcus)."
       })
     )
   })

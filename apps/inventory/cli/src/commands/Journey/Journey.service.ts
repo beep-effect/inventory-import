@@ -17,6 +17,7 @@ import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as HttpClient from "effect/http/HttpClient"
 import * as NetAddress from "effect/net/NetAddress"
 
 import type { Browser } from "playwright-core"
@@ -24,11 +25,15 @@ import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
+import { SeedOperator } from "../Seeds/Seed.schema.ts"
+import { seedPeople } from "../Seeds/SeedPeople.task.ts"
 import type { JourneyFailed } from "./Journey.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
 import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
@@ -57,8 +62,8 @@ export interface JourneyShape {
   readonly served: (
     run: ServerRun
   ) => Effect.Effect<void, ServerStopped | ServerLate | CommandFailed | ToolUnstarted, Scope.Scope>
-  /** The website origin on a fresh local Alchemy stack, stopped when the scope closes. */
-  readonly servedCatalog: Effect.Effect<string, ServerStopped | ServerLate | ToolUnstarted, Scope.Scope>
+  /** The website origin after the seed succeeds on a disposable stack, stopped when the scope closes. */
+  readonly servedCatalog: Effect.Effect<string, ServerStopped | ServerLate | ToolUnstarted | CommandFailed, Scope.Scope>
   /** Chromium (or Chrome) at `executablePath`, headless and without its sandbox; closed when the scope closes. */
   readonly launched: (executablePath: string) => Effect.Effect<Browser, StepThrew, Scope.Scope>
 }
@@ -113,6 +118,7 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
 
 const make = Effect.gen(function* () {
   const app = yield* App
+  const http = yield* HttpClient.HttpClient
 
   const browser: JourneyShape["browser"] = findSystemChrome(app.exists).pipe(BrowserMissing.mapError())
 
@@ -145,9 +151,21 @@ const make = Effect.gen(function* () {
     const server = yield* app.running({
       command: "bun",
       args: ["run", "--cwd", app.file("..", ".."), "beep", "infra", "dev"],
-      env: { NO_COLOR: "1", FORCE_COLOR: "0" }
+      env: { NO_COLOR: "1", FORCE_COLOR: "0", INVENTORY_JOURNEY_SEED: "true" }
     })
-    return yield* waitForServer({ server, port: 1337, originFrom: catalogOrigin })
+    const origin = yield* waitForServer({ server, port: 1337, originFrom: catalogOrigin })
+    // Only this disposable server gives Priya the operator role. Fail here with the seed's
+    // diagnostic before a browser can try to open an account with no organization.
+    const operator = yield* SeedOperator.decodeEffect({
+      email: "priya@example-works.test",
+      password: testAccountPassword
+    }).pipe(
+      Effect.mapError(() => CommandFailed.make({ message: "The disposable journey's seed operator is invalid." }))
+    )
+    yield* seedPeople({ site: { origin, access: O.none() }, operator, adminPassword: operator.password }).pipe(
+      Effect.provideService(HttpClient.HttpClient, http)
+    )
+    return origin
   })
 
   const launched: JourneyShape["launched"] = (executablePath) =>
@@ -190,7 +208,7 @@ export const step =
  */
 export const servedInChromium: Effect.Effect<
   { readonly origin: string; readonly browser: Browser },
-  ServerStopped | ServerLate | ToolUnstarted | BrowserMissing | StepThrew,
+  ServerStopped | ServerLate | ToolUnstarted | CommandFailed | BrowserMissing | StepThrew,
   Journey | Scope.Scope
 > = Effect.gen(function* () {
   const journey = yield* Journey

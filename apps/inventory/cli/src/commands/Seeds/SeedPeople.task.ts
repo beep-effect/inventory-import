@@ -28,6 +28,7 @@ import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import { AlreadyFounded } from "@inventory/access-domain/People/commands/FoundOrganization.command"
+import { decodedSeededAccounts } from "@inventory/access-host/TestAccounts"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
@@ -67,7 +68,7 @@ const SeedPersonOutcome = S.TaggedUnion({
 )
 type SeedPersonOutcome = typeof SeedPersonOutcome.Type
 
-// The memberships the seed command checks against accounts.sql and organizations.sql.
+// The member ids in organizations.sql and the sign-in addresses in accounts.sql.
 const dana = {
   memberId: MemberId.make("mem_dana"),
   name: "Dana Whitfield",
@@ -195,13 +196,13 @@ const foundOrganization = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly cookies: Cookies.Cookies
   readonly organization: SeedOrganization
-}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<boolean, CommandFailed, HttpClient.HttpClient> {
   const { organization } = input
   const what = `Founding ${organization.name}`
   const response = yield* askFounding({ ...input, what })
   if (response.status === 409) {
     yield* decoded({ response, schema: AlreadyFounded, what })
-    return
+    return false
   }
   if (response.status !== 201) return yield* failed(`${what} was refused (HTTP ${response.status}).`)
   const receipt = yield* decoded({ response, schema: SeedFoundingReceipt, what })
@@ -209,10 +210,27 @@ const foundOrganization = Effect.fnUntraced(function* (input: {
     ok: receipt.organizationId === organization.id && receipt.memberId === organization.admin.memberId,
     message: `${what} returned a different organization or first admin id.`
   })
+  return true
+})
+
+/** Only Better Auth's explicit non-membership refusal means the admin has no link yet. */
+const selectedSession = Effect.fnUntraced(function* (input: {
+  readonly cookies: Cookies.Cookies
+  readonly response: HttpClientResponse.HttpClientResponse
+  readonly what: string
+}): Effect.fn.Return<O.Option<Cookies.Cookies>, CommandFailed> {
+  const { cookies, response, what } = input
+  if (response.status === 200) return O.some(kept({ held: cookies, response }))
+  if (response.status === 403) {
+    const refusal = yield* refusalOf({ response, what })
+    if (AuthRefusalCode.is.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION(refusal.code)) return O.none()
+  }
+  return yield* failed(`${what} did not return HTTP 200 (got HTTP ${response.status}).`)
 })
 
 /** Open the first admin's organization if their account still belongs to it. */
 const openOrganization = Effect.fnUntraced(function* (input: {
+  readonly acknowledged: boolean
   readonly connection: SiteConnection
   readonly organization: SeedOrganization
   readonly adminPassword: SeedSecret
@@ -225,20 +243,21 @@ const openOrganization = Effect.fnUntraced(function* (input: {
     what: `Signing in as ${organization.admin.name} for ${organization.name}`
   })
   const what = `Selecting ${organization.name} for ${organization.admin.name}`
-  const response = yield* exchange({
-    ...connection,
-    cookies,
-    what,
-    method: "POST",
-    path: "/api/auth/organization/set-active",
-    body: { organizationId: organization.id }
-  })
-  if (response.status === 200) return O.some(kept({ held: cookies, response }))
-  if (response.status === 403) {
-    const refusal = yield* refusalOf({ response, what })
-    if (AuthRefusalCode.is.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION(refusal.code)) return O.none()
+  // A founding can reach its record before MemberRows links the admin. Retry selection
+  // under the same cookie only for an accepted founding, never sign in again for this wait.
+  for (let remaining = input.acknowledged ? 5 : 0; ; remaining -= 1) {
+    const response = yield* exchange({
+      ...connection,
+      cookies,
+      what,
+      method: "POST",
+      path: "/api/auth/organization/set-active",
+      body: { organizationId: organization.id }
+    })
+    const session = yield* selectedSession({ cookies, response, what })
+    if (O.isSome(session) || remaining === 0) return session
+    yield* Effect.sleep("1 second")
   }
-  return yield* failed(`${what} did not return HTTP 200 (got HTTP ${response.status}).`)
 })
 
 /** Read and decode the active organization's People list using the signed-in session. */
@@ -328,6 +347,15 @@ const confirmAddResponse = Effect.fnUntraced(function* (input: {
   return yield* confirmAddOutcome({ ...input, answer })
 })
 
+// A reserved id can be present before the model links its account. Never adopt a different link.
+const hasSeedAccount = (person: Person): boolean =>
+  A.some(
+    decodedSeededAccounts,
+    (account) =>
+      O.contains(person.userId, account.userId) &&
+      A.some(account.memberships, (row) => row.memberId === person.memberId)
+  )
+
 /**
  * Add a stored person at the role the People list held when seeding began. The add changes nothing for the person:
  * it is how a founded organization's record takes them up, so a later role change or removal is not refused.
@@ -345,6 +373,8 @@ const addStoredPerson = Effect.fnUntraced(function* (input: {
   const identity = { memberId, name }
   const held = storedMember({ actual: input.stored, memberId })
   if (O.isNone(held)) return SeedPersonOutcome.cases.LeftOut.make(identity)
+  if (O.isSome(held.value.userId) && !hasSeedAccount(held.value))
+    return yield* failed(`The stored membership for ${name} in ${organization.name} belongs to a different account.`)
   const heldRole = held.value.role
   const what = `Adding ${name} to ${organization.name} as ${heldRole}`
   const response = yield* exchange({
@@ -367,9 +397,10 @@ const agreesWithOutcome = (input: {
   readonly outcome: SeedPersonOutcome
 }): boolean => {
   const held = storedMember({ actual: input.actual, memberId: input.outcome.memberId })
+  const linked = O.filter(held, hasSeedAccount)
   return SeedPersonOutcome.match(input.outcome, {
-    Adopted: ({ role }) => held.pipe(O.exists((member) => member.role === role)),
-    KeptRole: () => O.isSome(held),
+    Adopted: ({ role }) => linked.pipe(O.exists((member) => member.role === role)),
+    KeptRole: () => O.isSome(linked),
     LeftOut: () => O.isNone(held)
   })
 }
@@ -402,20 +433,29 @@ const seedOrganization = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly organization: SeedOrganization
   readonly adminPassword: SeedSecret
+  readonly acknowledged: boolean
 }): Effect.fn.Return<number, CommandFailed, HttpClient.HttpClient> {
   const { organization } = input
   const session = yield* openOrganization(input)
   yield* Console.log(`${organization.name} (${organization.id})`)
   const { memberId, name, role } = organization.admin
-  const leftAsItIs = Console.log(
-    `  Organization left as it is: ${name} is no longer its admin under the stored id.`
-  ).pipe(Effect.as(1))
+  // An accepted founding must produce a usable admin. Do not report an unprojected first
+  // membership as a successful seed. A prior founding may have had its admin changed since.
+  const leftAsItIs = input.acknowledged
+    ? Effect.fail(
+        failed(`Founding ${organization.name} was accepted but its first admin is unavailable. Run the seed again.`)
+      )
+    : Console.log(`  Organization left as it is: ${name} is no longer its admin under the stored id.`).pipe(
+        Effect.as(1)
+      )
   if (O.isNone(session)) return yield* leftAsItIs
 
   const cookies = session.value
   const readPeople = readRoster({ ...input, cookies })
   const stored = yield* readPeople
-  const isStoredAdmin = storedMember({ actual: stored, memberId }).pipe(O.exists((member) => member.role === role))
+  const isStoredAdmin = storedMember({ actual: stored, memberId }).pipe(
+    O.exists((member) => member.role === role && hasSeedAccount(member))
+  )
   if (!isStoredAdmin) {
     yield* logRoster(stored)
     return yield* leftAsItIs
@@ -476,14 +516,17 @@ const seedAtSite = Effect.fnUntraced(function* (input: {
     password: input.operator.password,
     what: "Signing in as the seed operator"
   })
-  yield* Effect.forEach(organizations, (organization) => foundOrganization({ connection, cookies, organization }), {
-    concurrency: 1,
-    discard: true
-  })
-
-  const left = yield* Effect.forEach(
+  const founded = yield* Effect.forEach(
     organizations,
-    (organization) => seedOrganization({ connection, organization, adminPassword: input.adminPassword }),
+    (organization) =>
+      foundOrganization({ connection, cookies, organization }).pipe(
+        Effect.map((acknowledged) => ({ organization, acknowledged }))
+      ),
+    { concurrency: 1 }
+  )
+  const left = yield* Effect.forEach(
+    founded,
+    (receipt) => seedOrganization({ connection, ...receipt, adminPassword: input.adminPassword }),
     { concurrency: 1 }
   )
   yield* Console.log(seedVerdict(Num.sumAll(left)))

@@ -233,18 +233,19 @@ const clockedPlatform = Layer.unwrap(
 export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
 
 /** Use the app's own session and the model Worker's D1 membership projection for seed and sign-in checks. */
-const modelsWithMemberRows = Models.overHosted().pipe(
-  Layer.provide(
-    modelsOn({
-      platform: clockedPlatform,
-      sessions: SessionLookup.pipe(Layer.effect(SessionLookup)),
-      catalogStores: CatalogStoresD1,
-      accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
-      knowledgeStores: KnowledgeModelStoresMemory,
-      receipts: processReceiptKey
-    })
+const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
+  Models.overHosted().pipe(
+    Layer.provide(
+      modelsOn({
+        platform,
+        sessions: SessionLookup.pipe(Layer.effect(SessionLookup)),
+        catalogStores: CatalogStoresD1,
+        accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
+        knowledgeStores: KnowledgeModelStoresMemory,
+        receipts: processReceiptKey
+      })
+    )
   )
-)
 
 /** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
 const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
@@ -898,7 +899,11 @@ export const send = Effect.fn("test.send")(function* (options: {
 })
 
 /** The local test accounts, written into the test database the way `bun run dev` writes them. */
-const accountsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+const credentialsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+const accountsSeed = D1Test.seed(new URL("../../../seeds/local-memberships.sql", import.meta.url)).pipe(
+  Layer.provide(credentialsSeed),
+  Layer.orDie
+)
 
 /** Local test accounts on the default database. */
 export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
@@ -906,7 +911,7 @@ export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
 /** Starting sign-in app settings for a fixture. */
 export const signInStart = {
   settings: {},
-  memberRowsD1: false,
+  memberRowsD1: O.none<typeof clockedPlatform>(),
   production: false,
   limit: AddressLimit.open,
   docs: false
@@ -919,7 +924,7 @@ export const signInStart = {
  */
 export const signInApp = (options: {
   /** Project the access model's events onto the same D1 database Better Auth uses. */
-  readonly memberRowsD1: boolean
+  readonly memberRowsD1: O.Option<typeof clockedPlatform>
   readonly settings: Record<string, string>
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */
@@ -932,25 +937,26 @@ export const signInApp = (options: {
       const services = yield* Effect.context<Layer.Success<typeof TestDatabase>>()
       const database = Layer.succeedContext(services)
       return TestFetch.layer(
-        // One layer, so the database, Better Auth and the seeding share one test database.
-        Layer.merge(
-          makeApp({
-            access: AccessLive,
-            database,
-            identity: SessionIdentityLive,
-            auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
-            production: options.production,
-            docs: options.docs,
-            http: noNetwork,
-            limit: options.limit,
-            models: options.memberRowsD1 ? modelsWithMemberRows : ModelsInMemory,
-            sessions: SessionLookupLive
-          }),
-          accountsSeed.pipe(Layer.provide(database))
-        ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
+        makeApp({
+          access: AccessLive,
+          database,
+          identity: SessionIdentityLive,
+          auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
+          production: options.production,
+          docs: options.docs,
+          http: noNetwork,
+          limit: options.limit,
+          models: O.match(options.memberRowsD1, { onNone: () => ModelsInMemory, onSome: modelsWithMemberRows }),
+          sessions: SessionLookupLive
+        }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
       )
     })
-  ).pipe(Layer.provideMerge(TestDatabase))
+  ).pipe(
+    // TestFetch starts its web handler asynchronously. Finish inserting users in the fixture's
+    // own layer before any dependent seed can link member.userId, even before the first request.
+    Layer.provide(O.match(options.memberRowsD1, { onNone: () => accountsSeed, onSome: () => credentialsSeed })),
+    Layer.provideMerge(TestDatabase)
+  )
 
 interface BrowserRequest {
   // literal-case: HTTP method names.
