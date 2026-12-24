@@ -890,6 +890,26 @@ export const lawsHeldBy = (input: {
 }
 
 /**
+ * The tightest width of the selected partitions contributing laws to one turbo invocation.
+ * A separate lane (for example, the long ledger checks) keeps its own budget.
+ *
+ * @category getters
+ */
+export const lawWidth = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly parts: ReadonlyArray<PartitionId>
+  readonly laws: ReadonlyArray<string>
+}): O.Option<number> => {
+  const widths = A.filterMap(input.table, (partition) =>
+    A.contains(input.parts, partition.id) &&
+    A.isReadonlyArrayNonEmpty(lawsHeldBy({ table: input.table, laws: input.laws, partition }))
+      ? partition.runner.concurrency
+      : O.none()
+  )
+  return A.isReadonlyArrayNonEmpty(widths) ? O.some(A.min(widths, Order.Number)) : O.none()
+}
+
+/**
  * Schema operations keeps the TypeScript program for the whole scan. Let every other selected law finish
  * before it starts, both on the schema runner and when the first stage combines partitions.
  *

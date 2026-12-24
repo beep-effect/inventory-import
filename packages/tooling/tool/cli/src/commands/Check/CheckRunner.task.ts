@@ -179,7 +179,18 @@ export const turboWords = (input: {
   const before = runnerWords(input.args)
   const after = A.drop(input.args, before.length)
   return [
-    ...A.filter(before, (arg) => !ownFlag(arg)),
+    // A partition ceiling can replace a caller width. Leave task flags after the separator alone.
+    ...A.filter(
+      before,
+      (arg, index) =>
+        !ownFlag(arg) &&
+        (input.widthArgs.length === 0 ||
+          !(
+            Str.startsWith("--concurrency=")(arg) ||
+            arg === "--concurrency" ||
+            O.contains(A.get(before, index - 1), "--concurrency")
+          ))
+    ),
     "--continue",
     "--summarize",
     ...input.widthArgs,
@@ -274,6 +285,7 @@ interface CheckRunInput {
   readonly args: ReadonlyArray<string>
   readonly run?: HostRun
   readonly lanes?: number
+  readonly partitionWidth?: O.Option<number>
   readonly memory?: Gate
 }
 
@@ -297,6 +309,7 @@ const placeRun = Effect.fnUntraced(function* (
     host: readings,
     run,
     lanes: input.lanes ?? 1,
+    partitionWidth: input.partitionWidth ?? O.none(),
     ...O.match(gate.start, { onNone: () => ({}), onSome: (memory) => ({ memory }) })
   })
   yield* Console.log(widthsSentence({ widths, run }))

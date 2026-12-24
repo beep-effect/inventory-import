@@ -898,6 +898,34 @@ describe("the check runner's widths", () => {
     })
   )
 
+  it("applies the partition ceiling once, preserving lower widths and task arguments", () => {
+    const words = (flags: ReadonlyArray<string>) => {
+      const args = ["run", "check", ...flags, "--", "--concurrency=9"]
+      const widths = runWidths({
+        args,
+        host: twelve,
+        run: HostRun.make({ runs: 1, file: O.none() }),
+        lanes: 1,
+        partitionWidth: O.some(4)
+      })
+      return turboWords({ args, widthArgs: turboWidthArgs(widths), cacheArgs: [], logArgs: [] })
+    }
+    const capped = ["run", "check", "--continue", "--summarize", "--concurrency=4", "--", "--concurrency=9"]
+    expect(words(["--concurrency=10"])).toEqual(capped)
+    expect(words(["--concurrency", "10"])).toEqual(capped)
+    expect(words(["--concurrency=50%"])).toEqual(capped)
+    expect(words(["--concurrency=2"])).toEqual([
+      "run",
+      "check",
+      "--concurrency=2",
+      "--continue",
+      "--summarize",
+      "--",
+      "--concurrency=9"
+    ])
+    expect(words([])).toEqual(["run", "check", "--continue", "--summarize", "--concurrency=3", "--", "--concurrency=9"])
+  })
+
   it("builds turbo's words with nothing after them when the caller gave no --", () => {
     expect(
       turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], cacheArgs: [], logArgs: [] })
@@ -1022,6 +1050,8 @@ describe("the check runner's widths", () => {
 
 class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
   S.Struct({
+    if: S.optionalKey(S.String),
+    name: S.optionalKey(S.String),
     run: S.optionalKey(S.String),
     env: S.optionalKey(S.Record(S.String, S.Union([S.String, S.Finite])))
   })
@@ -1035,6 +1065,33 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("CI's check", (it) => {
   it.effect(
+    "installs the scratchpad and runs every root partition without a list of partition names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const repo = yield* Repo
+      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
+      const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parse(source))
+      const steps = O.match(R.get(jobs, "laws"), { onNone: A.empty<Step>, onSome: (job) => job.steps ?? [] })
+      const step = (name: string) => A.findFirst(steps, (entry) => entry.name === name)
+      expect(O.map(step("Install scratchpad dependencies"), (entry) => entry.if)).toEqual(
+        O.some("${{ !contains(matrix.partitions, 'laws-documentation') && hashFiles('scratchpad/bun.lock') != '' }}")
+      )
+      const root = step("The root laws")
+      expect(O.map(root, (entry) => entry.if)).toEqual(
+        O.some(
+          "${{ !cancelled() && steps.verified.outcome == 'success' && !contains(matrix.partitions, 'laws-documentation') }}"
+        )
+      )
+      expect(O.map(root, (entry) => entry.run)).toEqual(
+        O.some(
+          expect.stringContaining(
+            "check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10"
+          )
+        )
+      )
+    })
+  )
+
+  it.effect(
     "names both widths in every step the check's runner starts, so the host's never replace them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const repo = yield* Repo
@@ -1046,10 +1103,6 @@ layer(here)("CI's check", (it) => {
       )
       // The seven parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
       expect(runs.length).toBe(11)
-      const rootMatrix = A.findFirst(runs, (step) => Str.includes("check laws --shard root --part")(step.run ?? ""))
-      expect(O.map(rootMatrix, (step) => step.run)).toEqual(
-        O.some(expect.stringContaining("--concurrency=${{ contains(matrix.partitions, 'laws-heavy') && 4 || 10 }}"))
-      )
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),

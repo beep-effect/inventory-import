@@ -38,6 +38,7 @@ import {
   jobsFor,
   lawPartFlags,
   lawPhases,
+  lawWidth,
   lawsHeldBy,
   leftOut,
   markLabelDiff,
@@ -258,6 +259,7 @@ describe("the root laws' partitions", () => {
     const schema = "@beep/repo-cli#schema-operations:check"
     expect(heldBy("laws-configs")).toEqual(O.some([configs]))
     expect(byRunner).toContainEqual([configs])
+    expect(byRunner).toContainEqual([documentationLaw])
     expect(
       A.findFirst(partitions, (partition) => partition.id === "laws-heavy").pipe(
         O.flatMap((partition) => partition.runner.concurrency)
@@ -265,6 +267,15 @@ describe("the root laws' partitions", () => {
     ).toEqual(O.some(4))
     expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining([schema])))
     expect(A.some(byRunner, (group) => A.contains(group, configs) && A.contains(group, schema))).toBe(false)
+  })
+
+  it("caps each turbo run by the tightest partition that actually supplies a law to it", () => {
+    const parts = ["laws-heavy", "laws-root", "laws-ledgers"] as const
+    const width = (group: ReadonlyArray<string>) => lawWidth({ table: partitions, parts, laws: group })
+    expect(width([...unnamed, "@beep/repo-cli#record-counts:check"])).toEqual(O.some(4))
+    expect(width(["@beep/repo-cli#promises:check"])).toEqual(O.some(10))
+    expect(width(unnamed)).toEqual(O.some(10))
+    expect(lawWidth({ table: partitions, parts: [], laws })).toEqual(O.none())
   })
 
   it("runs schema-operations alone on its matrix runner and in the combined first stage", () => {

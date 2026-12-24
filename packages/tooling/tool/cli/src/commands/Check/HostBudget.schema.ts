@@ -1259,7 +1259,8 @@ export declare namespace MemoryAtStart {
  * when the host's memory was read. The sharing comes before the ceiling, so a run gets the lower of its ceiling and
  * its part: a ceiling divided too would cut a run that asks for little a second time. On a four by four budget under
  * ceilings of 10 and 1, a run alone in two lanes gets three by one. A stage that derives from the final widths (a
- * thread count from the final vitest count, say) goes after the memory, here.
+ * thread count from the final vitest count, say) goes after the memory, here. A law partition can further lower
+ * the resulting turbo width, including one the caller supplied explicitly.
  *
  * @category getters
  */
@@ -1268,9 +1269,10 @@ export const runWidths = (input: {
   readonly host: HostReadings
   readonly run: HostRun
   readonly lanes: number
+  readonly partitionWidth?: O.Option<number>
   readonly memory?: MemoryAtStart
 }): CheckWidths => {
-  const capped = ceilingWidths({
+  const shared = ceilingWidths({
     widths: sharedWidths({
       widths: checkWidths({ args: input.args, host: input.host }),
       runs: input.run.runs,
@@ -1278,15 +1280,26 @@ export const runWidths = (input: {
     }),
     host: input.host
   })
-  return input.memory === undefined
-    ? capped
-    : memoryWidths({
-        widths: capped,
-        memory: input.memory.memory,
-        floor: input.memory.floor,
-        cpus: input.host.cpus,
-        lanes: input.lanes
-      })
+  const widths =
+    input.memory === undefined
+      ? shared
+      : memoryWidths({
+          widths: shared,
+          memory: input.memory.memory,
+          floor: input.memory.floor,
+          cpus: input.host.cpus,
+          lanes: input.lanes
+        })
+  if (input.partitionWidth === undefined || O.isNone(input.partitionWidth)) return widths
+  return CheckWidths.make({
+    turbo: capped({
+      width: widths.turbo,
+      ceiling: O.some(`${input.partitionWidth.value}`),
+      variable: "law partition",
+      cpus: input.host.cpus
+    }),
+    vitest: widths.vitest
+  })
 }
 
 /** The reading in words: available memory and free swap. */

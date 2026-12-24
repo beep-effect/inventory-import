@@ -154,7 +154,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
   the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
   Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
-  The schema partition runs up to four scans at once on four cores. With ten scans together the runner had
+  The CLI caps the schema partition at four concurrent scans on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
   stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
   when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
@@ -221,7 +221,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
   `BEEP_VITEST_CEILING`: maxima, applied after the sharing, so a run gets the lower of its ceiling and its part, and
   the environment, the budget file and the sharing may lower one and never raise it. A caller's `--concurrency` is still
-  an exact width, which nothing divides; it is CI's. `check laws` is one run whose concurrent turbo runs split its part. The
+  protected from host sharing. For `check laws --part`, the CLI also caps each turbo invocation at the lowest
+  width among the partitions supplying its laws. A separate run of ledger laws keeps its own limit. The
   pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
   clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
   `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file

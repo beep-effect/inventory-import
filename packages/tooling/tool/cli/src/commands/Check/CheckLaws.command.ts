@@ -28,7 +28,7 @@ import type { CheckTier } from "./CheckTier.schema.ts"
 import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import type { PartitionId } from "./CiPartition.schema.ts"
 import { partitions } from "./CiPartitions.data.ts"
-import { lawPhases, lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
+import { lawPhases, lawWidth, lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
@@ -119,7 +119,7 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
  * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
  * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
  * schema-operations waits for both runs to end. Check available memory at each phase and collect failures so
- * every selected law runs. The whole command joins the host once and splits its width among concurrent runs.
+ * every selected law runs. Join the host once and cap each turbo run by the partitions supplying its laws.
  *
  * @category programs
  */
@@ -154,7 +154,15 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
         Effect.forEach(
           runs,
           (group) =>
-            Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length, memory })),
+            Effect.result(
+              checkRunIn({
+                args: ["turbo", "run", ...group, ...args],
+                run,
+                lanes: runs.length,
+                memory,
+                partitionWidth: lawWidth({ table: partitions, parts, laws: group })
+              })
+            ),
           { concurrency: "unbounded" }
         )
       )
