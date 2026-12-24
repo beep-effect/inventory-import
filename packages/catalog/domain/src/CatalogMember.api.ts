@@ -1,6 +1,7 @@
 /**
  * What a member's browser may send to the catalog's model: the acts of the Review and Match steps, each on one import, and a manual item edit,
- * and what it may read: one import's status and place (`ImportStatus`), its recorded acts (`ImportActs`), the history of its
+ * and what it may read: one import's status and place (`ImportStatus`), the
+ * organization's count of finished imports and take-backs (`ItemsSettled`), which its open Items pages follow, an import's recorded acts (`ImportActs`), the history of its
  * confirms and take-backs (`ImportHistory`), the review
  * its Review step opens on (`ImportReview`), its steps (`MySteps`, `MyStepUnder`), and its Result step's numbers and
  * rows (`ImportResultCounts`, `ImportOutcomes`) and what a take-back would do now (`TakeBackPreview`), which the Result
@@ -46,7 +47,7 @@ export class CatalogMemberApi extends Domain.Api(
       "RecordSuggestion",
       "EditItem"
     ],
-    views: ["ImportStatus"],
+    views: ["ImportStatus", "ItemsSettled"],
     streams: ["ImportActs", "ImportHistory"],
     queries: [
       "ImportReview",

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -22,16 +22,19 @@ import { tooLongOf } from "./ItemsPage.rules.ts"
 import { ItemsPageBody } from "./ItemsPageBody.component.tsx"
 import { ItemsPageLine } from "./ItemsPageLine.component.tsx"
 import { ItemsPageToolbar } from "./ItemsPageToolbar.component.tsx"
+import { itemsSettledFollowed } from "./ItemsSettled.atoms.ts"
 import { useItemsTable } from "./ItemsTable.hook.ts"
 
 /**
  * The items the organization has now, a page at a time. The server sorts and filters them (one question in the
  * address, one answer with a page of rows and the page count), so a long list is never sent whole to be sorted
- * here. Items are created by confirming an import.
+ * here. Items are created by confirming an import, and while the page is open it asks again for every import or
+ * take-back of the organization that finishes, whoever made it.
  *
  * @category constructors
  */
 export function ItemsPage() {
+  useAtomMount(itemsSettledFollowed)
   const signedIn = useAtomValue(member)
   const canImport = O.exists(signedIn, (actor) => hasRole(actor.role, "editor"))
   // The table writes its state into the address and the question for the server is read from the same address,

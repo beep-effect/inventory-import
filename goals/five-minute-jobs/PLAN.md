@@ -26,7 +26,7 @@ Step 2's pull requests land one after another, none stacked on another:
    that reads only what it publishes.
 4. **The jobs outside `ci.yml`**: the Fallow push, whose vectors job is the only one near the ceiling, read
    again now that #2354 has rewritten it. The hold and the reference point need no change, only the census's reading.
-   The similar code review of a pull request starts from smaller slices, so a large change does not scan twice.
+   The similar code review needs none either: its p95 is 130 seconds on pull requests and 103 in merge groups.
 
 The promises law is on tsrs in the first pull request, with a test that plants a violation for each half. Hosted CI
 answers for it: if one is not refused there, the change moves to the third.
@@ -57,3 +57,8 @@ answers for it: if one is not refused there, the change moves to the third.
   next hosted run.
 - 2026-12-24. The second pull request's table was reviewed before it is opened. Its row for the attack tests needs the
   image's Chrome, and a pull request runs main's workflow, so that step's condition is in the first pull request.
+- 2026-12-24. [How much a runner's speed moves a job](history/2026-12-24-how-much-a-runner-s-speed-moves-a-job.md): over
+  100 forced merge groups a step's p95 is 1.37 times its median, so the packing ceiling of 170 holds with nothing to
+  spare. The root laws and the schemas took 192 and 291 seconds for the same work, and are weighed again.
+- 2026-12-24. The similar code review was blamed on its halving. Its log says the first pass, which embeds the changed
+  functions, took 141 of 189 seconds. The job is under the ceiling, so its part of the fourth pull request is dropped.

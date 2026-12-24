@@ -38,6 +38,7 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import type { ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -207,8 +208,8 @@ export const takeBackPress = (): TakeBackRequest =>
 
 /** `ItemRows`' store behind a gate, and the two moves of the gate. */
 export type HeldItemRows = {
-  /** The store and its records, as `itemRowsMemory` gives them, behind the gate. */
-  readonly layer: Layer.Layer<ItemRowStore | ItemRowsMemory>
+  /** The store and its records, as `itemRowsMemory` gives them, behind the gate, and the pages read from them. */
+  readonly layer: Layer.Layer<ItemRowStore | ItemPages | ItemRowsMemory>
   /** Shuts the gate: each write of `ItemRows` is refused as storage unavailable, so the projection does not advance. */
   readonly hold: Effect.Effect<void>
   /** Opens the gate: the next write goes through. */

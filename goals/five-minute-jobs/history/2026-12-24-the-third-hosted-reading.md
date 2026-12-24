@@ -53,13 +53,21 @@ in both directions, so one run cannot say that a job of 280 seconds is safe.
 - **Three tests of the promises law** expected what the law has never said. TypeScript 7.0 and tsrs gave the same types
   and the same project for the same trees. With the trees corrected, the checker's half names every planted Promise.
 - **The identity law's time limit** counted the clock on a shared runner: 11.8 seconds against a limit of 7. The branch's
-  law is no slower than main's, 0.9 seconds against 1.1 for 200 files. The limit now counts processor time.
+  law is no slower than main's, 0.9 seconds against 1.1 for 200 files. The new cut of the CLI's tests moved the file from
+  a runner where it had one worker to one where four test processes share four cores. Counting processor time did not
+  help: the next run read 12.8 seconds of it. The test now compares 1,000 files with 250 in the same process and allows
+  six times. The law reads about three. A copy that scans the package again for each finding read 5.05 over 400 files
+  and 100, where the law read 3.09, and the gap widens with the package.
 
 ## The similar code job
 
-It took 284 seconds, 189 of them in the scan. In 24 other runs that ended normally it took 55 to 130. The scan starts
-from one slice of all the changed files, 83 here, and halves it each time Fallow reaches its limit of comparisons. A
-larger change can pass 300 seconds. The fourth pull request starts from smaller slices.
+It took 284 seconds, 189 of them in the scan. The first pass took 141, nearly all of it to embed the functions this
+branch changed. The 14 passes after it, which halve the 83 changed files until Fallow's limit of comparisons is not
+reached, took 48 together. Smaller first slices would save part of the 48.
+
+Over 92 runs that ended, the job is under the ceiling: a p95 of 130 seconds on pull requests (44 runs, median 68.5) and
+103 in merge groups (48 runs, median 66.5). One run passed 300, at 3,675 seconds: #2354, which embedded every function
+again for Fallow 4. So the job needs no change for this goal.
 
 ## Two gaps of the promises law, on main as here
 

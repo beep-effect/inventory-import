@@ -47,20 +47,9 @@ import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
 import { guardOf, itemsAsRead } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
-import { piece } from "./pieces.ts"
+import { fieldsFromJson, fromJson, piece } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
-
-// Each column read from its key in one JSON value of a piece (`of`), as a value to write.
-const fromJson = <Column extends string>(input: {
-  readonly of: string
-  readonly keys: R.ReadonlyRecord<Column, string>
-}): Record<Column, SQL> => R.map(input.keys, (key) => sql`json_extract(${sql.raw(input.of)}, ${sql.raw(`'$.${key}'`)})`)
-// The same, as the fields of a select, each under its column's name.
-const fieldsFromJson = <Column extends string>(input: {
-  readonly of: string
-  readonly keys: R.ReadonlyRecord<Column, string>
-}): Record<Column, SQL.Aliased> => R.map(fromJson(input), (value, column) => value.as(column))
 
 // An item's values as a piece carries them, each under its column's own name.
 const itemValues = {
