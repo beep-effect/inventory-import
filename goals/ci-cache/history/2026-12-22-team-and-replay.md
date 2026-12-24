@@ -51,3 +51,80 @@ Both [proofs](https://github.com/beep-effect/inventory-import/actions/runs/47249
 were remote hits. Usage kept hash `7ec0b93047b09e22`. Catalog changed from
 `d067376e4ed3404b` to `46414368f7e13b2e`. Both were already hits locally.
 This run leaves the workstation write unverified.
+
+## December 24 workstation check
+
+On tbk-worker, the standard check at `b54e5f9e68` passed from 14:05:34 to
+14:46:28 UTC. Turbo summary `3NvNTAjT3skrgCxD2oCCRROTSzE` recorded 916 tasks,
+740 remote hits, 156 cacheable misses and 20 uncached tasks.
+
+All four domain proofs were already remote hits in part one.
+
+| Domain | Turbo hash |
+| --- | --- |
+| Access | `06bc784956284e39` |
+| Catalog | `8d3c029eae7c2553` |
+| Knowledge | `e0cf414eec499d1e` |
+| Usage | `a6792a45dd0972d4` |
+
+The workstation read all four results from the shared cache. A later pull
+request that replays those hashes cannot establish a workstation write for
+the proofs. That part of the replay criterion remains open.
+
+## App-map check before publication
+
+The standard check on tbk-worker at `051e4e264d03e005451c36b7ff00b588d3ec23ce`
+ran from 15:07:09 to 16:05:25 UTC on December 24. Its parent was `643fe156f7`.
+Turbo summary `3NvX4NE8MN3vegHh2LA6jPUH2Y2` recorded 916 successful tasks,
+733 remote hits, 163 cacheable misses and 20 uncached tasks.
+
+All six tasks chosen before the run missed and passed.
+
+| Task | Turbo hash |
+| --- | --- |
+| `@beep/app-map#check` | `cb1889b15ace9e9d` |
+| `@beep/app-map#encoded:write` | `ef34629c3c116675` |
+| `@beep/app-map#examples:write` | `ceaa17655036ad55` |
+| `@beep/app-map#lint` | `97bd01e24ae1c9cb` |
+| `@beep/app-map#test` | `46be20d220292696` |
+| `@beep/repo-cli#cycles:check` | `829295ab1f8c63e7` |
+
+The runner reported remote reads and writes enabled for tbk-worker and no
+upload errors. It gave no per-task upload receipts. The four domain proofs
+changed hashes since part one and were again remote hits on the workstation.
+
+## What pull request 2349 replayed
+
+[The package job](https://github.com/beep-effect/inventory-import/actions/runs/51621473088/job/159558835570)
+on [#2349](https://github.com/beep-effect/inventory-import/pull/2349) reported
+remote hits for all five app-map hashes above. It also replayed a sixth local
+miss outside the prediction, `@inventory/ontology#examples:write` at
+`be1e0848dec0f0f4`. The package job reused 213 of 214 tasks. The hosted
+summaries identify the pull request merge as `154d111b09`.
+
+The sixth prediction failed. CI ran `cycles:check` at `1572a709a8f74eac`.
+The only file difference was `.fallow/cache/dupes-tokens-v36/.gitignore`,
+left by Fallow on the workstation. The task hashes every nested `.gitignore`.
+
+The [run summaries](https://github.com/beep-effect/inventory-import/actions/runs/51621473088)
+covered all 163 cacheable workstation misses. Six replayed. The other 157
+had different hashes. CI reused 126 of its own entries and ran 31 tasks.
+
+| Tasks with different hashes | Count | Difference |
+| --- | ---: | --- |
+| `docs:model` | 3 | The prepared `.data/docs/model.sha256` differed for Access web, the inventory app and UI. |
+| `doc-findings` | 120 | Direct inputs matched. Each task depended on all three differing models. |
+| CLI laws and patch proof | 34 | Broad input globs picked up generated examples, Encoded tests, documentation output, Turbo logs or Fallow cache files. |
+
+The three model projects include tests in their TypeScript programs. The
+workstation writes examples before the check and retains generated tests
+between runs. CI prepares documentation in a separate checkout. The summaries
+show the resulting fingerprints, without listing the compiler reads inside
+each fingerprint. A comparison of those reads is still needed.
+
+[#2348](https://github.com/beep-effect/inventory-import/pull/2348) landed at
+`bc66be3388` with the same Turbo inputs and tracked-file guard as
+`dd170f827c`. Its exclusions cover some differing paths for nine of the 34 tasks.
+Each of the nine still has other differing inputs. The five app-map replays
+show that CI can reuse workstation writes. The broader replay criterion,
+including proof provenance, remains open.
