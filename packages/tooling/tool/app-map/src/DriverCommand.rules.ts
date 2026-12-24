@@ -36,7 +36,7 @@ export const driverArguments = (input: {
   const { method, params = {} } = input.command
   if (method === "Target.setAutoAttach") return O.some(pagesOnly)
   if (method === "Target.createBrowserContext") return O.some({ disposeOnDetach: true })
-  if (method === "Browser.setDownloadBehavior") return O.some({ behavior: "deny" })
+  if (method === "Target.getTargetInfo") return O.some({})
   if (method === "Target.detachFromTarget") {
     return O.map(known({ ids: input.children, id: params["sessionId"] }), (sessionId) => ({ sessionId }))
   }
@@ -54,6 +54,13 @@ const contextArguments = (input: {
 }): O.Option<S.JsonObject> => {
   const { method, params = {} } = input.command
   const browserContextId = params["browserContextId"]
+  if (method === "Browser.setDownloadBehavior") {
+    if (browserContextId === undefined) return O.some({ behavior: "deny" })
+    return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({
+      browserContextId: id,
+      behavior: "deny"
+    }))
+  }
   if (method === "Target.disposeBrowserContext") {
     return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({ browserContextId: id }))
   }

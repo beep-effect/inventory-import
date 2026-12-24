@@ -41,7 +41,7 @@ const call = (input: {
   readonly owner: object
   readonly key: string
   readonly args: ReadonlyArray<unknown>
-}): unknown => Reflect.apply(Reflect.get(input.owner, input.key), input.owner, input.args)
+}): unknown => Reflect.apply(Reflect.get(input.owner, input.key), input.owner, [...input.args])
 
 const serverSession = (client: object) => {
   const connection: unknown = Reflect.get(client, "_connection")
@@ -66,11 +66,11 @@ const routing = (bridge: Bridge) => {
     MutableHashMap.remove(children, id)
     call({ owner: child.value.parent, key: "disposeChildSession", args: [id] })
   }
-  const attach = (input: { readonly parent: object; readonly event: TargetAttached }): void => {
+  const attach = (input: { readonly parent: object; readonly event: TargetAttached }): boolean => {
     const { targetInfo, sessionId } = input.event
     const document = page(targetInfo.type)
     // The filter excludes workers before Chrome creates a session. Never expose an unexpected one.
-    if (!document && targetInfo.type !== "browser") return bridge.refuse()
+    if (!document && targetInfo.type !== "browser") return false
     const child = call({
       owner: input.parent,
       key: "createChildSession",
@@ -82,20 +82,20 @@ const routing = (bridge: Bridge) => {
         }
       ]
     })
-    if (!P.isObject(child)) return bridge.refuse()
+    if (!P.isObject(child)) return false
     MutableHashMap.set(children, sessionId, {
       targetId: targetInfo.targetId,
       page: document,
       session: child,
       parent: input.parent
     })
+    return true
   }
   const receive = (input: { readonly owner: object; readonly sessionId?: string; readonly event: PipeEvent }): void => {
-    const { method, params } = input.event
+    const { method, params = {} } = input.event
     if (method === "Target.attachedToTarget") {
       const event = attached(params)
-      if (O.isNone(event)) return bridge.refuse()
-      attach({ parent: input.owner, event: event.value })
+      if (O.isNone(event) || !attach({ parent: input.owner, event: event.value })) return bridge.refuse()
     }
     if (method === "Target.detachedFromTarget") {
       const event = detached(params)
