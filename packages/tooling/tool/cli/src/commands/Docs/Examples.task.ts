@@ -181,7 +181,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
     const path = repo.relative(to.file, to.from)
     return Str.startsWith(".")(path) ? path : `./${path}`
   }
-  const findings = yield* eachPackage({
+  const findings = yield* eachPackage<ExamplesFinding>({
     packages,
     unread: (stopped) => ExamplesFinding.cases.Unread.make(stopped),
     findingsOf: Effect.fnUntraced(function* (

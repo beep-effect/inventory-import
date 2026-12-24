@@ -339,7 +339,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     }
     return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
   })
-  const problems = yield* eachPackage({
+  const problems = yield* eachPackage<EncodedFinding>({
     packages,
     unread: (stopped) => EncodedFinding.cases.Unread.make(stopped),
     findingsOf: Effect.fnUntraced(function* (
