@@ -18,8 +18,11 @@ import { vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
-import { CatalogueEntry, CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
-import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
+import {
+  CatalogueEntry,
+  CatalogueKey,
+  CatalogueResult
+} from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import type { OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -33,7 +36,7 @@ const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
 const entry = CatalogueEntry.make({
   key: CatalogueKey.make({ organizationId: hal.organizationId, importId, change: 1 }),
   actions: [],
-  result: ImportNotice.cases.ImportIn.make({ created: 0, updated: 0, already: 1, notImported: 0 })
+  result: CatalogueResult.cases.ImportIn.make({ created: 0, updated: 0, already: 1, notImported: 0 })
 })
 const write: OrganizationRecords["Service"]["write"] = ({ organizationId, run }) =>
   organizationId === hal.organizationId ? Effect.asSome(run) : Effect.succeedNone

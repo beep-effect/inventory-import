@@ -20,9 +20,9 @@ import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import {
   CatalogueAction,
   CatalogueEntry,
-  CatalogueKey
+  CatalogueKey,
+  CatalogueResult
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
-import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { confirmedEntry, takenBackEntry } from "@inventory/catalog-domain/Item/CatalogueCapture.rules"
@@ -44,7 +44,7 @@ it.effect(
   "keeps each accepted version of the same SKU in order and leaves no room for the staged row or author",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const fields = A.head(confirmStock).pipe(O.getOrThrow, fieldsOf)
-    const result = ImportNotice.cases.ImportIn.make({ created: 1, updated: 1, already: 2, notImported: 3 })
+    const result = CatalogueResult.cases.ImportIn.make({ created: 1, updated: 1, already: 2, notImported: 3 })
     const actions = [
       CatalogueAction.cases.Created.make({ version: "plan/2/0", fields }),
       CatalogueAction.cases.Updated.make({ version: "plan/3/0", fields })
@@ -64,14 +64,14 @@ it.effect(
 )
 
 it("keeps a zero-write result under its own positive change", () => {
-  const result = ImportNotice.cases.ImportIn.make({ created: 0, updated: 0, already: 1, notImported: 2 })
+  const result = CatalogueResult.cases.ImportIn.make({ created: 0, updated: 0, already: 1, notImported: 2 })
   const empty = { key, result, actions: [] }
   expect(CatalogueEntry.decodeUnknownOption(empty)).toEqual(O.some(CatalogueEntry.make(empty)))
   expect(CatalogueEntry.decodeUnknownOption({ ...empty, key: { ...owner, change: 0 } })).toEqual(O.none())
 })
 
 it("records a restore before its removal and distinguishes both reasons for keeping an item", () => {
-  const result = ImportNotice.cases.ImportTakenBack.make({ removed: 1, restored: 1, kept: 1, keptReplaced: 1 })
+  const result = CatalogueResult.cases.ImportTakenBack.make({ removed: 1, restored: 1, kept: 1, keptReplaced: 1 })
   const actions = [
     CatalogueAction.cases.Restored.make({ sku: "AAA-0001", after: "plan/3/0", version: "plan/2/0" }),
     CatalogueAction.cases.Removed.make({ sku: "AAA-0001", after: "plan/2/0" }),
@@ -154,7 +154,7 @@ it.effect(
 
 it.effect(
   "records a correction without a kept item's later values or the plan's row references",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const detail = ItemKept.make({ row: RowId.make("row-3"), why: "ReplacedChangedSince" })
     const walk = TakeBackWalk.make({ removed: 1, restored: 1, kept: 0, keptReplaced: 1, keptRows: [detail] })
     for (const wrong of [
@@ -185,6 +185,8 @@ it.effect(
       CatalogueAction.cases.Kept.make({ sku: "AAA-0002", after: "third", why: "ReplacedChangedSince" }),
       CatalogueAction.cases.Removed.make({ sku: "AAA-0001", after: "first" })
     ])
-    expect(entry.result).not.toHaveProperty("keptRows")
+    const file = yield* CatalogueEntry.encodeEffect(entry)
+    expect(file.result).toEqual({ _tag: "ImportTakenBack", removed: 1, restored: 1, kept: 0, keptReplaced: 1 })
+    expect(CatalogueEntry.decodeUnknownOption(file)).toEqual(O.some(entry))
   })
 )

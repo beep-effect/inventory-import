@@ -15,8 +15,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
 import type { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
-import { CatalogueAction, CatalogueEntry } from "../Import/values/CatalogueEntry.value.ts"
-import { ImportNotice } from "../Import/values/ImportNotice.value.ts"
+import { CatalogueAction, CatalogueEntry, CatalogueResult } from "../Import/values/CatalogueEntry.value.ts"
 import type { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { TakeBackStep, Walked, WriteOutcome } from "../internal/catalogueSteps.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
@@ -48,7 +47,7 @@ export const confirmedEntry = Effect.fn("CatalogueCapture.confirmed")(function* 
   readonly plan: ConfirmPlan
   readonly confirmId: ConfirmId
   readonly outcomes: ReadonlyArray<WriteOutcome>
-  readonly result: Omit<ImportNotice.ImportIn, "_tag">
+  readonly result: Omit<CatalogueResult.ImportIn, "_tag">
 }): Effect.fn.Return<CatalogueEntry, S.SchemaError> {
   const writes = plannedItems(plan)
   if (!matches({ owner, key }) || key.importId !== plan.draft || writes.length !== outcomes.length)
@@ -75,7 +74,7 @@ export const confirmedEntry = Effect.fn("CatalogueCapture.confirmed")(function* 
   const { created, updated, already, notImported } = result
   return CatalogueEntry.make({
     key,
-    result: ImportNotice.cases.ImportIn.make({ created, updated, already, notImported }),
+    result: CatalogueResult.cases.ImportIn.make({ created, updated, already, notImported }),
     actions: A.getSomes(actions)
   })
 })
@@ -120,7 +119,7 @@ export const takenBackEntry = Effect.fn("CatalogueCapture.takenBack")(function* 
   const { removed, restored, kept, keptReplaced } = result
   return CatalogueEntry.make({
     key,
-    result: ImportNotice.cases.ImportTakenBack.make({ removed, restored, kept, keptReplaced }),
+    result: CatalogueResult.cases.ImportTakenBack.make({ removed, restored, kept, keptReplaced }),
     actions
   })
 })

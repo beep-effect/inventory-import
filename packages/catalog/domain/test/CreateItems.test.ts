@@ -60,9 +60,12 @@ import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportR
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
-import { CatalogueEntry, CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
+import {
+  CatalogueEntry,
+  CatalogueKey,
+  CatalogueResult
+} from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
@@ -112,7 +115,7 @@ it.effect(
     const counts = { created: 0, updated: 0, already: 0, notImported: 1 }
     const entry = CatalogueEntry.make({
       key: CatalogueKey.make({ organizationId, importId, change: 1 }),
-      result: ImportNotice.cases.ImportIn.make(counts),
+      result: CatalogueResult.cases.ImportIn.make(counts),
       actions: []
     })
     const plans = ConfirmPlanStoreMemory.pipe(

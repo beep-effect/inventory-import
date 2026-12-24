@@ -66,9 +66,9 @@ import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWrit
 import {
   CatalogueAction,
   CatalogueEntry,
-  CatalogueKey
+  CatalogueKey,
+  CatalogueResult
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
-import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
 import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
@@ -343,7 +343,7 @@ it.effect(
     const entry = CatalogueEntry.make({
       key: CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change: 2 }),
       actions: [],
-      result: ImportNotice.cases.ImportTakenBack.make(totals)
+      result: CatalogueResult.cases.ImportTakenBack.make(totals)
     })
     const previous = [
       ImportStaged.Event.make({ organizationId, by, rows: 1, fileName: "earlier.csv", columns: "by heading" }),
@@ -396,12 +396,12 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       expect(run.history).toEqual([
         {
           key: { organizationId, importId, change: 1 },
-          result: ImportNotice.cases.ImportIn.make({ created: 1, updated: 1, already: 1, notImported: 1 }),
+          result: CatalogueResult.cases.ImportIn.make({ created: 1, updated: 1, already: 1, notImported: 1 }),
           actions: [created, updated]
         },
         {
           key: { organizationId, importId, change: 2 },
-          result: ImportNotice.cases.ImportTakenBack.make({ removed: 1, restored: 0, kept: 0, keptReplaced: 1 }),
+          result: CatalogueResult.cases.ImportTakenBack.make({ removed: 1, restored: 0, kept: 0, keptReplaced: 1 }),
           actions: [
             CatalogueAction.cases.Kept.make({ sku: run.replaced, after: updated.version, why: "ReplacedChangedSince" }),
             CatalogueAction.cases.Removed.make({ sku: run.created, after: created.version })

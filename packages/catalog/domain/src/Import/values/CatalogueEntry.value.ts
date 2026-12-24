@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { ConfirmCounts } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -14,8 +15,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { SkuKey, Version } from "../../Item/ItemText.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
-import { ImportNotice } from "./ImportNotice.value.ts"
-import { ItemKeptReason } from "./TakeBackWalk.value.ts"
+import { ItemKeptReason, TakeBackWalk } from "./TakeBackWalk.value.ts"
 
 /**
  * The identity of one completed import operation
@@ -101,11 +101,81 @@ export declare namespace CatalogueAction {
       }
 }
 
+/**
+ * Counts for one completed operation in the organization's history
+ *
+ * **Details**
+ *
+ * One take-back can reverse several confirmations. Each recipient's notice has its own
+ * confirmation time. The single history entry records the totals for the whole walk.
+ *
+ * @see {@link CatalogueResult.Encoded} for the fields stored in Git
+ * @category models
+ */
+export const CatalogueResult = S.TaggedUnion({
+  ImportIn: ConfirmCounts.fields,
+  ImportTakenBack: {
+    removed: TakeBackWalk.fields.removed,
+    restored: TakeBackWalk.fields.restored,
+    kept: TakeBackWalk.fields.kept,
+    keptReplaced: TakeBackWalk.fields.keptReplaced
+  }
+}).pipe($I.annotate("CatalogueResult", { description: "Counts for one completed import or take-back" }))
+export type CatalogueResult = typeof CatalogueResult.Type
+export declare namespace CatalogueResult {
+  /** The final counts of a confirmation.
+   *
+   * @category models
+   */
+  export type ImportIn = Extract<CatalogueResult, { readonly _tag: "ImportIn" }>
+  /** The result of a completed confirmation.
+   *
+   * @category models
+   */
+  export namespace ImportIn {
+    /** The four counts stored with the confirmation.
+     *
+     * @category models
+     */
+    export interface Encoded extends ConfirmCounts.Encoded {
+      readonly _tag: "ImportIn"
+    }
+  }
+  /** The combined counts of a completed walk.
+   *
+   * @category models
+   */
+  export type ImportTakenBack = Extract<CatalogueResult, { readonly _tag: "ImportTakenBack" }>
+  /** The result of a completed take-back.
+   *
+   * @category models
+   */
+  export namespace ImportTakenBack {
+    /** The totals across all reversed confirmations.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "ImportTakenBack"
+      readonly removed: number
+      readonly restored: number
+      readonly kept: number
+      readonly keptReplaced: number
+    }
+  }
+  /** The two results the organization can read from Git.
+   *
+   * @see {@link CatalogueResult} for the schema of both operations
+   * @category models
+   */
+  export type Encoded = ImportIn.Encoded | ImportTakenBack.Encoded
+}
+
 const confirmedCounts = ({
   result,
   actions
 }: {
-  readonly result: ImportNotice.ImportIn
+  readonly result: CatalogueResult.ImportIn
   readonly actions: ReadonlyArray<CatalogueAction>
 }) =>
   actions.length === result.created + result.updated &&
@@ -116,10 +186,10 @@ const counted = ({
   result,
   actions
 }: {
-  readonly result: ImportNotice
+  readonly result: CatalogueResult
   readonly actions: ReadonlyArray<CatalogueAction>
 }) => {
-  if (ImportNotice.guards.ImportIn(result)) return confirmedCounts({ result, actions })
+  if (CatalogueResult.guards.ImportIn(result)) return confirmedCounts({ result, actions })
   const kept = A.filter(actions, CatalogueAction.guards.Kept)
   return (
     actions.length === result.removed + result.restored + result.kept + result.keptReplaced &&
@@ -144,7 +214,7 @@ const counted = ({
 export class CatalogueEntry extends S.Opaque<CatalogueEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     key: CatalogueKey,
-    result: ImportNotice,
+    result: CatalogueResult,
     actions: S.Array(CatalogueAction).annotateKey({ description: "Items in file or walk order" })
   })
     .check(S.makeFilter(counted, { expected: "one action per recorded write or take-back outcome" }))
@@ -162,7 +232,7 @@ export declare namespace CatalogueEntry {
    */
   export interface Encoded {
     readonly key: CatalogueKey.Encoded
-    readonly result: ImportNotice.Encoded
+    readonly result: CatalogueResult.Encoded
     readonly actions: ReadonlyArray<CatalogueAction.Encoded>
   }
 }
