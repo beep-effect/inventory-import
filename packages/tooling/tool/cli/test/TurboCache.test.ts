@@ -227,6 +227,20 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
+    "a replay restores both the static reference and the workspace model its browser test reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const site = A.findFirst(files, (config) => config.file === "apps/docs/turbo.json").pipe(O.getOrThrow).decoded
+      const build = site.tasks["build"]
+      expect(build?.cache).toEqual(O.none())
+      expect(build?.outputs.pipe(O.getOrThrow)).toEqual(
+        expect.arrayContaining(["dist/**", "$TURBO_ROOT$/.data/docs/model.json"])
+      )
+      expect(site.tasks["test:reference"]?.dependsOn.pipe(O.getOrThrow)).toContain("build")
+    })
+  )
+
+  it.effect(
     "no task that stores a build's files stores a .dev.vars or a .env with them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
