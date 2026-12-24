@@ -80,7 +80,22 @@ export const ownershipByFile = Effect.fn("SchemaOperations.byFile")(function* (i
 })
 
 /**
- * Discover the proven ownership problems in an edited file in its own checkout.
+ * An edited file whose schema advice needs a type checker.
+ *
+ * @category models
+ */
+export interface AdviceCandidate {
+  /** The checkout that holds the file. */
+  readonly root: string
+  /** The file, from that root. */
+  readonly file: string
+  /** The file changes the globals of any program it joins, so it needs one of its own. */
+  readonly separate: boolean
+}
+
+/**
+ * Discover the proven ownership problems in an edited file in its own checkout. With `collect`, only hand over the
+ * file that needs a type checker: the caller builds one program for a patch, after everything that can refuse.
  *
  * @category programs
  */
@@ -88,13 +103,13 @@ export const schemaOperationHints = Effect.fn("SchemaOperations.hints")(function
   readonly root: string
   readonly file: string
   readonly source: string
-  readonly collect?: (file: string) => void
+  readonly collect?: (candidate: AdviceCandidate) => void
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   if (!sources(input.file)) return []
   const site = schemaAdviceSite(input)
   if (!site.needed) return []
-  if (!site.separate && P.isNotUndefined(input.collect)) {
-    input.collect(input.file)
+  if (P.isNotUndefined(input.collect)) {
+    input.collect({ root: input.root, file: input.file, separate: site.separate })
     return []
   }
   const hints = yield* ownershipByFile({ root: input.root, files: [input.file] })

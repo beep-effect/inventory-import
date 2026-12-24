@@ -486,6 +486,8 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
   const ran = yield* repo.run("bunx", [
     "fallow",
     "security",
+    // Every match of an enabled rule: without it fallow lists only those it traced to a source.
+    "--candidates",
     "--changed-since",
     input.base,
     "--format",

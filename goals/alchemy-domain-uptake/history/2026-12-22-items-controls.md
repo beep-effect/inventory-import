@@ -8,7 +8,7 @@ description: Eight edits to the command, an omitted validator and the second con
 
 On December 22 I used a temporary copy of main at `54686c0454` on dankserver.
 The [editor](../../../packages/catalog/web/test/Items/ItemEditor.test.ts) and
-[Items arrival](../../../packages/catalog/web/test/Items/ItemsArrival.test.ts) suites passed 22 tests.
+[Items arrival](https://github.com/beep-effect/inventory-import/blob/0c3df6cb64a1e18c8bc4b9afba1f645697cc238a/packages/catalog/web/test/Items/ItemsArrival.test.ts) suites passed 22 tests.
 Seven catalog domain suites passed 68 tests before the mutations.
 
 For tests-28 I applied each [recorded mutation](../../../packages/catalog/domain/mutants/mutants.json)

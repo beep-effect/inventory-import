@@ -1023,15 +1023,22 @@ jobs:
           BASE: HEAD^1
           PLAN: ${{ needs.plan.outputs.plan }}
         run: bun run beep ci plan --verify fallow-audit "$BASE"
+      # The Action installs the newest Fallow 4 unless it is told a version: it is told the one the catalog pins.
+      - name: The Fallow version the catalog pins
+        id: fallow
+        run: |
+          version="$(jq -er .catalog.fallow package.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base. The
       # verdict fails the job on an error finding the pull request introduced; a warning finding never does.
-      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
+      - uses: fallow-rs/fallow@3378684aca41d3248103fc624ccf29ab9953df48 # v4.0.0
         with:
           command: audit
+          version: ${{ steps.fallow.outputs.version }}
           # Compare the tested merge with its actual base, as the plan and the security step do.
           changed-since: HEAD^1
           config: .fallowrc.jsonc
-          fail-on-issues: true
+          findings-gate: true
           comment: true
           annotations: true
           branded-token: false
@@ -1127,7 +1134,8 @@ jobs:
       # (fallow.yml, `similar-code-vectors`), the key a group or pull request built on that commit asks for first. A
       # vectors cache from before a lockfile change is still restored: fallow files each vector under the model's
       # revision and its source, so a stale one is never read, and without it every group embedded all 7,900
-      # functions again, fifty minutes each.
+      # functions again, fifty minutes each. A new major version of fallow reads none of them and starts an empty
+      # store, so the change that brings one embeds every function until main has saved the new vectors.
       - uses: actions/cache/restore@v6
         id: vectors
         with:

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a326539a15ca18db308beec329b0ad1ea410e2ecf1f0398742f0588778545c7",
+  "review_key": "similar-code:review:v1:772d3f466233775ddda6ba2df7b9b6eb5f80b1c0b24ee5f1c137a8f9692774b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "editCost gives one summary of whole calls: their count, the 95th percentile of the total time and the highest peak memory. stageCosts gives one row for each stage of a call, over only the calls that recorded that stage, with its own sample count. Both already take the percentile from ranked; nothing else is common."
+}

@@ -47,6 +47,7 @@ import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts
 import { causeStringSpec, dieSpec, reportingSpec, runsSpec, squashSpec, swallowSpec } from "../Laws/Failures.check.ts"
 import { FormatHookInput } from "../Laws/FormatHook.task.ts"
 import { emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec } from "../Laws/IdiomRules.check.ts"
+import type { AdviceCandidate } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
@@ -196,8 +197,8 @@ const hookCommands = "packages/tooling/tool/cli/src/commands/Hook/Hook.command.t
  * @category models
  */
 export interface Edited {
-  /** Local multi-file edits resolve ownership together after the last write. */
-  readonly collect?: (file: string) => void
+  /** Takes a file whose advice needs a type checker, so `hook edit` can build one program after the refusals. */
+  readonly collect?: (candidate: AdviceCandidate) => void
   readonly file: string
   readonly root: string
 }
@@ -560,12 +561,24 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
   const { refusal, hint } = answer.value
   if (O.isSome(refusal)) return yield* refuse(refusalWords({ refusal: refusal.value, hint }))
   if (Str.isEmpty(hint)) return
+  yield* sayAdvice(hint)
+})
+
+/**
+ * Prints advice on standard output as the JSON whose `additionalContext` reaches the agent, and reports whether it was
+ * written. A harness reads a hook's standard output as one JSON object, so a call prints at most one.
+ *
+ * @category programs
+ */
+export const sayAdvice = Effect.fn("EditHook.sayAdvice")(function* (
+  advice: string
+): Effect.fn.Return<boolean, never, Stdio.Stdio> {
   const line = yield* Effect.option(
     IdiomHookOutput.FromJson.encodeEffect(
-      IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hint } })
+      IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: advice } })
     )
   )
-  yield* sayOnStandardOutput({ line, what: "The idioms hint" })
+  return yield* sayOnStandardOutput({ line, what: "The idioms hint" })
 })
 
 /**

@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:4b2e98b05692dcfe41de71b88065f48e2b0f323cce49b3dafac19f7c6009a0e6",
-  "review_key": "similar-code:review:v1:91ffa2af2192dec2263677fe39ce9e1bc9102b1f720d3735311e9b9697c15367",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "follow is the shared body; followItemsLeaving is the public entry that calls it with the take-back watch. Already consolidated."
-}

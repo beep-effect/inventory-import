@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:8459c78726bcf6cb0c07e3d05c44d77055a0f62fb5a868c41668fc54ebb3ca67",
-  "review_key": "similar-code:review:v1:9b7452fcd9264ea290a261baa372ab12c31dd61efce0f6c4f70a1c0de8e5722d",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "followItemsLeaving mounts a status follower; changeView rewrites the held import view through a function. Same registry argument, unrelated behaviour."
-}
