@@ -6,6 +6,7 @@
 
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -59,14 +60,16 @@ export class ImportNoticeRecipient extends Domain.View(
     }),
     evolve: {
       ImportStaged: (state, event) =>
-        ImportNoticeRecipientState.make({ ...state, organizationId: O.some(event.organizationId) }),
-      ImportConfirmed: (state, event) => ImportNoticeRecipientState.make({ ...state, confirmation: O.some(event) }),
+        ImportNoticeRecipientState.make(Struct.assign(state, { organizationId: O.some(event.organizationId) })),
+      ImportConfirmed: (state, event) =>
+        ImportNoticeRecipientState.make(Struct.assign(state, { confirmation: O.some(event) })),
       ImportTakenBack: (state, event) =>
-        ImportNoticeRecipientState.make({
-          ...state,
-          correction: O.map(state.confirmation, ({ by }) => ({ takeBack: event.change, by })),
-          confirmation: O.none()
-        }),
+        ImportNoticeRecipientState.make(
+          Struct.assign(state, {
+            correction: O.map(state.confirmation, ({ by }) => ({ takeBack: event.change, by })),
+            confirmation: O.none()
+          })
+        ),
       ImportRemoved: () => null
     },
     events: [ItemsWritten.Event, ItemsTakenBack.Event]
