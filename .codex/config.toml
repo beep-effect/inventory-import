@@ -43,8 +43,10 @@ disabled_tools = ["fix_apply", "submit_feedback"]
 
 # The Traits server (goals/traits): the server file of the version the root catalog pins, started from the repository's root
 # on the node the repository pins. `op run` turns the key's reference into the key for this process only; nothing is
-# written to a file. Its rules are .agents/traits/, its configuration the root traits.ts.
+# written to a file. Its rules are .agents/traits/, its configuration the root traits.ts. On a busy disk it can need
+# more than the 30 seconds Codex allows by default ("How long a start may take" in docs/standards/traits.md).
 [mcp_servers.traits]
+startup_timeout_sec = 120
 command = "sh"
 args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node node_modules/traits/dist/main.js"]
 env = { OPENROUTER_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY" }
