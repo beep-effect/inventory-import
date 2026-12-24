@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:104b0f68adefd12c435c7fccd70cb9ed2b48cbc0810b2462655f763662f10edb",
+  "review_key": "similar-code:review:v1:ab1efd747e64ef4d7901086cf04a190d8bf7d690e27f19b4eaa5800a35cda59f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packageChecks and modelPart each write out every setting of one kind of runner. They differ in the time limit, the forced run and how often properties run. Each is read as the full record of its kind, and a shared base would hide which settings a kind chose."
+}

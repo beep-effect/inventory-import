@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9971605114925e72ca4bb72e50f72db57a14ef0588dce45c4501d2f141d1e89d",
+  "review_key": "similar-code:review:v1:4d5557b5cd2199b941e1375fa725590713d31043102bba234df79afd7fe176bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jobTallies groups every job by name and measures its wait and work. answerTally finds one required name in each run and measures from the run's creation to its answer. They count different times over different groups and share spreadOf."
+}

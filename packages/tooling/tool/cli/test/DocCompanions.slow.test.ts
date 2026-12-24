@@ -22,6 +22,7 @@ it("finds both account companions without importing the domain module", () => {
   const reading = readSource({
     context: { root, file, moduleName, exported: true, checker: program.getTypeChecker(), program },
     sourceFile: tree.compilerNode,
+    signatures: "Overloads",
     captureCompanions: true
   })
   for (const name of ["MemoryAccount", "SeedAccount"]) {

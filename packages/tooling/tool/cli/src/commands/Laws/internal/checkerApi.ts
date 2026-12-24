@@ -1,5 +1,5 @@
 /**
- * One TypeScript compiler per batch, closed when the calling law leaves its scope.
+ * One compiler server per batch, closed when the calling law leaves its scope.
  *
  * @packageDocumentation
  */
@@ -8,7 +8,8 @@ import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import type * as Scope from "effect/Scope"
 
-import { API } from "typescript/unstable/async"
+import { API as TsrsApi } from "tsrs/async"
+import { API as TypeScriptApi } from "typescript/unstable/async"
 
 import { RepoError } from "../../../Cli.errors.ts"
 
@@ -31,15 +32,14 @@ export const ask = <A>(input: {
 }): Effect.Effect<A, RepoError> =>
   Effect.tryPromise({ try: input.call, catch: (cause) => failedTo({ what: input.what, cause }) })
 
-/**
- * Opens the repository's compiler and releases its project graphs at scope exit.
- *
- * @category programs
- */
-export const openChecker = (root: string): Effect.Effect<API, RepoError, Scope.Scope> =>
+interface ClosableApi {
+  readonly close: () => ReturnType<Parameters<typeof Effect.promise<void>>[0]>
+}
+
+const openApi = <Api extends ClosableApi>(start: () => Api): Effect.Effect<Api, RepoError, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.try({
-      try: () => new API({ cwd: root }),
+      try: start,
       catch: (cause) => failedTo({ what: "start", cause })
     }),
     (api) =>
@@ -48,3 +48,19 @@ export const openChecker = (root: string): Effect.Effect<API, RepoError, Scope.S
         message: "TypeScript's checker did not stop cleanly; everything it read is already said"
       })
   )
+
+/**
+ * Opens the TypeScript compiler and releases its project graphs at scope exit.
+ *
+ * @category programs
+ */
+export const openChecker = (root: string): Effect.Effect<TypeScriptApi, RepoError, Scope.Scope> =>
+  openApi(() => new TypeScriptApi({ cwd: root }))
+
+/**
+ * Opens the `tsrs` compiler and releases its project graphs at scope exit.
+ *
+ * @category programs
+ */
+export const openTsrsChecker = (root: string): Effect.Effect<TsrsApi, RepoError, Scope.Scope> =>
+  openApi(() => new TsrsApi({ cwd: root }))

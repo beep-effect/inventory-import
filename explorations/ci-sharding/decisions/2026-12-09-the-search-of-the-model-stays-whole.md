@@ -15,6 +15,8 @@ answer: "Leave it whole"
 decides: goals/ci-plan#4
 supersedes:
   - "explorations/ci-sharding/decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files#the split of @inventory/catalog-domain#verify"
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes#the exception to the ceiling"
 ---
 
 I chose "Leave it whole"; the agent recommended the same. The orchestrating session, asked first under the night's

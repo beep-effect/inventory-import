@@ -18,6 +18,7 @@
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodeSocket from "@effect/platform-node/NodeSocket"
+import { describe } from "@effect/vitest"
 import { assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
@@ -982,76 +983,6 @@ const quietCatalogWatch = Effect.fnUntraced(function* ({
 })
 
 test(
-  "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
-  Effect.gen(function* () {
-    const { url } = yield* stack
-    const http = yield* HttpClient.HttpClient
-    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
-    const { watching, delivered } = yield* quietCatalogWatch({
-      url,
-      cookie,
-      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
-    })
-    const signedOut = yield* http.execute(
-      HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
-        HttpClientRequest.setHeaders({ origin: url, cookie }),
-        HttpClientRequest.bodyJsonUnsafe({})
-      )
-    )
-    deepStrictEqual(signedOut.status, 200)
-    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-    const further = yield* Queue.size(delivered)
-    deepStrictEqual(further, 0)
-    deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-  }).pipe(Effect.scoped),
-  { timeout: 120_000 }
-)
-
-test(
-  "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
-  Effect.gen(function* () {
-    const { url } = yield* stack
-    const model = yield* modelWorkerUrl
-    const http = yield* HttpClient.HttpClient
-    const cookie = yield* signIn(url)
-    const member = yield* memberOf(url, cookie)
-    const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
-    yield* server.TakeCall(
-      { organizationId: member.organizationId, purpose: "View" },
-      { headers: R.singleton("cookie", cookie) }
-    )
-    const sockets = yield* socketsWithCookie(cookie)
-    const reader = yield* UsageMemberApi.clientWebSocket(
-      `${model}${HostedModel.memberPath("usage")}/${member.id}`
-    ).pipe(Effect.provideService(Socket.WebSocketConstructor, sockets))
-    const delivered = yield* Queue.unbounded<unknown>()
-    const watching = yield* reader.AllowanceToday.watch(member.organizationId).pipe(
-      Stream.runForEach((snapshot) => Queue.offer(delivered, snapshot)),
-      answerOf,
-      Effect.forkScoped
-    )
-    // Open and delivering: the count as it is now.
-    yield* Queue.take(delivered)
-
-    const signOut = yield* http.execute(
-      HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
-        HttpClientRequest.setHeaders({ origin: url, cookie }),
-        HttpClientRequest.bodyJsonUnsafe({})
-      )
-    )
-    deepStrictEqual(signOut.status, 200)
-
-    // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
-    const [waited, ended] = yield* Fiber.join(watching).pipe(Effect.timeout(Duration.seconds(90)), Effect.timed)
-    deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-    // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
-    // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
-    deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
-  }).pipe(saidPerCall, Effect.scoped),
-  { timeout: 120_000 }
-)
-
-test(
   "Access refuses a role change without a cookie and shows the admin's change on the model Worker at its receipt",
   Effect.gen(function* () {
     const { url, elena: cookie } = yield* stack
@@ -1082,34 +1013,109 @@ test(
   { timeout: 120_000 }
 )
 
-test(
-  "a quiet Catalog watch ends at expiry when the admin removes its reader",
-  Effect.gen(function* () {
-    const { url, dana: cookie, marcus: readerCookie } = yield* stack
-    const admin = yield* memberOf(url, cookie)
-    const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
-    const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
-    const { watching, delivered, member } = yield* quietCatalogWatch({
-      url,
-      cookie: readerCookie,
-      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
-    })
-    const command = RemoveMember.Command.make({
-      organizationId: admin.organizationId,
-      memberId: member.id,
-      by: admin.id,
-      userId: UserId.make("usr_marcus")
-    })
-    const receipt = yield* throughSite.RemoveMember(command, { headers })
-    const remaining = yield* throughSite.People({}, { headers, atLeast: receipt.commits })
-    deepStrictEqual(
-      A.some(remaining, (person) => person.memberId === member.id),
-      false
-    )
-    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-    assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
-    const further = yield* Queue.size(delivered)
-    deepStrictEqual(further, 0)
-  }).pipe(Effect.scoped),
-  { timeout: 150_000 }
-)
+// Each test waits over a minute for a session verdict to run out, so the three wait side by side. Each watches a key of
+// its own, and none ends a session another uses: a sign-out ends only the session it is sent with, and only the last
+// of the three signs its reader in as the member the admin removes.
+describe.concurrent("a live read whose session verdict runs out", () => {
+  test(
+    "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+    Effect.gen(function* () {
+      const { url } = yield* stack
+      const http = yield* HttpClient.HttpClient
+      const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+      const { watching, delivered } = yield* quietCatalogWatch({
+        url,
+        cookie,
+        importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+      })
+      const signedOut = yield* http.execute(
+        HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
+          HttpClientRequest.setHeaders({ origin: url, cookie }),
+          HttpClientRequest.bodyJsonUnsafe({})
+        )
+      )
+      deepStrictEqual(signedOut.status, 200)
+      const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+      const further = yield* Queue.size(delivered)
+      deepStrictEqual(further, 0)
+      deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+    }).pipe(Effect.scoped),
+    { timeout: 120_000 }
+  )
+
+  test(
+    "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
+    Effect.gen(function* () {
+      const { url } = yield* stack
+      const model = yield* modelWorkerUrl
+      const http = yield* HttpClient.HttpClient
+      const cookie = yield* signIn(url)
+      const member = yield* memberOf(url, cookie)
+      const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
+      yield* server.TakeCall(
+        { organizationId: member.organizationId, purpose: "View" },
+        { headers: R.singleton("cookie", cookie) }
+      )
+      const sockets = yield* socketsWithCookie(cookie)
+      const reader = yield* UsageMemberApi.clientWebSocket(
+        `${model}${HostedModel.memberPath("usage")}/${member.id}`
+      ).pipe(Effect.provideService(Socket.WebSocketConstructor, sockets))
+      const delivered = yield* Queue.unbounded<unknown>()
+      const watching = yield* reader.AllowanceToday.watch(member.organizationId).pipe(
+        Stream.runForEach((snapshot) => Queue.offer(delivered, snapshot)),
+        answerOf,
+        Effect.forkScoped
+      )
+      // Open and delivering: the count as it is now.
+      yield* Queue.take(delivered)
+
+      const signOut = yield* http.execute(
+        HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
+          HttpClientRequest.setHeaders({ origin: url, cookie }),
+          HttpClientRequest.bodyJsonUnsafe({})
+        )
+      )
+      deepStrictEqual(signOut.status, 200)
+
+      // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
+      const [waited, ended] = yield* Fiber.join(watching).pipe(Effect.timeout(Duration.seconds(90)), Effect.timed)
+      deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+      // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
+      // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
+      deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
+    }).pipe(saidPerCall, Effect.scoped),
+    { timeout: 120_000 }
+  )
+
+  test(
+    "a quiet Catalog watch ends at expiry when the admin removes its reader",
+    Effect.gen(function* () {
+      const { url, dana: cookie, marcus: readerCookie } = yield* stack
+      const admin = yield* memberOf(url, cookie)
+      const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
+      const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
+      const { watching, delivered, member } = yield* quietCatalogWatch({
+        url,
+        cookie: readerCookie,
+        importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
+      })
+      const command = RemoveMember.Command.make({
+        organizationId: admin.organizationId,
+        memberId: member.id,
+        by: admin.id,
+        userId: UserId.make("usr_marcus")
+      })
+      const receipt = yield* throughSite.RemoveMember(command, { headers })
+      const remaining = yield* throughSite.People({}, { headers, atLeast: receipt.commits })
+      deepStrictEqual(
+        A.some(remaining, (person) => person.memberId === member.id),
+        false
+      )
+      const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+      assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
+      const further = yield* Queue.size(delivered)
+      deepStrictEqual(further, 0)
+    }).pipe(Effect.scoped),
+    { timeout: 150_000 }
+  )
+})

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa09fbe54005e304255b3bfad4d1b1553b8ed1684fe9f3c1e17becc49297a192",
+  "review_key": "similar-code:review:v1:ec5b879281ecf38376f351b1501ac0b6ab41d338d696d78e66521c086ac21901",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain is a job with no turbo run: it has no width, no cache and keeps no times. modelPart sets each of those. Only the record they fill is the same."
+}

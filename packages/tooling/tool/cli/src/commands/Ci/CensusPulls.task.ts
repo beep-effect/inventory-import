@@ -64,4 +64,4 @@ export const censusPulls = (
     take: (query) => pullsCensusIn({ query, budget: options.budget }),
     json: S.encodeEffect(S.fromJsonString(PullsCensus)),
     lines: pullsCensusLines
-  })
+  }).pipe(Effect.asVoid)

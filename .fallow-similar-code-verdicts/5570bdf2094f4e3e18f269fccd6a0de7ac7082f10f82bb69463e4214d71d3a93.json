@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5570bdf2094f4e3e18f269fccd6a0de7ac7082f10f82bb69463e4214d71d3a93",
+  "review_key": "similar-code:review:v1:09faf59c5b33b549d6233c49ba43ea102cea4d345093d93a0d24780e38ca69d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both use linkResolver. modelOf leaves out a repeated module name or record id, marks name collisions and diagnoses each @see link that resolves to no record. reportOf keeps every file and block for review and lists the companion links that are missing. Sharing the first one's deduplication would hide places the inventory must count."
+}

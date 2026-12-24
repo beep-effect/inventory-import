@@ -25,7 +25,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { pipe } from "effect/Function"
+import { memoize, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -233,6 +233,11 @@ const goalName = (name: string): RegExp =>
     ? new RegExp(`(?<![\\w./@#-])${escaped(name)}(?![\\w/-]|\\.\\w| laws?\\b)`, "g")
     : new RegExp(`(?<![\\w./@#-])${escaped(name)} goal\\b|\\bgoal ${escaped(name)}\\b`, "g")
 
+/** Each goal with the pattern of its name, made once for a list of goals: a run reads every line against one list. */
+const goalPatterns = memoize((goals: ReadonlyArray<string>) =>
+  A.map(goals, (name) => ({ name, pattern: goalName(name) }))
+)
+
 /** The offset in a line of its first mark of provenance, if it has one. */
 const provenanceIn =
   (goals: ReadonlyArray<string>) =>
@@ -249,7 +254,10 @@ const provenanceIn =
       offsetsIn(packetPath)(plain),
       A.filter(offsetsIn(planStep)(outsideTicks), (at) => !(at === lead && procedureStep.test(text))),
       offsetsIn(pullRequest)(outsideTicks),
-      A.flatMap(goals, (name) => offsetsIn(goalName(name))(outsideTicks))
+      // A goal's pattern writes its name out and reads its case, so it matches no line without the name.
+      A.flatMap(goalPatterns(goals), ({ name, pattern }) =>
+        Str.includes(name)(outsideTicks) ? offsetsIn(pattern)(outsideTicks) : []
+      )
     ])
     return A.head(A.sort(found, Order.Number))
   }

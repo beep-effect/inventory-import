@@ -122,12 +122,12 @@ const forcing =
 /** The expression that adds `--force` to a forcing job's turbo steps: the model's forces on the night alone. */
 const forceOfJob = (name: string) => `\${{ ${name === "model" ? night : forcing} && '--force' || '' }}`
 
-/** A step that runs turbo: directly, or through the check's `packages` and `laws` groups. */
+/** A step that runs turbo: directly, through the check's `packages` and `laws` groups, or through `ci work`. */
 const runsTurbo = (step: Step) =>
-  O.exists(
-    O.fromUndefinedOr(step.run),
-    (run) =>
-      Str.includes("turbo run")(run) || Str.includes("beep check packages")(run) || Str.includes("beep check laws")(run)
+  O.exists(O.fromUndefinedOr(step.run), (run) =>
+    A.some(["turbo run", "beep check packages", "beep check laws", "beep ci work"], (command) =>
+      Str.includes(command)(run)
+    )
   )
 
 const isSharedCache = (step: Step) => step.run === "bun run beep ci shared-cache"

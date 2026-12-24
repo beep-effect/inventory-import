@@ -21,6 +21,7 @@ const readWith = (captureCompanions: boolean) => (source: string) => {
   return readSource({
     context: { root: "/", file, moduleName: "Accounts", exported: true, checker: program.getTypeChecker(), program },
     sourceFile: tree.compilerNode,
+    signatures: "Overloads",
     captureCompanions
   }).companionDirections
 }
@@ -109,7 +110,8 @@ const inventory = (
     const sourceFile = tree.compilerNode
     const { apis } = readSource({
       context: { root: "/", file, moduleName, exported: true, checker, program },
-      sourceFile
+      sourceFile,
+      signatures: "Overloads"
     })
     return [{ sourceFile, apis }]
   })
@@ -240,6 +242,7 @@ it("keeps diagnostics tied to the defining file even in a single barrel read", (
   const reading = readSource({
     context: { root: "/", file, moduleName: "View", exported: true, checker: program.getTypeChecker(), program },
     sourceFile: tree.compilerNode,
+    signatures: "Overloads",
     captureCompanions: true
   })
   expect(reading.companionDirections).toEqual([])

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { Highlighter } from "shiki"
 
@@ -49,6 +50,37 @@ const syntaxStyle = (color: string | undefined): string =>
     A.join("")
   )
 
+// From each token the grammar looks ahead to the end of the line, so the cost of a line grows with the square of its
+// length, and a printed type can fill one line with thousands of characters. A longer line is coloured in pieces.
+const longestLine = 400
+const shortestPiece = 160
+
+// Quoted text and comments come first and are matched whole, so a separator inside one is no place to break. The
+// grammar ends a quoted string and a line comment with their line: broken there, the closing quote would open another
+// string over the code that follows. Brackets, templates and block comments stay open from one line to the next.
+const separators = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\/\*.*?\*\/|\/\/.*|(; |, | \| | & |=> |\{ )/g
+
+const breaksOf = (line: string): ReadonlyArray<number> =>
+  line.length <= longestLine
+    ? []
+    : A.flatMap(A.fromIterable(Str.matchAll(separators)(line)), ({ 1: separator, index }) =>
+        O.fromUndefinedOr(separator).pipe(
+          O.zipWith(O.fromUndefinedOr(index), (text, start) => start + text.length),
+          O.toArray
+        )
+      )
+
+const piecesOf = function* (line: string): Iterable<string> {
+  let from = 0
+  for (const end of breaksOf(line)) {
+    if (end - from >= shortestPiece) {
+      yield Str.slice(from, end)(line)
+      from = end
+    }
+  }
+  yield Str.slice(from)(line)
+}
+
 /**
  * Highlights one block with the installed grammar while retaining its source text.
  *
@@ -64,10 +96,31 @@ export const tokenize = (input: {
   return O.match(lang, {
     onNone: () => [[{ text: input.code, syntax: "" }]],
     onSome: (lang) => {
-      const { tokens } = input.highlighter.codeToTokens(input.code, { lang, theme: "github-light" })
-      return A.map(tokens, (line) =>
-        A.map(line, (token) => ({ text: token.content, syntax: syntaxStyle(token.color) }))
+      // Zero sets no time limit. Under one, how much of a line is coloured depends on how fast the machine is.
+      const options = { lang, theme: "github-light", tokenizeTimeLimit: 0 } as const
+      const colour = (code: string): ReadonlyArray<ReadonlyArray<CodeToken>> =>
+        A.map(input.highlighter.codeToTokens(code, options).tokens, (line) =>
+          A.map(line, (token) => ({ text: token.content, syntax: syntaxStyle(token.color) }))
+        )
+      // The separators and the quotes are TypeScript's. A line of another language is coloured whole.
+      const lines = A.map(Str.split("\n")(input.code), (line) =>
+        lang === "typescript" ? A.fromIterable(piecesOf(line)) : [line]
       )
+      const pieces = colour(A.join(A.flatten(lines), "\n"))
+      const [, joined] = A.mapAccum(lines, 0, (at, line) => [
+        at + line.length,
+        A.flatten(A.take(A.drop(pieces, at), line.length))
+      ])
+      const text = A.join(
+        A.map(joined, (line) =>
+          A.join(
+            A.map(line, (token) => token.text),
+            ""
+          )
+        ),
+        "\n"
+      )
+      return text === input.code ? joined : colour(input.code)
     }
   })
 }
