@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:8eca909c1b0a91a159843991572e625bdc7961d05932a38199bbd5ea22074da1",
-  "review_key": "similar-code:review:v1:06f8abf88f60237f14684c17826e651f299e32c6c9221d7084ddeb83f1206e97",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "fixture writes out seven named runs, each a case the census has to sort: a rerun, a red push, a release and another event. dayOf makes a day of like runs from a list of durations, for the ceiling's percentile. Building the named cases from durations would hide what each one is for."
-}
