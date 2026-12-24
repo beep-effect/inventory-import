@@ -1,14 +1,14 @@
 ---
 type: History
 title: "The edit hook's cost on December 24, and the late checks' shares"
-description: "The newest hook version against 5 seconds and 1 GiB, where its time and memory go, a costed proposal for after the observation week, and what the late-check criterion still lacks."
+description: "The newest hook version against 5 seconds and 1 GiB, where its time and memory go, the costed proposal taken the same day, and what the late-check criterion still lacks."
 ---
 
 # The edit hook's cost on December 24, and the late checks' shares
 
-Nothing in the hook, its configuration or any check's stage was changed. The observation week for
-[verification-evidence](../../verification-evidence/PLAN.md) runs from December 24 to 31, and a change of placement
-restarts it.
+This reading changed nothing in the hook, its configuration or any check's stage. The observation week for
+[verification-evidence](../../verification-evidence/PLAN.md) began on December 24, and a change to the hook restarts it.
+The proposal below was taken the same day.
 
 ## The reading
 
@@ -73,9 +73,14 @@ not be enough in this sample. Fixing the file takes 457 ms at the median and 2,8
 separate the rest: formatting, laws, Git and the wait for the type server, which answers one question at a time.
 Hook calls overlapping each other do not explain it: 160 of the 179 `.ts` calls overlapped none and had a p95 of 11,317 ms.
 
-## Proposal, for after December 31
+## Proposal, taken on December 24
 
-Effects are estimates from the records. None was tried.
+The orchestrator decided on December 24 to build changes 1 to 4 at once, not after December 31. The observation week
+had begun that day, so restarting it costs one or two days, while waiting costs a week: step 2 needs a full week on the
+changed hook in either case. The hook's memory also adds to the load on the workstation. The week restarts at the first
+UTC midnight after the change is live.
+
+The effects below are estimates from the records, written before anything was built.
 
 | Order | Change | Cost | Expected effect | What it gives up |
 | --- | --- | --- | --- | --- |
@@ -84,7 +89,7 @@ Effects are estimates from the records. None was tried.
 | 3 | Share one program across a patch on the shared route, grouped by checkout | A few lines in `editHookCall` and a fixture for that route | Less time for a patch of several files. The peak of one program stays. | Nothing known |
 | 4 | Run the advice after the refusals and the type reply | The order of work in `EditHook.task.ts` and a test | Type errors no longer lost to the advice. Memory stays the same. | The hint arrives later, or not at all when time runs out |
 
-**Recommended:** take 1 to 4 together in one pull request, so the hook changes version and any observation week restarts
+The recommendation was to take 1 to 4 together in one pull request, so the hook changes version and any observation week restarts
 once. Then read the new version for a week, with the load noted. If every call over 1 GiB went away, the rest of this
 sample would meet the memory ceiling and still miss the time ceiling at 7,188 ms. Change 1 is what would say why.
 
