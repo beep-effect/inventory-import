@@ -1957,7 +1957,7 @@ interface Unchanged {
 
 /** The copies behind verdicts read from every file: each proof with every story file. */
 const unchangedInFull = ({ mutants: judged, stories }: Judging): ReadonlyArray<Unchanged> =>
-  A.map(A.sort(A.dedupe(A.map(judged, (m) => m.proof)), O.makeOrder(Order.String)), (proof) => ({
+  A.map(A.sort(A.dedupe(A.map(judged, (m) => m.proof)), O.makeOrder(Order.String)), (proof): Unchanged => ({
     given: { proof, stories },
     passes: (took) => cases.BaselinePasses.make({ proof, took }),
     fails: ({ took, said }) => cases.BaselineFails.make({ proof, took, said })
@@ -1973,7 +1973,7 @@ const unchangedOnEvidence = (evidence: ReadonlyArray<GivenFiles>): ReadonlyArray
     ...A.map(proofs, (proof) => ({ proof: O.some(proof), stories: [] })),
     ...(A.isReadonlyArrayNonEmpty(stories) ? [{ proof: O.none(), stories }] : [])
   ]
-  return A.map(copies, (given) => ({
+  return A.map(copies, (given): Unchanged => ({
     given,
     passes: (took) => cases.EvidencePasses.make({ files: filesOf(given), took }),
     fails: ({ took, said }) => cases.EvidenceFails.make({ files: filesOf(given), took, said })
@@ -2217,6 +2217,13 @@ const judgedBy = (input: {
     compare: () => judgedBothWays(input.judging)
   })
 
+/**
+ * What a run with no mutant ends on. A part dealt by weight may hold none, and its line says so: the other parts have
+ * every mutant. Any other run left with none was asked for nothing.
+ */
+const nothingTaken = (parts: ReadonlyArray<MutantsFinding>): ReadonlyArray<MutantsFinding> =>
+  A.isReadonlyArrayEmpty(parts) ? alone(cases.NothingLeft.make({})) : []
+
 /** Leaves what a comparing run saw beside its results, for `mutants record`. */
 const writeObserved = Effect.fnUntraced(function* (input: {
   readonly path: string
@@ -2316,10 +2323,7 @@ export const mutants: {
     const { selection, chosen, leftOut, parts } = picked.success
     if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
     yield* Effect.forEach(parts, say, { concurrency: 1, discard: true })
-    // A part dealt by weight may hold nothing, and its line says so: the other parts have every mutant.
-    if (A.isReadonlyArrayEmpty(chosen)) {
-      return A.isReadonlyArrayEmpty(parts) ? alone(cases.NothingLeft.make({})) : A.empty()
-    }
+    if (A.isReadonlyArrayEmpty(chosen)) return nothingTaken(parts)
     if (MutantSelection.$is("List")(selection)) {
       return A.map(chosen, (m): MutantsFinding =>
         cases.Listed.make({ key: m.key, target: m.target, kind: m.kind, expect: m.expect, file: m.file })
