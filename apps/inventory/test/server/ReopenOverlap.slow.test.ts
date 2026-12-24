@@ -227,7 +227,7 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       expect(pressOf(during.press).seen).toBe(pressOf(closed.press).seen)
       // The first press waits for projection on the real clock. Keep the retry's deadline frozen until then.
       const opened = yield* Fiber.join(first)
-      const again = yield* delivering(Fiber.join(second))
+      const again = yield* second.pipe(Fiber.join, delivering)
       expect(again).toEqual(opened)
       yield* expectOneReopen({ closed, opened })
     })
@@ -256,7 +256,9 @@ layer(late.app, { timeout: "60 seconds" })("a reopen that stays behind", (it) =>
       const atLeast = yield* recordedReopen(closed)
       const retry = yield* reopen.pipe(Effect.forkScoped)
       yield* Effect.raceFirst(late.reading, Fiber.await(retry))
-      const [initial, repeated] = yield* delivering(Effect.all([Fiber.join(first), Fiber.join(retry)]))
+      const [initial, repeated] = yield* Effect.all([Fiber.join(first), Fiber.join(retry)], {
+        concurrency: 1
+      }).pipe(delivering)
       const refused = DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) })
       assertFailure(initial, refused)
       assertFailure(repeated, refused)
