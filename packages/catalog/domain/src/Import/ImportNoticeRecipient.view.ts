@@ -1,9 +1,10 @@
 /**
- * Keep the person who confirmed alongside each completion, even on delayed delivery.
+ * Keep each result with its confirmer and each correction with the people whose results it reverses.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -23,25 +24,28 @@ class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { 
       description: "The organization that staged the import"
     }),
     confirmation: S.OptionFromNullOr(ImportConfirmed.Event).annotateKey({
-      description: "The last standing confirmation"
+      description: "The plan whose item writes will supply the next result"
+    }),
+    standing: S.Array(S.String).annotateKey({
+      description: "Distinct members who confirmed since the last take-back, in order of first confirmation"
     }),
     correction: S.OptionFromNullOr(
       S.Struct({
         takeBack: Change.annotateKey({ description: "The change that started the take-back" }),
-        by: S.String.annotateKey({ description: "The member who confirmed the import" })
+        confirmers: S.Array(S.String).annotateKey({ description: "Members whose results the walk corrects" })
       })
-    ).annotateKey({ description: "The confirmation to correct when the walk finishes" })
-  }).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which member receives the next import result" }))
+    ).annotateKey({ description: "The people to notify when the walk finishes" })
+  }).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which members receive the next import notice" }))
 ) {}
 
 /**
- * The confirmer and the counts promised when they pressed Confirm
+ * The confirmer of each plan and the members affected by a take-back
  *
  * **Details**
  *
  * The view emits only finished writes and walks. Each delivery has the state at that event, so a later
- * confirmation cannot redirect a retry. Save the correction's recipient at the take-back press in case
- * another confirmation lands before the walk finishes. No address is kept here.
+ * confirmation cannot redirect a retry. A reopen keeps the standing confirmations. Each take-back moves
+ * their distinct members to that walk and starts a fresh list for the next one. No address is kept here.
  *
  * decision: 2026-12-23-the-confirmer-receives-the-import-correction
  *
@@ -56,17 +60,21 @@ export class ImportNoticeRecipient extends Domain.View(
     initial: ImportNoticeRecipientState.make({
       organizationId: O.none(),
       confirmation: O.none(),
+      standing: [],
       correction: O.none()
     }),
     evolve: {
       ImportStaged: (state, event) =>
         ImportNoticeRecipientState.make(Struct.assign(state, { organizationId: O.some(event.organizationId) })),
       ImportConfirmed: (state, event) =>
-        ImportNoticeRecipientState.make(Struct.assign(state, { confirmation: O.some(event) })),
+        ImportNoticeRecipientState.make(
+          Struct.assign(state, { confirmation: O.some(event), standing: A.union(state.standing, [event.by]) })
+        ),
       ImportTakenBack: (state, event) =>
         ImportNoticeRecipientState.make(
           Struct.assign(state, {
-            correction: O.map(state.confirmation, ({ by }) => ({ takeBack: event.change, by })),
+            correction: O.some({ takeBack: event.change, confirmers: state.standing }),
+            standing: [],
             confirmation: O.none()
           })
         ),
@@ -74,5 +82,7 @@ export class ImportNoticeRecipient extends Domain.View(
     },
     events: [ItemsWritten.Event, ItemsTakenBack.Event]
   },
-  $I.named("ImportNoticeRecipient", { description: "The confirmer and the counts promised when they pressed Confirm" })
+  $I.named("ImportNoticeRecipient", {
+    description: "The confirmer of each plan and the members affected by a take-back"
+  })
 ) {}

@@ -36,8 +36,10 @@ type Sender = {
  *
  * **Details**
  *
- * A reused key cannot deliver a second copy. Concurrent attempts and other transport failures leave
- * the event available for retry. Neither the address nor a provider response appears in the failure.
+ * Resend returns the original success for an identical retry. If the address or wording changes after
+ * the first send, the same key with a different body means the first notice already went out and no
+ * second copy is sent. Concurrent attempts and other transport failures leave the event available for
+ * retry. Neither the address nor a provider response appears in the failure.
  *
  * @see {@link Mailer} for the notices the templates receive
  * @category layers

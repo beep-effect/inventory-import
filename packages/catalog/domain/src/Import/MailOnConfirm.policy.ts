@@ -1,10 +1,11 @@
 /**
- * Notify the confirmer when the items have been written or taken back.
+ * Notify the confirmer of a completed write and every affected confirmer of a completed take-back.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
@@ -29,8 +30,8 @@ import { ImportNotice } from "./values/ImportNotice.value.ts"
  *
  * **Details**
  *
- * Both events use the stream and their own sequence. A redelivery keeps the same key, and the
- * correction cannot be mistaken for a retry of the confirmation.
+ * A written plan has one recipient. A take-back can reverse several members' plans, so each
+ * correction key includes the member id as well as the stream and sequence. A retry keeps each key.
  *
  * decision: 2026-12-23-the-confirmer-receives-the-import-correction
  *
@@ -48,7 +49,7 @@ const noticeOf = ({
   event
 }: TriggerOf<typeof MailOnConfirm>): O.Option<{
   readonly organizationId: string
-  readonly by: string
+  readonly confirmers: ReadonlyArray<string>
   readonly notice: ImportNotice
 }> => {
   const recipient = O.fromNullOr(source)
@@ -60,7 +61,7 @@ const noticeOf = ({
     return O.filter(state.confirmation, (pressed) => pressed.plan === event.plan).pipe(
       O.map((pressed) => ({
         organizationId,
-        by: pressed.by,
+        confirmers: [pressed.by],
         notice: ImportNotice.cases.ImportIn.make({
           created: event.created,
           updated: event.updated,
@@ -72,16 +73,16 @@ const noticeOf = ({
   }
   const { removed, restored, kept, keptReplaced } = event
   return O.filter(state.correction, (pressed) => pressed.takeBack === event.takeBack).pipe(
-    O.map(({ by }) => ({
+    O.map(({ confirmers }) => ({
       organizationId,
-      by,
+      confirmers,
       notice: ImportNotice.cases.ImportTakenBack.make({ removed, restored, kept, keptReplaced })
     }))
   )
 }
 
 /**
- * Resolve the confirmer in the import's organization at delivery and send the final counts.
+ * Resolve each confirmer in the import's organization at delivery and send the final counts.
  *
  * @see {@link MailOnConfirm} for the two events
  * @category layers
@@ -100,20 +101,29 @@ export const mailOnConfirm = (
       ): Effect.fn.Return<void, never, RuntimeContext> {
         const recipient = noticeOf(trigger)
         if (O.isNone(recipient)) return
-        const scope = O.all({
-          organizationId: OrganizationId.decodeOption(recipient.value.organizationId),
-          memberId: MemberId.decodeOption(recipient.value.by)
-        })
-        if (O.isNone(scope)) return
-        const address = yield* addressOf(scope.value).pipe(storageInBackground)
-        if (O.isNone(address)) return
+        const { notice, confirmers } = recipient.value
+        const organizationId = OrganizationId.decodeOption(recipient.value.organizationId)
+        if (O.isNone(organizationId)) return
         const { stream, seq } = trigger.envelope
-        yield* mailer.send({
-          organizationId: scope.value.organizationId,
-          to: address.value,
-          key: `${stream}/${seq}`,
-          notice: recipient.value.notice
+        const eventKey = `${stream}/${seq}`
+        const send = Effect.fnUntraced(function* (by: string): Effect.fn.Return<void, never, RuntimeContext> {
+          const memberId = MemberId.decodeOption(by)
+          if (O.isNone(memberId)) return
+          const address = yield* addressOf({ organizationId: organizationId.value, memberId: memberId.value }).pipe(
+            storageInBackground
+          )
+          if (O.isNone(address)) return
+          yield* mailer.send({
+            organizationId: organizationId.value,
+            to: address.value,
+            key: ImportNotice.guards.ImportTakenBack(notice) ? `${eventKey}/${memberId.value}` : eventKey,
+            notice
+          })
         })
+        // Try everyone even when one address lookup or send fails. Fail the delivery afterwards
+        // so the host retries it with the same keys for everyone who already received their copy.
+        const attempts = yield* Effect.forEach(confirmers, (by) => Effect.exit(send(by)), { concurrency: 1 })
+        yield* Exit.asVoidAll(attempts)
       })
     })
   )

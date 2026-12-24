@@ -8,6 +8,7 @@ import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -23,8 +24,10 @@ import { ImportNoticeRecipient } from "@inventory/catalog-domain/Import/ImportNo
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
@@ -33,6 +36,7 @@ import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNoti
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { MailOnConfirm, mailOnConfirm } from "../src/Import/MailOnConfirm.policy.ts"
 import { RowKey } from "../src/values/RowKey.id.ts"
@@ -48,6 +52,7 @@ const organizationId = OrganizationId.make("org_prairie")
 const by = MemberId.make("ana")
 const accepted = { delivery: "Sent" } as const
 const editor = S.decodeOption(Email)("ana@example.test")
+const otherEditor = S.decodeOption(Email)("bo@example.test")
 const importId = ImportId.make("00000000-0000-4000-8000-000000000046")
 const life = Import.ref(importId)
 const counts = { created: 146, updated: 3, already: 0, notImported: 2 }
@@ -100,8 +105,9 @@ const notice = [
   }),
   Story.succeed(ImportMailer.send, accepted)
 ] as const
+const address = (member: MemberId) => (member === by ? editor : member === taker ? otherEditor : O.none())
 const resolveImport = mailOnConfirm((scope) =>
-  Effect.succeed(scope.organizationId === organizationId && scope.memberId === by ? editor : O.none())
+  Effect.succeed(scope.organizationId === organizationId ? address(scope.memberId) : O.none())
 )
 const imports = Story.make(ImportNotices, { layer: resolveImport, stub: [ImportMailer] })
 const correction = [
@@ -129,7 +135,7 @@ const correctionNotice = [
   Story.call(ImportMailer.send, {
     organizationId,
     to: O.getOrThrow(editor),
-    key: `ImportNoticeRecipient/${importId}/2`,
+    key: `ImportNoticeRecipient/${importId}/2/ana`,
     notice: ImportNotice.cases.ImportTakenBack.make(reversed)
   }),
   Story.succeed(ImportMailer.send, accepted)
@@ -157,3 +163,154 @@ it.effect("skips an import when the member cannot be resolved in that organizati
     ...correction
   )
 )
+
+// The next plan imports one more row. Its result belongs only to the member who pressed it.
+const confirmAgain = ({
+  member,
+  seen,
+  sequence
+}: {
+  readonly member: MemberId
+  readonly seen: number
+  readonly sequence: number
+}) => {
+  const plan = "confirm-again"
+  const totals = { created: 1, updated: 0, already: 150, notImported: 0 }
+  const completed = { plan, created: 1, updated: 0, skipped: [] }
+  return [
+    Story.provide(
+      CatalogActor.CurrentActor,
+      CatalogActor.Actor.make({
+        organizationId,
+        memberId: member,
+        name: member === by ? "Ana" : "Bo",
+        role: "editor",
+        agent: O.none()
+      })
+    ),
+    Story.when(ReopenImport.Command.make({ importId, seen })),
+    Story.then(life, ImportReopened.Event.make({ change: seen + 1, by: member })),
+    Story.when(
+      ConfirmImport.Command.make({
+        importId,
+        planId: plan,
+        seen: seen + 1,
+        planAt: seen + 1,
+        shown: "again",
+        plan: "again",
+        ...totals
+      })
+    ),
+    Story.then(life, ImportConfirmed.Event.make({ change: seen + 2, plan, by: member, ...totals })),
+    Story.when(MarkItemsWritten.Command.make({ importId, ...completed })),
+    Story.then(life, ItemsWritten.Event.make(completed)),
+    Story.call(ImportMailer.send, {
+      organizationId,
+      to: O.getOrThrow(address(member)),
+      key: `ImportNoticeRecipient/${importId}/${sequence}`,
+      notice: ImportNotice.cases.ImportIn.make(totals)
+    }),
+    Story.succeed(ImportMailer.send, accepted)
+  ] as const
+}
+
+const reverseAll = ({
+  seen,
+  since,
+  removed,
+  restored
+}: {
+  readonly seen: number
+  readonly since: number
+  readonly removed: number
+  readonly restored: number
+}) => {
+  const change = seen + 1
+  const totals = { removed, restored, kept: 0, keptReplaced: 0 }
+  const completed = { takeBack: change, ...totals, keptRows: [] }
+  return [
+    Story.provide(
+      CatalogActor.CurrentActor,
+      CatalogActor.Actor.make({
+        organizationId,
+        memberId: taker,
+        name: "Bo",
+        role: "editor",
+        agent: O.none()
+      })
+    ),
+    Story.when(TakeBackImport.Command.make({ importId, seen, kept: 0, keptReplaced: 0 })),
+    Story.then(life, ImportTakenBack.Event.make({ change, by: taker, since, ...totals })),
+    Story.when(MarkItemsTakenBack.Command.make({ importId, ...completed })),
+    Story.then(life, ItemsTakenBack.Event.make({ by: taker, ...completed }))
+  ] as const
+}
+
+const bothPlans = [
+  ...confirmation,
+  ...notice,
+  ...confirmAgain({ member: taker, seen: 1, sequence: 2 }),
+  ...reverseAll({ seen: 3, since: 0, removed: 146, restored: 2 })
+] as const
+const bothCounts = ImportNotice.cases.ImportTakenBack.make({ removed: 146, restored: 2, kept: 0, keptReplaced: 0 })
+const forAna = Story.call(ImportMailer.send, {
+  organizationId,
+  to: O.getOrThrow(editor),
+  key: `ImportNoticeRecipient/${importId}/3/ana`,
+  notice: bothCounts
+})
+const forBo = Story.call(ImportMailer.send, {
+  organizationId,
+  to: O.getOrThrow(otherEditor),
+  key: `ImportNoticeRecipient/${importId}/3/bo`,
+  notice: bothCounts
+})
+const sent = Story.succeed(ImportMailer.send, accepted)
+
+it.effect("corrects both Ana's and Bo's results when one take-back reverses their two plans", () =>
+  imports(...bothPlans, forAna, sent, forBo, sent)
+)
+
+it.effect("sends Ana only one correction for two plans she confirmed", () =>
+  imports(
+    ...confirmation,
+    ...notice,
+    ...confirmAgain({ member: by, seen: 1, sequence: 2 }),
+    ...reverseAll({ seen: 3, since: 0, removed: 146, restored: 2 }),
+    forAna,
+    sent
+  )
+)
+
+it.effect("a second take-back corrects only Bo's new plan after Ana's was already reversed", () =>
+  imports(
+    ...confirmation,
+    ...notice,
+    ...correction,
+    ...correctionNotice,
+    ...confirmAgain({ member: taker, seen: 2, sequence: 3 }),
+    ...reverseAll({ seen: 4, since: 2, removed: 2, restored: 0 }),
+    Story.call(ImportMailer.send, {
+      organizationId,
+      to: O.getOrThrow(otherEditor),
+      key: `ImportNoticeRecipient/${importId}/4/bo`,
+      notice: ImportNotice.cases.ImportTakenBack.make({ removed: 2, restored: 0, kept: 0, keptReplaced: 0 })
+    }),
+    sent
+  )
+)
+
+it.effect("tries Bo even when Ana's send fails and keeps both keys when the host retries", () => {
+  const retry = MailOnConfirm.toLayer(MailOnConfirm, { retry: Schedule.once }).pipe(Layer.provide(resolveImport))
+  return Story.make(ImportNotices, { layer: retry, stub: [ImportMailer] })(
+    ...bothPlans,
+    forAna,
+    Story.die(ImportMailer.send, Invariant.make({ message: "The transport failed" })),
+    forBo,
+    sent,
+    forAna,
+    sent,
+    forBo,
+    sent
+  )
+})
