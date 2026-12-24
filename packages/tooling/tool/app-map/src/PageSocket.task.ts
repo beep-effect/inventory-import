@@ -9,13 +9,10 @@ import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 
-import type { BrowserContext, Frame, Page } from "playwright-core"
-
-import { JsonValue } from "@beep/schema/Wire"
+import type { BrowserContext, Frame, JSHandle, Page } from "playwright-core"
 
 import { peerConstructors, refuseConstructors } from "./BrowserGuard.task.ts"
 import { PageSocketRequest } from "./PageSocket.schema.ts"
@@ -38,7 +35,16 @@ type Handler = Parameters<PageSocketsShape["install"]>[0]["handle"]
 const installed = new WeakMap<BrowserContext, { handle: Handler }>()
 const failure = "Could not install the document socket guard."
 
+type Receiver = JSHandle<(event: S.JsonObject) => void>
+
+const releaseReceiver = (receiver: Receiver) =>
+  Effect.tryPromise({ try: () => receiver.dispose(), catch: () => failure }).pipe(
+    Effect.ignore({ log: "Debug", message: "The socket document already released its event receiver" })
+  )
+
 interface Entry {
+  readonly start: Effect.Effect<void>
+  readonly checkDocument: () => void
   readonly page: PageSocket
   readonly receive: (command: PageSocketRequest) => void
   readonly dispose: () => void
@@ -47,6 +53,7 @@ interface Entry {
 const entry = (input: {
   readonly frame: Frame
   readonly request: Extract<PageSocketRequest, { _tag: "Open" }>
+  readonly handle: Handler
   readonly remove: () => void
   readonly fork: (effect: Effect.Effect<void>) => void
 }): Entry => {
@@ -54,21 +61,41 @@ const entry = (input: {
   const { id, url, protocols } = request
   let live = true
   let onMessage: Parameters<SocketPeer["onMessage"]>[0] = () => undefined
-  let onClose: Parameters<SocketPeer["onClose"]>[0] = () => undefined
+  let pendingClose: { readonly code: number; readonly reason: string } | undefined
+  let onClose: Parameters<SocketPeer["onClose"]>[0] = (code, reason) => {
+    pendingClose = { code, reason }
+  }
+  let receiver: Receiver | undefined
   const dispose = () => {
     if (!live) return
     live = false
     remove()
+    if (receiver !== undefined) fork(releaseReceiver(receiver))
     onClose(1000, "")
   }
   const delivery = Semaphore.makeUnsafe(1)
+  // The handle belongs to the original execution context. Frame.evaluate would send a queued
+  // reply to the next document if navigation won the race with delivery.
   const notify = (event: S.JsonObject) => {
-    const encoded = JsonValue.FromJson.encodeResult({ id, event })
-    if (Result.isFailure(encoded)) return dispose()
-    const source = "globalThis.__mapSocketEvent(" + encoded.success + ")"
+    const target = receiver
+    if (target === undefined) return dispose()
     fork(
-      Effect.tryPromise({ try: () => frame.evaluate(source), catch: () => failure }).pipe(
-        delivery.withPermits(1),
+      Effect.tryPromise({
+        try: () => target.evaluate((deliver, packet) => deliver(packet), event),
+        catch: () => failure
+      }).pipe(
+        Effect.asVoid,
+        Effect.catch(() => Effect.sync(dispose)),
+        Effect.ensuring(event["type"] === "close" ? releaseReceiver(target) : Effect.void),
+        delivery.withPermits(1)
+      )
+    )
+  }
+  const checkDocument = () => {
+    const target = receiver
+    if (target === undefined) return dispose()
+    fork(
+      Effect.tryPromise({ try: () => target.evaluate(() => true), catch: () => failure }).pipe(
         Effect.asVoid,
         Effect.catch(() => Effect.sync(dispose))
       )
@@ -108,9 +135,25 @@ const entry = (input: {
     },
     onClose: (listener) => {
       onClose = listener
+      if (pendingClose !== undefined) listener(pendingClose.code, pendingClose.reason)
     }
   }
-  return { page, receive, dispose }
+  const start = Effect.gen(function* () {
+    // The schema confines the embedded id to exactly 32 hexadecimal characters.
+    const target = yield* Effect.tryPromise({
+      try: () => frame.evaluateHandle<(event: S.JsonObject) => void>('globalThis.__mapSocketReceiver("' + id + '")'),
+      catch: () => failure
+    })
+    if (!live) return yield* releaseReceiver(target)
+    receiver = target
+    const present = yield* Effect.tryPromise({
+      try: () => target.evaluate((deliver) => typeof deliver === "function"),
+      catch: () => failure
+    })
+    if (!present || !live) return dispose()
+    yield* input.handle(page)
+  }).pipe(Effect.catch(() => Effect.sync(dispose)))
+  return { page, receive, dispose, start, checkDocument }
 }
 
 const binding = (input: {
@@ -126,7 +169,11 @@ const binding = (input: {
   }
   const watch = (page: Page) => {
     page.on("framedetached", (frame) => dispose((owner) => owner === frame))
-    page.on("framenavigated", (frame) => dispose((owner) => owner === frame))
+    page.on("framenavigated", (frame) => {
+      for (const item of entries.pipe(MutableHashMap.values, A.fromIterable)) {
+        if (item.page.frame === frame) item.checkDocument()
+      }
+    })
     page.once("close", () => dispose((owner) => owner.page() === page))
   }
   input.context.on("page", watch)
@@ -143,9 +190,15 @@ const binding = (input: {
       return true
     }
     if (!PageSocketRequest.guards.Open(request)) return false
-    const item = entry({ frame, request, remove: () => MutableHashMap.remove(entries, request.id), fork: input.fork })
+    const item = entry({
+      frame,
+      request,
+      handle: input.policy.handle,
+      remove: () => MutableHashMap.remove(entries, request.id),
+      fork: input.fork
+    })
     MutableHashMap.set(entries, request.id, item)
-    input.fork(input.policy.handle(item.page))
+    input.fork(item.start)
     return true
   }
 }

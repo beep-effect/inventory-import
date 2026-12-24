@@ -117,5 +117,5 @@ export const socketScript = `(() => {
       }
     })
   }
-  Object.defineProperty(globalThis, "__mapSocketEvent", {value:({id,event}) => sockets.get(id)?.(event)})
+  Object.defineProperty(globalThis, "__mapSocketReceiver", {value:id => sockets.get(id)})
 })()`

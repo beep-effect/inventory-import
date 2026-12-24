@@ -94,6 +94,7 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
         ws.onmessage = event => {
           if (event.data instanceof Blob) {
             seen.push("blob", event.data.size)
+            location.hash = "same-document"
             ws.binaryType = "arraybuffer"
             ws.send("again")
           } else {

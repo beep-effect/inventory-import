@@ -16,7 +16,9 @@ The recorder opens the connection after admission. It reads cookies for the dest
 context, including HttpOnly cookies, and supplies the document origin, Chrome user agent and protocols.
 The platform's NodeWS adapter exposes negotiation and close events needed by the page. A failed handshake
 produces an error followed by an abnormal close. Stream recording takes the owner's frames as source zero.
-The browser's other stream sources start at one. Closing a page or detaching its frame releases the peer.
+The browser's other stream sources start at one. The owner delivers events through a handle bound to the original document.
+Closing a page, replacing its document or detaching its frame releases the peer. A same-document history
+change keeps the handle valid.
 
 ## Why Chrome gets a refusing proxy
 
@@ -47,5 +49,4 @@ A passing run is required before treating any of these cases as verified.
 Cookie selection is conservative. Partitioned cookies are omitted and hosts with different names or schemes
 receive only SameSite=None cookies. An inherited blank frame uses its parent URL for origin. Sandboxed opaque
 origins, browser-specific cookie exceptions and user-agent overrides lack parity evidence. The page reports
-bytes waiting for the binding, not the kernel send queue. Frame navigation closes the peer, including
-same-document navigation. A service relying on any of these differences needs a separate fixture.
+bytes waiting for the binding, not the kernel send queue. A service relying on any of these differences needs a separate fixture.
