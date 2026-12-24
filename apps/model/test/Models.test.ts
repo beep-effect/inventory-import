@@ -422,11 +422,13 @@ describe("how the Worker hosts the usage model", () => {
 
 describe("how the Worker hosts the catalog model", () => {
   it.effect(
-    "registers ImportStatus without backfilling it or taking over legacy data",
+    "registers ImportStatus without backfilling it or taking over legacy data, and fills ItemsSettled at the deploy that adds it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const hosted = yield* startedWith(CatalogHosted.pipe(Layer.provide(CatalogTwins)))
       expect(HashSet.has(hosted.consumers, "view:ImportStatus")).toBe(true)
       expect(HashSet.has(hosted.backfilled, "view:ImportStatus")).toBe(false)
+      expect(HashSet.has(hosted.consumers, "view:ItemsSettled")).toBe(true)
+      expect(HashSet.has(hosted.backfilled, "view:ItemsSettled")).toBe(true)
       expect(hosted.legacyData).toBe(false)
     })
   )

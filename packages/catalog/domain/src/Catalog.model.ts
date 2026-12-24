@@ -84,6 +84,7 @@ import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.
 import { ImportHistoryWriter, ImportHistoryWriterLive } from "./Import/ImportHistoryWriter.projection.ts"
 import type { ImportListStore } from "./Import/ImportListStore.port.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
+import { ItemsSettled, ItemsSettledLive } from "./Import/ItemsSettled.view.ts"
 import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
 import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
 import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
@@ -141,7 +142,7 @@ export class Catalog extends Domain.Model(
   {
     aggregates: [Import, Row, Group, Item, Upload],
     decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
-    views: [ImportStatus],
+    views: [ImportStatus, ItemsSettled],
     streams: [ImportActs, ImportHistory],
     projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems, SuggestionPass],
@@ -280,7 +281,7 @@ export type CatalogHosted =
   typeof Catalog extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * What the model's blocks need to be hosted, merged: the validators of `ImportStatus`, `ImportActs` and `ImportHistory`, the handlers
+ * What the model's blocks need to be hosted, merged: the validators of `ImportStatus`, `ItemsSettled`, `ImportActs` and `ImportHistory`, the handlers
  * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
  * the plan store, the held items and the batch and result stores beside the draft and item stores, plus its workflow
  * engine, the external systems a suggestion pass uses and the team's channel for import notices. Its type is
@@ -292,6 +293,7 @@ export type CatalogHosted =
 export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPorts | CatalogHosted | WorkflowEngine> =
   Layer.mergeAll(
     ImportStatusLive,
+    ItemsSettledLive,
     ImportActsLive,
     ImportHistoryLive,
     ItemRowsLive,

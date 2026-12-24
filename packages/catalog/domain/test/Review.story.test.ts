@@ -74,6 +74,7 @@ import {
   ReviewMovedOn,
   StillBeingTakenBack
 } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ItemsSettled } from "@inventory/catalog-domain/Import/ItemsSettled.view"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import {
   CountsDoNotAddUp,
@@ -1325,10 +1326,14 @@ it.effect(
       Story.provide(CurrentActor, ana),
       Story.when(MarkItemsTakenBack.Command.make({ ...walk, takeBack: 9 })),
       Story.then(life),
+      // The confirm's items were counted once they were written; the press of Take back alone is not counted.
+      Story.view(ItemsSettled, "org_prairie", { settled: 1 }),
       Story.when(MarkItemsTakenBack.Command.make(walk)),
       Story.then(life, ItemsTakenBack.Event.make({ ...walk, by: "ana" })),
+      Story.view(ItemsSettled, "org_prairie", { settled: 2 }),
       Story.when(MarkItemsTakenBack.Command.make(walk)),
-      Story.then(life)
+      Story.then(life),
+      Story.view(ItemsSettled, "org_prairie", { settled: 2 })
     )
   }
 )

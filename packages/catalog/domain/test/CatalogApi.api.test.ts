@@ -347,12 +347,13 @@ const named = (said: unknown): string =>
 
 /**
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
- * not refused: `ImportStatus.api.test.ts`, `ImportHistory.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
+ * not refused: `ImportStatus.api.test.ts`, `ItemsSettled.api.test.ts`, `ImportHistory.test.ts`, `ImportReview.api.test.ts`, `MySteps.api.test.ts`, for the Result step's
  * two, `ImportResultCounts.test.ts`, for what a take-back would do now, `TakeBackPreview.test.ts`, and for the Items
  * page's three, `ItemQueries.api.test.ts`, and for the two lists of imports, `ImportLists.api.test.ts`. A read served later with no test of its own still fails here by name.
  */
 const readsHeldElsewhere = [
   "ImportStatus",
+  "ItemsSettled",
   "ImportActs",
   "ImportHistory",
   "ImportReview",
