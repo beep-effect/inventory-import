@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:97bccc035f03ea7c0f314568d38a39c1593b57a8ea8af7e205a2374c63b77bda",
+  "review_key": "similar-code:review:v1:1350a336e3e06a7dd5c0147971bbbbbd09270b8490c759fe37fa6d23607cdb3c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Census.fixture leaves the rerun out of the job readings and separates main from release pushes to measure first attempts and response times. CensusPulls.fixture includes billed work from reruns and cancellations and supplies pull request merge dates to calculate minutes per merge. A shared fixture would couple two different counting rules."
+}
