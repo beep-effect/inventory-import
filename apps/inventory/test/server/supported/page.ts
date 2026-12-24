@@ -71,14 +71,9 @@ export const replies = {
 } as const
 
 /**
- * The browser's ItemPage decoder with its original fields.
+ * The browser's ItemPage decoder with its original fields. Check the captured wire schema first so changing
+ * the shared StoredItem codec cannot silently relax the old row requirements.
  *
- * **Details**
- *
- * Check the captured wire schema first so changing the shared {@link StoredItem} codec cannot silently relax
- * the old row requirements.
- *
- * @see {@link BrowserPage.Encoded} for the `data`, `pageCount` and `total` fields
  * @category models
  */
 export class BrowserPage extends S.Opaque<BrowserPage, { readonly brand: unique symbol }>()(
@@ -93,7 +88,6 @@ export declare namespace BrowserPage {
   /**
    * The page on the wire before the browser reads its items.
    *
-   * @see {@link BrowserPage} for the schema that checks the `data`, `pageCount` and `total` fields
    * @category models
    */
   export interface Encoded {
