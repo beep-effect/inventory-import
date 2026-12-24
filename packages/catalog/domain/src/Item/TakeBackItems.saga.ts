@@ -25,13 +25,10 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { ItemPieceWrites } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
-import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { StagedConfirmPlan } from "../Confirm/values/StagedConfirmPlan.value.ts"
-import { CatalogueHistory } from "../Import/CatalogueHistory.external.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.command.ts"
@@ -40,6 +37,7 @@ import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { TakeBackStep, Walked } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
+import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
@@ -47,9 +45,8 @@ import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { takenBackEntry } from "./CatalogueCapture.rules.ts"
 import { HeldItems } from "./HeldItems.port.ts"
-import { Item } from "./Item.aggregate.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
-import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
+import { pieceCaughtUp } from "./ItemRows.projection.ts"
 import { itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
@@ -121,12 +118,7 @@ export class TakeBackItems extends Domain.Saga(
  */
 export const TakeBackItemsLive = TakeBackItems.toLayer(
   Effect.gen(function* () {
-    const gate = yield* Effect.serviceOption(ItemPieceWrites)
-    const history = yield* Effect.serviceOption(CatalogueHistory)
-    const imports = yield* Import
-    const items = yield* Item
-    const itemRows = yield* ItemRows.Progress
-    const plans = yield* ConfirmPlanStore
+    const { gate, history, imports, items, itemRows, plans } = yield* itemSagaServices
     const held = yield* HeldItems
     return Effect.fn("TakeBackItems.run")(function* ({
       importId,

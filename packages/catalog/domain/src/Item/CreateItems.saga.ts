@@ -23,13 +23,10 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { ItemPieceWrites } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
-import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
-import { CatalogueHistory } from "../Import/CatalogueHistory.external.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
@@ -38,6 +35,7 @@ import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { WriteOutcome } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
+import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
@@ -46,8 +44,7 @@ import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import { confirmedEntry } from "./CatalogueCapture.rules.ts"
-import { Item } from "./Item.aggregate.ts"
-import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
+import { pieceCaughtUp } from "./ItemRows.projection.ts"
 import { itemKeyOf } from "./ItemText.schema.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
@@ -107,12 +104,7 @@ export class CreateItems extends Domain.Saga(
  */
 export const CreateItemsLive = CreateItems.toLayer(
   Effect.gen(function* () {
-    const gate = yield* Effect.serviceOption(ItemPieceWrites)
-    const history = yield* Effect.serviceOption(CatalogueHistory)
-    const imports = yield* Import
-    const items = yield* Item
-    const itemRows = yield* ItemRows.Progress
-    const plans = yield* ConfirmPlanStore
+    const { gate, history, imports, items, itemRows, plans } = yield* itemSagaServices
     type Press = { readonly organizationId: string; readonly importId: ImportKey; readonly confirmId: ConfirmId }
     type Steps = RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     const acceptedPress = Effect.fn("CreateItems.acceptedPress")(function* ({
