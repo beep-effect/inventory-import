@@ -509,7 +509,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: "CI slow tests (app-map attack)",
           args: checked(["test:slow:second", ...slowAppMapAttackFilters, ...slowOptions]),
           ceilings: twoWorkers
-        }
+        },
+        { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
       ]
     ],
     [
@@ -523,8 +524,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
         { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
         { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
-        { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] },
-        { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
+        { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] }
       ]
     ],
     [selected.prove, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],

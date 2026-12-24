@@ -156,13 +156,14 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   holding `second` and the live test, and `slow-app-third`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
   three lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
-  workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts` and the smaller packages) and
+  workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts`, the smaller packages, and the
+  `DataGrid` extra) and
   `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). The sixth (`slow-app-map-attack`) runs
-  `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second`, whose `test/SlowSets.test.ts` checks that each
-  slow file belongs to exactly one set.
+  `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second` with the `SystemChrome` extra, whose
+  `test/SlowSets.test.ts` checks that each slow file belongs to exactly one set.
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
   `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
-  `BrowserHandoff`, and the `DataGrid` extra).
+  `BrowserHandoff`).
   The `model` matrix runs proofs, the search, the two fold sets and the two mutant samples. The fold's files are in
   two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
   `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample

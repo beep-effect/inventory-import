@@ -498,17 +498,17 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "slow-grid",
-    name: "Slow tests (app-map and small packages)",
+    name: "Slow tests (app-map, small packages and the data grid)",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
       selection: PackageSelection.cases.AllBut.make({ packages: [appPackage, repoCli, accessHost], folders: [] }),
       slowSet: O.none(),
-      extras: []
+      extras: ["DataGrid"]
     }),
     runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
-    weight: 115, // Estimate until the next census.
+    weight: 171, // Estimate: slow tests (~56 s) plus the data grid (~115 s).
     alone: O.none()
   }),
   Partition.make({
@@ -534,7 +534,7 @@ export const partitions: ReadonlyArray<Partition> = [
       tasks: ["test:slow:second"],
       selection: PackageSelection.cases.Named.make({ packages: ["@beep/app-map"] }),
       slowSet: O.none(),
-      extras: []
+      extras: ["SystemChrome"]
     }),
     runner: slowTests({ times: "turbo-runs-slow-app-map-attack" }),
     reach: profiled("slow"),
@@ -614,15 +614,15 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "journeys-third",
-    name: "Browser accounts, handoff and data grid",
+    name: "Browser accounts and handoff",
     required: "Check",
     work: PartitionWork.cases.Journeys.make({
       journeys: ["BrowserAccounts", "BrowserHandoff"],
-      extras: ["DataGrid"]
+      extras: []
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    weight: 168, // Estimate until the next census.
+    weight: 112, // Estimate from the measured BrowserAccounts and BrowserHandoff steps.
     alone: O.none()
   }),
   Partition.make({

@@ -311,6 +311,7 @@ const extraJourneyName: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   StartupCpu: O.none(),
   DataGrid: O.some("GridKeys"),
   UiVerification: O.some("UiVerification"),
+  SystemChrome: O.none(),
   JavaFromPin: O.none()
 }
 

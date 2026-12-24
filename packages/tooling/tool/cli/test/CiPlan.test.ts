@@ -380,10 +380,10 @@ describe("the partition table", () => {
     ])
 
     const doubleGridTable = A.map(partitions, (partition) =>
-      partition.id === "slow-grid" && PartitionWork.guards.Turbo(partition.work)
+      partition.id === "journeys-third" && PartitionWork.guards.Journeys(partition.work)
         ? Partition.make(
             Struct.assign(partition, {
-              work: PartitionWork.cases.Turbo.make(Struct.assign(partition.work, { extras: ["DataGrid"] as const }))
+              work: PartitionWork.cases.Journeys.make(Struct.assign(partition.work, { extras: ["DataGrid"] as const }))
             })
           )
         : partition
@@ -841,8 +841,8 @@ describe("the jobs of the workflow", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["rest-docs"],
       ["journeys-second"],
+      ["slow-grid"],
       ["two-reviewers"],
-      ["journeys-third"],
       ["rest-others"],
       ["rest-app"],
       ["rest-app-companions"],
@@ -852,7 +852,7 @@ describe("the jobs of the workflow", () => {
       ["cli-tests-second"],
       ["slow-app-map-attack"],
       ["web"],
-      ["slow-grid"],
+      ["journeys-third"],
       ["rest-drivers"],
       ["rest-modeling-heavy"],
       ["rest-modeling"],
@@ -1292,14 +1292,11 @@ describe("the check an allocated job runs on its plan", () => {
       }),
       table: partitions
     })
-    const journeysThirdAlloc = A.findFirst(
-      appTransitPlan.allocated,
-      (entry) => entry.partition === "journeys-third"
-    ).pipe(O.getOrThrow)
-    const journeysThirdPartition = A.findFirst(partitions, (p) => p.id === "journeys-third").pipe(O.getOrThrow)
-    expect(partitionExtrasFor({ partition: journeysThirdPartition, tasks: journeysThirdAlloc.tasks })).toEqual([
-      "DataGrid"
-    ])
+    const slowGridAlloc = A.findFirst(appTransitPlan.allocated, (entry) => entry.partition === "slow-grid").pipe(
+      O.getOrThrow
+    )
+    const slowGridPartition = A.findFirst(partitions, (p) => p.id === "slow-grid").pipe(O.getOrThrow)
+    expect(partitionExtrasFor({ partition: slowGridPartition, tasks: slowGridAlloc.tasks })).toEqual(["DataGrid"])
 
     const uiPackages = [
       ...packages,
@@ -1343,6 +1340,9 @@ describe("the check an allocated job runs on its plan", () => {
     expect(extrasForChange("merge_group")("package.json")).toContain("UiVerification")
     expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).toContain("UiVerification")
     expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).not.toContain("DataGrid")
+    expect(extrasForChange("pull_request")("vitest.shared.ts")).toContain("DataGrid")
+    expect(extrasForChange("pull_request")("apps/inventory/src/router.tsx")).toContain("DataGrid")
+    expect(extrasForChange("merge_group")("vitest.shared.ts")).toContain("DataGrid")
 
     const monotonePlan = planFor({
       event: "pull_request",

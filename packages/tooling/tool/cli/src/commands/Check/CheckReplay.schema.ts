@@ -37,7 +37,7 @@ export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray
   ],
   web: ["Check and test the catalog's screens"],
   slow: [
-    "Slow tests (app-map and small packages)",
+    "Slow tests (app-map, small packages and the data grid)",
     "Slow tests (CLI and access host)",
     "The app-map attack slow tests",
     "The app's slow tests, the first set",
@@ -55,11 +55,7 @@ export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray
     "A sample of the catalog model's mutants"
   ],
   reason: ["The reasoner on the vocabulary"],
-  "two-reviewers": [
-    "Two reviewers on one draft",
-    "Import series and API reference",
-    "Browser accounts, handoff and data grid"
-  ],
+  "two-reviewers": ["Two reviewers on one draft", "Import series and API reference", "Browser accounts and handoff"],
   preview: ["Preview"],
   fallow: ["Fallow audit"]
 }

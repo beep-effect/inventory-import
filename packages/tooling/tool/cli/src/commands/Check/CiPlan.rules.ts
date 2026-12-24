@@ -80,7 +80,10 @@ const partitionExtraTargets: ReadonlyArray<{
   readonly task: string
   readonly workspace: string
   readonly targetTask: string
-}> = [{ partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" }]
+}> = [
+  { partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" },
+  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/app", targetTask: "transit" }
+]
 
 const extraTaskTargets = (input: {
   readonly partitionId: PartitionId
@@ -245,8 +248,9 @@ export const partitionTasks = (partition: Partition): ReadonlyArray<string> =>
 const extraRequiredTask: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   StaticReference: O.some("build"),
   StartupCpu: O.some("build"),
-  DataGrid: O.none(),
+  DataGrid: O.some("test:slow"),
   UiVerification: O.some("test"),
+  SystemChrome: O.none(),
   Ripgrep: O.some("test:second"),
   JavaFromPin: O.some("reason")
 }
