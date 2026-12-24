@@ -102,7 +102,7 @@ export const captureCommand = Command.make(
     ),
     driverEndpoint: Flag.Boolean("driver-endpoint").pipe(
       Flag.withDescription(
-        "Open a debugging port on 127.0.0.1 in the recording browser and print it as one JSON line once recording starts, so one driver acts inside the guarded browser. The port closes with the session."
+        "Print a filtered loopback CDP endpoint as one JSON line once recording starts. One driver can attach at a time. Unsupported commands stop capture and the relay closes with the session."
       ),
       Flag.withDefault(false)
     ),

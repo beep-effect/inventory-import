@@ -26,6 +26,19 @@ const endsAfterThree = Effect.fnUntraced(function* (refused: CaptureRefusal): Ef
 
 describe("a capture's refusals", () => {
   it.effect(
+    "records the first driver refusal and stops immediately",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const control = yield* captureRefusals({ hosts })
+      control.refuseDriver("Unsupported command Network.loadNetworkResource")
+      const receipt = yield* control.receipt.pipe(Effect.orDie)
+      expect(control.isStopped()).toBe(true)
+      expect(receipt).toContain("Network.loadNetworkResource")
+      expect(receipt).toContain('"stopped":true')
+      expect(receipt).toContain('"count":1')
+    })
+  )
+
+  it.effect(
     "end the session at the third of one kind, on the target's hosts and for a write elsewhere",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const kinds: ReadonlyArray<CaptureRefusal> = [
