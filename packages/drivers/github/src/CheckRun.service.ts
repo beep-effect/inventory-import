@@ -120,6 +120,7 @@ export declare namespace AnnotationLevel {
  * ```
  *
  * @see {@link Annotation.Encoded} for fields such as `path` and `startLine`
+ * @see {@link AnnotationLevel} for the notice, warning and failure levels for a finding
  * @category models
  */
 export class Annotation extends S.Opaque<Annotation, { readonly brand: unique symbol }>()(
@@ -326,8 +327,9 @@ const capBytes = (value: string): string => {
  *
  * **Details**
  *
- * Selected from the same authenticated check-run response. This metadata is not authentication by itself: a trusted
- * consumer verifies the client authority, the exact App, the head and the publication binding before acting.
+ * The authenticated response supplies the native identity on {@link CheckRunRef}. This metadata is not
+ * authentication by itself: a trusted consumer verifies the client authority, the exact App, the head and the
+ * publication binding before acting.
  *
  * **Example** (Describe a native identity)
  *
@@ -396,7 +398,8 @@ export declare namespace CheckRunNativeIdentity {
  * **Details**
  *
  * Supplied when creating or concluding an owned check run. GitHub's external id is a correlation field, not a
- * uniqueness or retry fence: an ambiguous publication still needs durable local fencing and a native read back.
+ * uniqueness or retry fence: an ambiguous publication still needs durable local fencing and a read back through
+ * {@link CheckRunNativeIdentity}.
  *
  * **Example** (Bind a publication reference)
  *

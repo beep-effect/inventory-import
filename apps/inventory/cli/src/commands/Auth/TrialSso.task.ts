@@ -66,12 +66,12 @@ const EntraDomain = S.String.check(S.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9
 )
 
 /**
- * The Entra settings the registration reads, each held redacted
+ * The Entra settings Prairie's two SSO providers are made from
  *
  * **Details**
  *
  * The tenant and the client are UUIDs, the metadata is served by Microsoft's sign-in host, and the domain is a
- * lower-case host name.
+ * lower-case host name. The registration keeps each setting redacted.
  *
  * @see {@link EntraSso.Encoded} for fields such as `tenantId` and `clientId`
  * @category models

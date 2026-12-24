@@ -240,9 +240,9 @@ const AppCredentialsFields = {
  * **Gotchas**
  *
  * A PKCS#1 private key (an `RSA PRIVATE KEY` PEM block, which is what github.com hands you) is converted to PKCS#8
- * automatically **on Node**. On a runtime without `node:crypto` it fails with a `kind: "Jwt"` error; convert the key
- * once with `openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt`. The constraint comes from the JWT signer and
- * matches `@octokit/auth-app`'s.
+ * automatically on Node. Without `node:crypto` it fails with a {@link GitHubAppError} of `kind: "Jwt"`.
+ * Convert the key once with `openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt`. The JWT signer
+ * requires this format, matching `@octokit/auth-app`'s.
  *
  * **Example** (Describe app credentials)
  *
@@ -392,8 +392,8 @@ export declare namespace RepositoryName {
  * `permissions`, `repositories` and `repositoryIds` narrow the token below what the installation holds. They become
  * the JSON body of the `access_tokens` request, spelled as GitHub spells them (`repository_ids`); when none is given
  * no body is sent at all. GitHub accepts repositories by name or by id but not both, so a request naming both fails
- * before any call is made. GitHub may still grant less than asked; compare `InstallationToken.permissions` with
- * {@link assertPermissions} to fail closed.
+ * before any call is made. GitHub may still grant less than asked; compare the `permissions` on
+ * {@link InstallationToken} with {@link assertPermissions} to fail closed.
  *
  * **Example** (Request a token narrowed to one repository)
  *
@@ -725,7 +725,7 @@ const CommitEmail = S.String.check(S.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u)).p
  *
  * A **pure class**, not a `GitHubApp` service member: a synchronous method on the service shape would be required in
  * every double and would silently degrade every partial double to a full implementation. Get one from
- * `InstallationToken.botIdentity` or `AppIdentity.botIdentity`.
+ * `botIdentity` on {@link InstallationToken} or {@link AppIdentity}.
  *
  * **Example** (Identify the Actions bot)
  *
@@ -939,6 +939,7 @@ export declare namespace Installation {
  *
  * Service options rather than wire data: `fetch` is a function and `retry` a constructed policy, so every field's
  * encoded side equals its decoded side and the layers take {@link GitHubAppOptions.Encoded}.
+ * The `refreshSkew` setting defaults to one minute and must stay under thirty minutes.
  *
  * **Example** (Disable retries for app calls)
  *

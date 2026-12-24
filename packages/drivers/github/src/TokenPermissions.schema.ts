@@ -373,8 +373,8 @@ const extrasAgainst =
  *
  * A pure class, not a service. It compares permission levels (`read < write < admin`), so there is no layer and no
  * test double: a caller holds the permissions GitHub already gave it (`InstallationToken.permissions`) and compares
- * them. The only `Effect`s are the two assertions, which fail with `TokenPermissionError` because failing typed is
- * more useful than returning a boolean.
+ * them. The only `Effect`s are the two assertions, which fail with {@link TokenPermissionError} to report
+ * which permissions differ.
  *
  * **Example** (Assert write permissions for contents and pull requests)
  *

@@ -135,7 +135,7 @@ export class RulesetPayload extends S.Opaque<RulesetPayload, { readonly brand: u
 
 export declare namespace RulesetPayload {
   /**
-   * The plain ruleset body accepted by `Ruleset.upsert`, so a caller can pass an object literal.
+   * The plain ruleset body accepted by `upsert` on {@link Ruleset}, so a caller can pass an object literal.
    *
    * @see {@link RulesetPayload} for the schema that checks fields such as `name` and `target`
    * @category models

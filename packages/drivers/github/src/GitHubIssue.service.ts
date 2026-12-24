@@ -191,7 +191,7 @@ export declare namespace LinkedIssue {
  * **Details**
  *
  * `wrote` is the field the caller branches on: `true` means this call created the comment, `false` means the marker
- * was already on the issue and nothing was posted. Either way `comment` is the marked comment itself.
+ * was already on the issue and nothing was posted. Either way `comment` is the marked {@link CommentRecord}.
  *
  * **Example** (Inspect a skipped marked comment)
  *
@@ -211,6 +211,7 @@ export declare namespace LinkedIssue {
  * ```
  *
  * @see {@link CommentOnceResult.Encoded} for the `wrote` and `comment` fields
+ * @see {@link GitHubIssueShape.commentOnce} for the operation that creates or finds the marked comment
  * @category models
  */
 export class CommentOnceResult extends S.Opaque<CommentOnceResult, { readonly brand: unique symbol }>()(

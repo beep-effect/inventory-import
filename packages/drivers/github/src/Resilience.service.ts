@@ -548,7 +548,7 @@ export const RateLimitSink: Context.Reference<RateLimitSinkShape> = Context.Refe
  * Declared structurally so this module imports no error class. That keeps the
  * policy usable for both the REST and the GraphQL error without either of them
  * importing the other, and it makes every policy decision testable against a
- * two-field literal instead of a constructed error. The policy's members take
+ * two-field literal instead of a constructed error. The members of {@link RetryPolicy} take
  * {@link RetryableFailure.Encoded}, so any error carrying the two fields is
  * accepted as it is.
  *

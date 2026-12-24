@@ -21,8 +21,6 @@ import { $I } from "../internal/identity.ts"
  * An address setting decoded straight to its Option: empty is none, anything else must be a URL. Read it with
  * `Config.withDefault(O.none())` so an unset setting is none too.
  *
- *
- *
  * @see {@link OptionalUrl.Encoded} for an empty string or a URL
  * @category models
  */

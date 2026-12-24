@@ -210,7 +210,7 @@ export class PollOptions extends S.Opaque<PollOptions, { readonly brand: unique 
 
 export declare namespace PollOptions {
   /**
-   * The plain polling options accepted by `WorkflowDispatch`, so a caller can pass an object literal.
+   * The plain {@link PollOptions} object accepted by {@link WorkflowDispatch}.
    *
    * @see {@link PollOptions} for the schema that checks the `interval` and `timeout` fields
    * @category models
@@ -274,6 +274,7 @@ export declare namespace WorkflowDispatchOptions {
  * ```
  *
  * @see {@link WorkflowDispatchAndWaitOptions.Encoded} for the `inputs` and `poll` fields
+ * @see {@link PollOptions} for the polling interval and timeout
  * @category models
  */
 export class WorkflowDispatchAndWaitOptions extends S.Opaque<

@@ -72,8 +72,9 @@ const ReviewThreadActorType = LiteralKit(["Bot"]).pipe(
  *
  * **Details**
  *
- * GraphQL reports the actor's `__typename`; `isBot` is `true` exactly when it is `"Bot"`. The merge-gate rule needs
- * the distinction: a bot acknowledging a resolved thread owes the author nothing, a human following up does.
+ * GraphQL reports the actor's `__typename`; `isBot` is `true` exactly when it is `"Bot"`. The rule in {@link
+ * outstanding} needs the distinction: a bot acknowledging a resolved thread owes the author nothing, a human
+ * following up does.
  *
  * **Example** (Describe a bot reviewer)
  *
@@ -328,6 +329,7 @@ export declare namespace ReviewThreadPageInfo {
  * ```
  *
  * @see {@link ReviewThreadPage.Encoded} for the `pullRequestAuthor`, `threads` and `pageInfo` fields
+ * @see {@link ReviewThreadPageInfo} for the cursor and flag for fetching another page
  * @category models
  */
 export class ReviewThreadPage extends S.Opaque<ReviewThreadPage, { readonly brand: unique symbol }>()(

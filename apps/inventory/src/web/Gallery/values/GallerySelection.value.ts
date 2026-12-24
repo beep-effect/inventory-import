@@ -15,7 +15,7 @@ import { GalleryState } from "./GalleryState.value.ts"
  *
  * **Details**
  *
- * The selected gallery case, with `"default"` used when `state` is omitted at construction.
+ * The selected {@link GalleryState} case, with `"default"` used when `state` is omitted at construction.
  *
  * @see {@link GallerySelection.Encoded} for the `state` field
  * @category models

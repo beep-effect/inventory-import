@@ -163,7 +163,7 @@ export declare namespace GitHubValidationCode {
  * while a `custom` entry may carry only a `message`. `code` is a plain string
  * rather than {@link GitHubValidationCode} so an unexpected code cannot make
  * the error itself fail to construct: a refused request must still surface as
- * a `GitHubError`, never as a defect.
+ * a {@link GitHubError}, never as a defect.
  *
  * **Example** (Preserve an unfamiliar validation code)
  *

@@ -75,7 +75,7 @@ const isRetryableKind = GitHubErrorKind.anyOf(["Transport", "RateLimited"])
  *
  * Separate from `GitHubError` because GraphQL genuinely answers differently:
  * a 200 response can still carry failures, and it carries a **list** of them.
- * `errors` carries every entry GitHub reported, in order.
+ * `errors` carries every {@link GraphQLErrorEntry} GitHub reported, in order.
  *
  * **Example** (Classify a missing GraphQL resource)
  *

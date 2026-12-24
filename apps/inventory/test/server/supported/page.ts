@@ -72,7 +72,7 @@ export const replies = {
 
 /**
  * The browser's ItemPage decoder with its original fields. Check the captured wire schema first so changing
- * the shared StoredItem codec cannot silently relax the old row requirements.
+ * the shared {@link StoredItem} codec cannot silently relax the old row requirements.
  *
  * @see {@link BrowserPage.Encoded} for the `data`, `pageCount` and `total` fields
  * @category models

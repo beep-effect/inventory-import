@@ -653,7 +653,8 @@ const summarize: {
  *
  * **Details**
  *
- * Exported for `PullRequest.listFiles`, whose files endpoint answers with the same wire shape.
+ * The projection produces a {@link CommitFile}. The files endpoint used by `PullRequest.listFiles` returns
+ * the same wire shape.
  *
  * **Example** (Recognize a diff entry)
  *

@@ -157,7 +157,7 @@ export declare namespace PostgresKind {
 }
 
 /**
- * One column of a PostgreSQL authentication table.
+ * One column of a PostgreSQL authentication table
  *
  * @see {@link PostgresColumn.Encoded} for the `name`, `kind` and `required` fields
  * @category models
@@ -187,7 +187,11 @@ export declare namespace PostgresColumn {
 }
 
 /**
- * What one store holds of one table: counts, digests and identifiers only.
+ * What one store holds of one authentication table
+ *
+ * **Details**
+ *
+ * For each {@link AuthStoreTable}, the readback contains only counts, digests and identifiers.
  *
  * @see {@link TableReadback.Encoded} for fields such as `table` and `count`
  * @category models

@@ -223,6 +223,7 @@ export declare namespace PullRequestInfo {
  * ```
  *
  * @see {@link UpsertedPullRequest.Encoded} for the `pullRequest` and `created` fields
+ * @see {@link PullRequestInfo} for the details of the pull request that was opened or updated
  * @category models
  */
 export class UpsertedPullRequest extends S.Opaque<UpsertedPullRequest, { readonly brand: unique symbol }>()(
@@ -299,8 +300,9 @@ export declare namespace MergeQueueEntryState {
  *
  * **Details**
  *
- * `headOid` and `baseOid` are the merge group's commits. GitHub leaves them empty while the entry is `QUEUED` and
- * fills them once the group is built, so they are `Option`s. With a squash queue the landed commit is `headOid`.
+ * `headOid` and `baseOid` are the merge group's commits. GitHub leaves them empty while the {@link
+ * MergeQueueEntryState} is `QUEUED` and fills them once the group is built, so they are `Option`s. With a squash
+ * queue the landed commit is `headOid`.
  *
  * **Example** (Build a queued entry fixture)
  *

@@ -491,6 +491,7 @@ export declare namespace RecordedCallKind {
  * ```
  *
  * @see {@link RecordedCall.Encoded} for the `kind`, `params`, `perPage` and `route` fields
+ * @see {@link GitHubClient.layerFixture} for the fixture layer that records these calls
  * @category models
  */
 export class RecordedCall extends S.Opaque<RecordedCall, { readonly brand: unique symbol }>()(

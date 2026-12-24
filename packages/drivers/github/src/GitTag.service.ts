@@ -182,7 +182,7 @@ export const versionFromTag: VersionFromTag = (tag) =>
  *
  * **Details**
  *
- * A service option record rather than wire data: `extract` is a function and `page` a `PageOptions` value, so both
+ * In this service configuration, `extract` is a function and `page` a {@link PageOptions} value, so both
  * are declared with their encoded side equal to their decoded side and callers pass them as they are.
  *
  * **Example** (Consider prereleases under one prefix)

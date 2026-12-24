@@ -56,7 +56,8 @@ export class McpListResult extends S.Opaque<McpListResult, { readonly brand: uni
   static readonly decode = S.decodeUnknownOption(this)
 }
 export declare namespace McpListResult {
-  /** The JSON received by the trial client.
+  /**
+   * The JSON received by the trial client.
    *
    * @see {@link McpListResult} for the schema that checks the text blocks inside `result.content`
    * @category models
@@ -78,7 +79,8 @@ export class McpErrorResponse extends S.Opaque<McpErrorResponse, { readonly bran
   static readonly decode = S.decodeUnknownOption(this)
 }
 export declare namespace McpErrorResponse {
-  /** The JSON received by the trial client.
+  /**
+   * The JSON received by the trial client.
    *
    * @see {@link McpErrorResponse} for the schema that checks the code and message inside `error`
    * @category models

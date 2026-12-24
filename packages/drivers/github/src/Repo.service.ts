@@ -43,6 +43,7 @@ const quoted = (text: string): string =>
  * ```
  *
  * @see {@link InvalidRepoRefError.Encoded} for the `_tag` and `input` fields
+ * @see {@link RepoRef.parse} for the slug parser that reports this error
  * @category errors
  */
 export class InvalidRepoRefError extends S.TaggedError<InvalidRepoRefError, { readonly brand: unique symbol }>(
