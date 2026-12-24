@@ -155,7 +155,9 @@ To verify a result, sign in on staging as an admin of the organization and selec
 `/api/model/catalog/history` on the same origin. Match the import ID and change number in the list, then
 open `/api/model/catalog/history?commit=<hash>` with that entry’s 40-character hash. Check the counts,
 the item versions written in file order or the take-back outcomes in walk order. A new completion can
-appear after the app shows the result while the workflow retries delivery. Switching organizations,
+appear after the app shows the result. During a Git outage the workflow keeps retrying, at most an
+hour apart, until delivery succeeds or organization removal closes admission. The wait between attempts
+leaves the organization free to start a take-back, another import or removal. Switching organizations,
 losing admin access or using an impersonated session makes the file unavailable. The mirror token and
 the operator list grant no access to these files.
 

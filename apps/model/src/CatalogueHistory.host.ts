@@ -80,17 +80,16 @@ export const catalogueOn = (binding: () => unknown) => {
         CatalogueHistory.of({
           write: Effect.fn("CatalogueHistory.write")(function* ({
             entry
-          }): Effect.fn.Return<{ readonly commit: string }, StorageUnavailable> {
+          }): Effect.fn.Return<O.Option<{ readonly commit: string }>, StorageUnavailable> {
             const organizationId = entry.key.organizationId
             const text = yield* file.encodeEffect(entry).pipe(Effect.mapError(failed))
-            const answer = yield* records.write({
+            return yield* records.write({
               organizationId,
               run: call({ _tag: "Write", organizationId, file: text }).pipe(
                 Effect.flatMap(receipt),
                 Effect.mapError(failed)
               )
             })
-            return O.isSome(answer) ? answer.value : yield* failed()
           })
         })
       )

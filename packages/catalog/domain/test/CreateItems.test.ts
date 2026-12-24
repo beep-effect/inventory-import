@@ -94,7 +94,7 @@ class CreateItemsModel extends Domain.Model("CreateItemsModel", {
 }) {}
 
 it.effect(
-  "a completed zero-write import retries the identical file after a lost Git acknowledgement",
+  "a completed import retries beyond 400 seconds, stops on closure and never backfills an old press",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     const organizationId = OrganizationId.make("org_prairie")
     const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
@@ -136,11 +136,26 @@ it.effect(
       ),
       stub: [CatalogueHistory]
     })
+    const staged = ImportStaged.Event.make({
+      organizationId,
+      fileName: "confirm.csv",
+      rows: 1,
+      columns: "by heading",
+      by
+    })
+    const confirmed = ImportConfirmed.Event.make({ change: 1, plan: confirmId, by, ...counts })
+    const written = ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
+    const key = `${organizationId}/${confirmId}`
+    const completed = Story.saga(CreateItems, key, ItemStatus.Completed({ result: { ...counts, skipped: [] } }))
+    // Starting a fresh workflow for events recorded before the binding existed must make no call.
     yield* story(
-      Story.given(
-        ref,
-        ImportStaged.Event.make({ organizationId, fileName: "confirm.csv", rows: 1, columns: "by heading", by })
-      ),
+      Story.given(ref, staged, confirmed, written),
+      Story.start(CreateItems, key, { importId, organizationId, confirmId, by }),
+      Story.then(ref),
+      completed
+    )
+    const start = [
+      Story.given(ref, staged),
       Story.provide(
         CurrentActor,
         Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
@@ -156,16 +171,31 @@ it.effect(
           ...counts
         })
       ),
-      Story.then(
-        ref,
-        ImportConfirmed.Event.make({ change: 1, plan: confirmId, by, ...counts }),
-        ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
-      ),
-      Story.call(CatalogueHistory.write, { entry }),
-      Story.fail(CatalogueHistory.write, StorageUnavailable.make({ during: "Write" })),
+      Story.then(ref, confirmed, written)
+    ] as const
+    const attempt = Story.call(CatalogueHistory.write, { entry })
+    const outage = Story.fail(CatalogueHistory.write, StorageUnavailable.make({ during: "Write" }))
+    yield* story(
+      ...start,
+      ...A.flatMap([10_000, 30_000, 90_000, 270_000, 810_000, 2_430_000, 3_600_000], (wait) => [
+        attempt,
+        outage,
+        Story.advance(wait)
+      ]),
+      attempt,
+      Story.succeed(CatalogueHistory.write, O.some({ commit: "1234567890123456789012345678901234567890" })),
+      Story.advance("2 hours"),
+      completed
+    )
+    yield* story(
+      ...start,
+      attempt,
+      outage,
       Story.advance(10_000),
-      Story.call(CatalogueHistory.write, { entry }),
-      Story.succeed(CatalogueHistory.write, { commit: "1234567890123456789012345678901234567890" })
+      attempt,
+      Story.succeed(CatalogueHistory.write, O.none()),
+      Story.advance("2 hours"),
+      completed
     )
   })
 )

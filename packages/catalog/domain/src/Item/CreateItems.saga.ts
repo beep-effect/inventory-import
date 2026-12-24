@@ -36,7 +36,7 @@ import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -60,6 +60,11 @@ const result = {
   already: S.Natural.annotateKey({ description: "Rows whose items were already stored" }),
   notImported: S.Natural.annotateKey({ description: "Rows that did not write an item and were not already there" })
 }
+
+// Only the result needs to survive removal of the plan while Git is unavailable.
+// Never copy the plan or its item fields into the workflow journal.
+const savedResult = (execute: Effect.Effect<S.Struct.Type<typeof result>>) =>
+  Activity.make({ name: "CreateItems.result", success: S.Struct(result), execute })
 
 const WriteOutcome = S.TaggedUnion({ Created: {}, Updated: {}, Skipped: { detail: ItemWriteSkip } })
 type WriteOutcome = typeof WriteOutcome.Type
@@ -131,9 +136,15 @@ export const CreateItemsLive = CreateItems.toLayer(
         ? Activity.make({ name: "CreateItems.press", success: S.Natural, execute: press })
         : press
       const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
-      if (O.isNone(staged) || staged.value.plan.draft !== importId) {
-        return yield* Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
+      const missing = Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
+      if (O.isNone(staged)) {
+        // Departure deletes the import before it sweeps its plans. Only an already completed
+        // run has a saved result. A missing plan before completion still fails the invariant.
+        const state = yield* imports.get(Import.ref(importId))
+        if (O.isSome(history) && ImportState.guards.Unstaged(state)) return yield* savedResult(missing)
+        return yield* missing
       }
+      if (staged.value.plan.draft !== importId) return yield* missing
       const { rows } = staged.value.plan
       const versions = R.fromIterableWith(staged.value.replacements, ({ row, version }) => [row, version] as const)
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
@@ -241,28 +252,31 @@ export const CreateItemsLive = CreateItems.toLayer(
         updated: A.filter(outcomes, WriteOutcome.guards.Updated).length,
         skipped: A.map(A.filter(outcomes, WriteOutcome.guards.Skipped), ({ detail }) => detail)
       })
-      yield* Activity.make({
-        name: "CreateItems.finished",
-        execute: imports
-          .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
-            commandId: `items-written/${confirmId}`
-          })
-          .pipe(
-            Effect.provideService(CurrentActor, actor),
-            stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
-            Effect.flatMap((receipt) =>
-              A.some(receipt.events, ItemsWritten.Event.is)
-                ? Effect.void
-                : Effect.die(Invariant.make({ message: "The confirmed import did not record item write completion" }))
+      // A replay of a press already marked written has no new completion to send or publish.
+      if (change > 0)
+        yield* Activity.make({
+          name: "CreateItems.finished",
+          execute: imports
+            .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
+              commandId: `items-written/${confirmId}`
+            })
+            .pipe(
+              Effect.provideService(CurrentActor, actor),
+              stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
+              Effect.flatMap((receipt) =>
+                A.some(receipt.events, ItemsWritten.Event.is)
+                  ? Effect.void
+                  : Effect.die(Invariant.make({ message: "The confirmed import did not record item write completion" }))
+              )
             )
-          )
-      })
+        })
       const skipped = skippedWrites(totals)
       const final = Struct.assign(totals, {
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
       })
       if (O.isSome(history) && change > 0) {
+        yield* savedResult(Effect.succeed(final))
         const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
         const entry = yield* confirmedEntry({ key, plan: staged.value.plan, confirmId, outcomes, result: final }).pipe(
           stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" })
@@ -272,7 +286,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           success: S.Void,
           execute: history.value.write({ entry }).pipe(Effect.asVoid),
           why: "the Git Worker did not acknowledge the confirmation",
-          schedule: stepSchedule
+          schedule: historySchedule
         })
       }
       return final

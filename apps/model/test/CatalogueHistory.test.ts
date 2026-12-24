@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -63,7 +64,7 @@ it.effect(
         Effect.flatMap((context) => Effect.provideContext(save, context))
       )
     const receipt = yield* using(write)
-    expect(receipt).toEqual({ commit })
+    expect(receipt).toEqual(O.some({ commit }))
     const serve = ({
       actor,
       query,
@@ -118,8 +119,8 @@ it.effect(
         )
       )
     expect(foreign.status).toBe(404)
-    const denied = yield* using(closed).pipe(Effect.flip, Effect.orDie)
-    expect(denied._tag).toBe("StorageUnavailable")
+    const denied = yield* using(closed)
+    expect(denied).toEqual(O.none())
     expect(calls).toHaveLength(3)
   }, Effect.scoped)
 )

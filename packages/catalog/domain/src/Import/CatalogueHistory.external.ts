@@ -19,7 +19,8 @@ import { CatalogueEntry } from "./values/CatalogueEntry.value.ts"
  * **Details**
  *
  * The owner, import and change in the entry identify the write. The host must reject different
- * content under the same key, even when newer changes have since arrived.
+ * content under the same key, even when newer changes have since arrived. None ends delivery
+ * when departure has closed admission or the organization has already been removed.
  *
  * @see {@link CatalogueEntry} for the content allowed in a history file
  * @category models
@@ -29,11 +30,13 @@ export class CatalogueHistory extends Domain.ExternalSystem(
   {
     write: {
       args: { entry: CatalogueEntry },
-      success: {
-        commit: S.String.check(S.isPattern(/^[0-9a-f]{40}$/)).annotateKey({
-          description: "The Git object id of the first commit for this key"
+      success: S.OptionFromNullOr(
+        S.Struct({
+          commit: S.String.check(S.isPattern(/^[0-9a-f]{40}$/)).annotateKey({
+            description: "The Git object id of the first commit for this key"
+          })
         })
-      },
+      ),
       error: StorageUnavailable
     }
   },

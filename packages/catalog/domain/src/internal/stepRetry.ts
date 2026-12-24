@@ -74,7 +74,18 @@ export const stepSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
 ])
 
 /**
- * A saga's step as an activity tried again on `schedule` (the sagas pass `stepSchedule`) while it fails `NotReady`,
+ * Retry a completed operation's file until Git acknowledges it or departure ends delivery.
+ * Only an attempt holds a writer ticket. The durable wait holds none.
+ *
+ * @category constants
+ */
+export const historySchedule: Schedule.Schedule<unknown, NotReady> = Schedule.min([
+  Schedule.exponential("10 seconds", 3),
+  Schedule.spaced("1 hour")
+])
+
+/**
+ * A saga's step as an activity tried again on `schedule` while it fails `NotReady`,
  * then the step's defect.
  *
  * **Details**

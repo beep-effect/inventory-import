@@ -16,6 +16,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -63,6 +64,7 @@ import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTa
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { CatalogueEntry, CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ImportNotice } from "@inventory/catalog-domain/Import/values/ImportNotice.value"
+import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -147,7 +149,9 @@ const walkedAfter = Effect.fnUntraced(function* (
     Effect.succeed(
       CatalogueHistory.of({
         write: Effect.fn("CatalogueHistory.write")(({ entry }) =>
-          Ref.update(history, A.append(entry)).pipe(Effect.as({ commit: "1234567890123456789012345678901234567890" }))
+          Ref.update(history, A.append(entry)).pipe(
+            Effect.as(O.some({ commit: "1234567890123456789012345678901234567890" }))
+          )
         )
       })
     )
@@ -309,6 +313,9 @@ const walkedAfter = Effect.fnUntraced(function* (
   }
 })
 
+type WalkRun = ReturnType<Context.Service.Shape<typeof TakeBackItems>["get"]>
+const WalkStatus = Data.taggedEnum<Effect.Success<WalkRun["status"]>>()
+
 class HistoryAfterCutover extends Domain.Model("HistoryAfterCutover", {
   aggregates: [Import, Item],
   projections: [ItemRows],
@@ -317,7 +324,7 @@ class HistoryAfterCutover extends Domain.Model("HistoryAfterCutover", {
 }) {}
 
 it.effect(
-  "records a new take-back of an older import without copying its earlier completion",
+  "records a new take-back of an older import and skips a completed walk on replay",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     const story = Story.make(HistoryAfterCutover, {
       layer: Layer.mergeAll(TakeBackItemsLive, ItemRowsLive, TakeBackItemsOnTakenBackLive).pipe(
@@ -333,30 +340,41 @@ it.effect(
       actions: [],
       result: ImportNotice.cases.ImportTakenBack.make(totals)
     })
+    const previous = [
+      ImportStaged.Event.make({ organizationId, by, rows: 1, fileName: "earlier.csv", columns: "by heading" }),
+      ImportConfirmed.Event.make({
+        change: 1,
+        plan: confirmId,
+        by,
+        created: 0,
+        updated: 0,
+        already: 1,
+        notImported: 0
+      }),
+      ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
+    ] as const
+    const pressed = ImportTakenBack.Event.make({ ...totals, by, change: 2, since: 0 })
+    const walked = ItemsTakenBack.Event.make({ ...totals, by, takeBack: 2, keptRows: [] })
+    const completed = WalkStatus.Completed({ result: TakeBackWalk.make({ ...totals, keptRows: [] }) })
+    const input = { importId, organizationId, change: 2, since: 0, by }
     yield* story(
-      Story.given(
-        life,
-        ImportStaged.Event.make({ organizationId, by, rows: 1, fileName: "earlier.csv", columns: "by heading" }),
-        ImportConfirmed.Event.make({
-          change: 1,
-          plan: confirmId,
-          by,
-          created: 0,
-          updated: 0,
-          already: 1,
-          notImported: 0
-        }),
-        ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
-      ),
+      Story.given(life, ...previous, pressed, walked),
+      Story.start(TakeBackItems, walkKey, input),
+      Story.then(life),
+      Story.saga(TakeBackItems, walkKey, completed)
+    )
+    yield* story(
+      Story.given(life, ...previous),
       Story.provide(CurrentActor, owner),
       Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
-      Story.then(
-        life,
-        ImportTakenBack.Event.make({ ...totals, by, change: 2, since: 0 }),
-        ItemsTakenBack.Event.make({ ...totals, by, takeBack: 2, keptRows: [] })
-      ),
+      Story.then(life, pressed, walked),
       Story.call(CatalogueHistory.write, { entry }),
-      Story.succeed(CatalogueHistory.write, { commit: "1234567890123456789012345678901234567890" })
+      Story.succeed(CatalogueHistory.write, O.some({ commit: "1234567890123456789012345678901234567890" })),
+      Story.saga(TakeBackItems, walkKey, completed),
+      // A fresh execution sees the old command receipt, including its original completion event.
+      Story.start(TakeBackItems, "replay", input),
+      Story.then(life),
+      Story.saga(TakeBackItems, "replay", completed)
     )
   })
 )
