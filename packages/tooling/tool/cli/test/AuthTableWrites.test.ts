@@ -157,8 +157,8 @@ const shadowed = (member: string) => db.update(member)
         {
           "packages/access/host/src/PeopleStore.adapter.ts": `${oneWrite}db.delete(member)\n`,
           "packages/access/host/src/internal/demoAccount.ts": `${insertUser}db.update(user)\n`,
-          "packages/access/host/src/AccessDeparture.adapter.ts": `${departure}db.run("DELETE FROM user")\n`,
-          "packages/access/host/src/TrialDeparture.adapter.ts": `${departure}db.run("DELETE FROM team")\n`,
+          "packages/access/host/src/AccessDeparture.adapter.ts": `${header}import { member, organization } from "./AuthDatabase.config.ts"\ndb.delete(member)\ndb.delete(member)\ndb.delete(organization)\n`,
+          "packages/access/host/src/TrialDeparture.adapter.ts": `${header}const bad = ["DELETE FROM member","DELETE FROM member","DELETE FROM organization"]\n`,
           "packages/access/host/src/Rogue.adapter.ts": oneWrite
         },
         Effect.gen(function* () {

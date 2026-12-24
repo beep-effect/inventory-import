@@ -388,7 +388,11 @@ const scopeHandlers: Record<string, (input: EvalInput) => Scope> = {
   ForOfStatement: enterForLoop
 }
 
-const drizzleWriteAt = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
+interface WriteSite {
+  readonly offset: number
+  readonly deleted: O.Option<string>
+}
+const drizzleWriteAt = ({ node, scope }: EvalInput): ReadonlyArray<WriteSite> => {
   const callee = bare(node["callee"])
   if (!isNode(callee) || callee.type !== "MemberExpression") return []
   if (!memberProperty(callee).pipe(O.exists((method) => HashSet.has(drizzleWriteMethods, method)))) return []
@@ -396,7 +400,17 @@ const drizzleWriteAt = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
     O.flatMap((arg) => resolveExpression({ value: arg, scope })),
     O.filter(Binding.$is("Table"))
   )
-  return O.isSome(target) ? [node.start] : []
+  return O.isSome(target)
+    ? [
+        {
+          offset: node.start,
+          deleted: memberProperty(callee).pipe(
+            O.filter((method) => method === "delete"),
+            O.map(() => target.value.table)
+          )
+        }
+      ]
+    : []
 }
 
 const isSqlStringContainer = (node: Node): boolean =>
@@ -421,7 +435,15 @@ const nestedChildrenOf = (input: { readonly node: Node; readonly evaluatedSql: b
   return node.type === "TemplateLiteral" ? nodes(node["expressions"]) : []
 }
 
-const walkNode = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
+const sqlSite = ({ offset, statement }: { readonly offset: number; readonly statement: string }): WriteSite => {
+  const deleted = Str.match(
+    Str.toLowerCase(statement),
+    /^delete\s+from\s+(?:only\s+)?(?:[^.]+\.)?["`\[]?(apikey|member|organization)["`\]]?$/
+  ).pipe(O.flatMap((parts) => A.get(parts, 1)))
+  return { offset, deleted }
+}
+
+const walkNode = ({ node, scope }: EvalInput): ReadonlyArray<WriteSite> => {
   const inside = R.get(scopeHandlers, node.type).pipe(
     O.match({
       onNone: () => scope,
@@ -434,8 +456,9 @@ const walkNode = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
     : O.none()
   const sqlOffsets = sqlText.pipe(
     O.match({
-      onNone: A.empty<number>,
-      onSome: ({ value }) => A.map(sqlWriteMatches(value), () => node.start)
+      onNone: A.empty<WriteSite>,
+      onSome: ({ value }) =>
+        A.map(sqlWriteMatches(value), (match) => sqlSite({ offset: node.start, statement: match[0] }))
     })
   )
   const nextChildren = nestedChildrenOf({ node, evaluatedSql: O.isSome(sqlText) })
@@ -462,4 +485,30 @@ const walkNode = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
  * @category getters
  */
 export const authTableWritePlaces = (program: Node): ReadonlyArray<number> =>
-  A.sort(walkNode({ node: program, scope: HashMap.empty() }), Order.Number)
+  A.sort(
+    A.map(walkNode({ node: program, scope: HashMap.empty() }), (site) => site.offset),
+    Order.Number
+  )
+
+/** The departure exception counts each table once. Missing or extra places already fail
+ * the listed law. When the total is right a duplicate or another operation also breaks
+ * the table constraint, so report the offending place for that violation too.
+ * @category getters
+ */
+export const departureWritePlaces = (program: Node): ReadonlyArray<number> => {
+  const sites = walkNode({ node: program, scope: HashMap.empty() })
+  const offsets = A.map(sites, (site) => site.offset)
+  const required = ["apikey", "member", "organization"]
+  if (sites.length !== required.length) return offsets
+  const invalid = A.filter(sites, (site) =>
+    O.match(site.deleted, {
+      onNone: () => true,
+      onSome: (table) =>
+        !A.contains(required, table) || A.filter(sites, (other) => O.contains(other.deleted, table)).length !== 1
+    })
+  )
+  return A.appendAll(
+    offsets,
+    A.map(invalid, (site) => site.offset)
+  )
+}

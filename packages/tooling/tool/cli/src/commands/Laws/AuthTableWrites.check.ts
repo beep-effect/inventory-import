@@ -21,7 +21,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { authTableWritePlaces } from "./internal/authTableWritesCode.ts"
+import { authTableWritePlaces, departureWritePlaces } from "./internal/authTableWritesCode.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
@@ -40,7 +40,12 @@ export const authTableWritesSpec: ListedSpec = {
   leftOut: [],
   leavesHashedKit: false,
   readsFile: Str.startsWith("packages/access/host/src/"),
-  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => authTableWritePlaces(program)),
+  offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
+    read.file === "packages/access/host/src/AccessDeparture.adapter.ts" ||
+    read.file === "packages/access/host/src/TrialDeparture.adapter.ts"
+      ? departureWritePlaces(program)
+      : authTableWritePlaces(program)
+  ),
   exceptions: [
     {
       file: "packages/access/host/src/AccessDeparture.adapter.ts",
