@@ -7,6 +7,7 @@ chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
 governs:
+  - packages/kernel/src/OrganizationRecords.port.ts
   - goals/alchemy-domain-uptake/INVENTORY.md
 options:
   - "Keep a list per organization"

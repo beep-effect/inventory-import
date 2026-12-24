@@ -670,7 +670,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   projection: placed("projection", "Domain.Projection", serverSide, {}),
   policy: placed("policy", "Domain.Policy", serverSide, {}),
   saga: placed("saga", "Domain.Saga", serverSide, { beside: ["rejection"] }),
-  rewrite: placed("rewrite", "Domain.Rewrite", serverSide, {}),
+  rewrite: placed("rewrite", "Domain.Rewrite", serverSide, { exportedBy: ["domain"] }),
   compaction: placed("compaction", "Domain.Compaction", serverSide, {}),
   external: Kind.make({
     declares: "one Domain.ExternalSystem",

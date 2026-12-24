@@ -26,13 +26,6 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | 12 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to moves 3 and 5 and later hosted work. The move owner handles Access and test-stage deploys, and obtains any required preview timing and staged import evidence under the existing test rules. | — | — | moves 3 and 5. See the original moves for timing and staged data prerequisites. Product and architecture decisions and production approval stay with Benjamin. | done [hosting note](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md) |
 | 11 | none: against an answered decision, or no move (`tests-40`–`42` done; nine non-move items dropped) | 12: catalog-48, host-35, ops-11, ops-12, ops-13, tests-39, tests-40, tests-41, tests-42, usage-12, usage-13, web-43 | 3 S, 8 M, 1 L | dropped by Benjamin (`tests-40`, `tests-41`, and `tests-42` are `done`) | dropped [decision](../../explorations/alchemy-domain/decisions/2026-12-14-drop-row-11-items-from-alchemy-domain-uptake.md) |
 
-## Organization removal and private history on December 24
-
-Moves 6 and 10 remain in progress. The [implementation and test cases](history/2026-12-24-departure-and-history.md)
-cover the organization plugin's write routes (access-08), confirmed removal and recovery (ops-01 and ops-02)
-and new import history on staging (ops-10). Hosted CI and review are pending. Before merging, check the
-removal list against any newly landed mail policies and views. Hosting remains paused.
-
 ## Homes
 
 Since 2026-11-28 a file's home is the registry's ([SPEC](SPEC.md), Constraints). The inventory's paths that were
