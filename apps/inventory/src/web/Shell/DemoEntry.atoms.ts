@@ -12,7 +12,8 @@ import * as Atom from "effect/reactivity/Atom"
 import { memberPasskeys } from "@beep/better-auth/Client"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { AccountOnlySession, type DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import type { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import { AccountOnlySession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { redeemDemoLink } from "@inventory/access-web/Session/DemoLink.browser"
 import {
   refreshSession,

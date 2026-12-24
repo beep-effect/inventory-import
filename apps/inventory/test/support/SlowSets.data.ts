@@ -46,6 +46,7 @@ export const slowSets: ReadonlyArray<ReadonlyArray<string>> = [
     "test/server/TakeBackSeeded.slow.test.ts",
     "test/server/TeamChannelSetting.slow.test.ts",
     "test/server/Tenancy.slow.test.ts",
+    "test/server/TrialDeparture.slow.test.ts",
     "test/server/TrialMcp.slow.test.ts",
     "test/server/UploadOnTheModel.slow.test.ts",
     "test/server/WorkerFaults.slow.test.ts",

@@ -444,7 +444,11 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const answered = answeredOver(binding)
         const removeOrganization: ModelsShape["removeOrganization"] = Effect.fn("Models.removeOrganization")(
           function* ({ request, headers }): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
-            const body = yield* DepartureRequest.encodeJsonEffect(request).pipe(Effect.orDie)
+            const body = yield* DepartureRequest.encodeJsonEffect(request).pipe(
+              Effect.catch(() =>
+                Effect.die(Invariant.make({ message: "The validated organization removal request did not encode" }))
+              )
+            )
             const credentials = operatorCredentials({ headers, issuer: O.fromUndefinedOr(binding.siteIssuer) })
             return yield* answered(
               new Request(`${bound}${departurePath}`, {

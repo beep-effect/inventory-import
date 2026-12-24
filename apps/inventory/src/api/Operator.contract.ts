@@ -13,7 +13,7 @@ import * as OpenApi from "effect/http-api/OpenApi"
 
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { DepartureStatus, DepartureReport, DepartureRequest } from "@inventory/kernel/OrganizationRecords"
+import { DepartureReport, DepartureRequest, DepartureStatus } from "@inventory/kernel/OrganizationRecords"
 
 import {
   Founded,
