@@ -1,6 +1,6 @@
 /**
  * Where Playwright calls the mapping guard's locks and hooks and awaits what they return: a locked or gated method's
- * reply, a refused socket's close, and the hooks around each context Playwright's client makes.
+ * reply, and the hooks around each context Playwright's client makes.
  *
  * **Details**
  *
@@ -13,7 +13,7 @@
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 
-import type { BrowserContext, WebSocketRoute } from "playwright-core"
+import type { BrowserContext } from "playwright-core"
 
 /**
  * A locked method: every call is refused with the given refusal, which its caller receives when it awaits the call.
@@ -43,27 +43,6 @@ export const gatedMethod = <E>(input: {
     return input.admits({ self: this, args })
       ? Reflect.apply(input.original, this, args)
       : Effect.runPromise(Effect.fail(input.refused()))
-  }
-
-/**
- * A WebSocket route handler that closes every socket it is given, after telling `onSocket` of it.
- *
- * **Details**
- *
- * Playwright opens a routed socket left unconnected when its handler's Promise settles, so the handler returns the
- * close itself and the socket never reaches a server.
- *
- * @category constructors
- */
-export const closingSocket =
-  (input: {
-    readonly code: number
-    readonly reason: string
-    readonly onSocket: (socket: WebSocketRoute) => void
-  }): ((socket: WebSocketRoute) => Promise<void>) =>
-  (socket) => {
-    input.onSocket(socket)
-    return socket.close({ code: input.code, reason: input.reason })
   }
 
 /**

@@ -7,20 +7,20 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 
 import type { BrowserContext } from "playwright-core"
 
 import type { BrowserRequest, Refused, RequestJudge } from "./BrowserGuard.task.ts"
-import { interceptBrowser, peerConstructors, refuseConstructors } from "./BrowserGuard.task.ts"
+import { interceptBrowser } from "./BrowserGuard.task.ts"
 import type { Decision } from "./Guard.rules.ts"
 import { Decision as Decisions, refuse } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
+import { PageSocketsLive } from "./PageSocket.layer.ts"
+import { PageSockets } from "./PageSocket.service.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
-import { closingSocket } from "./internal/locked.ts"
 
 const reads = ["GET", "HEAD", "OPTIONS"]
 const unjournaled = "A write is sent only through the capture command's journaled route"
@@ -59,25 +59,9 @@ export const makeReadJudge = Effect.fn("Map.makeReadJudge")(function* (target: T
   }
 })
 
-// A page's other sockets, and its peer connections: Playwright's socket route holds `WebSocket` only.
-const refusePageSockets =
-  refuseConstructors({
-    names: ["WebSocketStream", "WebTransport"],
-    message: "Sockets are refused under the mapping guard"
-  }) +
-  "\n" +
-  refuseConstructors({ names: peerConstructors, message: "Peer connections are refused under the mapping guard" })
-
 /**
- * Refuse every socket a page of the context opens: each `WebSocket` is closed before it reaches the server, and
- * `WebSocketStream`, `WebTransport` and the peer-connection constructors are refusals in every frame
- *
- * **Details**
- *
- * No DevTools domain holds a socket's handshake, so a page's socket is refused in the page: Playwright's
- * `routeWebSocket` replaces the frame's `WebSocket` in every document, popups and `about:blank` frames included.
- * A worker's sockets are refused by the browser-wide guard (`interceptBrowser`). Each refusal is handed to
- * `onRefusal`.
+ * Close page sockets with policy code 1008 and report each attempt. A read-only recording or test
+ * never receives the server connector. Workers are held separately by the browser guard.
  *
  * @category programs
  */
@@ -85,24 +69,15 @@ export const installSocketGuard = Effect.fn("Map.installSocketGuard")(function* 
   readonly context: BrowserContext
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<void, string> {
-  const { context, onRefusal } = input
-  yield* Effect.tryPromise({
-    try: () =>
-      context.routeWebSocket(
-        /.*/,
-        closingSocket({
-          code: 1008,
-          reason: "Refused by the mapping guard",
-          onSocket: (socket) =>
-            onRefusal({ method: "WEBSOCKET", url: socket.url(), reason: "Sockets are refused under the mapping guard" })
-        })
-      ),
-    catch: (cause) => "Could not install the socket guard: " + Formatter.format(cause)
-  })
-  yield* Effect.tryPromise({
-    try: () => context.addInitScript(refusePageSockets),
-    catch: (cause) => "Could not install the socket guard: " + Formatter.format(cause)
-  })
+  return yield* PageSockets.use((bridge) =>
+    bridge.install({
+      context: input.context,
+      handle: (page) =>
+        Effect.sync(() =>
+          input.onRefusal({ method: "WEBSOCKET", url: page.url, reason: "Sockets are refused under the mapping guard" })
+        ).pipe(Effect.andThen(page.close(1008)), Effect.orDie)
+    })
+  ).pipe(Effect.provide(PageSocketsLive))
 })
 
 /**

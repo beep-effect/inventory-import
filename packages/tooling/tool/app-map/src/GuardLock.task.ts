@@ -120,7 +120,8 @@ export const lockedMethods = {
  *
  * A method is a wrapper over a message to Playwright's server, and a spec that reaches an object's `_channel` sends
  * the message without the method. These are refused at the connection, before the server sees them:
- * `BrowserContext.setWebSocketInterceptionPatterns` too, except while the guard installs itself on that context. A
+ * `BrowserContext.setWebSocketInterceptionPatterns` too, except while the guard installs itself on that context. Only the
+ * socket guard can register its fixed document binding at installation. A
  * DevTools session opened before the lock sends nothing after it.
  *
  * @category constants
@@ -167,11 +168,21 @@ const lock = ({
 }
 
 // The guard's own `route` and `routeWebSocket`, open while it installs itself and refused at every other call.
-const gate = ({ owner, method }: { readonly owner: object; readonly method: "route" | "routeWebSocket" }): void => {
+const gate = ({
+  owner,
+  method
+}: {
+  readonly owner: object
+  readonly method: "route" | "routeWebSocket" | "exposeBinding"
+}): void => {
   const descriptor = Object.getOwnPropertyDescriptor(owner, method)
   const original: unknown = descriptor?.value
   if (descriptor?.configurable !== true || !P.isFunction(original)) return
-  const opened = gatedMethod({ original, admits: ({ self }) => isInstalling(self), refused: () => routeRefused })
+  const opened = gatedMethod({
+    original,
+    admits: ({ self, args }) => isInstalling(self) && (method !== "exposeBinding" || args[0] === "__mapSocketRequest"),
+    refused: () => (method === "exposeBinding" ? bindingRefused : routeRefused)
+  })
   Object.defineProperty(owner, method, { value: opened, writable: false, configurable: false })
 }
 
@@ -193,7 +204,8 @@ const lockers: Record<string, (prototype: object) => void> = {
     gate({ owner: prototype, method: "routeWebSocket" })
     lock({ owner: prototype, methods: ["routeFromHAR", "unroute", "unrouteAll"], refused: routeRefused })
     lock({ owner: prototype, methods: ["newCDPSession"], refused: cdpRefused })
-    lock({ owner: prototype, methods: ["exposeBinding", "exposeFunction"], refused: bindingRefused })
+    gate({ owner: prototype, method: "exposeBinding" })
+    lock({ owner: prototype, methods: ["exposeFunction"], refused: bindingRefused })
   },
   Browser: (prototype) => lock({ owner: prototype, methods: lockedMethods.Browser, refused: cdpRefused }),
   BrowserType: (prototype) => lock({ owner: prototype, methods: lockedMethods.BrowserType, refused: connectRefused })
@@ -219,8 +231,13 @@ const isRefusedMessage = (input: {
   readonly type: string
   readonly method: string
   readonly object: unknown
+  readonly params: unknown
 }): boolean =>
-  input.type === "BrowserContext" && input.method === "setWebSocketInterceptionPatterns"
+  input.type === "BrowserContext" &&
+  (input.method === "setWebSocketInterceptionPatterns" ||
+    (input.method === "exposeBinding" &&
+      P.isObject(input.params) &&
+      Reflect.get(input.params, "name") === "__mapSocketRequest"))
     ? !isInstalling(input.object)
     : O.exists(R.get(refusedByType, input.type), (methods) => A.contains(methods, input.method))
 
@@ -310,10 +327,11 @@ const refusedMessage = ({
   readonly message: unknown
 }): O.Option<string> => {
   const guid: unknown = P.isObject(message) ? Reflect.get(message, "guid") : undefined
+  const params: unknown = P.isObject(message) ? Reflect.get(message, "params") : undefined
   const method: unknown = P.isObject(message) ? Reflect.get(message, "method") : undefined
   if (!P.isString(guid) || !P.isString(method)) return O.none()
   return MutableHashMap.get(types, guid).pipe(
-    O.filter((known) => isRefusedMessage({ type: known.type, method, object: known.object })),
+    O.filter((known) => isRefusedMessage({ type: known.type, method, params, object: known.object })),
     O.map((known) => known.type + "." + method)
   )
 }
