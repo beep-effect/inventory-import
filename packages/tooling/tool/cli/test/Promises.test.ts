@@ -279,22 +279,21 @@ export const d = go
       const files = R.fromEntries(
         A.makeBy(128 * 2 + 1, (i) => [`src/file${Str.padStart(3, "0")(String(i))}.ts`, "export const n = 1"])
       )
-      const parsed = vi.spyOn(API.prototype, "parseConfigFile")
       const opened = vi.spyOn(API.prototype, "createSnapshot")
       const closed = vi.spyOn(API.prototype, "close")
       opened.mockRejectedValueOnce(RepoError.make({ path: "typescript", message: "compiler crashed" }))
       const said = yield* inTree(files, checkedRepository).pipe(
         Effect.tap(() =>
           Effect.sync(() => {
-            const started = A.appendAll(parsed.mock.instances, opened.mock.instances)
             expect(
-              A.every(started, (instance) => A.some(closed.mock.instances, (stopped) => stopped === instance))
+              A.every(opened.mock.instances, (instance) =>
+                A.some(closed.mock.instances, (stopped) => stopped === instance)
+              )
             ).toBe(true)
           })
         ),
         Effect.ensuring(
           Effect.sync(() => {
-            parsed.mockRestore()
             opened.mockRestore()
             closed.mockRestore()
           })
@@ -449,7 +448,7 @@ export const d = go
   )
 
   it.effect(
-    "fails when a file belongs to no project, cannot be read, or the typed profile is loosened",
+    "reads a file no project holds, and fails on one it cannot read and on a loosened typed profile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const orphanSaid = yield* inTree(
         {
@@ -466,13 +465,13 @@ export const d = go
             include: ["src"]
           }),
           "src/clean.ts": "export const clean = 1\n",
-          "unowned/orphan.ts": "export const orphan = 1\n"
+          "unowned/orphan.ts": "export const orphan = fetch('/')\n"
         },
         checkedRepository
       )
-      expect(orphanSaid[0]).toContain("err: promises:check FAIL  the law could not finish its checks")
-      expect(orphanSaid).toContain(
-        "err: unowned/orphan.ts  TypeScript's checker could not read it, so its Promises are not known: no project of the repository holds it"
+      expect(orphanSaid[0]).toContain("err: promises:check FAIL  a Promise is written")
+      expect(orphanSaid).toContainEqual(
+        expect.stringContaining("unowned/orphan.ts:1  a value typed as a Promise that no slot asks for (fetch('/'))")
       )
       const unreadSaid = yield* inTree({ "packages/x/src/broken.ts": "export const x = (\n" }, checkedRepository)
       expect(unreadSaid[0]).toContain("err: promises:check FAIL")

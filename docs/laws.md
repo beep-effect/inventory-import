@@ -538,8 +538,8 @@ copied tests included, with no override.
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
   written (`promises:check`). The law reads every code file git would commit outside `.agents/`
-  and `vendor/` by name, with oxlint's typed rules, and with tsrs's checker (three compilers at once). The checker refuses a Promise
-  expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
+  and `vendor/` by name, with oxlint's typed rules, and with tsrs's checker, three compilers at once. The checker
+  refuses a Promise expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
   and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
   [the shared browser lock module](../packages/foundation/browser/browser/src/Locks.browser.ts) (Benjamin, 2026-11-29).
 - **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an

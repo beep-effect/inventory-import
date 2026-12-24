@@ -646,24 +646,16 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
   return { places, problems: A.appendAll(skipped, comments) }
 })
 
-const tsconfigFile = /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/
-
 const checkedUses = Effect.fn("Promises.checkedUses")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<CheckedRead, RepoError, Repo> {
   const repo = yield* Repo
-  const listed = yield* committedFiles((file) => tsconfigFile.test(file) && file !== "tsconfig.base.json")
-  const configs = Result.match(listed, {
+  const configs = yield* committedFiles((file) => Str.endsWith("/tsconfig.json")(file))
+  const projects = Result.match(configs, {
     onFailure: () => A.empty<string>(),
-    onSuccess: (found) => found
+    onSuccess: A.map((file: string) => Str.replace(/tsconfig\.json$/, "")(file))
   })
-  const projects = A.map(A.filter(configs, Str.endsWith("/tsconfig.json")), Str.replace(/tsconfig\.json$/, ""))
-  return yield* checkedPromises({
-    projects,
-    configs,
-    root: repo.root,
-    files
-  }).pipe(
+  return yield* checkedPromises({ projects, root: repo.root, files }).pipe(
     Effect.catch((error) =>
       Effect.succeed<CheckedRead>({ places: [], unread: [{ file: error.path, why: error.message }] })
     )
