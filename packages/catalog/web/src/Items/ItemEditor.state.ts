@@ -21,6 +21,7 @@ import { ItemSave } from "./values/ItemSave.value.ts"
 /**
  * An item editor is closed, or open with its required item and typed form
  *
+ * @see {@link State.Encoded} for the input alternatives `Closed.Encoded` and `Open.Encoded`
  * @category models
  */
 export const State = S.TaggedUnion({
@@ -87,6 +88,7 @@ export declare namespace State {
   /**
    * The editor as stored, whether open or closed.
    *
+   * @see {@link State} for the schema that distinguishes the cases `Closed.Encoded` and `Open.Encoded`
    * @category models
    */
   export type Encoded = Closed.Encoded | Open.Encoded
@@ -95,6 +97,7 @@ export declare namespace State {
 /**
  * Actions taken on the editor for one item
  *
+ * @see {@link Message.Encoded} for the cases tagged `Opened` and `Reopened` among others
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -121,6 +124,7 @@ export declare namespace Message {
   /**
    * The action and its form values as stored.
    *
+   * @see {@link Message} for the schema that checks the cases tagged `Opened` and `Reopened` among others
    * @category models
    */
   export type Encoded =
@@ -140,6 +144,7 @@ export declare namespace Message {
 /**
  * Work to perform after applying an editor action
  *
+ * @see {@link Intent.Encoded} for the `Send` record
  * @category models
  */
 export const Intent = S.TaggedUnion({
@@ -152,6 +157,7 @@ export declare namespace Intent {
   /**
    * The save request as stored.
    *
+   * @see {@link Intent} for the schema that checks the `Send` record
    * @category models
    */
   export type Encoded = { readonly _tag: "Send"; readonly save: ItemSave.Encoded }

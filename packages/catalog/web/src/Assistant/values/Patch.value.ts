@@ -66,6 +66,7 @@ class PatchModel extends S.Opaque<PatchModel, { readonly brand: unique symbol }>
 /**
  * A saved table change decoded with the historical undo precedence
  *
+ * @see {@link Patch.Encoded} for fields such as `sorting` and `column`
  * @category models
  */
 export const Patch = StoredPatch.pipe(
@@ -110,6 +111,7 @@ export declare namespace Patch {
   /**
    * The encoded form accepted by the `Patch` schema.
    *
+   * @see {@link Patch} for the schema that checks fields such as `sorting` and `column`
    * @category models
    */
   export interface Encoded {

@@ -62,6 +62,7 @@ export type MadeOn = R.ReadonlyRecord<string, number>
  * order they were made: `landed` (saved, but not yet in a picture the screen has read), `flight` and `unsent`; and this
  * tab's side of a line, where it stands over what the server holds.
  *
+ * @see {@link State.Encoded} for fields such as `held` and `landed`
  * @category models
  */
 export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
@@ -179,6 +180,7 @@ export declare namespace State {
   /**
    * The draft as encoded by its schema, with each decision represented by its stored flags.
    *
+   * @see {@link State} for the schema that checks fields such as `held` and `landed`
    * @category models
    */
   export interface Encoded {

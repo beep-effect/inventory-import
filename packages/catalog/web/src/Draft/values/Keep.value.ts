@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Which answer of a row's line the person picked: what the server holds, or one of the sides, named by its decision.
  *
+ * @see {@link Keep.Encoded} for the input alternatives `Theirs.Encoded` and `Side.Encoded`
  * @category models
  */
 export const Keep = S.TaggedUnion({
@@ -72,6 +73,7 @@ export declare namespace Keep {
   /**
    * The encoded form accepted by the `Keep` schema.
    *
+   * @see {@link Keep} for the schema that distinguishes the cases `Theirs.Encoded` and `Side.Encoded`
    * @category models
    */
   export type Encoded = Theirs.Encoded | Side.Encoded

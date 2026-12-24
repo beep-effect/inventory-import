@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * The decoded row map.
  * The row map on the wire.
  *
+ * @see {@link ReturnedRows.Encoded} for the optional decisions indexed by row
  * @category models
  */
 export const ReturnedRows = S.Record(S.String, S.Option(RowDecision)).pipe(
@@ -30,6 +31,7 @@ export declare namespace ReturnedRows {
   /**
    * A row map whose empty option clears that row's decision and whose present option carries its decision flags.
    *
+   * @see {@link ReturnedRows} for the schema that checks the optional decisions indexed by row
    * @category models
    */
   export type Encoded = R.ReadonlyRecord<string, O.Option<RowDecision.Encoded>>

@@ -18,6 +18,7 @@ import { UploadFailureStep } from "./UploadFailureStep.value.ts"
  * problem; `Rejected` is the server refusing the save for good (a bad request, a missing upload, a role), where
  * asking again gets the same answer; `Failed` is a failure another try may pass (the network, a server error).
  *
+ * @see {@link UploadEnd.Encoded} for the cases tagged `Arrived` and `Cancelled` among others
  * @category models
  */
 export const UploadEnd = S.TaggedUnion({
@@ -37,6 +38,7 @@ export declare namespace UploadEnd {
   /**
    * The outcome sent to the caller, with the failed step when the upload fails.
    *
+   * @see {@link UploadEnd} for the schema that checks the cases tagged `Arrived` and `Cancelled` among others
    * @category models
    */
   export type Encoded =

@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Decoding yields a `Cause` whose failures and defects are `Error`s.
  *
+ * @see {@link ReaderCause.Encoded} for the `S.Json` input
  * @category models
  */
 export const ReaderCause = S.toCodecJson(
@@ -41,6 +42,7 @@ export declare namespace ReaderCause {
   /**
    * `ReaderCause` as it crosses between threads: JSON.
    *
+   * @see {@link ReaderCause} for the schema that checks the `S.Json` input
    * @category models
    */
   export type Encoded = S.Json

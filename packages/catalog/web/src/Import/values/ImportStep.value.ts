@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  *
  *
+ * @see {@link ImportStep.Encoded} for the input alternatives including `"upload"` and `"match"`
  * @category models
  */
 // literal-case: the step values in the import URL
@@ -37,6 +38,7 @@ export declare namespace ImportStep {
   /**
    * The four step names accepted in an import address.
    *
+   * @see {@link ImportStep} for the schema that distinguishes the cases including `"upload"` and `"match"`
    * @category models
    */
   export type Encoded = "upload" | "match" | "review" | "result"

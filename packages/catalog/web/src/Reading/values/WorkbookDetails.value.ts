@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A workbook behind the upload, decoded once from the worker's nullable metadata.
  *
+ * @see {@link WorkbookDetails.Encoded} for the `sheets` and `chosen` fields
  * @category models
  */
 export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace WorkbookDetails {
   /**
    * The encoded form accepted by the `WorkbookDetails` schema, with `sheets`, `chosen`.
    *
+   * @see {@link WorkbookDetails} for the schema that checks the `sheets` and `chosen` fields
    * @category models
    */
   export interface Encoded {
@@ -48,6 +50,7 @@ export declare namespace WorkbookDetails {
 /**
  * Workbook metadata, or null on the worker wire for a CSV
  *
+ * @see {@link ReaderWorkbook.Encoded} for the input alternatives `WorkbookDetails.Encoded` and `null`
  * @category models
  */
 export const ReaderWorkbook = WorkbookDetails.pipe(
@@ -65,6 +68,7 @@ export declare namespace ReaderWorkbook {
   /**
    * The encoded form accepted by the `ReaderWorkbook` schema.
    *
+   * @see {@link ReaderWorkbook} for the schema that distinguishes the cases `WorkbookDetails.Encoded` and `null`
    * @category models
    */
   export type Encoded = WorkbookDetails.Encoded | null

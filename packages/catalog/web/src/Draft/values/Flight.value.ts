@@ -17,6 +17,7 @@ import { Side } from "./Side.value.ts"
  *
  * A save or a confirm that is out: the id it was sent with, and the rows it carries.
  *
+ * @see {@link Flight.Encoded} for the `id` and `rows` fields
  * @category models
  */
 export class Flight extends S.Opaque<Flight, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace Flight {
   /**
    * The encoded form accepted by the `Flight` schema, with `id`, `rows`.
    *
+   * @see {@link Flight} for the schema that checks the `id` and `rows` fields
    * @category models
    */
   export interface Encoded {

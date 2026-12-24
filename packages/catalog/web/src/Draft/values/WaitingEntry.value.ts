@@ -22,6 +22,7 @@ import { StoredSide } from "./StoredSide.value.ts"
  * (`rows`, `beside`, `theirs`). Read too as an older page of the app kept them: what waited in `rows`, with one revision
  * for all of them or one each (`madeOn`), the values seen apart, and the rows on hold (`held`).
  *
+ * @see {@link WaitingEntry.Encoded} for fields such as `waits` and `lines`
  * @category models
  */
 export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace WaitingEntry {
   /**
    * The encoded form accepted by the `WaitingEntry` schema.
    *
+   * @see {@link WaitingEntry} for the schema that checks fields such as `waits` and `lines`
    * @category models
    */
   export interface Encoded {
