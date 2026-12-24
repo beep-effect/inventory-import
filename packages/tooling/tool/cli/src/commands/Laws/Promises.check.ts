@@ -33,14 +33,15 @@
  * () => … })`, `Effect.promise(() => …)`, `lazy(() => import(…))`) and, since React 19's `ReactNode` includes a
  * Promise, every component that returns one; the name half refuses `async` already.
  *
- * The third half reads every expression's type with TypeScript's own checker (`promiseTypes.ts`), so a Promise
- * no name says and nothing leaves floating is refused too: one a function of ours returns, one bound to a name, passed
- * as an argument, put in an object, or returned by an arrow's `void` body (a `void requestAvailable(…).then(…)` arrow
- * once passed both other halves). It passes a Promise returned into a slot whose own
- * type asks for one (`Effect.tryPromise`'s `try`, `Effect.promise`, `React.lazy`, a library's callback). A use outside
- * a slot that asks for one is refused wherever it occurs, except where an entry point runs an Effect as a Promise.
- * What stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise.
- * A file needs a project and a successful checker read to pass. The law requires the profile as written.
+ * The third half reads every expression's type with `tsrs`'s async checker (`promiseTypes`), three compilers at once
+ * over project batches, and the three halves run side by side. A Promise no name says and nothing leaves floating is
+ * refused too: one a function of ours returns, one bound to a name, passed as an argument, put in an object, or
+ * returned by an arrow's `void` body (a `void requestAvailable(…).then(…)` arrow once passed both other halves). It
+ * passes a Promise returned into a slot whose own type asks for one (`Effect.tryPromise`'s `try`, `Effect.promise`,
+ * `React.lazy`, a library's callback). A use outside a slot that asks for one is refused wherever it occurs, except
+ * where an entry point runs an Effect as a Promise. What stays open is said in that module: a slot a generic parameter
+ * types, and a Promise a library names otherwise. A file needs a project and a successful checker read to pass. The law
+ * requires the profile as written.
  *
  * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders and files it leaves out.
  * `promiseEntryPoints` names where a platform calls in and takes a Promise. Only those files may run an Effect as a
@@ -71,8 +72,9 @@ import { Unread } from "./internal/budget.ts"
 import { silencingsIn } from "./internal/directives.ts"
 import { codeFiles, committedFiles, silencedCase, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
+import type { PromiseRead } from "./internal/promiseCode.ts"
 import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
-import type { CheckedRead } from "./internal/promiseTypes.ts"
+import type { CheckedPlace, CheckedRead } from "./internal/promiseTypes.ts"
 import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
@@ -644,6 +646,90 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
   return { places, problems: A.appendAll(skipped, comments) }
 })
 
+const tsconfigFile = /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/
+
+const checkedUses = Effect.fn("Promises.checkedUses")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<CheckedRead, RepoError, Repo> {
+  const repo = yield* Repo
+  const listed = yield* committedFiles((file) => tsconfigFile.test(file) && file !== "tsconfig.base.json")
+  const configs = Result.match(listed, {
+    onFailure: () => A.empty<string>(),
+    onSuccess: (found) => found
+  })
+  const projects = A.map(A.filter(configs, Str.endsWith("/tsconfig.json")), Str.replace(/tsconfig\.json$/, ""))
+  return yield* checkedPromises({
+    projects,
+    configs,
+    root: repo.root,
+    files
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed<CheckedRead>({ places: [], unread: [{ file: error.path, why: error.message }] })
+    )
+  )
+})
+
+const namedUses = Effect.fn("Promises.namedUses")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<{ readonly file: string; readonly read: PromiseRead }>, RepoError, Repo> {
+  const repo = yield* Repo
+  return yield* Effect.forEach(
+    files,
+    (file) =>
+      Effect.map(repo.text(repo.join(repo.root, file)), (source) => ({ file, read: readPromises({ file, source }) })),
+    { concurrency: 1 }
+  )
+})
+
+const findingsForFile = (input: {
+  readonly file: string
+  readonly read: PromiseRead
+  readonly typedPlaces: ReadonlyArray<TypedPlace>
+  readonly checkedPlaces: ReadonlyArray<CheckedPlace>
+}): ReadonlyArray<PromiseFinding> => {
+  const { file, read } = input
+  if (promiseReadIs.Unread(read)) {
+    return A.of(
+      PromiseFinding.cases.Unread.make({
+        place: `${file}:${read.line}`,
+        why: Unread.unreadSentence(read.unread)
+      })
+    )
+  }
+  const entry = R.has(promiseEntryPoints, file)
+  const allowed = entry ? atAnEntry : []
+  const uses = A.filter(read.found, ({ use }) => !A.contains(allowed, use))
+  // At an entry point, the line that runs an Effect as a Promise leaves that Promise to the platform: only
+  // no-floating-promises is passed over there, and every other typed finding on it still counts.
+  const runLines = A.map(
+    A.filter(read.found, ({ use }) => entry && PromiseUse.is.Run(use)),
+    ({ line }) => line
+  )
+  const typedHere = A.filter(
+    input.typedPlaces,
+    (place) =>
+      place.file === file && !(A.contains(runLines, place.line) && Str.includes("no-floating-promises")(place.note))
+  )
+  // The checker reports each line once. Keep the findings the other halves have not already reported.
+  const seen = A.appendAll(
+    A.map(uses, ({ line }) => line),
+    A.map(typedHere, ({ line }) => line)
+  )
+  // The runner line in an entry point can hand its Promise to the platform.
+  const checkedHere = A.filter(
+    input.checkedPlaces,
+    (place) => place.file === file && !A.contains(seen, place.line) && !A.contains(runLines, place.line)
+  )
+  return A.appendAll(
+    A.map(uses, ({ line, use }) => PromiseFinding.cases.At.make({ place: `${file}:${line}`, use })),
+    A.appendAll(
+      A.map(typedHere, ({ line, note }) => PromiseFinding.cases.Typed.make({ place: `${file}:${line}`, note })),
+      A.map(checkedHere, ({ line, code }) => PromiseFinding.cases.Checked.make({ place: `${file}:${line}`, code }))
+    )
+  )
+}
+
 /**
  * Reads every code file git would commit, from the repository's root, but what `promisesLeftOut` names.
  *
@@ -654,79 +740,19 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
   const listed = yield* codeFiles((file) => !isLeftOut(file))
   if (Result.isFailure(listed)) {
     return A.make(PromiseFinding.cases.Unfinished.make({}), PromiseFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
-  const typed = yield* typedUses(files)
-  const typedIn = (file: string) => A.filter(typed.places, (place) => place.file === file)
-  const configs = yield* committedFiles((file) => Str.endsWith("/tsconfig.json")(file))
-  const projects = Result.match(configs, {
-    onFailure: () => A.empty<string>(),
-    onSuccess: A.map((file: string) => Str.replace(/tsconfig\.json$/, "")(file))
+  const [typed, checked, named] = yield* Effect.all([typedUses(files), checkedUses(files), namedUses(files)], {
+    concurrency: 3
   })
-  const checked = yield* checkedPromises({
-    projects,
-    root: repo.root,
-    files
-  }).pipe(
-    Effect.catch((error) =>
-      Effect.succeed<CheckedRead>({ places: [], unread: [{ file: promisesProfile, why: error.message }] })
-    )
-  )
-  const checkedIn = (file: string) => A.filter(checked.places, (place) => place.file === file)
-  const found = yield* Effect.forEach(
-    files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<PromiseFinding> => {
-        const read = readPromises({ file, source })
-        if (promiseReadIs.Unread(read)) {
-          return A.of(
-            PromiseFinding.cases.Unread.make({
-              place: `${file}:${read.line}`,
-              why: Unread.unreadSentence(read.unread)
-            })
-          )
-        }
-        const entry = R.has(promiseEntryPoints, file)
-        const allowed = entry ? atAnEntry : []
-        const uses = A.filter(read.found, ({ use }) => !A.contains(allowed, use))
-        // At an entry point, the line that runs an Effect as a Promise leaves that Promise to the platform: only
-        // no-floating-promises is passed over there, and every other typed finding on it still counts.
-        const runLines = A.map(
-          A.filter(read.found, ({ use }) => entry && PromiseUse.is.Run(use)),
-          ({ line }) => line
-        )
-        const typedHere = A.filter(
-          typedIn(file),
-          ({ line, note }) => !(A.contains(runLines, line) && Str.includes("no-floating-promises")(note))
-        )
-        // The checker reports each line once. Keep the findings the other halves have not already reported.
-        const seen = A.appendAll(
-          A.map(uses, ({ line }) => line),
-          A.map(typedHere, ({ line }) => line)
-        )
-        // The runner line in an entry point can hand its Promise to the platform.
-        const checkedHere = A.filter(
-          checkedIn(file),
-          ({ line }) => !A.contains(seen, line) && !A.contains(runLines, line)
-        )
-        return A.appendAll(
-          A.map(uses, ({ line, use }) => PromiseFinding.cases.At.make({ place: `${file}:${line}`, use })),
-          A.appendAll(
-            A.map(typedHere, ({ line, note }) => PromiseFinding.cases.Typed.make({ place: `${file}:${line}`, note })),
-            A.map(checkedHere, ({ line, code }) =>
-              PromiseFinding.cases.Checked.make({ place: `${file}:${line}`, code })
-            )
-          )
-        )
-      }),
-    { concurrency: 1 }
+  const found = A.flatMap(named, ({ file, read }) =>
+    findingsForFile({ file, read, typedPlaces: typed.places, checkedPlaces: checked.places })
   )
   const unchecked = A.map(checked.unread, ({ file, why }) => PromiseFinding.cases.Unchecked.make({ file, why }))
-  const problems = A.appendAll(A.appendAll(typed.problems, unchecked), A.flatten(found))
+  const problems = A.appendAll(A.appendAll(typed.problems, unchecked), found)
   return A.isArrayNonEmpty(problems)
     ? A.prepend<PromiseFinding, PromiseFinding>(
         problems,
