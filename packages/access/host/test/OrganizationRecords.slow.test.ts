@@ -113,7 +113,13 @@ layer(OrganizationRecordsD1.pipe(Layer.provideMerge(database)), { timeout: "60 s
         )
         const recovered = yield* runner({
           request,
-          execute: Effect.fnUntraced(function* ({ recorded, abandoned, renew, checkpoint, saveRepository }) {
+          execute: Effect.fnUntraced(function* ({
+            recorded,
+            abandoned,
+            renew,
+            checkpoint,
+            saveRepository
+          }): Effect.fn.Return<boolean, StorageUnavailable> {
             expect(abandoned).toBe(1)
             yield* renew
             yield* sql`UPDATE organizationDeparture SET expiresAt=unixepoch()-1 WHERE organizationId='org_prairie'`.pipe(
@@ -121,13 +127,16 @@ layer(OrganizationRecordsD1.pipe(Layer.provideMerge(database)), { timeout: "60 s
             )
             const successor = yield* runner({
               request,
-              execute: Effect.fnUntraced(function* ({ renew: refresh }) {
+              execute: Effect.fnUntraced(function* ({
+                renew: refresh,
+                recorded: successorRecorded
+              }): Effect.fn.Return<boolean, StorageUnavailable> {
                 for (const stale of [renew, checkpoint, saveRepository("stale")]) {
-                  const rejected = yield* Effect.flip(stale)
+                  const rejected = yield* stale.pipe(Effect.flip, Effect.orDie)
                   expect(rejected.during).toBe("Write")
                 }
                 yield* refresh
-                return recorded
+                return successorRecorded
               })
             })
             assertSome(successor, true)

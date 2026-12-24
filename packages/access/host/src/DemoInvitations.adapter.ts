@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -181,9 +182,12 @@ export const demoInvitations = ({
         )
         return yield* Effect.acquireUseRelease(
           claim,
-          () => boundedWrite(open),
-          () => run(leave(writer)).pipe(writeRefused("DemoInvitations.leave"), releaseWriter)
-        )
+          () => open.pipe(Effect.result, boundedWrite),
+          (_, exit) =>
+            Exit.isSuccess(exit)
+              ? run(leave(writer)).pipe(writeRefused("DemoInvitations.leave"), releaseWriter)
+              : Effect.void
+        ).pipe(Effect.flatMap(Effect.fromResult))
       })
     )
   return { issue, revoke, request, redeemAccount, withWorkspace, redeem }

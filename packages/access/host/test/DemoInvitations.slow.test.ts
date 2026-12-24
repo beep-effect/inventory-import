@@ -8,8 +8,10 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -20,7 +22,6 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { D1Binding } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
-
 import { Drizzle } from "@beep/d1/Drizzle"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -28,10 +29,11 @@ import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInv
 import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitations.port"
 import { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import { accessDeparture } from "@inventory/access-host/AccessDeparture"
-import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
-import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
+import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
 import { RequestId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const database = D1Test.layer(
@@ -303,6 +305,34 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
 const departure = Layer.merge(OrganizationRecordsD1, Drizzle.layer).pipe(Layer.provideMerge(database))
 layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
   it.effect(
+    "keeps an interrupted workspace admission until its session write can no longer race removal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
+      const { ledger, issue } = yield* setup
+      const sql = yield* SqlClient.SqlClient
+      const records = yield* OrganizationRecords
+      const issued = yield* issue(mailbox("timed-out"))
+      const { grant } = yield* ledger.redeem(issued.ticket)
+      const { organizationId } = DemoGrant.workspace(grant)
+      const request = DepartureRequest.make({ organizationId, slug: organizationId })
+      yield* sql`INSERT INTO organization (id, name, slug, createdAt) VALUES (${organizationId}, 'Waiting', ${organizationId}, '2026-01-01T00:00:00.000Z')`
+      const started = yield* Deferred.make<void>()
+      const session = yield* ledger
+        .withWorkspace({
+          grant,
+          run: Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
+        })
+        .pipe(Effect.flip, Effect.forkChild)
+      yield* Deferred.await(started)
+      yield* TestClock.adjust(Duration.minutes(5))
+      const failure = yield* Fiber.join(session)
+      expect(failure._tag).toBe("StorageUnavailable")
+      const tickets = yield* sql`SELECT ticket FROM organizationWriter WHERE organizationId=${organizationId}`
+      expect(tickets).toHaveLength(1)
+      const closed = yield* records.close(request)
+      expect(closed).toBe(false)
+    })
+  )
+  it.effect(
     "rejects an old link during and after departure and admits only a new account-only proof after cooldown",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
       const { db, ledger, other, issue, latest, outbox } = yield* setup
@@ -314,7 +344,9 @@ layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
       const { grant } = yield* ledger.redeem(issued.ticket)
       const { organizationId } = DemoGrant.workspace(grant)
       const request = DepartureRequest.make({ organizationId, slug: organizationId })
-      yield* sql`INSERT INTO organization (id, name, slug, createdAt) VALUES (${organizationId}, 'Demo', ${organizationId}, '2026-01-01T00:00:00.000Z')`.pipe(Effect.orDie)
+      yield* sql`INSERT INTO organization (id, name, slug, createdAt) VALUES (${organizationId}, 'Demo', ${organizationId}, '2026-01-01T00:00:00.000Z')`.pipe(
+        Effect.orDie
+      )
       yield* ledger.request(email)
       const pending = yield* latest
       const racing = yield* ledger.withWorkspace({ grant, run: records.close(request) })
@@ -323,9 +355,13 @@ layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
       expect(closed).toBe(true)
       const during = yield* Effect.flip(ledger.redeem(pending.ticket))
       expect(during).toEqual(DemoEntryRefused.make({}))
-      const denied = yield* Effect.flip(ledger.withWorkspace({ grant, run: Effect.die("reopened a closed workspace") }))
+      const denied = yield* Effect.flip(
+        ledger.withWorkspace({ grant, run: Effect.die(Invariant.make({ message: "reopened a closed workspace" })) })
+      )
       expect(denied).toEqual(DemoEntryRefused.make({}))
-      yield* sweep({ request, children: [] })
+      const claim = yield* departureRun
+      const swept = yield* claim({ request, execute: ({ holder }) => sweep({ request, holder, children: [] }) })
+      assertSome(swept, 0)
       const gone = yield* demoClaims(db).grant(grant.invitationId)
       assertNone(gone)
       const after = yield* Effect.flip(ledger.redeem(pending.ticket))

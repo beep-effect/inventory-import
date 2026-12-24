@@ -6,7 +6,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -36,7 +36,7 @@ import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInv
 import { accessDeparture } from "@inventory/access-host/AccessDeparture"
 import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
-import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
+import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
 import { signIn } from "@inventory/access-host/SignIn"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
@@ -169,8 +169,11 @@ it.live(
     )
     const closed = yield* Context.get(stores, OrganizationRecords).close(request)
     expect(closed).toBe(true)
-    const sweep = yield* accessDeparture.pipe(Effect.provideContext(Context.merge(services, stores)))
-    yield* sweep({ request, children: [] })
+    const context = Context.merge(services, stores)
+    const sweep = yield* accessDeparture.pipe(Effect.provideContext(context))
+    const claim = yield* departureRun.pipe(Effect.provideContext(context))
+    const swept = yield* claim({ request, execute: ({ holder }) => sweep({ request, holder, children: [] }) })
+    assertSome(swept, 0)
     yield* invitations.request(second)
     const signedIn = yield* spend
     expect(signedIn.status).toBe(200)
