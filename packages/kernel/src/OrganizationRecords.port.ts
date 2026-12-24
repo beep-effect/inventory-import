@@ -1,7 +1,6 @@
 /**
  * The model keys an organization owns, including released claims and imports removed from the list.
  * Personal sign-in accounts and username claims never belong to this list.
- *
  * decision: 2026-12-23-keep-a-list-per-organization
  *
  * @packageDocumentation
@@ -21,7 +20,7 @@ import type { StorageUnavailable } from "./Storage.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The ten organization-owned aggregates. The protocol orders full stream names at run time.
+ * An aggregate whose instances belong to organizations
  *
  * @see {@link OwnedAggregate.Encoded} for the stored names
  * @category models
@@ -60,7 +59,7 @@ export declare namespace OwnedAggregate {
 }
 
 /**
- * One instance as addressed by its model. The source supplies the complete key, including any slashes.
+ * An organization's claim on a model instance
  *
  * @see {@link OrganizationRecordKey.Encoded} for the stored columns
  * @category models
@@ -87,7 +86,7 @@ export declare namespace OrganizationRecordKey {
 }
 
 /**
- * The operator confirms the exact stored slug, including case.
+ * An operator's confirmation of one organization's departure
  *
  * @see {@link DepartureRequest.Encoded} for both required fields
  * @category models
@@ -116,8 +115,10 @@ export declare namespace DepartureRequest {
   }
 }
 
-/** The next action for an operator when a deletion has no final report yet.
- * @see {@link DepartureStatus.Encoded}
+/**
+ * Progress or refusal during organization removal
+ *
+ * @see {@link DepartureStatus.Encoded} for the reasons and optional stream
  * @category models
  */
 export class DepartureStatus extends S.Opaque<DepartureStatus, { readonly brand: unique symbol }>()(
@@ -141,7 +142,7 @@ export class DepartureStatus extends S.Opaque<DepartureStatus, { readonly brand:
 }
 export declare namespace DepartureStatus {
   /** Wire form of a progress or refusal answer.
-   * @see {@link DepartureStatus}
+   * @see {@link DepartureStatus} for the decoded reply
    * @category models
    */
   export interface Encoded {
@@ -159,7 +160,7 @@ export declare namespace DepartureStatus {
 }
 
 /**
- * Report only counts. Neither key contents nor unowned addresses belong in an operator response.
+ * Unassigned records retained during departure
  *
  * @see {@link DepartureReport.Encoded} for both totals
  * @category models
@@ -207,7 +208,10 @@ export const directoryKey = ({
   readonly source: { readonly aggregate: string; readonly id: string }
 }): string => `${recordPartition(owner)}|${source.aggregate}|${source.id}`
 
-/** The ownership directory also counts addresses whose owner is unknown. They cannot enter a deletion page.
+/**
+ * One address from the ownership history
+ *
+ * @see {@link HistoricalAddress.Encoded} for the verified owner or unassigned partition
  * @category models
  */
 export class HistoricalAddress extends S.Opaque<HistoricalAddress, { readonly brand: unique symbol }>()(
@@ -220,7 +224,7 @@ export class HistoricalAddress extends S.Opaque<HistoricalAddress, { readonly br
 ) {}
 export declare namespace HistoricalAddress {
   /** The verified address or a row that cannot be attributed to any organization.
-   * @see {@link HistoricalAddress}
+   * @see {@link HistoricalAddress} for the decoded address
    * @category models
    */
   export interface Encoded {
@@ -248,6 +252,8 @@ export interface OrganizationRecordsShape {
     /** Only a verified founding may precede the organization's first projected row. */
     readonly founding?: boolean
     readonly reads?: ReadonlyArray<string>
+    /** Keep the tentative streams if these committed addresses cannot be recorded. */
+    readonly addresses?: (result: A) => ReadonlyArray<OrganizationRecordKey>
     readonly run: Effect.Effect<A, E, R>
   }) => Effect.Effect<O.Option<A>, E | StorageUnavailable, R>
   /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */
@@ -279,6 +285,28 @@ export interface OrganizationRecordsShape {
     readonly holder?: string
   }) => Effect.Effect<void, StorageUnavailable>
 }
+
+/**
+ * The model host admits every item of a saga piece before its first send.
+ *
+ * @category services
+ */
+export interface ItemPieceWritesShape {
+  readonly write: <A, E, R>(input: {
+    readonly organizationId: OrganizationId
+    readonly instances: ReadonlyArray<string>
+    readonly run: Effect.Effect<A, E, R>
+  }) => Effect.Effect<A, E | StorageUnavailable, R>
+}
+
+/**
+ * One writer ticket for a bounded group of item sends.
+ *
+ * @category services
+ */
+export class ItemPieceWrites extends Context.Service<ItemPieceWrites, ItemPieceWritesShape>()(
+  $I.id("ItemPieceWrites")
+) {}
 
 /**
  * The shared ownership list and write gate on the model host.
@@ -338,9 +366,7 @@ export const scheduledWrite = <Value, E, R>({
     .pipe(
       Effect.tap((answer) =>
         O.isNone(answer)
-          ? Effect.logWarning("Skipped scheduled work for a closed or missing organization").pipe(
-              Effect.annotateLogs("organizationId", organizationId)
-            )
+          ? Effect.logWarning("Skipped scheduled work for a closed or missing organization")
           : Effect.void
       )
     )

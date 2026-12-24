@@ -12,6 +12,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -27,10 +28,10 @@ import {
   DepartureRequest,
   DepartureStatus,
   HistoricalAddress,
-  unknownOwner,
   OrganizationRecordKey,
   OrganizationRecords,
-  OwnedAggregate
+  OwnedAggregate,
+  unknownOwner
 } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -52,8 +53,7 @@ const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly
       )
     )
 
-// Single writes have a five-minute deadline and no persistent decision plan. Give a lost RPC
-// a full hour before considering it abandoned. A decision older than this still requires a probe of every stream before erasure.
+// Give a lost RPC an hour to finish. All named streams still require a probe before erasure.
 const activeWriter = or(
   isNull(organizationWriter.admittedAt),
   gt(organizationWriter.admittedAt, sql`unixepoch() - 3600`)
@@ -121,8 +121,8 @@ export const departureRun = Effect.gen(function* () {
   const { run } = yield* D1
   const matches = (request: DepartureRequest.Encoded) =>
     and(eq(organizationDeparture.organizationId, request.organizationId), eq(organizationDeparture.slug, request.slug))
-  const Claim = S.Struct({ request: DepartureRequest, holder: S.NonEmptyString })
-  const current = ({ request, holder }: typeof Claim.Encoded) =>
+  const claimFields = { request: DepartureRequest, holder: S.NonEmptyString }
+  const current = ({ request, holder }: { readonly request: DepartureRequest.Encoded; readonly holder: string }) =>
     and(
       matches(request),
       eq(organizationDeparture.holder, holder),
@@ -130,7 +130,7 @@ export const departureRun = Effect.gen(function* () {
     )
   const deadline = sql<number>`unixepoch() + 600`
   const take = yield* Drizzle.statement({
-    Request: Claim,
+    Request: S.Struct(claimFields),
     Result: S.Array(
       S.Struct({
         recorded: S.Literals([0, 1]),
@@ -156,29 +156,28 @@ export const departureRun = Effect.gen(function* () {
           abandoned: organizationDeparture.abandoned
         })
   })
-  const Update = S.Struct({
-    ...Claim.fields,
-    change: S.Union([
-      S.Struct({ kind: S.Literal("Pin"), repositoryId: S.NonEmptyString }),
-      S.Struct({ kind: S.Literal("Fill"), unresolved: S.Natural }),
-      S.Struct({ kind: S.Literals(["Renew", "Record", "Release"]) })
-    ])
+  const Change = S.TaggedUnion({
+    Pin: { repositoryId: S.NonEmptyString },
+    Fill: { unresolved: S.Natural },
+    Renew: {},
+    Record: {},
+    Release: {}
   })
+  type Change = typeof Change.Type
   const update = yield* Drizzle.statement({
-    Request: Update,
+    Request: S.Struct({ ...claimFields, change: Change }),
     Result: S.Array(S.Struct({ organizationId: OrganizationId })),
     build: ({ db, request }) => {
-      const { change } = request
-      const fields = () => {
-        if (change.kind === "Release") return { holder: null, expiresAt: 0 }
-        if (change.kind === "Record") return { recorded: 1 }
-        if (change.kind === "Fill") return { unresolved: change.unresolved }
-        if (change.kind === "Pin") return { repositoryId: change.repositoryId }
-        return { expiresAt: deadline }
-      }
+      const fields = Change.match(request.change, {
+        Release: () => ({ holder: null, expiresAt: 0 }),
+        Record: () => ({ recorded: 1 }),
+        Fill: ({ unresolved }) => ({ unresolved }),
+        Pin: ({ repositoryId }) => ({ repositoryId }),
+        Renew: () => ({ expiresAt: deadline })
+      })
       return db
         .update(organizationDeparture)
-        .set(fields())
+        .set(fields)
         .where(current(request))
         .returning({ organizationId: organizationDeparture.organizationId })
     }
@@ -202,7 +201,7 @@ export const departureRun = Effect.gen(function* () {
   }): Effect.Effect<O.Option<Value>, E | StorageUnavailable, R> =>
     Effect.suspend(() => {
       const claim = { request, holder: SecureRandom.uuidV4Unsafe() }
-      const change = (change: (typeof Update.Type)["change"]) =>
+      const change = (change: Change) =>
         run(update({ ...claim, change })).pipe(
           writeRefused("OrganizationRecords.update"),
           Effect.filterOrFail(A.isReadonlyArrayNonEmpty, () => StorageUnavailable.make({ during: "Write" })),
@@ -218,16 +217,16 @@ export const departureRun = Effect.gen(function* () {
                   ...claimed.value,
                   holder: claim.holder,
                   recorded: claimed.value.recorded === 1,
-                  saveRepository: (repositoryId) => change({ kind: "Pin", repositoryId }),
-                  filled: (unresolved) => change({ kind: "Fill", unresolved }),
-                  checkpoint: change({ kind: "Record" }),
-                  renew: change({ kind: "Renew" })
+                  saveRepository: (repositoryId) => change(Change.cases.Pin.make({ repositoryId })),
+                  filled: (unresolved) => change(Change.cases.Fill.make({ unresolved })),
+                  checkpoint: change(Change.cases.Record.make({})),
+                  renew: change(Change.cases.Renew.make({}))
                 })
               ),
         (claimed) =>
           O.isNone(claimed)
             ? Effect.void
-            : run(update({ ...claim, change: { kind: "Release" } })).pipe(
+            : run(update({ ...claim, change: Change.cases.Release.make({}) })).pipe(
                 writeRefused("OrganizationRecords.release"),
                 Effect.asVoid
               )
@@ -237,7 +236,7 @@ export const departureRun = Effect.gen(function* () {
 
 const admission = (founding: boolean) =>
   Drizzle.statement({
-    Request: S.Struct({ ...Writer.fields, reads: S.fromJsonString(S.NonEmptyArray(S.String)) }),
+    Request: S.Struct({ ...Writer.fields, reads: S.String.pipe(S.NonEmptyArray, S.fromJsonString) }),
     Result: S.Array(S.Struct({ ticket: S.NonEmptyString })),
     build: ({ db, request }) =>
       db
@@ -270,6 +269,12 @@ const admission = (founding: boolean) =>
               )
             )
         )
+        // Replaying the same admission after a lost reply still has to pass the open check.
+        // Only this attempt's own rows can conflict. The mutation runs once, after admission.
+        .onConflictDoUpdate({
+          target: [organizationWriter.organizationId, organizationWriter.stream, organizationWriter.ticket],
+          set: { admittedAt: sql`unixepoch()` }
+        })
         .returning({ ticket: organizationWriter.ticket })
   })
 const writerStatements = Effect.gen(function* () {
@@ -397,7 +402,11 @@ const recordStatements = Effect.gen(function* () {
         .where(eq(organizationRecord.organizationId, unknownOwner))
   })
   const list = yield* Drizzle.statement({
-    Request: S.Struct({ request: DepartureRequest, aggregate: S.optionalKey(OwnedAggregate), pass: S.Natural }),
+    Request: S.Struct({
+      request: DepartureRequest,
+      aggregate: S.OptionFromOptionalKey(OwnedAggregate),
+      pass: S.Natural
+    }),
     Result: S.Array(OrganizationRecordKey),
     build: ({ db, request: { request, aggregate, pass } }) =>
       db
@@ -410,7 +419,10 @@ const recordStatements = Effect.gen(function* () {
         .where(
           and(
             eq(organizationRecord.organizationId, request.organizationId),
-            aggregate === undefined ? undefined : eq(organizationRecord.aggregate, aggregate),
+            ...O.fromUndefinedOr(aggregate).pipe(
+              O.map((name) => eq(organizationRecord.aggregate, name)),
+              O.toArray
+            ),
             eq(organizationRecord.acknowledged, pass - 1),
             exists(sameDeparture({ db, request }))
           )
@@ -423,7 +435,7 @@ const recordStatements = Effect.gen(function* () {
       request: DepartureRequest,
       key: OrganizationRecordKey,
       pass: S.Natural,
-      holder: S.optionalKey(S.String)
+      holder: S.OptionFromOptionalKey(S.String)
     }),
     Result: NoRows,
     build: ({ db, request: { request, key, pass, holder } }) =>
@@ -437,7 +449,14 @@ const recordStatements = Effect.gen(function* () {
             eq(organizationRecord.aggregate, key.aggregate),
             eq(organizationRecord.instance, key.instance),
             eq(organizationRecord.acknowledged, pass - 1),
-            exists(holder === undefined ? sameDeparture({ db, request }) : leased({ db, request, holder }))
+            exists(
+              O.fromUndefinedOr(holder).pipe(
+                O.match({
+                  onNone: () => sameDeparture({ db, request }),
+                  onSome: (holder) => leased({ db, request, holder })
+                })
+              )
+            )
           )
         )
   })
@@ -455,26 +474,59 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
     const { batch, run } = yield* D1
     const { admit, found, leave, begin, confirmed } = yield* writerStatements
     const { rememberKeys, list, forget, count } = yield* recordStatements
-    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding, reads }) =>
+    const retry = <A>(effect: Effect.Effect<A, StorageUnavailable>) =>
+      effect.pipe(Effect.retry({ times: 2, schedule: Schedule.exponential("25 millis") }))
+    // Even a replay of a partially acknowledged batch is safe. Only exact ownership tuples conflict.
+    const remember: OrganizationRecordsShape["remember"] = (keys) =>
+      Effect.forEach(
+        A.chunksOf(keys, 24),
+        (part) => run(rememberKeys(part)).pipe(writeRefused("OrganizationRecords.remember"), retry),
+        { concurrency: 1, discard: true }
+      )
+    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding, reads, addresses }) =>
       Effect.suspend(() => {
         const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
+        const named = O.fromUndefinedOr(reads).pipe(
+          O.map((streams) => A.dedupe(streams)),
+          O.filter(A.isArrayNonEmpty)
+        )
+        const acquire = run(
+          (founding === true ? found : admit)({
+            organizationId,
+            ticket: writer.ticket,
+            reads: O.isSome(named) ? named.value : [""]
+          })
+        ).pipe(writeRefused("OrganizationRecords.admit"), retry, Effect.map(A.isReadonlyArrayNonEmpty))
+        const committed = O.fromUndefinedOr(addresses)
+        const execute = operation.pipe(
+          Effect.result,
+          boundedWrite,
+          Effect.flatMap((result) => {
+            if (Result.isFailure(result) || O.isNone(committed))
+              return Effect.succeed({ result, retain: Result.isFailure(result) && O.isSome(named) })
+            return remember(committed.value(result.success)).pipe(
+              Effect.as({ result, retain: false }),
+              Effect.catchTag("StorageUnavailable", () =>
+                Effect.logWarning("Keeping writer streams for departure after an unconfirmed directory write").pipe(
+                  Effect.as({ result, retain: true })
+                )
+              )
+            )
+          })
+        )
         return Effect.acquireUseRelease(
-          run(
-            (founding === true ? found : admit)({
-              ...writer,
-              reads: reads !== undefined && A.isReadonlyArrayNonEmpty(reads) ? reads : [""]
-            })
-          ).pipe(writeRefused("OrganizationRecords.admit"), Effect.map(A.isReadonlyArrayNonEmpty)),
-          (admitted) => (admitted ? Effect.asSome(boundedWrite(Effect.result(operation))) : Effect.succeedNone),
-          (admitted, exit) =>
-            admitted &&
-            Exit.isSuccess(exit) &&
-            (reads === undefined || (O.isSome(exit.value) && Result.isSuccess(exit.value.value)))
+          acquire,
+          (admitted) => (admitted ? Effect.asSome(execute) : Effect.succeedNone),
+          (_, exit) =>
+            Exit.isSuccess(exit) && O.isSome(exit.value) && !exit.value.value.retain
               ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), releaseWriter)
               : Effect.void
         ).pipe(
           Effect.flatMap(
-            O.match({ onNone: () => Effect.succeedNone, onSome: (result) => Effect.asSome(Effect.fromResult(result)) })
+            O.match({
+              onNone: () => Effect.succeedNone,
+              onSome: ({ result }) => Effect.fromResult(result).pipe(Effect.asSome)
+            })
           )
         )
       })
@@ -486,18 +538,18 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
       )
       return A.isReadonlyArrayNonEmpty(rows)
     })
-    // At most four parameters per address, under D1's limit of 100 per statement.
-    const remember: OrganizationRecordsShape["remember"] = (keys) =>
-      Effect.forEach(A.chunksOf(keys, 24), (part) => run(rememberKeys(part)), { concurrency: 1, discard: true }).pipe(
-        writeRefused("OrganizationRecords.remember")
-      )
     const page: OrganizationRecordsShape["page"] = (input) =>
-      run(list({ pass: 1, ...input })).pipe(readRefused("OrganizationRecords.page"))
+      run(list({ pass: 1, ...input, aggregate: O.fromUndefinedOr(input.aggregate) })).pipe(
+        readRefused("OrganizationRecords.page")
+      )
     const acknowledge: OrganizationRecordsShape["acknowledge"] = (input) =>
-      run(forget({ pass: 1, ...input })).pipe(writeRefused("OrganizationRecords.acknowledge"), Effect.asVoid)
+      run(forget({ pass: 1, ...input, holder: O.fromUndefinedOr(input.holder) })).pipe(
+        writeRefused("OrganizationRecords.acknowledge"),
+        Effect.asVoid
+      )
     const closed: OrganizationRecordsShape["closed"] = (request) =>
       run(confirmed(request)).pipe(readRefused("OrganizationRecords.closed"), Effect.map(A.isReadonlyArrayNonEmpty))
-    const unresolved = run(count(undefined)).pipe(
+    const unresolved: OrganizationRecordsShape["unresolved"] = run(count(undefined)).pipe(
       readRefused("OrganizationRecords.count"),
       Effect.map((rows) => A.reduce(rows, 0, (n, row) => n + row.total))
     )
