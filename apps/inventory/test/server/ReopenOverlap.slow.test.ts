@@ -225,7 +225,9 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       expect(during.revision).toBe(closed.revision)
       expect(during.status).toBe("Imported")
       expect(pressOf(during.press).seen).toBe(pressOf(closed.press).seen)
-      const [opened, again] = yield* delivering(Effect.all([Fiber.join(first), Fiber.join(second)]))
+      // The first press waits for projection on the real clock. Keep the retry's deadline frozen until then.
+      const opened = yield* Fiber.join(first)
+      const again = yield* delivering(Fiber.join(second))
       expect(again).toEqual(opened)
       yield* expectOneReopen({ closed, opened })
     })
