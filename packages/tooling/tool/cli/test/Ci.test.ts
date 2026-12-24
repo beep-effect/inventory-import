@@ -960,13 +960,13 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
   )
 })
 
-const proofResults = "success,success,success,success,success,success,success"
+const proofResults = "success,success,success,success,success,success,success,success"
 const proofNight = { ...run, GITHUB_WORKFLOW: "Proofs, every night", NIGHT_RESULTS: proofResults }
 const ciNight = {
   ...run,
   GITHUB_EVENT_NAME: "schedule",
   GITHUB_WORKFLOW: "CI",
-  NIGHT_RESULTS: `${proofResults},success,success`
+  NIGHT_RESULTS: `${proofResults},success`
 }
 const actionsAuthor = O.some(IssueAuthor.make({ login: "github-actions[bot]" }))
 const reportAt = (id: number) => `${sentence}: https://github.com/o/r/actions/runs/${id}`
@@ -1041,9 +1041,11 @@ layer(TestConsole.layer)("ci night-green", (it) => {
       Effect.gen(function* () {
         for (const results of [
           "success",
-          "success,success,success,success,success,success,failure",
-          "success,success,success,success,success,success,skipped",
-          "success,success,success,success,success,success,cancelled"
+          // One job short: the night's results as they were before a job joined it.
+          "success,success,success,success,success,success,success",
+          "success,success,success,success,success,success,success,failure",
+          "success,success,success,success,success,success,success,skipped",
+          "success,success,success,success,success,success,success,cancelled"
         ]) {
           const ran = yield* step({ args: ["night-green"], vars: { ...proofNight, NIGHT_RESULTS: results } })
           expect(ran).toMatchObject({ ended: "ok", writes: [] })

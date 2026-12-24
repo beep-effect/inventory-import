@@ -695,7 +695,7 @@ export const recoveredLabel = (input: { readonly workflow: string; readonly resu
   const results = Str.split(",")(input.results)
   if (!A.every(results, (result) => result === "success")) return O.none()
   if (input.workflow === "CI" && A.length(results) === 9) return O.some(nightRedLabel)
-  if (input.workflow === "Proofs, every night" && A.length(results) === 7) return O.some(nightlyLabel)
+  if (input.workflow === "Proofs, every night" && A.length(results) === 8) return O.some(nightlyLabel)
   return O.none()
 }
 
