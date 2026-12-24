@@ -5,19 +5,21 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import { and, eq, isNotNull, isNull } from "drizzle-orm"
 
 import { D1Test } from "@beep/d1/D1Test"
@@ -31,13 +33,21 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import { CommandFailed } from "../../cli/src/Cli.errors.ts"
 import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
 import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { TestFetch, answerAs, browser, signInApp, signInStart, standInHttp, testOrigin } from "./support/app.ts"
 
 const operatorEmail = "priya@example-works.test"
 
+class SeedPlatform extends Context.Service<SeedPlatform, InMemoryPlatform.Control>()($I.id("SeedPlatform")) {}
+
 const snapshot = Effect.gen(function* () {
+  // A command receipt can precede its detached MemberRows delivery, especially when
+  // the very next HTTP request is intercepted. Read only after the platform settles.
+  const { idle } = yield* SeedPlatform
+  yield* Effect.yieldNow.pipe(Effect.andThen(idle), Effect.repeat({ until: (done) => done }))
   const members = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: S.Struct({ id: MemberId, organizationId: OrganizationId, userId: UserId, role: Role }),
@@ -108,13 +118,22 @@ const stopBefore = (input: { readonly path: string; readonly ordinal: number }) 
 }
 
 // Both the seed command and the SQL snapshots use this one site's database.
-const site = signInApp({
-  ...signInStart,
-  settings: { AUTH_OPERATOR_EMAILS: operatorEmail, TEST_ACCOUNTS: "true" },
-  memberRowsD1: true,
-  production: true
-})
-const fixture = Layer.merge(seedClient, Drizzle.layer).pipe(Layer.provideMerge(site))
+const fixture = Layer.unwrap(
+  Effect.clockWith((clock) => {
+    const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
+    const site = signInApp({
+      ...signInStart,
+      settings: { AUTH_OPERATOR_EMAILS: operatorEmail, TEST_ACCOUNTS: "true" },
+      memberRowsD1: O.some(memory.layer),
+      production: true
+    })
+    return Effect.succeed(
+      Layer.mergeAll(seedClient, Drizzle.layer, Layer.succeed(SeedPlatform, memory.control)).pipe(
+        Layer.provideMerge(site)
+      )
+    )
+  })
+)
 
 const seed = Effect.gen(function* () {
   const operator = yield* SeedOperator.decodeEffect({
@@ -136,13 +155,20 @@ layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => 
       never,
       TestFetch | HttpClient.HttpClient | Effect.Services<typeof snapshot>
     > {
-      expect(yield* snapshot).toEqual({ members: [], markers: [], lines: [] })
+      const before = yield* snapshot
+      expect(before).toEqual({ members: [], markers: [], lines: [] })
       const founding = yield* seed.pipe(stopBefore({ path: "/api/model/access/admin", ordinal: 2 }), Effect.result)
-      expect(Result.isFailure(founding)).toBe(true)
-      expect(A.map((yield* snapshot).members, (row) => row.id)).toEqual(["mem_dana"])
+      assertFailure(founding, CommandFailed.make({ message: "Founding Northline was refused (HTTP 503)." }))
+      const prairie = yield* snapshot
+      expect(A.map(prairie.members, (row) => row.id)).toEqual(["mem_dana"])
 
       const partial = yield* seed.pipe(stopBefore({ path: "/api/v1/people", ordinal: 2 }), Effect.result)
-      expect(Result.isFailure(partial)).toBe(true)
+      assertFailure(
+        partial,
+        CommandFailed.make({
+          message: "Adding Priya Raman to Prairie as viewer could not reach the stage's records (HTTP 503)."
+        })
+      )
       const halfway = yield* snapshot
       expect(A.map(halfway.members, (row) => row.id)).toEqual(["mem_dana", "mem_elena", "mem_marcus"])
       expect(halfway.markers).toHaveLength(3)
@@ -212,14 +238,16 @@ layer(prelinked, { timeout: "60 seconds" })("an existing rehearsal", (it) => {
       expect(adopted.lines).toEqual([])
       expect(adopted.markers).toHaveLength(6)
       const dana = browser("10.0.3.6")
-      expect((yield* dana.signIn("dana@example-works.test")).status).toBe(200)
+      const danaSession = yield* dana.signIn("dana@example-works.test")
+      expect(danaSession.status).toBe(200)
       const removed = yield* dana.send("/api/v1/people/mem_marcus", { ...reading, method: "DELETE" })
       expect(removed.status).toBe(204)
       const afterRemoval = yield* snapshot
       expect(afterRemoval.members).toHaveLength(5)
       expect(afterRemoval.lines).toHaveLength(1)
       yield* seed.pipe(Effect.orDie)
-      expect(yield* snapshot).toEqual(afterRemoval)
+      const replayed = yield* snapshot
+      expect(replayed).toEqual(afterRemoval)
     }),
     120_000
   )

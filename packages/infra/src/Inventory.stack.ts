@@ -471,7 +471,9 @@ export const inventory = Effect.gen(function* () {
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
-  const seedFiles = databaseSeedFiles({ plan, dev: yield* Alchemy.ALCHEMY_DEV, kept: yield* KeptAcrossRestarts })
+  const dev = yield* Alchemy.ALCHEMY_DEV
+  const kept = yield* KeptAcrossRestarts
+  const seedFiles = databaseSeedFiles({ plan, dev, kept })
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
     importFiles: A.map(seedFiles, (file) => path.join(app, "seeds", file))

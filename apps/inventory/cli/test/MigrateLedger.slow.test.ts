@@ -328,14 +328,16 @@ describe("db migrate on a real local database", () => {
           { id: "mem_priya", userId: "usr_priya", role: "viewer" },
           { id: "mem_tom", userId: "usr_tom", role: "editor" }
         ]
-        expect(yield* linked).toEqual(expected)
+        const initialLinks = yield* linked
+        expect(initialLinks).toEqual(expected)
         const rows = yield* ledger(onNow)
         expect(A.map(rows, (row) => row.name)).toEqual([...folderPaths, ...flatPaths])
         eachNamedBothWays(rows)
         yield* bothSeeNothing({ wrangler, state, now, flat })
 
         yield* secondRunChangesNothing({ wrangler, state, now, flat, rows })
-        expect(yield* linked).toEqual(expected)
+        const replayedLinks = yield* linked
+        expect(replayedLinks).toEqual(expected)
       },
       Effect.scoped,
       built(NodeServices.layer)

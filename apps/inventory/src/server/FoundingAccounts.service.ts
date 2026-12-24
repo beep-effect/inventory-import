@@ -91,39 +91,41 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
         execute: (id) => sql`SELECT id FROM "user" WHERE id = ${id} LIMIT 1`
       })
       const reservations = yield* ReservedTestAccounts
-      const rosterFounding = SqlSchema.findOneOption({
-        Request: OrganizationId,
-        Result: StoredFounding,
-        execute: (organizationId) => {
-          const linked = sql`
-            SELECT organization.name, admin.id AS memberId, admin.userId
-            FROM organization
-            LEFT JOIN member AS admin ON admin.id = (
-              SELECT id FROM member
-              WHERE organizationId = organization.id AND role = 'admin'
-                AND removedAt IS NULL AND userId IS NOT NULL
-              ORDER BY createdAt, id
-              LIMIT 1
-            )
-            WHERE organization.id = ${organizationId}
-          `
-          const reserved = reservedFirstAdmin({ accounts: reservations, organization: organizationId })
-          if (O.isNone(reserved)) return linked
-          const { memberId, userId, email } = reserved.value
-          return sql`
-            WITH linked AS (${linked})
-            SELECT linked.name, COALESCE(linked.memberId, pending.id) AS memberId,
-                   COALESCE(linked.userId, CASE WHEN pending.id IS NOT NULL THEN account.id END) AS userId
-            FROM linked
-            LEFT JOIN "user" AS account ON linked.memberId IS NULL AND account.id = ${userId}
-              AND account.email = ${Redacted.value(email)} AND account.emailVerified = 1
-              AND NOT EXISTS (SELECT 1 FROM member WHERE organizationId = ${organizationId} AND userId = ${userId})
-            LEFT JOIN member AS pending ON pending.id = ${memberId} AND account.id IS NOT NULL
-              AND pending.organizationId = ${organizationId} AND pending.role = 'admin'
-              AND pending.removedAt IS NULL AND pending.userId IS NULL
-          `
-        }
-      })
+      const rosterFounding = (organization: OrganizationId) => {
+        const reserved = reservedFirstAdmin({ accounts: reservations, organization })
+        return SqlSchema.findOneOption({
+          Request: OrganizationId,
+          Result: StoredFounding,
+          execute: (organizationId) => {
+            const linked = sql`
+              SELECT organization.name, admin.id AS memberId, admin.userId
+              FROM organization
+              LEFT JOIN member AS admin ON admin.id = (
+                SELECT id FROM member
+                WHERE organizationId = organization.id AND role = 'admin'
+                  AND removedAt IS NULL AND userId IS NOT NULL
+                ORDER BY createdAt, id
+                LIMIT 1
+              )
+              WHERE organization.id = ${organizationId}
+            `
+            if (O.isNone(reserved)) return linked
+            const { memberId, userId, email } = reserved.value
+            return sql`
+              WITH linked AS (${linked})
+              SELECT linked.name, COALESCE(linked.memberId, pending.id) AS memberId,
+                     COALESCE(linked.userId, CASE WHEN pending.id IS NOT NULL THEN account.id END) AS userId
+              FROM linked
+              LEFT JOIN "user" AS account ON linked.memberId IS NULL AND account.id = ${userId}
+                AND account.email = ${Redacted.value(email)} AND account.emailVerified = 1
+                AND NOT EXISTS (SELECT 1 FROM member WHERE organizationId = ${organizationId} AND userId = ${userId})
+              LEFT JOIN member AS pending ON pending.id = ${memberId} AND account.id IS NOT NULL
+                AND pending.organizationId = ${organizationId} AND pending.role = 'admin'
+                AND pending.removedAt IS NULL AND pending.userId IS NULL
+            `
+          }
+        })(organization)
+      }
       const storedFounding: FoundingAccountsShape["storedFounding"] = (organizationId) =>
         rosterFounding(organizationId).pipe(
           Effect.catchTags({

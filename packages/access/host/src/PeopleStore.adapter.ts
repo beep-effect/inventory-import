@@ -306,19 +306,18 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     // account link wins. Never offer a removed row or a row that belongs to another account.
     const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = (scope) => {
       const reserved = A.findFirst(reservations, (account) => account.userId === scope.userId).pipe(
-        O.flatMap((account) => A.findFirst(account.memberships, (row) => row.organizationId === scope.organization)),
-        O.map((row) => and(eq(member.id, row.memberId), isNull(member.userId), isNull(member.removedAt)))
+        O.flatMap((account) => A.findFirst(account.memberships, (row) => row.organizationId === scope.organization))
       )
+      const linked = eq(member.userId, scope.userId)
+      const eligible = O.match(reserved, {
+        onNone: () => linked,
+        onSome: (row) => or(linked, and(eq(member.id, row.memberId), isNull(member.userId), isNull(member.removedAt)))
+      })
       return query((db) =>
         db
           .select({ memberId: member.id, role: member.role, removedAt: member.removedAt })
           .from(member)
-          .where(
-            and(
-              eq(member.organizationId, scope.organization),
-              or(eq(member.userId, scope.userId), O.getOrUndefined(reserved))
-            )
-          )
+          .where(and(eq(member.organizationId, scope.organization), eligible))
           .orderBy(desc(member.userId))
           .limit(1)
       ).pipe(

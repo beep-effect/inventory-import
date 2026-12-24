@@ -125,7 +125,8 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         for (const file of ["organizations.sql", "accounts.sql", "local-memberships.sql"]) {
-          db.exec(yield* fs.readFileString(path.resolve(import.meta.dirname, "../../seeds", file)))
+          const statements = yield* fs.readFileString(path.resolve(import.meta.dirname, "../../seeds", file))
+          db.exec(statements)
         }
         expect(linked.all()).toEqual(before)
         expect(db.prepare("SELECT userId FROM member WHERE id = 'mem_marcus'").get()).toEqual({ userId: null })

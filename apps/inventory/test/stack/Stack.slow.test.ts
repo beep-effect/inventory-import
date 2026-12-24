@@ -99,11 +99,14 @@ import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/comma
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { CommandFailed } from "../../cli/src/Cli.errors.ts"
+import { retryAfterDelay } from "../../cli/src/commands/Auth/TrialSite.task.ts"
 import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
 import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import { $I } from "../../src/internal/identity.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
 import { pressed } from "../server/support/press.ts"
@@ -189,6 +192,16 @@ class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(Offer)
 }
+
+/** A rate limit carries a message even when there is no auth refusal code. */
+class SignInRefusal extends S.Opaque<SignInRefusal, { readonly brand: unique symbol }>()(
+  S.Struct({
+    message: S.NonEmptyString.pipe(S.annotateKey({ description: "The reason the server refused sign-in" }))
+  }).pipe($I.annotate("SignInRefusal", { description: "The stack's sign-in refusal" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(SignInRefusal)
+}
+
 class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbol }>()(
   S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) }).annotate({
     description: "The redacted sign-in secret persisted by the stack."
@@ -244,7 +257,7 @@ const signInAs: {
     url: string
   ) => Effect.Effect<
     string,
-    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError | CommandFailed,
     HttpClient.HttpClient
   >
   (
@@ -252,7 +265,7 @@ const signInAs: {
     email: O.Option<string>
   ): Effect.Effect<
     string,
-    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError | CommandFailed,
     HttpClient.HttpClient
   >
 } = dual(
@@ -262,7 +275,7 @@ const signInAs: {
     email: O.Option<string>
   ): Effect.fn.Return<
     string,
-    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError | CommandFailed,
     HttpClient.HttpClient
   > {
     const http = yield* HttpClient.HttpClient
@@ -274,18 +287,37 @@ const signInAs: {
       }),
       Effect.fromOption
     )
-    const signedIn = yield* http.execute(
+    const request = http.execute(
       HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
         HttpClientRequest.setHeader("origin", url),
         HttpClientRequest.bodyJsonUnsafe({ email: account.email, password })
       )
     )
+    // The seed and these tests share the runner's address. Better Auth allows ten email
+    // sign-ins per minute. Respect its retry window once, then report the actual refusal.
+    const first = yield* request
+    const signedIn =
+      first.status === 429 ? yield* Effect.sleep(retryAfterDelay(first.headers)).pipe(Effect.andThen(request)) : first
+    if (signedIn.status !== 200) {
+      // Never include a session, password or cookie in a diagnostic.
+      const refusal = yield* signedIn.json.pipe(
+        Effect.flatMap(SignInRefusal.decodeUnknownEffect),
+        Effect.map(({ message }) => message),
+        Effect.orElseSucceed(() => "The response had no refusal message.")
+      )
+      return yield* CommandFailed.make({ message: `Stack sign-in failed (HTTP ${signedIn.status}). ${refusal}` })
+    }
     return yield* Headers.get(signedIn.headers, "set-cookie").pipe(
       O.flatMap((header) => A.head(Str.split(";")(header))),
-      Effect.fromOption
+      Effect.fromOption,
+      Effect.mapError(() => CommandFailed.make({ message: "Stack sign-in returned HTTP 200 without a cookie." }))
     )
   })
 )
+
+// Once ten sign-ins are possible, allow one rate-limit window plus the retry
+// in addition to the original time for each test's own work.
+const signInWait = 65_000
 
 /** The first test account signed in. */
 const signIn = (url: string) => signInAs(url, O.none())
@@ -797,7 +829,7 @@ test(
     const history = yield* reader.MySteps({ importId }, afterStage)
     deepStrictEqual(history.entries, [])
   }).pipe(Effect.scoped),
-  { timeout: 60_000 }
+  { timeout: 60_000 + signInWait }
 )
 
 const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -851,7 +883,7 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
 }, Effect.scoped)
 
 test("a finished upload can be retried across both Workers after the first answer is lost", retryFinishedUpload(), {
-  timeout: 60_000
+  timeout: 60_000 + signInWait
 })
 
 test(
@@ -886,7 +918,7 @@ test(
     const unchanged = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
     deepStrictEqual(unchanged?.taken, after?.taken)
   }).pipe(saidPerCall, Effect.scoped),
-  { timeout: 60_000 }
+  { timeout: 60_000 + signInWait }
 )
 
 test(
@@ -934,7 +966,7 @@ test(
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
-  { timeout: 120_000 }
+  { timeout: 120_000 + signInWait }
 )
 
 test(
@@ -979,7 +1011,7 @@ test(
     // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
     deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
   }).pipe(saidPerCall, Effect.scoped),
-  { timeout: 120_000 }
+  { timeout: 120_000 + signInWait }
 )
 
 test(
@@ -1011,5 +1043,5 @@ test(
     const people = yield* onWorker.People({}, { headers, atLeast: receipt.commits })
     deepStrictEqual(targetRole(people), O.some("viewer"))
   }).pipe(Effect.scoped),
-  { timeout: 120_000 }
+  { timeout: 120_000 + signInWait }
 )

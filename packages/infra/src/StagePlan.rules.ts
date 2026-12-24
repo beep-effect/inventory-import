@@ -58,7 +58,7 @@ import { $I } from "./internal/identity.ts"
  * The two persistent local stacks have no seed operator. Their local fixture links the accounts after
  * both seed files have run. A disposable stack exercises the signed-in seeding command instead.
  *
- * @category rules
+ * @category getters
  */
 export const databaseSeedFiles = (input: {
   readonly plan: StagePlan

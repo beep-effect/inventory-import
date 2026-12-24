@@ -17,7 +17,7 @@ import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 import * as NetAddress from "effect/net/NetAddress"
 
 import type { Browser } from "playwright-core"
@@ -118,6 +118,7 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
 
 const make = Effect.gen(function* () {
   const app = yield* App
+  const http = yield* HttpClient.HttpClient
 
   const browser: JourneyShape["browser"] = findSystemChrome(app.exists).pipe(BrowserMissing.mapError())
 
@@ -158,9 +159,11 @@ const make = Effect.gen(function* () {
     const operator = yield* SeedOperator.decodeEffect({
       email: "priya@example-works.test",
       password: testAccountPassword
-    }).pipe(Effect.orDie)
+    }).pipe(
+      Effect.mapError(() => CommandFailed.make({ message: "The disposable journey's seed operator is invalid." }))
+    )
     yield* seedPeople({ site: { origin, access: O.none() }, operator, adminPassword: operator.password }).pipe(
-      Effect.provide(FetchHttpClient.layer)
+      Effect.provideService(HttpClient.HttpClient, http)
     )
     return origin
   })

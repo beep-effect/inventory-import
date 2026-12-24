@@ -109,13 +109,16 @@ layer(App)("the stored founding and membership roster", (it) => {
       const elena = UserId.make("usr_elena")
       yield* sql`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES
         (${elena}, 'Elena', 'elena@sample-supply.test', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
-      expect(yield* accounts.storedFounding(northline)).toEqual(empty)
+      const unverified = yield* accounts.storedFounding(northline)
+      expect(unverified).toEqual(empty)
       yield* sql`UPDATE "user" SET emailVerified = 1 WHERE id = ${elena}`
       const reservation = { organization: northline, userId: elena }
-      expect(yield* people.membershipOfAccount(reservation)).toEqual(
+      const eligible = yield* people.membershipOfAccount(reservation)
+      expect(eligible).toEqual(
         O.some(AccountMembership.make({ memberId: MemberId.make("mem_elena"), role: "admin", removed: false }))
       )
-      expect(yield* accounts.storedFounding(northline)).toEqual(
+      const verified = yield* accounts.storedFounding(northline)
+      expect(verified).toEqual(
         O.some(
           StoredFounding.make({
             name: OrganizationName.make("Sample Supply Co. (test)"),
@@ -125,8 +128,10 @@ layer(App)("the stored founding and membership roster", (it) => {
         )
       )
       yield* sql`UPDATE member SET removedAt = '2026-11-05T00:00:00.000Z' WHERE id = 'mem_elena'`
-      expect(yield* people.membershipOfAccount(reservation)).toEqual(O.none())
-      expect(yield* accounts.storedFounding(northline)).toEqual(empty)
+      const withdrawn = yield* people.membershipOfAccount(reservation)
+      expect(withdrawn).toEqual(O.none())
+      const afterRemoval = yield* accounts.storedFounding(northline)
+      expect(afterRemoval).toEqual(empty)
     })
   )
 })
@@ -145,7 +150,8 @@ for (const rehearsal of [false, true]) {
       "offers the unlinked first admin only in rehearsal",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, FoundingAccounts> {
         const accounts = yield* FoundingAccounts
-        expect(yield* accounts.storedFounding(prairie)).toEqual(
+        const founding = yield* accounts.storedFounding(prairie)
+        expect(founding).toEqual(
           O.some(
             StoredFounding.make({
               name: OrganizationName.make("Example Works (test)"),

@@ -36,9 +36,8 @@ import { Journey } from "./commands/Journey/Journey.service.ts"
 /** What every command runs with: the app, a journey's ground, Bun's services, secure randomness and an HTTP client. */
 const services = Layer.mergeAll(
   dockerLive(),
-  Journey.layer.pipe(Layer.provideMerge(App.layer)),
-  SecureRandom.layerWebCrypto,
-  FetchHttpClient.layer
+  Journey.layer.pipe(Layer.provideMerge(App.layer), Layer.provideMerge(FetchHttpClient.layer)),
+  SecureRandom.layerWebCrypto
 ).pipe(Layer.provideMerge(BunServices.layer))
 
 /** The part of the app's `package.json` the CLI reads: the version `--version` prints. */

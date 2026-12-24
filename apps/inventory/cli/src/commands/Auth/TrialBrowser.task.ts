@@ -29,7 +29,7 @@ import { failed, retryAfterDelay } from "./TrialSite.task.ts"
  *
  * @category programs
  */
-export const launchTrialChromium = Effect.fn("TrialSite.launchTrialChromium")(function* (
+export const launchTrialChromium = Effect.fn("TrialBrowser.launchTrialChromium")(function* (
   refusal: string
 ): Effect.fn.Return<Browser, CommandFailed | Config.ConfigError, Scope.Scope> {
   const executablePath = yield* Config.String("CHROME_PATH")

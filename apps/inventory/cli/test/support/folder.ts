@@ -20,6 +20,7 @@ import type * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import type { AppShape, ToolRun } from "../../src/App.service.ts"
@@ -119,12 +120,15 @@ const appWith = (input: { readonly root: string; readonly tools: Partial<AppShap
  */
 export const ranIn = Effect.fnUntraced(function* <E>(input: {
   readonly tree: Tree
-  readonly run: Effect.Effect<void, E, App | NodeServices.NodeServices>
+  readonly run: Effect.Effect<void, E, App | NodeServices.NodeServices | HttpClient.HttpClient>
   readonly tools?: (root: string) => Effect.Effect<Partial<AppShape>, never, FileSystem.FileSystem | Path.Path>
   readonly env?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<RanIn<E>, never, Scope.Scope> {
   // Fresh, so each run has a console of its own, also when a case runs several.
-  const context = yield* NodeServices.layer.pipe(Layer.merge(TestConsole.layer), Layer.fresh, Layer.build)
+  const context = yield* Layer.mergeAll(NodeServices.layer, TestConsole.layer, FetchHttpClient.layer).pipe(
+    Layer.fresh,
+    Layer.build
+  )
   return yield* Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-cli-" }).pipe(Effect.orDie)
