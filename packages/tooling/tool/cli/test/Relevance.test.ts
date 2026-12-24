@@ -65,6 +65,7 @@ import {
   relevanceIssueTitle,
   relevanceLines,
   relevanceReportOf,
+  runsByPull,
   runsOfPull,
   sumNamedMinutes,
   taskFactsOf,
@@ -101,7 +102,7 @@ import {
 import { RelevanceTimes } from "../src/commands/Ci/RelevanceTimes.service.ts"
 import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
-import { at, ciGitHubStandIn, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
+import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -175,6 +176,51 @@ describe("the runs of a merged pull request", () => {
     const runs = [runOf({ id: 2, made: "2026-12-01T12:00:40Z", event: "push", branch: "main" })]
     expect(pushRunOf({ pull: first, runs, pulls: [first, second] })).toStrictEqual(O.none())
     expect(O.map(pushRunOf({ pull: second, runs, pulls: [first, second] }), (run) => run.id)).toStrictEqual(O.some(2))
+  })
+
+  it("indexes the same runs as the per-pull rule across attempts, branch reuse and queued merges", () => {
+    const pulls = [
+      mergedPullOf({ number: 7, paths: ["a.md"] }),
+      mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:01:00Z" }),
+      mergedPullOf({ number: 9, paths: ["c.md"], merged: "2026-12-01T13:00:00Z" }),
+      pullOf({ number: 10, branch: "topic-7", opened: "2026-12-01T10:00:00Z", closed: "2026-12-01T11:00:00Z" })
+    ]
+    const runs = [
+      runOf({ id: 6, made: "2026-12-01T12:02:00Z", event: "push", branch: "main" }),
+      runOf({ id: 5, made: "2026-12-01T12:00:00Z", event: "push", branch: "main" }),
+      runOf({ id: 4, made: "2026-12-01T11:51:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-8-abc" }),
+      runOf({ id: 3, made: "2026-12-01T11:50:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-7-abc" }),
+      runOf({ id: 2, made: "2026-12-01T11:00:00Z", branch: "topic-7" }),
+      runOf({ id: 1, made: "2026-12-01T09:00:00Z", branch: "topic-7", attempt: 2 }),
+      runOf({ id: 1, made: "2026-12-01T09:00:00Z", branch: "topic-7", attempt: 1 })
+    ]
+    const index = runsByPull({ pulls, runs })
+    for (const pull of pulls) {
+      const actual = HashMap.get(index, pull.number).pipe(O.getOrElse(() => A.empty<WorkflowRun>()))
+      expect(actual).toStrictEqual(runsOfPull({ pull, runs, pulls }))
+    }
+    expect(HashMap.has(index, 9)).toBe(false)
+  })
+
+  it("reads each branch a bounded number of times as pulls and runs grow together", () => {
+    const branchReads = (size: number) => {
+      let calls = 0
+      const pulls = A.makeBy(size, (i) => mergedPullOf({ number: i + 1, paths: ["a.md"] }))
+      const runs = A.map(pulls, (pull) => {
+        const run = runOf({ id: pull.number, made: "2026-12-01T09:00:00Z", branch: pull.headRefName })
+        return new Proxy(run, {
+          get: (target, key, receiver) => {
+            if (key === "head_branch") calls++
+            return Reflect.get(target, key, receiver)
+          }
+        })
+      })
+      expect(HashMap.size(runsByPull({ pulls, runs }))).toBe(size)
+      return calls
+    }
+    const small = branchReads(16)
+    expect(small).toBeGreaterThan(0)
+    expect(branchReads(64)).toBeLessThanOrEqual(4 * small)
   })
 
   it("gathers its own runs, its merge groups' and its push, and no other pull request's", () => {
