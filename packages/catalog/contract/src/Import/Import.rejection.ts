@@ -408,7 +408,7 @@ export declare namespace AcceptsTakenBack {
 }
 
 /**
- * The import must stay while it is closed, has items in force or is still being taken back.
+ * The import must stay while it is closed, has items in force or is still being taken back
  *
  * @see {@link ImportKept.Encoded} for the `_tag` and `detail` fields
  * @category errors

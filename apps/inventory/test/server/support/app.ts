@@ -85,6 +85,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -750,10 +751,11 @@ export const heldStores = () => {
     HeldItems,
     Effect.gen(function* () {
       const real = yield* HeldItems
-      return HeldItems.of({
-        ofImport: (key) =>
+      const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
+        (key: Parameters<HeldItemsShape["ofImport"]>[0]) =>
           readingItems.open.pipe(Effect.andThen(takeBackRead.await), Effect.andThen(real.ofImport(key)))
-      })
+      )
+      return HeldItems.of({ ofImport })
     })
   )
   const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems).pipe(Layer.provide(CatalogStoresD1))
