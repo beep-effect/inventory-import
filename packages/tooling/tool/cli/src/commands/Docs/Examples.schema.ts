@@ -18,7 +18,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { unlistedCase } from "../Laws/internal/listed.ts"
+import { unlistedCase, unreadPackageCase } from "../Laws/internal/listed.ts"
 
 /**
  * How a fence runs: Run (type-checked and run), Check (type-checked only) or Broken (neither)
@@ -172,7 +172,7 @@ export declare namespace ExamplesRun {
  *
  * What `docs examples` finds: every package's generated examples are current, one was written, one is missing,
  * stale or not needed, a fence cannot be made a test as written, a package holds fences its own type-check or tests
- * would not reach, git could not list the files, or the folder asked for holds no package.
+ * would not reach, a package could not be read, git could not list the files, or the folder asked for holds no package.
  *
  * @see {@link ExamplesFinding.Encoded} for the cases tagged `Clean` and `Wrote` among others
  * @category models
@@ -200,6 +200,7 @@ export const ExamplesFinding = S.TaggedUnion({
       S.annotateKey({ description: "What the package lacks: a tsconfig that includes test, or a test script" })
     )
   },
+  Unread: unreadPackageCase(),
   Unlisted: unlistedCase(),
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
@@ -227,6 +228,7 @@ export declare namespace ExamplesFinding {
     | { readonly _tag: "Stale"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly place: string; readonly why: string }
     | { readonly _tag: "Untested"; readonly folder: string; readonly why: string }
+    | { readonly _tag: "Unread"; readonly path: string; readonly why: string }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "NoPackage"; readonly folder: string }
 }

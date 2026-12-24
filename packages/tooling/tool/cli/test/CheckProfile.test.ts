@@ -676,6 +676,34 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
+    "a file that writes every package's generated tests reaches every package's check, tests and build, and no other CLI file does",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const facts = yield* profileFacts()
+      const laws = "packages/tooling/tool/cli/src/commands/Laws"
+      const reached = (file: string) => (task: string) =>
+        workspaceTaskReached({
+          workspace: "@beep/schema",
+          task,
+          changedFiles: [file],
+          packages: facts.packages,
+          lockNames: [],
+          specs: facts.taskSpecs
+        })
+      const readers = ["check", "test", "build"]
+      const writers = [
+        `${laws}/GeneratedTests.task.ts`,
+        `${laws}/Encoded.check.ts`,
+        "packages/tooling/tool/cli/src/commands/Docs/Examples.task.ts"
+      ]
+      for (const writer of writers) {
+        expect(A.map(readers, reached(writer)), writer).toEqual([true, true, true])
+        const web = yield* decide("web", [writer])
+        expect(web.run, writer).toBe(true)
+      }
+      expect(A.map(readers, reached(`${laws}/Waits.check.ts`))).toEqual([false, false, false])
+    })
+  )
+  it.effect(
     "a goal's plan and a standard are documents: rest runs the root laws, nothing else runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["goals/ci-speed/PLAN.md", "docs/standards/idioms.md", "CLAUDE.md"]

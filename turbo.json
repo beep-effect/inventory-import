@@ -44,7 +44,7 @@
     // Two of its tests read the workflows GitHub runs: `test/AddedStorage.test.ts` compares staging's deploy command with
     // the Durable Object classes the model Worker declares, so a change to the command alone runs it again.
     "@beep/infra#test": {
-      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/.github/workflows/**"],
       "outputs": []
@@ -81,10 +81,11 @@
     // each deploy job must outlast. They are inputs too, so a rename there or
     // a longer wait runs the tests again instead of replaying their pass.
     // Another reads every turbo.json (test/TurboCache.test.ts), and the Node pinned in `.tool-versions`, a global input.
+    // The first set holds the examples of the CLI's own doc blocks, so it waits for the task that writes them.
     // And `test/Forward.test.ts` starts the app's and the ontology's CLIs through `beep app` and `beep ontology` and
     // reads their help: their sources are inputs, so a change to either runs it again.
     "@beep/repo-cli#test": {
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.github/workflows/**",
@@ -114,7 +115,7 @@
     },
     "@inventory/app#check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "@inventory/patches#generated:write", "db:check"],
       "outputs": []
     },
     "@inventory/app#db:check": {
@@ -147,7 +148,7 @@
     // CLI, which would put its source into every task's hash (goals/ci-speed).
     "@inventory/ui#check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "@inventory/patches#generated:write"],
       "outputs": []
     },
     // The production build and its identity check. A package builds into `dist`, the app's Worker into the Cloudflare
@@ -156,11 +157,11 @@
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
     // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
     // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
-    // Its `tsc -b` type-checks the tests too, so like `check` it waits for the package's `encoded:write`: the drift
-    // test is git-ignored, and one left by another branch would otherwise be checked as it stands.
+    // Its `tsc -b` type-checks the tests too, so like `check` it waits for `generated:write`: the drift test is
+    // git-ignored, and one left by another branch would otherwise be checked as it stands.
     "build": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
       "outputs": [
         "dist/**",
@@ -179,116 +180,16 @@
     // A package's check is the type checker over its own files and what it imports, which its `transit` brings. It
     // reads none of the CLI's files: the CLI's source is in the hash only where a check script starts the CLI (the
     // UI's, `beep-cli laws exports`, below), so an edit to a law no longer runs every package's check again
-    // (goals/check-footprint, step 6). The CLI files that write the generated tests reach it through `encoded:write`
-    // and `examples:write`, which name exactly those. `test/TurboCache.test.ts` of the CLI holds both sides.
-    // It waits for the package's drift test of its written-out Encoded types (`encoded:write`, below), which git
-    // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
+    // (goals/check-footprint, step 6). The CLI files that write the generated tests reach it through
+    // `@inventory/patches#generated:write`, which names exactly those. `test/TurboCache.test.ts` of the CLI holds both
+    // sides. That task writes the package's drift test of its written-out Encoded types, which git ignores: the
+    // type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "outputs": []
     },
     "dev": { "dependsOn": ["@inventory/patches#patches:installed"], "cache": false, "persistent": true },
-    // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or
-    // records that the package has no comparisons. Git ignores the file (goals/merge-conflicts, step 3); its
-    // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
-    // is the package's own (goals/ci-cache, step 7): it reads the package's files, including the package.json whose
-    // exports name the test's imports, the formatter's settings that order them, and the CLI files that write it (the
-    // ones `Encoded.check.ts` imports, and the workspace packages they import, through their `transit`). Not the
-    // whole CLI: its `transit` would give every package's check, tests and build a new hash on any change to the CLI
-    // (runs 47092699397 and 47092671471). `TurboCache.test.ts` holds the list to the imports.
-    "encoded:write": {
-      "dependsOn": [
-        "@inventory/patches#patches:installed",
-        "@beep/cli-help#transit",
-        "@beep/doc-model#transit",
-        "@beep/identity#transit",
-        "@beep/schema#transit"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/.oxfmtrc.json",
-        "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Cli.errors.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/GitAnswer.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.service.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Report.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Specifier.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Sync.rules.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Text.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/EffectImports.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Internals.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsJudge.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/generatedTestSources.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/toolThreads.ts"
-      ],
-      "outputs": ["test/Encoded.types.test.ts"]
-    },
-    // Writes the package's doc-block examples as its tests (`beep docs examples --write --package .`): each `ts` fence of
-    // a doc block in its `src` under `test/doc-examples/`, which git ignores; its `check`, `test` and `build` wait for
-    // this task, and its output is the folder, so a replay puts it back. Like `encoded:write` it is the package's own
-    // and reads the package's files and the CLI files that write them (the ones `Examples.task.ts` imports, and the
-    // workspace packages they import, through their `transit`); `TurboCache.test.ts` holds the list to the imports.
-    "examples:write": {
-      "dependsOn": [
-        "@inventory/patches#patches:installed",
-        "@beep/cli-help#transit",
-        "@beep/identity#transit",
-        "@beep/schema#transit"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Cli.errors.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/GitAnswer.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.service.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Report.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Sync.rules.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Text.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.task.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/FallowProjects.check.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/generatedTestSources.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts",
-        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/toolThreads.ts"
-      ],
-      "outputs": ["test/doc-examples/**"]
-    },
     // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence
     // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
     // way each night. Only the nightly workflow runs it.
@@ -340,9 +241,9 @@
     // The fast tests. Their limits are the root's (vitest.shared.ts), which every
     // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
-    // It too waits for the package's `encoded:write`, so Vitest never collects a drift test while it is written.
+    // They too wait for `generated:write`, so Vitest never collects a generated test while it is written.
     "test": {
-      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
@@ -354,7 +255,7 @@
     // The second set of a package's fast tests, where one package's tests are cut in sets by their files (its
     // vitest.config.ts names them): the same task as `test` over the other set, with its own cache key.
     "test:second": {
-      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
@@ -380,7 +281,7 @@
     // The third set of a package's fast tests, where its tests are cut in three: the same task as `test` over that set,
     // with its own cache key.
     "test:third": {
-      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []

@@ -716,7 +716,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
             ? Effect.succeed(A.empty<string>())
             : codeUnder(entry.path)
           : // The drift test of the written-out Encoded types is generated and git-ignored, its imports type-only:
-            // one left by another branch, or by a package whose own `encoded:write` has not run since, is not read.
+            // one left by another branch, or before `generated:write` has run since, is not read.
             Effect.succeed(
               TypeScriptFile.is(entry.path) && !Str.endsWith(`/${encodedTestFile}`)(entry.path)
                 ? A.of(entry.path)

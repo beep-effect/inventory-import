@@ -402,12 +402,12 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
 - **A written-out `Encoded` cannot drift.** Each package whose schemas write it out holds a generated
   `test/Encoded.types.test.ts` that compares each with the schema's own (`expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()`,
   the one other place `typeof X.Encoded` is written), so a field changed on one side fails the package's type-check.
-  Git ignores it: the package's turbo task `encoded:write` (`beep-cli laws encoded --write --package .`) writes it
-  before the package's type-check, tests and build, so it is never edited by hand and never committed
-  (goals/merge-conflicts, step 3). The task is each package's own, so a change elsewhere leaves the package's tasks
-  replayable (goals/ci-cache, step 7). A package configured by `config-sync` or `create-package` with no comparisons
-  gets a skipped test at the same path (an empty module in a package with no test runner), so a cache hit also
-  replaces obsolete comparisons; `bun run beep laws encoded --write` writes every package's by hand.
+  Git ignores it: one turbo task, `generated:write` (`beep-cli laws generated --write`), writes every package's
+  before any package's type-check, tests and build, so it is never edited by hand and never committed
+  (goals/merge-conflicts, step 3). The task's hash holds no package's sources, so a change elsewhere leaves a
+  package's tasks replayable (goals/ci-cache, step 7). A package configured by `config-sync` or `create-package` with no comparisons
+  gets a skipped test at the same path (an empty module in a package with no test runner), so it also
+  replaces obsolete comparisons; `bun run encoded:write` in a package writes that package's by hand.
 
 `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
 `opaque-structs:check` refuses a named struct schema.

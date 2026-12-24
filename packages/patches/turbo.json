@@ -20,6 +20,68 @@
       "cache": false,
       "inputs": ["*.patch", "$TURBO_ROOT$/package.json"]
     },
+    // Every package's generated tests, in one process (`beep laws generated --write`): the drift test of its
+    // written-out Encoded types and the examples of its doc blocks, which git ignores. Each package's `check`, `test`
+    // and `build` wait for it, so no compiler or test run reads a file while it is written. Never replayed: it reads
+    // every package, compares each file with the one there and writes what differs, in seconds.
+    // A waiting task takes this one's hash into its own, so the inputs are the CLI files that write the tests (the ones
+    // `GeneratedTests.task.ts` reaches by its imports, and the workspace packages they import, through their
+    // `transit`), the formatter's settings and git's ignore rules, and no package's sources: a package's own are in
+    // the hash of its own tasks already, and named here they would give every package's check, tests and build a new
+    // hash on any edit. It is this folder's task for the reason `patches:installed` is. `TurboCache.test.ts` holds
+    // the list to the imports.
+    "generated:write": {
+      "dependsOn": [
+        "@inventory/patches#patches:installed",
+        "@beep/cli-help#transit",
+        "@beep/doc-model#transit",
+        "@beep/identity#transit",
+        "@beep/schema#transit"
+      ],
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/.oxfmtrc.json",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Cli.errors.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.task.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Fix/Fix.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/EffectImports.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/FallowProjects.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/GeneratedTests.task.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/effectImportsJudge.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/generatedTestSources.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/tryCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Internals.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/GitAnswer.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/identity.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/time.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/internal/toolThreads.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Repo.service.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Report.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Specifier.schema.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Sync.rules.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/Text.schema.ts"
+      ]
+    },
     // A patch's test proves a small model with the patched package. What it reads beyond this folder (the patches
     // are here, and the file bun applies): the kept file the patches are applied to, and the root's package.json,
     // which says which file bun applies to which package. bun.lock holds a patch's path and never its content.

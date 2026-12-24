@@ -189,8 +189,8 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
-  // A cache hit restores current examples but leaves files from deleted fences. The root laws can read
-  // those files before any package writer starts, so reconcile the generated tree before starting turbo.
+  // A deleted fence leaves its files until the writer runs, and the root laws wait for no writer. They can read those
+  // files, so reconcile the generated tree before starting turbo.
   const flags = A.takeWhile(input.args, (arg) => arg !== "--")
   if (!A.some(flags, (arg) => /^--(?:dry|dry-run|graph)(?:=|$)/.test(arg))) {
     const findings = yield* docsExamples(ExamplesRun.make({ write: true, only: O.none() }))

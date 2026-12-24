@@ -5,8 +5,8 @@
  * a build's stored files never hold the workstation's `.dev.vars`; the root depends on no workspace, which would put
  * that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
  * of another package the CLI's own tests read is an input of their task, so a change there runs them again; and
- * every package's `encoded:write` and `examples:write` read the CLI's files that write their generated tests, and no
- * other CLI file; a package's check hashes the CLI's source only where its script starts the CLI; and the task every
+ * the one task that writes every package's generated tests, `generated:write`, hashes the CLI's files that write them,
+ * no other CLI file and no package's sources, and whatever collects or checks those tests waits for it; a package's check hashes the CLI's source only where its script starts the CLI; and the task every
  * task waits for, `patches:installed`, is the patches folder's, never the CLI's.
  *
  * @packageDocumentation
@@ -684,13 +684,45 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect.each([
-    { task: "encoded:write", writer: "src/commands/Laws/Encoded.check.ts" },
-    { task: "examples:write", writer: "src/commands/Docs/Examples.task.ts" }
-  ])(
-    "every package's $task hashes the CLI files that write its generated tests, and no other CLI file",
-    Effect.fnUntraced(function* ({ task: name, writer }): Effect.fn.Return<void, RepoError, Repo> {
+  it.effect(
+    "every task that reads a package's generated tests waits for the one task that writes them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      // A task of a `turbo.json` that names its own `dependsOn` replaces the root's, so each is asked by itself.
+      const readers = ["check", "test", "test:second", "test:third", "build"]
+      const named = A.flatMap(files, ({ file, decoded }) =>
+        A.flatMap(R.toEntries(decoded.tasks), ([key, task]) =>
+          A.some(readers, (reader) => key === reader || Str.endsWith(`#${reader}`)(key))
+            ? task.dependsOn.pipe(
+                O.toArray,
+                A.map((dependsOn) => ({ at: `${file} ${key}`, dependsOn }))
+              )
+            : []
+        )
+      )
+      expect(A.map(named, ({ at }) => at)).toEqual(
+        expect.arrayContaining([
+          ...A.map(readers, (reader) => `turbo.json ${reader}`),
+          "turbo.json @beep/repo-cli#test"
+        ])
+      )
+      const early = A.filter(named, ({ dependsOn }) => !A.contains(dependsOn, "@inventory/patches#generated:write"))
+      // The documentation site's build reads no test: its model leaves the generated ones out.
+      expect(A.map(early, ({ at }) => at)).toEqual(["apps/docs/turbo.json build"])
+      // And no task of one package writes its own beside that one.
+      expect(
+        A.flatMap(files, ({ decoded }) =>
+          A.filter(R.keys(decoded.tasks), (key) => /(?:^|#)(?:encoded|examples):write$/.test(key))
+        )
+      ).toEqual([])
+    })
+  )
+
+  it.effect(
+    "the task that writes every package's generated tests hashes the CLI files that write them, and no other file of a package",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
+      const writer = "src/commands/Laws/GeneratedTests.task.ts"
       const cli = "packages/tooling/tool/cli"
       // The files the writer reaches by relative imports, itself first, and the workspace packages they name.
       const initial: ReadonlyArray<string> = A.of(`${cli}/${writer}`)
@@ -749,24 +781,23 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const { seen, packages } = O.getOrElse(last, () => ({ seen: initial, packages: [] }))
       const files = yield* turboFiles
       const task = A.flatMap(files, ({ file, decoded }) =>
-        file === "turbo.json" ? O.toArray(R.get(decoded.tasks, name)) : []
+        file === "packages/patches/turbo.json" ? O.toArray(R.get(decoded.tasks, "generated:write")) : []
       )
+      // It reads every package and its hash names none of them, so a result of it is never replayed.
+      expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([false])
       const inputs = A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))
       const dependsOn = A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))
-      // The CLI's files among the inputs are exactly the ones reached: a file left out is a change to the writer that
-      // is replayed, one more is a CLI change that runs every package's check, tests and build again.
-      const prefix = `$TURBO_ROOT$/${cli}/`
+      // Beside the formatter's settings and git's ignore rules, the inputs are exactly the CLI's files reached: a file
+      // left out is a change to the writer that is replayed, one more is a change that runs every package's check,
+      // tests and build again.
       expect(
         A.sort(
-          A.filter(
-            A.flatMap(inputs, (entry) => (typeof entry === "string" ? [entry] : entry.globs)),
-            Str.startsWith(prefix)
-          ),
+          A.flatMap(inputs, (entry) => (typeof entry === "string" ? [entry] : entry.globs)),
           Str.Order
         )
       ).toEqual(
         A.sort(
-          A.map(seen, (file) => `$TURBO_ROOT$/${file}`),
+          A.map([".gitignore", ".oxfmtrc.json", ...seen], (file) => `$TURBO_ROOT$/${file}`),
           Str.Order
         )
       )

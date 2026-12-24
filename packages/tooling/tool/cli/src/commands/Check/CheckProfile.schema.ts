@@ -572,7 +572,7 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
   setting({
     path: ".oxfmtrc.json",
     kinds: ["Format", "Types", "Test", "Build", "Laws"],
-    why: "formatter config read by format:check, encoded:write (check, test, build) and root laws"
+    why: "formatter config read by format:check, generated:write (check, test, build) and root laws"
   }),
   setting({
     path: "oxfmt.scratchpad.config.ts",
@@ -637,7 +637,7 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
   setting({
     path: ".gitignore",
     kinds: ["Types", "Test", "Build", "Laws", "Fallow"],
-    why: "ignore rules read by encoded:write, examples:write, root laws and Fallow"
+    why: "ignore rules read by generated:write, root laws and Fallow"
   }),
   setting({
     path: ".gitattributes",
@@ -720,9 +720,7 @@ const rootTaskKindsMap: R.ReadonlyRecord<string, ReadonlyArray<TaskKind>> = {
   fold: ["Proof"],
   "fold:second": ["Proof"],
   "mutants:sample": ["Proof"],
-  mutants: ["Proof"],
-  "encoded:write": ["Types", "Test", "Build"],
-  "examples:write": ["Types", "Test", "Build"]
+  mutants: ["Proof"]
 }
 
 /**

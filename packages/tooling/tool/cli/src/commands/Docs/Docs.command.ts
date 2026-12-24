@@ -539,7 +539,7 @@ const docsExamplesCommand = Command.make(
     ),
     folder: Flag.String("package").pipe(
       Flag.withDescription(
-        "Only the package in this folder, from where the command is run: packages/kernel, or . (its turbo task)"
+        "Only the package in this folder, from where the command is run: packages/kernel, or . (its `examples:write` script)"
       ),
       Flag.optional
     )
@@ -549,7 +549,7 @@ const docsExamplesCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Every ts fence of a doc block is written out as a test of its package"),
   Command.withDescription(
-    "Every `ts` fence of a doc block in a package's `src` is written out under its `test/doc-examples/`, git-ignored, so the package's type-check checks it and its tests run it, each `// =>` line an assertion on the value of the expression it trails; a fence opened `ts check` is type-checked only, one opened `ts broken` is left out while it fails (`docs/laws.md`). `--write` writes every package's; each package's turbo task `examples:write` runs `--write --package .` before its own type-check, tests and build. Fails on a `// =>` line that trails nothing it can assert"
+    "Every `ts` fence of a doc block in a package's `src` is written out under its `test/doc-examples/`, git-ignored, so the package's type-check checks it and its tests run it, each `// =>` line an assertion on the value of the expression it trails; a fence opened `ts check` is type-checked only, one opened `ts broken` is left out while it fails (`docs/laws.md`). `--write` writes every package's. CI writes them with the drift tests, in one task (`laws generated --write`). Fails on a `// =>` line that trails nothing it can assert"
   ),
   examples([
     { does: "Says which package's generated examples are missing or stale" },

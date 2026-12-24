@@ -1,9 +1,9 @@
 /**
  * The example runner: every `ts` fence of a doc block in a package's `src`, written out as a module of the package's
  * tests, so the package's type-check checks it and its tests run it. `docs examples --write` writes the files and
- * removes one no longer needed; git ignores them, and each package's turbo task `examples:write` runs
- * `docs examples --write --package .` before its own type-check, tests and build, as `encoded:write` writes the
- * drift test. Without `--write` it says which file is missing, stale or not needed.
+ * removes one no longer needed; git ignores them, and one turbo task (`GeneratedTests.task.ts`) writes every package's,
+ * with the drift tests, before any package's type-check, tests or build. A package that cannot be read is named and the
+ * others are written. Without `--write` it says which file is missing, stale or not needed.
  *
  * **Details**
  *
@@ -32,7 +32,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { ProjectFiles } from "../Laws/FallowProjects.check.ts"
-import { askedSources } from "../Laws/internal/generatedTestSources.ts"
+import { askedSources, eachPackage } from "../Laws/internal/generatedTestSources.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
 import { parsedAs } from "../Laws/internal/tryCode.ts"
 import type { FenceAt } from "./Examples.rules.ts"
@@ -55,8 +55,8 @@ export const examplesFolder = "test/doc-examples"
 export const emptyExamplesFile = `${examplesFolder}/empty.txt`
 
 /**
- * Each package's `examples:write` script: its turbo task, which its check, tests and build wait for. `config-sync`
- * writes it into a package that has none.
+ * Each package's `examples:write` script, which writes its examples alone for a person at a terminal, and says that the
+ * package is one the examples are written for. `config-sync` writes it into a package that has none.
  *
  * @category constants
  */
@@ -79,6 +79,7 @@ export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFind
     err(`examples FAIL  ${place}  ${why}; fix the fence, or open it \`\`\`ts broken while it fails`),
   Untested: ({ folder, why }) =>
     err(`examples FAIL  ${folder}  ${why}; give it one, or open its fences \`\`\`ts broken`),
+  Unread: ({ path, why }) => err(`examples FAIL  ${path}  could not be read: ${why}`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   NoPackage: ({ folder }) => err(`examples FAIL  ${folder} holds no package, so no example was written`)
 })
@@ -169,7 +170,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
   if (Result.isFailure(asked)) return [asked.failure]
   const { packages, sources } = asked.success
   const { tracked, sourcesFor } = sources
-  // Only workspaces that run the Turbo task need an output when they have no examples.
+  // Only workspaces with the script need an output when they have no examples.
   const workspaces = yield* repo.workspaces
   const configured = A.map(
     A.filter(workspaces, ({ manifest }) => R.has(manifest.scripts, "examples:write")),
@@ -180,9 +181,12 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
     const path = repo.relative(to.file, to.from)
     return Str.startsWith(".")(path) ? path : `./${path}`
   }
-  const found = yield* Effect.forEach(
+  const findings = yield* eachPackage({
     packages,
-    Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
+    unread: (stopped) => ExamplesFinding.cases.Unread.make(stopped),
+    findingsOf: Effect.fnUntraced(function* (
+      folder: string
+    ): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
       const sources = sourcesFor(folder)
       const target = repo.join(repo.root, folder, examplesFolder)
       const helper = repo.join(target, "assert.ts")
@@ -190,6 +194,8 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
         sources,
         (file) =>
           Effect.map(repo.text(repo.join(repo.root, file)), (source): Wanted => {
+            // A source with no fence of any language has none to write, and is not parsed.
+            if (!Str.includes("```")(source)) return noneWanted
             const parsed = parsedAs({ file, source })
             const fences: ReadonlyArray<FenceAt> = fencesAmong(parsed.comments, linesOf(source))
             if (!A.isReadonlyArrayNonEmpty(fences)) return noneWanted
@@ -281,10 +287,8 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       // Remove an obsolete output folder when the workspace no longer runs the task.
       if (run.write && R.isEmptyReadonlyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
       return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...countedOf(all)]
-    }),
-    { concurrency: 1 }
-  )
-  const findings = A.flatten(found)
+    })
+  })
   const clean = A.filter(findings, ExamplesFinding.guards.Clean)
   const total = ExamplesFinding.cases.Clean.make({
     packages: A.length(clean),
@@ -294,7 +298,13 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
   })
   const problems = A.filter(findings, (finding) => !ExamplesFinding.guards.Clean(finding))
   if (
-    A.some(problems, (finding) => ExamplesFinding.guards.Stale(finding) || ExamplesFinding.guards.Unreadable(finding))
+    A.some(
+      problems,
+      (finding) =>
+        ExamplesFinding.guards.Stale(finding) ||
+        ExamplesFinding.guards.Unreadable(finding) ||
+        ExamplesFinding.guards.Unread(finding)
+    )
   )
     return problems
   return [...problems, total]
