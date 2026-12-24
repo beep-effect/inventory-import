@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1fa34a51f76fd5ec5bcab4d6d8c3810bccbcf2c9afd28739fa82306a05b7da3",
+  "review_key": "similar-code:review:v1:6e95d807c7c5305b26dd601ff2b735cda0b4869e8a3317acf31d969d6ebc546a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The identity fixer uses onNoneOf to retain the fallback only when exactly two plain properties make rewriting safe. The loop law uses onSomeOf to detect an identity handler even with extra properties. Sharing the stricter test would miss diagnostics and sharing the looser test could discard properties during a fix."
+}
