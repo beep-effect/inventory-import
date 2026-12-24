@@ -16,6 +16,9 @@ import type { ViewKey } from "@alchemy.run/domain/View"
 
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
+import { scheduledWrite } from "@inventory/kernel/OrganizationRecords"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { Allowance } from "./Allowance.aggregate.ts"
@@ -49,9 +52,11 @@ const closer = MemberId.make("usage-day-close")
  *
  * @category programs
  */
-export const closeEndedDays = Effect.fn("Usage.closeEndedDays")(function* (): Effect.fn.Return<
+export const closeEndedDays = Effect.fn("Usage.closeEndedDays")(function* (
+  records?: Pick<OrganizationRecordsShape, "write">
+): Effect.fn.Return<
   number,
-  Domain.ConsistencyTimeout,
+  Domain.ConsistencyTimeout | StorageUnavailable,
   Identifier<typeof Allowance> | ViewKey<"DaysToClose">
 > {
   const allowances = yield* Allowance
@@ -63,24 +68,28 @@ export const closeEndedDays = Effect.fn("Usage.closeEndedDays")(function* (): Ef
     A.flatMap(A.fromOption(listed), (state) => state.open),
     (open) => DateTime.isLessThan(open.day, today)
   )
-  yield* Effect.forEach(
+  const sent = yield* Effect.forEach(
     ended,
     (open) =>
-      allowances
-        .send(CloseDay.Command.make({ organizationId: open.organizationId, day: open.day }), {
-          commandId: `close-day/${open.organizationId}/${DateTime.formatIsoDate(open.day)}`
-        })
-        .pipe(
-          // The id is the day's own and the command is made from the same day, so one id never carries two inputs.
-          Effect.catchTag("CommandIdReused", () =>
-            Effect.die(Invariant.make({ message: "close-day: one day's id was sent with two inputs" }))
-          ),
-          Effect.provideService(
-            CurrentActor,
-            Actor.make({ organizationId: open.organizationId, memberId: closer, role: "viewer" })
+      scheduledWrite({
+        records,
+        organizationId: open.organizationId,
+        run: allowances
+          .send(CloseDay.Command.make({ organizationId: open.organizationId, day: open.day }), {
+            commandId: `close-day/${open.organizationId}/${DateTime.formatIsoDate(open.day)}`
+          })
+          .pipe(
+            // The id is the day's own and the command is made from the same day, so one id never carries two inputs.
+            Effect.catchTag("CommandIdReused", () =>
+              Effect.die(Invariant.make({ message: "close-day: one day's id was sent with two inputs" }))
+            ),
+            Effect.provideService(
+              CurrentActor,
+              Actor.make({ organizationId: open.organizationId, memberId: closer, role: "viewer" })
+            )
           )
-        ),
-    { concurrency: 1, discard: true }
+      }),
+    { concurrency: 1 }
   )
-  return ended.length
+  return A.getSomes(sent).length
 })

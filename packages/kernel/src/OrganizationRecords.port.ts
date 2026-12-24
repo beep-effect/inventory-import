@@ -9,8 +9,8 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -313,4 +313,33 @@ const isUserId = S.is(UserId)
 export const claimPartition = (instance: string): string => {
   const parts = Str.split(instance, "/")
   return parts.length === 2 && isUserId(A.lastNonEmpty(parts)) ? recordPartition(A.headNonEmpty(parts)) : unknownOwner
+}
+
+/**
+ * Keep the ticket around one scheduled operation, including any nested sends. Admission
+ * is optional on hosts without departure. A closed organization contributes no result.
+ * @category combinators
+ */
+export const scheduledWrite = <Value, E, R>({
+  organizationId,
+  run,
+  records
+}: {
+  readonly organizationId: string
+  readonly run: Effect.Effect<Value, E, R>
+  readonly records: Pick<OrganizationRecordsShape, "write"> | undefined
+}): Effect.Effect<O.Option<Value>, E | StorageUnavailable, R> => {
+  const gate = O.fromUndefinedOr(records)
+  if (O.isNone(gate)) return Effect.asSome(run)
+  return gate.value
+    .write({ organizationId: OrganizationId.make(organizationId), run })
+    .pipe(
+      Effect.tap((answer) =>
+        O.isNone(answer)
+          ? Effect.logWarning("Skipped scheduled work for a closed or missing organization").pipe(
+              Effect.annotateLogs("organizationId", organizationId)
+            )
+          : Effect.void
+      )
+    )
 }

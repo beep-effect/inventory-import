@@ -21,6 +21,8 @@ import * as Span from "@beep/observability/Span"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
+import { scheduledWrite } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
@@ -118,9 +120,13 @@ const seedOrSkip = Effect.fn("SeedItems.itemOrSkip")(function* (input: {
 // who confirmed its import. The id names the item and that version, so the same removal sent again is answered with
 // its first receipt, and a later copy of the same SKU (a new version) is never answered by it. An item changed since
 // is kept: the removal answers `Kept`, and the row stays until its own change is read.
-const repairOne = Effect.fn("SeedItems.repair")(function* (
-  row: ItemRow
-): Effect.fn.Return<boolean, never, Identifier<typeof Item>> {
+const repairOne = Effect.fn("SeedItems.repair")(function* ({
+  row,
+  records
+}: {
+  readonly row: ItemRow
+  readonly records: Pick<OrganizationRecordsShape, "write"> | undefined
+}): Effect.fn.Return<boolean, StorageUnavailable, Identifier<typeof Item>> {
   const commandId = `seed-repair/${row.item}/${row.version}`
   const instance = ItemInstanceId.decodeUnknownOption(row.item)
   if (O.isNone(instance)) {
@@ -138,25 +144,30 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (
     role: "editor",
     agent: O.none()
   })
-  return yield* items
-    .send(RemoveItem.Command.make({ organizationId, sku, after: row.version, importId: row.importId }), { commandId })
-    .pipe(
-      Effect.map((receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome)),
-      // An editor in their own organization, on the item's own key: a refusal is logged, and the next run sends again.
-      Effect.catch((error) =>
-        Effect.logWarning(
-          "The item seed could not remove a copy no stored record holds; the next run sends again"
-        ).pipe(
-          Effect.annotateLogs({
-            "app.step": "SeedItems.repair",
-            "domain.correlation_id": commandId,
-            "error.type": Span.errorType(error)
-          }),
-          Effect.as(false)
-        )
-      ),
-      Effect.provideService(CurrentActor, actor)
-    )
+  const repaired = yield* scheduledWrite({
+    records,
+    organizationId,
+    run: items
+      .send(RemoveItem.Command.make({ organizationId, sku, after: row.version, importId: row.importId }), { commandId })
+      .pipe(
+        Effect.map((receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome)),
+        // An editor in their own organization, on the item's own key: a refusal is logged, and the next run sends again.
+        Effect.catch((error) =>
+          Effect.logWarning(
+            "The item seed could not remove a copy no stored record holds; the next run sends again"
+          ).pipe(
+            Effect.annotateLogs({
+              "app.step": "SeedItems.repair",
+              "domain.correlation_id": commandId,
+              "error.type": Span.errorType(error)
+            }),
+            Effect.as(false)
+          )
+        ),
+        Effect.provideService(CurrentActor, actor)
+      )
+  })
+  return O.isSome(repaired) && repaired.value
 })
 
 /**
@@ -176,21 +187,26 @@ const repairOne = Effect.fn("SeedItems.repair")(function* (
  *
  * @category programs
  */
-export const seedItems = Effect.fn("SeedItems.run")(function* (): Effect.fn.Return<
-  SeedTotals,
-  StorageUnavailable,
-  Identifier<typeof Item> | ItemsBeforeTheModel
-> {
+export const seedItems = Effect.fn("SeedItems.run")(function* (
+  records?: Pick<OrganizationRecordsShape, "write">
+): Effect.fn.Return<SeedTotals, StorageUnavailable, Identifier<typeof Item> | ItemsBeforeTheModel> {
   const before = yield* ItemsBeforeTheModel
   const gone = yield* before.seededGone
-  const removed = yield* Effect.forEach(gone, repairOne, { concurrency: sendsAtOnce })
+  const removed = yield* Effect.forEach(gone, (row) => repairOne({ row, records }), { concurrency: sendsAtOnce })
   const organizations = yield* before.organizations
   // One organization after another: its items are read only once the one before is sent.
   const seeded = yield* Effect.forEach(
     organizations,
     (organizationId) =>
       Effect.flatMap(before.ofOrganization(organizationId), (sources) =>
-        Effect.forEach(sources, (source) => seedOrSkip({ organizationId, source }), { concurrency: sendsAtOnce })
+        Effect.forEach(
+          sources,
+          (source) =>
+            scheduledWrite({ records, organizationId, run: seedOrSkip({ organizationId, source }) }).pipe(
+              Effect.map(O.flatten)
+            ),
+          { concurrency: sendsAtOnce }
+        )
       ),
     { concurrency: 1 }
   )

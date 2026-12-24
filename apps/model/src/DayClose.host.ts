@@ -7,6 +7,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import { closeEndedDays } from "@inventory/usage-domain/Allowance/CloseDays.rules"
 
@@ -41,9 +42,12 @@ export const dayCloseCron = "5 0 * * *"
  * @category programs
  */
 export const closeDaysOnCron = Effect.fn("DayClose.cron")(function* (): Effect.fn.Return<void, never, HostedModels> {
-  const { usage } = yield* HostedModels
-  const sent = yield* closeEndedDays().pipe(
+  const { usage, departure } = yield* HostedModels
+  const sent = yield* closeEndedDays(O.getOrUndefined(O.map(departure, (d) => d.records))).pipe(
     Effect.provideContext(usage),
+    Effect.catchTag("StorageUnavailable", () =>
+      Effect.logWarning("Day close could not acquire a writer ticket").pipe(Effect.as(0))
+    ),
     Effect.catchTag("ConsistencyTimeout", () =>
       Effect.logWarning("Day close could not read the days to close in time; the next run closes them").pipe(
         Effect.as(0)
