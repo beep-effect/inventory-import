@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:caeba9e88b61df8b1a34a8fa1782b029379bf0097b6ab86852f3c32366630866",
+  "review_key": "similar-code:review:v1:b187387df004e999b96f0977191aedf02e8e2b9e7071f2c2cfc7b8d4506481b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeCompilerSession owns the registry, cached filesystem and source trees shared across a scan. compileConfig consumes that session, installs a host for one configuration and records the inputs of its TypeScript program. Combining them would tie the shared caches to a single program or share input records across configurations."
+}
