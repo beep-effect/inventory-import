@@ -97,12 +97,14 @@ const planWith = Effect.fn("planWith")(function* ({
             !A.contains(
               [
                 "rest-longest",
+                "rest-catalog-domain",
                 "rest-drivers",
                 "rest-modeling-heavy",
                 "rest-modeling",
                 "rest-others",
                 "rest-docs",
-                "rest-app"
+                "rest-app",
+                "rest-app-companions"
               ],
               id
             )
@@ -217,15 +219,13 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       ? []
       : [
           {
-            name: "CI packages (CLI and catalog domain)",
-            args: beep(
-              "check",
-              "packages",
-              "--",
-              "--filter=@beep/repo-cli",
-              "--filter=@inventory/catalog-domain",
-              ...packageOptions
-            ),
+            name: "CI packages (CLI)",
+            args: beep("check", "packages", "--", "--filter=@beep/repo-cli", ...packageOptions),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (catalog domain)",
+            args: beep("check", "packages", "--", "--filter=@inventory/catalog-domain", ...packageOptions),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
@@ -234,12 +234,16 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
-            name: "CI packages (the app and the longest tests)",
+            name: "CI packages (the app)",
+            args: beep("check", "packages", "--", "--filter=@inventory/app", ...packageOptions),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (app companions and github-actions)",
             args: beep(
               "check",
               "packages",
               "--",
-              "--filter=@inventory/app",
               "--filter=@beep/agent-record",
               "--filter=@inventory/model-app",
               "--filter=@inventory/patches",
@@ -247,6 +251,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/client",
               "--filter=@beep/vocabulary",
               "--filter=@inventory/catalog-contract",
+              "--filter=@beep/github-actions",
               ...packageOptions
             ),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
@@ -258,7 +263,14 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
           },
           {
             name: "CI packages (drivers)",
-            args: beep("check", "packages", "--", "--filter=./packages/drivers/**", ...packageOptions),
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=./packages/drivers/**",
+              "--filter=!@beep/github-actions",
+              ...packageOptions
+            ),
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
@@ -295,6 +307,13 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/lockfiles",
               "--filter=!@beep/toml",
               "--filter=!@beep/epistemics",
+              "--filter=@inventory/data-table",
+              "--filter=@beep/config-file",
+              "--filter=@beep/nlp-processing",
+              "--filter=@beep/app-map",
+              "--filter=@beep/file-processing",
+              "--filter=@beep/langextract",
+              "--filter=@beep/mcp-kit",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -317,6 +336,14 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/client",
               "--filter=!@beep/vocabulary",
               "--filter=!@inventory/catalog-contract",
+              "--filter=!@beep/github-actions",
+              "--filter=!@inventory/data-table",
+              "--filter=!@beep/config-file",
+              "--filter=!@beep/nlp-processing",
+              "--filter=!@beep/app-map",
+              "--filter=!@beep/file-processing",
+              "--filter=!@beep/langextract",
+              "--filter=!@beep/mcp-kit",
               "--filter=!./packages/drivers/**",
               "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
@@ -348,7 +375,18 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     {
       name: "CI slow tests (other workspaces)",
-      args: turbo(["test:slow", "--filter=!@inventory/app", ...slowOptions]),
+      args: turbo([
+        "test:slow",
+        "--filter=!@inventory/app",
+        "--filter=!@beep/repo-cli",
+        "--filter=!@inventory/access-host",
+        ...slowOptions
+      ]),
+      env: R.singleton("VITEST_MAX_WORKERS", "2")
+    },
+    {
+      name: "CI slow tests (CLI and access host)",
+      args: turbo(["test:slow", "--filter=@beep/repo-cli", "--filter=@inventory/access-host", ...slowOptions]),
       env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
     {
@@ -356,13 +394,13 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       args: turbo(["test:slow:second", "--filter=@beep/app-map", ...slowOptions]),
       env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
-    { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
     { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
     { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
     { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
     { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
     { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] },
+    { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
     { name: "CI model search", args: turbo(["verify", "--concurrency=2", "--summarize"]) },
     { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },
@@ -413,9 +451,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
-  "CI packages (CLI and catalog domain)": [2, 2],
+  "CI packages (CLI)": [2, 2],
+  "CI packages (catalog domain)": [2, 2],
   "CI CLI tests (second set)": [2, 1],
-  "CI packages (the app and the longest tests)": [2, 1],
+  "CI packages (the app)": [2, 2],
+  "CI packages (app companions and github-actions)": [2, 1],
   "CI packages (documentation site)": [2, 1],
   "CI packages (drivers)": [2, 1],
   "CI packages (heaviest modeling packages)": [2, 1],
@@ -426,6 +466,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI slow tests (second)": [2, 2],
   "CI slow tests (third)": [2, 2],
   "CI slow tests (other workspaces)": [2, 2],
+  "CI slow tests (CLI and access host)": [2, 2],
   "CI slow tests (app-map attack)": [2, 2],
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
@@ -631,13 +672,15 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 21 of 35 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 23 of 40 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
-        "CI ONLY: CI packages (CLI and catalog domain)",
+        "CI ONLY: CI packages (CLI)",
+        "CI ONLY: CI packages (catalog domain)",
         "CI ONLY: CI CLI tests (second set)",
-        "CI ONLY: CI packages (the app and the longest tests)",
+        "CI ONLY: CI packages (the app)",
+        "CI ONLY: CI packages (app companions and github-actions)",
         "CI ONLY: CI packages (documentation site)",
         "CI ONLY: CI packages (drivers)",
         "CI ONLY: CI packages (heaviest modeling packages)",
@@ -1115,9 +1158,11 @@ describe("the draft path", () => {
       ).toEqual([
         "CI documentation laws",
         "CI root laws",
-        "CI packages (CLI and catalog domain)",
+        "CI packages (CLI)",
+        "CI packages (catalog domain)",
         "CI CLI tests (second set)",
-        "CI packages (the app and the longest tests)",
+        "CI packages (the app)",
+        "CI packages (app companions and github-actions)",
         "CI packages (documentation site)",
         "CI packages (drivers)",
         "CI packages (heaviest modeling packages)",
@@ -1258,9 +1303,11 @@ describe("the push's widths on this host's budget", () => {
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
         ["CI domain verification", "no turbo", "no turbo"],
-        ["CI packages (CLI and catalog domain)", "2x2", "2x2"],
+        ["CI packages (CLI)", "2x2", "2x2"],
+        ["CI packages (catalog domain)", "2x2", "2x2"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
-        ["CI packages (the app and the longest tests)", "2x1", "2x1"],
+        ["CI packages (the app)", "2x2", "2x2"],
+        ["CI packages (app companions and github-actions)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
         ["CI packages (drivers)", "2x1", "2x1"],
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
@@ -1273,14 +1320,15 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (second)", "2x2", "2x2"],
         ["CI slow tests (third)", "2x2", "2x2"],
         ["CI slow tests (other workspaces)", "2x2", "2x2"],
+        ["CI slow tests (CLI and access host)", "2x2", "2x2"],
         ["CI slow tests (app-map attack)", "2x2", "2x2"],
-        ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
         ["CI API reference", "no turbo", "no turbo"],
         ["CI browser accounts", "no turbo", "no turbo"],
         ["CI username", "no turbo", "no turbo"],
         ["CI browser handoff", "no turbo", "no turbo"],
         ["CI import series", "no turbo", "no turbo"],
+        ["CI data grid", "no turbo", "no turbo"],
         // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
@@ -1302,12 +1350,14 @@ describe("the push's widths on this host's budget", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const lintIds: ReadonlyArray<(typeof partitions)[number]["id"]> = [
         "rest-longest",
+        "rest-catalog-domain",
         "rest-drivers",
         "rest-modeling-heavy",
         "rest-modeling",
         "rest-others",
         "rest-docs",
         "rest-app",
+        "rest-app-companions",
         "laws-promises",
         "laws-ledgers",
         "laws-scratch",
@@ -1327,12 +1377,14 @@ describe("the push's widths on this host's budget", () => {
             tasks: A.contains(
               [
                 "rest-longest",
+                "rest-catalog-domain",
                 "rest-drivers",
                 "rest-modeling-heavy",
                 "rest-modeling",
                 "rest-others",
                 "rest-docs",
                 "rest-app",
+                "rest-app-companions",
                 "web"
               ],
               partition

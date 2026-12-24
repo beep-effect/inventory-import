@@ -45,7 +45,7 @@
     "explore": "vitest run --project explore",
     "lint": "oxlint --quiet src test",
     "mutants": "beep-cli mutants . --all",
-    "mutants:sample": "beep-cli mutants . --sample",
+    "mutants:sample": "beep-cli mutants . --sample --jobs 4",
     "prove": "vitest run --project prove",
     "test": "vitest run --project fast",
     "verify": "vitest run --project verify"

@@ -28,16 +28,38 @@ import { bareJobName } from "./CiPartition.schema.ts"
  * @category constants
  */
 export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray<string>> = {
-  rest: ["Check, test and build (all but the two longest)"],
+  rest: [
+    "Check, test and build (other workspaces)",
+    "Check, test and build of the CLI",
+    "Check, test and build of the catalog's domain",
+    "Check, test and build of the app",
+    "Check, test and build of the app's companions and github-actions"
+  ],
   web: ["Check and test the catalog's screens"],
-  slow: ["Slow tests and the data grid", "The app-map attack slow tests"],
+  slow: [
+    "Slow tests (app-map and small packages)",
+    "Slow tests (CLI and access host)",
+    "The app-map attack slow tests",
+    "The app's slow tests, the first set",
+    "The app's slow tests, the second set",
+    "The app's slow tests, the third set"
+  ],
   prove: ["The model's proofs"],
   verify: ["The search of the model"],
   // Named "The model against the review region, and a sample of its mutants" while the sample shared its runner; the
   // sample's own job asks this profile too. A replay over runs from before the split finds no fold job.
-  fold: ["The model against the review region", "The model against the review region, the second set"],
+  fold: [
+    "The model against the review region",
+    "The model against the review region, the second set",
+    "A sample of the models' mutants",
+    "A sample of the catalog model's mutants"
+  ],
   reason: ["The reasoner on the vocabulary"],
-  "two-reviewers": ["Two reviewers on one draft"],
+  "two-reviewers": [
+    "Two reviewers on one draft",
+    "Import series and API reference",
+    "Browser accounts, handoff and data grid"
+  ],
   preview: ["Preview"],
   fallow: ["Fallow audit"]
 }

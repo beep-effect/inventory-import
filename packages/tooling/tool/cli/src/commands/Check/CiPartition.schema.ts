@@ -36,6 +36,7 @@ const jsonListOf = <Item extends S.Constraint>(item: Item) =>
 // literal-case: typed on the command line (`beep ci plan --verify <partition>`) and read in the workflow's matrix
 export const PartitionId = LiteralKit([
   "rest-longest",
+  "rest-catalog-domain",
   "cli-tests-second",
   "rest-drivers",
   "rest-modeling-heavy",
@@ -43,6 +44,7 @@ export const PartitionId = LiteralKit([
   "rest-others",
   "rest-docs",
   "rest-app",
+  "rest-app-companions",
   "laws-promises",
   "laws-ledgers",
   "laws-scratch",
@@ -55,17 +57,20 @@ export const PartitionId = LiteralKit([
   "laws-documentation",
   "web",
   "slow-grid",
+  "slow-cli-access",
   "slow-app-map-attack",
   "slow-others",
   "slow-app-first",
   "slow-app-third",
   "two-reviewers",
   "journeys-second",
+  "journeys-third",
   "prove",
   "verify",
   "fold",
   "fold-second",
   "mutants",
+  "mutants-catalog",
   "reason",
   "preview",
   "fallow-audit",
@@ -91,6 +96,7 @@ export declare namespace PartitionId {
    */
   export type Encoded =
     | "rest-longest"
+    | "rest-catalog-domain"
     | "cli-tests-second"
     | "rest-drivers"
     | "rest-modeling-heavy"
@@ -98,6 +104,7 @@ export declare namespace PartitionId {
     | "rest-others"
     | "rest-docs"
     | "rest-app"
+    | "rest-app-companions"
     | "laws-promises"
     | "laws-ledgers"
     | "laws-scratch"
@@ -110,17 +117,20 @@ export declare namespace PartitionId {
     | "laws-documentation"
     | "web"
     | "slow-grid"
+    | "slow-cli-access"
     | "slow-app-map-attack"
     | "slow-others"
     | "slow-app-first"
     | "slow-app-third"
     | "two-reviewers"
     | "journeys-second"
+    | "journeys-third"
     | "prove"
     | "verify"
     | "fold"
     | "fold-second"
     | "mutants"
+    | "mutants-catalog"
     | "reason"
     | "preview"
     | "fallow-audit"
@@ -164,8 +174,8 @@ const folderPrefixes = (description: string) => S.Array(S.NonEmptyString).pipe(S
  * **Details**
  *
  * `All` is a run with no filter; `Named` is one `--filter=<name>` for each name; `Under` is every workspace beneath
- * `folders` except `except`; `AllBut` is every other workspace, leaving out `packages` and any workspace beneath
- * `folders`.
+ * `folders` except `except`, plus any additional workspaces named in `packages`; `AllBut` is every other workspace,
+ * leaving out `packages` and any workspace beneath `folders`.
  *
  * @see {@link PackageSelection.Encoded} for the input alternatives including `All.Encoded` and `Named.Encoded`
  * @category models
@@ -175,7 +185,10 @@ export const PackageSelection = S.TaggedUnion({
   Named: { packages: packageNames("The workspaces taken, by package name") },
   Under: {
     folders: folderPrefixes("The workspace directories whose packages are taken"),
-    except: packageNames("Workspaces under those folders left out, by package name")
+    except: packageNames("Workspaces under those folders left out, by package name"),
+    packages: packageNames("Additional workspaces outside those folders taken, by package name").pipe(
+      S.withConstructorDefault(Effect.succeed([]))
+    )
   },
   AllBut: {
     packages: packageNames("The workspaces left out, by package name"),
@@ -230,8 +243,8 @@ export declare namespace PackageSelection {
     }
   }
   /**
-   * Narrows `PackageSelection` to records whose `_tag` is `"Under"`. Read the decoded payload from `folders` and
-   * `except`.
+   * Narrows `PackageSelection` to records whose `_tag` is `"Under"`. Read the decoded payload from `folders`, `except`,
+   * and `packages`.
    *
    * @category models
    */
@@ -243,7 +256,7 @@ export declare namespace PackageSelection {
    */
   export namespace Under {
     /**
-     * The `Under` case of `PackageSelection` in its serialized form, with `folders` and `except`.
+     * The `Under` case of `PackageSelection` in its serialized form, with `folders`, `except`, and `packages`.
      *
      * @category models
      */
@@ -251,6 +264,7 @@ export declare namespace PackageSelection {
       readonly _tag: "Under"
       readonly folders: ReadonlyArray<string>
       readonly except: ReadonlyArray<string>
+      readonly packages: ReadonlyArray<string>
     }
   }
   /**
@@ -566,8 +580,8 @@ export declare namespace StartedJob {
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
  * of named tasks for the selected workspaces, with an optional `SLOW_SET` and an optional workspace that starts
  * `ahead`; `Laws` is the selected laws of one half of the root laws; `Journeys` is browser journeys, one after
- * another; `Started` is a job of its own that runs its own steps, which the plan starts or leaves out and no matrix
- * holds. Each of the first two carries the steps it runs beside its main one.
+ * another, with any extra steps run beside them; `Started` is a job of its own that runs its own steps, which the plan
+ * starts or leaves out and no matrix holds. Each of the first two carries the steps it runs beside its main one.
  *
  * Turbo starts the tasks it is given in an order of its own, so a long task can start last and end the job alone. The
  * workspace `ahead` names starts at once in a turbo run of its own, one task at a time, beside the run of the others.
@@ -595,7 +609,8 @@ export const PartitionWork = S.TaggedUnion({
   },
   Laws: { shard: LawsShard, laws: LawSelection },
   Journeys: {
-    journeys: S.Array(Journey).pipe(S.annotateKey({ description: "The journeys, in the order they run" }))
+    journeys: S.Array(Journey).pipe(S.annotateKey({ description: "The journeys, in the order they run" })),
+    extras: extras.pipe(S.withConstructorDefault(Effect.succeed([])))
   },
   Started: { job: StartedJob }
 }).pipe($I.annotate("PartitionWork", { description: "What a partition runs" }))
@@ -677,7 +692,8 @@ export declare namespace PartitionWork {
     }
   }
   /**
-   * Narrows `PartitionWork` to records whose `_tag` is `"Journeys"`. Read the decoded payload from `journeys`.
+   * Narrows `PartitionWork` to records whose `_tag` is `"Journeys"`. Read the decoded payload from `journeys` and
+   * `extras`.
    *
    * @category models
    */
@@ -689,13 +705,14 @@ export declare namespace PartitionWork {
    */
   export namespace Journeys {
     /**
-     * The `Journeys` case of `PartitionWork` in its serialized form, with `journeys`.
+     * The `Journeys` case of `PartitionWork` in its serialized form, with `journeys` and `extras`.
      *
      * @category models
      */
     export interface Encoded {
       readonly _tag: "Journeys"
       readonly journeys: ReadonlyArray<Journey.Encoded>
+      readonly extras: ReadonlyArray<PartitionExtra.Encoded>
     }
   }
   /**

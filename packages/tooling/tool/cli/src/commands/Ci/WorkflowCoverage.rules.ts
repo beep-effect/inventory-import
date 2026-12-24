@@ -108,6 +108,12 @@ const coveredByTable = (input: {
             condition === verified(`contains(matrix.journeys, '${journey}')`) &&
             Str.includes(journeyCommands[journey])(run)
         )
+      ) &&
+      A.every(extras, (extra) =>
+        A.some(
+          steps,
+          ({ condition }) => P.isString(condition) && Str.includes(`contains(matrix.extras, '${extra}')`)(condition)
+        )
       ),
     Packages: () => runsWork({ steps, extras }),
     Turbo: () => runsWork({ steps, extras }),

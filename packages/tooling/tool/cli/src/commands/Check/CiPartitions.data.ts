@@ -21,14 +21,23 @@ import {
 } from "./CiPartition.schema.ts"
 
 /**
- * The halves of the package checks and the catalog's screens: two tasks at a time, one test worker each except the longest pair. Thirty
- * minutes: the documentation site alone takes about thirteen on a two-core runner, and a limit close to a job's own
- * time cancels it on a slow day.
+ * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
+ * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second test set and the app,
+ * which take three. Thirty minutes: the documentation site alone takes about thirteen on a two-core runner, and a limit
+ * close to a job's own time cancels it on a slow day.
  */
-const packageChecks = ({ times, workers = 1 }: { readonly times: string; readonly workers?: number }) =>
+const packageChecks = ({
+  times,
+  concurrency = 3,
+  workers = 1
+}: {
+  readonly times: string
+  readonly concurrency?: number
+  readonly workers?: number
+}) =>
   RunnerSettings.make({
     timeoutMinutes: 30,
-    concurrency: O.some(2),
+    concurrency: O.some(concurrency),
     vitestWorkers: O.some(workers),
     forced: true,
     sharedCache: true,
@@ -125,8 +134,11 @@ const plain = (timeoutMinutes: number) =>
  */
 export const packingCeiling = 170
 
+const repoCli = "@beep/repo-cli"
 const catalogDomain = "@inventory/catalog-domain"
-const longest = ["@beep/repo-cli", catalogDomain]
+const appPackage = "@inventory/app"
+const accessHost = "@inventory/access-host"
+const githubActions = "@beep/github-actions"
 const screens = "@inventory/catalog-web"
 const docsSite = "@inventory/docs"
 const vocabulary = "@beep/vocabulary"
@@ -142,17 +154,27 @@ const heavyModeling = [
   "@beep/toml",
   "@beep/epistemics"
 ]
-// The app with the workspaces whose fast tests take longest after it, so the rest of the package checks fits one runner
-// beside them.
-const appAndLongTests = [
-  "@inventory/app",
+// The workspaces that ran beside the app before it was given a runner of its own, joined by github-actions from
+// drivers to balance the two runners.
+const appCompanions = [
   "@beep/agent-record",
   "@inventory/model-app",
   "@inventory/patches",
   "@inventory/review",
   "@inventory/client",
   vocabulary,
-  "@inventory/catalog-contract"
+  "@inventory/catalog-contract",
+  githubActions
+]
+// Workspaces moved out of `rest-others` into `rest-modeling` to balance both package-check runners.
+const movedToModeling = [
+  "@inventory/data-table",
+  "@beep/config-file",
+  "@beep/nlp-processing",
+  "@beep/app-map",
+  "@beep/file-processing",
+  "@beep/langextract",
+  "@beep/mcp-kit"
 ]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
@@ -171,7 +193,12 @@ export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"
   { id: "laws-scratch", name: "The root laws, the scratchpad's tests" },
   { id: "laws-scratch", name: "The root laws, the shared parse and the scratchpad" },
   { id: "slow-app-first", name: "The app's slow tests, the first half" },
-  { id: "slow-others", name: "The app's slow tests, the second half" }
+  { id: "slow-others", name: "The app's slow tests, the second half" },
+  { id: "rest-longest", name: "Check, test and build of the CLI and the catalog's domain" },
+  { id: "rest-others", name: "Check, test and build (all but the two longest)" },
+  { id: "rest-app", name: "Check, test and build of the app and the longest tests" },
+  { id: "slow-grid", name: "Slow tests and the data grid" },
+  { id: "journeys-second", name: "Username and import series" }
 ]
 
 /**
@@ -191,15 +218,28 @@ export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"
 export const partitions: ReadonlyArray<Partition> = [
   Partition.make({
     id: "rest-longest",
-    name: "Check, test and build of the CLI and the catalog's domain",
+    name: "Check, test and build of the CLI",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.Named.make({ packages: longest }),
+      selection: PackageSelection.cases.Named.make({ packages: [repoCli] }),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-rest-longest", workers: 2 }),
+    runner: packageChecks({ times: "turbo-runs-rest-longest", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 246,
+    weight: 155, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "rest-catalog-domain",
+    name: "Check, test and build of the catalog's domain",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: [catalogDomain] }),
+      extras: []
+    }),
+    runner: packageChecks({ times: "turbo-runs-rest-catalog-domain", concurrency: 3, workers: 3 }),
+    reach: profiled("rest"),
+    weight: 125, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -208,13 +248,13 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:second"],
-      selection: PackageSelection.cases.Named.make({ packages: ["@beep/repo-cli"] }),
+      selection: PackageSelection.cases.Named.make({ packages: [repoCli] }),
       slowSet: O.none(),
       extras: ["Ripgrep"]
     }),
-    runner: packageChecks({ times: "turbo-runs-cli-tests-second", workers: 3 }),
+    runner: packageChecks({ times: "turbo-runs-cli-tests-second", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
-    weight: 256,
+    weight: 120, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -222,12 +262,12 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Check, test and build (drivers)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.Under.make({ folders: [driversFolder], except: [] }),
+      selection: PackageSelection.cases.Under.make({ folders: [driversFolder], except: [githubActions] }),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-rest-drivers" }),
     reach: profiled("rest"),
-    weight: 210,
+    weight: 155, // Estimate until the next census.
     alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
   }),
   Partition.make({
@@ -240,7 +280,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy" }),
     reach: profiled("rest"),
-    weight: 265,
+    weight: 165, // Estimate until the next census.
     alone: O.some("its slowest modeling checks need their own runner under the ceiling")
   }),
   Partition.make({
@@ -250,29 +290,30 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Under.make({
         folders: [modelingFolder],
-        except: [vocabulary, ...heavyModeling]
+        except: [vocabulary, ...heavyModeling],
+        packages: movedToModeling
       }),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-rest-modeling" }),
     reach: profiled("rest"),
-    weight: 190,
+    weight: 160, // Estimate until the next census.
     alone: O.some("its modeling checks stay off other runners so the rest stage balances cleanly")
   }),
   Partition.make({
     id: "rest-others",
-    name: "Check, test and build (all but the two longest)",
+    name: "Check, test and build (other workspaces)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.AllBut.make({
-        packages: [screens, ...longest, docsSite, ...appAndLongTests],
+        packages: [screens, repoCli, catalogDomain, docsSite, appPackage, ...appCompanions, ...movedToModeling],
         folders: [driversFolder, modelingFolder]
       }),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-rest" }),
     reach: profiled("rest"),
-    weight: 280,
+    weight: 165, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -285,20 +326,33 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-docs" }),
     reach: profiled("rest"),
-    weight: 380, // Estimate until the next census.
+    weight: 260, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
     id: "rest-app",
-    name: "Check, test and build of the app and the longest tests",
+    name: "Check, test and build of the app",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.Named.make({ packages: appAndLongTests }),
+      selection: PackageSelection.cases.Named.make({ packages: [appPackage] }),
       extras: ["StartupCpu", "UiVerification"]
     }),
-    runner: packageChecks({ times: "turbo-runs-rest-app" }),
+    runner: packageChecks({ times: "turbo-runs-rest-app", concurrency: 2, workers: 3 }),
     reach: profiled("rest"),
-    weight: 280,
+    weight: 165, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "rest-app-companions",
+    name: "Check, test and build of the app's companions and github-actions",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: appCompanions }),
+      extras: []
+    }),
+    runner: packageChecks({ times: "turbo-runs-rest-app-companions" }),
+    reach: profiled("rest"),
+    weight: 160, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -308,7 +362,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("promises")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-promises" }),
     reach: profiled("rest"),
-    weight: 290, // Estimate until the next census.
+    weight: 225, // Estimate from the hosted run until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -318,8 +372,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("ledger-laws")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-ledgers" }),
     reach: profiled("rest"),
-    // 100 s at the median of seven runs whose promises law replayed, its last seconds on one core.
-    weight: 90,
+    weight: 125, // Estimate from the hosted run until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -335,7 +388,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
-    weight: 120, // Estimate until the next census.
+    weight: 172, // Estimate from the hosted run until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -373,7 +426,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 45, // Estimate until the next census.
+    weight: 50, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -415,7 +468,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 100, // Estimate until the next census.
+    weight: 165, // Estimate from the hosted run until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -440,22 +493,37 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-web" }),
     reach: profiled("web"),
-    weight: 322,
+    weight: 115, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
     id: "slow-grid",
-    name: "Slow tests and the data grid",
+    name: "Slow tests (app-map and small packages)",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
-      selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"], folders: [] }),
+      selection: PackageSelection.cases.AllBut.make({ packages: [appPackage, repoCli, accessHost], folders: [] }),
       slowSet: O.none(),
-      extras: ["DataGrid"]
+      extras: []
     }),
     runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
-    weight: 363,
+    weight: 115, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "slow-cli-access",
+    name: "Slow tests (CLI and access host)",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:slow", "test:live"],
+      selection: PackageSelection.cases.Named.make({ packages: [repoCli, accessHost] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: slowTests({ times: "turbo-runs-slow-cli-access" }),
+    reach: profiled("slow"),
+    weight: 150, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -523,21 +591,38 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Two reviewers on one draft",
     required: "Check",
     work: PartitionWork.cases.Journeys.make({
-      journeys: ["TwoReviewers", "ApiReference", "BrowserAccounts", "BrowserHandoff"]
+      journeys: ["TwoReviewers", "Username"],
+      extras: []
     }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    weight: 350, // Estimate until the next census.
+    weight: 170, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
     id: "journeys-second",
-    name: "Username and import series",
+    name: "Import series and API reference",
     required: "Check",
-    work: PartitionWork.cases.Journeys.make({ journeys: ["Username", "ImportSeries"] }),
+    work: PartitionWork.cases.Journeys.make({
+      journeys: ["ImportSeries", "ApiReference"],
+      extras: []
+    }),
     runner: plain(15),
     reach: profiled("two-reviewers"),
-    weight: 350, // Estimate until the next census.
+    weight: 184, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "journeys-third",
+    name: "Browser accounts, handoff and data grid",
+    required: "Check",
+    work: PartitionWork.cases.Journeys.make({
+      journeys: ["BrowserAccounts", "BrowserHandoff"],
+      extras: ["DataGrid"]
+    }),
+    runner: plain(15),
+    reach: profiled("two-reviewers"),
+    weight: 168, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -547,7 +632,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
-    weight: 342,
+    weight: 62, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -563,7 +648,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
     reach: profiled("verify"),
-    weight: 692,
+    weight: 170, // Estimate until the next census.
     alone: O.some("it is one search of the model in one test file, which cannot be divided by file")
   }),
   Partition.make({
@@ -592,15 +677,31 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["mutants:sample"],
-      selection: all,
+      selection: PackageSelection.cases.AllBut.make({ packages: [catalogDomain], folders: [] }),
       slowSet: O.none(),
-      ahead: O.some(catalogDomain),
       extras: []
     }),
     runner: modelPart({ times: "turbo-runs-mutants", propertyRuns: "Full", workers: O.some(2) }),
     reach: profiled("fold"),
-    weight: 400, // Estimate until the next census.
+    weight: 165, // Estimate until the next census.
     alone: O.some("the fold and the sample of mutants were given runners apart for their load")
+  }),
+  Partition.make({
+    id: "mutants-catalog",
+    name: "A sample of the catalog model's mutants",
+    required: "Proofs",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["mutants:sample"],
+      selection: PackageSelection.cases.Named.make({ packages: [catalogDomain] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: modelPart({ times: "turbo-runs-mutants-catalog", propertyRuns: "Full", workers: O.some(2) }),
+    reach: profiled("fold"),
+    weight: 170, // Estimate until the next census.
+    alone: O.some(
+      "the catalog model's mutants run on their own runner so they do not compete with the other models' samples"
+    )
   }),
   Partition.make({
     id: "reason",
@@ -614,7 +715,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: plain(20),
     reach: profiled("reason"),
-    weight: 79,
+    weight: 32, // Estimate until the next census.
     alone: O.some("the reasoner needs Java and its jar")
   }),
   // The jobs of their own a pull request starts, each by the profile rule its job asked before the plan. They were
@@ -651,7 +752,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Started.make({ job: "similar-code-review" }),
     runner: plain(45),
     reach: PartitionReach.cases.GroupChange.make({ job: "fallow" }),
-    weight: 972,
+    weight: 169, // Estimate from the hosted run until the next census.
     alone: O.some("it runs fallow's local model over the changed functions")
   })
 ]

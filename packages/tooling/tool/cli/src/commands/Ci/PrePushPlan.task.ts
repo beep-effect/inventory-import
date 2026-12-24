@@ -304,12 +304,14 @@ const defaultWebTasks: ReadonlyArray<string> = ["check", "lint", "test"]
 /** The package and follow-up partitions grouped into the non-document step block. */
 const restPartitions: ReadonlyArray<PartitionId> = [
   "rest-longest",
+  "rest-catalog-domain",
   "rest-drivers",
   "rest-modeling-heavy",
   "rest-modeling",
   "rest-others",
   "rest-docs",
   "rest-app",
+  "rest-app-companions",
   "cli-tests-second"
 ]
 
@@ -349,7 +351,12 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       {
         name: input.name,
         args: packageStepArgs({ plan, partition: input.partition, filters }),
-        ceilings: input.partition === "rest-longest" ? twoWorkers : oneWorker,
+        ceilings:
+          input.partition === "rest-longest" ||
+          input.partition === "rest-catalog-domain" ||
+          input.partition === "rest-app"
+            ? twoWorkers
+            : oneWorker,
         draftable: true
       }
     ] as const
@@ -367,7 +374,8 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     runs("cli-tests-second") ||
     (runs("rest-longest") && O.isNone(partitionTasksOf({ plan, partition: "rest-longest" })))
   const entries: ReadonlyArray<readonly [boolean, PrePushStep]> = [
-    yield* packageStep({ partition: "rest-longest", name: "CI packages (CLI and catalog domain)" }),
+    yield* packageStep({ partition: "rest-longest", name: "CI packages (CLI)" }),
+    yield* packageStep({ partition: "rest-catalog-domain", name: "CI packages (catalog domain)" }),
     [
       runsCliSecond,
       {
@@ -377,7 +385,11 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
         draftable: true
       }
     ],
-    yield* packageStep({ partition: "rest-app", name: "CI packages (the app and the longest tests)" }),
+    yield* packageStep({ partition: "rest-app", name: "CI packages (the app)" }),
+    yield* packageStep({
+      partition: "rest-app-companions",
+      name: "CI packages (app companions and github-actions)"
+    }),
     yield* packageStep({ partition: "rest-docs", name: "CI packages (documentation site)" }),
     yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
     yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
@@ -443,11 +455,12 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow: runs("slow-grid") || runs("slow-app-map-attack") || A.some(slowSetPartitions, runs),
-    reviewers: runs("two-reviewers"),
+    slow:
+      runs("slow-grid") || runs("slow-cli-access") || runs("slow-app-map-attack") || A.some(slowSetPartitions, runs),
+    reviewers: A.some(["two-reviewers", "journeys-second", "journeys-third"] as const, runs),
     prove: runs("prove"),
     verify: runs("verify"),
-    fold: A.some(["fold", "fold-second", "mutants"] as const, runs),
+    fold: A.some(["fold", "fold-second", "mutants", "mutants-catalog"] as const, runs),
     reason: runs("reason"),
     fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),
     preview: runs("preview")
@@ -462,6 +475,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const webFilters = yield* filtersOf("web")
   const slowSetSteps = yield* Effect.forEach(slowSetPartitions, slowSetStep, { concurrency: 1 })
   const slowOthersFilters = yield* filtersOf("slow-grid")
+  const slowCliAccessFilters = yield* filtersOf("slow-cli-access")
   const slowAppMapAttackFilters = yield* filtersOf("slow-app-map-attack")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
@@ -487,11 +501,15 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           ceilings: twoWorkers
         },
         {
+          name: "CI slow tests (CLI and access host)",
+          args: checked(["test:slow", ...slowCliAccessFilters, ...slowOptions]),
+          ceilings: twoWorkers
+        },
+        {
           name: "CI slow tests (app-map attack)",
           args: checked(["test:slow:second", ...slowAppMapAttackFilters, ...slowOptions]),
           ceilings: twoWorkers
-        },
-        { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
+        }
       ]
     ],
     [
@@ -505,7 +523,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
         { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
         { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
-        { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] }
+        { name: "CI import series", args: ["run", "beep", "app", "journey", "import-series"] },
+        { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
       ]
     ],
     [selected.prove, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],

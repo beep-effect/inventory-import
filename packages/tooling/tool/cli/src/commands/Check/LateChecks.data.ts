@@ -105,12 +105,12 @@ const beforeWeek = [
   ["Fallow similar code review", 306],
   ["The root laws, the schemas", 299],
   ["The root laws, the ledgers", 235],
-  ["Check, test and build (all but the two longest)", 199],
+  ["Check, test and build (other workspaces)", 199],
   ["Fallow audit", 174],
   ["The documentation laws", 156],
-  ["Check, test and build of the CLI and the catalog's domain", 128],
-  ["Check, test and build of the app and the longest tests", 114],
-  ["Slow tests and the data grid", 68],
+  ["Check, test and build of the CLI", 128],
+  ["Check, test and build of the app", 114],
+  ["Slow tests (app-map and small packages)", 68],
   ["The CLI's tests, the second set", 35],
   ["The search of the model", 35],
   ["Check and test the catalog's screens", 32],
@@ -134,10 +134,15 @@ const beforeWeek = [
   ["The root laws, the schema operations", 0],
   ["The root laws, the configs", 0],
   ["The root laws, the companion links", 0],
-  ["Username and import series", 0],
+  ["Import series and API reference", 0],
   ["The app's slow tests, the third set", 0],
   ["The model against the review region, the second set", 0],
-  ["The app-map attack slow tests", 0]
+  ["The app-map attack slow tests", 0],
+  ["Check, test and build of the catalog's domain", 0],
+  ["Check, test and build of the app's companions and github-actions", 0],
+  ["Slow tests (CLI and access host)", 0],
+  ["Browser accounts, handoff and data grid", 0],
+  ["A sample of the catalog model's mutants", 0]
 ] as const
 
 /**

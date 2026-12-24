@@ -783,10 +783,11 @@ layer(here)("on this repository", (it) => {
       const without = ({ step, instead = "false" }: { readonly step: string; readonly instead?: string }) =>
         A.map(uncoveredPartitions({ workflow: Str.replaceAll(step, instead)(text), partitions }), (part) => part.id)
       expect(without({ step: "contains(matrix.extras, 'Ripgrep')" })).toEqual(["cli-tests-second"])
-      expect(without({ step: "contains(matrix.journeys, 'Username')" })).toEqual(["journeys-second"])
+      expect(without({ step: "contains(matrix.extras, 'DataGrid')" })).toEqual(["journeys-third"])
+      expect(without({ step: "contains(matrix.journeys, 'Username')" })).toEqual(["two-reviewers"])
       // A step turned on by one journey that runs another does not cover it.
       expect(without({ step: "beep app journey username", instead: "beep app journey import-series" })).toEqual([
-        "journeys-second"
+        "two-reviewers"
       ])
       const turbo = A.filter(
         [...partitionsOf("parts"), ...partitionsOf("model")],
@@ -982,12 +983,14 @@ const fakePlan = (documents: boolean) =>
     : planLine({
         allocated: [
           "rest-longest",
+          "rest-catalog-domain",
           "rest-drivers",
           "rest-modeling-heavy",
           "rest-modeling",
           "rest-others",
           "rest-docs",
           "rest-app",
+          "rest-app-companions",
           "laws-promises",
           "laws-ledgers",
           "laws-scratch",

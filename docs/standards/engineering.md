@@ -136,31 +136,37 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   that step succeeds. Matrix jobs check their selectors against HEAD on main and origin/main on other refs.
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
-- **Package checks run two tasks at a time.** The CLI and catalog domain pair and the mutant sample use two test workers per task. Other package checks use one. The entry point
-  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
-  `--concurrency=2` and `--continue` so a failed task leaves the others running.
+- **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
+  (`rest-catalog-domain`) and the CLI's second test set (`cli-tests-second`) run three tasks and three test workers.
+  The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
+  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter reads each partition's width
+  and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
   Slow tests use two workers per task, and the app's three named sets (`SLOW_SET`: `first`, `second`, `third`) use
   three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
-  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups
-  selected by `--part`. They cover the CLI with the catalog domain (`rest-longest`), drivers (`rest-drivers`),
-  modeling (`rest-modeling-heavy` and `rest-modeling`), the documentation site (`rest-docs`), the app with
-  other long tests (`rest-app`) and the remaining packages (`rest-others`).
+  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for nine groups
+  selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
+  without `@beep/github-actions` (`rest-drivers`), modeling with seven packages moved from `rest-others`
+  (`rest-modeling-heavy` and `rest-modeling`), the documentation site (`rest-docs`), the app alone (`rest-app`), its
+  companions with `@beep/github-actions` (`rest-app-companions`) and the remaining packages (`rest-others`).
   The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
   checks that each file belongs to exactly one set.
-  Four partitions cover the slow tests. Three split the app's files into named sets (`slow-app-first`, `slow-others`
+  Six partitions cover the slow tests. Three split the app's files into named sets (`slow-app-first`, `slow-others`
   holding `second` and the live test, and `slow-app-third`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
-  three lists with the files on disk, so a missing or repeated file fails the fast tests. The fourth partition runs the
-  other workspaces' slow tests and the data grid journey when selected. A fifth (`slow-app-map-attack`) runs
+  three lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
+  workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts` and the smaller packages) and
+  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). The sixth (`slow-app-map-attack`) runs
   `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second`, whose `test/SlowSets.test.ts` checks that each
   slow file belongs to exactly one set.
-  The username and import-series journeys run together on a second runner whenever the two reviewers run.
-  The `model` matrix runs proofs, the search, the fold and the mutant sample. The fold's files are in two sets,
-  `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
-  `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog sample starts in one
-  slot while the other domains share the second. Either slot can fail the job.
+  Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
+  `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
+  `BrowserHandoff`, and the `DataGrid` extra).
+  The `model` matrix runs proofs, the search, the two fold sets and the two mutant samples. The fold's files are in
+  two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
+  `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample
+  runs on its own runner (`mutants-catalog`) with `--jobs 4`; the other packages' mutant samples run in `mutants`.
   The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
   with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
   in parallel on its own runner.

@@ -59,7 +59,8 @@ const selectionTakesPackage = (pkg: ProfilePackage): ((selection: PackageSelecti
   PackageSelection.match({
     All: () => true,
     Named: ({ packages: names }) => A.contains(names, pkg.name),
-    Under: ({ folders, except }) => inAnyFolder({ dir: pkg.dir, folders }) && !A.contains(except, pkg.name),
+    Under: ({ folders, except, packages: added }) =>
+      (inAnyFolder({ dir: pkg.dir, folders }) && !A.contains(except, pkg.name)) || A.contains(added, pkg.name),
     AllBut: ({ packages: excluded, folders }) =>
       !A.contains(excluded, pkg.name) && !inAnyFolder({ dir: pkg.dir, folders })
   })
@@ -79,10 +80,7 @@ const partitionExtraTargets: ReadonlyArray<{
   readonly task: string
   readonly workspace: string
   readonly targetTask: string
-}> = [
-  { partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" },
-  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/app", targetTask: "transit" }
-]
+}> = [{ partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" }]
 
 const extraTaskTargets = (input: {
   readonly partitionId: PartitionId
@@ -247,7 +245,7 @@ export const partitionTasks = (partition: Partition): ReadonlyArray<string> =>
 const extraRequiredTask: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   StaticReference: O.some("build"),
   StartupCpu: O.some("build"),
-  DataGrid: O.some("test:slow"),
+  DataGrid: O.none(),
   UiVerification: O.some("test"),
   Ripgrep: O.some("test:second"),
   JavaFromPin: O.some("reason")
@@ -262,15 +260,21 @@ export const partitionExtrasFor = (input: {
   readonly partition: Partition
   readonly tasks: O.Option<ReadonlyArray<string>>
 }): ReadonlyArray<PartitionExtra> => {
-  const extras =
-    PartitionWork.guards.Packages(input.partition.work) || PartitionWork.guards.Turbo(input.partition.work)
-      ? input.partition.work.extras
-      : A.empty<PartitionExtra>()
+  const workExtras = PartitionWork.match({
+    Packages: ({ extras }) => extras,
+    Turbo: ({ extras }) => extras,
+    Journeys: ({ extras }) => extras,
+    Laws: () => A.empty<PartitionExtra>(),
+    Started: () => A.empty<PartitionExtra>()
+  })(input.partition.work)
   return O.match(input.tasks, {
-    onNone: () => extras,
+    onNone: () => workExtras,
     onSome: (selected) =>
-      A.filter(extras, (extra) =>
-        O.exists(extraRequiredTask[extra], (requiredTask) => A.contains(selected, requiredTask))
+      A.filter(workExtras, (extra) =>
+        O.match(extraRequiredTask[extra], {
+          onNone: () => true,
+          onSome: (requiredTask) => A.contains(selected, requiredTask)
+        })
       )
   })
 }
@@ -820,9 +824,10 @@ const folderFilter = (folder: string): string => `./${folder}/**`
 export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
   All: (): ReadonlyArray<string> => [],
   Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
-  Under: ({ folders, except }): ReadonlyArray<string> => [
+  Under: ({ folders, except, packages: added }): ReadonlyArray<string> => [
     ...A.map(folders, (folder) => `--filter=${folderFilter(folder)}`),
-    ...A.map(except, (name) => `--filter=!${name}`)
+    ...A.map(except, (name) => `--filter=!${name}`),
+    ...A.map(added, (name) => `--filter=${name}`)
   ],
   AllBut: ({ packages, folders }): ReadonlyArray<string> => [
     ...A.map(packages, (name) => `--filter=!${name}`),

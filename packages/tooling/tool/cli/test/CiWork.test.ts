@@ -41,11 +41,11 @@ describe("workRuns", () => {
         tool: "bun",
         args: [
           ...["run", "beep", "check", "packages", "--part", "rest-longest", "--"],
-          ...["--filter=@beep/repo-cli", "--filter=@inventory/catalog-domain"],
-          ...["--summarize", "--continue", "--concurrency=2"]
+          ...["--filter=@beep/repo-cli"],
+          ...["--summarize", "--continue", "--concurrency=3"]
         ],
         folder: ".",
-        env: { VITEST_MAX_WORKERS: "2" }
+        env: { VITEST_MAX_WORKERS: "3" }
       })
     ])
   })
@@ -72,9 +72,9 @@ describe("workRuns", () => {
 
   it("starts the longest workspace ahead, one task at a time, beside the others", () => {
     const beside = ["--summarize", "--continue", "--concurrency=1"]
-    expect(A.map(runsOf({ id: "mutants" }), (run) => run.args)).toEqual([
-      ["run", "mutants:sample", "--filter=@inventory/catalog-domain", ...beside],
-      ["run", "mutants:sample", "--filter=!@inventory/catalog-domain", ...beside]
+    expect(A.map(runsOf({ id: "verify" }), (run) => run.args)).toEqual([
+      ["run", "verify", "--filter=@inventory/catalog-domain", ...beside],
+      ["run", "verify", "--filter=!@inventory/catalog-domain", ...beside]
     ])
   })
 
@@ -84,6 +84,7 @@ describe("workRuns", () => {
     )
     expect(A.map(shortened, ({ id }) => id)).toEqual([
       "rest-longest",
+      "rest-catalog-domain",
       "cli-tests-second",
       "rest-drivers",
       "rest-modeling-heavy",
@@ -91,6 +92,7 @@ describe("workRuns", () => {
       "rest-others",
       "rest-docs",
       "rest-app",
+      "rest-app-companions",
       "web"
     ])
     expect(A.some(partitions, ({ id }) => A.some(runsOf({ id }), (run) => "PROPERTY_RUNS" in run.env))).toBe(false)

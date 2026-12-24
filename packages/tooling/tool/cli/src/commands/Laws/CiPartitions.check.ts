@@ -369,7 +369,7 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
   const ofSelection = PackageSelection.match({
     All: () => A.empty<string>(),
     Named: ({ packages }) => packages,
-    Under: ({ except }) => except,
+    Under: ({ except, packages }) => A.appendAll(except, packages),
     AllBut: ({ packages }) => packages
   })
   return PartitionWork.match({
