@@ -9,15 +9,19 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { OrganizationId } from "./Ids.id.ts"
+import { DisplayName } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Scope and stable retry key for a notice about one committed event.
+ * Scope, organization name and stable retry key for a notice about one committed event.
  *
  * @category models
  */
 export const noticeFields = {
   organizationId: OrganizationId,
+  organizationName: DisplayName.pipe(
+    S.annotateKey({ description: "The organization's display name when the notice is delivered" })
+  ),
   key: S.NonEmptyString.check(S.isMaxLength(256)).pipe(
     $I.annotate("Key", { description: "The event stream and sequence used for delivery retries" }),
     S.annotateKey({ description: "The event stream and sequence used for delivery retries" })

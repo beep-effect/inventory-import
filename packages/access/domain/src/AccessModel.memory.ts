@@ -7,16 +7,30 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+
+import { NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
 
 import type { AccessModelPorts } from "./Access.model.ts"
 import { AuditTrailStoreOverMemberRows } from "./Activity/AuditTrailStore.memory.ts"
+import { Mailer } from "./People/Mailer.external.ts"
 import { MemberRowStoreMemory, MemberRowsMemory } from "./People/MemberRowStore.memory.ts"
 import { PeopleListMemory } from "./People/PeopleList.memory.ts"
 
 /**
+ * A mailer that sends nothing.
+ *
+ * @see {@link Mailer} for the notice contract
+ * @category layers
+ */
+export const MailerOff = Mailer.toLayer(
+  Effect.succeed({ added: () => Effect.succeed({ delivery: "NotSent" } as const) })
+)
+
+/**
  * The {@link AccessModelPorts} (`MemberRowStore`, `PeopleList` and `AuditTrailStore`) share one initially empty
- * `MemberRowsMemory` that a test can read.
+ * `MemberRowsMemory` that a test can read. A membership notice finds no recipient and sends nothing.
  *
  * @see {@link MemberRowsMemory} for the state shared by the projection and both queries
  * @category layers
@@ -24,5 +38,7 @@ import { PeopleListMemory } from "./People/PeopleList.memory.ts"
 export const AccessModelStoresMemory: Layer.Layer<AccessModelPorts | MemberRowsMemory> = Layer.mergeAll(
   MemberRowStoreMemory,
   PeopleListMemory,
-  AuditTrailStoreOverMemberRows
+  AuditTrailStoreOverMemberRows,
+  NoticeRecipientsEmpty,
+  MailerOff
 ).pipe(Layer.provideMerge(MemberRowsMemory.layer))

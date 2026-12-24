@@ -25,6 +25,9 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthOptions } from "better-auth"
 import { testUtils } from "better-auth/plugins"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -193,6 +196,27 @@ export const directoryFollowing = (current: () => MemberId) =>
       return MemberDirectory.of({ actorFor, organizationsOf, inOrganization, testAccounts, byId, stillIn })
     })
   ).pipe(Layer.provide(MemberDirectoryD1))
+
+/**
+ * A {@link BetterAuth} with nobody signed in whose stored rows are read one at a time by `findOne`, for a test of a
+ * reader over the adapter. Everything else is {@link BetterAuthTest.signedOut}.
+ *
+ * @category layers
+ */
+export const authRowsBy = (findOne: BetterAuthShape["adapter"]["findOne"]): Layer.Layer<BetterAuth> =>
+  Layer.effect(
+    BetterAuth,
+    Effect.gen(function* () {
+      const signedOut = yield* BetterAuth
+      const handle: BetterAuthShape["handle"] = signedOut.handle
+      const endpoint: BetterAuthShape["endpoint"] = signedOut.endpoint
+      const session: BetterAuthShape["session"] = signedOut.session
+      const api: BetterAuthShape["api"] = signedOut.api
+      const adapter: BetterAuthShape["adapter"] = { ...signedOut.adapter, findOne }
+      const publicOrigin: BetterAuthShape["publicOrigin"] = signedOut.publicOrigin
+      return BetterAuth.of({ handle, endpoint, session, api, adapter, publicOrigin })
+    })
+  ).pipe(Layer.provide(BetterAuthTest.signedOut))
 
 /**
  * Better Auth's configuration `rules` with its Test Utils plugin added, for a test's own construction of Better Auth
