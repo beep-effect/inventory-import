@@ -1,6 +1,7 @@
 /**
- * The Git host's only network routes serve the source mirror. Its deploy credential grants no access to another
- * repository, the management API or internal hashing. A stack without that credential has no public address.
+ * Staging's Git stack entry declares the Worker and serves as its bundle entry. Only the source mirror accepts
+ * Git requests. The deploy credential grants no access to another repository, the management API or internal
+ * hashing. Without that credential the Git Worker has no public address.
  *
  * @packageDocumentation
  */
