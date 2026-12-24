@@ -409,7 +409,8 @@ layer(NodeServices.layer)("worker startup", (it) => {
   it.effect.each(contexts)(
     "a worker in a committed popup must reply guarded (persistent=$persistent)",
     ({ persistent }) => startup({ persistent, committed: true }),
-    { timeout: 15000 }
+    // Temporary hosted proof. Remove repeats before merging.
+    { timeout: 15000, repeats: 19 }
   )
 })
 
