@@ -17,7 +17,6 @@ import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Import } from "./Import.aggregate.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
-import type { ImportEvent } from "./events/ImportEvent.union.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 
@@ -47,6 +46,46 @@ export declare namespace StandingConfirmation {
 }
 
 /**
+ * The confirmed plan that the next result notice reports on
+ *
+ * **Details**
+ *
+ * It holds only what the notice reads. The event also names the operator, and every queued delivery carries this
+ * state, so the whole event would put that name in the queue.
+ *
+ * @see {@link NoticedConfirmation.Encoded} for the `plan`, `by` and count fields
+ * @category models
+ */
+export class NoticedConfirmation extends S.Opaque<NoticedConfirmation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    plan: ImportConfirmed.Event.fields.plan,
+    by: ImportConfirmed.Event.fields.by,
+    created: ImportConfirmed.Event.fields.created,
+    updated: ImportConfirmed.Event.fields.updated,
+    already: ImportConfirmed.Event.fields.already,
+    notImported: ImportConfirmed.Event.fields.notImported
+  }).pipe(
+    $I.annotate("NoticedConfirmation", { description: "The confirmed plan that the next result notice reports on" })
+  )
+) {}
+export declare namespace NoticedConfirmation {
+  /**
+   * The plan, the confirming member's id and the four counts, as the view stores them.
+   *
+   * @see {@link NoticedConfirmation} for the schema that checks the `plan`, `by` and count fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly plan: string
+    readonly by: string
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+  }
+}
+
+/**
  * Which members receive the next import notice
  *
  * **Details**
@@ -65,7 +104,7 @@ export class ImportNoticeRecipientState extends S.Opaque<
     organizationId: S.OptionFromNullOr(S.String).annotateKey({
       description: "The organization that staged the import"
     }),
-    confirmation: S.OptionFromNullOr(ImportConfirmed.Event).annotateKey({
+    confirmation: S.OptionFromNullOr(NoticedConfirmation).annotateKey({
       description: "The plan whose item writes will supply the next result"
     }),
     standing: S.Array(StandingConfirmation).annotateKey({
@@ -80,7 +119,9 @@ export class ImportNoticeRecipientState extends S.Opaque<
       })
     ).annotateKey({ description: "The people to notify when the walk finishes" })
   }).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which members receive the next import notice" }))
-) {}
+) {
+  static readonly encodeOption = S.encodeOption(this)
+}
 export declare namespace ImportNoticeRecipientState {
   /**
    * The recipients as the view stores them, with `null` where nothing is due.
@@ -90,7 +131,7 @@ export declare namespace ImportNoticeRecipientState {
    */
   export interface Encoded {
     readonly organizationId: string | null
-    readonly confirmation: Extract<ImportEvent.Encoded, { readonly _tag: "ImportConfirmed" }> | null
+    readonly confirmation: NoticedConfirmation.Encoded | null
     readonly standing: ReadonlyArray<StandingConfirmation.Encoded>
     readonly correction: {
       readonly takeBack: Change.Encoded
@@ -107,7 +148,7 @@ export declare namespace ImportNoticeRecipientState {
  * The view emits only finished writes and walks. Each delivery has the state at that event, so a later
  * confirmation cannot redirect a retry. A reopen keeps the standing confirmations. Each take-back moves
  * their distinct members, each with the time they first confirmed, to that walk and starts a fresh list for
- * the next one. No address is kept here.
+ * the next one. No name or address is kept here.
  *
  * decision: 2026-12-23-the-confirmer-receives-the-import-correction
  *
@@ -131,7 +172,16 @@ export class ImportNoticeRecipient extends Domain.View(
       ImportConfirmed: (state, event, { at }) =>
         ImportNoticeRecipientState.make(
           Struct.assign(state, {
-            confirmation: O.some(event),
+            confirmation: O.some(
+              NoticedConfirmation.make({
+                plan: event.plan,
+                by: event.by,
+                created: event.created,
+                updated: event.updated,
+                already: event.already,
+                notImported: event.notImported
+              })
+            ),
             standing: A.dedupeWith(
               A.append(state.standing, StandingConfirmation.make({ by: event.by, at })),
               (one, other) => one.by === other.by

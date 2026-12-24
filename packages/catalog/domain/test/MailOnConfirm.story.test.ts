@@ -22,7 +22,10 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
-import { ImportNoticeRecipient } from "@inventory/catalog-domain/Import/ImportNoticeRecipient.view"
+import {
+  ImportNoticeRecipient,
+  ImportNoticeRecipientState
+} from "@inventory/catalog-domain/Import/ImportNoticeRecipient.view"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
@@ -83,31 +86,34 @@ const walked = {
   ...walkCounts,
   keptRows: [ItemKept.make({ row: RowKey.make("row-4"), why: "CreatedChangedSince" })]
 }
-const confirmation = [
-  Story.given(
-    life,
-    ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 151, columns: columnsByHeading, by })
-  ),
-  Story.provide(
-    CatalogActor.CurrentActor,
-    CatalogActor.Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-  ),
-  Story.clock(pressedAt),
-  Story.when(
-    ConfirmImport.Command.make({
-      importId,
-      planId: written.plan,
-      seen: 0,
-      planAt: 0,
-      shown: "reviewed",
-      plan: "reviewed",
-      ...counts
-    })
-  ),
-  Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by, ...counts })),
-  Story.when(MarkItemsWritten.Command.make({ importId, ...written })),
-  Story.then(life, ItemsWritten.Event.make(written))
-] as const
+// The operator is empty text when Ana acts herself.
+const confirmedThrough = (operator: string) =>
+  [
+    Story.given(
+      life,
+      ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 151, columns: columnsByHeading, by })
+    ),
+    Story.provide(
+      CatalogActor.CurrentActor,
+      CatalogActor.Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none(), operator })
+    ),
+    Story.clock(pressedAt),
+    Story.when(
+      ConfirmImport.Command.make({
+        importId,
+        planId: written.plan,
+        seen: 0,
+        planAt: 0,
+        shown: "reviewed",
+        plan: "reviewed",
+        ...counts
+      })
+    ),
+    Story.then(life, ImportConfirmed.Event.make({ change: 1, plan: written.plan, by, ...counts, operator })),
+    Story.when(MarkItemsWritten.Command.make({ importId, ...written })),
+    Story.then(life, ItemsWritten.Event.make(written))
+  ] as const
+const confirmation = confirmedThrough("")
 const notice = [
   Story.call(ImportMailer.send, {
     organizationId,
@@ -178,6 +184,22 @@ it.effect("keeps who confirmed and when until the import is taken back", () =>
     ...correction,
     ...correctionNotice,
     Story.view(ImportNoticeRecipient, life, (state) => expect(state.standing).toEqual([]))
+  )
+)
+it.effect("stores no operator name for a plan an operator confirmed as Ana, and mails her the same notice", () =>
+  imports(
+    ...confirmedThrough("Casey Operator"),
+    Story.view(ImportNoticeRecipient, life, (state) =>
+      expect(ImportNoticeRecipientState.encodeOption(state)).toEqual(
+        O.some({
+          organizationId,
+          confirmation: { plan: written.plan, by, ...counts },
+          standing: [{ by, at: DateTime.formatIso(pressedAt) }],
+          correction: null
+        })
+      )
+    ),
+    ...notice
   )
 )
 it.effect(
