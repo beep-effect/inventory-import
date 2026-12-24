@@ -62,14 +62,13 @@ const scan = (source: string) =>
 
 it("keeps global declarations out of a shared patch program", () => {
   const file = "packages/example/src/Read.ts"
-  const read = 'new FormData(form).get("key")'
-  const separate = (source: string) => schemaAdviceSite({ file, source })
-  expect(separate(read)).toEqual({ needed: true, separate: true })
-  expect(separate(`export {}\ndeclare global { const form: HTMLFormElement }\n${read}`)).toEqual({
-    needed: true,
-    separate: true
-  })
-  expect(separate(`export const value = ${read}`)).toEqual({ needed: true, separate: false })
+  const read = 'import * as S from "effect/Schema"\nexport const read = S.decodeEffect(Wire)\n'
+  const separate = (source: string) => schemaAdviceSite({ file, source }).separate
+  expect(schemaAdviceSite({ file, source: read })).toEqual({ needed: true, separate: false })
+  expect(separate(`${read}export declare namespace Wire { export type Encoded = string }`)).toBe(false)
+  expect(separate(`${read}declare global { const form: HTMLFormElement }`)).toBe(true)
+  expect(separate(`${read}declare module "other" { export const form: string }`)).toBe(true)
+  expect(separate("const shared = 1")).toBe(true)
 })
 
 it("avoids loading imports for edits without an operation site", () => {
@@ -90,22 +89,64 @@ it.each([
   expect(schemaAdviceSite({ file: "packages/example/src/Leaf.ts", source }).needed).toBe(false)
 })
 
+const imported = 'import * as S from "effect/Schema"\nimport { Wire } from "./owner"\n'
+
 it.each([
-  "render({ decode: read(Wire) })",
-  "consume([read(Wire)])",
-  'import { read as go } from "./reexport"; go(Wire)',
+  "S.decodeEffect(Wire)",
+  'S["decodeEffect"](Wire)',
+  "render({ decode: S.is(Wire) })",
+  "start(() => S.encodeSync(Wire))",
+  "const read = S.decodeUnknownOption; read(Wire)",
+  "const { decodeResult: read } = S; read(Wire)",
+  "const Schema = S; const read = Schema.is; read(Wire)",
+  'import { is as fits } from "effect/Schema"; fits(Wire)',
+  'import * as Parser from "effect/SchemaParser"; Parser.decodeSync(Wire)',
+  "S.asserts(Wire, value)",
+  "const Json = S.fromJsonString(S.Unknown)",
+  "class Named { static readonly fits = S.is(Named) }",
+  "class Named { static readonly is = S.is(Wire) }"
+])("builds a type program for the schema operation in %s", (source) => {
+  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source: imported + source }).needed).toBe(true)
+})
+
+it.each([
+  "const Row = S.Struct({ wire: Wire })",
+  "S.decodeEffect(Wire, { errors: 'all' })",
+  "class Named { static readonly is = S.is(Named); static readonly equivalence = S.toEquivalence(this) }",
+  "const statics = (schema: S.Top) => ({ is: S.is(schema) })",
+  "const guard = { is: other.is(Wire) }"
+])("builds no type program for the settled Schema use in %s", (source) => {
+  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source: imported + source }).needed).toBe(false)
+})
+
+it("misses a renamed re-export at the edit, which the repository law still refuses", () => {
+  const source = 'import { read as go } from "./reexport.ts"\nimport { Wire } from "./owner.ts"\ngo(Wire)\n'
+  expect(schemaAdviceSite({ file: "packages/example/src/Read.ts", source }).needed).toBe(false)
+  const issues = scanSchemaOperations({
+    root,
+    files: [],
+    excluded: HashSet.empty(),
+    templates: [
+      { file: `${virtual}/owner.ts`, source: owner },
+      { file: `${virtual}/reexport.ts`, source: 'export { decodeEffect as read } from "effect/Schema"\n' },
+      { file: `${virtual}/caller.ts`, source }
+    ]
+  })
+  expect(A.map(issues, (issue) => issue.message)).toEqual(["Use Wire.decodeEffect for this schema operation."])
+})
+
+it.each([
   'const decode = (Wire["decodeEffect"] as Decoder)',
   "const guard = Wire.guards.Ready",
   "const ready = Wire.is.Ready",
   "const handle = Wire.mapDecodeError",
   "const seed = Wire.initial",
   "new FormData(form).getAll()",
-  "start(() => read(Wire))",
   'const empty: Label = ""',
   "const initial = Wire.make({ value: 0 })",
   'const view = <span>{new FormData(form).get("name")}</span>'
-])("keeps semantic advice for %s", (source) => {
-  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source }).needed).toBe(true)
+])("leaves %s, which calls no Schema export by name, to the repository law", (source) => {
+  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source }).needed).toBe(false)
 })
 
 it("reports only reads of native form snapshots, including immutable aliases and dynamic keys", () => {

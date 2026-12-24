@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -211,18 +212,6 @@ const formReader = (node: ts.CallExpression) => {
   return member?.key === "get" || member?.key === "getAll" ? member : undefined
 }
 
-// A top-level preset can be constructed from an object literal, even through an aliased factory.
-const possibleConstruction = (node: ts.VariableDeclaration): boolean =>
-  P.isNotUndefined(node.initializer) && ts.isCallExpression(node.initializer) && O.isSome(presetSpelling(node))
-
-const possibleAliasOrPreset = (node: ts.VariableDeclaration): boolean => {
-  if (!isConst(node) || P.isUndefined(node.initializer)) return false
-  if (possibleConstruction(node)) return true
-  const member = memberAccess(unwrapped(node.initializer))
-  if (P.isNotUndefined(member) && possibleAlias(member)) return true
-  return P.isNotUndefined(presetType(node.type)) && P.isNotUndefined(presetLiteral(node))
-}
-
 /** A fresh literal or callback cannot refer to a declared schema or an immutable alias of a view. */
 const possibleOperand = (node: ts.CallExpression): boolean => {
   const [first] = node.arguments
@@ -237,21 +226,164 @@ const possibleOperand = (node: ts.CallExpression): boolean => {
   )
 }
 
-const hasOperationSite = (node: ts.Node): boolean => {
-  if (ts.isCallExpression(node) && (possibleOperand(node) || P.isNotUndefined(formReader(node)))) return true
-  if (ts.isVariableDeclaration(node) && possibleAliasOrPreset(node)) return true
-  return ts.forEachChild(node, hasOperationSite) === true
+/** The property a destructured name reads: `x` in `{ x }` and in `{ x: y }`. */
+const bindingName = (declaration: ts.BindingElement): string | undefined => {
+  const name = O.fromUndefinedOr(declaration.propertyName).pipe(O.getOrElse(() => declaration.name))
+  return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : undefined
+}
+
+/** An operation factory called on the schema alone: an explicitly configured factory has different semantics. */
+const plainOperation = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean =>
+  operations.test(factory) && (node.arguments.length === 1 || factory === "asserts")
+
+/** The local names of a file that stand for the Schema module or one of its exports. */
+type SchemaNames = MutableHashMap.MutableHashMap<string, string>
+
+/** One local name and the Schema export it stands for. */
+type SchemaName = readonly [string, string]
+
+/** What {@link SchemaNames} holds for a name that stands for the whole module. */
+const wholeModule = "*"
+const schemaImport = /^effect\/Schema(?:Parser)?$/
+
+const importedNames = (statement: ts.Statement): ReadonlyArray<SchemaName> => {
+  if (
+    !ts.isImportDeclaration(statement) ||
+    !ts.isStringLiteral(statement.moduleSpecifier) ||
+    !schemaImport.test(statement.moduleSpecifier.text)
+  )
+    return []
+  const bindings = statement.importClause?.namedBindings
+  if (P.isUndefined(bindings)) return []
+  return ts.isNamespaceImport(bindings)
+    ? [[bindings.name.text, wholeModule]]
+    : A.map(bindings.elements, ({ name, propertyName }) => [name.text, (propertyName ?? name).text] as const)
+}
+
+/** The Schema export an expression names, read from the file's own syntax. */
+const schemaExport = ({
+  local,
+  node
+}: {
+  readonly local: SchemaNames
+  readonly node: ts.Expression
+}): O.Option<string> => {
+  const expression = unwrapped(node)
+  if (ts.isIdentifier(expression)) return MutableHashMap.get(local, expression.text)
+  const member = memberAccess(expression)
+  return P.isNotUndefined(member) && O.contains(schemaExport({ local, node: member.object }), wholeModule)
+    ? O.some(member.key)
+    : O.none()
+}
+
+/** The names one `const` gives to Schema exports: `const x = S.y` or `const { y: x } = S`. */
+const constNames = ({
+  local,
+  node
+}: {
+  readonly local: SchemaNames
+  readonly node: ts.VariableDeclaration
+}): ReadonlyArray<SchemaName> => {
+  if (!isConst(node) || P.isUndefined(node.initializer)) return []
+  const origin = schemaExport({ local, node: node.initializer })
+  if (O.isNone(origin)) return []
+  if (ts.isIdentifier(node.name)) return [[node.name.text, origin.value]]
+  if (!ts.isObjectBindingPattern(node.name) || origin.value !== wholeModule) return []
+  return A.flatMap(node.name.elements, (element) => {
+    const key = bindingName(element)
+    return P.isNotUndefined(key) && ts.isIdentifier(element.name) ? [[element.name.text, key] as const] : []
+  })
+}
+
+/** Imports and every `const` alias, in the order of the text, so a chain of aliases is followed. */
+const schemaNames = (source: ts.SourceFile): SchemaNames => {
+  const local: SchemaNames = MutableHashMap.fromIterable(A.flatMap(source.statements, importedNames))
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node)) {
+      A.forEach(constNames({ local, node }), ([name, key]) => {
+        MutableHashMap.set(local, name, key)
+      })
+    }
+    ts.forEachChild(node, visit)
+  }
+  if (!MutableHashMap.isEmpty(local)) visit(source)
+  return local
+}
+
+const opName = (factory: string): string => (factory === "toEquivalence" ? "equivalence" : factory)
+
+const staticProperty = (node: ts.PropertyDeclaration): boolean =>
+  (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0
+
+/** A parameter of a function around the node has this name. */
+const namesParameter = ({ node, name }: { readonly node: ts.Node; readonly name: string }): boolean => {
+  for (let at = node.parent; P.isNotUndefined(at) && !ts.isSourceFile(at); at = at.parent) {
+    if (
+      (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) &&
+      A.some(at.parameters, (parameter) => ts.isIdentifier(parameter.name) && parameter.name.text === name)
+    )
+      return true
+  }
+  return false
 }
 
 /**
- * Decide whether edit advice needs a type checker before loading the file's imports. Keep renamed
- * factories, form reads without a key and preset constructors. Inspect nested calls even when the
- * enclosing call only takes a callback or data.
+ * `static readonly is = S.is(Wire)` in `Wire` itself, or `is: S.is(schema)` over a builder's own parameter. The member
+ * already carries the operation's name, so the reader has nothing to say.
+ */
+const namedMember = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean => {
+  const { parent, arguments: given } = node
+  const operand = given[0]
+  if (P.isUndefined(operand)) return false
+  const named = (name: ts.PropertyName): boolean => ts.isIdentifier(name) && name.text === opName(factory)
+  if (ts.isPropertyAssignment(parent)) {
+    return named(parent.name) && ts.isIdentifier(operand) && namesParameter({ node, name: operand.text })
+  }
+  if (!ts.isPropertyDeclaration(parent) || !staticProperty(parent) || !named(parent.name)) return false
+  if (operand.kind === ts.SyntaxKind.ThisKeyword) return true
+  return ts.isIdentifier(operand) && parent.parent.name?.text === operand.text
+}
+
+/** The calls the reader can report on: an operation on a schema, or JSON text of an unknown value. */
+const operationSite = ({ local, node }: { readonly local: SchemaNames; readonly node: ts.CallExpression }): boolean => {
+  const [operand] = node.arguments
+  if (P.isUndefined(operand) || !possibleOperand(node)) return false
+  return O.exists(
+    schemaExport({ local, node: node.expression }),
+    (factory) =>
+      (plainOperation({ node, factory }) && !namedMember({ node, factory })) ||
+      (factory === "fromJsonString" && O.contains(schemaExport({ local, node: operand }), "Unknown"))
+  )
+}
+
+const hasOperationSite = (source: ts.SourceFile): boolean => {
+  const local = schemaNames(source)
+  if (MutableHashMap.isEmpty(local)) return false
+  const visit = (node: ts.Node): boolean =>
+    (ts.isCallExpression(node) && operationSite({ local, node })) || ts.forEachChild(node, visit) === true
+  return visit(source)
+}
+
+/** `declare global` and `declare module "x"` change what other files see. A module's own namespace does not. */
+const reachesOtherFiles = (statement: ts.Statement): boolean =>
+  ts.isModuleDeclaration(statement) &&
+  (ts.isStringLiteral(statement.name) || (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
+
+/**
+ * Decide whether edit advice needs a type checker before loading the file's imports. It does when the file calls a
+ * schema operation it can trace, by its own syntax, to an import of the Schema module: through the namespace, a
+ * renamed import, a `const` alias or a destructured one.
  *
  * **Details**
  *
  * A script shares its globals with other roots in a TypeScript program. Keep scripts, ambient
  * modules and explicit global augmentations in their own program when reviewing a patch.
+ *
+ * **Gotchas**
+ *
+ * An operation re-exported by another module is not traced, whatever its name. Neither are detached members, presets
+ * and native form reads, which call no Schema export. The edit says nothing about them. The repository law resolves
+ * every symbol and refuses them all.
  *
  * @category programs
  */
@@ -260,7 +392,7 @@ export const schemaAdviceSite = (input: { readonly file: string; readonly source
   const separate =
     source.isDeclarationFile ||
     !ts.isExternalModule(source) ||
-    A.some(source.statements, ts.isModuleDeclaration) ||
+    A.some(source.statements, reachesOtherFiles) ||
     A.isReadonlyArrayNonEmpty(source.referencedFiles) ||
     A.isReadonlyArrayNonEmpty(source.typeReferenceDirectives) ||
     A.isReadonlyArrayNonEmpty(source.libReferenceDirectives)
@@ -277,8 +409,6 @@ const declaredName = (owner: ts.Declaration | undefined): ts.Identifier | undefi
 
 const sameLiteral = ({ expected, actual }: { readonly expected: ts.Type; readonly actual: ts.Type }): boolean =>
   expected.isLiteral() && actual.isLiteral() && expected.value === actual.value
-
-const opName = (factory: string): string => (factory === "toEquivalence" ? "equivalence" : factory)
 
 const representation = (factory: string): string | undefined => {
   if (factory === "fromJsonString") return "FromJson"
@@ -372,11 +502,6 @@ const reader = ({
       : O.none()
   }
 
-  const bindingName = (declaration: ts.BindingElement): string | undefined => {
-    const name = O.fromUndefinedOr(declaration.propertyName).pipe(O.getOrElse(() => declaration.name))
-    return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : undefined
-  }
-
   /** The member a destructured `const` names: `const { x } = y`. */
   const bindingAlias = (declaration: ts.Declaration | undefined): O.Option<ts.Symbol | undefined> => {
     if (
@@ -424,9 +549,6 @@ const reader = ({
 
   const librarySchema = (symbol: ts.Symbol | undefined): boolean =>
     schemaModule.test(pathOf(symbol)) || kitModule.test(pathOf(symbol))
-
-  const staticProperty = (node: ts.PropertyDeclaration): boolean =>
-    (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0
 
   /** A class, or a `const` whose initializer is a closed construction. */
   const declaredClosed = (input: {
@@ -802,10 +924,6 @@ const reader = ({
     const consuming = ts.isCallExpression(node.parent) ? factoryOf(node.parent.expression) : undefined
     return P.isNotUndefined(consuming) && operations.test(consuming)
   }
-
-  /** An operation factory called on the schema alone: an explicitly configured factory has different semantics. */
-  const plainOperation = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean =>
-    operations.test(factory) && (node.arguments.length === 1 || factory === "asserts")
 
   return (source: ts.SourceFile, file: string) => {
     const issues: Array<{ readonly node: ts.Node; readonly message: string }> = []

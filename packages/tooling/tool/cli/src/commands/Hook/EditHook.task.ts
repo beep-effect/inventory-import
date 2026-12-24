@@ -47,6 +47,7 @@ import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts
 import { causeStringSpec, dieSpec, reportingSpec, runsSpec, squashSpec, swallowSpec } from "../Laws/Failures.check.ts"
 import { FormatHookInput } from "../Laws/FormatHook.task.ts"
 import { emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec } from "../Laws/IdiomRules.check.ts"
+import type { AdviceCandidate } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
@@ -196,8 +197,8 @@ const hookCommands = "packages/tooling/tool/cli/src/commands/Hook/Hook.command.t
  * @category models
  */
 export interface Edited {
-  /** Local multi-file edits resolve ownership together after the last write. */
-  readonly collect?: (file: string) => void
+  /** Takes a file whose advice needs a type checker, so `hook edit` can build one program after the refusals. */
+  readonly collect?: (candidate: AdviceCandidate) => void
   readonly file: string
   readonly root: string
 }

@@ -893,7 +893,11 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
     > {
       vi.stubEnv("BEEP_EDIT_HARNESS", "cursor")
       const path = yield* Path.Path
-      const source = `${header}export function read(form: HTMLFormElement) { return new FormData(form).get("name") }\n`
+      const source = `${header}import * as S from "effect/Schema"
+
+class Wire extends S.Class<Wire>("Wire")({ value: S.String }) {}
+export const read = S.decodeEffect(Wire)
+`
       const folder = yield* plantedIn(".data")({
         "second.ts": source,
         "bad.ts": `${header}${spacedFallbacks}`,
@@ -911,11 +915,43 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const context = CursorEditReply.FromJson.decodeOption(ran.out)
       const reply = yield* Effect.fromOption(context)
       expect(reply.additional_context).toMatch(
-        /second\.ts:\d+  Decode the submission[\s\S]*dual:check[\s\S]*first\.ts:\d+  Decode the submission/
+        /second\.ts:\d+  Use Wire\.decodeEffect[\s\S]*dual:check[\s\S]*first\.ts:\d+  Use Wire\.decodeEffect/
       )
-      expect(Str.split("Decode the submission")(reply.additional_context)).toHaveLength(3)
+      expect(Str.split("Use Wire.decodeEffect")(reply.additional_context)).toHaveLength(3)
       const { lines } = yield* recordsIn(record)
       expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Refused", "Passed", "Passed"])
+      expect(A.map(lines, (line) => line.programBuilt)).toEqual([
+        O.some(true),
+        O.some(false),
+        O.some(true),
+        O.some(false)
+      ])
+      expect(A.map(lines, ({ ms }) => O.isSome(ms.advice))).toEqual([true, false, true, false])
+      expect(A.every(lines, ({ ms }) => O.isSome(ms.format) && O.isSome(ms.laws) && O.isSome(ms.types))).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "advises on one file after its laws, with the program's time apart from theirs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const path = yield* Path.Path
+      const folder = yield* plantedIn(".data")({
+        "one.ts": `${header}import * as S from "effect/Schema"
+
+class Wire extends S.Class<Wire>("Wire")({ value: S.String }) {}
+export const read = S.decodeEffect(Wire)
+`
+      })
+      const record = yield* recordFile()
+      const ran = yield* hooked({ hook: "edit", stdin: edit(path.join(folder, "one.ts")) }).pipe(recordedAt(record))
+      assertSuccess(ran.ended, undefined)
+      expect(ran.out).toContain("Use Wire.decodeEffect for this schema operation.")
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => [line.programBuilt, O.isSome(line.ms.advice)])).toEqual([[O.some(true), true]])
     }, Effect.scoped)
   )
 
