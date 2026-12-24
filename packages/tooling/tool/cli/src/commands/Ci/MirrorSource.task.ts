@@ -80,7 +80,8 @@ export const mirrorSource = Effect.fn("Ci.mirrorSource")(function* (): Effect.fn
   Repo | FileSystem.FileSystem | Scope.Scope
 > {
   const token = yield* Config.Redacted("GIT_MIRROR_TOKEN")
-  if (!validToken(Redacted.value(token))) return yield* failure("Set the staging mirror credential before deploying.")
+  if (!token.pipe(Redacted.value, validToken))
+    return yield* failure("Set the staging mirror credential before deploying.")
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const cwd = yield* fs
@@ -92,17 +93,21 @@ export const mirrorSource = Effect.fn("Ci.mirrorSource")(function* (): Effect.fn
   const git = Effect.fn("MirrorSource.git")(function* (
     ...args: ReadonlyArray<string>
   ): Effect.fn.Return<string, RepoError> {
-    const answer = yield* repo.run("git", args, {
-      cwd,
-      env: {
-        ...env,
-        GIT_CONFIG_COUNT: "2",
-        GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
-        GIT_CONFIG_VALUE_0: `Authorization: Bearer ${Redacted.value(token)}`,
-        GIT_CONFIG_KEY_1: "http.followRedirects",
-        GIT_CONFIG_VALUE_1: "false"
-      }
-    })
+    const answer = yield* repo
+      .run("git", args, {
+        cwd,
+        env: !A.contains(args, target)
+          ? env
+          : {
+              ...env,
+              GIT_CONFIG_COUNT: "2",
+              GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
+              GIT_CONFIG_VALUE_0: Str.concat("Authorization: Bearer ", Redacted.value(token)),
+              GIT_CONFIG_KEY_1: "http.followRedirects",
+              GIT_CONFIG_VALUE_1: "false"
+            }
+      })
+      .pipe(Effect.mapError(() => failure(`Could not start git ${args[0]} for the mirror.`)))
     if (answer.code !== 0) return yield* failure(`git ${args[0]} failed with exit code ${answer.code}.`)
     return answer.stdout
   })

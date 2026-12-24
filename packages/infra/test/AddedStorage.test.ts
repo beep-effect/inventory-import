@@ -20,6 +20,7 @@ import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
+import { describeDataPlane } from "alchemy/Provider"
 
 import { InfraStage } from "@beep/infra/InfraStage"
 import { inventory } from "@beep/infra/Inventory"
@@ -44,6 +45,16 @@ const inOrder = (names: ReadonlyArray<string>) => A.sort(A.dedupe(names), Order.
 layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD: "synthetic-staging-password" } }))(
   "the storage of staging's model and Git Workers",
   (it) => {
+    it.effect(
+      "registers the bucket without a live client and leaves unknown resource types unregistered",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const bucket = yield* describeDataPlane({ Type: Cloudflare.R2.Bucket.Type })
+        const unknown = yield* describeDataPlane({ Type: "UndeclaredResource" })
+        expect(bucket.kind).toBe("agnostic")
+        expect(unknown.kind).toBe("unregistered")
+      })
+    )
+
     it.effect(
       "match the approved classes and claim no former names",
       Effect.fnUntraced(function* (): Effect.fn.Return<

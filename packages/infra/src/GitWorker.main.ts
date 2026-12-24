@@ -6,6 +6,8 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -46,8 +48,9 @@ const objects = Effect.gen(function* () {
   const dev = O.exists(context, (value) => value.dev)
   return yield* Cloudflare.R2.Bucket("GitObjects", { forceDestroy: dev }).pipe(Alchemy.RemovalPolicy.protect(!dev))
 })
-const mirrorToken = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{32,}$/))
-const decodeCredential = S.decodeUnknownOption(S.RedactedFromValue(mirrorToken))
+const validToken = S.is(S.String.check(S.isPattern(/^[A-Za-z0-9_-]{32,}$/)))
+const validCredential = (token: Redacted.Redacted<string>) => token.pipe(Redacted.value, validToken)
+const bearer = "Bearer "
 const encoder = new TextEncoder()
 
 const mirror = { owner: "beep-effect", repo: "inventory-import" }
@@ -87,39 +90,45 @@ const mirrorRoutes = Layer.unwrap(
 )
 
 const mirrorPath = `/${mirror.owner}/${mirror.repo}.git`
-const admitted = ({
+const authorized = ({
   request,
-  credential
+  token
 }: {
   readonly request: HttpServerRequest.HttpServerRequest
-  readonly credential: unknown
+  readonly token: Redacted.Redacted<string>
 }) => {
-  const token = decodeCredential(credential)
-  if (O.isNone(token)) return false
   const authorization = Headers.get(request.headers, "authorization")
-  if (
-    O.isNone(authorization) ||
-    !Mac.timingSafeEqual(encoder.encode(authorization.value), encoder.encode(`Bearer ${Redacted.value(token.value)}`))
-  )
-    return false
-  return O.exists(
-    HttpServerRequest.toURL(request),
-    ({ pathname, search }) =>
-      (request.method === "GET" &&
-        pathname === `${mirrorPath}/info/refs` &&
-        (search === "?service=git-upload-pack" || search === "?service=git-receive-pack")) ||
-      (request.method === "POST" &&
-        Str.isEmpty(search) &&
-        (pathname === `${mirrorPath}/git-upload-pack` || pathname === `${mirrorPath}/git-receive-pack`))
-  )
+  if (O.isNone(authorization) || !Str.startsWith(authorization.value, bearer)) return false
+  const supplied = Str.slice(bearer.length)(authorization.value)
+  return Mac.timingSafeEqual(encoder.encode(supplied), encoder.encode(Redacted.value(token)))
 }
+
+const mirrorOperations = [
+  `GET ${mirrorPath}/info/refs?service=git-upload-pack`,
+  `GET ${mirrorPath}/info/refs?service=git-receive-pack`,
+  `POST ${mirrorPath}/git-upload-pack`,
+  `POST ${mirrorPath}/git-receive-pack`
+]
+const mirrorRequest = (request: HttpServerRequest.HttpServerRequest) =>
+  O.exists(HttpServerRequest.toURL(request), ({ pathname, search }) =>
+    A.contains(mirrorOperations, `${request.method} ${pathname}${search}`)
+  )
 
 const runtime = Effect.gen(function* () {
   const serve = yield* HttpRouter.toHttpEffect(mirrorRoutes)
   const fetch = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const env = yield* Cloudflare.WorkerEnvironment
-    if (!admitted({ request, credential: env["GIT_MIRROR_TOKEN"] })) return HttpServerResponse.empty({ status: 404 })
+    const credential = yield* Config.Redacted("GIT_MIRROR_TOKEN").pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env)),
+      Effect.option
+    )
+    if (
+      !mirrorRequest(request) ||
+      !O.exists(credential, (token) => validCredential(token) && authorized({ request, token }))
+    ) {
+      return HttpServerResponse.empty({ status: 404 })
+    }
     return yield* serve
   })
   return { fetch: Effect.scoped(fetch) }
@@ -159,7 +168,7 @@ export default class GitWorker extends Cloudflare.Worker<GitWorker>()(
   "GitWorker",
   Effect.gen(function* () {
     const configured = yield* MirrorCredential
-    const credential = O.filter(configured, (token) => token.pipe(Redacted.value, decodeCredential, O.isSome))
+    const credential = O.filter(configured, validCredential)
     const { dev } = yield* Alchemy.AlchemyContext
     return {
       ...GIT_WORKER_OPTIONS,

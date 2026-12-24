@@ -659,10 +659,11 @@ export const inventory = Effect.gen(function* () {
 
   // decision: 2026-12-09-pin-the-integration-worker-name
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
-  if (plan.git.at === "Worker") {
-    const token = yield* secretOf("GIT_MIRROR_TOKEN")
-    yield* GitWorker.pipe(Effect.provideService(MirrorCredential, token), Alchemy.RemovalPolicy.protect())
-  }
+  yield* GitWorker.pipe(
+    Effect.provideServiceEffect(MirrorCredential, secretOf("GIT_MIRROR_TOKEN")),
+    Alchemy.RemovalPolicy.protect(),
+    Effect.when(Effect.succeed(plan.git.at === "Worker"))
+  )
   const history = yield* previewHistory
   const websiteProps = {
     ...websiteLimits(plan),
