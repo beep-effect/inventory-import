@@ -84,7 +84,7 @@ export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
   `${lawPackage}#ledger-laws:check`, // the 23 ledger laws, one after another
   `${lawPackage}#shared-laws:check`,
-  `${lawPackage}#patches:prove` // 85 to 134 s; started last, it ended the job alone
+  `${lawPackage}#patches:prove` // two patches at a time; started last, it ended the job alone
 ]
 
 /**

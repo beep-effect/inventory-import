@@ -740,7 +740,8 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
         Passed: () => Effect.succeed(cases.Proved.make({ patch: file.file, failed, onTop: later }))
       })
     })
-    return yield* Effect.forEach(set.patches, proveOne, { concurrency: 1 })
+    // Each proof has folders named for its own patch, so two at once share no copy.
+    return yield* Effect.forEach(set.patches, proveOne, { concurrency: 2 })
   })
 
   const perSet = yield* Effect.forEach(sets, proveSet, { concurrency: 1 }).pipe(
