@@ -8,13 +8,13 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-// Prove resolves package names through node_modules. Follow the relative files in the mutant's own
-// copy, just as Item.aggregate.ts does, so it reads the same command and guards that Vitest runs.
-import * as ItemState from "../src/Item/Item.state.ts"
+// The mutant runner links this package name to the trial copy so Prove and Vitest read the same edit.
+import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"
+
 import * as Rule from "../src/Item/Item.transition.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
-import * as EditItem from "../src/Item/commands/EditItem.command.ts"
-import * as ItemEdited from "../src/Item/events/ItemEdited.event.ts"
 
 /** The stored item as a literal so the solver can use it without interpreting the JSON codec. */
 export const stored =
