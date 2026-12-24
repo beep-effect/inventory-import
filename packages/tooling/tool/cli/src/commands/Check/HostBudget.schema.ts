@@ -28,8 +28,8 @@
  * On CI no floor holds a run unless the variable names one, and then for at most
  * `ciMemoryWaitLimit`.
  *
- * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
- * what they were, whatever ceilings are set; `VITEST_MAX_WORKERS` is let through by turbo without being hashed
+ * Explicit caller widths bypass the host ceilings. A law partition may still lower Turbo's final width.
+ * `VITEST_MAX_WORKERS` is let through by turbo without being hashed
  * (`passThroughEnv`), as are the host registration and budget paths, so no width enters a cache key.
  *
  * @packageDocumentation
@@ -51,19 +51,30 @@ import { HostMemory } from "./ProcessTable.schema.ts"
 /** A count of at least one. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
+// Turbo 2.11.17, crates/turborepo-run-opts/src/lib.rs, parse_concurrency.
+// Keep the pattern visible to schema-derived generators. A nonzero digit in the mantissa excludes zero.
+// The numeric filter also rejects decimal exponents that overflow or underflow a finite positive number.
+const widthPattern = /^(?:[1-9][0-9]*|\+?(?:0*[1-9][0-9]*(?:\.[0-9]*)?|0*\.0*[1-9][0-9]*)(?:[eE][+-]?[0-9]+)?%)$/
+const positivePercent = S.decodeOption(S.FiniteFromString.check(S.isGreaterThan(0)))
+const percentageOf = (text: string): O.Option<number> =>
+  Str.endsWith("%")(text) && widthPattern.test(text) ? positivePercent(Str.slice(0, -1)(text)) : O.none()
+
 /**
- * A width as turbo's --concurrency and VITEST_MAX_WORKERS take it
+ * A Turbo task count or positive percentage of available CPUs
  *
  * **Details**
  *
- * A count of at least one, or a share of the CPUs (`50%`).
+ * A width as Turbo reads `--concurrency` or `TURBO_CONCURRENCY`: a count of at least one, or a share of the CPUs (`50.5%`).
  *
  * @see {@link WidthText.Encoded} for the width text supplied as a string
  * @category models
  */
 export const WidthText = S.String.check(
-  S.isPattern(/^[1-9][0-9]*%?$/, { expected: "a count of at least 1, or a percentage such as 50%" })
-).pipe($I.annotate("WidthText", { description: "A width as turbo's --concurrency and VITEST_MAX_WORKERS take it" }))
+  S.isPattern(widthPattern),
+  S.makeFilter((text: string) => !Str.endsWith("%")(text) || O.isSome(percentageOf(text)), {
+    expected: "a count of at least 1, or a finite positive percentage such as 50.5%"
+  })
+).pipe($I.annotate("WidthText", { description: "A Turbo task count or positive percentage of available CPUs" }))
 
 export type WidthText = typeof WidthText.Type
 
@@ -1119,11 +1130,7 @@ export const sharedWidths = (input: {
 const countOn = (input: { readonly width: Width; readonly cpus: number }): O.Option<number> => {
   const text = Width.widthText(input.width)
   return O.orElse(widthCount(input.width), () =>
-    Str.endsWith("%")(text)
-      ? O.map(S.decodeOption(S.NumberFromString.check(S.isInt()))(Str.slice(0, -1)(text)), (percent) =>
-          Math.max(1, Math.floor((input.cpus * percent) / 100))
-        )
-      : O.none()
+    O.map(percentageOf(text), (percent) => Math.max(1, Math.trunc((input.cpus * percent) / 100)))
   )
 }
 
@@ -1364,6 +1371,31 @@ export const runWidths = (input: {
         lanes: input.lanes
       })
 }
+
+/**
+ * The law partition caps Turbo after host budgeting, even for explicit caller widths.
+ * Vitest keeps the host decision. A host slot changes sharing only, never this limit.
+ *
+ * @category combinators
+ */
+export const limitByPartition = (input: {
+  readonly widths: CheckWidths
+  readonly limit: O.Option<number>
+  readonly cpus: number
+}): CheckWidths =>
+  O.match(input.limit, {
+    onNone: () => input.widths,
+    onSome: (count) =>
+      CheckWidths.make({
+        turbo: capped({
+          width: input.widths.turbo,
+          ceiling: O.some(String(count)),
+          variable: "law partition",
+          cpus: input.cpus
+        }),
+        vitest: input.widths.vitest
+      })
+  })
 
 /** The reading in words: available memory and free swap. */
 const readingWords = (memory: HostMemory): string =>
