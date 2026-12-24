@@ -152,6 +152,20 @@ bun run alchemy:check
 bun run alchemy:check -- --install
 ```
 
+### A counterexample lost at `06c177d`
+
+The [last passing run at `6f7c0aa`](https://github.com/beep-effect/inventory-import/actions/runs/51513985500)
+found both violations for `row-same`. At `06c177d` the [same trial on main](https://github.com/beep-effect/inventory-import/actions/runs/51536573192/job/159275181723)
+left both rules undecided. Both pins used Z3 5.3.3, 40 million work units per question and, with patch 12,
+a 15 minute timeout. The newer solver splits a question into independent parts and renames inputs. That can
+change which values Z3 tries for the decimal text of the matching number in `RowState.onItsMatching`.
+
+Offer [patch 15](../../packages/patches/alchemy-symbolic/15-retry-the-whole-question.patch) upstream.
+If a search that checks a function against its implementation stays undecided, ask the original question
+once with all its inputs together. Keep the same limits, checks against the real function and replay of
+the command. On a repin, check that `row-same` still violates both `AnActThatChangesNothingLeavesTheImport`
+and `AnActThatChangesNothingLeavesTheRow` before retiring the patch.
+
 ## The way out
 
 The pin is here because the blocks the code imports from `@alchemy.run/domain` were on the library's `main` and in no
