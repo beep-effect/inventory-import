@@ -384,14 +384,16 @@ copied tests included, with no override.
   but cannot satisfy that requirement. A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
-  command. Each package's `doc-findings` task extracts the findings of all seven documentation laws in one start of
-  the CLI (`beep-cli laws doc-findings`), each law printing under its own name, and turbo caches them. The shared
-  `doc-ledgers:check` task (the name it kept from the ledgers the migration took to zero and removed) checks those
-  findings on every run: no documentation law has a ledger, so one place in any package fails it, listed with its
-  file, offset and message. Each law lists its cached findings with `--list`.
-  The uncached `companion-links:check` task runs on its own runner alongside the package findings.
+  command. One TypeScript pass writes the documentation model of every package
+  (`@beep/repo-cli#doc-workspace-inputs`), and the `doc-ledgers:check` task (the name it kept from the ledgers the
+  migration took to zero and removed) then checks all seven documentation laws over every package's model in one
+  process, on every run. No documentation law has a ledger, so one place in any package fails it, listed with its
+  file, offset and message. A package whose model cannot be read fails by name under each law, and the places of the
+  others are still listed. `--list` lists every place on standard output too. For one package at a terminal, its
+  scripts `docs:model` and then `doc-findings` write its model and each law's findings.
+  The uncached `companion-links:check` task runs on its own runner alongside them.
   `bun run beep laws companion-links` checks every eligible pair in the current workspace. An explicit
-  `bun run beep laws doc-links` still checks both the cached findings and those pairs.
+  `bun run beep laws doc-links` checks both the links of every model and those pairs.
 
 - **Documentation categories** (`bun run beep laws doc-categories`). Each export, including a namespace
   export, carries one of the thirteen roles. The law counts missing, duplicate, out-of-list and differing

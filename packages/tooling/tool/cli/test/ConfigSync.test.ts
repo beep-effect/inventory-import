@@ -43,18 +43,18 @@ const agrees = (places: number) => [`out: config-sync OK  ${places} places agree
 
 describe("config-sync", () => {
   it.effect(
-    "derives documentation scripts and task dependencies for every new model package",
+    "derives the documentation scripts of every new model package and writes no task for it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const manifest = "packages/next/package.json"
+      const turbo = json({
+        tasks: {
+          "@beep/repo-cli#doc-ledgers:check": { dependsOn: ["@beep/repo-cli#doc-workspace-inputs"] },
+          "@beep/repo-cli#doc-workspace-inputs": {}
+        }
+      })
       const result = yield* run(
         {
-          "turbo.json": json({
-            tasks: {
-              "@beep/repo-cli#doc-ledgers:check": { dependsOn: ["gone#doc-findings"] },
-              "doc-findings": { dependsOn: ["docs:model", "gone#docs:model"] },
-              "docs:model": {}
-            }
-          }),
+          "turbo.json": turbo,
           [manifest]: json({ name: "@fixture/next", scripts: { ...scripts, "doc-inputs": "true" } }),
           "packages/next/tsconfig.json": "{}",
           "packages/asset/package.json": json({ name: "@fixture/asset", scripts })
@@ -65,13 +65,7 @@ describe("config-sync", () => {
       expect(result.files[manifest]).toContain("beep-cli laws doc-findings")
       expect(result.files[manifest]).toContain("beep-cli docs model --package . --inputs-only")
       expect(result.files[manifest]).not.toContain('"doc-inputs": "true"')
-      expect(result.files["turbo.json"]).toMatch(/"docs:model",\s*"@fixture\/next#docs:model"/)
-      expect(result.files["turbo.json"]).toMatch(
-        /"@inventory\/patches#patches:installed",\s*"@fixture\/next#doc-findings"/
-      )
-      expect(result.files["turbo.json"]).not.toContain("gone#doc-findings")
-      expect(result.files["turbo.json"]).not.toContain("gone#docs:model")
-      expect(result.files["turbo.json"]).not.toContain("@fixture/asset#docs:model")
+      expect(result.files["turbo.json"]).toBe(turbo)
       expect(result.again).toHaveLength(1)
     })
   )
@@ -652,7 +646,7 @@ describe("config-sync", () => {
         "err:   packages/kit/package.json:3  `scripts`, from what the package holds: found no check, encoded:write, examples:write, expected check: tsrs -p tsconfig.json, encoded:write: beep-cli laws encoded --write --package ., examples:write: beep-cli docs examples --write --package .",
         "err:   packages/web/package.json:3  `scripts`, from what the package holds: found no encoded:write, examples:write, lint, test, expected encoded:write: beep-cli laws encoded --write --package ., examples:write: beep-cli docs examples --write --package ., lint: oxlint --quiet src test, test: vitest run",
         "err:   packages/web/package.json:4  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.test.json, beep-cli quality strict strict-ceiling.json, expected with tsrs -p tsconfig.test.json, beep-cli quality strict strict-ceiling.json",
-        'err:   packages/bare/package.json: has no "scripts", and turbo runs check, encoded:write, examples:write, lint in a package like it: add "scripts": {} and run `bun run config-sync`'
+        'err:   packages/bare/package.json: has no "scripts", and a package like it has check, encoded:write, examples:write, lint: add "scripts": {} and run `bun run config-sync`'
       ])
       expect(result.files).toEqual({
         "packages/web/package.json": lines([
@@ -680,7 +674,7 @@ describe("config-sync", () => {
       })
       const left = [
         "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
-        'err:   packages/bare/package.json: has no "scripts", and turbo runs check, encoded:write, examples:write, lint in a package like it: add "scripts": {} and run `bun run config-sync`'
+        'err:   packages/bare/package.json: has no "scripts", and a package like it has check, encoded:write, examples:write, lint: add "scripts": {} and run `bun run config-sync`'
       ]
       expect(result.after).toEqual(left)
       expect(result.again).toEqual(left)

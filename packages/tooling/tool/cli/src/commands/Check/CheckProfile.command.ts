@@ -143,7 +143,7 @@ const specOfEntry = (input: {
     Root: () => O.none(),
     InPackage: ({ package: pkg, task }) => O.all({ owner: O.map(nonEmptyName(pkg), O.some), task: nonEmptyName(task) }),
     Every: ({ task }) =>
-      A.contains(input.lawNames, task) || Str.startsWith("doc-")(task) || task === "docs:model"
+      A.contains(input.lawNames, task)
         ? O.none()
         : O.map(nonEmptyName(task), (validTask) => ({ owner: input.defaultOwner, task: validTask }))
   })

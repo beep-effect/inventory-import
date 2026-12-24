@@ -1016,8 +1016,8 @@ export const docLayoutCommand = Command.make("doc-layout", docLawFlags, docLaw("
 )
 
 /**
- * Checks the workspace's documentation laws from the package findings restored by Turbo: no law has a ledger, so
- * any place found fails. The name stays, since the check and Turbo name the task by it.
+ * Checks the documentation laws over every package's model in one process: no law has a ledger, so any place found
+ * fails. The name stays, since the check and Turbo name the task by it.
  *
  * @category programs
  */
@@ -1036,9 +1036,11 @@ export const docLedgersCommand = Command.make(
       ({ documentationLedgers }) => documentationLedgers(flags)
     )
 ).pipe(
-  Command.withShortDescription("Checks the workspace documentation laws from cached package findings, none allowed"),
+  Command.withShortDescription(
+    "Checks the documentation laws over every package's model in one process, no place allowed"
+  ),
   Command.withDescription(
-    "Checks the cached package findings of the selected documentation laws: no documentation law has a ledger, so any place found fails the check"
+    "Reads the documentation model of every package, which `beep docs model --workspace-inputs-only` writes, and checks the selected documentation laws over them all in one process: no documentation law has a ledger, so any place found fails the check, and a package whose model cannot be read fails by name without hiding another's places"
   ),
   examples([
     { does: "Checks every documentation law over the workspace" },
@@ -1060,7 +1062,7 @@ const companionLinksCommand = Command.make("companion-links", {}, () =>
 )
 
 /**
- * Every documentation law's findings of one package, in one start: what each package's `doc-findings` task runs.
+ * Every documentation law's findings of one package, in one start: what each package's `doc-findings` script runs.
  *
  * @category programs
  */
@@ -1072,7 +1074,7 @@ export const docFindingsCommand = Command.make("doc-findings", { list: docList }
 ).pipe(
   Command.withShortDescription("Extracts every documentation law's findings of the package it runs in, in one start"),
   Command.withDescription(
-    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` checks, with no place allowed"
+    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` script, for one package at a terminal; the check runs `laws doc-ledgers`, which reads every package and allows no place"
   ),
   examples([
     { does: "Extracts the seven documentation laws' findings of the package it runs in" },

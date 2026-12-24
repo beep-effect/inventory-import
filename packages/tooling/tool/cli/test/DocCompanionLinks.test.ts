@@ -66,6 +66,20 @@ const tree = {
   [target]: "export declare namespace Input { export type Encoded = string }"
 }
 
+/** What the model pass leaves for the links law, with no record and no link: the companion check then runs alone. */
+const emptyModel = {
+  "packages/fixture/.data/docs/targets.json": "[]",
+  "packages/fixture/.data/docs/model.json": json({
+    version: 1,
+    generatedBy: "@beep/repo-cli",
+    generatedAt: "2000-01-01T00:00:00.000Z",
+    inputHash: null,
+    signatures: "Overloads",
+    modules: [],
+    apis: []
+  })
+}
+
 describe("companion link callers", () => {
   it.effect("matches every separate-project inventory item before and after changing the link target", () =>
     inGitTree(
@@ -332,7 +346,7 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
       {
         ...tree,
         "packages/fixture/test/Broken.ts": "export const broken =",
-        "packages/fixture/.data/docs/doc-links.json": json({ files: [reader, target], places: [] })
+        ...emptyModel
       },
       Effect.gen(function* () {
         const failure = yield* Effect.flip(documentationLedgers({ law: O.some("doc-links"), list: false }))
@@ -348,7 +362,7 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
         ...firstStageTree,
         ...tree,
         "bin/turbo": "#!/bin/sh\nexit 0\n",
-        "packages/fixture/.data/docs/doc-links.json": json({ files: [reader, target], places: [] })
+        ...emptyModel
       },
       Effect.gen(function* () {
         const repo = yield* Repo

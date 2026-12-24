@@ -1,6 +1,7 @@
 /**
- * The cached documentation findings are extracted per package and checked over the workspace, where no
- * documentation law has a ledger: one place in any package fails the check.
+ * The documentation laws read every package's model in one process, where no law has a ledger: one place in any
+ * package fails the check, and a package that cannot be read hides no other's places. A package's own findings are
+ * extracted by themselves too, and the two agree.
  *
  * @packageDocumentation
  */
@@ -16,12 +17,17 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
+import { given } from "../src/Groups.command.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { docsModel } from "../src/commands/Docs/DocModel.task.ts"
 import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
+import { DocPackageFindings } from "../src/commands/Laws/DocLaw.schema.ts"
 import { documentationFindings, documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { docLedgersCommand } from "../src/commands/Laws/Laws.command.ts"
 import { ledgerAgainst, ledgerOnMain } from "../src/commands/Laws/internal/ledger.ts"
-import { inTree, json, repoRunLayer } from "./support/tree.ts"
+import { consoleMark, printedSince } from "./support/console.ts"
+import { inGitTree, inTree, json, repoRunLayer } from "./support/tree.ts"
 
 const model = json({
   version: 1,
@@ -42,16 +48,102 @@ const manifests = {
   [`${packageA}/package.json`]: json({ name: "one", scripts: { "docs:model": "model" } }),
   [`${packageB}/package.json`]: json({ name: "two", scripts: { "docs:model": "model" } })
 }
+const config = json({
+  compilerOptions: {
+    allowImportingTsExtensions: true,
+    module: "esnext",
+    moduleResolution: "bundler",
+    noEmit: true,
+    noLib: true,
+    types: []
+  },
+  include: ["src"]
+})
 const packages = {
   ...manifests,
-  [`${packageA}/tsconfig.json`]: "{}",
-  [`${packageB}/tsconfig.json`]: "{}"
+  [`${packageA}/tsconfig.json`]: config,
+  [`${packageB}/tsconfig.json`]: config
 }
 const local = { local: true, list: false }
-const aggregate = { law: O.some("doc-blocks" as const), list: false }
-const emptyFindings = json({ files: [], places: [] })
-const onePlace = (at: string) =>
-  json({ files: [at], places: [{ file: at, key: at, offset: 0, message: "Give this export a lead" }] })
+const every = { law: O.none(), list: false }
+
+/** One source that breaks each of the seven documentation laws. */
+const planted = `import * as Domain from "@alchemy.run/domain"
+import { dual } from "effect/Function"
+
+export const bare = 1
+
+/**
+ * See {@link Missing}.
+ *
+ * @category constants
+ */
+export const linked = 2
+
+/**
+ * A tagged value.
+ *
+ * @param x
+ * @category constants
+ */
+export const tagged = 3
+
+/**
+ * A value with a badly titled example.
+ *
+ * **Example (One row)**
+ *
+ * \x60\x60\x60ts
+ * laid
+ * \x60\x60\x60
+ *
+ * @category constants
+ */
+export const laid = 4
+
+/**
+ * Old summary.
+ *
+ * @category models
+ */
+export class First extends Domain.Event("First", {}, { description: "The first reading" }) {}
+
+/**
+ * Adds two numbers.
+ *
+ * @category converting
+ */
+export const plus: {
+  (a: number, b: number): number
+  (b: number): (a: number) => number
+} = dual(2, (a: number, b: number) => a + b)
+`
+
+/** A value that breaks the law of blocks and the law of categories, and no law of links or tags. */
+const bare = "export const bare = 1\n"
+
+const documented = (name: string) => `/**
+ * A value.
+ *
+ * @category constants
+ */
+export const ${name} = 1
+`
+
+/** The one TypeScript pass that writes the model of every package, as the check runs it before the laws. */
+const writeModels = docsModel({ package: O.none(), force: false, workspaceInputsOnly: true }).pipe(
+  given(DocExtractorLive)
+)
+
+/** What the workspace check printed, and whether it refused. */
+const checked = Effect.fn("DocLawTest.checked")(function* (
+  flags: Parameters<typeof documentationLedgers>[0]
+): Effect.fn.Return<{ readonly refused: boolean; readonly said: string }, never, Repo> {
+  const mark = yield* consoleMark
+  const result = yield* Effect.result(documentationLedgers(flags))
+  return { refused: Result.isFailure(result) && CheckFailed.is(result.failure), said: yield* printedSince(mark) }
+})
+
 const ledgersCli = Command.runWith(docLedgersCommand, { version: "0.0.0" })
 
 type GitTreeInput = {
@@ -124,36 +216,145 @@ const withGit =
     )
 
 describe("documentation laws over the workspace", () => {
-  it.effect("the shared command defaults to all laws and accepts a single law with list", () => {
-    const cached = R.fromEntries(
-      A.flatMap([packageA, packageB], (folder) =>
-        A.map(docLawNames, (law) => [`${folder}/.data/docs/${law}.json`, emptyFindings] as const)
-      )
-    )
-    return inTree(
-      { ...packages, ...cached, [`${packageA}/.data/docs/doc-blocks.json`]: onePlace(file) },
-      Effect.gen(function* () {
-        yield* ledgersCli(["doc-tags", "--list"])
-        const result = yield* Effect.result(ledgersCli([]))
-        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
-      })
-    )
-  })
+  it.effect(
+    "one process refuses a planted defect of every law in each package, at the places the package's own reading gives",
+    () =>
+      inGitTree(
+        { ...packages, [file]: planted, [secondFile]: planted },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* writeModels
+          const own = yield* Effect.forEach(
+            [packageA, packageB],
+            Effect.fnUntraced(function* (folder: string) {
+              const cwd = repo.join(repo.root, folder)
+              yield* documentationFindings({ list: false }).pipe(Effect.provideService(Repo, Repo.of({ ...repo, cwd })))
+              return yield* Effect.forEach(
+                docLawNames,
+                (law) =>
+                  Effect.map(repo.json(DocPackageFindings)(repo.join(cwd, `.data/docs/${law}.json`)), ({ places }) => ({
+                    law,
+                    folder,
+                    places
+                  })),
+                { concurrency: 1 }
+              )
+            }),
+            { concurrency: 1 }
+          )
+          for (const { law, folder, places } of A.flatten(own)) {
+            expect([law, folder, A.isReadonlyArrayNonEmpty(places)]).toEqual([law, folder, true])
+            const { refused, said } = yield* checked({ law: O.some(law), list: false })
+            expect([law, refused]).toEqual([law, true])
+            for (const place of places) {
+              expect(place.file).toBe(folder === packageA ? file : secondFile)
+              expect(said).toContain(`${place.key}  `)
+              expect(said).toContain(`  ${place.offset}: ${place.message}`)
+            }
+          }
+        })
+      ),
+    { timeout: 60_000 }
+  )
 
-  it.effect("a ledger written by hand, at the root or in a package, lets no place through", () =>
-    inTree(
-      {
-        ...packages,
-        [`${packageA}/.data/docs/doc-blocks.json`]: onePlace(file),
-        [`${packageB}/.data/docs/doc-blocks.json`]: emptyFindings,
-        [blocks]: json(R.singleton(file, 1)),
-        [`${packageA}/${blocks}`]: json(R.singleton(file, 1))
-      },
-      Effect.gen(function* () {
-        const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
-      })
-    )
+  it.effect(
+    "the shared command defaults to every law and accepts one law with list",
+    () =>
+      inGitTree(
+        { ...packages, [file]: bare, [secondFile]: documented("copy") },
+        Effect.gen(function* () {
+          yield* writeModels
+          yield* ledgersCli(["doc-tags", "--list"])
+          const result = yield* Effect.result(ledgersCli([]))
+          expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "a ledger written by hand, at the root or in a package, lets no place through",
+    () =>
+      inGitTree(
+        {
+          ...packages,
+          [file]: bare,
+          [secondFile]: documented("copy"),
+          [blocks]: json(R.singleton(file, 1)),
+          [`${packageA}/${blocks}`]: json(R.singleton(file, 1))
+        },
+        Effect.gen(function* () {
+          yield* writeModels
+          const { refused } = yield* checked({ law: O.some("doc-blocks"), list: false })
+          expect(refused).toBe(true)
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "a package whose model cannot be read is named under every law and hides no place of another",
+    () =>
+      inGitTree(
+        { ...packages, [file]: planted, [secondFile]: planted },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* writeModels
+          yield* repo.write(repo.join(repo.root, packageA, ".data/docs/model.json"), "broken")
+          const { refused, said } = yield* checked(every)
+          expect(refused).toBe(true)
+          for (const law of docLawNames) {
+            expect(said).toContain(`${law}: ${packageA}/.data/docs/model.json  `)
+            expect(said).not.toContain(`${law}: 0 places`)
+          }
+          expect(said).toContain(`${secondFile}  `)
+          expect(said).not.toContain(`${file}  `)
+          yield* repo.remove(repo.join(repo.root, packageA, ".data/docs/model.json"))
+          const missing = yield* checked(every)
+          expect(missing.refused).toBe(true)
+          expect(missing.said).toContain(`missing documentation artifact ${packageA}/.data/docs/model.json`)
+          expect(missing.said).toContain(`${secondFile}  `)
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "a link is judged over every package's records, and without them the other laws still answer",
+    () =>
+      inGitTree(
+        {
+          ...packages,
+          [file]: documented("original"),
+          [secondFile]: `import type { original } from "../../one/src/Original.ts"
+
+/**
+ * A copy of {@link original}.
+ *
+ * @category constants
+ */
+export const copy: typeof original = 1
+`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* writeModels
+          const whole = yield* checked(every)
+          expect(whole.said).toContain("doc-links: 0 places")
+          const targets = repo.join(repo.root, packageA, ".data/docs/targets.json")
+          yield* repo.write(targets, "[]")
+          const broken = yield* checked(every)
+          expect(broken.refused).toBe(true)
+          expect(broken.said).toContain(`${secondFile}  `)
+          expect(broken.said).toContain("{@link original}")
+          yield* repo.remove(targets)
+          const missing = yield* checked(every)
+          expect(missing.refused).toBe(true)
+          expect(missing.said).toContain(`doc-links: ${packageA}/.data/docs/targets.json  `)
+          expect(missing.said).toContain("doc-blocks: 0 places")
+        })
+      ),
+    { timeout: 60_000 }
   )
 
   it.effect("package finding extraction succeeds even when a workspace ledger shard is malformed", () =>
@@ -197,49 +398,25 @@ describe("documentation laws over the workspace", () => {
     )
   )
 
-  it.effect("the workspace check passes with no place in any package and fails on one in any", () =>
-    inTree(
-      {
-        ...packages,
-        [`${packageA}/.data/docs/doc-blocks.json`]: emptyFindings,
-        [`${packageB}/.data/docs/doc-blocks.json`]: emptyFindings
-      },
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        yield* documentationLedgers(aggregate)
-        yield* repo.write(repo.join(repo.root, `${packageB}/.data/docs/doc-blocks.json`), onePlace(secondFile))
-        const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
-      })
-    )
-  )
-
-  it.effect("the workspace check names a compiling package that has no model script", () =>
-    inTree(
-      R.set(packages, `${packageB}/package.json`, json({ name: "two" })),
-      Effect.gen(function* () {
-        const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toBe(
-          "missing docs:model in packages/two"
-        )
-        const publicLaw = yield* Effect.result(documentationLaw("doc-blocks")({ ...local, local: false }))
-        expect(Result.isFailure(publicLaw) && RepoError.is(publicLaw.failure) && publicLaw.failure.message).toBe(
-          "missing docs:model in packages/two"
-        )
-      })
-    )
-  )
-
-  it.effect("the workspace check names a package whose findings artifact is missing", () =>
-    inTree(
-      R.set(packages, `${packageA}/.data/docs/doc-blocks.json`, json({ files: [], places: [] })),
-      Effect.gen(function* () {
-        const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
-          "missing documentation artifact packages/two/.data/docs/doc-blocks.json"
-        )
-      })
-    )
+  it.effect(
+    "the workspace check names a compiling package that has no model script",
+    () =>
+      inGitTree(
+        {
+          ...packages,
+          [`${packageB}/package.json`]: json({ name: "two" }),
+          [file]: documented("original"),
+          [secondFile]: documented("copy")
+        },
+        Effect.gen(function* () {
+          yield* writeModels
+          const { refused, said } = yield* checked({ law: O.some("doc-tags"), list: false })
+          expect(refused).toBe(true)
+          expect(said).toContain("missing docs:model in packages/two")
+          expect(said).toContain("doc-tags: 0 places")
+        })
+      ),
+    { timeout: 60_000 }
   )
 
   it.effect("package extraction names the missing model", () =>

@@ -117,7 +117,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `doc-categories` | Each export has one category and agrees with its generated role | offered to beep-effect |
 | `doc-findings` | Extracts every documentation law's findings of the package it runs in, in one start | offered to beep-effect |
 | `doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence | offered to beep-effect |
-| `doc-ledgers` | Checks the workspace documentation laws from cached package findings, none allowed | offered to beep-effect |
+| `doc-ledgers` | Checks the documentation laws over every package's model in one process, no place allowed | offered to beep-effect |
 | `doc-links` | Every documentation link resolves and each see tag says why to follow it | offered to beep-effect |
 | `doc-overloads` | A dual documents its shared behavior and each calling form | offered to beep-effect |
 | `doc-tags` | A declaration uses only the four allowed documentation tags | offered to beep-effect |

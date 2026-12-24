@@ -28,10 +28,9 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Text.schema.ts"
-import { lawPackage } from "../src/Turbo.schema.ts"
+import { docModelsTask, docPackageScripts, lawPackage } from "../src/Turbo.schema.ts"
 import { lawTasks, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { LedgerLaw, ledgerLawTask } from "../src/commands/Check/LedgerLaws.schema.ts"
-import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { installedTask } from "../src/commands/Patches/PatchesCheck.check.ts"
 import {
@@ -43,9 +42,6 @@ import {
 } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
-
-/** The documentation laws, in the order their files are listed as the outputs of a package's `doc-findings`. */
-const docLawNamesSorted = A.sort(docLawNames, Str.Order)
 
 /** A list of globs, or none where the key is not written. */
 const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
@@ -185,21 +181,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "resolves links after every model producer and hashes the compiler's input fingerprint after discovery",
+    "the documentation laws wait for the one pass that writes every model, and no package has a task of its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
-      const repo = yield* Repo
-      const workspaces = yield* repo.workspaces
-      const packages = yield* Effect.filter(workspaces, (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")))
-      const models = A.sort(
-        A.map(
-          A.filterMap(
-            packages,
-            Filter.fromPredicateOption((pkg) => pkg.manifest.name)
-          ),
-          (name) => `${name}#docs:model`
-        ),
-        Str.Order
-      )
       const files = yield* turboFiles
       const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
       const companion = A.flatMap(files, ({ file, decoded }) =>
@@ -207,28 +190,21 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(A.map(companion, (task) => task.cache)).toEqual([O.some(false)])
       expect(A.map(companion, (task) => task.dependsOn)).toEqual([O.some([installedTask])])
-      // The seven documentation laws of a package run in one task, so it waits for what each of them waited for: the
-      // package's model, and every package's for the links law. Its outputs are the seven files they wrote, and no
-      // task of one law is left beside it.
-      const findings = root.tasks["doc-findings"]
-      expect(findings?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
-      expect(findings?.inputs.pipe(O.getOrThrow)).toEqual(["package.json"])
-      expect(findings?.outputs.pipe(O.getOrThrow)).toEqual(A.map(docLawNamesSorted, (law) => `.data/docs/${law}.json`))
-      expect(A.filter(R.keys(root.tasks), (key) => Str.startsWith("doc-")(key) && Str.endsWith(":check")(key))).toEqual(
-        []
+      // The seven laws and the pass each run once for the whole workspace, never from a stored result: the pass
+      // hashes every source into every model, and the laws read what it wrote.
+      const laws = root.tasks[`${lawPackage}#doc-ledgers:check`]
+      expect(laws?.dependsOn.pipe(O.getOrThrow)).toEqual([installedTask, docModelsTask])
+      expect(laws?.cache).toEqual(O.some(false))
+      const pass = root.tasks[docModelsTask]
+      expect(pass?.dependsOn.pipe(O.getOrThrow)).toEqual([installedTask])
+      expect(pass?.cache).toEqual(O.some(false))
+      const perPackage = A.flatMap(files, ({ file, decoded }) =>
+        A.map(
+          A.filter(R.keys(decoded.tasks), (task) => R.has(docPackageScripts, task)),
+          (task) => `${file} ${task}`
+        )
       )
-      expect(root.tasks["doc-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["@beep/repo-cli#doc-workspace-inputs"])
-      expect(root.tasks["@beep/repo-cli#doc-workspace-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
-        "@inventory/patches#patches:installed"
-      ])
-      expect(root.tasks["docs:model"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
-        "@beep/repo-cli#doc-workspace-inputs",
-        "@inventory/patches#patches:installed"
-      ])
-      expect(root.tasks["docs:model"]?.inputs.pipe(O.getOrThrow)).toContainEqual({
-        mode: "jit",
-        globs: [".data/docs/model.sha256"]
-      })
+      expect(perPackage).toEqual([])
     })
   )
 

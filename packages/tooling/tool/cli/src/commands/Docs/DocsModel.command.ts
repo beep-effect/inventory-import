@@ -1,7 +1,8 @@
 /**
- * `docs model`, the documentation model of every package or of one, in a file of its own: every package's
- * `doc-inputs` and `docs:model` start it, so the entry loads it alone with the repository and no other command of the
- * `docs` group (`Groups.command.ts`); the group lists the same command under the whole tree.
+ * `docs model`, the documentation model of every package or of one, in a file of its own: the shared pass before the
+ * documentation laws, the site's build and each package's `docs:model` script start it, so the entry loads it alone
+ * with the repository and no other command of the `docs` group (`Groups.command.ts`); the group lists the same command
+ * under the whole tree.
  *
  * @packageDocumentation
  */

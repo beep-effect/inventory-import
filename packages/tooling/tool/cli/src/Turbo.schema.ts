@@ -446,8 +446,9 @@ export const taskNameOf = (key: string): string =>
   })
 
 /**
- * Package scripts for extracting and checking documentation in a TypeScript workspace: the model, and every
- * documentation law's findings of the package in one start of the CLI (`doc-findings`).
+ * Package scripts for extracting and checking the documentation of one TypeScript package from a terminal: the model,
+ * and every documentation law's findings of the package in one start of the CLI (`doc-findings`). No turbo task runs
+ * them: the check reads every package in one process.
  *
  * @category constants
  */
@@ -465,7 +466,14 @@ export const docPackageScripts = {
 export const lawPackage = "@beep/repo-cli"
 
 /**
- * A workspace documentation ledger check runs in the tooling package after all finding producers.
+ * The task that writes every package's documentation model in one TypeScript pass.
+ *
+ * @category constants
+ */
+export const docModelsTask = `${lawPackage}#doc-workspace-inputs`
+
+/**
+ * A workspace documentation ledger check runs in the tooling package after the pass that writes every model.
  *
  * @category predicates
  */
