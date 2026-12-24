@@ -14,6 +14,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import type { SchemaError } from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -32,12 +33,13 @@ import type {
   DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  ImportNotFound,
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportKept, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -339,14 +341,10 @@ layer(testAppOn(host.models), { timeout: "60 seconds" })("Remove during a take-b
         expect(back).toMatchObject({ status: "Open", createdRows: [], takeBack: { confirms: [] } })
         const before = yield* recorded(key)
         const refused = yield* client.imports.remove({ params, payload: removeOf(back) }).pipe(marcus, Effect.result)
-        expect(refused).toMatchObject({
-          _tag: "Failure",
-          failure: {
-            _tag: "ImportKept",
-            detail: { _tag: "KeptDuringTakeBack" },
-            reason: "This import is still being taken back. Remove it once that finishes."
-          }
-        })
+        assertTrue(Result.isFailure(refused), "Remove must refuse until the walk is recorded")
+        assertTrue(refused.failure instanceof ImportKept, "the refusal must keep the import")
+        expect(refused.failure.detail).toEqual(ReviewFailure.cases.KeptDuringTakeBack.make({}))
+        expect(refused.failure.reason).toBe("This import is still being taken back. Remove it once that finishes.")
         const current = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
         expect(current).toEqual(back)
         const recordedAfter = yield* recorded(key)
@@ -366,7 +364,7 @@ layer(testAppOn(host.models), { timeout: "60 seconds" })("Remove during a take-b
       expect([restored.name, digits(restored.unitCost)]).toEqual(["Oak Foam Insert", "12.33"])
       yield* client.imports.remove({ params, payload: removeOf(draft) }).pipe(marcus)
       const gone = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus, Effect.result)
-      expect(gone).toMatchObject({ _tag: "Failure", failure: { _tag: "ImportNotFound" } })
+      expect(Result.isFailure(gone) && ImportNotFound.is(gone.failure)).toBe(true)
     })
   )
 })
