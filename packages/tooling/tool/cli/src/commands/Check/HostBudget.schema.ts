@@ -60,11 +60,11 @@ const percentageOf = (text: string): O.Option<number> =>
   Str.endsWith("%")(text) && widthPattern.test(text) ? positivePercent(Str.slice(0, -1)(text)) : O.none()
 
 /**
- * A width as Turbo reads --concurrency or TURBO_CONCURRENCY
+ * A Turbo task count or positive percentage of available CPUs
  *
  * **Details**
  *
- * A count of at least one, or a share of the CPUs (`50%`).
+ * A width as Turbo reads `--concurrency` or `TURBO_CONCURRENCY`: a count of at least one, or a share of the CPUs (`50.5%`).
  *
  * @category models
  */
