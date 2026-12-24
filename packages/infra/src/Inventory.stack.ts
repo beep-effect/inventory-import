@@ -85,6 +85,7 @@ import {
 } from "./internal/authIntegration.ts"
 import { stripeTrialProviders, stripeTrialRun, trialStripe } from "./internal/authTrialStripe.ts"
 import {
+  discordOf,
   exactTrueOf,
   inWorkflow,
   previewMailNames,
@@ -588,6 +589,11 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, testOperators, named, local, site } = yield* workerSettings
+  const discord = yield* discordOf(plan.discord)
+  const discordEnv = O.match(discord, {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ DISCORD_CLIENT_ID: id, DISCORD_CLIENT_SECRET: secret })
+  })
   const googleClientId = yield* textOf("GOOGLE_CLIENT_ID")
   const googleClientSecret = yield* secretOf("GOOGLE_CLIENT_SECRET")
   const microsoftClientId = yield* textOf("MICROSOFT_CLIENT_ID")
@@ -734,6 +740,7 @@ export const inventory = Effect.gen(function* () {
       ...integration.bindings,
       ...O.match(stripe, { onNone: () => ({}), onSome: ({ bindings }) => bindings }),
       BETTER_AUTH_SECRET: signInSecret,
+      ...discordEnv,
       ...googleEnv,
       ...microsoftEnv,
       ...modelIds,

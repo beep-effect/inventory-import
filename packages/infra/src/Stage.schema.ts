@@ -868,6 +868,47 @@ export declare namespace AccessEmails {
   export type Encoded = string
 }
 
+/**
+ * The two environment variables a production or preview site reads together for Discord sign-in.
+ *
+ * @see {@link DiscordSource.Encoded} for the two variable names supplied by the stage
+ * @category models
+ */
+export class DiscordSource extends S.Opaque<DiscordSource, { readonly brand: unique symbol }>()(
+  S.Struct({
+    from: S.tag("Environment"),
+    // literal-case: the id variable read at deploy
+    id: S.tag("DISCORD_CLIENT_ID").pipe(S.annotateKey({ description: "The Discord application id variable" })),
+    // literal-case: the secret variable read at deploy
+    secret: S.tag("DISCORD_CLIENT_SECRET").pipe(S.annotateKey({ description: "The Discord client secret variable" }))
+  }).pipe(
+    $I.annotate("DiscordSource", {
+      description: "The two environment variables a production or preview site reads together for Discord sign-in."
+    })
+  )
+) {}
+
+export declare namespace DiscordSource {
+  /**
+   * The deployment variable names for this stage's Discord application.
+   *
+   * @see {@link DiscordSource} for the schema that checks both variable names before deployment
+   * @category models
+   */
+  export interface Encoded {
+    readonly from: "Environment"
+    // literal-case: the id variable read at deploy
+    readonly id: "DISCORD_CLIENT_ID"
+    // literal-case: the secret variable read at deploy
+    readonly secret: "DISCORD_CLIENT_SECRET"
+  }
+}
+
+const discordSource = DiscordSource.pipe(
+  S.withConstructorDefault(Effect.sync(() => DiscordSource.make({}))),
+  S.annotateKey({ description: "The Discord client id and secret, read together at deploy" })
+)
+
 /** The fields of a stage that is a rehearsal: on workers.dev, the test accounts, no model key, sign-up closed (staging
  * alone replaces the last with the owner's list). */
 const rehearsal = {
@@ -883,6 +924,10 @@ const rehearsal = {
   scoreKey: NotGiven.pipe(
     S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
     S.annotateKey({ description: "No scoring key: a model fix shows no score" })
+  ),
+  discord: NotGiven.pipe(
+    S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
+    S.annotateKey({ description: "Discord sign-in is unavailable on this stage" })
   ),
   channelToken: NotGiven.pipe(
     S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
@@ -926,6 +971,7 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
       "TYPESAFE_AI_API_KEY",
       "The key that scores a model fix, read from this variable at deploy; unset, no score is shown"
     ),
+    discord: discordSource,
     channelToken: fromVariable(
       "DISCORD_BOT_TOKEN",
       "The Discord bot's token, read from this variable at deploy; unset, no team channel is told of an import"
@@ -958,6 +1004,7 @@ export declare namespace ProductionPlan {
       readonly zone: "beep-effect.com"
     }
     readonly seeds: readonly []
+    readonly discord: DiscordSource.Encoded
     // literal-case: an environment variable name the deploy reads
     readonly modelKey: { readonly from: "Environment"; readonly variable: "OPENROUTER_API_KEY" }
     // literal-case: an environment variable name the deploy reads
@@ -1009,6 +1056,7 @@ export declare namespace AuthIntegrationPlan {
     readonly seeds: readonly []
     readonly modelKey: NotGiven.Encoded
     readonly scoreKey: NotGiven.Encoded
+    readonly discord: NotGiven.Encoded
     readonly channelToken: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     readonly access: NotGiven.Encoded
@@ -1090,6 +1138,7 @@ export declare namespace StagingPlan {
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
     readonly scoreKey: NotGiven.Encoded
+    readonly discord: NotGiven.Encoded
     readonly channelToken: NotGiven.Encoded
     // literal-case: an environment variable name the deploy reads
     readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
@@ -1128,6 +1177,7 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
     kind: S.tag("Preview"),
     stage: PreviewStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
+    discord: discordSource,
     access: previewAccess,
     deployed: S.tag(true)
   }).pipe($I.annotate("PreviewPlan", { description: "What a preview gets" }))
@@ -1146,6 +1196,7 @@ export declare namespace PreviewPlan {
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
     readonly scoreKey: NotGiven.Encoded
+    readonly discord: DiscordSource.Encoded
     readonly channelToken: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     // literal-case: an environment variable name the deploy reads
@@ -1186,6 +1237,7 @@ export declare namespace TestPlan {
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
     readonly scoreKey: NotGiven.Encoded
+    readonly discord: NotGiven.Encoded
     readonly channelToken: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     readonly access: NotGiven.Encoded
@@ -1225,6 +1277,7 @@ export declare namespace PersonalPlan {
     readonly seeds: readonly ["organizations", "accounts"]
     readonly modelKey: NotGiven.Encoded
     readonly scoreKey: NotGiven.Encoded
+    readonly discord: NotGiven.Encoded
     readonly channelToken: NotGiven.Encoded
     readonly signUp: NotGiven.Encoded
     readonly access: NotGiven.Encoded
