@@ -76,6 +76,8 @@ layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD:
         expect(inOrder(gitClasses)).toEqual(["GitRegistry", "GitRepo"])
         const bound = stack.bindings.ModelWorker
         assertDefined(bound)
+        const bindings = A.flatMap(bound, ({ data }) => A.flatten(A.fromNullishOr(data.bindings)))
+        expect(bindings).toContainEqual(expect.objectContaining({ type: "service", name: "CATALOGUE" }))
         const namespaces = A.filterMap(
           A.flatMap(bound, ({ data }) => A.flatten(A.fromNullishOr(data.bindings))),
           (binding) => (binding.type === "durable_object_namespace" ? Result.succeed(binding) : Result.failVoid)

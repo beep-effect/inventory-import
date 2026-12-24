@@ -99,6 +99,7 @@ export const modelWorkerEnv = (bound: {
     readonly fallbackModels: string
     readonly key?: Cloudflare.WorkerBindingResource
   }
+  readonly catalogue?: Cloudflare.WorkerBindingResource
   readonly scoreKey?: Cloudflare.WorkerBindingResource
   readonly channelToken?: Cloudflare.WorkerBindingResource
   readonly knowledge?: {
@@ -126,6 +127,7 @@ export const modelWorkerEnv = (bound: {
     })
   }),
   // The key the Decider scores a model fix with, read by `DeciderFromSettings`; none, and no fix shows a score.
+  ...R.getSomes({ CATALOGUE: O.fromUndefinedOr(bound.catalogue) }),
   ...R.getSomes({ TYPESAFE_AI_API_KEY: O.fromUndefinedOr(bound.scoreKey) }),
   // The token the team channel's notice is posted with, read by `TeamChannelFromSettings`; none, and no channel is told.
   ...R.getSomes({ DISCORD_BOT_TOKEN: O.fromUndefinedOr(bound.channelToken) }),

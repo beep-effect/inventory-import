@@ -33,6 +33,7 @@ import { ApiHandlersLive, GIT_WORKER_OPTIONS, Handlers, ReposDurableObject } fro
 import * as Alchemy from "alchemy"
 import type { WorkerBuildOptions } from "alchemy/Workers/Workerd/Bundle"
 
+import { catalogueGit } from "./internal/catalogueGit.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -84,8 +85,9 @@ const mirrorRoutes = Layer.unwrap(
       HttpRouter.add("POST", "/:owner/:repo/git-receive-pack", protocol.receivePack())
     )
   })
-).pipe(
-  Layer.provide(ApiHandlersLive),
+)
+
+const gitServices = ApiHandlersLive.pipe(
   Layer.provide(ReposDurableObject),
   Layer.provide(RegistryDurableObject),
   Layer.provide(HasherInline),
@@ -119,7 +121,8 @@ const mirrorRequest = (request: HttpServerRequest.HttpServerRequest) =>
   )
 
 const runtime = Effect.gen(function* () {
-  const serve = yield* HttpRouter.toHttpEffect(mirrorRoutes)
+  const services = yield* Layer.build(gitServices)
+  const serve = yield* HttpRouter.toHttpEffect(mirrorRoutes.pipe(Layer.provide(Layer.succeedContext(services))))
   const fetch = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const env = yield* Cloudflare.WorkerEnvironment
@@ -135,7 +138,10 @@ const runtime = Effect.gen(function* () {
     }
     return yield* serve
   })
-  return { fetch: Effect.scoped(fetch) }
+  return {
+    fetch: Effect.scoped(fetch),
+    catalogue: (input: unknown) => catalogueGit(input).pipe(Effect.provideContext(services))
+  }
 })
 
 // This Worker has its own Rolldown build, independent of the site's Vite build. Check every emitted chunk,

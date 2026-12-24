@@ -618,6 +618,11 @@ export const inventory = Effect.gen(function* () {
   const knowledgeToken = yield* secretOf("KNOWLEDGE_GITHUB_TOKEN")
   const knowledgeOrganization = yield* textOf("KNOWLEDGE_GITHUB_ORGANIZATION")
   const knowledge = O.all({ token: knowledgeToken, organization: knowledgeOrganization })
+  const catalogue = yield* GitWorker.pipe(
+    Effect.provideServiceEffect(MirrorCredential, secretOf("GIT_MIRROR_TOKEN")),
+    Alchemy.RemovalPolicy.protect(),
+    Effect.when(Effect.succeed(plan.git.at === "Worker"))
+  )
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(keepsStorage),
@@ -636,6 +641,7 @@ export const inventory = Effect.gen(function* () {
           ...O.getSomesStruct({ key: modelKey })
         },
         ...O.getSomesStruct({
+          catalogue,
           scoreKey,
           channelToken,
           authDatabase: trial.pipe(
@@ -659,11 +665,6 @@ export const inventory = Effect.gen(function* () {
 
   // decision: 2026-12-09-pin-the-integration-worker-name
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
-  yield* GitWorker.pipe(
-    Effect.provideServiceEffect(MirrorCredential, secretOf("GIT_MIRROR_TOKEN")),
-    Alchemy.RemovalPolicy.protect(),
-    Effect.when(Effect.succeed(plan.git.at === "Worker"))
-  )
   const history = yield* previewHistory
   const websiteProps = {
     ...websiteLimits(plan),

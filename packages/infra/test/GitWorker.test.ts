@@ -39,7 +39,12 @@ const local = Alchemy.Stack(
   { providers, state },
   Effect.gen(function* () {
     const worker = yield* GitWorker.pipe(Effect.provideService(MirrorCredential, O.some(token)))
-    return { url: worker.url }
+    const caller = yield* Cloudflare.Worker("CatalogueTestCaller", {
+      main: new URL("./catalogueCaller.ts", import.meta.url).pathname,
+      env: { HISTORY: worker },
+      dev: { port: 1342 }
+    })
+    return { url: worker.url, caller: caller.url }
   })
 )
 
@@ -129,6 +134,46 @@ test(
       const refused = yield* client.execute(request)
       expect(refused.status).toBe(404)
     }
+  }),
+  { timeout: 120_000 }
+)
+
+test(
+  "Git redelivery preserves the first result and a different organization cannot read it by hash",
+  Effect.gen(function* () {
+    const worker = yield* deployed
+    const url = String(worker.caller)
+    expect(url).toMatch(/^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/?$/)
+    const client = yield* HttpClient.HttpClient
+    const call = (input: unknown) =>
+      HttpClientRequest.post(url).pipe(
+        HttpClientRequest.bodyJson(input),
+        Effect.flatMap(client.execute),
+        Effect.flatMap((response) => response.json)
+      )
+    const organizationId = "org_A"
+    const importId = "00000000-0000-4000-8000-000000000018"
+    const file = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      key: { organizationId, importId, change: 1 },
+      result: { _tag: "ImportIn", created: 0, updated: 0, already: 1, notImported: 0 },
+      actions: []
+    })
+    const write = { _tag: "Write", organizationId, file }
+    const receipt = yield* call(write).pipe(
+      Effect.flatMap(S.decodeUnknownEffect(S.Struct({ commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)) })))
+    )
+    expect(yield* call(write)).toEqual(receipt)
+    expect(yield* call({ ...write, file: file + " " })).toEqual({ unavailable: true })
+    expect(yield* call({ ...write, organizationId: "org_a" })).toEqual({ unavailable: true })
+    expect(yield* call({ _tag: "List", organizationId })).toEqual({
+      entries: [{ change: importId + "/1", commit: receipt.commit }]
+    })
+    const read = { _tag: "Read", organizationId, commit: receipt.commit }
+    expect(yield* call(read)).toEqual({ file })
+    expect(yield* call({ ...read, organizationId: "org_a" })).toEqual({ missing: true })
+    expect(yield* call({ _tag: "List", organizationId: "org_a" })).toEqual({ entries: [] })
+    expect(yield* call({ _tag: "Erase", organizationId })).toEqual({ erased: false })
+    expect(yield* call(read)).toEqual({ missing: true })
   }),
   { timeout: 120_000 }
 )
