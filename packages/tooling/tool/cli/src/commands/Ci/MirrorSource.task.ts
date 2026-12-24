@@ -27,11 +27,40 @@ const failure = (message: string) => RepoError.make({ path: "ci mirror-source", 
 const readBytes = S.decodeUnknownOption(S.FiniteFromString)
 const validToken = S.is(S.String.check(S.isPattern(/^[A-Za-z0-9_-]{32,}$/)))
 
-type Git = (...args: ReadonlyArray<string>) => Effect.Effect<string, RepoError>
+interface Invocation {
+  readonly args: ReadonlyArray<string>
+  readonly stdin?: string
+}
+
+type Git = (input: Invocation) => Effect.Effect<string, RepoError>
+
+const refs = { args: ["ls-remote", "--refs", "--heads", "--tags", target] }
+
+// A force-push may leave the old mirror tip outside the fresh clone. Batch mode reports a missing
+// object on stdout with a successful exit. A failed command or any other answer stops the refresh.
+const exclusions = Effect.fn("MirrorSource.exclusions")(function* ({
+  git,
+  snapshot
+}: {
+  readonly git: Git
+  readonly snapshot: string
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+  const lines = yield* readLines(snapshot)
+  const branch = A.findFirst(lines, Str.endsWith(`\t${main}`))
+  if (O.isNone(branch)) return []
+  const hash = A.headNonEmpty(Str.split(branch.value, "\t"))
+  if (!CommitSha.is(hash)) return yield* failure("The mirror advertised an invalid main commit.")
+  const answer = yield* git({ args: ["cat-file", "--batch-check=%(objecttype)"], stdin: `${hash}\n` })
+  const kind = yield* readLine(answer)
+  if (kind === `${hash} missing`) return []
+  if (kind !== "commit") return yield* failure("The mirror's main tip is not a commit in the source clone.")
+  return [`^${hash}`]
+})
 
 // A single import cannot fit this repository. Split large first-parent ranges before the edge sees the pack.
 // The local disk usage is an estimate. Leave room for different delta choices on the wire. Use a temporary
-// branch so that a failed transfer leaves main untouched. The final mirror push removes that branch.
+// ref outside branches and tags so that an interrupted seed leaves every source ref untouched.
+// The Git Worker advertises it for the next push. The final mirror push deletes it atomically.
 const seed = Effect.fn("MirrorSource.seed")(function* ({
   git,
   base,
@@ -45,12 +74,12 @@ const seed = Effect.fn("MirrorSource.seed")(function* ({
 }): Effect.fn.Return<void, RepoError> {
   if (!A.isReadonlyArrayNonEmpty(commits)) return
   const tip = A.lastNonEmpty(commits)
-  const size = yield* git("rev-list", "--disk-usage", "--objects", tip, ...base)
+  const size = yield* git({ args: ["rev-list", "--disk-usage", "--objects", tip, ...base] })
   const line = yield* readLine(size)
   const bytes = readBytes(line)
   if (O.isNone(bytes)) return yield* failure("Git did not report the size of the source history.")
   if (bytes.value < 48 * 1024 * 1024 || commits.length === 1) {
-    if (split) yield* git("push", target, `+${tip}:refs/heads/mirror-bootstrap`)
+    if (split) yield* git({ args: ["push", target, `+${tip}:refs/beep/mirror-bootstrap`] })
     return
   }
   const [older, newer] = A.splitAtNonEmpty(commits, commits.length / 2)
@@ -59,14 +88,18 @@ const seed = Effect.fn("MirrorSource.seed")(function* ({
 })
 
 const transfer = Effect.fn("MirrorSource.transfer")(function* (git: Git): Effect.fn.Return<void, RepoError> {
-  const current = yield* git("ls-remote", "--heads", target, main)
-  const hash = A.headNonEmpty(Str.split(current, "\t"))
-  const base = CommitSha.is(hash) ? [`^${hash}`] : []
-  const history = yield* git("rev-list", "--first-parent", "--reverse", main, ...base)
+  const snapshot = yield* git(refs)
+  yield* git({ args: ["clone", "--bare", "--tags", source, "."] })
+  const base = yield* exclusions({ git, snapshot })
+  const history = yield* git({ args: ["rev-list", "--first-parent", "--reverse", main, ...base] })
   const commits = yield* readLines(history)
   if (!A.every(commits, CommitSha.is)) return yield* failure("Git returned an invalid source commit.")
   yield* seed({ git, base, commits, split: false })
-  yield* git("push", "--mirror", "--atomic", target)
+  // Catch a concurrent publisher during the clone or seed. The workflow still serializes the final push.
+  const current = yield* git(refs)
+  if (current !== snapshot)
+    return yield* failure("The mirror changed during the refresh. Start again with a fresh clone.")
+  yield* git({ args: ["push", "--mirror", "--atomic", target] })
 })
 
 /**
@@ -88,14 +121,14 @@ export const mirrorSource = Effect.fn("Ci.mirrorSource")(function* (): Effect.fn
     .makeTempDirectoryScoped({ prefix: "source-mirror-" })
     .pipe(Effect.mapError(() => failure("Could not allocate a temporary directory for the public clone.")))
   const env = { GIT_TERMINAL_PROMPT: "0", GIT_MIRROR_TOKEN: "", GIT_CONFIG_COUNT: "0" }
-  const clone = yield* repo.run("git", ["clone", "--bare", "--tags", source, "."], { cwd, env })
-  if (clone.code !== 0) return yield* failure("Could not clone the public repository.")
-  const git = Effect.fn("MirrorSource.git")(function* (
-    ...args: ReadonlyArray<string>
-  ): Effect.fn.Return<string, RepoError> {
+  const git = Effect.fn("MirrorSource.git")(function* ({
+    args,
+    ...input
+  }: Invocation): Effect.fn.Return<string, RepoError> {
     const answer = yield* repo
       .run("git", args, {
         cwd,
+        ...input,
         env: !A.contains(args, target)
           ? env
           : {
