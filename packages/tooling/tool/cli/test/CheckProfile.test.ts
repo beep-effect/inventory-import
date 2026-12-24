@@ -775,17 +775,11 @@ layer(here)("on this repository", (it) => {
       expect(uncoveredPartitions({ workflow: text, partitions })).toEqual([])
       const missing = Str.replaceAll("contains(matrix.partitions, 'rest-longest')", "false")(text)
       expect(A.map(uncoveredPartitions({ workflow: missing, partitions }), (part) => part.id)).toEqual(["rest-longest"])
-      // Exercise the real journey fallback with a known row before journeys-second joins the table.
-      const fallback = Str.replaceAll(
-        "contains(matrix.partitions, 'journeys-second')",
-        "contains(matrix.partitions, 'rest-longest')"
-      )(missing)
-      const selected = A.filter(partitions, (part) => part.id === "rest-longest")
-      expect(uncoveredPartitions({ workflow: fallback, partitions: selected })).toEqual([])
+      const selected = A.filter(partitions, (part) => part.id === "journeys-second")
       const unsafe = Str.replaceAll(
         "!contains(fromJSON(needs.plan.outputs.check)",
         "contains(fromJSON(needs.plan.outputs.check)"
-      )(fallback)
+      )(text)
       expect(uncoveredPartitions({ workflow: unsafe, partitions: selected })).toEqual(selected)
       expect(fleetRevision({ event: "pull_request", ref: "refs/heads/main" })).toBe("origin/main")
       expect(fleetRevision({ event: "merge_group", ref: "refs/heads/main" })).toBe("origin/main")
@@ -859,10 +853,8 @@ layer(here)("on this repository", (it) => {
         const expected = A.map(partitionsOf(job), (partition) => partition.id)
         expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)
         // The coverage guard above checks the work step, including root laws selected by exclusion.
-        // During the rollout the workflow must also accept the next journey id before the table allocates it.
-        const supported: ReadonlyArray<string> = job === "parts" ? [...expected, "journeys-second"] : expected
         expect(
-          A.filter(mentioned, (name) => !A.contains(supported, name)),
+          A.filter(mentioned, (name) => !A.some(expected, (id) => id === name)),
           job
         ).toEqual([])
         if (job === "reason") {

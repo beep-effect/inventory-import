@@ -149,8 +149,12 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
   checks that each file belongs to exactly one set.
   Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
-  The third runs the other workspaces' slow tests and the data grid journey when selected.
-  The `model` matrix runs proofs, the search, the fold and the mutant sample.
+  The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares both lists
+  with the files on disk, so a missing or repeated file fails the fast tests. The third partition runs the other
+  workspaces' slow tests and the data grid journey when selected.
+  The username and import-series journeys run together on a second runner whenever the two reviewers run.
+  The `model` matrix runs proofs, the search, the fold and the mutant sample. The catalog sample starts in one
+  slot while the other domains share the second. Either slot can fail the job.
   The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
   with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
   in parallel on its own runner.
