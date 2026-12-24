@@ -71,10 +71,9 @@ describe("workRuns", () => {
   })
 
   it("starts the longest workspace ahead, one task at a time, beside the others", () => {
-    const beside = ["--summarize", "--continue", "--concurrency=1"]
     expect(A.map(runsOf({ id: "verify" }), (run) => run.args)).toEqual([
-      ["run", "verify", "--filter=@inventory/catalog-domain", ...beside],
-      ["run", "verify", "--filter=!@inventory/catalog-domain", ...beside]
+      ["run", "verify", "--filter=@inventory/catalog-domain", "--summarize", "--continue", "--concurrency=1"],
+      ["run", "verify", "--filter=!@inventory/catalog-domain", "--summarize", "--continue", "--concurrency=2"]
     ])
   })
 

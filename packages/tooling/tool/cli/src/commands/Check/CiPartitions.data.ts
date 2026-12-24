@@ -62,19 +62,21 @@ const slowTests = ({ times, workers = 2 }: { readonly times: string; readonly wo
     times: O.some(times)
   })
 
-/** The model's parts: two tasks at a time, no forced run, an hour. */
+/** The model's parts: two tasks at a time by default, three for verify which starts catalog-domain ahead, an hour. */
 const modelPart = ({
   times,
   propertyRuns,
+  concurrency = 2,
   workers = O.none<number>()
 }: {
   readonly times: string
+  readonly concurrency?: number
   readonly workers?: O.Option<number>
   readonly propertyRuns: RunnerSettings["propertyRuns"]
 }) =>
   RunnerSettings.make({
     timeoutMinutes: 60,
-    concurrency: O.some(2),
+    concurrency: O.some(concurrency),
     vitestWorkers: workers,
     forced: false,
     sharedCache: true,
@@ -685,9 +687,9 @@ export const partitions: ReadonlyArray<Partition> = [
       ahead: O.some(catalogDomain),
       extras: []
     }),
-    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
+    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full", concurrency: 3 }),
     reach: profiled("verify"),
-    weight: 170, // Estimate until the next census.
+    weight: 170, // Estimate until the next census with concurrency 3.
     alone: O.some("it is one search of the model in one test file, which cannot be divided by file")
   }),
   Partition.make({
