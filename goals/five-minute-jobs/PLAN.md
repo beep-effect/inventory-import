@@ -26,6 +26,7 @@ Step 2's pull requests land one after another, none stacked on another:
    that reads only what it publishes.
 4. **The jobs outside `ci.yml`**: the Fallow push, whose vectors job is the only one near the ceiling, read
    again now that #2354 has rewritten it. The hold and the reference point need no change, only the census's reading.
+   The similar code review of a pull request starts from smaller slices, so a large change does not scan twice.
 
 The promises law is on tsrs in the first pull request, with a test that plants a violation for each half. Hosted CI
 answers for it: if one is not refused there, the change moves to the third.
@@ -50,3 +51,9 @@ answers for it: if one is not refused there, the change moves to the third.
   side. A prototype read all 7,480 files on both and found the same 2,560 Promise-typed places and the same 44 raw
   findings, for 316 CPU-seconds against 619. The compiler still chooses each file's project, so the one file that no
   tsconfig holds is read as before.
+- 2026-12-24. The [third hosted reading](history/2026-12-24-the-third-hosted-reading.md) of #2364, on the branch's own
+  workflow: eight jobs over 300 seconds, each in a later pull request. The mutants fell from 419 to 282 and the promises
+  law from 272 to 205. The planted Promises are refused by tsrs's half, run by itself; the whole law's tests wait for the
+  next hosted run.
+- 2026-12-24. The second pull request's table was reviewed before it is opened. Its row for the attack tests needs the
+  image's Chrome, and a pull request runs main's workflow, so that step's condition is in the first pull request.

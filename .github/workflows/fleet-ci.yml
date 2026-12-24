@@ -351,8 +351,9 @@ jobs:
         run: bun run beep ci shared-cache
       # The browser the runner image already has (CHROME_BIN in actions/runner-images), for a journey or an extra that
       # opens one. The browser says its version first, so a path that is wrong fails on that line with the path in it.
+      # SystemChrome names a row whose tests open the browser themselves.
       - name: Install Chromium for browser steps
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (join(matrix.journeys, ' ') != '' || contains(matrix.extras, 'UiVerification') || contains(matrix.extras, 'DataGrid') || contains(matrix.extras, 'StaticReference')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (join(matrix.journeys, ' ') != '' || contains(matrix.extras, 'UiVerification') || contains(matrix.extras, 'DataGrid') || contains(matrix.extras, 'StaticReference') || contains(matrix.extras, 'SystemChrome')) }}
         uses: ./.github/actions/setup-fleet-tools
         with:
           chrome: "true"
