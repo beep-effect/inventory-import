@@ -133,11 +133,12 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`bun run beep check replay --last 100`, from the branch that holds it).
   Saved callers run in Domain verification when the app is reached or the change is unreadable and for every merge group.
   On a documents-only pull request the plan runs domain verification itself. The gate accepts a skipped job only after
-  that step succeeds. Matrix jobs check their selectors against HEAD on main and origin/main on other refs.
+  that step succeeds. Matrix jobs check their selectors against HEAD on main and on a release branch, and origin/main on other refs.
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
 - **Package checks run two tasks at a time.** The CLI and catalog domain pair and the mutant sample use two test workers per task. Other package checks use one. The entry point
-  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
+  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`, and a release branch calls its own
+  copy. The latter sets
   `--concurrency=2` and `--continue` so a failed task leaves the others running.
   Slow tests use two workers per task. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
@@ -147,7 +148,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   other long tests (`rest-app`) and the remaining packages (`rest-others`).
   The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
-  checks that each file belongs to exactly one set.
+  checks that each file belongs to exactly one set. The start-up test runs last in that task, alone, because its
+  processor time grows with the tests beside it.
   Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares both lists
   with the files on disk, so a missing or repeated file fails the fast tests. The third partition runs the other
