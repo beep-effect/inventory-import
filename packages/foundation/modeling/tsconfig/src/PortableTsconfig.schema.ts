@@ -116,6 +116,7 @@ const isResolvedTsconfig = (input: ResolvedTsconfig | CompilerOptions.Type): inp
  * S.decodeResult(PortableTsconfigOptions)({ includeTypes: true })
  * ```
  *
+ * @see {@link PortableTsconfigOptions.Encoded} for the `includeTypes` field
  * @category models
  */
 export class PortableTsconfigOptions extends S.Opaque<PortableTsconfigOptions, { readonly brand: unique symbol }>()(
@@ -155,6 +156,7 @@ export declare namespace PortableTsconfigOptions {
   /**
    * The unbranded option record accepted by {@link PortableTsconfig.make}.
    *
+   * @see {@link PortableTsconfigOptions} for the schema that checks the `includeTypes` field
    * @category models
    */
   export interface Encoded {
@@ -191,7 +193,7 @@ const projectBehindMake = (params: {
  *
  * **Details**
  *
- * {@link PortableTsconfig.make} narrows a resolved or bare compiler-options object to the allow-listed,
+ * {@link PortableTsconfig.make} narrows a {@link ResolvedTsconfig} or bare {@link CompilerOptions} object to the allow-listed,
  * machine-independent subset with `noEmit: true`, `composite: false`, and `$schema` stamped.
  *
  * **Example** (Keep checking options in a portable config)
@@ -202,6 +204,7 @@ const projectBehindMake = (params: {
  * PortableTsconfig.make({ strict: true, outDir: "/project/dist" })
  * ```
  *
+ * @see {@link PortableTsconfig.Encoded} for the `$schema` and `compilerOptions` fields
  * @category models
  */
 export class PortableTsconfig extends S.Opaque<PortableTsconfig, { readonly brand: unique symbol }>()(
@@ -349,6 +352,7 @@ export declare namespace PortableTsconfig {
   /**
    * `PortableTsconfig` as it is encoded.
    *
+   * @see {@link PortableTsconfig} for the schema that checks the `$schema` and `compilerOptions` fields
    * @category models
    */
   export interface Encoded {

@@ -22,6 +22,7 @@ import { $I } from "../internal/identity.ts"
  * VerifiedSpanErrorReason.is.Ambiguous("Ambiguous") // => true
  * ```
  *
+ * @see {@link VerifiedSpanErrorReason.Encoded} for the input alternatives including `"AbsentText"` and `"Ambiguous"`
  * @category models
  */
 export const VerifiedSpanErrorReason = LiteralKit([
@@ -44,6 +45,7 @@ export declare namespace VerifiedSpanErrorReason {
   /**
    * Encoded representation of {@link VerifiedSpanErrorReason}.
    *
+   * @see {@link VerifiedSpanErrorReason} for the schema that distinguishes the cases including `"AbsentText"` and `"Ambiguous"`
    * @category models
    */
   export type Encoded =
@@ -67,6 +69,7 @@ export declare namespace VerifiedSpanErrorReason {
  * VerifiedSpanError.fromReason("Ambiguous").reason // => "Ambiguous"
  * ```
  *
+ * @see {@link VerifiedSpanError.Encoded} for fields such as `_tag` and `candidateIndex`
  * @category errors
  */
 export class VerifiedSpanError extends S.TaggedError<VerifiedSpanError, { readonly brand: unique symbol }>(
@@ -100,6 +103,7 @@ export declare namespace VerifiedSpanError {
   /**
    * Encoded representation of {@link VerifiedSpanError}.
    *
+   * @see {@link VerifiedSpanError} for the schema that checks fields such as `_tag` and `candidateIndex`
    * @category models
    */
   export interface Encoded {

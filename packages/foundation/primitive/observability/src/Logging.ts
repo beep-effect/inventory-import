@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Use `pretty` for terminal output, `json` for one JSON object per line, `logfmt` for key-value pairs and `structured` for an object-rendering console. Development defaults to pretty and production defaults to JSON.
  *
+ * @see {@link LogFormat.Encoded} for the input alternatives including `"pretty"` and `"json"`
  * @category models
  */
 // literal-case: a word a person types in the LOG_FORMAT environment variable
@@ -55,6 +56,7 @@ export declare namespace LogFormat {
   /**
    * The literal names accepted in the logging format environment setting.
    *
+   * @see {@link LogFormat} for the schema that distinguishes the cases including `"pretty"` and `"json"`
    * @category models
    */
   export type Encoded = "pretty" | "json" | "logfmt" | "structured"

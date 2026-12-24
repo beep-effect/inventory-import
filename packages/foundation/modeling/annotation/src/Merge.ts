@@ -59,6 +59,7 @@ const sameCapture = S.toEquivalence(SourceTextIdentity)
  * O.isNone(conflict.left) // => true
  * ```
  *
+ * @see {@link GenerationTimeConflict.Encoded} for fields such as `_tag` and `annotation`
  * @category errors
  */
 export class GenerationTimeConflict extends S.TaggedError<GenerationTimeConflict, { readonly brand: unique symbol }>(
@@ -83,6 +84,7 @@ export declare namespace GenerationTimeConflict {
   /**
    * Wire shape of a {@link GenerationTimeConflict}: each time in epoch milliseconds, absent when none was stated.
    *
+   * @see {@link GenerationTimeConflict} for the schema that checks fields such as `_tag` and `annotation`
    * @category models
    */
   export interface Encoded {

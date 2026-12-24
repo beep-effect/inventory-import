@@ -37,6 +37,7 @@ const decodePublishDateNativelyIncludingZonelessLocalTime = S.decodeOption(S.Dat
  * void PartialReleaseAgeGate.decodeEffect({ ageMinutes: -5 })
  * ```
  *
+ * @see {@link PartialReleaseAgeGate.Encoded} for the `ageMinutes` and `exclude` fields
  * @category models
  */
 export class PartialReleaseAgeGate extends S.Opaque<PartialReleaseAgeGate, { readonly brand: unique symbol }>()(
@@ -96,6 +97,7 @@ export declare namespace PartialReleaseAgeGate {
   /**
    * `PartialReleaseAgeGate` as it is encoded.
    *
+   * @see {@link PartialReleaseAgeGate} for the schema that checks the `ageMinutes` and `exclude` fields
    * @category models
    */
   export interface Encoded {
@@ -173,6 +175,7 @@ const matchesExclude: {
  * )
  * ```
  *
+ * @see {@link ReleaseAgeGate.Encoded} for the `ageMinutes` and `exclude` fields
  * @category models
  */
 export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: unique symbol }>($I.id("ReleaseAgeGate"))(
@@ -409,6 +412,7 @@ export declare namespace ReleaseAgeGate {
   /**
    * `ReleaseAgeGate` as it is encoded.
    *
+   * @see {@link ReleaseAgeGate} for the schema that checks the `ageMinutes` and `exclude` fields
    * @category models
    */
   export interface Encoded {

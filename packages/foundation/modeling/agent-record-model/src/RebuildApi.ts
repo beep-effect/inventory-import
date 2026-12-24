@@ -22,6 +22,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A physical table published in a rebuild generation.
  *
+ * @see {@link GenerationTable.Encoded} for the input alternatives `WitnessTable.Encoded` and `"claim"`
  * @category models
  */
 // literal-case: These are the physical Parquet table names used in generation paths.
@@ -34,6 +35,7 @@ export declare namespace GenerationTable {
   /**
    * The table name used in a rebuild partition path.
    *
+   * @see {@link GenerationTable} for the schema that distinguishes the cases `WitnessTable.Encoded` and `"claim"`
    * @category models
    */
   // literal-case: The physical Parquet table name.
@@ -52,6 +54,7 @@ const partition = S.String.check(S.isPattern(/^date=\d{4}-\d{2}-\d{2}\/part-[a-f
  *
  * The continuation is absent after the final page.
  *
+ * @see {@link EvidencePage.Encoded} for the `keys` and `cursor` fields
  * @category models
  */
 export class EvidencePage extends S.Opaque<EvidencePage, { readonly brand: unique symbol }>()(
@@ -64,6 +67,7 @@ export declare namespace EvidencePage {
   /**
    * The encoded form accepted by the `EvidencePage` schema, with `keys`, `cursor`.
    *
+   * @see {@link EvidencePage} for the schema that checks the `keys` and `cursor` fields
    * @category models
    */
   export interface Encoded {
@@ -79,6 +83,7 @@ export declare namespace EvidencePage {
  *
  * The current generation is absent before the first publication.
  *
+ * @see {@link WitnessGeneration.Encoded} for the `generation` field
  * @category models
  */
 export class WitnessGeneration extends S.Opaque<WitnessGeneration, { readonly brand: unique symbol }>()(
@@ -91,6 +96,7 @@ export declare namespace WitnessGeneration {
   /**
    * The encoded form accepted by the `WitnessGeneration` schema, with `generation`.
    *
+   * @see {@link WitnessGeneration} for the schema that checks the `generation` field
    * @category models
    */
   export interface Encoded {

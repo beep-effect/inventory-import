@@ -94,6 +94,7 @@ const empty = Effect.succeed([])
 /**
  * Counts and layout of a parsed worksheet
  *
+ * @see {@link SheetLayout.Encoded} for fields such as `declared` and `rows`
  * @category models
  */
 export class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol }>()(
@@ -123,6 +124,7 @@ export declare namespace SheetLayout {
   /**
    * The encoded counts, extents and column visibility of a sheet.
    *
+   * @see {@link SheetLayout} for the schema that checks fields such as `declared` and `rows`
    * @category models
    */
   export interface Encoded {

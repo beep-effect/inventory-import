@@ -38,6 +38,7 @@ export const cryptoPhaseWords = CryptoPhase.match({
 /**
  * A cryptographic step's failure, before it is made public.
  *
+ * @see {@link CryptoFailure.Encoded} for the `cause` and `phase` fields
  * @category models
  */
 export class CryptoFailure extends S.Opaque<CryptoFailure, { readonly brand: unique symbol }>()(
@@ -51,6 +52,7 @@ export declare namespace CryptoFailure {
   /**
    * `CryptoFailure` as it is encoded.
    *
+   * @see {@link CryptoFailure} for the schema that checks the `cause` and `phase` fields
    * @category models
    */
   export interface Encoded {

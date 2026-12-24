@@ -21,6 +21,24 @@ import { JourneyFailed } from "./Journey.errors.ts"
 import { step } from "./Sample.task.ts"
 
 /**
+ * The alert dialog can have readable text before its opening transition reveals it in a screenshot.
+ * Wait for the actual presentation, including on browsers with reduced motion.
+ *
+ * @category programs
+ */
+export const shownDialog = (page: Page) =>
+  step(() =>
+    page.waitForFunction(() => {
+      const dialog = document.querySelector('[role="alertdialog"]:not([data-starting-style]):not([data-ending-style])')
+      return (
+        dialog instanceof HTMLElement &&
+        dialog.getClientRects().item(0) instanceof DOMRect &&
+        getComputedStyle(dialog).opacity === "1"
+      )
+    })
+  ).pipe(Effect.asVoid)
+
+/**
  * Update the last completed step before starting another browser operation.
  *
  * @category models
@@ -73,26 +91,50 @@ export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
 })
 
 /**
+ * Publish the summary before atomically replacing the interrupted verdict. Only record.json
+ * establishes completion. A process killed before rename leaves the previous verdict intact.
+ *
+ * @category programs
+ */
+export const publishEvidence = Effect.fn("journey.publishEvidence")(function* ({
+  folder,
+  json,
+  report
+}: {
+  readonly folder: string
+  readonly json: string
+  readonly report: string
+}): Effect.fn.Return<void, JourneyFailed, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const pending = folder + "/record.pending"
+  yield* fs.writeFileString(pending, json).pipe(JourneyFailed.mapError())
+  yield* fs.writeFileString(folder + "/record.txt", report + "\n").pipe(JourneyFailed.mapError())
+  yield* fs.rename(pending, folder + "/record.json").pipe(JourneyFailed.mapError())
+})
+
+/**
  * Register after sign-in so that credentials never appear in a failed sign-in screenshot. The browser
  * scope closes after this finalizer. Failure to capture a page must preserve the original failure.
  *
  * @category programs
  */
-export const captureFailure = (input: { readonly page: Page; readonly folder: string }) =>
+export const captureFailure = (input: { readonly page: Page; readonly folder: string; readonly otherTab?: boolean }) =>
   Effect.addFinalizer((exit) =>
     Exit.match(exit, {
       onSuccess: () => Effect.void,
       onFailure: () =>
-        step(() =>
-          input.page.screenshot({
-            path: `${input.folder}/failure.png`,
-            timeout: 3000,
-            animations: "disabled",
-            mask: [input.page.locator("input, textarea, [contenteditable=true]")]
-          })
-        ).pipe(
-          Effect.catch(() => Console.warn("The failure screenshot was unavailable.")),
-          Effect.asVoid
-        )
+        input.page.isClosed()
+          ? Effect.void
+          : step(() =>
+              input.page.screenshot({
+                path: `${input.folder}/${input.otherTab === true ? "failure-other-tab" : "failure"}.png`,
+                timeout: 3000,
+                animations: "disabled",
+                mask: [input.page.locator("input, textarea, [contenteditable=true]")]
+              })
+            ).pipe(
+              Effect.catch(() => Console.warn("The failure screenshot was unavailable.")),
+              Effect.asVoid
+            )
     })
   )

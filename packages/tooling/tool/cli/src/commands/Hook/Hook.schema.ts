@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * A hook after an edit: the one that formats the file and runs the three that refuse, the three that run laws and
  * refuse, and one that hints.
  *
+ * @see {@link EditHook.Encoded} for the input alternatives including `"edit"` and `"defaults"`
  * @category models
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
@@ -31,6 +32,7 @@ export declare namespace EditHook {
   /**
    * `EditHook` encodes as `"edit"`, `"defaults"`, `"shapes"`, `"idioms"`, or `"schema-idiom"`.
    *
+   * @see {@link EditHook} for the schema that distinguishes the cases including `"edit"` and `"defaults"`
    * @category models
    */
   export type Encoded = "edit" | "defaults" | "shapes" | "idioms" | "schema-idiom"
@@ -43,6 +45,7 @@ export declare namespace EditHook {
  *
  * A hook after an edit that runs laws and refuses.
  *
+ * @see {@link LawHook.Encoded} for the input alternatives including `"defaults"` and `"shapes"`
  * @category models
  */
 // literal-case: typed on the command line (`beep hook <name>`, by the agent hook settings)
@@ -56,6 +59,7 @@ export declare namespace LawHook {
   /**
    * `LawHook` encodes as `"defaults"`, `"shapes"`, or `"idioms"`.
    *
+   * @see {@link LawHook} for the schema that distinguishes the cases including `"defaults"` and `"shapes"`
    * @category models
    */
   export type Encoded = "defaults" | "shapes" | "idioms"
@@ -70,6 +74,7 @@ export declare namespace LawHook {
  * failed, so nothing was written. `ChangedUnder`: the file changed after it was read, so nothing was written and the
  * laws are not asked. `Undecoded`: the file is not UTF-8, so it was neither formatted nor written.
  *
+ * @see {@link EditWrite.Encoded} for the input alternatives including `"Written"` and `"Kept"`
  * @category models
  */
 export const EditWrite = LiteralKit(["Written", "Kept", "ChangedUnder", "Undecoded"]).pipe(
@@ -82,6 +87,7 @@ export declare namespace EditWrite {
   /**
    * `EditWrite` encodes as `"Written"`, `"Kept"`, `"ChangedUnder"`, or `"Undecoded"`.
    *
+   * @see {@link EditWrite} for the schema that distinguishes the cases including `"Written"` and `"Kept"`
    * @category models
    */
   export type Encoded = "Written" | "Kept" | "ChangedUnder" | "Undecoded"

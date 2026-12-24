@@ -92,6 +92,7 @@ const isClosingFence = (args: { readonly line: string; readonly rule: FenceRule 
 /**
  * A preprocessed frontmatter capture with raw interior terminators and source boundaries.
  *
+ * @see {@link FrontmatterCapture.Encoded} for fields such as `format` and `value`
  * @category models
  
  */
@@ -126,6 +127,7 @@ export declare namespace FrontmatterCapture {
   /**
    * The plain capture record: a constructed {@link FrontmatterCapture} or an object literal with the same fields.
    *
+   * @see {@link FrontmatterCapture} for the schema that checks fields such as `format` and `value`
    * @category models
    */
   export interface Encoded {
@@ -230,6 +232,7 @@ export const scanFrontmatter: {
 /**
  * The three raw line terminators recognized by the frontmatter scanners.
  *
+ * @see {@link RawNewline.Encoded} for the LF, CRLF and CR newline sequences
  * @category models
  
  */
@@ -246,6 +249,7 @@ export declare namespace RawNewline {
   /**
    * The encoded form accepted by `RawNewline`.
    *
+   * @see {@link RawNewline} for the schema that checks the LF, CRLF and CR newline sequences
    * @category models
    */
   export type Encoded = "\n" | "\r\n" | "\r"
@@ -254,6 +258,7 @@ export declare namespace RawNewline {
 /**
  * An exact raw frontmatter capture retaining value bytes, opening newline and body boundary.
  *
+ * @see {@link RawFrontmatterCapture.Encoded} for fields such as `format` and `value`
  * @category models
  
  */
@@ -287,6 +292,7 @@ export declare namespace RawFrontmatterCapture {
   /**
    * The plain raw capture record: a constructed {@link RawFrontmatterCapture} or an object literal with the same fields.
    *
+   * @see {@link RawFrontmatterCapture} for the schema that checks fields such as `format` and `value`
    * @category models
    */
   export interface Encoded {

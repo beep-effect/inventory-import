@@ -80,6 +80,7 @@ export const UTF8_SOURCE_TEXT_EXTRACTOR_VERSION = "1"
  * "identity" in ResolveSourceTextRequest.fields // => true
  * ```
  *
+ * @see {@link ResolveSourceTextRequest.Encoded} for the `identity` field
  * @category models
  */
 export class ResolveSourceTextRequest extends S.Opaque<ResolveSourceTextRequest, { readonly brand: unique symbol }>()(
@@ -96,6 +97,7 @@ export declare namespace ResolveSourceTextRequest {
   /**
    * Encoded representation of {@link ResolveSourceTextRequest}.
    *
+   * @see {@link ResolveSourceTextRequest} for the schema that checks the `identity` field
    * @category models
    */
   export interface Encoded {
@@ -114,6 +116,7 @@ export declare namespace ResolveSourceTextRequest {
  * "text" in ResolvedSourceText.fields // => true
  * ```
  *
+ * @see {@link ResolvedSourceText.Encoded} for the `identity` and `text` fields
  * @category models
  */
 export class ResolvedSourceText extends S.Opaque<ResolvedSourceText, { readonly brand: unique symbol }>()(
@@ -131,6 +134,7 @@ export declare namespace ResolvedSourceText {
   /**
    * Encoded representation of {@link ResolvedSourceText}.
    *
+   * @see {@link ResolvedSourceText} for the schema that checks the `identity` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -255,6 +259,7 @@ const SourceTextPageSchema = SourceTextPageFieldsSchema.check(SourceTextPageChec
  * "startOffset" in SourceTextPage.fields // => true
  * ```
  *
+ * @see {@link SourceTextPage.Encoded} for fields such as `endOffset` and `hasNextPage`
  * @category models
  */
 export class SourceTextPage extends S.Class<SourceTextPage, { readonly brand: unique symbol }>($I.id("SourceTextPage"))(
@@ -297,6 +302,7 @@ export declare namespace SourceTextPage {
   /**
    * Encoded representation of {@link SourceTextPage}.
    *
+   * @see {@link SourceTextPage} for the schema that checks fields such as `endOffset` and `hasNextPage`
    * @category models
    */
   export interface Encoded {

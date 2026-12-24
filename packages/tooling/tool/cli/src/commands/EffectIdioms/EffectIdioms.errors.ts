@@ -11,6 +11,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * beep effect-idioms found installed modules that disagree with the curated tables.
  *
+ * @see {@link EffectIdiomsError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class EffectIdiomsError extends S.TaggedError<EffectIdiomsError, { readonly brand: unique symbol }>(
@@ -29,6 +30,7 @@ export declare namespace EffectIdiomsError {
   /**
    * The encoded classification failure.
    *
+   * @see {@link EffectIdiomsError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

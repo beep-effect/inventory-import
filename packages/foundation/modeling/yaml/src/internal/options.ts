@@ -34,6 +34,7 @@ type OptionsBag<A> = { readonly [K in keyof A]?: A[K] | undefined }
  * options.maxAliasCount // => 10
  * ```
  *
+ * @see {@link ParseOptionsInput.Encoded} for fields such as `strict` and `maxAliasCount`
  * @category models
  */
 export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly brand: unique symbol }>()(
@@ -114,6 +115,7 @@ export declare namespace ParseOptionsInput {
   /**
    * `ParseOptionsInput` as it is encoded.
    *
+   * @see {@link ParseOptionsInput} for the schema that checks fields such as `strict` and `maxAliasCount`
    * @category models
    */
   export interface Encoded {
@@ -143,6 +145,7 @@ export declare namespace ParseOptionsInput {
  * options.lineWidth // => 80
  * ```
  *
+ * @see {@link StringifyOptionsInput.Encoded} for fields such as `indent` and `lineWidth`
  * @category models
  */
 export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { readonly brand: unique symbol }>()(
@@ -321,6 +324,7 @@ export declare namespace StringifyOptionsInput {
   /**
    * `StringifyOptionsInput` as it is encoded.
    *
+   * @see {@link StringifyOptionsInput} for the schema that checks fields such as `indent` and `lineWidth`
    * @category models
    */
   export interface Encoded {

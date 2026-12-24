@@ -83,6 +83,7 @@ export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratch
  * What `laws unions` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
+ * @see {@link UnionsFinding.Encoded} for the cases tagged `Clean` and `At`
  * @category models
  */
 export const UnionsFinding = S.TaggedUnion({
@@ -127,6 +128,7 @@ export declare namespace UnionsFinding {
   /**
    * The encoded form accepted by the `UnionsFinding` schema.
    *
+   * @see {@link UnionsFinding} for the schema that checks the cases tagged `Clean` and `At`
    * @category models
    */
   export type Encoded =

@@ -22,6 +22,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The roles are listed from least to most access. Each literal is a concept notation in `inv:MemberRoleScheme`.
  *
+ * @see {@link Role.Encoded} for the input alternatives including `"viewer"` and `"editor"`
  * @category models
  */
 // literal-case: Better Auth organization role names and concept notations
@@ -39,6 +40,7 @@ export declare namespace Role {
   /**
    * The role literals accepted on the wire, in increasing order of access.
    *
+   * @see {@link Role} for the schema that distinguishes the cases including `"viewer"` and `"editor"`
    * @category models
    */
   export type Encoded = "viewer" | "editor" | "admin"

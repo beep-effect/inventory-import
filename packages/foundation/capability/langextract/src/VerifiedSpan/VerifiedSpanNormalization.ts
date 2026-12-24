@@ -40,6 +40,7 @@ const WhitespaceCodePoint = S.String.check(
  * NormalizedTextWithRawOffsets.make({ ends: [1], starts: [0], text: "a" }).text // => "a"
  * ```
  *
+ * @see {@link NormalizedTextWithRawOffsets.Encoded} for fields such as `ends` and `starts`
  * @category models
  */
 export class NormalizedTextWithRawOffsets extends S.Opaque<
@@ -61,6 +62,7 @@ export declare namespace NormalizedTextWithRawOffsets {
   /**
    * Encoded representation of {@link NormalizedTextWithRawOffsets}.
    *
+   * @see {@link NormalizedTextWithRawOffsets} for the schema that checks fields such as `ends` and `starts`
    * @category models
    */
   export interface Encoded {

@@ -14,17 +14,21 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import type { PlatformError } from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 import { parse } from "yaml"
@@ -56,8 +60,9 @@ import {
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { pushHost } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { toolThreadArgs } from "../src/internal/toolThreads.ts"
-import { consoleMark, linesSince } from "./support/console.ts"
+import { consoleMark, linesSince, printedSince } from "./support/console.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
 import { inTree, json, testHost } from "./support/tree.ts"
 
@@ -399,6 +404,226 @@ const joinedWith = (input: {
       return { ...during, after: yield* names, root: repo.root }
     })
   )
+
+const slotBudget = ({ pool, run }: { readonly pool: number; readonly run: number }) =>
+  json({
+    schema: "fleet-host-budget/v1",
+    budget: { turbo_concurrency: 4, vitest_max_workers: 4, agent_pool_cpus: pool, run_cpus: run }
+  })
+const firstRun = `${process.pid}-0`
+const busyHost = {
+  ".config/beep/host-budget.json": slotBudget({ pool: 3, run: 3 }),
+  [`.cache/beep/host-runs/${firstRun}`]: ""
+}
+
+describe("host slots", () => {
+  it("floors the pool divided by the run, with at least one slot and none on older budgets", () => {
+    expect(
+      O.flatMap(HostBudgetFile.FromJson.decodeOption(slotBudget({ pool: 8, run: 3 })), HostBudgetFile.slots)
+    ).toEqual(O.some(2))
+    expect(
+      O.flatMap(HostBudgetFile.FromJson.decodeOption(slotBudget({ pool: 1, run: 3 })), HostBudgetFile.slots)
+    ).toEqual(O.some(1))
+    expect(HostBudgetFile.slots(budgetFile({ turbo: 4, vitest: 4 }))).toEqual(O.none())
+  })
+
+  it("orders by birth time first and then by name, ignoring runs behind the holder", () => {
+    const own = { name: "2-b", born: 5 }
+    const live = [
+      own,
+      { name: "1-a", born: 6 },
+      { name: "1-b", born: 7 },
+      { name: "3-c", born: 4 },
+      { name: "2-a", born: 5 },
+      { name: "2-c", born: 5 }
+    ]
+    expect(HostRun.ahead({ live, own })).toBe(2)
+  })
+
+  it.effect("a push skips an expired file and refreshes its place while running", () =>
+    inTree(
+      busyHost,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const folder = repo.join(repo.root, ".cache/beep/host-runs")
+        const expired = repo.join(folder, firstRun)
+        const start = yield* DateTime.nowAsDate
+        yield* fs.utimes(expired, start, start)
+        yield* TestClock.adjust("2 hours")
+        const built = yield* Layer.build(HostBudget.layer)
+        const push = yield* pushHost().pipe(
+          Effect.provideContext(built),
+          Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root }))
+        )
+        const file = O.getOrThrow(push.run.file)
+        expect(push.env.BEEP_HOST_RUN).toBe(file)
+        expect(push.env.BEEP_HOST_SLOT).toBe(file)
+        const remains = yield* fs.exists(expired)
+        expect(remains).toBe(false)
+        const before = yield* fs.stat(file)
+        yield* TestClock.adjust("5 minutes")
+        const after = yield* fs.stat(file)
+        expect(after.birthtime).toEqual(before.birthtime)
+        const now = yield* DateTime.nowAsDate
+        expect(after.mtime).toEqual(O.some(now))
+      })
+    )
+  )
+
+  it.effect(
+    "skips dead owners and keeps a full width inside a slot",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { run, after } = yield* joinedWith({
+        tree: {
+          ...busyHost,
+          ".config/beep/host-budget.json": slotBudget({ pool: 6, run: 3 }),
+          ".cache/beep/host-runs/2147483646-dead": ""
+        }
+      })
+      expect(after).toEqual([firstRun])
+      expect(run.runs).toBe(2)
+      expect(run.admitted).toBe(true)
+      expect(runWidths({ args: [], host: twelve, run, lanes: 1 })).toEqual(checkWidths({ args: [], host: twelve }))
+    })
+  )
+
+  it.effect(
+    "never waits on CI or without a budget",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const ci = yield* joinedWith({ tree: busyHost, variables: { CI: "true" } })
+      const local = yield* joinedWith({ tree: { [`.cache/beep/host-runs/${firstRun}`]: "" } })
+      for (const { run } of [ci, local]) {
+        expect(run.runs).toBe(2)
+        expect(run.admitted).toBe(false)
+      }
+    })
+  )
+
+  it.effect(
+    "a nested push step reuses the holder even with another run ahead",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const holder = `${process.pid}-z`
+      const file = `<root>/.cache/beep/host-runs/${holder}`
+      const { run, names, after } = yield* joinedWith({
+        tree: { ...busyHost, [`.cache/beep/host-runs/${holder}`]: "" },
+        variables: { BEEP_HOST_RUN: file, BEEP_HOST_SLOT: file }
+      })
+      expect(names).toEqual([firstRun, holder])
+      expect(after).toEqual(names)
+      expect(run.admitted).toBe(true)
+    })
+  )
+
+  /** Returns once the waiting run sleeps until its next reading, five seconds on; its refresh sleeps for longer. */
+  const untilNextReading = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    while (true) {
+      const { sleeps, timestamp } = yield* TestClock.testClockWith((clock) => Effect.sync(() => clock.stateUnsafe()))
+      if (A.some(sleeps, ([due]) => due === timestamp + 5000)) return
+      yield* Effect.yieldNow
+    }
+  })
+
+  for (const hidden of ["the holder's file", "its own file", "the runs folder"] as const) {
+    it.effect(`takes no slot while ${hidden} cannot be read`, () =>
+      inTree(
+        busyHost,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const folder = repo.join(repo.root, ".cache/beep/host-runs")
+          const unread = yield* Ref.make(true)
+          const refused = PlatformError.badArgument({ module: "FileSystem", method: "read" })
+          const isHidden = (file: string) =>
+            hidden === "the holder's file"
+              ? file === repo.join(folder, firstRun)
+              : hidden === "its own file" && Str.startsWith(repo.join(folder, `${process.pid}-`))(file)
+          const flaky = FileSystem.make({
+            ...fs,
+            stat: (file) =>
+              unread.pipe(
+                Ref.get,
+                Effect.flatMap((now) => (now && isHidden(file) ? Effect.fail(refused) : fs.stat(file)))
+              ),
+            readDirectory: (at, options) =>
+              unread.pipe(
+                Ref.get,
+                Effect.flatMap((now) =>
+                  now && hidden === "the runs folder" ? Effect.fail(refused) : fs.readDirectory(at, options)
+                )
+              )
+          })
+          const built = yield* Layer.build(HostBudget.layer).pipe(Effect.provideService(FileSystem.FileSystem, flaky))
+          const waiting = yield* Effect.scoped(Context.get(built, HostBudget).joined).pipe(
+            Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root })),
+            Effect.forkChild
+          )
+          for (const _ of A.range(1, 4)) {
+            yield* untilNextReading()
+            yield* TestClock.adjust("5 seconds")
+          }
+          yield* untilNextReading()
+          expect(waiting.pollUnsafe()).toBeUndefined()
+          yield* Ref.set(unread, false)
+          yield* fs.remove(repo.join(folder, firstRun))
+          yield* TestClock.adjust("5 seconds")
+          expect((yield* Fiber.join(waiting)).admitted).toBe(true)
+        })
+      )
+    )
+  }
+
+  for (const end of ["release", "timeout", "interrupt"] as const) {
+    it.effect(`waits behind the earlier live file until ${end} and cleans up`, () =>
+      inTree(
+        busyHost,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const built = yield* Layer.build(HostBudget.layer)
+          const host = Context.get(built, HostBudget)
+          const folder = repo.join(repo.root, ".cache/beep/host-runs")
+          const mark = yield* consoleMark
+          const waiting = yield* Effect.scoped(host.joined).pipe(
+            Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root })),
+            Effect.forkChild
+          )
+          const untilPrinted = Effect.fnUntraced(function* (message: string): Effect.fn.Return<string> {
+            while (true) {
+              const lines = yield* printedSince(mark)
+              if (Str.includes(message)(lines)) return lines
+              yield* Effect.yieldNow
+            }
+          })
+          const initial = yield* untilPrinted("Waiting for a host slot")
+          expect(initial).toContain("1 ahead, limit 1")
+          const during = yield* repo.entries(folder)
+          expect(during).toHaveLength(2)
+          if (end === "interrupt") {
+            yield* Fiber.interrupt(waiting)
+          } else if (end === "release") {
+            yield* fs.remove(repo.join(folder, firstRun))
+            yield* TestClock.adjust("5 seconds")
+            expect((yield* Fiber.join(waiting)).admitted).toBe(true)
+            const output = yield* printedSince(mark)
+            expect(output).toContain("Starting after 5s")
+          } else {
+            yield* TestClock.adjust("5 minutes")
+            yield* untilPrinted("Waited 5m")
+            yield* TestClock.adjust("55 minutes")
+            const run = yield* Fiber.join(waiting)
+            expect(run.admitted).toBe(false)
+            expect(run.runs).toBe(2)
+            const output = yield* printedSince(mark)
+            expect(output).toContain("Starting anyway with shared widths")
+          }
+          const after = yield* repo.entries(folder)
+          expect(A.map(after, (entry) => entry.name)).toEqual(end === "release" ? [] : [firstRun])
+        })
+      )
+    )
+  }
+})
 
 describe("the check runs the host counts", () => {
   it.effect(
@@ -949,7 +1174,7 @@ describe("the check runner's widths", () => {
     "counts check laws once, and splits its part between its two turbo runs",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      RepoError | CheckRunFailed | Config.ConfigError | PlatformError
+      RepoError | CheckRunFailed | Config.ConfigError | PlatformError.PlatformError
     > {
       const joins = yield* Ref.make(0)
       const written = yield* inTree(

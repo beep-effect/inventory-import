@@ -36,6 +36,7 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * options.max // => 80
  * ```
  *
+ * @see {@link lineLengthOptions.Encoded} for the `severity` and `max` fields
  * @category models
  */
 export class lineLengthOptions extends S.Opaque<lineLengthOptions, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace lineLengthOptions {
   /**
    * `lineLengthOptions` as it is encoded.
    *
+   * @see {@link lineLengthOptions} for the schema that checks the `severity` and `max` fields
    * @category models
    */
   export interface Encoded {

@@ -15,6 +15,8 @@ import { FixSource } from "./FixSource.value.ts"
 /**
  * Who took a step of the run: the reader, a rule or a model
  *
+ * @see {@link ActivitySource.Encoded} for the input alternatives including `"Read"` and `"Rule"`
+ * @see {@link FixSource} for the sources specific to fixes
  * @category models
  */
 export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(
@@ -26,6 +28,7 @@ export declare namespace ActivitySource {
   /**
    * The encoded value of `ActivitySource`, written out.
    *
+   * @see {@link ActivitySource} for the schema that distinguishes the cases including `"Read"` and `"Rule"`
    * @category models
    */
   export type Encoded = "Read" | "Rule" | "Model"
@@ -34,6 +37,7 @@ export declare namespace ActivitySource {
 /**
  * A step of the run, for the Activity drawer.
  *
+ * @see {@link ActivityStep.Encoded} for fields such as `id` and `label`
  * @category models
  */
 export class ActivityStep extends S.Opaque<ActivityStep, { readonly brand: unique symbol }>()(
@@ -53,6 +57,7 @@ export declare namespace ActivityStep {
   /**
    * The encoded value of `ActivityStep`, written out.
    *
+   * @see {@link ActivityStep} for the schema that checks fields such as `id` and `label`
    * @category models
    */
   export interface Encoded {

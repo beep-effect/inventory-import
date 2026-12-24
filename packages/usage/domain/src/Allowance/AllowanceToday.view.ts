@@ -39,6 +39,7 @@ import { UtcDay } from "./Allowance.state.ts"
  *
  * The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken.
  *
+ * @see {@link AllowanceTodayState.Encoded} for the `day` and `taken` fields
  * @category models
  */
 export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonly brand: unique symbol }>()(
@@ -103,6 +104,7 @@ export declare namespace AllowanceTodayState {
   /**
    * The UTC epoch day and count sent to a viewer of the allowance.
    *
+   * @see {@link AllowanceTodayState} for the schema that checks the `day` and `taken` fields
    * @category models
    */
   export interface Encoded {

@@ -61,6 +61,7 @@ import { moduleOf, readSource } from "./DocSource.rules.ts"
  *
  * One package the extractor reads: its folder from the root, its name, its `exports` and its own source files.
  *
+ * @see {@link DocPackage.Encoded} for fields such as `dir` and `name`
  * @category models
  */
 export class DocPackage extends S.Opaque<DocPackage, { readonly brand: unique symbol }>()(
@@ -78,6 +79,7 @@ export declare namespace DocPackage {
   /**
    * The encoded form accepted by the `DocPackage` schema.
    *
+   * @see {@link DocPackage} for the schema that checks fields such as `dir` and `name`
    * @category models
    */
   export interface Encoded {

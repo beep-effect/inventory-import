@@ -40,6 +40,7 @@ import { $I } from "./internal/identity.ts"
  * error.message // => 'Could not obtain an identity token for the "sigstore" audience'
  * ```
  *
+ * @see {@link IdentityTokenError.Encoded} for fields such as `_tag` and `audience`
  * @category errors
  */
 export class IdentityTokenError extends S.TaggedError<IdentityTokenError, { readonly brand: unique symbol }>(
@@ -83,6 +84,7 @@ export declare namespace IdentityTokenError {
   /**
    * `IdentityTokenError` as it is encoded.
    *
+   * @see {@link IdentityTokenError} for the schema that checks fields such as `_tag` and `audience`
    * @category models
    */
   export interface Encoded {

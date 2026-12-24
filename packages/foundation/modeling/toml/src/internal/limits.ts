@@ -50,6 +50,7 @@ export const MAX_NESTING_DEPTH = 256
  * GuardReason.is.NestingDepthExceeded("NestingDepthExceeded") // => true
  * ```
  *
+ * @see {@link GuardReason.Encoded} for the `"NestingDepthExceeded"` input for GuardReason
  * @category models
  */
 export const GuardReason = LiteralKit(["NestingDepthExceeded"]).pipe(
@@ -63,6 +64,7 @@ export declare namespace GuardReason {
   /**
    * `GuardReason` as it is encoded.
    *
+   * @see {@link GuardReason} for the schema that checks the `"NestingDepthExceeded"` input for GuardReason
    * @category models
    */
   export type Encoded = "NestingDepthExceeded"
@@ -90,6 +92,7 @@ export declare namespace GuardReason {
  * error.message // => "NestingDepthExceeded: limit 256, actual 257"
  * ```
  *
+ * @see {@link GuardExceeded.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand: unique symbol }>(
@@ -171,6 +174,7 @@ export declare namespace GuardExceeded {
   /**
    * `GuardExceeded` as it is encoded.
    *
+   * @see {@link GuardExceeded} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {

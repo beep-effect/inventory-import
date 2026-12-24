@@ -47,6 +47,7 @@ import { $I } from "./internal/identity.ts"
  * SourceAuthGate.Enum.soft // => "soft"
  * ```
  *
+ * @see {@link SourceAuthGate.Encoded} for the input alternatives including `"none"` and `"soft"`
  * @category models
  */
 // literal-case: the gate travels inside the api_key_required envelope an MCP client reads.
@@ -63,6 +64,7 @@ export declare namespace SourceAuthGate {
   /**
    * Encoded string literal for {@link SourceAuthGate}.
    *
+   * @see {@link SourceAuthGate} for the schema that distinguishes the cases including `"none"` and `"soft"`
    * @category models
    */
   export type Encoded = "none" | "soft" | "hard"
@@ -84,6 +86,7 @@ export declare namespace SourceAuthGate {
  * registration.envVar // => "USPTO_API_KEY"
  * ```
  *
+ * @see {@link SourceAuthRegistration.Encoded} for fields such as `name` and `envVar`
  * @category models
  */
 export class SourceAuthRegistration extends S.Opaque<SourceAuthRegistration, { readonly brand: unique symbol }>()(
@@ -120,6 +123,7 @@ export declare namespace SourceAuthRegistration {
   /**
    * Encoded representation of {@link SourceAuthRegistration}.
    *
+   * @see {@link SourceAuthRegistration} for the schema that checks fields such as `name` and `envVar`
    * @category models
    */
   export interface Encoded {

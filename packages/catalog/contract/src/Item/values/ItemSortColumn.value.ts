@@ -31,6 +31,7 @@ export const itemSortColumns = [
  *
  * A column the Items table can be sorted by.
  *
+ * @see {@link ItemSortColumn.Encoded} for the input alternatives including `"name"` and `"sku"`
  * @category models
  */
 // literal-case: table column ids used in the Items URL
@@ -44,6 +45,7 @@ export declare namespace ItemSortColumn {
   /**
    * The encoded form accepted by the `ItemSortColumn` schema.
    *
+   * @see {@link ItemSortColumn} for the schema that distinguishes the cases including `"name"` and `"sku"`
    * @category models
    */
   export type Encoded =

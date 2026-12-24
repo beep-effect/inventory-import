@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9b77ff3f42ecb6bb0ec1d110e9f640cf2ee0e311318547ce98edb2bd82c186b",
+  "review_key": "similar-code:review:v1:82ddbb130aa880aeb37287419175c92681a08bbb755136a0747e9f41795a90c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fullDisk forces a quota refusal and reopens the last acknowledged edit. saveEdit measures a successful write through acknowledgement. Both reuse verifyEdit to check the same final quantity and history, but only the successful write belongs in the timing measurement."
+}

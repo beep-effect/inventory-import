@@ -51,6 +51,7 @@ const emptySeeds = Effect.sync(A.empty<URL>)
  * them, each in order. The folder is read as Alchemy reads it: one migration a folder (drizzle-kit's
  * a timestamped directory containing `migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
  *
+ * @see {@link D1TestOptions.Encoded} for the `migrations` and `seeds` fields
  * @category models
  */
 export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: unique symbol }>()(
@@ -74,6 +75,7 @@ export declare namespace D1TestOptions {
   /**
    * The test database configuration and its migration source.
    *
+   * @see {@link D1TestOptions} for the schema that checks the `migrations` and `seeds` fields
    * @category models
    */
   export interface Encoded {

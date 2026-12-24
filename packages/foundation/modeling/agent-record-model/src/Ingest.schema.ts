@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The issued credential stays redacted until it crosses the transport or the private token file.
  *
+ * @see {@link WriterToken.Encoded} for the writer token supplied as a string
  * @category models
  */
 export const WriterToken = S.RedactedFromValue(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))).pipe(
@@ -31,6 +32,7 @@ export declare namespace WriterToken {
   /**
    * The encoded form accepted by the `WriterToken` schema.
    *
+   * @see {@link WriterToken} for the schema that checks the writer token supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -43,6 +45,7 @@ export declare namespace WriterToken {
  *
  * The folder name emitted by capture.
  *
+ * @see {@link RunName.Encoded} for the run name supplied as a string
  * @category models
  */
 export const RunName = S.String.check(S.isPattern(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{6}$/)).pipe(
@@ -57,6 +60,7 @@ export declare namespace RunName {
   /**
    * The encoded form accepted by the `RunName` schema.
    *
+   * @see {@link RunName} for the schema that checks the run name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -69,6 +73,7 @@ export declare namespace RunName {
  *
  * The complete set of files a writer can append.
  *
+ * @see {@link EvidenceFile.Encoded} for the evidence file supplied as a string
  * @category models
  */
 export const EvidenceFile = S.String.check(
@@ -85,6 +90,7 @@ export declare namespace EvidenceFile {
   /**
    * The encoded form accepted by the `EvidenceFile` schema.
    *
+   * @see {@link EvidenceFile} for the schema that checks the evidence file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -97,6 +103,7 @@ export declare namespace EvidenceFile {
  *
  * The credential digest names this record. Its presence authorizes the enrollment.
  *
+ * @see {@link WriterGrant.Encoded} for fields such as `enrollment` and `harnesses`
  * @category models
  */
 export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique symbol }>()(
@@ -120,6 +127,7 @@ export declare namespace WriterGrant {
   /**
    * The encoded form accepted by the `WriterGrant` schema, with `enrollment`, `harnesses`, `issuedAt`.
    *
+   * @see {@link WriterGrant} for the schema that checks fields such as `enrollment` and `harnesses`
    * @category models
    */
   export interface Encoded {

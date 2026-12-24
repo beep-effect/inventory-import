@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.
  *
+ * @see {@link Why.Encoded} for fields such as `basis` and `scoreLabel`
  * @category models
  */
 export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
@@ -111,6 +112,7 @@ export declare namespace Why {
   /**
    * `Why` as it is encoded.
    *
+   * @see {@link Why} for the schema that checks fields such as `basis` and `scoreLabel`
    * @category models
    */
   export interface Encoded {

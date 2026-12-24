@@ -39,6 +39,7 @@ import { $I } from "./identity.ts"
  * SyntaxKind.is.EOF("Comma") // => false
  * ```
  *
+ * @see {@link SyntaxKind.Encoded} for the input alternatives including `"Null"` and `"Unknown"`
  * @category models
  */
 // literal-case: jsonc-parser's `SyntaxKind` token names
@@ -71,6 +72,7 @@ export declare namespace SyntaxKind {
   /**
    * `SyntaxKind` as it is encoded.
    *
+   * @see {@link SyntaxKind} for the schema that distinguishes the cases including `"Null"` and `"Unknown"`
    * @category models
    */
   export type Encoded =
@@ -114,6 +116,7 @@ export declare namespace SyntaxKind {
  * ScanError.is.UnexpectedEndOfString(scanner.getTokenError()) // => true
  * ```
  *
+ * @see {@link ScanError.Encoded} for the input alternatives including `"None"` and `"UnexpectedEndOfComment"`
  * @category models
  */
 export const ScanError = LiteralKit([
@@ -136,6 +139,7 @@ export declare namespace ScanError {
   /**
    * `ScanError` as it is encoded.
    *
+   * @see {@link ScanError} for the schema that distinguishes the cases including `"None"` and `"UnexpectedEndOfComment"`
    * @category models
    */
   export type Encoded =

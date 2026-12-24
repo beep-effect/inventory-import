@@ -13,6 +13,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A bounded SQL query over the Witness tables
  *
+ * @see {@link WitnessSqlRequest.Encoded} for the `sql` field
  * @category models
  */
 export class WitnessSqlRequest extends S.Opaque<WitnessSqlRequest, { readonly brand: unique symbol }>()(
@@ -27,6 +28,7 @@ export declare namespace WitnessSqlRequest {
   /**
    * The WitnessSqlRequest representation on the wire.
    *
+   * @see {@link WitnessSqlRequest} for the schema that checks the `sql` field
    * @category models
    */
   export interface Encoded {
@@ -37,6 +39,7 @@ export declare namespace WitnessSqlRequest {
 /**
  * Column names and a bounded page of Witness query rows
  *
+ * @see {@link WitnessSqlResult.Encoded} for fields such as `columns` and `rows`
  * @category models
  */
 export class WitnessSqlResult extends S.Opaque<WitnessSqlResult, { readonly brand: unique symbol }>()(
@@ -51,6 +54,7 @@ export declare namespace WitnessSqlResult {
   /**
    * The WitnessSqlResult representation on the wire.
    *
+   * @see {@link WitnessSqlResult} for the schema that checks fields such as `columns` and `rows`
    * @category models
    */
   export interface Encoded {
@@ -63,6 +67,7 @@ export declare namespace WitnessSqlResult {
 /**
  * The SQL tool could not read the snapshot
  *
+ * @see {@link WitnessSqlRefused.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class WitnessSqlRefused extends S.TaggedError<WitnessSqlRefused, { readonly brand: unique symbol }>(
@@ -81,6 +86,7 @@ export declare namespace WitnessSqlRefused {
   /**
    * The WitnessSqlRefused representation on the wire.
    *
+   * @see {@link WitnessSqlRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

@@ -102,6 +102,7 @@ export const activityActionWord = (action: string): string => {
  * reaches all six variants: `Activity.json`, the element of the audit trail, carries the same field marks and no
  * class pointer of its own.
  *
+ * @see {@link Activity.Encoded} for fields such as `id` and `organizationId`
  * @category models
  */
 export class Activity extends Model.Class<Activity>($I.id("Activity"))(
@@ -198,6 +199,7 @@ export declare namespace Activity {
   /**
    * The audit entry carried by Confirm and Take Back write commands.
    *
+   * @see {@link Activity} for the schema that checks fields such as `id` and `organizationId`
    * @category models
    */
   export interface Encoded {

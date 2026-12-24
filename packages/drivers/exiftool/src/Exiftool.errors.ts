@@ -31,6 +31,7 @@ const ExiftoolDefect = S.Defect({ includeStack: true }).pipe(S.overrideToEquival
  * ProcessExitCode.is(-1) // => false
  * ```
  *
+ * @see {@link ProcessExitCode.Encoded} for the process exit code supplied as a number
  * @category models
  */
 export const ProcessExitCode = S.Int.check(
@@ -49,6 +50,7 @@ export declare namespace ProcessExitCode {
   /**
    * {@link ProcessExitCode} as it is encoded.
    *
+   * @see {@link ProcessExitCode} for the schema that checks the process exit code supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -107,6 +109,7 @@ interface ExiftoolErrorContextInput {
  * O.isNone(ExiftoolErrorContext.make({ command: O.some("exiftool") }).stderr) // => true
  * ```
  *
+ * @see {@link ExiftoolErrorContext.Encoded} for fields such as `command` and `exitCode`
  * @category models
  */
 export class ExiftoolErrorContext extends S.Opaque<ExiftoolErrorContext, { readonly brand: unique symbol }>()(
@@ -119,6 +122,7 @@ export declare namespace ExiftoolErrorContext {
   /**
    * {@link ExiftoolErrorContext} as it is encoded.
    *
+   * @see {@link ExiftoolErrorContext} for the schema that checks fields such as `command` and `exitCode`
    * @category models
    */
   export interface Encoded {
@@ -142,6 +146,7 @@ export declare namespace ExiftoolErrorContext {
  * O.isSome(ExiftoolErrorFromUnknownOptions.make({ exitCode: O.some(1) }).exitCode) // => true
  * ```
  *
+ * @see {@link ExiftoolErrorFromUnknownOptions.Encoded} for fields such as `cause` and `command`
  * @category models
  */
 export class ExiftoolErrorFromUnknownOptions extends S.Opaque<
@@ -173,6 +178,7 @@ export declare namespace ExiftoolErrorFromUnknownOptions {
   /**
    * {@link ExiftoolErrorFromUnknownOptions} as it is encoded.
    *
+   * @see {@link ExiftoolErrorFromUnknownOptions} for the schema that checks fields such as `cause` and `command`
    * @category models
    */
   export interface Encoded {
@@ -214,6 +220,7 @@ const optionsFromInput = (options: ExiftoolErrorContextInput): ExiftoolErrorFrom
  * ExiftoolError.make({ message: "exiftool failed", operation: "readTags" }).operation // => "readTags"
  * ```
  *
+ * @see {@link ExiftoolError.Encoded} for fields such as `_tag` and `command`
  * @category errors
  */
 export class ExiftoolError extends S.TaggedError<ExiftoolError, { readonly brand: unique symbol }>(
@@ -307,6 +314,7 @@ export declare namespace ExiftoolError {
   /**
    * {@link ExiftoolError} as it is encoded.
    *
+   * @see {@link ExiftoolError} for the schema that checks fields such as `_tag` and `command`
    * @category models
    */
   export interface Encoded {

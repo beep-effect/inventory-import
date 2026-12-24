@@ -24,6 +24,7 @@ import { $I } from "../internal/identity.ts"
  * SourceTextResolverErrorReason.is.SourceDigestMismatch("SourceDigestMismatch") // => true
  * ```
  *
+ * @see {@link SourceTextResolverErrorReason.Encoded} for the input alternatives including `"ScopeUnavailable"` and `"LocatorInvalid"`
  * @category models
  */
 export const SourceTextResolverErrorReason = LiteralKit([
@@ -48,6 +49,7 @@ export declare namespace SourceTextResolverErrorReason {
   /**
    * Encoded representation of {@link SourceTextResolverErrorReason}.
    *
+   * @see {@link SourceTextResolverErrorReason} for the schema that distinguishes the cases including `"ScopeUnavailable"` and `"LocatorInvalid"`
    * @category models
    */
   export type Encoded =
@@ -74,6 +76,7 @@ export declare namespace SourceTextResolverErrorReason {
  * error.reason // => "SourceUnavailable"
  * ```
  *
+ * @see {@link SourceTextResolverError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class SourceTextResolverError extends S.TaggedError<SourceTextResolverError, { readonly brand: unique symbol }>(
@@ -158,6 +161,7 @@ export declare namespace SourceTextResolverError {
   /**
    * Encoded representation of {@link SourceTextResolverError}.
    *
+   * @see {@link SourceTextResolverError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

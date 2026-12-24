@@ -33,6 +33,7 @@ const count = (description: string) => S.Int.pipe(S.annotateKey({ description })
  * registry served it from (which names the SHA-256 of those bytes), their size, and how many sibling addresses its
  * manifest had replaced (0: the file is the registry's own bytes).
  *
+ * @see {@link PinnedPackage.Encoded} for fields such as `package` and `version`
  * @category models
  */
 export class PinnedPackage extends S.Class<PinnedPackage, { readonly brand: unique symbol }>($I.id("PinnedPackage"))(
@@ -54,6 +55,7 @@ export declare namespace PinnedPackage {
   /**
    * `PinnedPackage` as it is written.
    *
+   * @see {@link PinnedPackage} for the schema that checks fields such as `package` and `version`
    * @category models
    */
   export interface Encoded {
@@ -76,6 +78,7 @@ export declare namespace PinnedPackage {
  *
  * A positive whole number, as GitHub numbers a pull request (`3873` of `alchemy-run/alchemy#3873`).
  *
+ * @see {@link PullRequestNumber.Encoded} for the pull request number supplied as a number
  * @category models
  */
 export const PullRequestNumber = S.Int.check(S.isGreaterThan(0)).pipe(
@@ -91,6 +94,7 @@ export declare namespace PullRequestNumber {
   /**
    * The encoded value of `PullRequestNumber`, written out.
    *
+   * @see {@link PullRequestNumber} for the schema that checks the pull request number supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -104,6 +108,9 @@ export declare namespace PullRequestNumber {
  * The pinned source manifest records the library's commit, the pull request it is the head of when it is not a commit
  * of `main` (left out of the file otherwise), the day it was pinned, and every file kept.
  *
+ * {@link PullRequestNumber} identifies the pull request. {@link PinnedPackage} describes a package kept at this revision.
+ *
+ * @see {@link Pin.Encoded} for fields such as `commit` and `pullRequest`
  * @category models
  */
 export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("Pin"))(
@@ -132,6 +139,7 @@ export declare namespace Pin {
   /**
    * `Pin` as it is written.
    *
+   * @see {@link Pin} for the schema that checks fields such as `commit` and `pullRequest`
    * @category models
    */
   export interface Encoded {
@@ -152,6 +160,7 @@ const dependencies = (description: string) =>
  *
  * The part of a package's manifest a move reads: its version and licence, and what it depends on.
  *
+ * @see {@link PackageManifest.Encoded} for fields such as `version` and `license`
  * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
@@ -176,6 +185,7 @@ export declare namespace PackageManifest {
   /**
    * `PackageManifest` as it is written.
    *
+   * @see {@link PackageManifest} for the schema that checks fields such as `version` and `license`
    * @category models
    */
   export interface Encoded {
@@ -198,6 +208,7 @@ export declare namespace PackageManifest {
  * and a regular file's bytes. Writing the members back out in order gives the archive a move keeps
  * (`AlchemyTar.rules.ts`).
  *
+ * @see {@link TarMember.Encoded} for fields such as `name` and `mode`
  * @category models
  */
 export class TarMember extends S.Class<TarMember, { readonly brand: unique symbol }>($I.id("TarMember"))(
@@ -223,6 +234,7 @@ export declare namespace TarMember {
   /**
    * `TarMember` as it is written.
    *
+   * @see {@link TarMember} for the schema that checks fields such as `name` and `mode`
    * @category models
    */
   export interface Encoded {
@@ -249,6 +261,7 @@ export declare namespace TarMember {
  *
  * The verdict the refusing proxy gave one request: a tunnel to the host, the registry refused, or plain HTTP refused.
  *
+ * @see {@link ProxyVerdict.Encoded} for the input alternatives including `"Reached"` and `"Refused"`
  * @category models
  */
 export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"]).pipe(
@@ -273,6 +286,7 @@ export declare namespace ProxyVerdict {
   /**
    * `ProxyVerdict` as it is written.
    *
+   * @see {@link ProxyVerdict} for the schema that distinguishes the cases including `"Reached"` and `"Refused"`
    * @category models
    */
   export type Encoded = "Reached" | "Refused" | "RefusedPlainHttp"
@@ -285,6 +299,8 @@ export declare namespace ProxyVerdict {
  *
  * Records what the proxy did and which host or plain HTTP target the request named.
  *
+ * @see {@link ProxyAsked.Encoded} for the `verdict` and `host` fields
+ * @see {@link ProxyVerdict} for the possible outcomes of the proxy request
  * @category models
  */
 export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique symbol }>($I.id("ProxyAsked"))(
@@ -301,6 +317,7 @@ export declare namespace ProxyAsked {
   /**
    * `ProxyAsked` as it is written.
    *
+   * @see {@link ProxyAsked} for the schema that checks the `verdict` and `host` fields
    * @category models
    */
   export interface Encoded {
@@ -317,6 +334,7 @@ export declare namespace ProxyAsked {
  * The part of an installed package's manifest the install without the registry reads: its version, and the notice a
  * kept file's manifest carries.
  *
+ * @see {@link InstalledManifest.Encoded} for the `version` and `"//"` notice fields
  * @category models
  */
 export class InstalledManifest extends S.Class<InstalledManifest, { readonly brand: unique symbol }>(
@@ -333,6 +351,7 @@ export declare namespace InstalledManifest {
   /**
    * `InstalledManifest` as it is written.
    *
+   * @see {@link InstalledManifest} for the schema that checks the `version` and `"//"` notice fields
    * @category models
    */
   export interface Encoded {
@@ -348,6 +367,8 @@ export declare namespace InstalledManifest {
  *
  * A file the registry serves: the package, and the SHA-256 of its bytes, which its address names.
  *
+ * @see {@link RegistryFile.Encoded} for the `package` and `sha256` fields
+ * @see {@link RegistryAddress} for how a registry address names this package and digest
  * @category models
  */
 export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: unique symbol }>()(
@@ -361,6 +382,7 @@ export declare namespace RegistryFile {
   /**
    * The encoded value of `RegistryFile`, written out.
    *
+   * @see {@link RegistryFile} for the schema that checks the `package` and `sha256` fields
    * @category models
    */
   export interface Encoded {
@@ -393,6 +415,8 @@ const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/
  * file.sha256 // => digest
  * ```
  *
+ * @see {@link RegistryAddress.Encoded} for the registry address supplied as a string
+ * @see {@link RegistryFile} for the package and digest decoded from the address
  * @category models
  */
 export const RegistryAddress = S.String.pipe(
@@ -420,6 +444,7 @@ export declare namespace RegistryAddress {
   /**
    * The encoded value of `RegistryAddress`, written out.
    *
+   * @see {@link RegistryAddress} for the schema that checks the registry address supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -432,6 +457,7 @@ export declare namespace RegistryAddress {
  *
  * This is the form `manifestEdit` writes for a sibling in a kept manifest: the sibling's version, then the commit.
  *
+ * @see {@link PinnedSpec.Encoded} for the pinned spec supplied as a string
  * @category models
  */
 export const PinnedSpec = S.String.check(
@@ -449,6 +475,7 @@ export declare namespace PinnedSpec {
   /**
    * The encoded value of `PinnedSpec`, written out.
    *
+   * @see {@link PinnedSpec} for the schema that checks the pinned spec supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -461,6 +488,7 @@ export declare namespace PinnedSpec {
  *
  * A commit of the library as a move asks for it: seven to forty lowercase hex characters.
  *
+ * @see {@link CommitSha.Encoded} for the commit sha supplied as a string
  * @category models
  */
 export const CommitSha = S.String.check(
@@ -478,6 +506,7 @@ export declare namespace CommitSha {
   /**
    * The encoded value of `CommitSha`, written out.
    *
+   * @see {@link CommitSha} for the schema that checks the commit sha supplied as a string
    * @category models
    */
   export type Encoded = string

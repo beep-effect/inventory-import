@@ -78,6 +78,7 @@ const screens = ["--", "*.tsx", ":!.agents"]
  * What `laws ref-callbacks` finds: nothing; a refusal and each place it refuses, with why; and that git could not
  * list the screens, so none was checked.
  *
+ * @see {@link RefCallbacksFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const RefCallbacksFinding = S.TaggedUnion({
@@ -203,6 +204,7 @@ export declare namespace RefCallbacksFinding {
   /**
    * The encoded form accepted by the `RefCallbacksFinding` schema.
    *
+   * @see {@link RefCallbacksFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded

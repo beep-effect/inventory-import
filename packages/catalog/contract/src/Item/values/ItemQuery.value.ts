@@ -15,6 +15,7 @@ import { ItemSort } from "./ItemSort.value.ts"
 /**
  * Which page of the items, in what order, narrowed how
  *
+ * @see {@link ItemQuery.Encoded} for fields such as `page` and `perPage`
  * @category models
  */
 export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace ItemQuery {
   /**
    * `ItemQuery` on the wire.
    *
+   * @see {@link ItemQuery} for the schema that checks fields such as `page` and `perPage`
    * @category models
    */
   export interface Encoded {

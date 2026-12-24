@@ -45,6 +45,7 @@ const NegativeInfinity = S.declare((input): input is number => input === Number.
  * // => 1024
  * ```
  *
+ * @see {@link OutputTooLarge.Encoded} for the `_tag` and `limit` fields
  * @category errors
  */
 export class OutputTooLarge extends S.TaggedError<OutputTooLarge, { readonly brand: unique symbol }>(
@@ -79,6 +80,7 @@ export declare namespace OutputTooLarge {
   /**
    * {@link OutputTooLarge} as it is encoded.
    *
+   * @see {@link OutputTooLarge} for the schema that checks the `_tag` and `limit` fields
    * @category models
    */
   export interface Encoded {

@@ -82,6 +82,7 @@ class UnknownBlockDialectError extends S.TaggedError<UnknownBlockDialectError, {
  * MarkdownDialectRaw.is("mdx") // => false
  * ```
  *
+ * @see {@link MarkdownDialectRaw.Encoded} for the input alternatives `"commonmark"` and `"gfm"`
  * @category models
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
@@ -95,6 +96,7 @@ export declare namespace MarkdownDialectRaw {
   /**
    * The encoded form accepted by `MarkdownDialectRaw`.
    *
+   * @see {@link MarkdownDialectRaw} for the schema that distinguishes the cases `"commonmark"` and `"gfm"`
    * @category models
    */
   export type Encoded = "commonmark" | "gfm"

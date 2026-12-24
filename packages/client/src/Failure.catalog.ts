@@ -14,6 +14,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Messages for client, transport and request failures.
  *
+ * @see {@link FailureText.Encoded} for the cases tagged `MissingImport` and `Unhandled` among others
  * @category models
  */
 export const FailureText = S.TaggedUnion({
@@ -60,6 +61,7 @@ export declare namespace FailureText {
   /**
    * The encoded form accepted by the `FailureText` schema.
    *
+   * @see {@link FailureText} for the schema that checks the cases tagged `MissingImport` and `Unhandled` among others
    * @category models
    */
   export type Encoded =

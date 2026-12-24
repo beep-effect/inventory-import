@@ -35,6 +35,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What `laws tracked-ignored` finds: nothing, or a refusal and each file tracked that `.gitignore` names.
  *
+ * @see {@link TrackedIgnoredFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const TrackedIgnoredFinding = S.TaggedUnion({
@@ -134,6 +135,7 @@ export declare namespace TrackedIgnoredFinding {
   /**
    * The encoded form accepted by the `TrackedIgnoredFinding` schema.
    *
+   * @see {@link TrackedIgnoredFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded

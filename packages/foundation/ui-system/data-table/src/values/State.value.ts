@@ -22,6 +22,7 @@ const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.
  *
  * One cell's editing: reading, editing a draft, saving, refused with the draft kept, or met by a newer save.
  *
+ * @see {@link State.Encoded} for the input alternatives including `Reading.Encoded` and `Editing.Encoded`
  * @category models
  */
 export const State = S.TaggedUnion({
@@ -175,6 +176,7 @@ export declare namespace State {
   /**
    * Encoded form of {@link State}.
    *
+   * @see {@link State} for the schema that distinguishes the cases including `Reading.Encoded` and `Editing.Encoded`
    * @category models
    */
   export type Encoded = Reading.Encoded | Editing.Encoded | Saving.Encoded | Refused.Encoded | Conflicted.Encoded

@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
  *
  * Who prepared a change: a fixed rule, a model, or the person. `undefined` when the caller did not say.
  *
+ * @see {@link ProposalSource.Encoded} for the input alternatives including `"Rule"` and `"Model"`
  * @category models
  */
 export const ProposalSource = LiteralKit(["Rule", "Model", "Person"]).pipe(
@@ -29,6 +30,7 @@ export declare namespace ProposalSource {
   /**
    * A proposal's source on the wire.
    *
+   * @see {@link ProposalSource} for the schema that distinguishes the cases including `"Rule"` and `"Model"`
    * @category models
    */
   export type Encoded = "Rule" | "Model" | "Person"

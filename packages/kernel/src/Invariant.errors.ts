@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * decision: 2026-11-29-not-sent-elsewhere-is-a-refusal
  *
+ * @see {@link Invariant.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class Invariant extends S.TaggedError<Invariant, { readonly brand: unique symbol }>($I.id("Invariant"))(
@@ -41,6 +42,7 @@ export declare namespace Invariant {
   /**
    * The defect message carried as data when an invariant fails.
    *
+   * @see {@link Invariant} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

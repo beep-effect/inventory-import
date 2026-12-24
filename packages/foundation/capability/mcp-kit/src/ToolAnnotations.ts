@@ -34,6 +34,7 @@ import { $I } from "./internal/identity.ts"
  * hints.readOnly // => true
  * ```
  *
+ * @see {@link FourHintAnnotations.Encoded} for fields such as `destructive` and `idempotent`
  * @category models
  */
 export class FourHintAnnotations extends S.Opaque<FourHintAnnotations, { readonly brand: unique symbol }>()(
@@ -83,6 +84,7 @@ export declare namespace FourHintAnnotations {
   /**
    * Encoded representation of {@link FourHintAnnotations}.
    *
+   * @see {@link FourHintAnnotations} for the schema that checks fields such as `destructive` and `idempotent`
    * @category models
    */
   export interface Encoded {

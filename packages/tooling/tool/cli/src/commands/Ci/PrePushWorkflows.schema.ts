@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Sixty-four digits, as the hook's digest writes them.
  *
+ * @see {@link Sha256Hex.Encoded} for the sha256 hex supplied as a string
  * @category models
  */
 export const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
@@ -31,6 +32,7 @@ export declare namespace Sha256Hex {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link Sha256Hex} for the schema that checks the sha256hex supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -43,6 +45,7 @@ export declare namespace Sha256Hex {
  *
  * The name alone, with no folder of its own. A bare `.yml` is one too: the folder may hold it, and the hook reports it.
  *
+ * @see {@link WorkflowFileName.Encoded} for the workflow file name supplied as a string
  * @category models
  */
 export const WorkflowFileName = S.String.check(S.isPattern(/^[^/]*\.ya?ml$/)).pipe(
@@ -57,6 +60,7 @@ export declare namespace WorkflowFileName {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkflowFileName} for the schema that checks the workflow file name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -69,6 +73,7 @@ export declare namespace WorkflowFileName {
  *
  * The file and the fingerprint of its bytes when the plan was last reviewed against it.
  *
+ * @see {@link WorkflowFingerprint.Encoded} for the `file` and `sha256` fields
  * @category models
  */
 export class WorkflowFingerprint extends S.Opaque<WorkflowFingerprint, { readonly brand: unique symbol }>()(
@@ -82,6 +87,7 @@ export declare namespace WorkflowFingerprint {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkflowFingerprint} for the schema that checks input fields such as `file` and `sha256`
    * @category models
    */
   export interface Encoded {
@@ -117,6 +123,7 @@ export const workflowDriftCases = () => ({
  *
  * Its bytes changed, the plan does not name it, or the plan names it and the folder does not hold it.
  *
+ * @see {@link WorkflowDrift.Encoded} for the input alternatives including `Changed.Encoded` and `Unplanned.Encoded`
  * @category models
  */
 export const WorkflowDrift = S.TaggedUnion(workflowDriftCases()).pipe(
@@ -204,6 +211,7 @@ export declare namespace WorkflowDrift {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkflowDrift} for the schema that distinguishes the cases including `Changed.Encoded` and `Unplanned.Encoded`
    * @category models
    */
   export type Encoded = Changed.Encoded | Unplanned.Encoded | Missing.Encoded

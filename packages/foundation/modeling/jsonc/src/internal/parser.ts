@@ -42,6 +42,7 @@ import { skipBalancedValue } from "./skip.ts"
  * ParseCode.literals.length // => 17
  * ```
  *
+ * @see {@link ParseCode.Encoded} for the input alternatives including `"NestingDepthExceeded"` and `"UnexpectedEndOfComment"`
  * @category models
  */
 export const ParseCode = LiteralKit([
@@ -73,6 +74,7 @@ export declare namespace ParseCode {
   /**
    * `ParseCode` as it is encoded.
    *
+   * @see {@link ParseCode} for the schema that distinguishes the cases including `"NestingDepthExceeded"` and `"UnexpectedEndOfComment"`
    * @category models
    */
   export type Encoded =
@@ -113,6 +115,7 @@ export declare namespace ParseCode {
  * error.code // => "CommaExpected"
  * ```
  *
+ * @see {@link RawParseError.Encoded} for fields such as `code` and `offset`
  * @category models
  */
 export class RawParseError extends S.Opaque<RawParseError, { readonly brand: unique symbol }>()(
@@ -130,6 +133,7 @@ export declare namespace RawParseError {
   /**
    * `RawParseError` as it is encoded.
    *
+   * @see {@link RawParseError} for the schema that checks fields such as `code` and `offset`
    * @category models
    */
   export interface Encoded {
@@ -175,6 +179,7 @@ export declare namespace RawParseError {
  * flags.disallowComments // => false
  * ```
  *
+ * @see {@link ParseFlags.Encoded} for fields such as `disallowComments` and `allowTrailingComma`
  * @category models
  */
 export class ParseFlags extends S.Opaque<ParseFlags, { readonly brand: unique symbol }>()(
@@ -192,6 +197,7 @@ export declare namespace ParseFlags {
   /**
    * `ParseFlags` as it is encoded.
    *
+   * @see {@link ParseFlags} for the schema that checks fields such as `disallowComments` and `allowTrailingComma`
    * @category models
    */
   export interface Encoded {
@@ -219,6 +225,7 @@ export declare namespace ParseFlags {
  * result.errors.length // => 0
  * ```
  *
+ * @see {@link ParseValueResult.Encoded} for the `value` and `errors` fields
  * @category models
  */
 export class ParseValueResult extends S.Opaque<ParseValueResult, { readonly brand: unique symbol }>()(
@@ -235,6 +242,7 @@ export declare namespace ParseValueResult {
   /**
    * `ParseValueResult` as it is encoded.
    *
+   * @see {@link ParseValueResult} for the schema that checks the `value` and `errors` fields
    * @category models
    */
   export interface Encoded {
@@ -282,6 +290,7 @@ export declare namespace ParseValueResult {
  * O.map(result.root, (root) => root.type) // => O.some("array")
  * ```
  *
+ * @see {@link ParseTreeResult.Encoded} for the `root` and `errors` fields
  * @category models
  */
 export class ParseTreeResult extends S.Opaque<ParseTreeResult, { readonly brand: unique symbol }>()(
@@ -298,6 +307,7 @@ export declare namespace ParseTreeResult {
   /**
    * `ParseTreeResult` as it is encoded.
    *
+   * @see {@link ParseTreeResult} for the schema that checks the `root` and `errors` fields
    * @category models
    */
   export interface Encoded {

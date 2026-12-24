@@ -33,6 +33,7 @@ import { $I } from "./internal/identity.ts"
  * LockfileFormat.is("pnpm") // => true
  * ```
  *
+ * @see {@link LockfileFormat.Encoded} for the input alternatives including `"bun"` and `"npm"`
  * @category models
  */
 // literal-case: package manager CLI and lockfile format names
@@ -54,6 +55,7 @@ export declare namespace LockfileFormat {
   /**
    * `LockfileFormat` as it is encoded.
    *
+   * @see {@link LockfileFormat} for the schema that distinguishes the cases including `"bun"` and `"npm"`
    * @category models
    */
   export type Encoded = "bun" | "npm" | "pnpm" | "yarn"
@@ -155,6 +157,7 @@ export const fromFilename = (name: string): O.Option<LockfileFormat> => {
  * FramingReason.is("NoImporters") // => true
  * ```
  *
+ * @see {@link FramingReason.Encoded} for the input alternatives including `"NoLockfileDocument"` and `"NoImporters"`
  * @category models
  */
 export const FramingReason = LiteralKit(["NoLockfileDocument", "NoImporters", "UnexpectedDocuments"]).pipe(
@@ -174,6 +177,7 @@ export declare namespace FramingReason {
   /**
    * `FramingReason` as it is encoded.
    *
+   * @see {@link FramingReason} for the schema that distinguishes the cases including `"NoLockfileDocument"` and `"NoImporters"`
    * @category models
    */
   export type Encoded = "NoLockfileDocument" | "NoImporters" | "UnexpectedDocuments"

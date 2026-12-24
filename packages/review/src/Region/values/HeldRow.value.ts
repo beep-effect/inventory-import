@@ -14,6 +14,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Who is behind a row that is not imported.
  *
+ * @see {@link HeldBy.Encoded} for the input alternatives including `"Person"` and `"Nobody"`
  * @category models
  */
 export const HeldBy = LiteralKit(["Person", "Nobody", "Stored"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace HeldBy {
   /**
    * The encoded value of `HeldBy`, written out.
    *
+   * @see {@link HeldBy} for the schema that distinguishes the cases including `"Person"` and `"Nobody"`
    * @category models
    */
   export type Encoded = "Person" | "Nobody" | "Stored"
@@ -39,6 +41,7 @@ export declare namespace HeldBy {
  *
  * The reason tells the person what they can act on.
  *
+ * @see {@link HeldRow.Encoded} for fields such as `id` and `line`
  * @category models
  */
 export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
@@ -59,6 +62,7 @@ export declare namespace HeldRow {
   /**
    * `HeldRow` as it is encoded.
    *
+   * @see {@link HeldRow} for the schema that checks fields such as `id` and `line`
    * @category models
    */
   export interface Encoded {

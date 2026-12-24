@@ -16,6 +16,7 @@ const GitHubId = S.String.check(S.isPattern(/^[1-9][0-9]*$/))
 /**
  * The access an installation token may hold for one GitHub permission
  *
+ * @see {@link GitHubPermissionLevel.Encoded} for the input alternatives `"read"` and `"write"`
  * @category models
  */
 // literal-case: GitHub spells its permission levels read and write.
@@ -29,6 +30,7 @@ export declare namespace GitHubPermissionLevel {
   /**
    * `GitHubPermissionLevel` encodes as `"read"` or `"write"`.
    *
+   * @see {@link GitHubPermissionLevel} for the schema that distinguishes the cases `"read"` and `"write"`
    * @category models
    */
   export type Encoded = "read" | "write"
@@ -47,6 +49,7 @@ export declare namespace GitHubPermissionLevel {
  * An empty set is refused: GitHub reads a request without permissions as one for every permission the installation
  * holds.
  *
+ * @see {@link GitHubPermissions.Encoded} for permission levels indexed by permission name
  * @category models
  */
 export const GitHubPermissions = S.Record(S.String.check(S.isPattern(/^[a-z][a-z_]*$/)), GitHubPermissionLevel).pipe(
@@ -60,6 +63,7 @@ export declare namespace GitHubPermissions {
   /**
    * The permission names and their levels, as GitHub's token request spells them.
    *
+   * @see {@link GitHubPermissions} for the schema that checks permission levels indexed by permission name
    * @category models
    */
   export type Encoded = { readonly [name: string]: GitHubPermissionLevel.Encoded }
@@ -68,6 +72,7 @@ export declare namespace GitHubPermissions {
 /**
  * Public arguments to generate and store one password
  *
+ * @see {@link PasswordDestination.Encoded} for the `vault` and `title` fields
  * @category models
  */
 export class PasswordDestination extends S.Opaque<PasswordDestination, { readonly brand: unique symbol }>()(
@@ -83,6 +88,7 @@ export declare namespace PasswordDestination {
   /**
    * The command-line spelling of the password destination.
    *
+   * @see {@link PasswordDestination} for the schema that checks the `vault` and `title` fields
    * @category models
    */
   export interface Encoded {
@@ -94,6 +100,7 @@ export declare namespace PasswordDestination {
 /**
  * Public arguments to mint and store one installation token
  *
+ * @see {@link GitHubMint.Encoded} for fields such as `appId` and `installationId`
  * @category models
  */
 export class GitHubMint extends S.Opaque<GitHubMint, { readonly brand: unique symbol }>()(
@@ -121,6 +128,7 @@ export declare namespace GitHubMint {
   /**
    * The command-line spelling of the mint arguments.
    *
+   * @see {@link GitHubMint} for the schema that checks fields such as `appId` and `installationId`
    * @category models
    */
   export interface Encoded {
@@ -144,6 +152,7 @@ const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/))
  * The minting credential is a user token made from Cloudflare's "Create additional tokens" template. The new token
  * holds only the named permission groups on one account and expires after the given minutes.
  *
+ * @see {@link CloudflareMint.Encoded} for fields such as `keyRef` and `accountId`
  * @category models
  */
 export class CloudflareMint extends S.Opaque<CloudflareMint, { readonly brand: unique symbol }>()(
@@ -170,6 +179,7 @@ export declare namespace CloudflareMint {
   /**
    * The command-line spelling of the Cloudflare mint arguments.
    *
+   * @see {@link CloudflareMint} for the schema that checks fields such as `keyRef` and `accountId`
    * @category models
    */
   export interface Encoded {
@@ -185,6 +195,7 @@ export declare namespace CloudflareMint {
 /**
  * Reference and fingerprint of the stored value
  *
+ * @see {@link SecretReceipt.Encoded} for fields such as `reference` and `length`
  * @category models
  */
 export class SecretReceipt extends S.Opaque<SecretReceipt, { readonly brand: unique symbol }>()(
@@ -204,6 +215,7 @@ export declare namespace SecretReceipt {
   /**
    * The fields serialized to standard output.
    *
+   * @see {@link SecretReceipt} for the schema that checks fields such as `reference` and `length`
    * @category models
    */
   export interface Encoded {
@@ -217,6 +229,7 @@ export declare namespace SecretReceipt {
 /**
  * Public arguments to capture one value shown once in the agent browser
  *
+ * @see {@link PageCapture.Encoded} for fields such as `page` and `selector`
  * @category models
  */
 export class PageCapture extends S.Opaque<PageCapture, { readonly brand: unique symbol }>()(
@@ -243,6 +256,7 @@ export declare namespace PageCapture {
   /**
    * The command-line spelling of the page capture arguments.
    *
+   * @see {@link PageCapture} for the schema that checks fields such as `page` and `selector`
    * @category models
    */
   export interface Encoded {
@@ -256,6 +270,7 @@ export declare namespace PageCapture {
 /**
  * One target listed by the browser's DevTools endpoint
  *
+ * @see {@link DevToolsPage.Encoded} for fields such as `type` and `url`
  * @category models
  */
 export class DevToolsPage extends S.Opaque<DevToolsPage, { readonly brand: unique symbol }>()(
@@ -272,6 +287,7 @@ export declare namespace DevToolsPage {
   /**
    * The target as the DevTools endpoint writes it.
    *
+   * @see {@link DevToolsPage} for the schema that checks fields such as `type` and `url`
    * @category models
    */
   export interface Encoded {

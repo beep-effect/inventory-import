@@ -27,6 +27,7 @@ const readable = (text: string): boolean =>
 /**
  * A message in Unicode MessageFormat 2 that parses and validates
  *
+ * @see {@link MessageText.Encoded} for the message text supplied as a string
  * @category models
  */
 export const MessageText = S.String.check(S.makeFilter(readable, { expected: "MessageFormat 2 text" })).pipe(
@@ -38,6 +39,7 @@ export declare namespace MessageText {
   /**
    * A MessageFormat 2 message as it is stored in a catalog.
    *
+   * @see {@link MessageText} for the schema that checks the message text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -46,6 +48,7 @@ export declare namespace MessageText {
 /**
  * The SHA-256, in lower-case hex, of the NFC English an entry was made from
  *
+ * @see {@link SourceHash.Encoded} for the source hash supplied as a string
  * @category models
  */
 export const SourceHash = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
@@ -59,6 +62,7 @@ export declare namespace SourceHash {
   /**
    * The lowercase hexadecimal digest of the English source message.
    *
+   * @see {@link SourceHash} for the schema that checks the source hash supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -109,6 +113,7 @@ const authoringDay = CalendarDay.pipe(
 /**
  * How an entry was made: written by a person, or by a model on a day
  *
+ * @see {@link Made.Encoded} for the input alternatives `Written.Encoded` and `Model.Encoded`
  * @category models
  */
 export const Made = S.TaggedUnion({
@@ -169,6 +174,7 @@ export declare namespace Made {
   /**
    * The provenance of a translation, whether manually written or model-produced.
    *
+   * @see {@link Made} for the schema that distinguishes the cases `Written.Encoded` and `Model.Encoded`
    * @category models
    */
   export type Encoded = Written.Encoded | Model.Encoded
@@ -177,6 +183,7 @@ export declare namespace Made {
 /**
  * One translated entry of a catalog
  *
+ * @see {@link Entry.Encoded} for fields such as `text` and `sourceHash`
  * @category models
  */
 export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
@@ -191,6 +198,7 @@ export declare namespace Entry {
   /**
    * A translated message, its source hash and its recorded provenance.
    *
+   * @see {@link Entry} for the schema that checks fields such as `text` and `sourceHash`
    * @category models
    */
   export interface Encoded {

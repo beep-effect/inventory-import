@@ -26,6 +26,7 @@ import { $I } from "./identity.ts"
  * S.is(YamlTokenKind)("Scalar") // => true
  * ```
  *
+ * @see {@link YamlTokenKind.Encoded} for the input alternatives including `"Tag"` and `"Anchor"`
  * @category models
  */
 export const YamlTokenKind = LiteralKit([
@@ -58,6 +59,7 @@ export declare namespace YamlTokenKind {
   /**
    * `YamlTokenKind` as it is encoded.
    *
+   * @see {@link YamlTokenKind} for the schema that distinguishes the cases including `"Tag"` and `"Anchor"`
    * @category models
    */
   export type Encoded =
@@ -131,6 +133,7 @@ export const flowDepthDelta = (kind: YamlTokenKind): number => {
  * S.is(YamlToken)(token) // => true
  * ```
  *
+ * @see {@link YamlToken.Encoded} for fields such as `kind` and `value`
  * @category models
  */
 export class YamlToken extends S.Opaque<YamlToken, { readonly brand: unique symbol }>()(
@@ -158,6 +161,7 @@ export declare namespace YamlToken {
   /**
    * `YamlToken` as it is encoded.
    *
+   * @see {@link YamlToken} for the schema that checks fields such as `kind` and `value`
    * @category models
    */
   export interface Encoded {

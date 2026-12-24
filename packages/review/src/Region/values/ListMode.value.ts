@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Where the work list stands beside the table.
  *
+ * @see {@link ListMode.Encoded} for the input alternatives `"Rail"` and `"Chips"`
  * @category models
  */
 export const ListMode = LiteralKit(["Rail", "Chips"]).pipe(
@@ -28,6 +29,7 @@ export declare namespace ListMode {
   /**
    * The encoded value of `ListMode`, written out.
    *
+   * @see {@link ListMode} for the schema that distinguishes the cases `"Rail"` and `"Chips"`
    * @category models
    */
   export type Encoded = "Rail" | "Chips"
