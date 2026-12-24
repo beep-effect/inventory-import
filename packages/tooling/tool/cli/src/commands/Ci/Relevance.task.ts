@@ -432,7 +432,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
       runsOf(pull),
       A.map((run) => run.id),
       A.dedupe,
-      A.flatMap((id) => O.toArray(HashMap.get(byRun, id))),
+      A.flatMap((id) => byRun.pipe(HashMap.get(id), O.toArray)),
       A.sort(Order.mapInput(Num.Order, (entry: { readonly position: number }) => entry.position)),
       A.map((entry) => entry.one)
     )
