@@ -52,6 +52,9 @@ import { oauthRefreshToken } from "@inventory/access-host/OauthRefreshToken.tabl
 import { oauthResource } from "@inventory/access-host/OauthResource.table"
 import { operatorActivity } from "@inventory/access-host/OperatorActivity.table"
 import { organization } from "@inventory/access-host/Organization.table"
+import { organizationDeparture } from "@inventory/access-host/OrganizationDeparture.table"
+import { organizationRecord } from "@inventory/access-host/OrganizationRecord.table"
+import { organizationWriter } from "@inventory/access-host/OrganizationWriter.table"
 import { passkey } from "@inventory/access-host/Passkey.table"
 import { rateLimit } from "@inventory/access-host/RateLimit.table"
 import { session } from "@inventory/access-host/Session.table"
@@ -78,6 +81,9 @@ const Database = D1Test.layer(D1TestOptions.make({ migrations: new URL("migratio
 /** Every table access owns in the database, in the order a row of each can be written. */
 const accessTables: ReadonlyArray<SQLiteTable> = [
   organization,
+  organizationDeparture,
+  organizationRecord,
+  organizationWriter,
   user,
   demoInvitation,
   passkey,

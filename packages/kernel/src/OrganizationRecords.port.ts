@@ -1,0 +1,148 @@
+/**
+ * The model keys an organization owns, including released claims and imports removed from the list.
+ * Personal sign-in accounts and username claims never belong to this list.
+ *
+ * decision: 2026-12-23-keep-a-list-per-organization
+ *
+ * @packageDocumentation
+ */
+
+import * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { OrganizationId } from "./Ids.id.ts"
+import type { StorageUnavailable } from "./Storage.errors.ts"
+import { $I } from "./internal/identity.ts"
+
+/**
+ * Aggregate names in deletion order. Children precede their import and the organization goes last.
+ *
+ * @see {@link OwnedAggregate.Encoded} for the stored names
+ * @category models
+ */
+export const OwnedAggregate = LiteralKit([
+  "Row",
+  "Group",
+  "Upload",
+  "Item",
+  "Import",
+  "WorkItem",
+  "Allowance",
+  "MemberAccount",
+  "Member",
+  "Organization"
+]).pipe($I.annotate("OwnedAggregate", { description: "An aggregate whose instances belong to organizations" }))
+export type OwnedAggregate = typeof OwnedAggregate.Type
+export declare namespace OwnedAggregate {
+  /**
+   * The names used by the four models.
+   *
+   * @see {@link OwnedAggregate} for the order in which to remove them
+   * @category models
+   */
+  export type Encoded =
+    | "Row"
+    | "Group"
+    | "Upload"
+    | "Item"
+    | "Import"
+    | "WorkItem"
+    | "Allowance"
+    | "MemberAccount"
+    | "Member"
+    | "Organization"
+}
+
+/**
+ * One instance as addressed by its model. The source supplies the complete key, including any slashes.
+ *
+ * @see {@link OrganizationRecordKey.Encoded} for the stored columns
+ * @category models
+ */
+export class OrganizationRecordKey extends S.Opaque<OrganizationRecordKey, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "Owner established by the model's history" })),
+    aggregate: OwnedAggregate.pipe(S.annotateKey({ description: "The aggregate to rewrite" })),
+    instance: S.NonEmptyString.pipe(S.annotateKey({ description: "The key the aggregate received" }))
+  }).pipe($I.annotate("OrganizationRecordKey", { description: "An organization's claim on a model instance" }))
+) {}
+export declare namespace OrganizationRecordKey {
+  /**
+   * The owner and full instance address.
+   *
+   * @see {@link OrganizationRecordKey} for the decoded key
+   * @category models
+   */
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+    readonly aggregate: OwnedAggregate.Encoded
+    readonly instance: string
+  }
+}
+
+/**
+ * The operator confirms the exact stored slug, including case.
+ *
+ * @see {@link DepartureRequest.Encoded} for both required fields
+ * @category models
+ */
+export class DepartureRequest extends S.Opaque<DepartureRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the operator selected" })),
+    slug: S.NonEmptyString.pipe(S.annotateKey({ description: "The slug typed to confirm deletion" }))
+  }).pipe(
+    $I.annotate("DepartureRequest", { description: "An operator's confirmation of one organization's departure" })
+  )
+) {}
+export declare namespace DepartureRequest {
+  /**
+   * The selected organization and typed confirmation.
+   *
+   * @see {@link DepartureRequest} for the decoded request
+   * @category models
+   */
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+    readonly slug: string
+  }
+}
+
+/**
+ * An active writer can finish before departure. Once closed, only an exact retry of the departure is admitted.
+ *
+ * @see {@link OrganizationRecords} for the shared store
+ * @category services
+ */
+export interface OrganizationRecordsShape {
+  /** Record history, including on replay. Conflicting ownership must fail. */
+  readonly remember: (keys: ReadonlyArray<OrganizationRecordKey>) => Effect.Effect<void, StorageUnavailable>
+  /** Run a write only while the organization exists and is open. False means the write was refused. */
+  readonly write: <E, R>(input: {
+    readonly organizationId: OrganizationId
+    readonly run: Effect.Effect<void, E, R>
+  }) => Effect.Effect<boolean, E | StorageUnavailable, R>
+  /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */
+  readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
+  /** Read a bounded page from the closed list. A failed page stays available on retry. */
+  readonly page: (input: {
+    readonly request: DepartureRequest
+    readonly aggregate: OwnedAggregate
+  }) => Effect.Effect<ReadonlyArray<OrganizationRecordKey>, StorageUnavailable>
+  /** Remove only the acknowledged instance, after the owning model has confirmed the rewrite. */
+  readonly acknowledge: (input: {
+    readonly request: DepartureRequest
+    readonly key: OrganizationRecordKey
+  }) => Effect.Effect<void, StorageUnavailable>
+}
+
+/**
+ * The shared ownership list and write gate on the model host.
+ *
+ * @category services
+ */
+export class OrganizationRecords extends Context.Service<OrganizationRecords, OrganizationRecordsShape>()(
+  $I.id("OrganizationRecords")
+) {}

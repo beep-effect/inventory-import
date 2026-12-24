@@ -14,6 +14,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./Ids": "./src/Ids.id.ts",
+    "./OrganizationRecords": "./src/OrganizationRecords.port.ts",
     "./Role": "./src/Role.schema.ts",
     "./Text": "./src/Text.schema.ts",
     "./Notice": "./src/Notice.schema.ts",

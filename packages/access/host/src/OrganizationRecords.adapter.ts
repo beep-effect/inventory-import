@@ -1,0 +1,209 @@
+/**
+ * Writer admission and closing are competing conditional inserts on the same D1 primary. Neither relies on
+ * a cached session or a previous read. A writer keeps its own ticket until its effects have finished.
+ *
+ * @packageDocumentation
+ */
+
+import type * as D1Client from "@effect/sql-d1/D1Client"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { and, asc, eq, exists, notExists, sql } from "drizzle-orm"
+
+import { D1, NoRows } from "@beep/d1/D1"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
+
+import { OrganizationId } from "@inventory/kernel/Ids"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
+import {
+  DepartureRequest,
+  OrganizationRecordKey,
+  OrganizationRecords,
+  OwnedAggregate
+} from "@inventory/kernel/OrganizationRecords"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { organization } from "./Organization.table.ts"
+import { organizationDeparture } from "./OrganizationDeparture.table.ts"
+import { organizationRecord } from "./OrganizationRecord.table.ts"
+import { organizationWriter } from "./OrganizationWriter.table.ts"
+import { Writer } from "./internal/organizationWriter.ts"
+import { readRefused, writeRefused } from "./internal/storage.ts"
+
+const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly request: DepartureRequest.Encoded }) =>
+  db
+    .select({ organizationId: organizationDeparture.organizationId })
+    .from(organizationDeparture)
+    .where(
+      and(
+        eq(organizationDeparture.organizationId, request.organizationId),
+        eq(organizationDeparture.slug, request.slug)
+      )
+    )
+
+const writerStatements = Effect.gen(function* () {
+  const admit = yield* Drizzle.statement({
+    Request: Writer,
+    Result: S.Array(S.Struct({ ticket: S.NonEmptyString })),
+    build: ({ db, request }) =>
+      db
+        .insert(organizationWriter)
+        .select(
+          db
+            .select({ organizationId: organization.id, ticket: sql<string>`${request.ticket}`.as("ticket") })
+            .from(organization)
+            .where(
+              and(
+                eq(organization.id, request.organizationId),
+                notExists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(organizationDeparture)
+                    .where(eq(organizationDeparture.organizationId, request.organizationId))
+                )
+              )
+            )
+        )
+        .returning({ ticket: organizationWriter.ticket })
+  })
+  const leave = yield* Drizzle.statement({
+    Request: Writer,
+    Result: NoRows,
+    build: ({ db, request }) =>
+      db
+        .delete(organizationWriter)
+        .where(
+          and(
+            eq(organizationWriter.organizationId, request.organizationId),
+            eq(organizationWriter.ticket, request.ticket)
+          )
+        )
+  })
+  const begin = yield* Drizzle.statement({
+    Request: DepartureRequest,
+    Result: NoRows,
+    build: ({ db, request }) =>
+      db
+        .insert(organizationDeparture)
+        .select(
+          db
+            .select({ organizationId: organization.id, slug: organization.slug })
+            .from(organization)
+            .where(
+              and(
+                eq(organization.id, request.organizationId),
+                eq(organization.slug, request.slug),
+                notExists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(organizationWriter)
+                    .where(eq(organizationWriter.organizationId, request.organizationId))
+                )
+              )
+            )
+        )
+        .onConflictDoNothing({ target: organizationDeparture.organizationId })
+  })
+  const confirmed = yield* Drizzle.statement({
+    Request: DepartureRequest,
+    Result: S.Array(S.Struct({ organizationId: OrganizationId })),
+    build: sameDeparture
+  })
+  return { admit, leave, begin, confirmed }
+})
+
+const recordStatements = Effect.gen(function* () {
+  const rememberKeys = yield* Drizzle.statement({
+    Request: S.Array(OrganizationRecordKey),
+    Result: NoRows,
+    // Ignore an exact replay only. The unique (aggregate, instance) index rejects an ownership change.
+    build: ({ db, request }) =>
+      db
+        .insert(organizationRecord)
+        .values(A.fromIterable(request))
+        .onConflictDoNothing({
+          target: [organizationRecord.organizationId, organizationRecord.aggregate, organizationRecord.instance]
+        })
+  })
+  const list = yield* Drizzle.statement({
+    Request: S.Struct({ request: DepartureRequest, aggregate: OwnedAggregate }),
+    Result: S.Array(OrganizationRecordKey),
+    build: ({ db, request: { request, aggregate } }) =>
+      db
+        .select()
+        .from(organizationRecord)
+        .where(
+          and(
+            eq(organizationRecord.organizationId, request.organizationId),
+            eq(organizationRecord.aggregate, aggregate),
+            exists(sameDeparture({ db, request }))
+          )
+        )
+        .orderBy(asc(organizationRecord.instance))
+        .limit(64)
+  })
+  const forget = yield* Drizzle.statement({
+    Request: S.Struct({ request: DepartureRequest, key: OrganizationRecordKey }),
+    Result: NoRows,
+    build: ({ db, request: { request, key } }) =>
+      db
+        .delete(organizationRecord)
+        .where(
+          and(
+            eq(organizationRecord.organizationId, request.organizationId),
+            eq(organizationRecord.organizationId, key.organizationId),
+            eq(organizationRecord.aggregate, key.aggregate),
+            eq(organizationRecord.instance, key.instance),
+            exists(sameDeparture({ db, request }))
+          )
+        )
+  })
+  return { rememberKeys, list, forget }
+})
+
+/**
+ * One shared list for every model. Lost acknowledgements leave the same page available for the next run.
+ *
+ * @category layers
+ */
+export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 | D1Client.D1Client> = Layer.effect(
+  OrganizationRecords,
+  Effect.gen(function* () {
+    const { batch, run } = yield* D1
+    const { admit, leave, begin, confirmed } = yield* writerStatements
+    const { rememberKeys, list, forget } = yield* recordStatements
+    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation }) =>
+      Effect.suspend(() => {
+        const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
+        return Effect.acquireUseRelease(
+          run(admit(writer)).pipe(writeRefused("OrganizationRecords.admit"), Effect.map(A.isReadonlyArrayNonEmpty)),
+          (admitted) => (admitted ? Effect.as(operation, true) : Effect.succeed(false)),
+          (admitted) =>
+            admitted ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), Effect.asVoid) : Effect.void
+        )
+      })
+    const close: OrganizationRecordsShape["close"] = Effect.fn("OrganizationRecords.close")(function* (
+      request: DepartureRequest
+    ): Effect.fn.Return<boolean, StorageUnavailable> {
+      const [, rows] = yield* batch([begin(request), confirmed(request)]).pipe(
+        writeRefused("OrganizationRecords.close")
+      )
+      return A.isReadonlyArrayNonEmpty(rows)
+    })
+    // Three parameters per address, under D1's limit of 100 per statement.
+    const remember: OrganizationRecordsShape["remember"] = (keys) =>
+      Effect.forEach(A.chunksOf(keys, 32), (part) => run(rememberKeys(part)), { concurrency: 1, discard: true }).pipe(
+        writeRefused("OrganizationRecords.remember")
+      )
+    const page: OrganizationRecordsShape["page"] = (input) =>
+      run(list(input)).pipe(readRefused("OrganizationRecords.page"))
+    const acknowledge: OrganizationRecordsShape["acknowledge"] = (input) =>
+      run(forget(input)).pipe(writeRefused("OrganizationRecords.acknowledge"), Effect.asVoid)
+    return OrganizationRecords.of({ remember, write, close, page, acknowledge })
+  })
+).pipe(Layer.provide(Drizzle.layer))
