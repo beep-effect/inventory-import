@@ -1,4 +1,5 @@
--- Local development only. Neither local database has a seed operator. Run after organizations and accounts.
+-- Local development only. The persistent stacks, plain Vite and the disposable offline preview have no seed operator.
+-- Run after organizations and accounts.
 -- Leave existing links, changed roles and removed people alone, including Dana's second membership.
 UPDATE OR IGNORE member SET userId = 'usr_dana' WHERE organizationId = 'org_prairie' AND id = 'mem_dana' AND userId IS NULL AND removedAt IS NULL;
 UPDATE OR IGNORE member SET userId = 'usr_marcus' WHERE organizationId = 'org_prairie' AND id = 'mem_marcus' AND userId IS NULL AND removedAt IS NULL;

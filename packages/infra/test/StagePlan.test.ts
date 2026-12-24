@@ -373,18 +373,25 @@ describe("the plan of a stage", () => {
     "never links accounts by SQL on %s, even with local flags",
     (stage) => {
       const plan = planOf(stage)
-      expect(databaseSeedFiles({ plan, dev: true, kept: true })).toEqual(A.map(plan.seeds, (seed) => `${seed}.sql`))
+      expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: true })).toEqual(
+        A.map(plan.seeds, (seed) => `${seed}.sql`)
+      )
       expect(plan.seeds).not.toContain("local-memberships")
     }
   )
 
-  it("leaves a disposable dev database or a personal stage outside alchemy dev unlinked", () => {
+  it("links the disposable offline preview and kept databases only in personal dev", () => {
     const plan = planOf("dev_ada")
     const files = ["organizations.sql", "accounts.sql"]
-    expect(databaseSeedFiles({ plan, dev: true, kept: false })).toEqual(files)
-    expect(databaseSeedFiles({ plan, dev: false, kept: true })).toEqual(files)
-    expect(databaseSeedFiles({ plan, dev: false, kept: false })).toEqual(files)
-    expect(databaseSeedFiles({ plan, dev: true, kept: true })).toEqual([...files, "local-memberships.sql"])
+    const linked = [...files, "local-memberships.sql"]
+    expect(databaseSeedFiles({ plan, dev: true, kept: false, offlinePreview: true })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: false })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: true })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: false, offlinePreview: false })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: true, offlinePreview: true })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: false, offlinePreview: true })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: true, offlinePreview: false })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: false, offlinePreview: false })).toEqual(files)
   })
 
   it("a personal stage is not deployed", () => {

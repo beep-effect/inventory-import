@@ -484,7 +484,8 @@ export const inventory = Effect.gen(function* () {
 
   const dev = yield* Alchemy.ALCHEMY_DEV
   const kept = yield* KeptAcrossRestarts
-  const seedFiles = databaseSeedFiles({ plan, dev, kept })
+  const preview = yield* OfflinePreview
+  const seedFiles = databaseSeedFiles({ plan, dev, kept, offlinePreview: O.isSome(preview) })
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
     importFiles: A.map(seedFiles, (file) => path.join(app, "seeds", file))
@@ -784,7 +785,6 @@ export const inventory = Effect.gen(function* () {
       "!/knowledge/sign/*"
     ]
   }
-  const preview = yield* OfflinePreview
   const buildRoot = O.match(preview, { onNone: () => app, onSome: (trial) => trial.root })
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
