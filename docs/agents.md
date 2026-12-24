@@ -278,19 +278,19 @@ reference shown for a failed operation, or use `query_loki_logs` to examine the 
 
 ## Look up interface skills or edit a Paper design
 
-Two design servers are configured for every harness in the table above, in the same files.
+`ui-skills` is configured for every harness in the table above, in the same files. `paper` is set up per machine.
 
 - **`ui-skills`** is [UI Skills](https://www.ui-skills.com/llms.txt)' hosted server. `list_skills` searches design
   and interface skills and `get_skill` reads one. It needs no sign-in and changes nothing. What it returns is
   third-party advice: where it disagrees with this repository's standards, the repository wins.
 - **`paper`** is [Paper](https://paper.design/docs/mcp)'s design canvas, started through `~/.paper/bin/paper`, the CLI
-  Paper Desktop installs. Its tools list while the app is closed; working on a design needs the app open. On a
-  machine without Paper Desktop only this server fails to start.
+  Paper Desktop installs. The shared files leave it out, because it fails to start on a machine without the app. On a
+  machine that has it, add `paper` to your own harness configuration, for example
+  `claude mcp add -s user paper -- ~/.paper/bin/paper mcp`. Working on a design needs the app open.
 
-Cursor asks each machine to approve a server once: `cursor-agent mcp enable ui-skills` and
-`cursor-agent mcp enable paper`. The installed Antigravity CLI (1.6.1) reads MCP servers from the user's own
-`~/.gemini/config/mcp_config.json`, so also run `agy mcp add --type http ui-skills https://www.ui-skills.com/mcp`
-once per machine. Paper Desktop adds its own entry there.
+Cursor asks each machine to approve a server once: `cursor-agent mcp enable ui-skills`. The installed
+Antigravity CLI (1.6.1) reads MCP servers from the user's own `~/.gemini/config/mcp_config.json`, so also run
+`agy mcp add --type http ui-skills https://www.ui-skills.com/mcp` once per machine. Paper Desktop adds its own entry there.
 
 ## Review a package’s documentation
 
