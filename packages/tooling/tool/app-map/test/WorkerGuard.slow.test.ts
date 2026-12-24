@@ -60,9 +60,13 @@ interface Resume {
 
 // The guard enables Fetch on its own browser session before any pages open. Match each flattened
 // attachment to its parent so a resume on a frame's child cannot pass for the guard's own resume.
-const observeStartup = Effect.fnUntraced(function* (
-  browser: object
-): Effect.fn.Return<
+const observeStartup = Effect.fnUntraced(function* ({
+  browser,
+  trace
+}: {
+  readonly browser: object
+  readonly trace: (entry: string) => void
+}): Effect.fn.Return<
   { readonly attached: ReadonlyArray<string>; readonly resumes: ReadonlyArray<Resume> },
   never,
   Scope.Scope
@@ -71,22 +75,31 @@ const observeStartup = Effect.fnUntraced(function* (
   const log: unknown = Reflect.get(connection, "_protocolLogger")
   assertTrue(P.isFunction(log))
   const attached: Array<string> = []
-  const workers: Array<{ readonly id: string; readonly type: string; readonly parent: string | undefined }> = []
+  const targets: Array<{ readonly id: string; readonly type: string; readonly parent: string | undefined }> = []
   const resumes: Array<Resume> = []
   let guard: string | undefined
   const observe = (message: StartupMessage) => {
-    if (message.method === "Fetch.enable") guard ??= message.sessionId
+    if (message.method === "Fetch.enable") {
+      guard ??= message.sessionId
+      trace("Fetch.enable on " + (message.sessionId ?? "root"))
+    }
     if (message.method === "Target.attachedToTarget" && message.params !== undefined) {
       const { sessionId, targetInfo } = message.params
       if (message.sessionId === undefined) attached.push(targetInfo.type)
-      if (A.contains(["shared_worker", "service_worker"], targetInfo.type)) {
-        workers.push({ id: sessionId, type: targetInfo.type, parent: message.sessionId })
-      }
+      const type = targetInfo.type
+      const owner = message.sessionId ?? "root"
+      targets.push({ id: sessionId, type, parent: message.sessionId })
+      trace(
+        "attach " + type + " " + sessionId + " via " + owner + " waiting=" + String(message.params.waitingForDebugger)
+      )
     }
   }
   const resumed = (id: string | undefined) => {
-    for (const worker of workers) {
-      if (worker.id === id) resumes.push({ type: worker.type, byGuard: guard !== undefined && worker.parent === guard })
+    for (const target of targets) {
+      if (target.id !== id) continue
+      trace("resume " + target.type + " " + target.id)
+      if (A.contains(["shared_worker", "service_worker"], target.type))
+        resumes.push({ type: target.type, byGuard: guard !== undefined && target.parent === guard })
     }
   }
   yield* Effect.addFinalizer(() => Effect.sync(() => Reflect.set(connection, "_protocolLogger", log)))
@@ -146,13 +159,21 @@ layer(NodeServices.layer)("worker startup", (it) => {
     > {
       const fs = yield* FileSystem.FileSystem
       const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
+      const events: Array<string> = []
+      const trace = (entry: string) => {
+        events.push(entry)
+      }
+      let received = false
       const origin = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((request) => {
-            if (request.url === "/dedicated.js")
+            if (request.url === "/dedicated.js") {
+              received = true
+              trace("fixture received /dedicated.js")
               return HttpServerResponse.text(atEntry + "postMessage(guarded)", {
                 contentType: "application/javascript"
               })
+            }
             if (request.url === "/shared.js")
               return HttpServerResponse.text(atEntry + "onconnect = ({ports}) => ports[0].postMessage(guarded)", {
                 contentType: "application/javascript"
@@ -169,49 +190,66 @@ layer(NodeServices.layer)("worker startup", (it) => {
       const context = yield* launchOffline({ executablePath, persistent })
       const browser = context.browser()
       assertTrue(browser !== null)
-      const { attached, resumes } = yield* observeStartup(browser)
+      const { attached, resumes } = yield* observeStartup({ browser, trace })
       const refusals: Array<string> = []
+      const diagnostic = (reason: string) =>
+        reason +
+        ". Attachments: " +
+        A.join(attached, ", ") +
+        ". Resumes: " +
+        A.join(
+          A.map(resumes, (resume) => resume.type),
+          ", "
+        ) +
+        ". Refusals: " +
+        A.join(refusals, ", ") +
+        ". Fixture received /dedicated.js: " +
+        String(received) +
+        ". Startup: " +
+        A.join(events, " -> ")
       const stage = (name: string) =>
         Effect.timeoutOrElse({
           duration: "4 seconds",
-          orElse: () =>
-            Effect.fail(
-              "Worker startup stalled at " +
-                name +
-                ". Attachments: " +
-                A.join(attached, ", ") +
-                ". Resumes: " +
-                A.join(
-                  A.map(resumes, (resume) => resume.type),
-                  ", "
-                ) +
-                ". Refusals: " +
-                A.join(refusals, ", ")
-            )
+          orElse: () => Effect.fail(diagnostic("Worker startup stalled at " + name))
         })
       yield* holdBrowser({
         owner: context,
-        handle: (request) =>
-          new URL(request.url).origin === origin ? request.proceed : Effect.fail("Outside fixture"),
+        handle: (request) => {
+          if (new URL(request.url).origin !== origin) return Effect.fail("Outside fixture")
+          if (request.url !== origin + "/dedicated.js") return request.proceed
+          trace("Fetch paused /dedicated.js, sending continueRequest")
+          return request.proceed.pipe(
+            Effect.tap(() => Effect.sync(() => trace("continueRequest acknowledged"))),
+            Effect.tapError(() => Effect.sync(() => trace("continueRequest failed")))
+          )
+        },
         onRefusal: (entry) => {
           refusals.push(entry.reason)
         }
       }).pipe(stage("browser guard installation"))
       const page = yield* Effect.promise(() => context.newPage()).pipe(stage("page creation"))
       yield* Effect.promise(() => page.goto(origin)).pipe(stage("navigation"))
-      const popup = yield* Effect.promise(() =>
-        page.evaluate(`(async () => {
+      // Keep construction in the opener's turn. The popup may not yet be visible to Playwright.
+      const popup = yield* Effect.tryPromise({
+        try: () =>
+          page.evaluate(`(async () => {
         const popup = window.open("about:blank")
         const worker = new popup.Worker(new URL("/dedicated.js", location.href).href)
         const answer = await new Promise((resolve,reject) => {
           worker.onmessage = event => resolve(event.data)
-          worker.onerror = () => reject(new Error("Popup worker failed"))
+          worker.onerror = event => {
+            const detail = event instanceof popup.ErrorEvent || event instanceof ErrorEvent
+              ? "ErrorEvent " + event.message + " at " + event.filename + ":" + event.lineno + ":" + event.colno
+              : "plain Event (script load failed)"
+            reject(new Error("Popup worker failed: " + detail))
+          }
         })
         worker.terminate()
         popup.close()
         return answer
-      })()`)
-      ).pipe(stage("popup worker reply"))
+      })()`),
+        catch: (cause) => diagnostic(P.isError(cause) ? cause.message : "Popup evaluation failed")
+      }).pipe(stage("popup worker reply"))
       const shared = yield* Effect.promise(() =>
         page.evaluate(`(async () => {
         const shared = new SharedWorker("/shared.js")
