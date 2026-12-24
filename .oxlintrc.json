@@ -1,4 +1,5 @@
 {
+  // CI experiment only. This comment leaves every lint rule unchanged.
   // The lint of every package without its own `.oxlintrc.json`, and the rules every config turns off.
   // `typescript/unbound-method` is off: Effect's `make`, `makeOption` and `makeEffect` are getters that return a closure
   // built from the schema, so `PatchFile.make` passed on its own is safe, and the rule, reading only the method
