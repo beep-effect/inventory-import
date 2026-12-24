@@ -326,24 +326,31 @@ const symbolByTarget =
     )
   }
 
+interface NamedLink {
+  readonly node: LinkNode
+  readonly target: string
+}
+
+type SymbolAt = (found: NamedLink) => O.Option<DocLinkSymbol.Encoded>
+
 interface LinkContext {
-  readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
+  readonly symbolAt: SymbolAt
 }
 
 // The declaration a link node's name resolves to, its file from the root and its stretch; a link the checker read no
 // name for is looked up by its written target.
 const linkSymbol =
-  (link: LinkContext) =>
-  (found: { readonly node: LinkNode; readonly target: string }): O.Option<DocLinkSymbol.Encoded> =>
+  (context: SourceContext): SymbolAt =>
+  (found) =>
     O.fromNullishOr(found.node.name).pipe(
       O.match({
-        onNone: () => symbolByTarget(link.context.checker)(found.node)(found.target),
-        onSome: symbolOf(link.context.checker)
+        onNone: () => symbolByTarget(context.checker)(found.node)(found.target),
+        onSome: symbolOf(context.checker)
       }),
       O.flatMap((symbol) =>
         O.map(declarationOf(symbol), (declaration) => ({
-          file: fromRoot(link.context.root)(declaration.getSourceFile().fileName),
+          file: fromRoot(context.root)(declaration.getSourceFile().fileName),
           range: rangeOf(declaration)
         }))
       )
@@ -434,7 +441,7 @@ const blockOf =
             link: O.none()
           }
         }
-        const symbol = linkSymbol(link)({ node: found.node, target: written.target })
+        const symbol = link.symbolAt({ node: found.node, target: written.target })
         return {
           diagnostic: O.isNone(symbol)
             ? O.some(diagnostic("unresolved-link")(`Unresolved JSDoc inline link: ${written.raw}`)(range))
@@ -859,6 +866,7 @@ const mergeTwins = (input: {
   readonly holders: HashMap.HashMap<string, number>
   readonly twinCandidates: ReadonlyArray<TwinCandidate>
   readonly checker: ts.TypeChecker
+  readonly typed: boolean
 }): ReadonlyArray<DocApi.Encoded> => {
   const folded = A.filter(input.twinCandidates, (candidate) => HashMap.has(input.holders, candidate.binding))
   if (A.isReadonlyArrayEmpty(folded)) return input.apis
@@ -871,6 +879,7 @@ const mergeTwins = (input: {
           const twin: DocTwin.Encoded = {
             form: candidate.form,
             signature:
+              !input.typed ||
               candidate.form === "Namespace" ||
               !(ts.isInterfaceDeclaration(candidate.node) || ts.isTypeAliasDeclaration(candidate.node))
                 ? null
@@ -941,20 +950,17 @@ const needsCategoryReview = (api: DocApi.Encoded): boolean =>
   api.scope !== "Member" &&
   (api.category?.from === "Written" || (api.category === null && (api.form === "Function" || api.form === "Dual")))
 
-/**
- * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
- * project's type-checker.
- *
- * @category converting
- */
-export const readSource = (input: {
+interface ReadInput {
   readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
   readonly captureFingerprints?: boolean
   readonly captureCompanions?: boolean
-}): SourceReading => {
-  const { context, sourceFile } = input
-  const link: LinkContext = { context, sourceFile }
+}
+
+// One walk of a file for both readings. An untyped one prints no signature and reads no facet or overload.
+const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly typed: boolean }): SourceReading => {
+  const { context, sourceFile, typed } = input
+  const link: LinkContext = { sourceFile, symbolAt: input.symbolAt }
   const make = recordOf(context)
   let apis = Chunk.empty<DocApi.Encoded>()
   const fingerprintSources = MutableHashMap.empty<string, FingerprintSource>()
@@ -1155,14 +1161,14 @@ export const readSource = (input: {
         bucket: root.bucket,
         apiName,
         localName: root.name,
-        signature: root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
+        signature: typed && root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
         parentApiName,
         namespacePath,
         memberPath: [],
         sourcePath,
         range,
         block,
-        facets: O.match(root.declaration, {
+        facets: O.match(typed ? root.declaration : O.none(), {
           onNone: () => noFacets,
           onSome: (declaration) =>
             facets({ nameNode: root.nameNode, declaration, dual: O.some({ name: root.name, range, lead }) })
@@ -1313,19 +1319,22 @@ export const readSource = (input: {
   A.forEach(sourceFile.statements, (statement) =>
     ts.isExportDeclaration(statement) ? addExports(statement) : addStatement(statement)
   )
-  const memberDiagnostics = memberOverloads({
-    file: context.file,
-    source: sourceFile,
-    moduleName: context.moduleName,
-    program: context.program,
-    checker: context.checker,
-    readSignature
-  })
+  const memberDiagnostics = typed
+    ? memberOverloads({
+        file: context.file,
+        source: sourceFile,
+        moduleName: context.moduleName,
+        program: context.program,
+        checker: context.checker,
+        readSignature
+      })
+    : []
   const merged = mergeTwins({
     apis: Chunk.toReadonlyArray(apis),
     holders,
     twinCandidates: Chunk.toReadonlyArray(twinCandidates),
-    checker: context.checker
+    checker: context.checker,
+    typed
   })
   const companions =
     input.captureCompanions === true
@@ -1344,6 +1353,65 @@ export const readSource = (input: {
           )
         : [],
     diagnostics: [...diagnostics, ...memberDiagnostics]
+  }
+}
+
+/**
+ * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
+ * project's type-checker.
+ *
+ * @category converting
+ */
+export const readSource = (input: ReadInput): SourceReading =>
+  readFile({ ...input, symbolAt: linkSymbol(input.context), typed: true })
+
+/**
+ * A file's records read for navigation, and the means to tie one of their links to its declaration.
+ *
+ * @category models
+ */
+export interface NavigationReading extends Pick<SourceReading, "apis" | "module"> {
+  readonly tie: (link: DocLink.Encoded) => DocLink.Encoded
+}
+
+/**
+ * The records of one source file with every written link still untied.
+ *
+ * **When to use**
+ *
+ * Use when only a few links of a file decide the answer. Tying a link and printing a signature make the
+ * type-checker work out types, which costs far more than reading the tree.
+ *
+ * **Details**
+ *
+ * Names, ranges, blocks and twins match {@link readSource}. Signatures, forms, overloads and annotations are
+ * left out, and so are its diagnostics, since an untied link is not an unresolved one. Pass a link to `tie`
+ * to receive it with the symbol a full reading gives it.
+ *
+ * @category converting
+ */
+export const readNavigation = (input: Pick<ReadInput, "context" | "sourceFile">): NavigationReading => {
+  const written = MutableHashMap.empty<number, NamedLink>()
+  const { apis, module } = readFile({
+    ...input,
+    symbolAt: (found) => {
+      MutableHashMap.set(written, found.node.pos, found)
+      return O.none()
+    },
+    typed: false
+  })
+  const symbolAt = linkSymbol(input.context)
+  return {
+    apis,
+    module,
+    tie: (link) => ({
+      ...link,
+      symbol: O.fromNullishOr(link.range).pipe(
+        O.flatMap(([start]) => MutableHashMap.get(written, start)),
+        O.flatMap(symbolAt),
+        O.getOrNull
+      )
+    })
   }
 }
 

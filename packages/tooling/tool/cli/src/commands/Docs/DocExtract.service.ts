@@ -324,6 +324,7 @@ interface CompilerSession {
   readonly fs: SessionFs
   readonly parsedSources: MutableHashMap.MutableHashMap<string, ts.SourceFile>
   readonly pathHashes: MutableHashMap.MutableHashMap<string, string>
+  readonly resolutions: MutableHashMap.MutableHashMap<string, ts.ModuleResolutionCache>
 }
 
 const cachedLookup = <V>(input: {
@@ -393,7 +394,8 @@ const makeCompilerSession = (root: string): CompilerSession => {
       })
     },
     parsedSources: MutableHashMap.empty(),
-    pathHashes: MutableHashMap.empty()
+    pathHashes: MutableHashMap.empty(),
+    resolutions: MutableHashMap.empty()
   }
 }
 
@@ -464,6 +466,35 @@ const sessionSourceFile = (input: {
   )
 }
 
+// Programs with the same resolution options share what an import means. A shared answer reads no package.json
+// again, so only a program whose inputs are never hashed may use one.
+const shareResolutions = (input: {
+  readonly session: CompilerSession
+  readonly bucketKey: string
+  readonly host: ts.CompilerHost
+  readonly options: ts.CompilerOptions
+}): void => {
+  const { session, bucketKey, host, options } = input
+  const cache = cachedLookup({
+    cache: session.resolutions,
+    key: bucketKey,
+    compute: () => ts.createModuleResolutionCache(session.root, host.getCanonicalFileName, options)
+  })
+  host.getModuleResolutionCache = () => cache
+  host.resolveModuleNameLiterals = (literals, containingFile, redirected, settings, source) =>
+    A.map(A.fromIterable(literals), (literal) =>
+      ts.resolveModuleName(
+        literal.text,
+        containingFile,
+        settings,
+        host,
+        cache,
+        redirected,
+        ts.getModeForUsageLocation(source, literal, settings)
+      )
+    )
+}
+
 const compileConfig = (input: {
   readonly session: CompilerSession
   readonly config: string
@@ -498,6 +529,7 @@ const compileConfig = (input: {
       languageVersionOrOptions,
       fresh: shouldCreateNewSourceFile === true
     })
+  if (input.roots !== undefined) shareResolutions({ session, bucketKey, host, options: parsed.options })
   // A project may include its test folder. Generated tests must not become roots merely because
   // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
   const rootNames = A.filter(
@@ -536,6 +568,7 @@ export const inventorySession = (root: string) =>
       Effect.sync(() => {
         MutableHashMap.clear(session.parsedSources)
         MutableHashMap.clear(session.pathHashes)
+        MutableHashMap.clear(session.resolutions)
         session.releaseFiles()
       })
   ).pipe(
