@@ -111,7 +111,10 @@ layer(App)("the stored founding and membership roster", (it) => {
         (${elena}, 'Elena', 'elena@sample-supply.test', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
       const unverified = yield* accounts.storedFounding(northline)
       expect(unverified).toEqual(empty)
-      yield* sql`UPDATE "user" SET emailVerified = 1 WHERE id = ${elena}`
+      yield* sql`UPDATE "user" SET emailVerified = 1, email = 'other@example.test' WHERE id = ${elena}`
+      const differentAddress = yield* accounts.storedFounding(northline)
+      expect(differentAddress).toEqual(empty)
+      yield* sql`UPDATE "user" SET email = 'elena@sample-supply.test' WHERE id = ${elena}`
       const reservation = { organization: northline, userId: elena }
       const eligible = yield* people.membershipOfAccount(reservation)
       expect(eligible).toEqual(

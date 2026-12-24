@@ -8,13 +8,13 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
 import { ReservedTestAccounts, reservedFirstAdmin } from "@inventory/access-host/TestAccounts"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -91,13 +91,20 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
         execute: (id) => sql`SELECT id FROM "user" WHERE id = ${id} LIMIT 1`
       })
       const reservations = yield* ReservedTestAccounts
-      const rosterFounding = (organization: OrganizationId) => {
-        const reserved = reservedFirstAdmin({ accounts: reservations, organization })
-        return SqlSchema.findOneOption({
-          Request: OrganizationId,
-          Result: StoredFounding,
-          execute: (organizationId) => {
-            const linked = sql`
+      const rosterFounding = SqlSchema.findOneOption({
+        Request: S.Struct({
+          organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization being founded" })),
+          reserved: S.Option(
+            S.Struct({
+              memberId: MemberId.pipe(S.annotateKey({ description: "The first admin's reserved membership" })),
+              userId: UserId.pipe(S.annotateKey({ description: "The account eligible to claim the reservation" })),
+              email: AccountEmail.pipe(S.annotateKey({ description: "The address the account must have verified" }))
+            })
+          ).pipe(S.annotateKey({ description: "The first admin reservation when test accounts are enabled" }))
+        }),
+        Result: StoredFounding,
+        execute: ({ organizationId, reserved }) => {
+          const linked = sql`
               SELECT organization.name, admin.id AS memberId, admin.userId
               FROM organization
               LEFT JOIN member AS admin ON admin.id = (
@@ -109,25 +116,27 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
               )
               WHERE organization.id = ${organizationId}
             `
-            if (O.isNone(reserved)) return linked
-            const { memberId, userId, email } = reserved.value
-            return sql`
+          if (O.isNone(reserved)) return linked
+          const { memberId, userId, email } = reserved.value
+          return sql`
               WITH linked AS (${linked})
               SELECT linked.name, COALESCE(linked.memberId, pending.id) AS memberId,
                      COALESCE(linked.userId, CASE WHEN pending.id IS NOT NULL THEN account.id END) AS userId
               FROM linked
               LEFT JOIN "user" AS account ON linked.memberId IS NULL AND account.id = ${userId}
-                AND account.email = ${Redacted.value(email)} AND account.emailVerified = 1
+                AND account.email = ${email} AND account.emailVerified = 1
                 AND NOT EXISTS (SELECT 1 FROM member WHERE organizationId = ${organizationId} AND userId = ${userId})
               LEFT JOIN member AS pending ON pending.id = ${memberId} AND account.id IS NOT NULL
                 AND pending.organizationId = ${organizationId} AND pending.role = 'admin'
                 AND pending.removedAt IS NULL AND pending.userId IS NULL
             `
-          }
-        })(organization)
-      }
+        }
+      })
       const storedFounding: FoundingAccountsShape["storedFounding"] = (organizationId) =>
-        rosterFounding(organizationId).pipe(
+        rosterFounding({
+          organizationId,
+          reserved: reservedFirstAdmin({ accounts: reservations, organization: organizationId })
+        }).pipe(
           Effect.catchTags({
             SqlError: (failure) => storageUnreachable({ during: "Read", failure }),
             SchemaError: () => Effect.die(Invariant.make({ message: "The D1 founding roster did not decode" }))
