@@ -2,6 +2,7 @@
  * The capture browser must not open native transports even in a world without the document script.
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -16,6 +17,12 @@ import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { transportProbe } from "./fixtures/Transport.fixture.ts"
 
 const attempt = (port: number) => `(async () => {
+  for (const rel of ["preconnect","prefetch"]) {
+    const link = document.createElement("link")
+    link.rel = rel
+    link.href = "http://transport.test:${port}/" + rel
+    document.head.append(link)
+  }
   const peers = []
   const attempts = []
   for (const host of ["127.0.0.1","transport.test"]) {

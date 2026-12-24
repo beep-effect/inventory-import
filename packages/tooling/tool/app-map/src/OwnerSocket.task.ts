@@ -2,6 +2,7 @@
  * Only the recorder opens an admitted WebSocket. No transport handle crosses the page binding.
  * @packageDocumentation
  */
+
 import * as NodeWS from "@effect/platform-node-shared/NodeWS"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

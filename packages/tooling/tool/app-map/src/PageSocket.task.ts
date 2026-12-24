@@ -2,6 +2,7 @@
  * Bridge document events to the owner. Each id belongs to exactly one frame in one browser context.
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -77,7 +78,7 @@ const entry = (input: {
     if (!live) return
     live = false
     remove()
-    notify({ type: "close", ...event })
+    notify({ type: "close", code: event.code, reason: event.reason, clean: event.clean })
   }
   const receive = (command: PageSocketRequest) => {
     if (!live) return
@@ -95,7 +96,7 @@ const entry = (input: {
     protocols,
     ended,
     active: () => live && !frame.isDetached() && !frame.page().isClosed(),
-    opened: (details) => notify({ type: "open", ...details }),
+    opened: (details) => notify({ type: "open", protocol: details.protocol, extensions: details.extensions }),
     failed: () => notify({ type: "error" }),
     send: (data) =>
       notify(

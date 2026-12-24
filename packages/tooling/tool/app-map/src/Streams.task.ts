@@ -18,6 +18,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core"
 
@@ -122,7 +123,7 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
       yield* observeOwnerSockets({
         context: input.context,
         emit: (line) => {
-          if (filter.value.test(line.url)) emit({ source: 0, ...line })
+          if (filter.value.test(line.url)) emit(Struct.assign(line, { source: 0 }))
         }
       })
       yield* Effect.scoped(

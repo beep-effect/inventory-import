@@ -88,8 +88,7 @@ const nodeRefused = refusal(
  * **Details**
  *
  * Each list names a class's own methods, so a method reached through `Object.getPrototypeOf` is the refusal too.
- * `BrowserContext.route` and `routeWebSocket` are not refusals: they run only while the guard installs itself on a
- * new context, and refuse at any other time.
+ * The guard can expose its fixed socket binding only during installation on a new context.
  *
  * @category constants
  */
@@ -101,7 +100,16 @@ export const lockedMethods = {
   /** A page's route runs before its context's; a binding hands the page a Node function. */
   Page: ["route", "routeFromHAR", "routeWebSocket", "unroute", "unrouteAll", "exposeBinding", "exposeFunction"],
   /** Removing a route removes the guard; a binding hands every page a Node function. */
-  BrowserContext: ["routeFromHAR", "unroute", "unrouteAll", "newCDPSession", "exposeBinding", "exposeFunction"],
+  BrowserContext: [
+    "route",
+    "routeWebSocket",
+    "routeFromHAR",
+    "unroute",
+    "unrouteAll",
+    "newCDPSession",
+    "exposeBinding",
+    "exposeFunction"
+  ],
   /** A browser-wide session can make a target that has no route. */
   Browser: ["newBrowserCDPSession"],
   /** Another browser, or this one served out, is not the guarded one. */
@@ -120,9 +128,8 @@ export const lockedMethods = {
  *
  * A method is a wrapper over a message to Playwright's server, and a spec that reaches an object's `_channel` sends
  * the message without the method. These are refused at the connection, before the server sees them:
- * `BrowserContext.setWebSocketInterceptionPatterns` too, except while the guard installs itself on that context. Only the
- * socket guard can register its fixed document binding at installation. A
- * DevTools session opened before the lock sends nothing after it.
+ * only the socket guard can register its fixed document binding at installation. A DevTools session opened
+ * before the lock sends nothing after it.
  *
  * @category constants
  */
@@ -130,15 +137,19 @@ export const refusedMessages = {
   APIRequestContext: ["fetch"],
   Route: ["continue"],
   Page: ["exposeBinding", "setNetworkInterceptionPatterns", "setWebSocketInterceptionPatterns"],
-  BrowserContext: ["exposeBinding", "setNetworkInterceptionPatterns", "newCDPSession"],
+  BrowserContext: [
+    "exposeBinding",
+    "setNetworkInterceptionPatterns",
+    "setWebSocketInterceptionPatterns",
+    "newCDPSession"
+  ],
   Browser: ["newBrowserCDPSession"],
   BrowserType: ["connectOverCDP"],
   LocalUtils: ["connect"],
   CDPSession: ["send", "detach"]
 } as const
 
-// The contexts whose guard is being installed right now: only they may call the context's `route` and
-// `routeWebSocket`. Nothing outside this module can add one. Compared by reference: an effect hash set would hash a
+// Only these contexts may register the guard binding. Compare by reference because an effect hash set would hash a
 // Playwright object by walking its whole client graph.
 const installing = MutableRef.make<ReadonlyArray<object>>([])
 const isInstalling = (context: unknown): boolean =>
@@ -167,21 +178,16 @@ const lock = ({
       })
 }
 
-// The guard's own `route` and `routeWebSocket`, open while it installs itself and refused at every other call.
-const gate = ({
-  owner,
-  method
-}: {
-  readonly owner: object
-  readonly method: "route" | "routeWebSocket" | "exposeBinding"
-}): void => {
+// The guard exposes one binding before a test receives the context.
+const gateBinding = (owner: object): void => {
+  const method = "exposeBinding"
   const descriptor = Object.getOwnPropertyDescriptor(owner, method)
   const original: unknown = descriptor?.value
   if (descriptor?.configurable !== true || !P.isFunction(original)) return
   const opened = gatedMethod({
     original,
-    admits: ({ self, args }) => isInstalling(self) && (method !== "exposeBinding" || args[0] === "__mapSocketRequest"),
-    refused: () => (method === "exposeBinding" ? bindingRefused : routeRefused)
+    admits: ({ self, args }) => isInstalling(self) && args[0] === "__mapSocketRequest",
+    refused: () => bindingRefused
   })
   Object.defineProperty(owner, method, { value: opened, writable: false, configurable: false })
 }
@@ -200,11 +206,13 @@ const lockers: Record<string, (prototype: object) => void> = {
     lock({ owner: prototype, methods: ["exposeBinding", "exposeFunction"], refused: bindingRefused })
   },
   BrowserContext: (prototype) => {
-    gate({ owner: prototype, method: "route" })
-    gate({ owner: prototype, method: "routeWebSocket" })
-    lock({ owner: prototype, methods: ["routeFromHAR", "unroute", "unrouteAll"], refused: routeRefused })
+    lock({
+      owner: prototype,
+      methods: ["route", "routeWebSocket", "routeFromHAR", "unroute", "unrouteAll"],
+      refused: routeRefused
+    })
     lock({ owner: prototype, methods: ["newCDPSession"], refused: cdpRefused })
-    gate({ owner: prototype, method: "exposeBinding" })
+    gateBinding(prototype)
     lock({ owner: prototype, methods: ["exposeFunction"], refused: bindingRefused })
   },
   Browser: (prototype) => lock({ owner: prototype, methods: lockedMethods.Browser, refused: cdpRefused }),
@@ -234,10 +242,9 @@ const isRefusedMessage = (input: {
   readonly params: unknown
 }): boolean =>
   input.type === "BrowserContext" &&
-  (input.method === "setWebSocketInterceptionPatterns" ||
-    (input.method === "exposeBinding" &&
-      P.isObject(input.params) &&
-      Reflect.get(input.params, "name") === "__mapSocketRequest"))
+  input.method === "exposeBinding" &&
+  P.isObject(input.params) &&
+  Reflect.get(input.params, "name") === "__mapSocketRequest"
     ? !isInstalling(input.object)
     : O.exists(R.get(refusedByType, input.type), (methods) => A.contains(methods, input.method))
 

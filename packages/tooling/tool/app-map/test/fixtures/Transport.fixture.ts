@@ -2,6 +2,7 @@
  * Count connections and datagrams independently of browser events and HTTP handlers.
  * @packageDocumentation
  */
+
 import * as Datagram from "node:dgram"
 import * as Net from "node:net"
 

@@ -57,6 +57,8 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
     > {
       const fs = yield* FileSystem.FileSystem
       const authSeen: Array<string> = []
+      const assets: string[] = []
+      const preflight: string[] = []
       // The servers open before the browser so that the browser, and every connection it holds, closes first: a
       // server's close waits for its open connections.
       // Each server learns the other's address before the browser sends anything.
@@ -64,6 +66,10 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       const app = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((request) => {
+            if (request.url === "/fixture-icon.ico" || request.url === "/receipt.txt") {
+              assets.push(request.url)
+              return HttpServerResponse.text("fixture")
+            }
             if (request.url === "/start") return HttpServerResponse.redirect(origins.auth + "/authorize")
             if (request.url === "/callback")
               return HttpServerResponse.redirect("/home", {
@@ -80,6 +86,16 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       const auth = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((request) => {
+            if (request.url === "/cors") {
+              preflight.push(request.method)
+              return HttpServerResponse.text("fixture", {
+                headers: {
+                  "access-control-allow-origin": origins.app,
+                  "access-control-allow-methods": "GET",
+                  "access-control-allow-headers": "content-type"
+                }
+              })
+            }
             authSeen.push(request.method + " " + request.url)
             if (request.url === "/authorize")
               return HttpServerResponse.redirect(origins.app + "/callback", {
@@ -98,7 +114,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       )
       origins.app = app
       origins.auth = auth
-      const { context } = yield* fixtureBrowser({ offline: true })
+      const { context } = yield* fixtureBrowser({ offline: true, ownerTransport: true })
       const appHost = new URL(app).host
       const authHost = new URL(auth).host
       const target = yield* Target.decodeEffect({
@@ -172,6 +188,35 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       signingIn = true
       yield* Effect.promise(() => page.goto(app + "/start"))
       yield* Effect.promise(() => page.getByText("Fixture home", { exact: true }).waitFor({ timeout: 8000 }))
+      const cors = yield* Effect.promise(() =>
+        page.evaluate(
+          `fetch("${auth}/cors",{headers:{"content-type":"application/json"}}).then(response=>response.text())`
+        )
+      )
+      expect(cors).toBe("fixture")
+      expect(preflight).toEqual(["OPTIONS", "GET"])
+      yield* Effect.promise(() =>
+        page.evaluate(`(() => {
+        const link = document.createElement("link")
+        link.rel = "icon"
+        link.href = "/fixture-icon.ico"
+        document.head.append(link)
+        const download = document.createElement("a")
+        download.download = "receipt.txt"
+        download.href = "/receipt.txt"
+        download.textContent = "Receipt"
+        document.body.append(download)
+      })()`)
+      )
+      const received = yield* Effect.promise(() => page.waitForEvent("download", { timeout: 4000 })).pipe(
+        Effect.forkChild
+      )
+      yield* Effect.promise(() => page.getByText("Receipt", { exact: true }).click())
+      const download = yield* Fiber.join(received)
+      expect(download.suggestedFilename()).toBe("receipt.txt")
+      const failure = yield* Effect.promise(() => download.failure())
+      expect(failure).toBeNull()
+      expect(assets).toContain("/receipt.txt")
       // The "Reads and SignIn rules only" choice: still signing in, a page on the auth host reads, sends the
       // listed sign-in call, and has an unlisted post and the listed token write held.
       yield* Effect.promise(() => page.goto(auth + "/me"))
@@ -229,6 +274,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         "GET /me",
         "POST /oauth/token"
       ])
+      expect(assets).toContain("/fixture-icon.ico")
       expect(refusals).toContainEqual(["HTTP", "Unlisted HTTP request"])
       expect(refusals).toContainEqual(["HTTP", "Unsupported HTTP response routing or stream"])
       const [har] = manifest.files

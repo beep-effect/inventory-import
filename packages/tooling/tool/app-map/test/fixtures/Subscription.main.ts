@@ -2,6 +2,7 @@
  * Run the subscription trial with the recorder’s Bun runtime.
  * @packageDocumentation
  */
+
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Config from "effect/Config"
