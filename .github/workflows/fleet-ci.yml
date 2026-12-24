@@ -705,6 +705,8 @@ jobs:
   # issue says why merges stop; it does not stop them. The whole history, so git can list the merges since that night.
   night:
     name: Report the night on main
+    # A reporting outage must not block merges when every required job passed.
+    continue-on-error: true
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
     needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, relevance, rehearsal]
     runs-on: ubuntu-latest
