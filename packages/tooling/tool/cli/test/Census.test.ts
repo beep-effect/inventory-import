@@ -21,7 +21,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
+import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import {
   answeredFloor,
   ceilingProblems,
@@ -444,11 +444,11 @@ layer(TestConsole.layer)("the ceiling through the command's program", (it) => {
       const passed = yield* TestConsole.logLines
       expect(A.last(passed)).toEqual(O.some("Every job's work is at or under 300 s at p95 on each event."))
       const failed = yield* O.none().pipe(judged(twenty(420)), Effect.flip)
-      expect(failed).toMatchObject({ _tag: "CheckFailed" })
+      expect(CheckFailed.is(failed)).toBe(true)
       const said = yield* TestConsole.errorLines
       expect(A.join(A.map(said, String), "\n")).toContain("merge_group: The root laws takes 420 s at p95")
       const part = yield* O.some(5).pipe(judged(twenty(299)), Effect.flip)
-      expect(part).toMatchObject({ _tag: "RepoError", message: expect.stringContaining("No verdict") })
+      expect(RepoError.is(part) ? part.message : "another failure").toContain("No verdict")
     })
   )
 })
