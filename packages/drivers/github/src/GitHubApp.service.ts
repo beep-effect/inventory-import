@@ -385,9 +385,9 @@ export declare namespace RepositoryName {
  *
  * **Details**
  *
- * The app credentials plus how to find the installation. Discovery from `owner` costs a JWT mint plus a paginated
- * walk of `GET /app/installations`, so supplying `installationId` is strictly cheaper. When both are omitted and the
- * app has exactly one installation, that one is used; with several, the failure names them.
+ * The {@link AppCredentials} and how to find the installation. Discovery from `owner` costs a JWT mint plus a
+ * paginated walk of `GET /app/installations`, so supplying `installationId` is strictly cheaper. When both are
+ * omitted and the app has exactly one installation, that one is used; with several, the failure names them.
  *
  * `permissions`, `repositories` and `repositoryIds` narrow the token below what the installation holds. They become
  * the JSON body of the `access_tokens` request, spelled as GitHub spells them (`repository_ids`); when none is given

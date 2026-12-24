@@ -72,9 +72,9 @@ const ReviewThreadActorType = LiteralKit(["Bot"]).pipe(
  *
  * **Details**
  *
- * GraphQL reports the actor's `__typename`; `isBot` is `true` exactly when it is `"Bot"`. The rule in {@link
- * outstanding} needs the distinction: a bot acknowledging a resolved thread owes the author nothing, a human
- * following up does.
+ * GraphQL reports the actor's `__typename`; `isBot` is `true` exactly when it is `"Bot"`. The rule in
+ * {@link outstanding} needs the distinction. A bot acknowledging a resolved thread owes the author nothing.
+ * A human following up does.
  *
  * **Example** (Describe a bot reviewer)
  *

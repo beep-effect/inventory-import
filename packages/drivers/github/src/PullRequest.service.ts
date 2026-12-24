@@ -300,9 +300,9 @@ export declare namespace MergeQueueEntryState {
  *
  * **Details**
  *
- * `headOid` and `baseOid` are the merge group's commits. GitHub leaves them empty while the {@link
- * MergeQueueEntryState} is `QUEUED` and fills them once the group is built, so they are `Option`s. With a squash
- * queue the landed commit is `headOid`.
+ * `headOid` and `baseOid` are the merge group's commits. GitHub leaves them empty while the
+ * {@link MergeQueueEntryState} is `QUEUED` and fills them once the group is built, so they are `Option`s.
+ * With a squash queue the landed commit is `headOid`.
  *
  * **Example** (Build a queued entry fixture)
  *
