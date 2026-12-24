@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:450973371ce1839a59b68f6d86cfee541553791717b0c0ac73e3d04d03fb1bee",
+  "review_key": "similar-code:review:v1:fe9a2788c6e5cad85ec45f815e4f638973cc015e89af1967936649e0c8dae4e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two scenes of the import mail's stories. confirmAgain reopens, confirms and finishes the item writes, and expects one mail to the confirmer; reverseAll takes the import back and finishes the walk. The commands and events differ and only the step that sets the actor is alike."
+}

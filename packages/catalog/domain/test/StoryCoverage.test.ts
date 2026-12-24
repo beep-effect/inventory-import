@@ -36,6 +36,7 @@ import expiryStories from "./ConfirmPlanExpiry.story.test.ts?raw"
 import deadlineRetries from "./DeadlineRetries.story.test.ts?raw"
 import groupStories from "./Group.story.test.ts?raw"
 import itemStories from "./Item.story.test.ts?raw"
+import confirmMailStories from "./MailOnConfirm.story.test.ts?raw"
 import retryStories from "./PolicyRetries.story.test.ts?raw"
 import reviewStories from "./Review.story.test.ts?raw"
 import deadlineStories from "./SuggestionDeadline.story.test.ts?raw"
@@ -73,7 +74,7 @@ const untold: {
   }
 })
 
-const stories = [reviewStories, groupStories, itemStories, expiryStories, uploadStories]
+const stories = [reviewStories, groupStories, itemStories, expiryStories, uploadStories, confirmMailStories]
 
 describe("every command and every refusal has a story", () => {
   it("the model's twenty-four commands and all their rejections are in the story files", () => {

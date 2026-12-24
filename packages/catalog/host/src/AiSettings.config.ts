@@ -99,3 +99,17 @@ export const deciderSettings = Config.all({
 export const discordBotToken = Config.schema(ModelKey, "DISCORD_BOT_TOKEN").pipe(
   Config.withDefault(O.none<Redacted.Redacted<string>>())
 )
+
+/**
+ * The Resend key for import and membership notices, stored as a redacted secret when set.
+ *
+ * **Details**
+ *
+ * An absent or whitespace-only key turns the notices off: no recipient is looked up and nothing is sent.
+ *
+ * @see {@link discordBotToken} for the team channel's own switch
+ * @category constants
+ */
+export const noticeKey = Config.schema(ModelKey, "NOTICE_RESEND_KEY").pipe(
+  Config.withDefault(O.none<Redacted.Redacted<string>>())
+)

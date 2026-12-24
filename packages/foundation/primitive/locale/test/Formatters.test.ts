@@ -165,6 +165,20 @@ describe("Formatters.dateIn and Formatters.relative", () => {
     ])
   })
 
+  it("writes a day without its year, and a time on a 24-hour clock", () => {
+    const midnight = DateTime.makeUnsafe("2026-01-02T00:07:00Z")
+    expect(
+      A.map([en, es], (formatters) => [
+        formatters.dateIn(midnight, utc, "MonthAndDay"),
+        formatters.dateIn(midnight, utc, "HourAndMinute"),
+        formatters.dateIn(evening, utc, "HourAndMinute")
+      ])
+    ).toEqual([
+      ["January 2", "00:07", "20:00"],
+      ["2 de enero", "00:07", "20:00"]
+    ])
+  })
+
   it("says a time from now as each language does", () => {
     expect(A.map([en, es], (formatters) => [formatters.relative(2, "Hour"), formatters.relative(-1, "Day")])).toEqual([
       ["in 2 hours", "yesterday"],

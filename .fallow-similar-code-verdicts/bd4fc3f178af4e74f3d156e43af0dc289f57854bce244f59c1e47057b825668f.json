@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd4fc3f178af4e74f3d156e43af0dc289f57854bce244f59c1e47057b825668f",
+  "review_key": "similar-code:review:v1:4d595867ba1372a461f6984a895088ac21e0dab51141fd13a1c170fa9ae35619",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask an allows function they are given before sending, and both send through the shared sendThroughResend; neither holds a rule of its own about who may be mailed. What they make of the answer differs. deliveryBy answers NotSent for a refused address, sends with the event's idempotency key, counts a reused key as sent and dies on any other failure so the event is delivered again. restrictedSender fails with SignInCodeUndelivered in each case, which the person signing in is told, and sends with no key."
+}
