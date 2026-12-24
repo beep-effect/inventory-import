@@ -76,7 +76,7 @@ The operator's execution on a real stage stays with Benjamin.
 **access-25 and catalog-45 built for tests.** [Joining](../../../packages/access/domain/test/MailOnAdd.story.test.ts)
 addresses the new account once. [Confirming and taking back](../../../packages/catalog/domain/test/MailOnConfirm.story.test.ts)
 address the acting member in the import's organization with the counts on each event. Replaying the same trigger
-keeps its key. The [restricted sender](../../../apps/inventory/test/server/Mailer.test.ts) uses the distilled Resend
+keeps its key. The [restricted sender](https://github.com/beep-effect/inventory-import/blob/0c3df6cb64a1e18c8bc4b9afba1f645697cc238a/apps/inventory/test/server/Mailer.test.ts) uses the distilled Resend
 client with a synthetic HTTP transport. It sends each event key as the idempotency header, accepts a duplicate
 and does no work without a sender or for a disallowed address. Substituting the admin for the new member, dropping
 the event sequence and removing the header each broke the corresponding test.

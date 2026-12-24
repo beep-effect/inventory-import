@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c6e68f363dbabb02ef27965354f79035ec2ceb06700b0cbbce5b93c1315a73f",
+  "review_key": "similar-code:review:v1:657d79796c6ee5a2a5896f83448720a127ff41e5cad9ad96d70c2c99b911f049",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build the words of an import notice for a test. takenBack takes the confirm's date and the removed, restored and kept counts of an ImportTakenBack notice; complete takes the four counts of an ImportIn notice. The cases share no count, so one builder would only choose between them."
+}

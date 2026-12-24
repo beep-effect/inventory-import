@@ -6,6 +6,7 @@
 
 import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
@@ -24,8 +25,11 @@ import * as OrganizationFounded from "@inventory/access-domain/Organization/even
 import { Mailer } from "@inventory/access-domain/People/Mailer.external"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import type { NoticeRecipientsShape } from "@inventory/kernel/NoticeRecipients"
+import { NoticeRecipients, NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
+import { DisplayName } from "@inventory/kernel/Text"
 
-import { MailOnAdd, mailOnAdd } from "../src/People/MailOnAdd.policy.ts"
+import { MailOnAdd, MailOnAddLive } from "../src/People/MailOnAdd.policy.ts"
 
 class PeopleNotices extends Domain.Model("PeopleNotices", {
   aggregates: [Organization, Member, MemberAccount],
@@ -37,18 +41,27 @@ const by = MemberId.make("ana")
 const userId = UserId.make("u-bo")
 const memberId = MemberId.make("bo")
 const organization = Organization.ref(organizationId)
+const organizationName = DisplayName.make("Example Works (test)")
 const added = {
   organizationId,
+  organizationName,
   by,
   role: "editor",
   key: `Organization/${organizationId}/2`
 } as const
 const accepted = { delivery: "Sent" } as const
 const recipient = AccountEmail.decodeOption("bo@example.test")
+const recipients = Layer.sync(NoticeRecipients, () => {
+  const recipientOf: NoticeRecipientsShape["recipientOf"] = (asked) =>
+    Effect.succeed(
+      asked.organizationId === organizationId && asked.memberId === memberId
+        ? O.map(recipient, (email) => ({ email, organizationName }))
+        : O.none()
+    )
+  return NoticeRecipients.of({ recipientOf })
+})
 const members = Story.make(PeopleNotices, {
-  layer: mailOnAdd((scope) =>
-    Effect.succeed(scope.organizationId === organizationId && scope.userId === userId ? recipient : O.none())
-  ),
+  layer: MailOnAddLive.pipe(Layer.provide(recipients)),
   stub: [Mailer]
 })
 const input = { organizationId, memberId, userId, role: "editor" } as const
@@ -87,5 +100,15 @@ it.effect("mails the joined account once, even when an admin repeats the additio
   )
 )
 it.effect("does not send an addition notice without that account in the organization", () =>
-  Story.make(PeopleNotices, { layer: mailOnAdd(() => Effect.succeedNone), stub: [Mailer] })(...join)
+  Story.make(PeopleNotices, {
+    layer: MailOnAddLive.pipe(Layer.provide(NoticeRecipientsEmpty)),
+    stub: [Mailer]
+  })(...join)
+)
+it.effect("mails nobody who joined before the policy was served", () =>
+  members(
+    join[0],
+    Story.given(organization, JoinCounted.Event.make({ memberId, userId, role: "editor", by })),
+    Story.then(organization)
+  )
 )

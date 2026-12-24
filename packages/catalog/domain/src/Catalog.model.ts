@@ -26,6 +26,7 @@ import type { WorkflowEngine } from "effect/workflow/WorkflowEngine"
 import * as Domain from "@alchemy.run/domain"
 import type * as Model from "@alchemy.run/domain/Model"
 
+import type { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import type { CallAllowance } from "./Answer/CallAllowance.external.ts"
@@ -83,8 +84,11 @@ import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.t
 import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.ts"
 import { ImportHistoryWriter, ImportHistoryWriterLive } from "./Import/ImportHistoryWriter.projection.ts"
 import type { ImportListStore } from "./Import/ImportListStore.port.ts"
+import type { ImportMailer } from "./Import/ImportMailer.external.ts"
+import { ImportNoticeRecipient } from "./Import/ImportNoticeRecipient.view.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { ItemsSettled, ItemsSettledLive } from "./Import/ItemsSettled.view.ts"
+import { MailOnConfirm, MailOnConfirmLive } from "./Import/MailOnConfirm.policy.ts"
 import { PastImports, PastImportsLive } from "./Import/PastImports.query.ts"
 import { TakeBackPreview, TakeBackPreviewLive } from "./Import/TakeBackPreview.query.ts"
 import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts"
@@ -142,7 +146,7 @@ export class Catalog extends Domain.Model(
   {
     aggregates: [Import, Row, Group, Item, Upload],
     decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
-    views: [ImportStatus, ItemsSettled],
+    views: [ImportStatus, ImportNoticeRecipient, ItemsSettled],
     streams: [ImportActs, ImportHistory],
     projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems, SuggestionPass],
@@ -152,7 +156,8 @@ export class Catalog extends Domain.Model(
       SuggestOnAsk,
       SuggestionDeadline,
       UploadDeadline,
-      TellTheChannel
+      TellTheChannel,
+      MailOnConfirm
     ],
     queries: [
       ImportReview,
@@ -234,8 +239,9 @@ export class Catalog extends Domain.Model(
  * and `ItemsBySku` ask (`ItemPages`), the lists of confirmed imports and of the values imports wrote, which
  * `PastImports` and `ImportChanges` read (`ImportListStore`), and what a suggestion pass calls: where suggestions are
  * kept (`SuggestionStore`), the model that suggests (`Suggester`), whether it can be asked (`SuggesterStatus`),
- * the scorer (`Decider`), whether it can be asked (`DeciderStatus`), and the day's allowance of calls (`CallAllowance`). A host gives these
- * dependencies. The model supplies its own aggregates, views and streams.
+ * the scorer (`Decider`), whether it can be asked (`DeciderStatus`), the day's allowance of calls (`CallAllowance`),
+ * and what the import mail needs: who receives it (`NoticeRecipients`) and its sender (`ImportMailer`). A host gives
+ * these dependencies. The model supplies its own aggregates, views and streams.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services
@@ -259,6 +265,8 @@ export type CatalogModelPorts =
   | Context.Service.Identifier<typeof CallAllowance>
   | Context.Service.Identifier<typeof TeamChannel>
   | TeamChannelSetting
+  | NoticeRecipients
+  | Context.Service.Identifier<typeof ImportMailer>
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -316,6 +324,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     TakeBackItemsLive,
     TakeBackItemsOnTakenBackLive,
     TellTheChannelLive,
+    MailOnConfirmLive,
     SuggestionPassLive,
     SuggestOnAskLive,
     SuggestionDeadlineLive,
