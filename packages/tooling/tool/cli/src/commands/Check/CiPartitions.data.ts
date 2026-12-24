@@ -17,7 +17,7 @@ import {
   PartitionReach,
   PartitionWork,
   RunnerSettings,
-  SlowShard
+  SlowSet
 } from "./CiPartition.schema.ts"
 
 /**
@@ -38,12 +38,12 @@ const packageChecks = ({ times, workers = 1 }: { readonly times: string; readonl
     times: O.some(times)
   })
 
-/** The slow tests: two tasks at a time, two test workers each, 25 minutes. */
-const slowTests = (times: string) =>
+/** The slow tests: two tasks at a time, two test workers by default (three for the app's sets), 25 minutes. */
+const slowTests = ({ times, workers = 2 }: { readonly times: string; readonly workers?: number }) =>
   RunnerSettings.make({
     timeoutMinutes: 25,
     concurrency: O.some(2),
-    vitestWorkers: O.some(2),
+    vitestWorkers: O.some(workers),
     forced: true,
     sharedCache: true,
     continueOnFailure: true,
@@ -169,7 +169,9 @@ export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"
   { id: "laws-ledgers", name: "The root laws, the three longest" },
   { id: "laws-ledgers", name: "The root laws, promises and the ledgers" },
   { id: "laws-scratch", name: "The root laws, the scratchpad's tests" },
-  { id: "laws-scratch", name: "The root laws, the shared parse and the scratchpad" }
+  { id: "laws-scratch", name: "The root laws, the shared parse and the scratchpad" },
+  { id: "slow-app-first", name: "The app's slow tests, the first half" },
+  { id: "slow-others", name: "The app's slow tests, the second half" }
 ]
 
 /**
@@ -207,7 +209,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:second"],
       selection: PackageSelection.cases.Named.make({ packages: ["@beep/repo-cli"] }),
-      slowShard: O.none(),
+      slowSet: O.none(),
       extras: ["Ripgrep"]
     }),
     runner: packageChecks({ times: "turbo-runs-cli-tests-second", workers: 3 }),
@@ -433,7 +435,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({
       tasks: ["check", "lint", "test"],
       selection: PackageSelection.cases.Named.make({ packages: [screens] }),
-      slowShard: O.none(),
+      slowSet: O.none(),
       extras: []
     }),
     runner: packageChecks({ times: "turbo-runs-web" }),
@@ -448,43 +450,58 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
       selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"], folders: [] }),
-      slowShard: O.none(),
+      slowSet: O.none(),
       extras: ["DataGrid"]
     }),
-    runner: slowTests("turbo-runs-slow"),
+    runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
     weight: 363,
     alone: O.none()
   }),
   Partition.make({
     id: "slow-others",
-    name: "The app's slow tests, the second half",
+    name: "The app's slow tests, the second set",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
       selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
-      slowShard: O.some(SlowShard.make({ index: 2, count: 2, package: "@inventory/app", task: "test:slow" })),
+      slowSet: O.some(SlowSet.make({ set: "second", package: "@inventory/app", task: "test:slow" })),
       extras: []
     }),
-    runner: slowTests("turbo-runs-slow-others"),
+    runner: slowTests({ times: "turbo-runs-slow-others", workers: 3 }),
     reach: profiled("slow"),
-    weight: 450, // Estimate until the next census.
-    alone: O.none()
+    weight: 183, // Estimate until the next census.
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
     id: "slow-app-first",
-    name: "The app's slow tests, the first half",
+    name: "The app's slow tests, the first set",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow"],
       selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
-      slowShard: O.some(SlowShard.make({ index: 1, count: 2, package: "@inventory/app", task: "test:slow" })),
+      slowSet: O.some(SlowSet.make({ set: "first", package: "@inventory/app", task: "test:slow" })),
       extras: []
     }),
-    runner: slowTests("turbo-runs-slow-2"),
+    runner: slowTests({ times: "turbo-runs-slow-2", workers: 3 }),
     reach: profiled("slow"),
-    weight: 450, // Estimate until the next census.
-    alone: O.some("the app's write-limits test takes most of this half on a cold run and is given the runner alone")
+    weight: 183, // Estimate until the next census.
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
+  }),
+  Partition.make({
+    id: "slow-app-third",
+    name: "The app's slow tests, the third set",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:slow"],
+      selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
+      slowSet: O.some(SlowSet.make({ set: "third", package: "@inventory/app", task: "test:slow" })),
+      extras: []
+    }),
+    runner: slowTests({ times: "turbo-runs-slow-3", workers: 3 }),
+    reach: profiled("slow"),
+    weight: 183, // Estimate until the next census.
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
     id: "two-reviewers",
@@ -512,7 +529,7 @@ export const partitions: ReadonlyArray<Partition> = [
     id: "prove",
     name: "The model's proofs",
     required: "Proofs",
-    work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowShard: O.none(), extras: [] }),
+    work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
     weight: 342,
@@ -525,7 +542,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({
       tasks: ["verify"],
       selection: all,
-      slowShard: O.none(),
+      slowSet: O.none(),
       ahead: O.some(catalogDomain),
       extras: []
     }),
@@ -538,7 +555,7 @@ export const partitions: ReadonlyArray<Partition> = [
     id: "fold",
     name: "The model against the review region",
     required: "Proofs",
-    work: PartitionWork.cases.Turbo.make({ tasks: ["fold"], selection: all, slowShard: O.none(), extras: [] }),
+    work: PartitionWork.cases.Turbo.make({ tasks: ["fold"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-fold", propertyRuns: "Full" }),
     reach: profiled("fold"),
     weight: 452,
@@ -551,7 +568,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({
       tasks: ["mutants:sample"],
       selection: all,
-      slowShard: O.none(),
+      slowSet: O.none(),
       ahead: O.some(catalogDomain),
       extras: []
     }),
@@ -567,7 +584,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({
       tasks: ["reason"],
       selection: PackageSelection.cases.Named.make({ packages: ["@inventory/ontology"] }),
-      slowShard: O.none(),
+      slowSet: O.none(),
       extras: ["JavaFromPin"]
     }),
     runner: plain(20),

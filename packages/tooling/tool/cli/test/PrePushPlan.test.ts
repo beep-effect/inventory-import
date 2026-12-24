@@ -332,14 +332,19 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       env: R.singleton("VITEST_MAX_WORKERS", "1")
     },
     {
-      name: "CI slow tests (1/2)",
+      name: "CI slow tests (first)",
       args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
-      env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "1/2" }
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "first" }
     },
     {
-      name: "CI slow tests (2/2)",
+      name: "CI slow tests (second)",
       args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
-      env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "2/2" }
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "second" }
+    },
+    {
+      name: "CI slow tests (third)",
+      args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "third" }
     },
     {
       name: "CI slow tests (other workspaces)",
@@ -411,8 +416,9 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI packages (modeling packages)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
-  "CI slow tests (1/2)": [2, 2],
-  "CI slow tests (2/2)": [2, 2],
+  "CI slow tests (first)": [2, 2],
+  "CI slow tests (second)": [2, 2],
+  "CI slow tests (third)": [2, 2],
   "CI slow tests (other workspaces)": [2, 2],
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
@@ -531,7 +537,7 @@ describe("the push's plan", () => {
       expect(A.map(withDocuments, checked)).toEqual(A.map(today(true), checked))
       // The slow tests' own words still reach vitest, after turbo's -- and past the runner's.
       expect(
-        A.findFirst(without, (step) => step.name === "CI slow tests (1/2)").pipe(O.map((step) => step.args))
+        A.findFirst(without, (step) => step.name === "CI slow tests (first)").pipe(O.map((step) => step.args))
       ).toEqual(
         O.some([
           "run",
@@ -612,7 +618,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 21 of 32 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 21 of 33 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -641,7 +647,7 @@ describe("a step's environment", () => {
   it("keeps the clone home, short lease TMPDIR and read-only shared cache when a step requests overrides", () => {
     const step: PrePushStep = {
       ...rootLaws,
-      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SHARD: "1/2" }
+      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SET: "first" }
     }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
@@ -659,7 +665,7 @@ describe("a step's environment", () => {
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
       TMPDIR: "/cache/beep/t/k3",
-      SLOW_SHARD: "1/2",
+      SLOW_SET: "first",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
       BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
@@ -1250,8 +1256,9 @@ describe("the push's widths on this host's budget", () => {
         ["CI static reference", "no turbo", "no turbo"],
         ["CI kit and Result controls", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
-        ["CI slow tests (1/2)", "2x2", "2x2"],
-        ["CI slow tests (2/2)", "2x2", "2x2"],
+        ["CI slow tests (first)", "2x2", "2x2"],
+        ["CI slow tests (second)", "2x2", "2x2"],
+        ["CI slow tests (third)", "2x2", "2x2"],
         ["CI slow tests (other workspaces)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],

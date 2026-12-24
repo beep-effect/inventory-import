@@ -57,6 +57,7 @@ export const PartitionId = LiteralKit([
   "slow-grid",
   "slow-others",
   "slow-app-first",
+  "slow-app-third",
   "two-reviewers",
   "journeys-second",
   "prove",
@@ -109,6 +110,7 @@ export declare namespace PartitionId {
     | "slow-grid"
     | "slow-others"
     | "slow-app-first"
+    | "slow-app-third"
     | "two-reviewers"
     | "journeys-second"
     | "prove"
@@ -281,35 +283,56 @@ export declare namespace PackageSelection {
 }
 
 /**
- * The part of one package task a partition's SLOW_SHARD takes
+ * Which set of a package task's slow tests a partition runs
+ *
+ * @see {@link SlowSetName.Encoded} for the input alternatives including `"first"` and `"second"`
+ * @category models
+ */
+// literal-case: SLOW_SET environment values read by the app's slow Vitest config
+export const SlowSetName = LiteralKit(["first", "second", "third"]).pipe(
+  $I.annotate("SlowSetName", { description: "Which set of a package task's slow tests a partition runs" })
+)
+
+export type SlowSetName = typeof SlowSetName.Type
+
+export declare namespace SlowSetName {
+  /**
+   * `SlowSetName` as it is written.
+   *
+   * @see {@link SlowSetName} for the schema that distinguishes the cases including `"first"` and `"second"`
+   * @category models
+   */
+  export type Encoded = "first" | "second" | "third"
+}
+
+/**
+ * The named set of one package task a partition's SLOW_SET takes
  *
  * **Details**
  *
- * `SLOW_SHARD` is `<index>/<count>` for the whole turbo run, and only the named package's task reads it: that task
- * runs one part of its files, every other task of the run runs whole.
+ * `SLOW_SET` names a set of files for the whole turbo run, and only the named package's task reads it: that task runs
+ * one set of its files, every other task of the run runs whole.
  *
- * @see {@link SlowShard.Encoded} for fields such as `index` and `count`
+ * @see {@link SlowSet.Encoded} for fields such as `set` and `package`
  * @category models
  */
-export class SlowShard extends S.Opaque<SlowShard, { readonly brand: unique symbol }>()(
+export class SlowSet extends S.Opaque<SlowSet, { readonly brand: unique symbol }>()(
   S.Struct({
-    index: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "Which part, counted from 1" })),
-    count: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "How many parts there are" })),
-    package: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace whose task reads SLOW_SHARD" })),
+    set: SlowSetName.pipe(S.annotateKey({ description: "Which named set of slow files this partition runs" })),
+    package: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace whose task reads SLOW_SET" })),
     task: S.NonEmptyString.pipe(S.annotateKey({ description: "The task that reads it" }))
-  }).pipe($I.annotate("SlowShard", { description: "The part of one package task a partition's SLOW_SHARD takes" }))
+  }).pipe($I.annotate("SlowSet", { description: "The named set of one package task a partition's SLOW_SET takes" }))
 ) {}
 
-export declare namespace SlowShard {
+export declare namespace SlowSet {
   /**
-   * The encoded value of `SlowShard`, written out.
+   * The encoded value of `SlowSet`, written out.
    *
-   * @see {@link SlowShard} for the schema that checks fields such as `index` and `count`
+   * @see {@link SlowSet} for the schema that checks fields such as `set` and `package`
    * @category models
    */
   export interface Encoded {
-    readonly index: number
-    readonly count: number
+    readonly set: SlowSetName.Encoded
     readonly package: string
     readonly task: string
   }
@@ -537,7 +560,7 @@ export declare namespace StartedJob {
  * **Details**
  *
  * `Packages` is `check packages`, the CI tier's package tasks, for the selected workspaces; `Turbo` is `turbo run`
- * of named tasks for the selected workspaces, with an optional `SLOW_SHARD` and an optional workspace that starts
+ * of named tasks for the selected workspaces, with an optional `SLOW_SET` and an optional workspace that starts
  * `ahead`; `Laws` is the selected laws of one half of the root laws; `Journeys` is browser journeys, one after
  * another; `Started` is a job of its own that runs its own steps, which the plan starts or leaves out and no matrix
  * holds. Each of the first two carries the steps it runs beside its main one.
@@ -555,7 +578,7 @@ export const PartitionWork = S.TaggedUnion({
       S.annotateKey({ description: "The turbo tasks, in the order turbo is given them" })
     ),
     selection: PackageSelection,
-    slowShard: S.OptionFromNullOr(SlowShard),
+    slowSet: S.OptionFromNullOr(SlowSet),
     ahead: S.NonEmptyString.pipe(
       S.OptionFromNullOr,
       S.annotateKey({
@@ -612,7 +635,7 @@ export declare namespace PartitionWork {
    */
   export namespace Turbo {
     /**
-     * The `Turbo` case of `PartitionWork` in its serialized form, with `tasks`, `selection`, `slowShard`, `ahead`,
+     * The `Turbo` case of `PartitionWork` in its serialized form, with `tasks`, `selection`, `slowSet`, `ahead`,
      * `extras`.
      *
      * @category models
@@ -621,7 +644,7 @@ export declare namespace PartitionWork {
       readonly _tag: "Turbo"
       readonly tasks: ReadonlyArray<string>
       readonly selection: PackageSelection.Encoded
-      readonly slowShard: SlowShard.Encoded | null
+      readonly slowSet: SlowSet.Encoded | null
       readonly ahead: string | null
       readonly extras: ReadonlyArray<PartitionExtra.Encoded>
     }

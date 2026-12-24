@@ -473,7 +473,7 @@ copied tests included, with no override.
   workspace's task of the full tier (`check`, `lint`, `test`, `build`, `prove`, `verify`, `fold`, `mutants:sample`,
   `test:slow`, `test:live`, `reason`) that it has a script for, and each half of the root laws, is held by exactly one
   partition of `packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`: whole, or by partitions that run
-  every part of it (`SLOW_SHARD`), each part once. It refuses a unit no partition holds, a unit held twice, a partition
+  every set of it (`SLOW_SET`), each set once. It refuses a unit no partition holds, a unit held twice, a partition
   that names a workspace the repository does not have, a profile rule that does not exist or names one, and an id two
   partitions share. A package added to the repository lands in the partition that takes every package the others
   leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.

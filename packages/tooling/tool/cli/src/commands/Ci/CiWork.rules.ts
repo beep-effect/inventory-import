@@ -34,9 +34,7 @@ const variablesOf = (input: { readonly partition: Partition; readonly shortPrope
   const { runner, work } = input.partition
   return R.getSomes({
     VITEST_MAX_WORKERS: O.map(runner.vitestWorkers, (count) => `${count}`),
-    SLOW_SHARD: PartitionWork.guards.Turbo(work)
-      ? O.map(work.slowShard, (shard) => `${shard.index}/${shard.count}`)
-      : O.none(),
+    SLOW_SET: PartitionWork.guards.Turbo(work) ? O.map(work.slowSet, (slowSet) => slowSet.set) : O.none(),
     PROPERTY_RUNS:
       input.shortProperties && runner.propertyRuns === "ShortWhileNoCache" ? O.some("short") : O.none<string>()
   })

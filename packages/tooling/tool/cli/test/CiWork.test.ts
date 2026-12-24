@@ -59,7 +59,7 @@ describe("workRuns", () => {
           ...["--summarize", "--continue", "--concurrency=2", "--force"]
         ],
         folder: ".",
-        env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "2/2" }
+        env: { VITEST_MAX_WORKERS: "3", SLOW_SET: "second" }
       })
     ])
   })

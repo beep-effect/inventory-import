@@ -7,7 +7,7 @@
  * The law reads the workspaces and the laws, never the workflow. A unit of work is one workspace's task among the full
  * tier's (`CheckTier.tierTasks("full")`) that the workspace has a script for, each law of the root half as turbo runs
  * it (`lawTasks`), and the documentation half of the laws. Each is held once: by
- * one partition whole, or by partitions that run every part of it (`SLOW_SHARD`), each part once. A package added to
+ * one partition whole, or by partitions that run every set of it (`SLOW_SET`), each set once. A package added to
  * the repository lands in the partition whose selection takes every other one; a partition that names a workspace
  * the repository does not have or a law that is not one of its half, a profile rule that names one, or an id given
  * twice is refused too.
@@ -17,7 +17,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -35,7 +34,7 @@ import type { ProfileJob, ProfilePackage } from "../Check/CheckProfile.schema.ts
 import { JobRule, jobs } from "../Check/CheckProfile.schema.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
-import { PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { PackageSelection, PartitionReach, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { lawNamesOf, lawsHeldBy, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
 
@@ -280,11 +279,11 @@ export declare namespace CiPartitionsFinding {
     | SameId.Encoded
 }
 
-/** One partition's hold on a unit of work: the whole of it, or one part of so many. */
+/** One partition's hold on a unit of work: the whole of it, or one named set of it. */
 interface Holding {
   readonly unit: string
   readonly partition: PartitionId
-  readonly part: O.Option<{ readonly index: number; readonly count: number }>
+  readonly part: O.Option<SlowSetName>
 }
 
 /** The words the documentation half of the laws is held under. */
@@ -304,7 +303,7 @@ const holdingsOfTasks = (input: {
     )
   )
 
-const whole = () => () => O.none<{ readonly index: number; readonly count: number }>()
+const whole = () => () => O.none<SlowSetName>()
 
 /** Every unit of work a partition holds, among the workspaces and the laws given. */
 const holdingsOf =
@@ -323,14 +322,14 @@ const holdingsOf =
           tasks: CheckTier.tierTasks("ci"),
           part: whole
         }),
-      Turbo: ({ tasks, selection, slowShard }) =>
+      Turbo: ({ tasks, selection, slowSet }) =>
         holdingsOfTasks({
           partition,
           packages: partitionWorkspaces({ packages, selection }),
           tasks,
           part: (pkg) => (task) =>
-            O.filter(slowShard, (shard) => shard.package === pkg.name && shard.task === task).pipe(
-              O.map((shard) => ({ index: shard.index, count: shard.count }))
+            O.filter(slowSet, (entry) => entry.package === pkg.name && entry.task === task).pipe(
+              O.map((entry) => entry.set)
             )
         }),
       Laws: ({ shard }) =>
@@ -346,10 +345,9 @@ const holdingsOf =
     })(partition.work)
   }
 
-/** Whether the parts of a unit are each of one count, each index from 1 to it once. */
-const partsComplete = (parts: ReadonlyArray<{ readonly index: number; readonly count: number }>): boolean =>
-  A.every(parts, (part) => part.count === parts.length) &&
-  A.every(A.makeBy(parts.length, Num.increment), (index) => A.some(parts, (part) => part.index === index))
+/** Whether the named sets held for a unit cover every set name in `SlowSetName`. */
+const setsComplete = (parts: ReadonlyArray<SlowSetName>): boolean =>
+  A.every(SlowSetName.literals, (name) => A.contains(parts, name))
 
 /** What one unit of work's holds come to: nothing when it is held once, else the finding. */
 const verdict = (input: {
@@ -362,13 +360,11 @@ const verdict = (input: {
   const parts = A.flatMap(holdings, (holding) => O.toArray(holding.part))
   if (parts.length < holdings.length)
     return holdings.length === 1 ? O.none() : O.some(CiPartitionsFinding.cases.Twice.make({ unit: name, held }))
-  const indices = A.map(parts, (part) => part.index)
-  if (A.dedupe(indices).length < indices.length)
-    return O.some(CiPartitionsFinding.cases.Twice.make({ unit: name, held }))
-  return partsComplete(parts) ? O.none() : O.some(CiPartitionsFinding.cases.Missing.make({ unit: name, held }))
+  if (A.dedupe(parts).length < parts.length) return O.some(CiPartitionsFinding.cases.Twice.make({ unit: name, held }))
+  return setsComplete(parts) ? O.none() : O.some(CiPartitionsFinding.cases.Missing.make({ unit: name, held }))
 }
 
-/** The workspace names a partition gives, in its selection and its shard. */
+/** The workspace names a partition gives, in its selection and its slow set. */
 const namesOf = (partition: Partition): ReadonlyArray<string> => {
   const ofSelection = PackageSelection.match({
     All: () => A.empty<string>(),
@@ -378,11 +374,11 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
   })
   return PartitionWork.match({
     Packages: ({ selection }) => ofSelection(selection),
-    Turbo: ({ selection, slowShard }) =>
+    Turbo: ({ selection, slowSet }) =>
       A.appendAll(
         ofSelection(selection),
-        slowShard.pipe(
-          O.map((shard) => shard.package),
+        slowSet.pipe(
+          O.map((entry) => entry.package),
           O.toArray
         )
       ),

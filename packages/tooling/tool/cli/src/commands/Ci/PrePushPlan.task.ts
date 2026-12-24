@@ -1,6 +1,6 @@
 /**
  * The local execution of the pull request workflow jobs. Every step is selected by the same plan as Actions
- * (`ci plan`, from the partition table), and each step's workspace filters and slow-test halves are read from that
+ * (`ci plan`, from the partition table), and each step's workspace filters and slow-test sets are read from that
  * table. Workflow fingerprints make a change in the hosted plan an explicit review of this projection.
  * @packageDocumentation
  */
@@ -65,7 +65,7 @@ const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...
 // Every turbo step goes through the check's runner, which counts it among the host's runs and gives it its widths.
 const checked = (args: ReadonlyArray<string>) => beep("check", "run", "--", "turbo", "run", ...args)
 const packageOptions = ["--summarize", "--continue"]
-// CI's halves start in separate checkouts. Reusing Vitest's timings here would reorder the second half.
+// CI's sets start in separate checkouts. Reusing Vitest's timings here would reorder every set after the first.
 const slowOptions = [...packageOptions, "--", "--no-cache"]
 // A step's widths are ceilings, which the host's budget and the runs beside the push may lower and never raise.
 const lawsWidth = Ceilings.make({ turbo: 10, vitest: O.some(1) })
@@ -276,16 +276,26 @@ const filtersOf = Effect.fn("PrePush.filters")(function* (
   return packageFilters(selection.value)
 })
 
-/** A partition's `SLOW_SHARD`, `<index>/<count>`, as the table gives it to CI's job. */
-const slowShardOf = Effect.fn("PrePush.slowShard")(function* (
+/** The partitions that run the app's slow tests, one for each set of its files. */
+const slowSetPartitions: ReadonlyArray<PartitionId> = ["slow-app-first", "slow-others", "slow-app-third"]
+
+/** The step of one set of the app's slow tests: its workspaces and its `SLOW_SET`, as the table gives CI's job both. */
+const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
   partition: PartitionId
-): Effect.fn.Return<string, RepoError> {
-  const shard = partitionOf({ table: partitions, partition }).pipe(
-    O.flatMap((found) => (PartitionWork.guards.Turbo(found.work) ? found.work.slowShard : O.none()))
+): Effect.fn.Return<PrePushStep, RepoError> {
+  const filters = yield* filtersOf(partition)
+  const slowSet = partitionOf({ table: partitions, partition }).pipe(
+    O.flatMap((found) => (PartitionWork.guards.Turbo(found.work) ? found.work.slowSet : O.none()))
   )
-  if (O.isNone(shard))
-    return yield* RepoError.make({ path: partition, message: "The partition table gives this partition no SLOW_SHARD" })
-  return `${shard.value.index}/${shard.value.count}`
+  if (O.isNone(slowSet))
+    return yield* RepoError.make({ path: partition, message: "The partition table gives this partition no SLOW_SET" })
+  const { set } = slowSet.value
+  return {
+    name: `CI slow tests (${set})`,
+    args: checked(["test:slow", ...filters, ...slowOptions]),
+    env: R.singleton("SLOW_SET", set),
+    ceilings: twoWorkers
+  }
 })
 
 /** The tasks `web` runs when the plan carries no narrowed list for it. */
@@ -433,7 +443,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow: A.some(["slow-grid", "slow-others", "slow-app-first"] as const, runs),
+    slow: runs("slow-grid") || A.some(slowSetPartitions, runs),
     reviewers: runs("two-reviewers"),
     prove: runs("prove"),
     verify: runs("verify"),
@@ -450,11 +460,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const web = selected.web
   const restSteps = yield* restPackageSteps(plan)
   const webFilters = yield* filtersOf("web")
-  const firstHalfFilters = yield* filtersOf("slow-app-first")
-  const secondHalfFilters = yield* filtersOf("slow-others")
+  const slowSetSteps = yield* Effect.forEach(slowSetPartitions, slowSetStep, { concurrency: 1 })
   const slowOthersFilters = yield* filtersOf("slow-grid")
-  const firstHalf = yield* slowShardOf("slow-app-first")
-  const secondHalf = yield* slowShardOf("slow-others")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
     [true, [{ name: "CI domain verification", args: beep("check", "verification", "--base", base) }]],
@@ -472,18 +479,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     [
       selected.slow,
       [
-        {
-          name: `CI slow tests (${firstHalf})`,
-          args: checked(["test:slow", ...firstHalfFilters, ...slowOptions]),
-          env: R.singleton("SLOW_SHARD", firstHalf),
-          ceilings: twoWorkers
-        },
-        {
-          name: `CI slow tests (${secondHalf})`,
-          args: checked(["test:slow", ...secondHalfFilters, ...slowOptions]),
-          env: R.singleton("SLOW_SHARD", secondHalf),
-          ceilings: twoWorkers
-        },
+        ...slowSetSteps,
         {
           name: "CI slow tests (other workspaces)",
           args: checked(["test:slow", ...slowOthersFilters, ...slowOptions]),

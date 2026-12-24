@@ -115,11 +115,11 @@ const beforeWeek = [
   ["The search of the model", 35],
   ["Check and test the catalog's screens", 32],
   ["Check, test and build (drivers)", 32],
-  ["The app's slow tests, the first half", 30],
+  ["The app's slow tests, the first set", 30],
   ["The plan of this run", 28],
   ["A sample of the models' mutants", 22],
   ["The model's proofs", 22],
-  ["The app's slow tests, the second half", 20],
+  ["The app's slow tests, the second set", 20],
   ["The root laws, the shared parse, the scratchpad and the tests' configs", 20],
   ["Two reviewers on one draft", 18],
   ["Preview", 16],
@@ -134,7 +134,8 @@ const beforeWeek = [
   ["The root laws, the schema operations", 0],
   ["The root laws, the configs", 0],
   ["The root laws, the companion links", 0],
-  ["Username and import series", 0]
+  ["Username and import series", 0],
+  ["The app's slow tests, the third set", 0]
 ] as const
 
 /**

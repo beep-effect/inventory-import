@@ -139,7 +139,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
 - **Package checks run two tasks at a time.** The CLI and catalog domain pair and the mutant sample use two test workers per task. Other package checks use one. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
   `--concurrency=2` and `--continue` so a failed task leaves the others running.
-  Slow tests use two workers per task. With one worker the app ran its slow files one after another on
+  Slow tests use two workers per task, and the app's three named sets (`SLOW_SET`: `first`, `second`, `third`) use
+  three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups
   selected by `--part`. They cover the CLI with the catalog domain (`rest-longest`), drivers (`rest-drivers`),
@@ -148,9 +149,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
   checks that each file belongs to exactly one set.
-  Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
-  The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares both lists
-  with the files on disk, so a missing or repeated file fails the fast tests. The third partition runs the other
+  Four partitions cover the slow tests. Three split the app's files into named sets (`slow-app-first`, `slow-others`
+  holding `second` and the live test, and `slow-app-third`).
+  The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
+  three lists
+  with the files on disk, so a missing or repeated file fails the fast tests. The fourth partition runs the other
   workspaces' slow tests and the data grid journey when selected.
   The username and import-series journeys run together on a second runner whenever the two reviewers run.
   The `model` matrix runs proofs, the search, the fold and the mutant sample. The catalog sample starts in one
