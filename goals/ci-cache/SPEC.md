@@ -35,12 +35,13 @@ ci-speed's constraints hold, the workstation's conditions above all
 
 Moved from ci-speed's acceptance as written there:
 
-- [ ] This repository reads and writes its own team on the Worker and no other: a request with this team's token
-      for team `beep` is refused (403), shown once with `curl`. Not as worded: the read token was refused a write to
-      its own team (403); the request for team `beep` was not sent ([PLAN](PLAN.md), closing note).
+- [x] This repository reads and writes its own team on the Worker and no other: a request with this team's token
+      for team `beep` is refused (403), shown once with `curl`. [Read-token responses and inventory writes](history/2026-12-22-team-and-replay.md#team-boundary).
 - [ ] A pull request that touches only documents replays every cacheable task of the check, and one whose commit
-      passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log. The documents half
-      holds (24 of 28 laws that can be replayed, #826); the local half was not read ([PLAN](PLAN.md), closing note).
+      passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log.
+      [#826](history/2026-12-03-step-7-readings.md) replayed 24 of 28 cacheable laws.
+      [#2349](history/2026-12-22-team-and-replay.md#what-pull-request-2349-replayed) replayed six workstation
+      writes. [Both observations still owed](history/2026-12-22-team-and-replay.md#readings-for-acceptance).
 - [x] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
       replays.
 - [x] `test:slow` replays on CI when the app's closure is unchanged.

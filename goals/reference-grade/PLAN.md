@@ -502,7 +502,10 @@ unchecked criteria above. Their closing notes preserve the limits of the evidenc
 
 The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) passed.
 All 11 jobs passed on the [December 20 scheduled run](https://github.com/beep-effect/inventory-import/actions/runs/50638865495)
-at `235680fd21`, followed by the [December 21 scheduled pass](https://github.com/beep-effect/inventory-import/actions/runs/50864085697) for four of seven. On December 17 Catalog exploration reported a fourth skipped
+at `235680fd21`, followed by the [December 21 scheduled pass](https://github.com/beep-effect/inventory-import/actions/runs/50864085697) for four of seven.
+The December 22 and 23 nights failed in two Catalog mutant shards, which reset the count. The
+[December 24 night](https://github.com/beep-effect/inventory-import/actions/runs/51618101973) passed, so it stands at
+one of seven and the earliest seventh pass is December 30. On December 17 Catalog exploration reported a fourth skipped
 policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
 aligned the assertion with Verify. The search still skips all four policies.
 
@@ -518,6 +521,9 @@ Once alchemy-domain-uptake is complete,
 reconcile Step 9 rows 6–11 and 13 against its evidence before starting the independent Step 15 review.
 
 ## Step 15 review inputs
+
+The [inputs gathered on December 24](history/2026-12-24-step-15-review-inputs.md) hold the evidence, the reviewer
+brief and a marked slot for each input still missing.
 
 After seven consecutive scheduled passes and the Alchemy reconciliation above, pin the
 reference commit and its passing push. Give independent reviewers in separate sessions the
