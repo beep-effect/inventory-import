@@ -20,6 +20,8 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -42,6 +44,7 @@ import type { PullRequestRead } from "./CensusPulls.schema.ts"
 import { PullsQuery } from "./CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "./CensusPulls.service.ts"
 import { partialText, summaryLine } from "./CensusQuota.rules.ts"
+import { CallPlan } from "./CensusQuota.schema.ts"
 import { runAddress } from "./Ci.rules.ts"
 import { commentOrOpen } from "./Ci.task.ts"
 import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
@@ -272,6 +275,36 @@ const readRootBlobs: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Eff
   })
 })
 
+const transientDownload = (failure: RepoError) =>
+  failure.path === "gh" &&
+  !/\b403\b/.test(failure.message) &&
+  /HTTP (?:502|503|504)\b|error connecting to |connection reset by peer|i\/o timeout|TLS handshake timeout/i.test(
+    failure.message
+  )
+
+/**
+ * Download one run's task times, reserving its calls from the shared budget before each attempt.
+ *
+ * **Details**
+ *
+ * A temporary network or gateway failure gets at most two retries. Each attempt starts with
+ * a fresh download directory. An exhausted budget leaves the run for the next report.
+ *
+ * @category programs
+ */
+export const budgetedDownload = (input: {
+  readonly read: Effect.Effect<RunTimes, RepoError>
+  readonly spent: Ref.Ref<number>
+  readonly allowed: number
+  readonly cost: number
+}): Effect.Effect<O.Option<RunTimes>, RepoError> =>
+  Ref.modify(input.spent, (spent): readonly [boolean, number] =>
+    spent + input.cost <= input.allowed ? [true, spent + input.cost] : [false, spent]
+  ).pipe(
+    Effect.flatMap((reserved) => (reserved ? Effect.asSome(input.read) : Effect.succeed(O.none<RunTimes>()))),
+    Effect.retry({ times: 2, schedule: Schedule.exponential("1 second"), while: transientDownload })
+  )
+
 /** Reads cached or fresh turbo times up to the configured quota budget. */
 const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
   readonly repository: string
@@ -304,22 +337,29 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
     spent: input.made
   })
   if (plan.refused) return yield* RepoError.make({ path: "ci relevance", message: timesPlanText(plan) })
+  const spent = yield* Ref.make(0)
   const fresh = yield* Effect.forEach(
     A.take(misses, plan.reads),
     (want) =>
-      timesService
-        .read({
+      budgetedDownload({
+        spent,
+        allowed: plan.allowed,
+        cost: timesCalls(want.artifacts),
+        read: timesService.read({
           attempt: attemptOf({ repository: input.repository, run: want.read.run }),
           artifacts: want.artifacts,
           changed: want.pull.paths
         })
-        .pipe(Effect.map((times) => ({ id: want.read.run.id, times }))),
+      }).pipe(Effect.map(O.map((times: RunTimes) => ({ id: want.read.run.id, times })))),
     { concurrency: ghAtOnce }
-  )
-  const timesMade = Num.sumAll(A.map(A.take(misses, plan.reads), (want) => timesCalls(want.artifacts)))
+  ).pipe(Effect.map(A.getSomes))
+  const timesMade = yield* Ref.get(spent)
   const after = yield* github.coreQuota
   const summary = `${summaryLine({ made: input.made + timesMade, fromCache: input.fromCache, quota: after })} Kept turbo times: ${looked.length - misses.length} runs from the cache, ${fresh.length} downloaded.`
-  if (plan.left > 0) return { summary, partial: O.some(timesPlanText(plan)), times: [] }
+  if (fresh.length < misses.length) {
+    const actual = CallPlan.make({ ...plan, reads: fresh.length, left: misses.length - fresh.length })
+    return { summary, partial: O.some(timesPlanText(actual)), times: [] }
+  }
   const keptTimes = A.flatMap(looked, (one) =>
     one.kept.pipe(
       O.map((times) => ({ id: one.want.read.run.id, times })),
