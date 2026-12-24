@@ -12,13 +12,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
-import { betterAuth, type BetterAuthPlugin } from "better-auth"
+import type { BetterAuthPlugin } from "better-auth"
+import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
-import { choices, secret, rejectedAuthCall } from "./support/authOptions.ts"
+import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 // These two lookups use POST. The session selectors, rename, teams and custom roles
 // remain Better Auth's. Only the exact POSTs below are exempt from the closure rule.

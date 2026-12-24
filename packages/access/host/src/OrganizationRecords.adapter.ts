@@ -39,6 +39,7 @@ import { organization } from "./Organization.table.ts"
 import { organizationDeparture } from "./OrganizationDeparture.table.ts"
 import { organizationRecord } from "./OrganizationRecord.table.ts"
 import { organizationWriter } from "./OrganizationWriter.table.ts"
+import { countUnresolved, heldDeparture } from "./internal/departureQueries.ts"
 import { Writer, boundedWrite, releaseWriter } from "./internal/organizationWriter.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
@@ -314,14 +315,7 @@ const leased = ({
   db
     .select({ id: organizationDeparture.organizationId })
     .from(organizationDeparture)
-    .where(
-      and(
-        eq(organizationDeparture.organizationId, request.organizationId),
-        eq(organizationDeparture.slug, request.slug),
-        eq(organizationDeparture.holder, holder),
-        gt(organizationDeparture.expiresAt, sql`unixepoch()`)
-      )
-    )
+    .where(heldDeparture({ request, holder }))
 const settlementStatements = Effect.gen(function* () {
   const next = yield* Drizzle.statement({
     Request: S.Struct({ request: DepartureRequest, holder: S.NonEmptyString }),
@@ -392,14 +386,9 @@ const recordStatements = Effect.gen(function* () {
           target: [organizationRecord.organizationId, organizationRecord.aggregate, organizationRecord.instance]
         })
   })
-  const count = yield* Drizzle.statement({
-    Request: S.Void,
-    Result: S.Array(S.Struct({ total: S.Natural })),
-    build: ({ db }) =>
-      db
-        .select({ total: sql<number>`count(*)`.as("total") })
-        .from(organizationRecord)
-        .where(eq(organizationRecord.organizationId, unknownOwner))
+  const count = yield* countUnresolved({
+    table: organizationRecord,
+    where: eq(organizationRecord.organizationId, unknownOwner)
   })
   const list = yield* Drizzle.statement({
     Request: S.Struct({

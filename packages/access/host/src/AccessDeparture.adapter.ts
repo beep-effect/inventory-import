@@ -40,6 +40,7 @@ import { session } from "./Session.table.ts"
 import { subscription } from "./Subscription.table.ts"
 import { team } from "./Team.table.ts"
 import { verification } from "./Verification.table.ts"
+import { countUnresolved, heldDeparture } from "./internal/departureQueries.ts"
 import { writeRefused } from "./internal/storage.ts"
 
 // An empty scalar result would write NULL to a required column, rolling back the entire batch.
@@ -53,10 +54,7 @@ const guard = Drizzle.statement({
       .from(organizationDeparture)
       .where(
         and(
-          eq(organizationDeparture.organizationId, request.organizationId),
-          eq(organizationDeparture.slug, request.slug),
-          eq(organizationDeparture.holder, holder),
-          gt(organizationDeparture.expiresAt, sql`unixepoch()`),
+          heldDeparture({ request, holder }),
           notExists(
             db
               .select({ id: organizationWriter.ticket })
@@ -95,24 +93,17 @@ const keyMetadata = sql<string>`CASE WHEN json_valid(${apikey.metadata}) THEN
 const keyOwner = sql<string>`CASE WHEN json_valid(${keyMetadata}) THEN
   CASE WHEN json_type(${keyMetadata}, '$.organizationId') = 'text'
     THEN json_extract(${keyMetadata}, '$.organizationId') END END`
-const missing = Drizzle.statement({
-  Request: S.Void,
-  Result: S.Array(S.Struct({ total: S.Natural })),
-  build: ({ db }) =>
-    db
-      .select({ total: sql<number>`count(*)`.as("total") })
-      .from(apikey)
-      .where(
-        and(
-          eq(apikey.configId, personalKeyConfigId),
-          or(
-            isNull(keyOwner),
-            sql`length(${keyOwner}) NOT BETWEEN 1 AND 64`,
-            sql`instr(${keyOwner}, char(0)) > 0`,
-            sql`${keyOwner} GLOB '*[^A-Za-z0-9_-]*'`
-          )
-        )
-      )
+const missing = countUnresolved({
+  table: apikey,
+  where: and(
+    eq(apikey.configId, personalKeyConfigId),
+    or(
+      isNull(keyOwner),
+      sql`length(${keyOwner}) NOT BETWEEN 1 AND 64`,
+      sql`instr(${keyOwner}, char(0)) > 0`,
+      sql`${keyOwner} GLOB '*[^A-Za-z0-9_-]*'`
+    )
+  )
 })
 const clearKeys = Drizzle.statement({
   Request: OrganizationId,
@@ -207,33 +198,29 @@ const clearApprovals = Drizzle.statement({
     )
 })
 
-const grants = Effect.forEach(
-  [oauthAccessToken, oauthRefreshToken, oauthConsent, oauthClient, subscription] as const,
-  (table) =>
-    Drizzle.statement({
+// Authorization grants use referenceId. The roster and local projections use organizationId.
+const ownedRows = Effect.forEach(
+  [
+    oauthAccessToken,
+    oauthRefreshToken,
+    oauthConsent,
+    oauthClient,
+    subscription,
+    activity,
+    accessProjectionMarker,
+    organizationWriter,
+    member
+  ] as const,
+  (table) => {
+    const owner = "referenceId" in table ? table.referenceId : table.organizationId
+    return Drizzle.statement({
       Request: OrganizationId,
       Result: NoRows,
-      build: ({ db, request }) => db.delete(table).where(eq(table.referenceId, request))
-    }),
+      build: ({ db, request }) => db.delete(table).where(eq(owner, request))
+    })
+  },
   { concurrency: 1 }
 )
-
-const finish = Effect.forEach(
-  [activity, accessProjectionMarker, organizationWriter] as const,
-  (table) =>
-    Drizzle.statement({
-      Request: OrganizationId,
-      Result: NoRows,
-      build: ({ db, request }) => db.delete(table).where(eq(table.organizationId, request))
-    }),
-  { concurrency: 1 }
-)
-
-const clearRoster = Drizzle.statement({
-  Request: OrganizationId,
-  Result: NoRows,
-  build: ({ db, request }) => db.delete(member).where(eq(member.organizationId, request))
-})
 
 const remove = Drizzle.statement({
   Request: OrganizationId,
@@ -259,9 +246,7 @@ export const accessDeparture = Effect.gen(function* () {
     yield* clearTeam,
     yield* clearDevices,
     yield* clearApprovals,
-    ...(yield* grants),
-    ...(yield* finish),
-    yield* clearRoster,
+    ...(yield* ownedRows),
     yield* remove
   ]
   return Effect.fn("OrganizationRecords.sweep")(function* ({

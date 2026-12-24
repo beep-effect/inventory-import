@@ -7,7 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { and, eq, exists, gt, isNull, notExists, lte, or, sql } from "drizzle-orm"
+import { and, eq, exists, gt, isNull, lte, notExists, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import { D1, NoRows } from "@beep/d1/D1"

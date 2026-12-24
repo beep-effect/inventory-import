@@ -78,17 +78,20 @@ export const signInAs = Effect.fnUntraced(function* (
   email: string
 ): Effect.fn.Return<globalThis.Headers, never, BetterAuth> {
   const auth = yield* BetterAuth
-  const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }))
-  const response = yield* Effect.orDie(
-    auth.handle(
-      new Request("http://localhost/api/auth/sign-in/email", {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: "http://localhost" },
-        body
-      })
-    )
+  const origin = "http://localhost"
+  const response = yield* UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }).pipe(
+    Effect.flatMap((body) =>
+      auth.handle(
+        new Request(new URL("/api/auth/sign-in/email", origin), {
+          method: "POST",
+          headers: { origin, "content-type": "application/json" },
+          body
+        })
+      )
+    ),
+    Effect.orDie
   )
   expect(response.status).toBe(200)
   const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
-  return new globalThis.Headers({ cookie, origin: "http://localhost" })
+  return new globalThis.Headers({ cookie, origin })
 })

@@ -18,29 +18,30 @@ import { knowledgeProjectionMarker } from "./KnowledgeProjectionMarker.table.ts"
 import { knowledgeProposalRow } from "./KnowledgeProposalRow.table.ts"
 import { knowledgeRow } from "./KnowledgeRow.table.ts"
 
+const removeRows = (table: typeof knowledgeProposalRow | typeof knowledgeRow) =>
+  Drizzle.statement({
+    Request: OrganizationId,
+    Result: NoRows,
+    build: ({ db, request }) => db.delete(table).where(eq(table.organizationId, request))
+  })
+
 /**
  * Include the markers even if a previous withdrawal removed its row.
  *
  * @category constructors
  */
-export const knowledgeDeparture = Effect.gen(function* () {
-  const markers = yield* Drizzle.statement({
-    Request: OrganizationId,
-    Result: NoRows,
-    build: ({ db, request }) =>
-      db
-        .delete(knowledgeProjectionMarker)
-        .where(eq(sql<number>`instr(${knowledgeProjectionMarker.stream}, ${`WorkItem/${request}/`})`, 1))
-  })
-  const rows = yield* Effect.forEach(
-    [knowledgeProposalRow, knowledgeRow] as const,
-    (table) =>
-      Drizzle.statement({
-        Request: OrganizationId,
-        Result: NoRows,
-        build: ({ db, request }) => db.delete(table).where(eq(table.organizationId, request))
-      }),
-    { concurrency: 1 }
-  )
-  return [markers, ...rows]
-})
+export const knowledgeDeparture = Effect.all(
+  [
+    Drizzle.statement({
+      Request: OrganizationId,
+      Result: NoRows,
+      build: ({ db, request }) =>
+        db
+          .delete(knowledgeProjectionMarker)
+          .where(eq(sql<number>`instr(${knowledgeProjectionMarker.stream}, ${`WorkItem/${request}/`})`, 1))
+    }),
+    removeRows(knowledgeProposalRow),
+    removeRows(knowledgeRow)
+  ],
+  { concurrency: 1 }
+)

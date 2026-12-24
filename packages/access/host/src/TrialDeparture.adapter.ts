@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 
@@ -112,10 +113,15 @@ const cleanup = [
 interface TrialRemoval {
   readonly reason: (request: DepartureRequest) => Effect.Effect<DepartureStatus, StorageUnavailable>
   readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
-  readonly sweep: (
-    request: DepartureRequest,
-    renew: Effect.Effect<void, StorageUnavailable>
-  ) => Effect.Effect<number, StorageUnavailable>
+  readonly sweep: {
+    (
+      renew: Effect.Effect<void, StorageUnavailable>
+    ): (request: DepartureRequest) => Effect.Effect<number, StorageUnavailable>
+    (
+      request: DepartureRequest,
+      renew: Effect.Effect<void, StorageUnavailable>
+    ): Effect.Effect<number, StorageUnavailable>
+  }
 }
 
 /**
@@ -139,24 +145,27 @@ export const trialDeparture = Effect.fn("trialDeparture")(function* (
         return yield* records.closed(request)
       })
     )
-  const sweep = (request: DepartureRequest, renew: Effect.Effect<void, StorageUnavailable>) =>
-    locked(
-      Effect.fnUntraced(function* (client: PoolClient): Effect.fn.Return<number, StorageUnavailable> {
-        const current = yield* lockedSlug({ client, request })
-        yield* renew
-        if (!(yield* records.closed(request))) return yield* failed()
-        if (O.isSome(current) && current.value !== request.slug) return yield* failed()
-        const missing = yield* removeKeys({ client, request })
-        yield* Effect.forEach(
-          cleanup,
-          (statement) =>
-            Effect.tryPromise({ try: () => client.query(statement, [request.organizationId]), catch: failed }),
-          { concurrency: 1, discard: true }
-        )
-        yield* renew
-        return missing
-      })
-    )
+  const sweep: TrialRemoval["sweep"] = dual(
+    2,
+    (request: DepartureRequest, renew: Effect.Effect<void, StorageUnavailable>) =>
+      locked(
+        Effect.fnUntraced(function* (client: PoolClient): Effect.fn.Return<number, StorageUnavailable> {
+          const current = yield* lockedSlug({ client, request })
+          yield* renew
+          if (!(yield* records.closed(request))) return yield* failed()
+          if (O.isSome(current) && current.value !== request.slug) return yield* failed()
+          const missing = yield* removeKeys({ client, request })
+          yield* Effect.forEach(
+            cleanup,
+            (statement) =>
+              Effect.tryPromise({ try: () => client.query(statement, [request.organizationId]), catch: failed }),
+            { concurrency: 1, discard: true }
+          )
+          yield* renew
+          return missing
+        })
+      )
+  )
   const reason = (request: DepartureRequest) =>
     locked(
       Effect.fnUntraced(function* (client: PoolClient): Effect.fn.Return<DepartureStatus, StorageUnavailable> {

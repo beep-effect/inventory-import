@@ -169,7 +169,7 @@ export const signIn = (options: {
             session: auth.session,
             database: options.database
           })
-          return Layer.succeedContext(Context.add(context, BetterAuth, Struct.assign(auth, { handle })))
+          return context.pipe(Context.add(BetterAuth, Struct.assign(auth, { handle })), Layer.succeedContext)
         })
       )
     })
