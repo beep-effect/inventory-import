@@ -390,7 +390,8 @@ copied tests included, with no override.
   process, on every run. No documentation law has a ledger, so one place in any package fails it, listed with its
   file, offset and message. A package whose model cannot be read fails by name under each law, and the places of the
   others are still listed. `--list` lists every place on standard output too. For one package at a terminal, its
-  scripts `docs:model` and then `doc-findings` write its model and each law's findings.
+  scripts `docs:model` and then `doc-findings` write its model and each law's findings. In a fresh checkout, first run
+  `bun run beep docs model --workspace-inputs-only`, which writes what a link to another package is checked against.
   The uncached `companion-links:check` task runs on its own runner alongside them.
   `bun run beep laws companion-links` checks every eligible pair in the current workspace. An explicit
   `bun run beep laws doc-links` checks both the links of every model and those pairs.

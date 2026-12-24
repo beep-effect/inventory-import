@@ -923,12 +923,12 @@ describe("the jobs of the workflow", () => {
     expect(A.head(rowsOf({ plan: documents, job: "laws" }))).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
-    // A ceiling with room for the screens and the two reviewers, 73 s and 170 s, packs them.
+    // A ceiling with room for the screens and the two reviewers, 78 s and 170 s, packs them.
     const roomy = matrixFor({
       plan: all,
       table: A.filter(partitions, (p) => p.id === "web" || p.id === "two-reviewers"),
       job: "parts",
-      ceiling: 243
+      ceiling: 248
     })
     const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
