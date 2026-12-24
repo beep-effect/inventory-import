@@ -120,7 +120,6 @@
     "packages/catalog/web/src/Review/LiveReview.atoms.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Review/MatchNotices.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Upload/Upload.atoms.ts": [1, 0, 0, 0],
-    "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Match/ModelColumnMatch.test.ts": [1, 0, 0, 0],
     "packages/catalog/web/test/support/reviewModelFold.ts": [3, 0, 0, 0],
     "packages/catalog/web/test/xlsxParityCases.ts": [1, 0, 0, 0],

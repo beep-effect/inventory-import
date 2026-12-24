@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -100,6 +99,7 @@ import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.
 import { textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { stage } from "../support/stage.ts"
+import { installTabStorage } from "../support/tabStorage.ts"
 import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -648,54 +648,6 @@ it.effect(
     expect(seen.own).toMatchObject({ "row-3": { change: 2, by: ana.id } })
   })
 )
-
-type TabStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
-
-const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
-  { readonly writes: ReadonlyArray<string>; readonly storage: TabStorage },
-  never,
-  Scope.Scope
-> {
-  const writes: Array<string> = []
-  const saved = MutableHashMap.empty<string, string>()
-  // The browser's Storage sets the order of its members.
-  const storage = {
-    get length() {
-      return MutableHashMap.size(saved)
-    },
-    key: (index: number) =>
-      pipe(
-        saved,
-        MutableHashMap.keys,
-        A.fromIterable,
-        A.get(index),
-        O.getOrElse(() => null)
-      ),
-    getItem: (key: string) =>
-      pipe(
-        saved,
-        MutableHashMap.get(key),
-        O.getOrElse(() => null)
-      ),
-    setItem: (key: string, value: string) => {
-      writes.push(value)
-      MutableHashMap.set(saved, key, value)
-    },
-    removeItem: (key: string) => {
-      MutableHashMap.remove(saved, key)
-    }
-  } satisfies TabStorage
-  // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
-  // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
-  yield* Effect.acquireRelease(
-    Effect.sync(() => {
-      vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage: storage, sessionStorage: storage }))
-      vi.stubGlobal("navigator", {})
-    }),
-    () => Effect.sync(() => vi.unstubAllGlobals())
-  )
-  return { writes, storage }
-})
 
 it.effect(
   "the live press atom saves a command before recording it and clears the queue after the model read includes it",
