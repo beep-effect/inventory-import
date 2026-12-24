@@ -24,6 +24,7 @@ import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -357,7 +358,8 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
   const after = yield* github.coreQuota
   const summary = `${summaryLine({ made: input.made + timesMade, fromCache: input.fromCache, quota: after })} Kept turbo times: ${looked.length - misses.length} runs from the cache, ${fresh.length} downloaded.`
   if (fresh.length < misses.length) {
-    const actual = CallPlan.make({ ...plan, reads: fresh.length, left: misses.length - fresh.length })
+    const fields = Struct.assign(plan, { reads: fresh.length, left: misses.length - fresh.length })
+    const actual = CallPlan.make(fields)
     return { summary, partial: O.some(timesPlanText(actual)), times: [] }
   }
   const keptTimes = A.flatMap(looked, (one) =>

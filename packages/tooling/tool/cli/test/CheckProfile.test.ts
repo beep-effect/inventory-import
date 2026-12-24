@@ -897,13 +897,15 @@ layer(here)("on this repository", (it) => {
       expect((yield* decide("rest", [".mcp.json"])).run).toBe(true)
       expect((yield* decide("slow", [".mcp.json"])).run).toBe(false)
       // The slow profile reaches the app for caller fixtures and catalog dependencies.
-      expect((yield* decide("slow", [".oxlintrc.json"])).run).toBe(false)
+      const lintOnly = yield* decide("slow", [".oxlintrc.json"])
+      expect(lintOnly.run).toBe(false)
       for (const file of [
         "apps/inventory/test/server/ItemsPageCompatibility.test.ts",
         "apps/inventory/test/server/supported/items-page.json",
         "packages/catalog/contract/package.json"
       ]) {
-        expect((yield* decide("slow", [file])).sentence, file).toContain("@inventory/app")
+        const decision = yield* decide("slow", [file])
+        expect(decision.sentence, file).toContain("@inventory/app")
       }
       expect((yield* decide("web", [".mcp.json"])).run).toBe(false)
       expect((yield* decide("preview", ["alchemy.run.ts"])).run).toBe(true)

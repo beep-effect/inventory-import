@@ -213,12 +213,15 @@ const branchOwners = () => {
 const pushOwners = () => {
   let pending = O.none<{ readonly number: number; readonly until: DateTime.Utc }>()
   const start = (pull: PullRequestRead): ReadonlyArray<RunBoundary> =>
-    A.map(O.toArray(pull.mergedAt), (merged) => ({
-      at: DateTime.subtractDuration(merged, pushBefore),
-      apply: () => {
-        pending = O.some({ number: pull.number, until: DateTime.addDuration(merged, pushAfter) })
-      }
-    }))
+    pull.mergedAt.pipe(
+      O.toArray,
+      A.map((merged) => ({
+        at: DateTime.subtractDuration(merged, pushBefore),
+        apply: () => {
+          pending = O.some({ number: pull.number, until: DateTime.addDuration(merged, pushAfter) })
+        }
+      }))
+    )
   const claim = (run: WorkflowRun) => {
     const owner = O.filter(pending, ({ until }) => DateTime.isLessThanOrEqualTo(run.created_at, until))
     pending = O.none()
@@ -264,12 +267,19 @@ export const runsByPull = (input: {
     ...A.flatMap(A.reverse(input.pulls), pushes.start),
     ...visits,
     ...A.flatMap(input.pulls, (pull) =>
-      A.map(O.toArray(pull.closedAt), (at) => ({ at, apply: () => branches.close(pull) }))
+      pull.closedAt.pipe(
+        O.toArray,
+        A.map((at) => ({ at, apply: () => branches.close(pull) }))
+      )
     )
   ]
   A.forEach(A.sort(timeline, byBoundary), (boundary) => boundary.apply())
   const owned = A.flatMap(input.runs, (run, position) =>
-    A.map(O.toArray(HashMap.get(owners, position)), (number) => ({ number, run }))
+    owners.pipe(
+      HashMap.get(position),
+      O.toArray,
+      A.map((number) => ({ number, run }))
+    )
   )
   const groups = A.groupBy(owned, (one) => String(one.number))
   return HashMap.fromIterable(

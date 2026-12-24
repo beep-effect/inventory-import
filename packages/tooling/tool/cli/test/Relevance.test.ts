@@ -559,12 +559,13 @@ describe("a pull request's relevance and the window's totals", () => {
 })
 
 describe("the calls the kept times cost", () => {
-  it.effect("charges transient retries to the same download budget and never retries a 403", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "charges transient retries to the same download budget and never retries a 403",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | O.Option<RunTimes>> {
       const spent = yield* Ref.make(0)
       const times = RunTimes.make({ jobs: [], missing: [] })
       const tries = yield* Ref.make(0)
-      const read = Ref.updateAndGet(tries, (n) => n + 1).pipe(
+      const read = Ref.updateAndGet(tries, Num.increment).pipe(
         Effect.flatMap((attempt) => {
           if (attempt === 1) return Effect.fail(RepoError.make({ path: "gh", message: "error connecting to storage" }))
           if (attempt === 2) return Effect.fail(RepoError.make({ path: "gh", message: "HTTP 503: unavailable" }))
@@ -574,27 +575,35 @@ describe("the calls the kept times cost", () => {
       const ask = { read, spent, allowed: 6, cost: 2 }
       const fiber = yield* Effect.forkChild(budgetedDownload(ask))
       yield* TestClock.adjust("10 seconds")
-      expect(yield* Fiber.join(fiber)).toStrictEqual(O.some(times))
-      expect(yield* budgetedDownload(ask)).toStrictEqual(O.none())
-      expect(yield* Ref.get(tries)).toBe(3)
-      expect(yield* Ref.get(spent)).toBe(6)
+      const downloaded = yield* Fiber.join(fiber)
+      expect(downloaded).toStrictEqual(O.some(times))
+      const exhausted = yield* budgetedDownload(ask)
+      expect(exhausted).toStrictEqual(O.none())
+      const attempts = yield* Ref.get(tries)
+      expect(attempts).toBe(3)
+      const charged = yield* Ref.get(spent)
+      expect(charged).toBe(6)
 
       const forbidden = RepoError.make({ path: "gh", message: "HTTP 403: error connecting to storage" })
       const denied = yield* Effect.flip(budgetedDownload({ ...ask, allowed: 20, read: Effect.fail(forbidden) }))
       expect(denied).toEqual(forbidden)
-      expect(yield* Ref.get(spent)).toBe(8)
+      const afterDenial = yield* Ref.get(spent)
+      expect(afterDenial).toBe(8)
     })
   )
 
-  it.effect("stops after two retries even when more calls are available", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops after two retries even when more calls are available",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<RunTimes>> {
       const spent = yield* Ref.make(0)
       const unavailable = RepoError.make({ path: "gh", message: "HTTP 503: unavailable" })
       const read = Effect.fail(unavailable)
-      const fiber = yield* Effect.forkChild(Effect.flip(budgetedDownload({ read, spent, allowed: 20, cost: 2 })))
+      const fiber = yield* budgetedDownload({ read, spent, allowed: 20, cost: 2 }).pipe(Effect.flip, Effect.forkChild)
       yield* TestClock.adjust("10 seconds")
-      expect(yield* Fiber.join(fiber)).toEqual(unavailable)
-      expect(yield* Ref.get(spent)).toBe(6)
+      const failure = yield* Fiber.join(fiber)
+      expect(failure).toEqual(unavailable)
+      const charged = yield* Ref.get(spent)
+      expect(charged).toBe(6)
     })
   )
 
