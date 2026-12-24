@@ -12,7 +12,7 @@ The [specification](SPEC.md) gives the proof for each step in order.
 | --- | --- | --- | --- |
 | 1 | Add full-inventory input and resumable receipts | doc-link-law | done |
 | 2 | Pilot on the access domain | 1 | done |
-| 3 | Review all package and root batches | 2 | doing |
+| 3 | Review all package and root batches | 2 | done |
 | 4 | Retire the transition | 3 | done |
 
 ## What landed
@@ -27,10 +27,13 @@ and five waves brought the required directions to zero in the editable inventory
 landed before the last review records were reconciled. It checks the current workspace without a merge base.
 The frozen copies of deployed callers stay visible as named exclusions.
 
-## Remaining review evidence
+## Closing note
 
-The [scope decision](../../explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits.md)
-requires two independent readings of every block the sweep changed. A link can resolve even when its
-description still needs work. Recover the [outstanding receipts](history/2026-12-24-absolute-check.md#remaining-review-evidence)
-or repeat the two readings where the final text has no matching pair. Reconcile the changed blocks
-and close any findings before marking step 3 and the goal done.
+The [final reconciliation](history/2026-12-24-final-reconciliation.md) accounts for the last eight
+packages. Both readers accepted all 183 final blocks. The hosted workspace check found no missing
+directions after those corrections merged into the sweep branch.
+
+The two checks answer different questions. The inventory can prove that a link reaches its companion.
+Readers caught claims that went beyond the code, including a test described as a round trip when it
+only encoded a value. Keeping the block hash with each verdict let us revisit changed wording while
+retaining both readings of text that stayed the same.
