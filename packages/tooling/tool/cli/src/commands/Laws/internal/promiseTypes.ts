@@ -1,45 +1,46 @@
 /**
- * The checker's half of the Promise ban: every expression of a file whose type is a Promise, read by TypeScript's own
- * checker (the repository's `typescript`, version 7, through its `unstable/async` API, over each file's own project),
- * whatever its name. The names and oxlint's typed rules miss a Promise that no name says and nothing leaves floating:
- * a function of ours that returns one (`export const ask = (input) => locks.request(…)`), one bound to a name, passed
- * on, or returned by an arrow's `void` body. This half finds each of them, by the type alone.
+ * The checker's half of the Promise ban: every expression of a file whose type is a Promise, read by the installed
+ * `tsrs` compiler through its async API (`tsrs/async`), over each file's own configured project, whatever its name.
+ * Up to `compilersAtOnce` compilers run side by side over project batches, and findings stay in batch order. The names
+ * and oxlint's typed rules miss a Promise that no name says and nothing leaves floating: a function of ours that
+ * returns one (`export const ask = (input) => locks.request(…)`), one bound to a name, passed on, or returned by an
+ * arrow's `void` body. This half finds each of them, by the type alone.
  *
  * **Details**
  *
  * What passes: a Promise a function returns into a slot whose own type asks for one, a callback whose contextual type
  * returns a Promise (`Effect.tryPromise({ try: () => fetch(…) })`, `Effect.promise(() => …)`, `React.lazy(() =>
- * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library, an
- * entry point may write, so the edge stays where the law puts it. A type is a Promise when its own
- * name is `Promise` or `PromiseLike`, or it is a union of them and nothing but `null`, `undefined` or `void`
- * (`Awaitable<void>` is one; React 19's `ReactNode`, which holds a Promise among much else, is not).
+ * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library or an
+ * entry point may write, so the edge stays where the law puts it. A type is a Promise when its own name is `Promise`
+ * or `PromiseLike`, or it is a union of them and nothing but `null`, `undefined` or `void` (`Awaitable<void>` is one;
+ * React 19's `ReactNode`, which holds a Promise among much else, is not).
  *
  * What stays open: a slot typed by a generic parameter takes the function's own type, so `identity(() => fetch(…))`
  * passes; and a type that is a Promise under another name (a class of a library that extends one) passes.
  *
- * TypeScript 7.0's server fails on a tuple type (an empty array literal's, `[]`): "not *checker.TupleType". A tuple is
- * no Promise, so no array literal is asked about, and a failure with those words is read as "not a Promise" for the
- * one node or union it is about, found by halving the batch; any other failure is said, never passed over. Nor is an
- * expression whose syntax says it is no Promise (`neverPromises`), nor what a call calls: on this repository that
- * halves what is asked.
+ * Compared with TypeScript 7.0, `tsrs` parses interface `extends` and class `implements` heritage entries as
+ * `TypeReference` nodes rather than `ExpressionWithTypeArguments`. Those are pure type positions where no runtime
+ * Promise value can sit, so skipping them cannot hide a Promise value. Runtime `class extends` clauses remain
+ * `ExpressionWithTypeArguments` and are still asked. Nor is an expression whose syntax says it is no Promise
+ * (`neverPromises`), nor what a call calls: on this repository that halves what is asked.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
+import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import type { ArrowFunction, FunctionExpression, Node, SourceFile } from "typescript/unstable/ast"
-import { SyntaxKind } from "typescript/unstable/ast"
+import type { ArrowFunction, FunctionExpression, Node, SourceFile } from "tsrs/ast"
+import { SyntaxKind } from "tsrs/ast"
 import {
   isArrowFunction,
   isCallExpression,
@@ -47,17 +48,15 @@ import {
   isFunctionExpression,
   isIdentifier,
   isNewExpression,
-  isOuterExpression,
   isPropertyAccessExpression,
   isReturnStatement
-} from "typescript/unstable/ast/is"
-import type { Checker, Project, Type } from "typescript/unstable/async"
-import { SignatureKind, TypeFlags } from "typescript/unstable/async"
+} from "tsrs/ast/is"
+import type { Checker, Project, API as TsrsApi, Type } from "tsrs/async"
+import { SignatureKind, TypeFlags } from "tsrs/async"
 
-import type { RepoError } from "../../../Cli.errors.ts"
+import { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
-import { $I } from "../../../internal/identity.ts"
-import { ask, failedTo, openChecker } from "./checkerApi.ts"
+import { ask, openTsrsChecker } from "./checkerApi.ts"
 
 /**
  * One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code.
@@ -89,40 +88,6 @@ export interface CheckedRead {
   readonly places: ReadonlyArray<CheckedPlace>
   readonly unread: ReadonlyArray<CheckedUnread>
 }
-
-/** What a call of the checker's API hands back, as `Effect.promise` takes it. */
-type Asked<A> = Parameters<typeof Effect.promise<A>>[0]
-
-/** The words of TypeScript 7.0's failure on a tuple type, which is no Promise. */
-const tupleFailure = "not *checker.TupleType"
-
-/** TypeScript 7.0's failure on a tuple type: the type it was asked about is no Promise. */
-class TupleTypeUnsupported extends S.TaggedError<TupleTypeUnsupported, { readonly brand: unique symbol }>(
-  $I.id("TupleTypeUnsupported")
-)("TupleTypeUnsupported", {}, { description: "TypeScript 7.0's checker failed on a tuple type, no Promise" }) {}
-
-/** The encoded value of `TupleTypeUnsupported`, written out. */
-declare namespace TupleTypeUnsupported {
-  export interface Encoded {
-    readonly _tag: "TupleTypeUnsupported"
-  }
-}
-
-/**
- * One call of the checker's API about a type that may be a tuple: TypeScript 7.0's failure on one, told by its words,
- * is `TupleTypeUnsupported`; any other a `RepoError` that names what was asked.
- */
-const askTupled = <A>(input: {
-  readonly what: string
-  readonly call: Asked<A>
-}): Effect.Effect<A, RepoError | TupleTypeUnsupported> =>
-  Effect.tryPromise({
-    try: input.call,
-    catch: (cause) =>
-      Str.includes(tupleFailure)(Formatter.format(cause))
-        ? TupleTypeUnsupported.make({})
-        : failedTo({ what: input.what, cause })
-  })
 
 /** The types no Promise is, by their flags alone: asked nothing more. */
 const plain =
@@ -157,10 +122,9 @@ interface Reading {
 /** Whether a type is a Promise: named `Promise` or `PromiseLike`, or a union of them beside nothing but nullish. */
 const isPromise = Effect.fnUntraced(function* (input: {
   readonly reading: Reading
-  readonly type: O.Option<Type>
+  readonly type: Type
 }): Effect.fn.Return<boolean, RepoError> {
-  if (O.isNone(input.type)) return false
-  const type = input.type.value
+  const { type } = input
   const told = MutableHashMap.get(input.reading.told, type.id)
   if (O.isSome(told)) return told.value
   const answer = yield* promiseType({ reading: input.reading, type })
@@ -175,15 +139,11 @@ const promiseType = Effect.fnUntraced(function* (input: {
   const { type } = input
   if ((type.flags & plain) !== 0) return false
   if (type.isUnionType()) {
-    const members = yield* askTupled({ what: "list a union's members", call: () => type.getTypes() }).pipe(
-      Effect.asSome,
-      Effect.catchTag("TupleTypeUnsupported", () => Effect.succeedNone)
-    )
-    if (O.isNone(members)) return false
-    const kept = A.filter(members.value, (member) => (member.flags & nullish) === 0)
+    const members = yield* ask({ what: "list a union's members", call: () => type.getTypes() })
+    const kept = A.filter(members, (member) => (member.flags & nullish) === 0)
     if (A.isReadonlyArrayEmpty(kept)) return false
     const other = yield* Effect.findFirst(kept, (member) =>
-      Effect.map(isPromise({ reading: input.reading, type: O.some(member) }), (promised) => !promised)
+      Effect.map(isPromise({ reading: input.reading, type: member }), (promised) => !promised)
     )
     return O.isNone(other)
   }
@@ -193,8 +153,8 @@ const promiseType = Effect.fnUntraced(function* (input: {
 
 /**
  * The kinds of expression no Promise is, by their syntax alone: a literal, `this`, a function, a class, an object or
- * array literal (an empty one is also what TypeScript 7.0 fails on), a JSX element, and an operator whose answer is a
- * boolean, a number, a string or `undefined`. What is inside one is still asked about.
+ * array literal, a JSX element, and an operator whose answer is a boolean, a number, a string or `undefined`. What is
+ * inside one is still asked about.
  */
 const neverPromises: ReadonlyArray<SyntaxKind> = [
   SyntaxKind.StringLiteral,
@@ -221,6 +181,17 @@ const neverPromises: ReadonlyArray<SyntaxKind> = [
   SyntaxKind.DeleteExpression,
   SyntaxKind.PrefixUnaryExpression,
   SyntaxKind.PostfixUnaryExpression
+]
+
+/** Expression wrappers that preserve the inner expression's role for its enclosing parent. */
+const outerExpressions: ReadonlyArray<SyntaxKind> = [
+  SyntaxKind.ParenthesizedExpression,
+  SyntaxKind.TypeAssertionExpression,
+  SyntaxKind.AsExpression,
+  SyntaxKind.SatisfiesExpression,
+  SyntaxKind.ExpressionWithTypeArguments,
+  SyntaxKind.NonNullExpression,
+  SyntaxKind.PartiallyEmittedExpression
 ]
 
 /** Whether a node is what a call or a `new` calls: a function or a class, never a Promise. */
@@ -273,33 +244,21 @@ const askedNodes = (file: SourceFile): ReadonlyArray<Node> => {
   return A.fromIterable(Iterable.filter(expressions(), isAsked))
 }
 
-/** The types of `nodes`, in order; a node TypeScript 7.0 fails on as a tuple is none, found by halving the batch. */
-const typesOf = Effect.fnUntraced(function* (input: {
+/** The types of `nodes`, in order. */
+const typesOf = (input: {
   readonly checker: Checker
   readonly nodes: ReadonlyArray<Node>
-}): Effect.fn.Return<ReadonlyArray<O.Option<Type>>, RepoError> {
-  const { checker, nodes } = input
-  const asked = yield* askTupled({
-    what: "type a file's expressions",
-    call: () => checker.getTypeAtLocation(nodes)
-  }).pipe(
-    Effect.map((types) => O.some(A.map(types, O.fromUndefinedOr))),
-    Effect.catchTag("TupleTypeUnsupported", () => Effect.succeedNone)
-  )
-  if (O.isSome(asked)) return asked.value
-  if (A.length(nodes) === 1) return [O.none()]
-  const half = Math.floor(A.length(nodes) / 2)
-  const first = yield* typesOf({ checker, nodes: A.take(nodes, half) })
-  const rest = yield* typesOf({ checker, nodes: A.drop(nodes, half) })
-  return A.appendAll(first, rest)
-})
+}): Effect.Effect<ReadonlyArray<Type>, RepoError> =>
+  A.isReadonlyArrayEmpty(input.nodes)
+    ? Effect.succeed(A.empty<Type>())
+    : ask({ what: "type a file's expressions", call: () => input.checker.getTypeAtLocation(input.nodes) })
 
 /** Whether a node is a function written where it is handed on: an arrow or a function expression. */
 const isInlineFunction = (node: Node): node is ArrowFunction | FunctionExpression =>
   isArrowFunction(node) || isFunctionExpression(node)
 
 /** A node with the brackets and `as` around it: what its parent sees. */
-const outermost = (node: Node): Node => (isOuterExpression(node.parent) ? outermost(node.parent) : node)
+const outermost = (node: Node): Node => (A.contains(outerExpressions, node.parent.kind) ? outermost(node.parent) : node)
 
 /** The inline function a `return` returns from; none when a declaration, a method or the file holds it first. */
 const returningFunction = (node: Node): O.Option<Node> => {
@@ -343,7 +302,7 @@ const slotAsks = Effect.fnUntraced(function* (input: {
     { concurrency: 1 }
   )
   const promised = yield* Effect.findFirst(A.flatten(returns), (returned) =>
-    isPromise({ reading: input.reading, type: O.fromUndefinedOr(returned) })
+    isPromise({ reading: input.reading, type: returned })
   )
   return O.isSome(promised)
 })
@@ -390,56 +349,246 @@ interface CheckerInput {
   readonly files: ReadonlyArray<string>
 }
 
-/** Owns one compiler process and closes it as soon as this batch has been read. */
-const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
-  input: CheckerInput
-): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
-  const path = (file: string) => `${input.root}/${file}`
-  const api = yield* openChecker(input.root)
-  const snapshot = yield* ask({
-    what: "open the files",
-    call: () => api.updateSnapshot({ openFiles: A.map(input.files, path) })
+interface ParsedProject {
+  readonly files: HashSet.HashSet<string>
+  readonly references: ReadonlyArray<string>
+}
+
+interface ProjectLookup {
+  readonly api: TsrsApi
+  readonly root: string
+  readonly known: HashSet.HashSet<string>
+  readonly byFolder: R.ReadonlyRecord<string, ReadonlyArray<string>>
+  readonly parsed: MutableHashMap.MutableHashMap<string, ParsedProject>
+}
+
+interface ResolvedFile {
+  readonly file: string
+  readonly config: O.Option<string>
+}
+
+interface BatchInput extends CheckerInput {
+  readonly index: number
+  readonly count: number
+  readonly byFolder: R.ReadonlyRecord<string, ReadonlyArray<string>>
+  readonly known: HashSet.HashSet<string>
+}
+
+const folderOf = (file: string): string => (Str.includes("/")(file) ? Str.replace(/[^/]+$/, "")(file) : "")
+
+const ancestorFolders = (file: string): ReadonlyArray<string> => {
+  const segments = Str.includes("/")(file) ? A.dropRight(Str.split("/")(file), 1) : A.empty<string>()
+  return A.makeBy(A.length(segments) + 1, (index) => {
+    const kept = A.take(segments, A.length(segments) - index)
+    return A.isReadonlyArrayEmpty(kept) ? "" : `${A.join(kept, "/")}/`
   })
-  const readings = MutableHashMap.empty<Project["id"], Reading>()
-  const readingOf = (project: Project): Reading =>
-    readings.pipe(
-      MutableHashMap.get(project.id),
-      O.getOrElse(() => {
-        const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
-        MutableHashMap.set(readings, project.id, made)
-        return made
-      })
+}
+
+const referencePath = (target: string): string =>
+  Str.endsWith(".json")(target) ? target : `${Str.replace(/\/$/, "")(target)}/tsconfig.json`
+
+const isPrimaryConfig = (config: string): boolean =>
+  config === "tsconfig.json" || Str.endsWith("/tsconfig.json")(config)
+
+const sortFolderConfigs = (configs: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.appendAll(
+    A.sort(A.filter(configs, isPrimaryConfig), Str.Order),
+    A.sort(
+      A.filter(configs, (config) => !isPrimaryConfig(config)),
+      Str.Order
     )
-  const read = yield* Effect.forEach(
-    input.files,
-    Effect.fnUntraced(
-      function* (file): Effect.fn.Return<CheckedRead, RepoError> {
-        const project = yield* ask({
-          what: `find ${file}'s project`,
-          call: () => snapshot.getDefaultProjectForFile(path(file))
-        })
-        if (project === undefined)
-          return { places: [], unread: [{ file, why: "no project of the repository holds it" }] }
-        const source = yield* ask({ what: `read ${file}`, call: () => project.program.getSourceFile(path(file)) })
-        if (source === undefined) return { places: [], unread: [{ file, why: "its project does not read it" }] }
-        const places = yield* placesOf({ reading: readingOf(project), file, source })
-        return { places, unread: [] }
-      },
-      (effect, file) =>
-        Effect.catch(effect, (error) =>
-          Effect.succeed<CheckedRead>({ places: [], unread: [{ file, why: error.message }] })
-        )
-    ),
-    { concurrency: 8 }
   )
-  return {
-    places: A.flatMap(read, (one): ReadonlyArray<CheckedPlace> => one.places),
-    unread: A.flatMap(read, (one): ReadonlyArray<CheckedUnread> => one.unread)
+
+const configsByFolder = (configs: ReadonlyArray<string>): R.ReadonlyRecord<string, ReadonlyArray<string>> =>
+  R.map(A.groupBy(configs, folderOf), sortFolderConfigs)
+
+const candidateConfigs = (input: {
+  readonly byFolder: R.ReadonlyRecord<string, ReadonlyArray<string>>
+  readonly file: string
+}): ReadonlyArray<string> =>
+  A.flatMap(ancestorFolders(input.file), (folder) =>
+    O.getOrElse(R.get(input.byFolder, folder), () => A.empty<string>())
+  )
+
+const readParsedProject = Effect.fnUntraced(function* (input: {
+  readonly config: string
+  readonly lookup: ProjectLookup
+}): Effect.fn.Return<ParsedProject, RepoError> {
+  const cached = MutableHashMap.get(input.lookup.parsed, input.config)
+  if (O.isSome(cached)) return cached.value
+  const raw = yield* ask({
+    what: `parse ${input.config}`,
+    call: () => input.lookup.api.parseConfigFile(input.config)
+  })
+  const parsed: ParsedProject = {
+    files: HashSet.fromIterable(raw.fileNames),
+    references:
+      raw.projectReferences === undefined
+        ? A.empty<string>()
+        : A.map(raw.projectReferences, (ref) => referencePath(ref.path))
   }
-}, Effect.scoped)
+  MutableHashMap.set(input.lookup.parsed, input.config, parsed)
+  return parsed
+})
+
+const configOwnsFile = Effect.fnUntraced(function* (input: {
+  readonly config: string
+  readonly lookup: ProjectLookup
+  readonly target: string
+  readonly visited: HashSet.HashSet<string>
+}): Effect.fn.Return<O.Option<string>, RepoError> {
+  if (HashSet.has(input.visited, input.config) || !HashSet.has(input.lookup.known, input.config)) {
+    return O.none<string>()
+  }
+  const project = yield* readParsedProject({ config: input.config, lookup: input.lookup })
+  if (HashSet.has(project.files, input.target)) return O.some(input.config)
+  const nextVisited = HashSet.add(input.visited, input.config)
+  for (const reference of project.references) {
+    const child = yield* configOwnsFile({
+      config: reference,
+      lookup: input.lookup,
+      target: input.target,
+      visited: nextVisited
+    })
+    if (O.isSome(child)) return child
+  }
+  return O.none<string>()
+})
+
+const configForFile = Effect.fnUntraced(function* (input: {
+  readonly file: string
+  readonly lookup: ProjectLookup
+}): Effect.fn.Return<O.Option<string>, RepoError> {
+  const target = `${input.lookup.root}/${input.file}`
+  const candidates = candidateConfigs({ byFolder: input.lookup.byFolder, file: input.file })
+  for (const relative of candidates) {
+    const found = yield* configOwnsFile({
+      config: `${input.lookup.root}/${relative}`,
+      lookup: input.lookup,
+      target,
+      visited: HashSet.empty()
+    })
+    if (O.isSome(found)) return found
+  }
+  return O.none<string>()
+})
+
+const batchFirstFile = (files: ReadonlyArray<string>): string => O.getOrElse(A.head(files), () => "typescript")
+
+const batchLabel = (input: {
+  readonly count: number
+  readonly files: ReadonlyArray<string>
+  readonly index: number
+}): string => `batch ${input.index + 1} of ${input.count} (${batchFirstFile(input.files)})`
+
+const openBatchSnapshot = (input: { readonly api: TsrsApi; readonly openProjects: ReadonlyArray<string> }) =>
+  Effect.acquireRelease(
+    ask({
+      what: "open the files",
+      call: () => input.api.createSnapshot({ openProjects: input.openProjects })
+    }),
+    (current) =>
+      Effect.ignore(ask({ what: "release the snapshot", call: () => current.dispose() }), {
+        log: "Debug",
+        message: "TypeScript's checker did not release its snapshot cleanly; everything it read is already said"
+      })
+  )
+
+const readResolvedFile = Effect.fnUntraced(function* (input: {
+  readonly entry: ResolvedFile
+  readonly readingOf: (project: Project) => Reading
+  readonly root: string
+  readonly snapshot: { readonly getConfiguredProject: (config: string) => Project | undefined }
+}): Effect.fn.Return<CheckedRead, RepoError> {
+  if (O.isNone(input.entry.config)) {
+    return { places: [], unread: [{ file: input.entry.file, why: "no project of the repository holds it" }] }
+  }
+  const project = input.snapshot.getConfiguredProject(input.entry.config.value)
+  if (project === undefined) {
+    return { places: [], unread: [{ file: input.entry.file, why: "no project of the repository holds it" }] }
+  }
+  const source = yield* ask({
+    what: `read ${input.entry.file}`,
+    call: () => project.program.getSourceFile(`${input.root}/${input.entry.file}`)
+  })
+  if (source === undefined) {
+    return { places: [], unread: [{ file: input.entry.file, why: "its project does not read it" }] }
+  }
+  const places = yield* placesOf({ reading: input.readingOf(project), file: input.entry.file, source })
+  return { places, unread: [] }
+})
+
+/** Owns one compiler process and closes it as soon as this batch has been read. */
+const readBatch = Effect.fn("promiseTypes.readBatch")(
+  function* (input: BatchInput): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
+    const api = yield* openTsrsChecker(input.root)
+    const lookup: ProjectLookup = {
+      api,
+      root: input.root,
+      known: input.known,
+      byFolder: input.byFolder,
+      parsed: MutableHashMap.empty()
+    }
+    const resolved = yield* Effect.forEach(
+      input.files,
+      (file) => Effect.map(configForFile({ lookup, file }), (config): ResolvedFile => ({ file, config })),
+      { concurrency: 1 }
+    )
+    const openProjects = A.dedupe(
+      A.filterMap(
+        resolved,
+        Filter.fromPredicateOption((entry) => entry.config)
+      )
+    )
+    if (A.isReadonlyArrayEmpty(openProjects)) {
+      return {
+        places: A.empty<CheckedPlace>(),
+        unread: A.map(input.files, (file): CheckedUnread => ({ file, why: "no project of the repository holds it" }))
+      }
+    }
+    const snapshot = yield* openBatchSnapshot({ api, openProjects })
+    const readings = MutableHashMap.empty<Project["id"], Reading>()
+    const readingOf = (project: Project): Reading =>
+      readings.pipe(
+        MutableHashMap.get(project.id),
+        O.getOrElse(() => {
+          const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
+          MutableHashMap.set(readings, project.id, made)
+          return made
+        })
+      )
+    const read = yield* Effect.forEach(
+      resolved,
+      (entry) => readResolvedFile({ entry, readingOf, root: input.root, snapshot }),
+      { concurrency: 8 }
+    )
+    return {
+      places: A.flatMap(read, (one): ReadonlyArray<CheckedPlace> => one.places),
+      unread: A.flatMap(read, (one): ReadonlyArray<CheckedUnread> => one.unread)
+    }
+  },
+  (effect, input) =>
+    effect.pipe(
+      Effect.scoped,
+      Effect.mapError((error) =>
+        RepoError.make({
+          path: batchFirstFile(input.files),
+          message: `${batchLabel(input)}: ${error.message}`
+        })
+      )
+    )
+)
 
 /** A compiler retains every project graph it opens until it closes. Bound that working set on small workers. */
 const filesPerCompiler = 128
+
+/**
+ * Compilers opened side by side across batches. Each `tsrs` process peaks around 1.2 GB, so three keep four-core
+ * 16 GB runners busy without exhausting memory.
+ *
+ * @category constants
+ */
+export const compilersAtOnce = 3
 
 /**
  * Pack complete project groups together up to the compiler's existing file limit. Only oversized
@@ -471,18 +620,24 @@ export const projectBatches = (input: {
 }
 
 /**
- * Reads every file in its own project, releasing the compiler's project graphs between batches.
+ * Reads every file in its own configured project, releasing each compiler's project graphs when its batch finishes.
  *
  * @category programs
  */
 export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (
-  input: CheckerInput & { readonly projects: ReadonlyArray<string> }
+  input: CheckerInput & { readonly projects: ReadonlyArray<string>; readonly configs: ReadonlyArray<string> }
 ): Effect.fn.Return<CheckedRead, RepoError> {
-  const batches = yield* Effect.forEach(projectBatches(input), (files) => readBatch({ root: input.root, files }), {
-    concurrency: 1
-  })
+  const batches = projectBatches(input)
+  const count = A.length(batches)
+  const byFolder = configsByFolder(input.configs)
+  const known = HashSet.fromIterable(A.map(input.configs, (config) => `${input.root}/${config}`))
+  const read = yield* Effect.forEach(
+    batches,
+    (files, index) => readBatch({ root: input.root, files, index, count, byFolder, known }),
+    { concurrency: compilersAtOnce }
+  )
   return {
-    places: A.flatMap(batches, (batch) => batch.places),
-    unread: A.flatMap(batches, (batch) => batch.unread)
+    places: A.flatMap(read, (batch) => batch.places),
+    unread: A.flatMap(read, (batch) => batch.unread)
   }
 })
