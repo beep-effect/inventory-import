@@ -36,6 +36,8 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -374,6 +376,13 @@ const readsHeldElsewhere = [
  */
 const passDeadlineCommand = "ExpireSuggestionPass"
 
+/**
+ * The views no client reads. `CatalogApi` serves every view of the model, and these are read by a policy inside it:
+ * `ImportNoticeRecipient` tells `MailOnConfirm` whom to write to. They ask for no session, so neither Api a client is
+ * given may serve one, which a test below holds.
+ */
+const viewsNoClientReads = ["ImportNoticeRecipient"]
+
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
     expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
@@ -384,11 +393,17 @@ describe("CatalogApi, served in process through Session", () => {
           deadlineCommand,
           ...R.keys(itemCases),
           ...readsHeldElsewhere,
+          ...viewsNoClientReads,
           passDeadlineCommand
         ],
         Order.String
       )
     )
+  })
+
+  it("gives no client a view that only a policy reads", () => {
+    const given = A.map([...CatalogMemberApi.serves, ...CatalogServerApi.serves], nameOf)
+    expect(A.intersection(viewsNoClientReads, given)).toEqual([])
   })
 
   it.effect(

@@ -17,17 +17,50 @@ import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Import } from "./Import.aggregate.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
+import type { ImportEvent } from "./events/ImportEvent.union.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 
-class StandingConfirmation extends S.Opaque<StandingConfirmation, { readonly brand: unique symbol }>()(
+/**
+ * A member whose confirmation has not been taken back
+ *
+ * @see {@link StandingConfirmation.Encoded} for the `by` and `at` fields
+ * @category models
+ */
+export class StandingConfirmation extends S.Opaque<StandingConfirmation, { readonly brand: unique symbol }>()(
   S.Struct({
     by: S.String.annotateKey({ description: "The member who confirmed" }),
     at: Instant.pipe(S.annotateKey({ description: "When they first confirmed since the last take-back" }))
   }).pipe($I.annotate("StandingConfirmation", { description: "A member whose confirmation has not been taken back" }))
 ) {}
+export declare namespace StandingConfirmation {
+  /**
+   * The member's id and the time they first confirmed, as the view stores them.
+   *
+   * @see {@link StandingConfirmation} for the schema that checks the `by` and `at` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly by: string
+    readonly at: Instant.Encoded
+  }
+}
 
-class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { readonly brand: unique symbol }>()(
+/**
+ * Which members receive the next import notice
+ *
+ * **Details**
+ *
+ * The class is exported because the model's search builds the state through the class it imports. It cannot read the
+ * optional fields of a class that stays private to this file.
+ *
+ * @see {@link ImportNoticeRecipientState.Encoded} for the `confirmation`, `standing` and `correction` fields
+ * @category models
+ */
+export class ImportNoticeRecipientState extends S.Opaque<
+  ImportNoticeRecipientState,
+  { readonly brand: unique symbol }
+>()(
   S.Struct({
     organizationId: S.OptionFromNullOr(S.String).annotateKey({
       description: "The organization that staged the import"
@@ -48,6 +81,23 @@ class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { 
     ).annotateKey({ description: "The people to notify when the walk finishes" })
   }).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which members receive the next import notice" }))
 ) {}
+export declare namespace ImportNoticeRecipientState {
+  /**
+   * The recipients as the view stores them, with `null` where nothing is due.
+   *
+   * @see {@link ImportNoticeRecipientState} for the schema that checks the `confirmation` and `correction` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly organizationId: string | null
+    readonly confirmation: Extract<ImportEvent.Encoded, { readonly _tag: "ImportConfirmed" }> | null
+    readonly standing: ReadonlyArray<StandingConfirmation.Encoded>
+    readonly correction: {
+      readonly takeBack: Change.Encoded
+      readonly confirmers: ReadonlyArray<StandingConfirmation.Encoded>
+    } | null
+  }
+}
 
 /**
  * The confirmer of each plan and the members affected by a take-back
@@ -82,9 +132,8 @@ export class ImportNoticeRecipient extends Domain.View(
         ImportNoticeRecipientState.make(
           Struct.assign(state, {
             confirmation: O.some(event),
-            standing: A.unionWith(
-              state.standing,
-              [StandingConfirmation.make({ by: event.by, at })],
+            standing: A.dedupeWith(
+              A.append(state.standing, StandingConfirmation.make({ by: event.by, at })),
               (one, other) => one.by === other.by
             )
           })

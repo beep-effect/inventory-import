@@ -44,7 +44,8 @@ export const ImportMailerOff = ImportMailer.toLayer(
  *
  * Each notice policy looks for its recipient first, so no story or test that confirms an import sees a send.
  *
- * @see {@link TeamChannelOff} and {@link ImportMailerOff} for the two senders
+ * @see {@link TeamChannelOff} for the channel that posts nothing
+ * @see {@link ImportMailerOff} for the mailer that sends nothing
  * @category layers
  */
 export const ImportNoticesOff = Layer.mergeAll(
