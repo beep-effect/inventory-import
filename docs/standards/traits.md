@@ -127,6 +127,14 @@ pins). There is no command: a check runs when an agent calls the tool.
   ([decision](../../explorations/traits/decisions/2026-12-03-server-starts-without-the-launcher.md),
   [setup notes](../../goals/traits/history/2026-12-03-setup.md)). An upgrade of `traits` re-checks that path. A new
   worktree needs `bun install` once before the server can start in it.
+- **How long a start may take.** Two minutes: `MCP_TIMEOUT` in `.claude/settings.json`, which covers every server
+  Claude Code starts here, and `startup_timeout_sec` on the entry in `.codex/config.toml`. Before it answers, the
+  server opens its database and waits for the disk to confirm several writes, and each wait can take seconds while
+  the machine is busy. On such a day a new worktree took 23.8 s, and one start was ready 2 s after Claude Code had
+  stopped waiting at its default of 30 s. Claude Code does not try that server again, so the session runs without
+  `check_traits` and T3 Code lists the server under "Needs attention". Neither client holds back its first answer for
+  a server that is still starting. T3 Code drops the row once a later session on the same account reports the server
+  connected.
 - **Its database**, `.agents/traits/traits.sqlite`, is git-ignored.
 
 ## What it cannot see
