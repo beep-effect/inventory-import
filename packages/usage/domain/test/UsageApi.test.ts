@@ -3,8 +3,8 @@
  * sends `TakeCall` and reads nothing, a member's reads `AllowanceToday` and `AllowanceDays` and sends nothing. Who may
  * read is each view's `validate`: the day's count, every member of the key's organization, a viewer included, while
  * the member record still holds them; the closed days, an admin of it only; and no one from another organization.
- * With no session, nothing is taken or read: that test walks what both Apis serve, and an entry with no case fails. This test exercises the middleware that the story runner and verifier
- * skip.
+ * With no session, nothing is taken or read: that test walks what both Apis serve, and an entry with no case fails.
+ * This test exercises the middleware that the story runner and verifier skip.
  *
  * @packageDocumentation
  */
