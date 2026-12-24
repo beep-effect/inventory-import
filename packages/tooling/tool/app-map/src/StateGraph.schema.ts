@@ -18,6 +18,7 @@ const sha256 = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
 /**
  * A state's identifier: the first sixteen hex digits of the SHA-256 of its route, overlay, tabs and snapshot hash
  *
+ * @see {@link StateId.Encoded} for the state id supplied as a string
  * @category models
  */
 export const StateId = S.String.check(S.isPattern(/^[a-f0-9]{16}$/)).pipe(
@@ -31,6 +32,7 @@ export declare namespace StateId {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StateId} for the schema that checks the state id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -39,6 +41,7 @@ export declare namespace StateId {
 /**
  * A route template: a path whose id segments read `:name`, with no query or fragment
  *
+ * @see {@link RouteTemplate.Encoded} for the route template supplied as a string
  * @category models
  */
 export const RouteTemplate = S.String.check(S.isPattern(/^\/(?:[^/?#\s]+(?:\/[^/?#\s]+)*)?$/)).pipe(
@@ -51,6 +54,7 @@ export declare namespace RouteTemplate {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RouteTemplate} for the schema that checks the route template supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -59,6 +63,7 @@ export declare namespace RouteTemplate {
 /**
  * The dialog, alert dialog or menu open over a page, by its accessible role and name
  *
+ * @see {@link Overlay.Encoded} for the `role` and `name` fields
  * @category models
  */
 export class Overlay extends S.Opaque<Overlay, { readonly brand: unique symbol }>()(
@@ -75,6 +80,7 @@ export declare namespace Overlay {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link Overlay} for the schema that checks input fields such as `role` and `name`
    * @category models
    */
   export interface Encoded {
@@ -86,6 +92,7 @@ export declare namespace Overlay {
 /**
  * A raw accessibility snapshot, kept outside every repository, by its path and hash
  *
+ * @see {@link SnapshotFile.Encoded} for the `path` and `sha256` fields
  * @category models
  */
 export class SnapshotFile extends S.Opaque<SnapshotFile, { readonly brand: unique symbol }>()(
@@ -102,6 +109,7 @@ export declare namespace SnapshotFile {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SnapshotFile} for the schema that checks input fields such as `path` and `sha256`
    * @category models
    */
   export interface Encoded {
@@ -118,6 +126,7 @@ export declare namespace SnapshotFile {
  * Two visits whose route, overlay, tabs and normalised snapshot agree are one state. The links are the route
  * templates the snapshot links to, so `map routes` can name a route the walk saw but did not follow.
  *
+ * @see {@link GraphState.Encoded} for fields such as `id` and `route`
  * @category models
  */
 export class GraphState extends S.Opaque<GraphState, { readonly brand: unique symbol }>()(
@@ -148,6 +157,7 @@ export declare namespace GraphState {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link GraphState} for the schema that checks input fields such as `id` and `route`
    * @category models
    */
   export interface Encoded {
@@ -165,6 +175,7 @@ export declare namespace GraphState {
 /**
  * One action of the walk, from the state it was taken in to the state it led to
  *
+ * @see {@link Transition.Encoded} for fields such as `from` and `to`
  * @category models
  */
 export class Transition extends S.Opaque<Transition, { readonly brand: unique symbol }>()(
@@ -182,6 +193,7 @@ export declare namespace Transition {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link Transition} for the schema that checks input fields such as `from` and `to`
    * @category models
    */
   export interface Encoded {
@@ -199,6 +211,7 @@ export declare namespace Transition {
  * Every state id is unique, and every transition joins two states of the graph. It lives in the target's map
  * folder, outside every repository; only `map state` writes it.
  *
+ * @see {@link StateGraph.Encoded} for fields such as `target` and `driver`
  * @category models
  */
 export class StateGraph extends S.Opaque<StateGraph, { readonly brand: unique symbol }>()(
@@ -237,6 +250,7 @@ export declare namespace StateGraph {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StateGraph} for the schema that checks input fields such as `target` and `driver`
    * @category models
    */
   export interface Encoded {
@@ -251,6 +265,7 @@ export declare namespace StateGraph {
 /**
  * What `map state` printed: the state read, whether it was new to the graph, and the graph's file
  *
+ * @see {@link StateReceipt.Encoded} for fields such as `state` and `added`
  * @category models
  */
 export class StateReceipt extends S.Opaque<StateReceipt, { readonly brand: unique symbol }>()(
@@ -271,6 +286,7 @@ export declare namespace StateReceipt {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StateReceipt} for the schema that checks input fields such as `state` and `added`
    * @category models
    */
   export interface Encoded {
@@ -284,6 +300,7 @@ export declare namespace StateReceipt {
 /**
  * `map state` or `map routes` could not read or write the state graph
  *
+ * @see {@link StateGraphError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class StateGraphError extends S.TaggedError<StateGraphError, { readonly brand: unique symbol }>(
@@ -302,6 +319,7 @@ export declare namespace StateGraphError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StateGraphError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

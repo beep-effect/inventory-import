@@ -15,6 +15,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A local X display, by the name it was given and the number its server holds
  *
+ * @see {@link XDisplay.Encoded} for the `name` and `number` fields
  * @category models
  */
 export class XDisplay extends S.Opaque<XDisplay, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace XDisplay {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link XDisplay} for the schema that checks the `name` and `number` fields
    * @category models
    */
   export interface Encoded {
@@ -47,6 +49,7 @@ const localDisplay = /^:(\d{1,5})(?:\.\d{1,3})?$/
 /**
  * A local X display read from its name, such as :97 or :97.0; a Wayland socket or a remote host is refused
  *
+ * @see {@link XDisplayFromName.Encoded} for the xdisplay from name supplied as a string
  * @category models
  */
 export const XDisplayFromName = S.String.check(S.isPattern(localDisplay)).pipe(
@@ -69,6 +72,7 @@ export declare namespace XDisplayFromName {
   /**
    * The display name as a setting carries it.
    *
+   * @see {@link XDisplayFromName} for the schema that checks the xdisplay from name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -77,6 +81,7 @@ export declare namespace XDisplayFromName {
 /**
  * The X servers that draw to memory or to a remote viewer, never to a screen of this machine
  *
+ * @see {@link VirtualXServer.Encoded} for the input alternatives `"Xvfb"` and `"Xvnc"`
  * @category models
  */
 export const VirtualXServer = LiteralKit(["Xvfb", "Xvnc"]).pipe(
@@ -90,6 +95,7 @@ export declare namespace VirtualXServer {
   /**
    * The program names stored.
    *
+   * @see {@link VirtualXServer} for the schema that distinguishes the cases `"Xvfb"` and `"Xvnc"`
    * @category models
    */
   export type Encoded = "Xvfb" | "Xvnc"
@@ -98,6 +104,7 @@ export declare namespace VirtualXServer {
 /**
  * What serves an X display: a running process found by the display's lock file, or no server that could be proven
  *
+ * @see {@link DisplayOwner.Encoded} for the cases tagged `Running` and `Absent`
  * @category models
  */
 export const DisplayOwner = S.TaggedUnion({
@@ -120,6 +127,7 @@ export declare namespace DisplayOwner {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link DisplayOwner} for the schema that checks the cases tagged `Running` and `Absent`
    * @category models
    */
   export type Encoded =

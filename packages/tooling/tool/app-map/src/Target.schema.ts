@@ -44,6 +44,7 @@ const address = S.TaggedUnion({
  * Before recording, a browser sends a `Read` call, and a `SignIn` call only while the person signs in; every `Write`
  * call, like every create, update, delete and child, is held until the recording browser may write.
  *
+ * @see {@link CallEffect.Encoded} for the accepted call effect values
  * @category models
  */
 export const CallEffect = LiteralKit(["Read", "SignIn", "Write"]).pipe(
@@ -54,6 +55,7 @@ export declare namespace CallEffect {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CallEffect} for the schema that checks the accepted call effect values
    * @category models
    */
   export type Encoded = CallEffect
@@ -197,6 +199,7 @@ const entry = S.TaggedUnion({
  *
  * The target file also names the storage locations for captures and records.
  *
+ * @see {@link Target.Encoded} for fields such as `id` and `hosts`
  * @category models
  */
 export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>()(
@@ -491,6 +494,7 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
  *
  * The manifest records the path and SHA-256 digest of each original capture file.
  *
+ * @see {@link CaptureManifest.Encoded} for the `target` and `files` fields
  * @category models
  */
 export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand: unique symbol }>()(
@@ -519,6 +523,7 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
  *
  * A capture merges its entries and keeps every other log field as written.
  *
+ * @see {@link NetworkArchive.Encoded} for the `log` field
  * @category models
  */
 export class NetworkArchive extends S.Opaque<NetworkArchive, { readonly brand: unique symbol }>()(
@@ -541,6 +546,7 @@ export declare namespace NetworkArchive {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link NetworkArchive} for the schema that checks input fields such as `log` and `entries`
    * @category models
    */
   export interface Encoded {
@@ -555,6 +561,7 @@ export declare namespace NetworkArchive {
  *
  * The journal records intent before each write, and keeps entries in chronological order.
  *
+ * @see {@link RecordList.Encoded} for the `target` and `entries` fields
  * @category models
  */
 export class RecordList extends S.Opaque<RecordList, { readonly brand: unique symbol }>()(
@@ -582,6 +589,7 @@ export declare namespace Target {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link Target} for the schema that checks the cases tagged `Graphql` and `Http` among others
    * @category models
    */
   export interface Encoded {
@@ -643,6 +651,7 @@ export declare namespace CaptureManifest {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CaptureManifest} for the schema that checks input fields such as `target` and `files`
    * @category models
    */
   export interface Encoded {
@@ -672,6 +681,7 @@ export declare namespace RecordList {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RecordList} for the schema that checks the `target` and `entries` fields
    * @category models
    */
   export interface Encoded {

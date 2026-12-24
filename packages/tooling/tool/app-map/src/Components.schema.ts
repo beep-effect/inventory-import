@@ -21,6 +21,7 @@ const route = text.check(S.isPattern(/^\/(?!\/)/))
 /**
  * The state a component was shot in: at rest, with the pointer over it, or with the keyboard focus on it
  *
+ * @see {@link ComponentState.Encoded} for the accepted component state values
  * @category models
  */
 export const ComponentState = LiteralKit(["Rest", "Hover", "Focus"]).pipe(
@@ -34,6 +35,7 @@ export declare namespace ComponentState {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentState} for the schema that checks the accepted component state values
    * @category models
    */
   export type Encoded = ComponentState
@@ -42,6 +44,7 @@ export declare namespace ComponentState {
 /**
  * A screenshot kept outside the repository
  *
+ * @see {@link ComponentShot.Encoded} for the `path` and `sha256` fields
  * @category models
  */
 export class ComponentShot extends S.Opaque<ComponentShot, { readonly brand: unique symbol }>()(
@@ -54,6 +57,7 @@ export declare namespace ComponentShot {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentShot} for the schema that checks input fields such as `path` and `sha256`
    * @category models
    */
   export interface Encoded {
@@ -65,6 +69,7 @@ export declare namespace ComponentShot {
 /**
  * The computed styles of one component in one state, the ones a design token is read from
  *
+ * @see {@link ComponentStyles.Encoded} for fields such as `color` and `backgroundColor`
  * @category models
  */
 export class ComponentStyles extends S.Opaque<ComponentStyles, { readonly brand: unique symbol }>()(
@@ -88,6 +93,7 @@ export declare namespace ComponentStyles {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentStyles} for the schema that checks input fields such as `color` and `backgroundColor`
    * @category models
    */
   export interface Encoded {
@@ -106,6 +112,7 @@ export declare namespace ComponentStyles {
 /**
  * An element a component rule found on a page
  *
+ * @see {@link FoundElement.Encoded} for fields such as `index` and `attributes`
  * @category models
  */
 export class FoundElement extends S.Opaque<FoundElement, { readonly brand: unique symbol }>()(
@@ -128,6 +135,7 @@ export declare namespace FoundElement {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FoundElement} for the schema that checks input fields such as `index` and `attributes`
    * @category models
    */
   export interface Encoded {
@@ -142,6 +150,7 @@ export declare namespace FoundElement {
 /**
  * One component, in one variant and one state, on one route
  *
+ * @see {@link ComponentEntry.Encoded} for fields such as `component` and `rule`
  * @category models
  */
 export class ComponentEntry extends S.Opaque<ComponentEntry, { readonly brand: unique symbol }>()(
@@ -165,6 +174,7 @@ export declare namespace ComponentEntry {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentEntry} for the schema that checks input fields such as `component` and `rule`
    * @category models
    */
   export interface Encoded {
@@ -182,6 +192,7 @@ export declare namespace ComponentEntry {
 /**
  * What the React fibers of the elements the rules found gave as names: trial 5's evidence
  *
+ * @see {@link FiberReading.Encoded} for fields such as `elements` and `withFiber`
  * @category models
  */
 export class FiberReading extends S.Opaque<FiberReading, { readonly brand: unique symbol }>()(
@@ -203,6 +214,7 @@ export declare namespace FiberReading {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FiberReading} for the schema that checks input fields such as `elements` and `withFiber`
    * @category models
    */
   export interface Encoded {
@@ -217,6 +229,7 @@ export declare namespace FiberReading {
 /**
  * A route map components did not shoot, and why
  *
+ * @see {@link SkippedRoute.Encoded} for the `route` and `reason` fields
  * @category models
  */
 export class SkippedRoute extends S.Opaque<SkippedRoute, { readonly brand: unique symbol }>()(
@@ -229,6 +242,7 @@ export declare namespace SkippedRoute {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SkippedRoute} for the schema that checks input fields such as `route` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -240,6 +254,7 @@ export declare namespace SkippedRoute {
 /**
  * A state of a component that could not be shot, and why
  *
+ * @see {@link MissedShot.Encoded} for fields such as `component` and `variant`
  * @category models
  */
 export class MissedShot extends S.Opaque<MissedShot, { readonly brand: unique symbol }>()(
@@ -255,6 +270,7 @@ export declare namespace MissedShot {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link MissedShot} for the schema that checks input fields such as `component` and `variant`
    * @category models
    */
   export interface Encoded {
@@ -269,6 +285,7 @@ export declare namespace MissedShot {
 /**
  * Every component, variant and state map components shot on a target app
  *
+ * @see {@link ComponentsReport.Encoded} for fields such as `target` and `routes`
  * @category models
  */
 export class ComponentsReport extends S.Opaque<ComponentsReport, { readonly brand: unique symbol }>()(
@@ -291,6 +308,7 @@ export declare namespace ComponentsReport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentsReport} for the schema that checks input fields such as `target` and `routes`
    * @category models
    */
   export interface Encoded {
@@ -306,6 +324,7 @@ export declare namespace ComponentsReport {
 /**
  * `map components` could not walk, read or shoot the target's components
  *
+ * @see {@link ComponentsError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class ComponentsError extends S.TaggedError<ComponentsError, { readonly brand: unique symbol }>(
@@ -324,6 +343,7 @@ export declare namespace ComponentsError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ComponentsError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

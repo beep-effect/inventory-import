@@ -41,6 +41,7 @@ const item = S.NonEmptyString
  *
  * Completed removals and the records or requests the owner left for inspection.
  *
+ * @see {@link CleanupReport.Encoded} for fields such as `target` and `removed`
  * @category models
  */
 export class CleanupReport extends S.Opaque<CleanupReport, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace CleanupReport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CleanupReport} for the schema that checks the `Pending` record
    * @category models
    */
   export interface Encoded {
@@ -85,6 +87,7 @@ export declare namespace CleanupReport {
  *
  * The one line the command sends: the digest of the exact policy it asks the owner to clean.
  *
+ * @see {@link CleanupRequest.Encoded} for the `policy` field
  * @category models
  */
 export class CleanupRequest extends S.Opaque<CleanupRequest, { readonly brand: unique symbol }>()(
@@ -101,6 +104,7 @@ export declare namespace CleanupRequest {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CleanupRequest} for the schema that checks the `policy` field
    * @category models
    */
   export interface Encoded {
@@ -115,6 +119,7 @@ export declare namespace CleanupRequest {
  *
  * The one line the owner answers with before it closes the connection.
  *
+ * @see {@link CleanupReply.Encoded} for the cases tagged `Done` and `BadRequest` among others
  * @category models
  */
 export const CleanupReply = S.TaggedUnion({
@@ -137,6 +142,7 @@ export declare namespace CleanupReply {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CleanupReply} for the schema that checks the cases tagged `Done` and `BadRequest` among others
    * @category models
    */
   export type Encoded =

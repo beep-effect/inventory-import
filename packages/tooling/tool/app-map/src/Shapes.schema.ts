@@ -19,6 +19,7 @@ const count = S.Int.check(S.isGreaterThanOrEqualTo(0))
 /**
  * A body as an HTTP archive records it
  *
+ * @see {@link HarBody.Encoded} for fields such as `mimeType` and `text`
  * @category models
  */
 export class HarBody extends S.Opaque<HarBody, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export class HarBody extends S.Opaque<HarBody, { readonly brand: unique symbol }
  *
  * Only the parts `map shapes` reads: the method, the address, a sent body and the response's status and body.
  *
+ * @see {@link HarExchange.Encoded} for the `request` and `response` fields
  * @category models
  */
 export class HarExchange extends S.Opaque<HarExchange, { readonly brand: unique symbol }>()(
@@ -67,6 +69,7 @@ export class HarExchange extends S.Opaque<HarExchange, { readonly brand: unique 
  *
  * The printer covers only what quicktype writes for captured bodies, and names anything else with its place.
  *
+ * @see {@link ShapeRefused.Encoded} for fields such as `_tag` and `construct`
  * @category errors
  */
 export class ShapeRefused extends S.TaggedError<ShapeRefused, { readonly brand: unique symbol }>($I.id("ShapeRefused"))(
@@ -91,6 +94,7 @@ export class ShapeRefused extends S.TaggedError<ShapeRefused, { readonly brand: 
 /**
  * quicktype or har-to-openapi could not infer a shape from the captured bodies
  *
+ * @see {@link ShapeInferenceFailed.Encoded} for fields such as `_tag` and `tool`
  * @category errors
  */
 export class ShapeInferenceFailed extends S.TaggedError<ShapeInferenceFailed, { readonly brand: unique symbol }>(
@@ -118,6 +122,7 @@ export class ShapeInferenceFailed extends S.TaggedError<ShapeInferenceFailed, { 
 /**
  * One declaration of a printed Effect Schema module
  *
+ * @see {@link PrintedDeclaration.Encoded} for the `name` and `expression` fields
  * @category models
  */
 export class PrintedDeclaration extends S.Opaque<PrintedDeclaration, { readonly brand: unique symbol }>()(
@@ -134,6 +139,7 @@ export class PrintedDeclaration extends S.Opaque<PrintedDeclaration, { readonly 
  *
  * The declarations come in dependency order, the root last, and the text is the whole module.
  *
+ * @see {@link PrintedModule.Encoded} for fields such as `root` and `declarations`
  * @category models
  */
 export class PrintedModule extends S.Opaque<PrintedModule, { readonly brand: unique symbol }>()(
@@ -149,6 +155,7 @@ export class PrintedModule extends S.Opaque<PrintedModule, { readonly brand: uni
 /**
  * The files written for the bodies of one part of one route
  *
+ * @see {@link ShapeFiles.Encoded} for fields such as `name` and `operation`
  * @category models
  */
 export class ShapeFiles extends S.Opaque<ShapeFiles, { readonly brand: unique symbol }>()(
@@ -167,6 +174,7 @@ export class ShapeFiles extends S.Opaque<ShapeFiles, { readonly brand: unique sy
 /**
  * What map shapes wrote for one capture
  *
+ * @see {@link ShapesReport.Encoded} for fields such as `target` and `folder`
  * @category models
  */
 export class ShapesReport extends S.Opaque<ShapesReport, { readonly brand: unique symbol }>()(
@@ -191,6 +199,7 @@ export declare namespace HarBody {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link HarBody} for the schema that checks input fields such as `mimeType` and `text`
    * @category models
    */
   export interface Encoded {
@@ -203,6 +212,7 @@ export declare namespace HarExchange {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link HarExchange} for the schema that checks input fields such as `request` and `method`
    * @category models
    */
   export interface Encoded {
@@ -221,6 +231,7 @@ export declare namespace ShapeRefused {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ShapeRefused} for the schema that checks the `ShapeRefused` record
    * @category models
    */
   export interface Encoded {
@@ -233,6 +244,7 @@ export declare namespace ShapeInferenceFailed {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ShapeInferenceFailed} for the schema that checks the `ShapeInferenceFailed` record
    * @category models
    */
   export interface Encoded {
@@ -245,6 +257,7 @@ export declare namespace PrintedDeclaration {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link PrintedDeclaration} for the schema that checks input fields such as `name` and `expression`
    * @category models
    */
   export interface Encoded {
@@ -256,6 +269,7 @@ export declare namespace PrintedModule {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link PrintedModule} for the schema that checks input fields such as `root` and `declarations`
    * @category models
    */
   export interface Encoded {
@@ -268,6 +282,7 @@ export declare namespace ShapeFiles {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ShapeFiles} for the schema that checks input fields such as `name` and `operation`
    * @category models
    */
   export interface Encoded {
@@ -283,6 +298,7 @@ export declare namespace ShapesReport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ShapesReport} for the schema that checks fields such as `target` and `folder`
    * @category models
    */
   export interface Encoded {

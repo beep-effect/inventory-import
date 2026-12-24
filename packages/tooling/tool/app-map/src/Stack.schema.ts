@@ -45,6 +45,7 @@ const named = (description: string) =>
  * The fields the rules write as one pattern or a list decode to a list. Fields that need a live page (`js`, `dom`,
  * `css`) are not read: `map stack` only reads what a capture already saved.
  *
+ * @see {@link TechnologyRule.Encoded} for fields such as `cats` and `headers`
  * @category models
  */
 export class TechnologyRule extends S.Opaque<TechnologyRule, { readonly brand: unique symbol }>()(
@@ -69,6 +70,7 @@ export class TechnologyRule extends S.Opaque<TechnologyRule, { readonly brand: u
 /**
  * The fingerprint rules of one pinned commit
  *
+ * @see {@link TechnologyRules.Encoded} for fields such as `technologies` and `files`
  * @category models
  */
 export class TechnologyRules extends S.Opaque<TechnologyRules, { readonly brand: unique symbol }>()(
@@ -84,6 +86,7 @@ export class TechnologyRules extends S.Opaque<TechnologyRules, { readonly brand:
 /**
  * One rules file: technologies by name
  *
+ * @see {@link TechnologyFile.Encoded} for the technology rules indexed by name
  * @category models
  */
 export const TechnologyFile = S.Record(S.String, TechnologyRule).pipe(
@@ -95,6 +98,7 @@ export declare namespace TechnologyFile {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TechnologyFile} for the schema that checks the technology rules indexed by name
    * @category models
    */
   export type Encoded = { readonly [name: string]: TechnologyRule.Encoded }
@@ -103,6 +107,7 @@ export declare namespace TechnologyFile {
 /**
  * The rules' category list: a name by number
  *
+ * @see {@link CategoryFile.Encoded} for the category names indexed by number
  * @category models
  */
 export const CategoryFile = S.Record(
@@ -114,6 +119,7 @@ export declare namespace CategoryFile {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CategoryFile} for the schema that checks the category names indexed by number
    * @category models
    */
   export type Encoded = { readonly [id: string]: { readonly name: string } }
@@ -122,6 +128,7 @@ export declare namespace CategoryFile {
 /**
  * One known vulnerability of a library, for the versions below `below`
  *
+ * @see {@link SignatureVulnerability.Encoded} for fields such as `below` and `atOrAbove`
  * @category models
  */
 export class SignatureVulnerability extends S.Opaque<SignatureVulnerability, { readonly brand: unique symbol }>()(
@@ -148,6 +155,7 @@ export class SignatureVulnerability extends S.Opaque<SignatureVulnerability, { r
 /**
  * How one library is recognised in a script's text, and its known vulnerabilities
  *
+ * @see {@link LibrarySignature.Encoded} for the `extractors` and `vulnerabilities` fields
  * @category models
  */
 export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly brand: unique symbol }>()(
@@ -174,6 +182,7 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
 /**
  * The library signatures of one pinned commit, by library
  *
+ * @see {@link SignatureSet.Encoded} for the signatures indexed by library
  * @category models
  */
 export const SignatureSet = S.Record(S.String, LibrarySignature).pipe(
@@ -185,6 +194,7 @@ export declare namespace SignatureSet {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SignatureSet} for the schema that checks the signatures indexed by library
    * @category models
    */
   export type Encoded = { readonly [library: string]: LibrarySignature.Encoded }
@@ -193,6 +203,7 @@ export declare namespace SignatureSet {
 /**
  * One reply header in a saved capture
  *
+ * @see {@link CaptureHeader.Encoded} for the `name` and `value` fields
  * @category models
  */
 export class CaptureHeader extends S.Opaque<CaptureHeader, { readonly brand: unique symbol }>()(
@@ -209,6 +220,7 @@ export class CaptureHeader extends S.Opaque<CaptureHeader, { readonly brand: uni
  *
  * Only what the stack is read from: the address, the reply's headers and cookie names, and its body.
  *
+ * @see {@link CaptureEntry.Encoded} for fields such as `request` and `response`
  * @category models
  */
 export class CaptureEntry extends S.Opaque<CaptureEntry, { readonly brand: unique symbol }>()(
@@ -249,6 +261,7 @@ export class CaptureEntry extends S.Opaque<CaptureEntry, { readonly brand: uniqu
 /**
  * A saved capture in HTTP archive form
  *
+ * @see {@link SavedCapture.Encoded} for the `log` field
  * @category models
  */
 export class SavedCapture extends S.Opaque<SavedCapture, { readonly brand: unique symbol }>()(
@@ -266,6 +279,7 @@ export class SavedCapture extends S.Opaque<SavedCapture, { readonly brand: uniqu
 /**
  * Where in a capture entry a rule matched
  *
+ * @see {@link CapturePart.Encoded} for the accepted capture part values
  * @category models
  */
 export const CapturePart = LiteralKit([
@@ -284,6 +298,7 @@ export declare namespace CapturePart {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CapturePart} for the schema that checks the accepted capture part values
    * @category models
    */
   export type Encoded = CapturePart
@@ -295,6 +310,7 @@ const matched = S.String.pipe(S.annotateKey({ description: "The string the rule 
 /**
  * What a finding rests on: a place in the saved capture, a saved bundle, a DNS answer or another finding
  *
+ * @see {@link Evidence.Encoded} for the input alternatives including `Capture.Encoded` and `Bundle.Encoded`
  * @category models
  */
 export const Evidence = S.TaggedUnion({
@@ -431,6 +447,7 @@ export declare namespace Evidence {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link Evidence} for the schema that checks the `Capture.Encoded | Bundle.Encoded | Dns.Encoded | Implied.Encoded` input
    * @category models
    */
   export type Encoded = Capture.Encoded | Bundle.Encoded | Dns.Encoded | Implied.Encoded
@@ -447,6 +464,7 @@ export declare namespace Evidence {
  * version it exports. Each pattern is a regular expression source read against the saved text only; a `version`
  * pattern's first group is the version.
  *
+ * @see {@link BundleMarker.Encoded} for fields such as `name` and `categories`
  * @category models
  */
 export class BundleMarker extends S.Opaque<BundleMarker, { readonly brand: unique symbol }>()(
@@ -471,6 +489,7 @@ export class BundleMarker extends S.Opaque<BundleMarker, { readonly brand: uniqu
 /**
  * Observed: a rule matched a saved string. Inferred: derived from a host list, a decoded key or another finding
  *
+ * @see {@link FindingKind.Encoded} for the accepted finding kind values
  * @category models
  */
 export const FindingKind = LiteralKit(["Observed", "Inferred"]).pipe(
@@ -484,6 +503,7 @@ export declare namespace FindingKind {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FindingKind} for the schema that checks the accepted finding kind values
    * @category models
    */
   export type Encoded = FindingKind
@@ -492,6 +512,7 @@ export declare namespace FindingKind {
 /**
  * Which reader made a finding
  *
+ * @see {@link FindingSource.Encoded} for the accepted finding source values
  * @category models
  */
 export const FindingSource = LiteralKit([
@@ -506,6 +527,7 @@ export declare namespace FindingSource {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FindingSource} for the schema that checks the accepted finding source values
    * @category models
    */
   export type Encoded = FindingSource
@@ -514,6 +536,7 @@ export declare namespace FindingSource {
 /**
  * One part of a target app's stack, with every piece of evidence that names it
  *
+ * @see {@link StackFinding.Encoded} for fields such as `name` and `kind`
  * @category models
  */
 export class StackFinding extends S.Opaque<StackFinding, { readonly brand: unique symbol }>()(
@@ -537,6 +560,7 @@ export class StackFinding extends S.Opaque<StackFinding, { readonly brand: uniqu
 /**
  * The stack of a target app read from one saved capture
  *
+ * @see {@link StackReport.Encoded} for fields such as `target` and `capture`
  * @category models
  */
 export class StackReport extends S.Opaque<StackReport, { readonly brand: unique symbol }>()(
@@ -562,6 +586,7 @@ export class StackReport extends S.Opaque<StackReport, { readonly brand: unique 
 /**
  * `map stack` could not read its inputs or its pinned rules
  *
+ * @see {@link StackError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class StackError extends S.TaggedError<StackError, { readonly brand: unique symbol }>($I.id("StackError"))(
@@ -579,6 +604,7 @@ export declare namespace TechnologyRule {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TechnologyRule} for the schema that checks input fields such as `cats` and `headers`
    * @category models
    */
   export interface Encoded {
@@ -599,6 +625,7 @@ export declare namespace TechnologyRules {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TechnologyRules} for the schema that checks input fields such as `technologies` and `files`
    * @category models
    */
   export interface Encoded {
@@ -611,6 +638,7 @@ export declare namespace SignatureVulnerability {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SignatureVulnerability} for the schema that checks input fields such as `below` and `atOrAbove`
    * @category models
    */
   export interface Encoded {
@@ -623,6 +651,7 @@ export declare namespace LibrarySignature {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link LibrarySignature} for the schema that checks input fields such as `extractors` and `filecontent`
    * @category models
    */
   export interface Encoded {
@@ -638,6 +667,7 @@ export declare namespace CaptureHeader {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CaptureHeader} for the schema that checks input fields such as `name` and `value`
    * @category models
    */
   export interface Encoded {
@@ -649,6 +679,7 @@ export declare namespace CaptureEntry {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link CaptureEntry} for the schema that checks input fields such as `request` and `url`
    * @category models
    */
   export interface Encoded {
@@ -665,6 +696,7 @@ export declare namespace SavedCapture {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link SavedCapture} for the schema that checks input fields such as `log` and `entries`
    * @category models
    */
   export interface Encoded {
@@ -675,6 +707,7 @@ export declare namespace BundleMarker {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link BundleMarker} for the schema that checks input fields such as `name` and `categories`
    * @category models
    */
   export interface Encoded {
@@ -688,6 +721,7 @@ export declare namespace StackFinding {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StackFinding} for the schema that checks input fields such as `name` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -704,6 +738,7 @@ export declare namespace StackReport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StackReport} for the schema that checks input fields such as `target` and `capture`
    * @category models
    */
   export interface Encoded {
@@ -719,6 +754,7 @@ export declare namespace StackError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link StackError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

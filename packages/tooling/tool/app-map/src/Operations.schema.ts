@@ -27,6 +27,7 @@ const seen = S.Int.pipe(S.annotateKey({ description: "Requests in the capture th
  * Operations are grouped by document hash and operation name; each lists its root fields with their types and its
  * variables with theirs. Root fields that no accepted operation selects are listed as `Type.field`.
  *
+ * @see {@link OperationsReport.Encoded} for fields such as `target` and `schemaDate`
  * @category models
  */
 export class OperationsReport extends S.Opaque<OperationsReport, { readonly brand: unique symbol }>()(
@@ -86,6 +87,7 @@ export declare namespace OperationsReport {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link OperationsReport} for the schema that checks fields such as `target` and `schemaDate`
    * @category models
    */
   export interface Encoded {

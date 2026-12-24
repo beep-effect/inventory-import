@@ -14,6 +14,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * One request the mapping guard refused, and why
  *
+ * @see {@link GuardRefusal.Encoded} for fields such as `method` and `url`
  * @category models
  */
 export class GuardRefusal extends S.Opaque<GuardRefusal, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace GuardRefusal {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link GuardRefusal} for the schema that checks fields such as `method` and `url`
    * @category models
    */
   export interface Encoded {
