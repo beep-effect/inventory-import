@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be0f77cce8fc30b2967c4002d991e7e9c13f2c5aa99b0e453784305fcd189c18",
+  "review_key": "similar-code:review:v1:4a1a3563656f91ddbf47445eeaacd08519f8d66aad487181d81a9d10a78cb3d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf assembles the documentation read from source and resolves its written links, with diagnostics. keepModelRules repairs a model drawn at random for a test: it moves records into drawn modules and points links at records the model holds. Repairing a real model that way would hide its broken links."
+}

@@ -64,7 +64,8 @@ runs:
 
     - name: Restore Playwright Chromium cache
       id: playwright-cache
-      if: inputs.chrome == 'true'
+      # A hosted runner's image has Chrome, so there is no Chromium to restore or keep there.
+      if: inputs.chrome == 'true' && runner.environment != 'github-hosted'
       uses: actions/cache/restore@v6
       with:
         path: ~/.cache/ms-playwright
@@ -114,7 +115,7 @@ runs:
         echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
 
     - name: Save Playwright Chromium cache
-      if: inputs.chrome == 'true' && steps.playwright-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      if: inputs.chrome == 'true' && runner.environment != 'github-hosted' && steps.playwright-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
       uses: actions/cache/save@v6
       with:
         path: ~/.cache/ms-playwright

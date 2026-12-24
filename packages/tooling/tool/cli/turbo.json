@@ -354,8 +354,17 @@
       ],
       "outputs": []
     },
+    // The Effect diagnostics of the tests' projects, every tsconfig.test.json, and of each file they name. The other
+    // half of configs:check, uncached for the same reason.
+    "configs-tests:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "cache": false,
+      "outputs": []
+    },
     // Type-check the configuration sources and verify every Git-visible TypeScript file has an Effect diagnostics
-    // project. The file inventory depends on Git's index and ignore rules, so a cached pass cannot prove coverage.
+    // project, here or in configs-tests:check, which reads the tests' projects. The file inventory depends on Git's
+    // index and ignore rules, so a cached pass cannot prove coverage.
     "configs:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["@inventory/patches#patches:installed"],
@@ -1927,10 +1936,31 @@
       ],
       "outputs": []
     },
-    // The second set of this package's fast tests (vitest.config.ts), over the same inputs as the first.
+    // The second set of this package's fast tests (vitest.config.ts), over the inputs of the first: those above, and
+    // those the root's turbo.json names for the first set alone, written here. Two kinds are left out, which only a
+    // test of the first set reads: the sources of the CLIs whose help `beep` prints, and the Effect module index.
     "test:second": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
+        "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
+        "$TURBO_ROOT$/packages/infra/src/AuthTrialWorkflow.stack.ts",
+        "$TURBO_ROOT$/apps/model/src/ModelWorker.main.ts",
+        "$TURBO_ROOT$/apps/model/src/ModelRuntime.host.ts",
+        "$TURBO_ROOT$/apps/model/src/BackfillWait.data.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/apps/*/turbo.json",
+        "$TURBO_ROOT$/packages/**/turbo.json",
+        "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",

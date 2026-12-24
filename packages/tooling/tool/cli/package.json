@@ -38,6 +38,7 @@
     "companion-links:check": "beep-cli laws companion-links",
     "component-names:check": "bun src/bin.main.ts laws component-names",
     "config-sync:check": "bun src/bin.main.ts config-sync --check",
+    "configs-tests:check": "bun src/bin.main.ts laws configs --tests",
     "configs:check": "bun src/bin.main.ts laws configs",
     "conflict-markers:check": "bun src/bin.main.ts laws conflict-markers",
     "cycles:check": "bun src/bin.main.ts laws cycles",

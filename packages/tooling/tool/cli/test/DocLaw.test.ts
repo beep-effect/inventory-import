@@ -28,6 +28,7 @@ const model = json({
   generatedBy: "@beep/repo-cli",
   generatedAt: "2026-12-03T00:00:00.000Z",
   inputHash: null,
+  signatures: "Overloads",
   modules: [],
   apis: []
 })

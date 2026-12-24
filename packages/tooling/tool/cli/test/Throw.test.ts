@@ -240,6 +240,52 @@ describe("laws throw", () => {
     })
   )
 
+  // Each file is on its own: none writes the word plainly, so nothing else in it has the file walked.
+  it.effect(
+    "refuses the helper's name written with an escape, or broken over two lines in code or an example, outside a test",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/client/src/Broken.ts": 'export * from "@beep/test-thr\\\now"\n',
+          "packages/client/src/Example.ts":
+            '/**\n * @example\n * export * from "@beep/test-thr\\\n * ow"\n */\nexport const a = 1\n',
+          "packages/client/src/Hex.ts": 'export * from "@beep/test-\\x74hrow"\n',
+          "packages/client/src/Plain.ts": 'export * from "@beep/test-t\\hrow"\n',
+          "packages/client/src/Unicode.ts": 'export const later = () => import("@beep/test-thro\\u0077")\n',
+          "packages/client/src/Windows.ts": 'export * from "@beep/test-thr\\\r\now"\r\n'
+        },
+        inRepository
+      )
+      expect(printed(report)).toEqual([
+        refused,
+        `err: packages/client/src/Broken.ts:1  ${helperOutside}`,
+        `err: packages/client/src/Example.ts:3  ${helperOutside}`,
+        `err: packages/client/src/Hex.ts:1  ${helperOutside}`,
+        `err: packages/client/src/Plain.ts:1  ${helperOutside}`,
+        `err: packages/client/src/Unicode.ts:1  ${helperOutside}`,
+        `err: packages/client/src/Windows.ts:1  ${helperOutside}`
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a throw with no blank around it, in the code and in an example that is no module",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/a/src/Code.ts": 'export const a = (b: boolean) => {if(b)throw"no"}\n',
+          "packages/a/src/Example.ts": '/**\n * @example\n *{ ...;throw"no" }\n */\nexport const a = 1\n'
+        },
+        inRepository
+      )
+      expect(printed(report)).toEqual([
+        refused,
+        `err: packages/a/src/Code.ts:1  ${thrown}`,
+        `err: packages/a/src/Example.ts:3  ${inExample}`
+      ])
+    })
+  )
+
   it.effect(
     "does not read what Benjamin left out, and says so; a file beside them is read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

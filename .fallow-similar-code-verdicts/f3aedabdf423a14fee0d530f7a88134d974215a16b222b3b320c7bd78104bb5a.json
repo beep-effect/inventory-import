@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3aedabdf423a14fee0d530f7a88134d974215a16b222b3b320c7bd78104bb5a",
+  "review_key": "similar-code:review:v1:705500e388cdf9d2e263fdda9e7b5a969adc01602fd4570d5d5172f14b041ced",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeCompilerSession creates the file readers, document registry and caches a whole scan shares. compileConfig takes such a session to select one project's roots and build its TypeScript program. Each program keeps its own map of the files it read, so its fingerprint cannot inherit files from another project."
+}

@@ -38,6 +38,7 @@
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -47,7 +48,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { bare } from "./idiomsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { children, identifierName, isNode, nodes, syntaxNodeTypes, textOf, typeIs } from "./tryCode.ts"
+import { children, identifierName, isNode, nodes, preorder, syntaxNodeTypes, textOf, typeIs } from "./tryCode.ts"
 
 /**
  * What a name stands for, as far as the process exits law cares
@@ -362,7 +363,23 @@ const placesUnder = (input: { readonly node: Node; readonly scope: Scope }): Rea
 }
 
 /**
+ * Whether a node is a name or a text that says `exit` or `exitCode`. Every place needs one: a member or a pattern's
+ * property has it as its key, and another name stands for the exit function only once such a key, or an import, gave
+ * it that meaning.
+ */
+const saysExit = (node: Node): boolean =>
+  identifierName(node).pipe(
+    O.orElse(() => textOf(node)),
+    O.exists((said) => said === "exit" || said === "exitCode")
+  )
+
+/**
  * The offsets of every place in a file's tree that ends the process itself or writes the status it ends with.
+ *
+ * **Details**
+ *
+ * Few files say `exit` or `exitCode` at all, so the scopes are read only in a tree that does. The tree is asked, not
+ * the text: it holds each name as the program reads it, so one written with an escape is found too.
  *
  * **Example** (Finding a status written on an imported process)
  *
@@ -380,4 +397,6 @@ const placesUnder = (input: { readonly node: Node; readonly scope: Scope }): Rea
  * @category getters
  */
 export const processExitPlaces = (program: Node): ReadonlyArray<number> =>
-  A.sort(A.dedupe(placesUnder({ node: program, scope: globals })), Order.Number)
+  Iterable.some(preorder([program], children), saysExit)
+    ? A.sort(A.dedupe(placesUnder({ node: program, scope: globals })), Order.Number)
+    : []

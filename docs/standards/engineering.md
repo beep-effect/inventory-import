@@ -158,17 +158,19 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
   with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
   in parallel on its own runner.
-  The root laws run by partition with `check laws --shard root --part <partition>`.
-  `laws-ledgers` runs `promises` and the ledger comparisons. `laws-scratch` runs the scratchpad checks and
-  `shared-laws:check`, which parses each file once for twenty laws and reports each rule separately.
-  The schema laws and configs each have their own partition. `laws-root` takes every remaining root law and,
-  on a push, compares the bans’ ledgers again with the last passing push.
-  Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
-  The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
+  The root laws run by partition with `check laws --part <partition>`.
+  `laws-promises` and `laws-ledgers` each run one long law, the second the ledger comparisons. `laws-scratch` runs the
+  scratchpad checks, the configs of the tests' projects and `shared-laws:check`, which parses each file once for
+  twenty laws and reports each rule separately. `laws-code` runs the laws that parse the code alone, `laws-heavy` the
+  short schema laws and `laws-configs` every other project's config. `laws-root` takes every remaining root law and,
+  on a push, compares the bans’ ledgers again with the last passing push. A change of documents alone runs it and no
+  other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
+  The plan puts short parts on one runner while their work stays within 170 seconds (`packingCeiling`): a job is held
+  to five minutes at its 95th percentile, setup included.
+  The CLI runs at most four root laws at once on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
-  stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
-  when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
-  ten tasks at once. On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
+  stays in memory for the whole scan, so `laws-operations` has a runner of its own, and where the first stage combines
+  partitions that law runs alone after the others finish. On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
   today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
   included. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's

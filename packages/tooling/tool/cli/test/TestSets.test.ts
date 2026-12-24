@@ -22,15 +22,21 @@ import { testSets } from "../vitest.config.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
-/** The sets whose globs take `file`, a path from the package. */
-const setsOf = (file: string): ReadonlyArray<string> =>
-  A.filter(R.keys(testSets), (name) => A.some(testSets[name], (glob) => globFits(glob)(file)))
+/** The sets that run `file`, a path from the package: one of their globs takes it and none leaves it out. */
+const setsOf = (file: string): ReadonlyArray<string> => {
+  const takes = (glob: string): boolean => globFits(glob)(file)
+  return A.filter(
+    R.keys(testSets),
+    (name) => A.some(testSets[name].include, takes) && !A.some(testSets[name].exclude, takes)
+  )
+}
 
 layer(here)("the CLI's two sets of fast tests", (it) => {
-  it("reads a file by the first letter of its name, and the doc blocks' examples as the first set's", () => {
-    expect(setsOf("test/CiPlan.test.ts")).toEqual(["first"])
-    expect(setsOf("test/doc-examples/commands/Check/CiPlan.rules.test.ts")).toEqual(["first"])
-    expect(setsOf("test/PacketGoals.test.ts")).toEqual(["second"])
+  it("reads a file by how its name starts: Doc in the second set, the doc blocks' examples in the first", () => {
+    for (const file of ["CiPlan", "DecisionsFrozen", "OxlintReport", "doc-examples/commands/Check/CiPlan.rules"])
+      expect(setsOf(`test/${file}.test.ts`), file).toEqual(["first"])
+    for (const file of ["DocStale", "DocsReadme", "DocumentationEdit", "PacketGoals", "Words"])
+      expect(setsOf(`test/${file}.test.ts`), file).toEqual(["second"])
     expect(setsOf("test/lowercase.test.ts")).toEqual([])
   })
 

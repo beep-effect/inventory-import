@@ -10,7 +10,8 @@
  * without braces), each from the size written beside it
  * and not one smaller, at most half the size the parser dies at; a closing bracket in a string, a block comment, a
  * template's text or a regular expression, in the forms tried here, hides no nesting after it (text inside an element
- * can: PLAN.md names what the scan misreads); a file longer than `maxFileSize` is refused, and
+ * can: PLAN.md names what the scan misreads); every sign, word and bracket the scan counts is counted wherever it
+ * stands, to its bound and one past it; a file longer than `maxFileSize` is refused, and
  * so is one the parser reads with errors. Reads nested past `maxNesting`, on shapes that overflow node's stack without
  * it, are refused and never thrown, and judgements that follow names past `maxDepth`. No file is given more than
  * `maxSteps`, and five of the heaviest shapes at about a million characters end within it. Steps are counted, not
@@ -263,6 +264,41 @@ describe("the scan refuses, before parsing, what the parser dies on", () => {
     expect(whyOf(stoppedIn(readTags({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
     expect(whyOf(stoppedIn(readScreen({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
     expect(whyOf(stoppedIn(readTry({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
+  })
+
+  // A text is scanned only when it holds enough to pass a bound: a link or a bracket left out of that count would let
+  // these through unread.
+  const links: ReadonlyArray<string> = [
+    ...A.map(["else", "as", "in", "instanceof", "extends", "satisfies", "is"], (word) => `${word} `),
+    ...A.map(["typeof", "void", "await", "new", "delete", "yield", "keyof", "readonly"], (word) => `${word} `),
+    ...A.map(["unique", "infer", "asserts", "do"], (word) => `${word} `),
+    ...A.map(A.fromIterable("+-*/%&|^!~<>=?:."), (sign) => `a${sign}`),
+    "\uFEFFtypeof ",
+    "'x'in",
+    "`x`in",
+    "/x/in",
+    "/**/in",
+    "`${a}`"
+  ]
+  it.each(links)("counts each link of a chain of %j, and refuses it one past the bound", (link) => {
+    expect(whyOf(O.fromUndefinedOr(unreadable(Str.repeat(maxChain)(link))))).toBe("read")
+    expect(whyOf(O.fromUndefinedOr(unreadable(Str.repeat(maxChain + 1)(link))))).toBe("Nested")
+  })
+
+  it("adds the words of a chain to its signs", () => {
+    expect(whyOf(O.fromUndefinedOr(unreadable(Str.repeat(maxChain / 2)("typeof a + "))))).toBe("read")
+    expect(whyOf(O.fromUndefinedOr(unreadable(Str.repeat(maxChain / 2 + 1)("typeof a + "))))).toBe("Nested")
+  })
+
+  it.each(["a()", "a[]", "a{}", "`${a}`"])("adds the bracket of each %s of a chain to its signs", (closed) => {
+    const chain = (length: number) => Str.repeat(maxBrackets)(closed) + Str.repeat(length - maxBrackets)("a+")
+    expect(whyOf(O.fromUndefinedOr(unreadable(chain(maxChain))))).toBe("read")
+    expect(whyOf(O.fromUndefinedOr(unreadable(chain(maxChain + 1))))).toBe("Nested")
+  })
+
+  it.each(["(", "[", "{"])("counts each %s it opens, and refuses the one past the bound", (bracket) => {
+    expect(whyOf(O.fromUndefinedOr(unreadable(Str.repeat(maxBrackets)(bracket))))).toBe("read")
+    expect(whyOf(O.fromUndefinedOr(unreadable(Str.repeat(maxBrackets + 1)(bracket))))).toBe("Nested")
   })
 
   it("refuses at the line where the bound is passed", () => {

@@ -3,6 +3,7 @@
   "generatedBy": "@beep/repo-cli",
   "generatedAt": "2026-12-03T12:00:00.000Z",
   "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "signatures": "Every",
   "modules": [
     {
       "id": "module:@inventory/kernel/Role",

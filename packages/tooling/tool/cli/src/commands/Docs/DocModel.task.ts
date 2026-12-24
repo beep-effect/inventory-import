@@ -34,7 +34,7 @@ import { lineAt } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
-import type { DocPackage } from "./DocExtract.service.ts"
+import type { DocExtractorShape, DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
@@ -401,7 +401,7 @@ const workspaceInputs = Effect.fnUntraced(function* ({
   const extractor = yield* DocExtractor
   const hash = yield* extractor.workspaceHash(all)
   yield* writeAtomicText({ file: repo.join(repo.root, workspaceFingerprint), text: hash })
-  yield* extractor.preparePackages({
+  yield* extractor.laws.preparePackages({
     packages: all,
     workspaceHash: hash,
     onPackage: (prepared) =>
@@ -467,6 +467,13 @@ interface ModelInputs {
   readonly fingerprint: string
 }
 
+/**
+ * The reading a target needs. A package's own run writes the file its documentation laws read, so it prints what they
+ * read. Any other model prints every signature.
+ */
+const readerOf = ({ extractor, target }: { readonly extractor: DocExtractorShape; readonly target: ModelTarget }) =>
+  target.local ? extractor.laws : extractor
+
 /** The hash of the model's inputs: the prepared fingerprint, or one read from the packages now. */
 const inputHashOf = Effect.fnUntraced(function* ({
   options,
@@ -495,7 +502,7 @@ const inputHashOf = Effect.fnUntraced(function* ({
     return yield* readFingerprint(fingerprint)
   }
   const workspaceHash = yield* prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all)
-  return yield* extractor.inputHash({ packages: target.chosen, workspaceHash })
+  return yield* readerOf({ extractor, target }).inputHash({ packages: target.chosen, workspaceHash })
 })
 
 /** Keep the site's compiler programs for a cache miss. Package and fingerprint tasks only need the hash up front. */
@@ -517,7 +524,8 @@ const prepareModel = Effect.fnUntraced(function* (input: ModelInputs): Effect.fn
   const inputHash = yield* inputHashOf(input)
   return {
     inputHash,
-    extract: (generatedAt: O.Option<DateTime.Utc>) => extractor.model({ packages, generatedAt, inputHash })
+    extract: (generatedAt: O.Option<DateTime.Utc>) =>
+      readerOf({ extractor, target }).model({ packages, generatedAt, inputHash })
   }
 })
 

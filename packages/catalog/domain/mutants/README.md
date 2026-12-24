@@ -216,7 +216,7 @@ bun run beep mutants packages/catalog/domain --list                # every mutan
 From this package's folder the same is `beep-cli mutants . --sample`, which is what its `mutants:sample` and
 `mutants` scripts run (`--all`, two at a time unless `--jobs` follows).
 
-Flags: `--jobs N` (mutants at once, default 2), `--keep` (keep each copy, with its `result.json` and `vitest.log`),
+Flags: `--jobs N` (copies at once, the unchanged ones first, default 2), `--keep` (keep each copy, with its `result.json` and `vitest.log`),
 `--no-baseline`, `--nice N` (default 10), `--timeout S` (seconds before a run is stopped, default 3600),
 `--except key1,key2` (leave these out; a run left with nothing fails), `--proof-limit S` (seconds a proof test may
 take, set in each copy only; it must be below `--timeout`, since a run stopped from outside leaves no result to read).

@@ -2,7 +2,7 @@
 type: Decision
 title: "A job whose work passes 8 minutes at p95 is cut into shards, by the census"
 date: 2026-12-05
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "6 min of work at p95"
 recommended: "8 min of work at p95"
 answer: "8 min of work at p95"
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes"
 ---
 
 # A job is cut past eight minutes

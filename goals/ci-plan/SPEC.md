@@ -75,10 +75,9 @@ request, a merge group and a push, with the wait for a runner counted.
       held on a single-package change by `test/PrePushPlan.test.ts` ("agrees with ci plan on a single-package change,
       printing the plan in the hook's receipt and selecting only what it allocates") alongside recorded post-step-3b
       `Hook` runs (`mxgwd2e1-u127p2`, [decision](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md)).
-- [ ] No job's work is over 8 minutes at p95 in the census of the week after step 4, but the search of the catalog's
-      model and the Fallow similar code review, two whole-repository passes that cannot be divided
-      ([search decision](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md),
-      [similar-code decision](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md)).
+- Moved to [five-minute-jobs](../five-minute-jobs/SPEC.md) on 2026-12-24, with a lower ceiling: no job's work is over
+  8 minutes at p95. Every job now answers to 300 seconds, the search of the catalog's model and the Fallow similar code
+  review too.
 - [ ] The census of a week after step 3 in which `main` was green shows the required names answered within 15
       minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
 - [x] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
@@ -94,7 +93,7 @@ In the exploration's `decisions/`, answered on 2026-12-05 unless dated otherwise
 - [This packet owns CI](../../explorations/ci-sharding/decisions/2026-12-05-this-packet-owns-ci.md)
 - [The merge group forces and writes](../../explorations/ci-sharding/decisions/2026-12-05-the-merge-group-forces-and-writes.md)
 - [A plan job and a partition table](../../explorations/ci-sharding/decisions/2026-12-05-a-plan-job-and-a-partition-table.md)
-- [A job is cut past eight minutes](../../explorations/ci-sharding/decisions/2026-12-05-a-job-is-cut-past-eight-minutes.md)
+- [Each job's p95 is at most 300 seconds](../../explorations/ci-sharding/decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes.md) (2026-12-24), in place of the 8-minute ceiling
 - [Short work is packed by weight](../../explorations/ci-sharding/decisions/2026-12-05-short-work-is-packed-by-weight.md)
 - [The brief matches](../../explorations/ci-sharding/decisions/2026-12-05-the-brief-matches-ci-plan-graduates.md)
 - [Only the merge queue creates its branches](../../explorations/ci-sharding/decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
@@ -112,3 +111,4 @@ In the exploration's `decisions/`, answered on 2026-12-05 unless dated otherwise
 - [The pre-push box accepts the hosted receipt test and recorded Hook entries](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md) (2026-12-10)
 - [Split tracks: Dec 17 local back-pressure and ~Dec 22 CI verdict](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15)
 - [Post-step-4 cuts on ubuntu-latest wait until the December 24 census](../../explorations/ci-sharding/decisions/2026-12-18-hold-post-step-4-cuts-until-the-december-24-census.md) (2026-12-18)
+- [The five-minute work goes before the measured week](../../explorations/ci-sharding/decisions/2026-12-24-the-five-minute-work-goes-before-the-measured-week.md) (2026-12-24)

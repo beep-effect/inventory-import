@@ -38,6 +38,7 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -1309,6 +1310,7 @@ export interface MutantsFlags {
   readonly except: string
   /** One slice of the chosen mutants, as `<index>/<total>`. */
   readonly shard: O.Option<string>
+  /** Copies run at once: the unchanged ones first, then the mutants. */
   readonly jobs: number
   readonly keep: boolean
   readonly baseline: boolean
@@ -1643,9 +1645,15 @@ const unprovenOf = ({
     : [Vitest.Answer.guards.Completed(answer) ? `vitest ended with code ${answer.exit}` : "vitest ended with no code"])
 ]
 
-/** Runs each proof once on the unchanged copy, when the run asks for it; the first that does not pass, as a finding. */
+/**
+ * Runs each proof once on the unchanged copy, `jobs` of them at once, when the run asks for it; the first in the
+ * proofs' order that does not pass, as a finding, or as its error when its copy could not be run. The proofs start in
+ * that order, none starts once one has failed, and those already running end first, whichever way it failed. So every
+ * proof before a failed one has ended too, and the answer is that of a run of one at a time, whichever ended first.
+ */
 const baselineFailure = Effect.fnUntraced(function* (input: {
   readonly baseline: boolean
+  readonly jobs: number
   readonly ready: ReadonlyArray<Mutant>
   readonly runCopy: {
     (mutant: O.Option<Mutant>, proof: O.Option<string>): (name: string) => Effect.Effect<Trial, RepoError>
@@ -1653,33 +1661,41 @@ const baselineFailure = Effect.fnUntraced(function* (input: {
   }
   readonly say: Say
 }): Effect.fn.Return<O.Option<MutantsFinding>, RepoError> {
-  const { ready, runCopy, say } = input
+  const { jobs, ready, runCopy, say } = input
   if (!input.baseline) return O.none()
   const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), O.makeOrder(Order.String))
-  return yield* Effect.reduce(
+  const failed = yield* Ref.make(false)
+  const ended = yield* Effect.forEach(
     proofs,
-    () => O.none<MutantsFinding>(),
-    (stopped, proof) =>
-      O.isSome(stopped)
-        ? Effect.succeed(stopped)
-        : Effect.flatMap(runCopy(`baseline-${baselineName(proof)}`, O.none(), proof), (base) =>
-            Trial.guards.Neither(base)
-              ? Effect.as(say(cases.BaselinePasses.make({ proof, took: base.took })), O.none<MutantsFinding>())
-              : Effect.succeedSome<MutantsFinding>(
-                  cases.BaselineFails.make({
-                    proof,
-                    took: tookOf(base),
-                    said: A.join(
-                      A.filter(
-                        [trialClassWords(classOf(base)), ...Trial.whyOf(base), ...Trial.storiesOf(base), noteOf(base)],
-                        Str.isNonEmpty
-                      ),
-                      " "
-                    )
-                  })
-                )
-          )
+    Effect.fnUntraced(function* (proof): Effect.fn.Return<O.Option<Result.Result<MutantsFinding, RepoError>>> {
+      if (yield* Ref.get(failed)) return O.none()
+      // An error is kept as a value: failing here would interrupt a proof before this one, and lose what it finds.
+      const ran = yield* Effect.result(runCopy(`baseline-${baselineName(proof)}`, O.none(), proof))
+      if (Result.isSuccess(ran) && Trial.guards.Neither(ran.success)) {
+        yield* say(cases.BaselinePasses.make({ proof, took: ran.success.took }))
+        return O.none()
+      }
+      yield* Ref.set(failed, true)
+      return ran.pipe(
+        Result.map((base) =>
+          cases.BaselineFails.make({
+            proof,
+            took: tookOf(base),
+            said: A.join(
+              A.filter(
+                [trialClassWords(classOf(base)), ...Trial.whyOf(base), ...Trial.storiesOf(base), noteOf(base)],
+                Str.isNonEmpty
+              ),
+              " "
+            )
+          })
+        ),
+        O.some
+      )
+    }),
+    { concurrency: jobs }
   )
+  return yield* O.firstSomeOf(ended).pipe(Result.transposeOption, Effect.fromResult)
 })
 
 /** The mutants that did better than their trial, as one finding, or none. */
@@ -1903,7 +1919,7 @@ export const mutants: {
       }, Effect.scoped)
     )
 
-    const failedBase = yield* baselineFailure({ baseline: flags.baseline, ready, runCopy, say })
+    const failedBase = yield* baselineFailure({ baseline: flags.baseline, jobs, ready, runCopy, say })
     if (O.isSome(failedBase)) return alone(failedBase.value)
 
     const ran = yield* Effect.forEach(

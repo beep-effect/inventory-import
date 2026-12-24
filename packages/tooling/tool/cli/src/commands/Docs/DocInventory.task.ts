@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -18,7 +19,7 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
-import type { DocLink } from "@beep/doc-model/DocModel.schema"
+import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -33,7 +34,8 @@ import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor, inventorySession } from "./DocExtract.service.ts"
 import { exclusion, inventoryOwner, inventoryProblems, isInventoryFile, reviewBlocks } from "./DocInventory.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
-import { moduleOf, readSource } from "./DocSource.rules.ts"
+import type { NavigationReading } from "./DocSource.rules.ts"
+import { moduleOf, readNavigation, readSource } from "./DocSource.rules.ts"
 
 const encode = UnknownValue.FromJson.encodeEffect
 const refuse = (path: string) => (message: string) => RepoError.make({ path, message })
@@ -83,6 +85,7 @@ interface Group {
   readonly dir: string
   readonly files: ReadonlyArray<string>
   readonly review: boolean
+  readonly navigation: boolean
   readonly checkLinks: HashSet.HashSet<string>
   readonly changed: HashSet.HashSet<string>
   readonly pkg: O.Option<DocPackage>
@@ -180,7 +183,7 @@ const missingSymbols = (input: {
   return missing
 }
 
-interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module"> {
+interface Reading extends NavigationReading {
   readonly file: string
   readonly sourceFile: ts.SourceFile
   readonly unresolved: ReturnType<typeof missingSymbols>
@@ -192,7 +195,7 @@ interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module">
 
 interface Batch extends ReturnType<typeof companionInventory> {
   readonly files: ReadonlyArray<
-    Omit<Reading, "sourceFile"> & {
+    Omit<Reading, "sourceFile" | "tie"> & {
       readonly owner: string
       readonly source: string
       readonly affected: boolean
@@ -201,10 +204,26 @@ interface Batch extends ReturnType<typeof companionInventory> {
   >
 }
 
+// Only the first link of a see tag can supply a direction, so an endpoint needs no other one tied.
+const tieLeading = (endpoints: HashSet.HashSet<string>) => (read: NavigationReading) => {
+  const tie = (tag: DocApi.Encoded["see"][number]) => ({
+    ...tag,
+    links: A.map(tag.links, (link, index) => (index === 0 ? read.tie(link) : link))
+  })
+  return A.map(read.apis, (api) => (HashSet.has(endpoints, api.id) ? { ...api, see: A.map(api.see, tie) } : api))
+}
+
 const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Effect.fn.Return<Batch, RepoError, Repo> {
   const repo = yield* Repo
   const program = yield* compiler(group)
   const checker = program.getTypeChecker()
+  // A full reading ties every link as it goes, so none is left to tie.
+  const readRecords = group.navigation
+    ? readNavigation
+    : (input: Parameters<typeof readNavigation>[0]): NavigationReading => ({
+        ...readSource({ ...input, signatures: "Overloads" }),
+        tie: identity
+      })
   const read = yield* Effect.forEach(
     group.files,
     Effect.fnUntraced(function* (file): Effect.fn.Return<Reading, RepoError> {
@@ -219,7 +238,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
           moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc: Str.slice(`${pkg.dir}/src/`.length)(file) })
       })
       const context = { ...named, root: repo.root, file, checker, program }
-      const { apis, module } = readSource({ context, sourceFile })
+      const { apis, module, tie } = readRecords({ context, sourceFile })
       const { blocks, errors } = group.review
         ? reviewBlocks({ source: sourceFile, checker, file, apis })
         : { blocks: [], errors: [] }
@@ -232,6 +251,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
         sourceFile,
         unresolved: missingSymbols({ source: sourceFile, checker, selected: HashSet.has(group.checkLinks, file) }),
         apis,
+        tie,
         file,
         module,
         blocks,
@@ -243,11 +263,13 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
   )
   const affected = affectedReaders(checker)(group.changed)(read)
   const companions = companionInventory({ checker, sources: read })
+  const tied = tieLeading(HashSet.fromIterable(A.map(companions.directions, ([from]) => from)))
   return {
     directions: companions.directions,
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
-    files: A.map(read, ({ sourceFile, ...entry }) => ({
+    files: A.map(read, ({ sourceFile, tie, ...entry }) => ({
       ...entry,
+      apis: tied({ ...entry, tie }),
       source: group.review ? sourceFile.text : "",
       imports: group.review
         ? A.map(dependencies(checker)(sourceFile), ({ target }) => repo.relative(target, repo.root))
@@ -405,6 +427,7 @@ const population = Effect.fn("Docs.population")(function* (input: {
       readGroup({
         compile,
         review,
+        navigation: !review && O.isNone(changed),
         checkLinks: input.checkLinks ?? HashSet.empty<string>(),
         changed: pathsChanged,
         dir,
@@ -426,6 +449,12 @@ const population = Effect.fn("Docs.population")(function* (input: {
 /**
  * Read fresh declaration and target indexes for changed owners or the whole workspace.
  * Skip the physical block audit and leave the review report untouched.
+ *
+ * **Details**
+ *
+ * The whole workspace holds every record a link can name, so only the links that can supply a companion
+ * direction are tied to their declarations. A scan of changed owners ties them all, to tell which records
+ * it lacks.
  *
  * @category programs
  */

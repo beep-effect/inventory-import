@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c2feb977f5c5c513f9e694f209f1b2bc9617195335dd76749d9110514ee0725",
+  "review_key": "similar-code:review:v1:9aa8f7ce808a67f444d930734210a1309355c2944d2ade6a501b5fc33c1495ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "placed puts one partition into a list of bins. packByWeight orders the partitions, calls placed for each and appends the ones that run alone. One is a step of the other."
+}

@@ -38,6 +38,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -658,6 +659,9 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
     }
     return imported
   })
+  // Most files are reached from many starts, and none changes while the law runs: each is read once a run. The next run
+  // reads them again.
+  const kept = yield* Cache.make({ lookup: importsOf, capacity: Number.POSITIVE_INFINITY })
   // Every file one start reaches, itself first, with the imports on the way that name no file.
   const reached = Effect.fnUntraced(function* (start: string): Effect.fn.Return<Omit<Walk, "start">, RepoError> {
     const initial: ImportFrontier = {
@@ -672,7 +676,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
           seen
         }: ImportFrontier): Effect.fn.Return<readonly [Imported, ImportFrontier] | undefined, RepoError> {
           if (A.isReadonlyArrayEmpty(frontier)) return undefined
-          const next = yield* Effect.forEach(frontier, importsOf, { concurrency: 1 })
+          const next = yield* Effect.forEach(frontier, (file) => Cache.get(kept, file), { concurrency: 1 })
           const unresolved = A.flatMap(next, (one) => one.unresolved)
           const found = A.dedupe(
             A.filter(

@@ -521,12 +521,33 @@ export const typeIs: {
    */
   (node: Node, types: ReadonlyArray<string>): boolean
 } = dual(2, (node: Node, types: ReadonlyArray<string>): boolean => A.contains(types, node.type))
+
+/** The nodes a field holds: the one that is its value, those of its list, or none. */
+const nodesHeld = (value: unknown): ReadonlyArray<Node> => (isNode(value) ? [value] : nodes(value))
+
+/**
+ * What `pick` makes of each child of a node and the field it stands in, field by field, its parent left out. Every
+ * law reaches every node through here, so a field that holds no object costs a look and no list.
+ */
+const childrenAs =
+  <Picked>(pick: (next: Node, key: string) => Picked) =>
+  (node: Node): ReadonlyArray<Picked> => {
+    const picked: Array<Picked> = []
+    for (const key of R.keys(node)) {
+      const value = node[key]
+      if (key !== "parent" && P.isObjectOrArray(value)) {
+        for (const next of nodesHeld(value)) picked.push(pick(next, key))
+      }
+    }
+    return picked
+  }
+
 /**
  * A node's children, each node of its fields, its parent left out.
  *
  * @category getters
  */
-export const children = (node: Node): ReadonlyArray<Node> => A.map(keyedChildren(node), ([, next]) => next)
+export const children: (node: Node) => ReadonlyArray<Node> = childrenAs(identity)
 
 /**
  * A node's children, each with the field of it they stand in, its parent left out.
@@ -546,12 +567,9 @@ export const children = (node: Node): ReadonlyArray<Node> => A.map(keyedChildren
  *
  * @category getters
  */
-export const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent"
-      ? []
-      : A.map(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], (next) => [key, next] as const)
-  )
+export const keyedChildren: (node: Node) => ReadonlyArray<readonly [string, Node]> = childrenAs(
+  (next, key) => [key, next] as const
+)
 
 /**
  * Which clauses appear beside the try block

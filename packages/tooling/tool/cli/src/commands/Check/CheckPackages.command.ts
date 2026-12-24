@@ -25,26 +25,33 @@ import type { HostBudget } from "./HostBudget.service.ts"
 
 const publishedPlan = Config.option(Config.schema(CiPlan.FromJson, "PLAN"))
 
-const partitionPackagesTasks = Effect.fn("Check.packages.tasks")(function* (
-  part: O.Option<PartitionId>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-  if (O.isNone(part)) return CheckTier.tierTasks("ci")
+/**
+ * The turbo tasks the plan in `PLAN` gives a partition: `whole`, every task the partition table gives it, where no
+ * plan is set or the plan narrows none. Fails when the plan does not hold the partition or gives it no task.
+ *
+ * @category programs
+ */
+export const plannedTasks = Effect.fn("Check.plannedTasks")(function* (input: {
+  readonly part: PartitionId
+  readonly whole: ReadonlyArray<string>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+  const { part, whole } = input
   const plan = yield* publishedPlan.pipe(
     Effect.mapError((cause) => RepoError.make({ path: "PLAN", message: `Could not read PLAN: ${cause.message}` }))
   )
-  if (O.isNone(plan)) return CheckTier.tierTasks("ci")
-  const alloc = A.findFirst(plan.value.allocated, (entry) => entry.partition === part.value)
+  if (O.isNone(plan)) return whole
+  const alloc = A.findFirst(plan.value.allocated, (entry) => entry.partition === part)
   if (O.isNone(alloc)) {
     return yield* RepoError.make({
-      path: part.value,
-      message: `The published plan does not hold partition ${part.value}`
+      path: part,
+      message: `The published plan does not hold partition ${part}`
     })
   }
-  if (O.isNone(alloc.value.tasks)) return CheckTier.tierTasks("ci")
+  if (O.isNone(alloc.value.tasks)) return whole
   if (!A.isReadonlyArrayNonEmpty(alloc.value.tasks.value)) {
     return yield* RepoError.make({
-      path: part.value,
-      message: `The published plan gives partition ${part.value} no tasks to run`
+      path: part,
+      message: `The published plan gives partition ${part} no tasks to run`
     })
   }
   return alloc.value.tasks.value
@@ -64,6 +71,10 @@ export const checkPackages = Effect.fn("Check.packages")(function* (input: {
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  const tasks = yield* partitionPackagesTasks(input.part)
+  const whole = CheckTier.tierTasks("ci")
+  const tasks = yield* O.match(input.part, {
+    onNone: () => Effect.succeed(whole),
+    onSome: (part) => plannedTasks({ part, whole })
+  })
   yield* checkRun(["turbo", "run", ...tasks, ...input.args])
 })

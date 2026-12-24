@@ -37,7 +37,7 @@ import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { spanQuery } from "./Census.rules.ts"
 import type { WorkflowJob } from "./Census.schema.ts"
-import { CensusSpan, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
+import { CensusSpan, CensusWorkflow, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
 import type { AttemptRef } from "./CensusCache.service.ts"
 import { CensusCache, CensusCacheLive } from "./CensusCache.service.ts"
 import { CoreQuota } from "./CensusQuota.schema.ts"
@@ -198,28 +198,37 @@ export declare namespace NewIssue {
 }
 
 /**
- * The completed runs of ci.yml made in a window
+ * The completed runs of a workflow made in a window
  *
- * @see {@link RunsQuery.Encoded} for the `repository` and `span` fields
+ * **Details**
+ *
+ * The workflow is `ci.yml` unless another is named.
+ *
+ * @see {@link RunsQuery.Encoded} for the `repository`, `workflow` and `span` fields
  * @see {@link CensusSpan} for the time range covered by the query
  * @category models
  */
 export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
+    workflow: CensusWorkflow.pipe(
+      S.annotateKey({ description: "The workflow whose runs are read" }),
+      S.withConstructorDefault(Effect.succeed(CensusWorkflow.Enum["ci.yml"]))
+    ),
     span: CensusSpan
-  }).pipe($I.annotate("RunsQuery", { description: "The completed runs of ci.yml made in a window" }))
+  }).pipe($I.annotate("RunsQuery", { description: "The completed runs of a workflow made in a window" }))
 ) {}
 
 export declare namespace RunsQuery {
   /**
    * `RunsQuery` on the wire.
    *
-   * @see {@link RunsQuery} for the schema that checks the `repository` and `span` fields
+   * @see {@link RunsQuery} for the schema that checks the `repository`, `workflow` and `span` fields
    * @category models
    */
   export interface Encoded {
     readonly repository: string
+    readonly workflow: CensusWorkflow.Encoded
     readonly span: CensusSpan.Encoded
   }
 }
@@ -344,11 +353,11 @@ export interface CiGitHubShape {
   readonly openIssue: (issue: NewIssue) => Effect.Effect<void, RepoError>
   /** The checkout's repository, `<owner>/<name>`, as `gh repo view` names it. */
   readonly repository: Effect.Effect<string, RepoError>
-  /** The completed runs of `ci.yml` made in a window, every page, with the count GitHub gives for the query. */
+  /** The completed runs of a workflow made in a window, every page, with the count GitHub gives for the query. */
   readonly runsIn: (query: RunsQuery) => Effect.Effect<SpanListing, RepoError>
   /** A run's jobs, every page of a hundred, for its latest attempt, always read fresh. */
   readonly jobsOf: (run: RunRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
-  /** How many completed runs of `ci.yml` GitHub says were made in a window: one call, a page of one run. */
+  /** How many completed runs of a workflow GitHub says were made in a window: one call, a page of one run. */
   readonly runsCount: (query: RunsQuery) => Effect.Effect<number, RepoError>
   /**
    * The jobs of an attempt of a completed run, every page of a hundred, through the census's cache: the kept ones
@@ -484,7 +493,7 @@ const completedRunsArgs = (asked: { readonly query: RunsQuery; readonly perPage:
   "api",
   "-X",
   "GET",
-  `repos/${asked.query.repository}/actions/workflows/ci.yml/runs`,
+  `repos/${asked.query.repository}/actions/workflows/${asked.query.workflow}/runs`,
   "-f",
   `created=${spanQuery(asked.query.span)}`,
   "-f",
@@ -779,7 +788,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     const runsIn: CiGitHubShape["runsIn"] = Effect.fn("CiGitHub.runsIn")(function* (
       query: RunsQuery
     ): Effect.fn.Return<SpanListing, RepoError> {
-      const step = `Listing the completed runs of ci.yml made ${spanQuery(query.span)}`
+      const step = `Listing the completed runs of ${query.workflow} made ${spanQuery(query.span)}`
       const said = yield* gh({
         step,
         args: A.appendAll(completedRunsArgs({ query, perPage: 100 }), ["--paginate", "--jq", "tojson"]),
@@ -800,7 +809,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     const runsCount: CiGitHubShape["runsCount"] = Effect.fn("CiGitHub.runsCount")(function* (
       query: RunsQuery
     ): Effect.fn.Return<number, RepoError> {
-      const step = `Counting the completed runs of ci.yml made ${spanQuery(query.span)}`
+      const step = `Counting the completed runs of ${query.workflow} made ${spanQuery(query.span)}`
       const said = yield* gh({
         step,
         args: A.appendAll(completedRunsArgs({ query, perPage: 1 }), ["--jq", "tojson"]),

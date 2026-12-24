@@ -141,6 +141,28 @@ describe("laws provenance", () => {
   it("passes data in backticks, a step of the code, a law named like a goal, a web address, a string and code", () => {
     expect(lines(withGoals)(provenanceClean)).toEqual([])
   })
+
+  it("refuses a goal's name on every line and in every file that writes it, however often it was found before", () => {
+    const named = `// The ui-grammar pass, then ui-grammar again.
+// As the goal forms asked.
+// The forms goal, after ui-grammar.
+`
+    expect([lines(withGoals)(named), lines(withGoals)(named)]).toEqual([
+      [1, 2, 3],
+      [1, 2, 3]
+    ])
+    expect(lines(provenanceSpec(["forms"]))(named)).toEqual([2, 3])
+  })
+
+  it("reads a goal's name as it is written: a mark in it is no pattern, and its case counts", () => {
+    const marked = provenanceSpec(["effect-4.0", "c++"])
+    const named = `// The effect-4.0 pass.
+// The effect-4x0 pass.
+// The c++ goal.
+// The Effect-4.0 pass.
+`
+    expect(lines(marked)(named)).toEqual([1, 3])
+  })
 })
 
 /** Plan steps that open a line in another form than a step of the code, and a decision's file name in backticks. */
