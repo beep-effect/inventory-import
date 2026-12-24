@@ -13,13 +13,16 @@ import * as Effect from "effect/Effect"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { sample } from "./files.ts"
 import type { Picks, Presses, Tally } from "./reviewModelFold.ts"
 import { RUNS, addUp, nothingYet, walk } from "./reviewModelFold.ts"
 import { stage } from "./stage.ts"
 
 /** Which of the generated cases a file walks, by the index each is generated at, from nought. */
-type Half = "Even" | "Odd"
+const Half = LiteralKit(["Even", "Odd"])
+type Half = typeof Half.Type
 
 /** The cases a half walks: how many, and the fewest and the most presses of one. */
 interface HalfCases {
@@ -226,15 +229,151 @@ interface Halves {
 }
 
 /**
- * The one-person property's halves. Neither has been read, so both are written as nothing: the run of each half fails
- * and prints what it did, and the test of the sums fails until both are written here and add up to
+ * The one-person property's halves, each as its own run printed it. The test of the sums holds them to
  * {@link onePersonTally}.
  */
-export const onePersonHalves: Halves = { Even: nothingYet, Odd: nothingYet }
+export const onePersonHalves: Halves = {
+  Even: {
+    groupActs: 253,
+    groupUndos: 211,
+    rowActs: 249,
+    rowUndos: 188,
+    mostInForce: 9,
+    deepest: 4,
+    redos: 54,
+    groupRedos: 28,
+    rowRedos: 26,
+    splitGroups: 13,
+    stackedRows: 29,
+    behindRowActs: 0,
+    sealedUndos: 3,
+    compared: 939,
+    noAnswer: 0,
+    groupedAfter: 0,
+    notYourStep: 0,
+    rowGroupedAfter: 0,
+    noChange: 1,
+    noChangeCovered: 0,
+    behindGroupedSince: 0,
+    behindDecidedSince: 0,
+    behindPutBackSince: 0,
+    behindNoLongerThere: 0,
+    behindNoChange: 0,
+    behindUndoGroupedSince: 0,
+    behindUndoNotYourStep: 0,
+    behindUndoUndoneSince: 0,
+    behindCoveredOtherwise: 0,
+    behindReviewMovedOn: 0,
+    behindUndoneSince: 0,
+    behindGroupUndos: 0
+  },
+  Odd: {
+    groupActs: 229,
+    groupUndos: 154,
+    rowActs: 266,
+    rowUndos: 189,
+    mostInForce: 15,
+    deepest: 4,
+    redos: 39,
+    groupRedos: 18,
+    rowRedos: 21,
+    splitGroups: 6,
+    stackedRows: 38,
+    behindRowActs: 0,
+    sealedUndos: 10,
+    compared: 869,
+    noAnswer: 0,
+    groupedAfter: 0,
+    notYourStep: 0,
+    rowGroupedAfter: 0,
+    noChange: 2,
+    noChangeCovered: 0,
+    behindGroupedSince: 0,
+    behindDecidedSince: 0,
+    behindPutBackSince: 0,
+    behindNoLongerThere: 0,
+    behindNoChange: 0,
+    behindUndoGroupedSince: 0,
+    behindUndoNotYourStep: 0,
+    behindUndoUndoneSince: 0,
+    behindCoveredOtherwise: 0,
+    behindReviewMovedOn: 0,
+    behindUndoneSince: 0,
+    behindGroupUndos: 0
+  }
+}
 
 /**
- * The two-person properties' halves, one pair for both, as {@link twoPeopleTally} is. Neither has been read, so both
- * are written as nothing: the run of each half fails and prints what it did, and the test of the sums fails until both
- * are written here and add up to the whole.
+ * The two-person properties' halves, each as its own run printed it: one pair for both, as {@link twoPeopleTally} is.
+ * The test of the sums holds them to it.
  */
-export const twoPeopleHalves: Halves = { Even: nothingYet, Odd: nothingYet }
+export const twoPeopleHalves: Halves = {
+  Even: {
+    groupActs: 248,
+    groupUndos: 79,
+    rowActs: 283,
+    rowUndos: 175,
+    mostInForce: 20,
+    deepest: 4,
+    redos: 77,
+    groupRedos: 12,
+    rowRedos: 62,
+    splitGroups: 10,
+    stackedRows: 49,
+    behindRowActs: 3,
+    sealedUndos: 3,
+    compared: 823,
+    noAnswer: 10,
+    groupedAfter: 98,
+    notYourStep: 8,
+    rowGroupedAfter: 7,
+    noChange: 3,
+    noChangeCovered: 0,
+    behindGroupedSince: 43,
+    behindDecidedSince: 6,
+    behindPutBackSince: 1,
+    behindNoLongerThere: 2,
+    behindNoChange: 1,
+    behindUndoGroupedSince: 37,
+    behindUndoNotYourStep: 1,
+    behindUndoUndoneSince: 0,
+    behindCoveredOtherwise: 7,
+    behindReviewMovedOn: 15,
+    behindUndoneSince: 0,
+    behindGroupUndos: 17
+  },
+  Odd: {
+    groupActs: 213,
+    groupUndos: 65,
+    rowActs: 278,
+    rowUndos: 152,
+    mostInForce: 23,
+    deepest: 8,
+    redos: 44,
+    groupRedos: 6,
+    rowRedos: 33,
+    splitGroups: 16,
+    stackedRows: 51,
+    behindRowActs: 3,
+    sealedUndos: 10,
+    compared: 755,
+    noAnswer: 11,
+    groupedAfter: 91,
+    notYourStep: 12,
+    rowGroupedAfter: 0,
+    noChange: 3,
+    noChangeCovered: 1,
+    behindGroupedSince: 22,
+    behindDecidedSince: 9,
+    behindPutBackSince: 0,
+    behindNoLongerThere: 4,
+    behindNoChange: 1,
+    behindUndoGroupedSince: 21,
+    behindUndoNotYourStep: 6,
+    behindUndoUndoneSince: 0,
+    behindCoveredOtherwise: 8,
+    behindReviewMovedOn: 12,
+    behindUndoneSince: 2,
+    behindGroupUndos: 9
+  }
+}
