@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -46,9 +47,15 @@ import {
   OrganizationRecords
 } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
+import { UsageRecords } from "@inventory/usage-domain/Allowance/UsageRecords.view"
+import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 
 import { eraseRecords } from "../src/EraseRecords.host.ts"
 import { withDirectory, fillRecords } from "../src/OrganizationRecords.host.ts"
+
+class Live extends Domain.Model("RecordLive", { aggregates: [Allowance], views: [UsageRecords] }) {}
 
 const aggregates = [Organization, Member, MemberAccount, Import, Row, Group, Item, Upload] as const
 class Before extends Domain.Model("RecordReplay", { aggregates }) {}
@@ -75,6 +82,50 @@ const store = OrganizationRecordsD1.pipe(
 )
 
 layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
+  it.effect(
+    "the live command commits before the ownership delivery and survives its failure",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OrganizationRecords | Scope.Scope> {
+      const memory = InMemory.make({ manual: true })
+      const provided = yield* Layer.build(memory.layer)
+      const platform = Context.get(provided, Domain.Platform)
+      const records = yield* OrganizationRecords
+      const attempts = yield* Ref.make(0)
+      const failing = {
+        ...records,
+        remember: () =>
+          Ref.update(attempts, Num.increment).pipe(
+            Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Write" })))
+          )
+      }
+      const live = Context.add(provided, Domain.Platform, {
+        ...platform,
+        model: (model) =>
+          platform
+            .model(model)
+            .pipe(Effect.map((host) => ({ ...host, view: withDirectory({ host, records: failing }) })))
+      })
+      const active = yield* Layer.build(Live.layer(Layer.empty)).pipe(Effect.provideContext(live), Effect.orDie)
+      yield* memory.control.drain
+      const client = Context.get(active, Allowance)
+      const take = client
+        .send(TakeCall.Command.make({ organizationId, purpose: "View" }), { commandId: "one-call" })
+        .pipe(
+          Effect.provideService(CurrentActor, Actor.make({ organizationId, memberId, role: "viewer" })),
+          Effect.orDie
+        )
+      const receipt = yield* take
+      const before = yield* Ref.get(attempts)
+      expect(before).toBe(0)
+      const delivery = yield* Effect.exit(memory.control.drain)
+      expect(delivery._tag).toBe("Failure")
+      const tries = yield* Ref.get(attempts)
+      expect(tries).toBe(1)
+      const again = yield* take
+      expect(again).toEqual(receipt)
+      const current = yield* client.get(organizationId)
+      expect(current).toMatchObject({ status: "Counting", taken: 1 })
+    })
+  )
   it.effect(
     "recovers a released claim and removed import twice, counting an unowned claim separately",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, OrganizationRecords> {
@@ -139,6 +190,15 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
           const fill = fillRecords({ directories, records })
           const beforeFill = yield* fill
           expect(beforeFill).toEqual(O.none())
+          // Stop at the failed delivery before allowing the scanner to retry.
+          while ((yield* Ref.get(attempts)) === 0) {
+            const ran = yield* memory.control.step
+            expect(ran).toBe(true)
+          }
+          const incomplete = yield* catalog.history
+          expect(incomplete.complete).toBe(false)
+          const absent = yield* records.page({ request, aggregate: "Import" })
+          expect(absent).toEqual([])
           yield* memory.control.drain
           const tries = yield* Ref.get(attempts)
           expect(tries).toBeGreaterThanOrEqual(2)
