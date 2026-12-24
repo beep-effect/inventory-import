@@ -178,13 +178,13 @@ layer(NodeServices.layer)("capture browser transports", (it) => {
       const world = yield* Effect.promise(() =>
         session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "transport trial" })
       )
-      for (const contextId of [undefined, world.executionContextId]) {
+      for (const realm of [{}, { contextId: world.executionContextId }]) {
         const result = yield* Effect.promise(() =>
           session.send("Runtime.evaluate", {
             expression: attempt(port),
             awaitPromise: true,
             returnByValue: true,
-            ...(contextId === undefined ? {} : { contextId })
+            ...realm
           })
         )
         expect(result.exceptionDetails).toBeUndefined()

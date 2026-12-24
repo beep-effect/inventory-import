@@ -72,16 +72,17 @@ const sameSiteHost = (input: { readonly origin: string; readonly target: URL }):
   )
 }
 
+const socketAddress = (address: string): URL | undefined => {
+  const target = URL.parse(address)
+  if (target === null || !A.contains(["ws:", "wss:"], target.protocol)) return undefined
+  if (Str.isNonEmpty(target.username) || Str.isNonEmpty(target.password) || Str.isNonEmpty(target.hash))
+    return undefined
+  return target
+}
+
 const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return<Record<string, string>, string> {
-  const target = URL.parse(page.url)
-  if (
-    target === null ||
-    !A.contains(["ws:", "wss:"], target.protocol) ||
-    Str.isNonEmpty(target.username) ||
-    Str.isNonEmpty(target.password) ||
-    Str.isNonEmpty(target.hash)
-  )
-    return yield* Effect.fail(unavailable)
+  const target = socketAddress(page.url)
+  if (target === undefined) return yield* Effect.fail(unavailable)
   const origin = documentOrigin(page.frame)
   const context = page.frame.page().context()
   const browser = context.browser()

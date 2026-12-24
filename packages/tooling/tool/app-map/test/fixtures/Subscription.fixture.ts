@@ -9,6 +9,7 @@ import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { buildSchema } from "graphql"
@@ -73,7 +74,7 @@ export const subscriptionTrial = Effect.fn("Fixture.subscriptionTrial")(function
   yield* installCaptureSocket({
     context,
     target,
-    pace: { ...budget, request },
+    pace: Struct.assign(budget, { request }),
     schema: buildSchema(
       "type Query { ready: Boolean } type Subscription { tick: String } type Mutation { mark: Boolean }"
     ),
