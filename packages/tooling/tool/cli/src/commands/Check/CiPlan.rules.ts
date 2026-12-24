@@ -12,7 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { isDocLedgerTask } from "../../Turbo.schema.ts"
+import { isDocLedgerTask, lawPackage } from "../../Turbo.schema.ts"
 import type { ProfileJob, ProfilePackage, SettingTouch, TaskKind } from "./CheckProfile.schema.ts"
 import {
   ChangeKind,
@@ -887,6 +887,39 @@ export const lawsHeldBy = (input: {
       return A.filter(ofHalf, (law) => !A.contains(named, law))
     }
   })(partition.work.laws)
+}
+
+/**
+ * The tightest width of the selected partitions contributing laws to one turbo invocation.
+ * A separate lane (for example, the long ledger checks) keeps its own budget.
+ *
+ * @category getters
+ */
+export const lawWidth = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly parts: ReadonlyArray<PartitionId>
+  readonly laws: ReadonlyArray<string>
+}): O.Option<number> => {
+  const widths = A.getSomes(
+    A.map(input.table, (partition) =>
+      A.contains(input.parts, partition.id) &&
+      A.isReadonlyArrayNonEmpty(lawsHeldBy({ table: input.table, laws: input.laws, partition }))
+        ? partition.runner.concurrency
+        : O.none()
+    )
+  )
+  return A.isReadonlyArrayNonEmpty(widths) ? O.some(A.min(widths, Order.Number)) : O.none()
+}
+
+/**
+ * Schema operations keeps the TypeScript program for the whole scan. Let every other selected law finish
+ * before it starts, both on the schema runner and when the first stage combines partitions.
+ *
+ * @category getters
+ */
+export const lawPhases = (laws: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> => {
+  const schema = `${lawPackage}#schema-operations:check`
+  return laws.length > 1 && A.contains(laws, schema) ? [A.filter(laws, (law) => law !== schema), [schema]] : [laws]
 }
 
 /**

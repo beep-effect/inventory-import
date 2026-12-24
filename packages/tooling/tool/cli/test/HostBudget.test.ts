@@ -53,6 +53,7 @@ import {
   checkWidths,
   derivedWidths,
   hostRunEnv,
+  limitByPartition,
   runWidths,
   sharedWidths,
   turboWidthArgs,
@@ -812,9 +813,9 @@ describe("the host's readings", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const readings = yield* readingsWith({
         tree: {},
-        variables: { TURBO_CONCURRENCY: "50%", VITEST_MAX_WORKERS: "50%" }
+        variables: { TURBO_CONCURRENCY: "50.5%", VITEST_MAX_WORKERS: "50%" }
       })
-      expect(readings.turboVariable).toEqual(O.some("50%"))
+      expect(readings.turboVariable).toEqual(O.some("50.5%"))
       expect(readings.vitestVariable).toEqual(O.none())
       const widths = checkWidths({
         args: ["run", "check"],
@@ -1123,6 +1124,55 @@ describe("the check runner's widths", () => {
     })
   )
 
+  it("caps an admitted slot without widening its budget or a lower caller width", () => {
+    const run = HostRun.make({ admitted: true, runs: 6, file: O.none() })
+    const host = HostReadings.make(Struct.assign(twelve, { file: O.some(budgetFile({ turbo: 8, vitest: 2 })) }))
+    const slot = runWidths({ args: [], host, run, lanes: 1 })
+    expect(Width.widthText(slot.turbo)).toBe("8")
+    const bounded = limitByPartition({ widths: slot, limit: O.some(3), cpus: host.cpus })
+    expect(Width.widthText(bounded.turbo)).toBe("3")
+    expect(bounded.vitest).toEqual(slot.vitest)
+    expect(limitByPartition({ widths: slot, limit: O.some(10), cpus: host.cpus })).toEqual(slot)
+    expect(limitByPartition({ widths: slot, limit: O.none(), cpus: host.cpus })).toEqual(slot)
+    const caller = runWidths({ args: ["run", "check", "--concurrency=2"], host, run, lanes: 1 })
+    expect(limitByPartition({ widths: caller, limit: O.some(3), cpus: host.cpus })).toEqual(caller)
+    const wide = runWidths({ args: ["run", "check", "--concurrency=10"], host, run, lanes: 1 })
+    expect(limitByPartition({ widths: wide, limit: O.some(3), cpus: host.cpus }).turbo).toEqual(bounded.turbo)
+  })
+
+  it("applies the partition ceiling once, preserving lower widths and task arguments", () => {
+    const words = (flags: ReadonlyArray<string>) => {
+      const args = ["run", "check", ...flags, "--", "--concurrency=9"]
+      const budgeted = runWidths({
+        args,
+        host: twelve,
+        run: HostRun.make({ runs: 1, file: O.none() }),
+        lanes: 1
+      })
+      const widths = limitByPartition({ widths: budgeted, limit: O.some(3), cpus: twelve.cpus })
+      return turboWords({ args, widthArgs: turboWidthArgs(widths), cacheArgs: [], logArgs: [] })
+    }
+    const capped = ["run", "check", "--continue", "--summarize", "--concurrency=3", "--", "--concurrency=9"]
+    expect(words(["--concurrency=10"])).toEqual(capped)
+    expect(words(["--concurrency", "10"])).toEqual(capped)
+    expect(words(["--concurrency=50%"])).toEqual(capped)
+    expect(words(["--concurrency=50.5%"])).toEqual(capped)
+    expect(words(["--concurrency=5e1%"])).toEqual(capped)
+    // 32.9% of twelve is 3.948. Truncation preserves the caller's spelling at the limit.
+    expect(words(["--concurrency=32.9%"])).toContain("--concurrency=32.9%")
+    expect(words(["--concurrency=0.5%"])).toContain("--concurrency=0.5%")
+    expect(words(["--concurrency=2"])).toEqual([
+      "run",
+      "check",
+      "--concurrency=2",
+      "--continue",
+      "--summarize",
+      "--",
+      "--concurrency=9"
+    ])
+    expect(words([])).toEqual(["run", "check", "--continue", "--summarize", "--concurrency=3", "--", "--concurrency=9"])
+  })
+
   it("builds turbo's words with nothing after them when the caller gave no --", () => {
     expect(
       turboWords({ args: ["run", "check", "--continue"], widthArgs: ["--concurrency=2"], cacheArgs: [], logArgs: [] })
@@ -1171,16 +1221,19 @@ describe("the check runner's widths", () => {
   )
 
   it.effect(
-    "counts check laws once, and splits its part between its two turbo runs",
+    "joins once, shares width across parallel laws and reads memory again for schema operations",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RepoError | CheckRunFailed | Config.ConfigError | PlatformError.PlatformError
     > {
       const joins = yield* Ref.make(0)
+      const gates = yield* Ref.make(0)
       const written = yield* inTree(
         {
           "turbo.json": json({ tasks: { "//#defaults:check": {}, check: {} } }),
-          [`${lawPackageDir}/turbo.json`]: json({ tasks: { "promises:check": {}, "words:check": {} } }),
+          [`${lawPackageDir}/turbo.json`]: json({
+            tasks: { "promises:check": {}, "words:check": {}, "schema-operations:check": {} }
+          }),
           "bin/turbo": A.join(
             [
               "#!/bin/sh",
@@ -1209,7 +1262,7 @@ describe("the check runner's widths", () => {
                     readings: Effect.succeed(twelve),
                     joined: joins.pipe(Ref.update(Num.increment), Effect.as(HostRun.make({ runs: 1, file: O.none() }))),
                     others: Effect.succeed(0),
-                    memory: Effect.succeedNone
+                    memory: gates.pipe(Ref.update(Num.increment), Effect.as(O.none()))
                   })
                 ),
                 Effect.scoped
@@ -1228,18 +1281,24 @@ describe("the check runner's widths", () => {
       )
       const joined = yield* Ref.get(joins)
       expect(joined).toBe(1)
-      expect(written.words).toHaveLength(2)
-      expect(A.map(written.words, (text) => A.filter(Str.split("\n")(text), Str.startsWith("--concurrency")))).toEqual([
-        ["--concurrency=2"],
-        ["--concurrency=2"]
-      ])
-      expect(written.workers).toEqual(["2", "2"])
+      const readings = yield* Ref.get(gates)
+      expect(readings).toBe(2)
+      expect(written.words).toHaveLength(3)
+      for (const text of written.words) {
+        const schema = Str.includes("#schema-operations:check")(text)
+        expect(A.filter(Str.split("\n")(text), Str.startsWith("--concurrency"))).toEqual([
+          schema ? "--concurrency=3" : "--concurrency=2"
+        ])
+      }
+      expect(A.sort(written.workers, Str.Order)).toEqual(["2", "2", "3"])
     })
   )
 })
 
 class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
   S.Struct({
+    if: S.optionalKey(S.String),
+    name: S.optionalKey(S.String),
     run: S.optionalKey(S.String),
     env: S.optionalKey(S.Record(S.String, S.Union([S.String, S.Finite])))
   })
@@ -1252,6 +1311,33 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("CI's check", (it) => {
+  it.effect(
+    "installs the scratchpad and runs every root partition without a list of partition names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const repo = yield* Repo
+      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
+      const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parse(source))
+      const steps = O.match(R.get(jobs, "laws"), { onNone: A.empty<Step>, onSome: (job) => job.steps ?? [] })
+      const step = (name: string) => A.findFirst(steps, (entry) => entry.name === name)
+      expect(O.map(step("Install scratchpad dependencies"), (entry) => entry.if)).toEqual(
+        O.some("${{ !contains(matrix.partitions, 'laws-documentation') && hashFiles('scratchpad/bun.lock') != '' }}")
+      )
+      const root = step("The root laws")
+      expect(O.map(root, (entry) => entry.if)).toEqual(
+        O.some(
+          "${{ !cancelled() && steps.verified.outcome == 'success' && !contains(matrix.partitions, 'laws-documentation') }}"
+        )
+      )
+      expect(O.map(root, (entry) => entry.run)).toEqual(
+        O.some(
+          expect.stringContaining(
+            "check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10"
+          )
+        )
+      )
+    })
+  )
+
   it.effect(
     "names both widths in every step the check's runner starts, so the host's never replace them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
