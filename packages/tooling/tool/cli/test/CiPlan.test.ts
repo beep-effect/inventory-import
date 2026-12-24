@@ -235,8 +235,8 @@ describe("domain verification", () => {
     })
   })
 
-  it("gives the CLI, catalog domain, CLI second set and app three test workers, and mutants two", () => {
-    for (const id of ["rest-longest", "rest-catalog-domain", "cli-tests-second", "rest-app"]) {
+  it("gives the CLI, catalog domain, CLI second set, app and catalog web three test workers, and mutants two", () => {
+    for (const id of ["rest-longest", "rest-catalog-domain", "cli-tests-second", "rest-app", "web"]) {
       expect(
         A.findFirst(partitions, (part) => part.id === id).pipe(O.flatMap((part) => part.runner.vitestWorkers)),
         id
@@ -839,7 +839,7 @@ describe("the jobs of the workflow", () => {
     ])
   })
 
-  it("packs within a job by weight, heaviest first: at the table's weights only the short root laws share a runner", () => {
+  it("packs within a job by weight, heaviest first: at the table's weights only short root laws and web with journeys-third share a runner", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["rest-docs"],
       ["journeys-second"],
@@ -853,8 +853,7 @@ describe("the jobs of the workflow", () => {
       ["rest-catalog-domain"],
       ["cli-tests-second"],
       ["slow-app-map-attack"],
-      ["web"],
-      ["journeys-third"],
+      ["journeys-third", "web"],
       ["rest-drivers"],
       ["rest-modeling-heavy"],
       ["rest-modeling"],
@@ -883,8 +882,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-six runners for thirty-eight partitions.
-    expect(runners).toHaveLength(36)
+    // Thirty-five runners for thirty-eight partitions.
+    expect(runners).toHaveLength(35)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -912,12 +911,12 @@ describe("the jobs of the workflow", () => {
     expect(A.head(rowsOf({ plan: documents, job: "laws" }))).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
-    // A ceiling with room for the screens and the two reviewers, 115 s and 170 s, packs them.
+    // A ceiling with room for the screens and the two reviewers, 50 s and 170 s, packs them.
     const roomy = matrixFor({
       plan: all,
       table: A.filter(partitions, (p) => p.id === "web" || p.id === "two-reviewers"),
       job: "parts",
-      ceiling: 285
+      ceiling: 220
     })
     const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
@@ -953,7 +952,10 @@ describe("the jobs of the workflow", () => {
     expect(A.map(withJourneys, (row) => [row.partitions, row.journeys])).toEqual([
       [["journeys-second"], ["ImportSeries", "ApiReference"]],
       [["two-reviewers"], ["TwoReviewers", "Username"]],
-      [["journeys-third"], ["BrowserAccounts", "BrowserHandoff"]]
+      [
+        ["journeys-third", "web"],
+        ["BrowserAccounts", "BrowserHandoff"]
+      ]
     ])
     const root = A.flatMap(rows, (row) => (row.rootLaws ? row.partitions : []))
     expect(A.sort(root, Str.Order)).toEqual(
@@ -1387,9 +1389,9 @@ describe("packing by weight", () => {
 
   it("packs short work together up to the ceiling, and apart past it", () => {
     const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers"], partition.id))
-    const together = packByWeight({ partitions: short, ceiling: 285 })
+    const together = packByWeight({ partitions: short, ceiling: 220 })
     expect(A.map(together, (bin) => bin.partitions)).toEqual([["two-reviewers", "web"]])
-    expect(A.map(together, (bin) => bin.weight)).toEqual([285])
+    expect(A.map(together, (bin) => bin.weight)).toEqual([220])
     const apart = packByWeight({ partitions: short, ceiling: 170 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["two-reviewers"], ["web"]])
   })

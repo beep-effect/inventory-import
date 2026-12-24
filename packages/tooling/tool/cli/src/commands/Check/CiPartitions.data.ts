@@ -23,9 +23,9 @@ import {
 
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
- * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second test set and the app,
- * which take three. Thirty minutes: the documentation site alone takes about thirteen on a two-core runner, and a limit
- * close to a job's own time cancels it on a slow day.
+ * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second test set, the app, and
+ * the catalog's screens, which take three. Thirty minutes: the documentation site alone takes about thirteen on a
+ * two-core runner, and a limit close to a job's own time cancels it on a slow day.
  */
 const packageChecks = ({
   times,
@@ -528,9 +528,9 @@ export const partitions: ReadonlyArray<Partition> = [
       slowSet: O.none(),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-web" }),
+    runner: packageChecks({ times: "turbo-runs-web", workers: 3 }),
     reach: profiled("web"),
-    weight: 115, // Estimate until the next census.
+    weight: 50, // Estimate until the next census with three workers.
     alone: O.none()
   }),
   Partition.make({

@@ -137,7 +137,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
 - **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
-  (`rest-catalog-domain`) and the CLI's second test set (`cli-tests-second`) run three tasks and three test workers.
+  (`rest-catalog-domain`), the CLI's second test set (`cli-tests-second`), and the catalog's screens (`web`) run
+  three tasks and three test workers.
   The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter reads each partition's width
   and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
