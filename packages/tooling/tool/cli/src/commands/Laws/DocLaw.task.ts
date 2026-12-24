@@ -267,7 +267,8 @@ export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (fla
   const laws = O.match(flags.law, { onNone: () => docLawNames, onSome: A.of })
   const findings = yield* Effect.forEach(laws, (law) => findingsOf(law)({ ...flags, local: false }), { concurrency: 1 })
   yield* emit((line: Line) => line)(A.flatten(findings))
-  if (A.contains(laws, "doc-links")) {
+  // The aggregate runs companion-links:check separately. Keep the full check for explicit doc-links requests.
+  if (O.contains(flags.law, "doc-links")) {
     const { workspaceCompanions } = yield* Effect.promise(() => import("./DocCompanionLinks.task.ts"))
     yield* workspaceCompanions(flags.list)
   }

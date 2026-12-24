@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7296671a216d20d7cbe652031bf9332645d03d1fd43277cb187f3bb066d143cc",
+  "review_key": "similar-code:review:v1:313b3be99998e6561ceb42d94da7f709c2f592c68751d4d16c7f0075608fe47d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeCompilerSession creates the workspace document registry, cached file readers and source maps once per scan. compileConfig consumes that session for each configuration, resolves roots and compiler options, creates a TypeScript program and records its inputs. inventorySession reuses the same caches across those distinct programs."
+}

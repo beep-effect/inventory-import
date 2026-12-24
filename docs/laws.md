@@ -385,6 +385,9 @@ copied tests included, with no override.
   `doc-ledgers:check` task (the name it kept from the ledgers the migration took to zero and removed) checks those
   findings on every run: no documentation law has a ledger, so one place in any package fails it, listed with its
   file, offset and message. Each law lists its cached findings with `--list`.
+  The uncached `companion-links:check` task runs on its own runner alongside the package findings.
+  `bun run beep laws companion-links` checks every eligible pair in the current workspace. An explicit
+  `bun run beep laws doc-links` still checks both the cached findings and those pairs.
 
 - **Documentation categories** (`bun run beep laws doc-categories`). Each export, including a namespace
   export, carries one of the thirteen roles. The law counts missing, duplicate, out-of-list and differing

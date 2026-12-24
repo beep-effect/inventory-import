@@ -299,6 +299,7 @@ interface SessionFs {
 }
 
 interface CompilerSession {
+  readonly releaseFiles: () => void
   readonly root: string
   readonly registry: ts.DocumentRegistry
   readonly fs: SessionFs
@@ -329,17 +330,25 @@ const makeCompilerSession = (root: string): CompilerSession => {
       compute: () =>
         O.map(O.fromUndefinedOr(bundledProject.addSourceFileAtPathIfExists(filePath)), (source) => source.getFullText())
     })
+  const releases = A.empty<() => void>()
   const cachedBy = <V>(input: {
     readonly isBundled: (key: string) => boolean
     readonly onBundled: (key: string) => V
     readonly onDisk: (key: string) => V
   }): ((key: string) => V) => {
     const cache = MutableHashMap.empty<string, V>()
+    releases.push(() => {
+      MutableHashMap.clear(cache)
+    })
     return (key) =>
       input.isBundled(key) ? input.onBundled(key) : cachedLookup({ cache, key, compute: () => input.onDisk(key) })
   }
   return {
     root,
+    releaseFiles: () => {
+      MutableHashMap.clear(bundledTexts)
+      for (const release of releases) release()
+    },
     registry: ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root),
     fs: {
       readText: cachedBy({
@@ -436,10 +445,23 @@ const sessionSourceFile = (input: {
   )
 }
 
-const compileConfig = (input: { readonly session: CompilerSession; readonly config: string }): CompiledConfig => {
+const compileConfig = (input: {
+  readonly session: CompilerSession
+  readonly config: string
+  readonly roots?: ReadonlyArray<string>
+}): CompiledConfig => {
   const { session, config } = input
   const inputs = MutableHashMap.empty<string, string>()
-  const parsed = parseTsConfig({ session, config, inputs })
+  const configured = parseTsConfig({ session, config, inputs })
+  const parsed =
+    input.roots === undefined
+      ? configured
+      : {
+          ...configured,
+          options: { ...configured.options, allowJs: true, noEmit: true },
+          fileNames: input.roots,
+          projectReferences: undefined
+        }
   const bucketKey = session.registry.getKeyForCompilationSettings(parsed.options)
   const host = ts.createCompilerHost(parsed.options, true)
   host.getCurrentDirectory = () => session.root
@@ -474,6 +496,29 @@ const compileConfig = (input: { readonly session: CompilerSession; readonly conf
   }
   return { config, program, inputs }
 }
+
+/**
+ * Compile git-listed inventory groups with a common source cache. A scan owns its session. Dropping
+ * the session also releases the file system closures and their cached texts before the next tree.
+ *
+ * @category constructors
+ */
+export const inventorySession = (root: string) =>
+  Effect.acquireRelease(
+    Effect.sync(() => makeCompilerSession(root)),
+    (session) =>
+      Effect.sync(() => {
+        MutableHashMap.clear(session.parsedSources)
+        MutableHashMap.clear(session.pathHashes)
+        session.releaseFiles()
+      })
+  ).pipe(
+    Effect.map(
+      (session) =>
+        ({ config, roots }: { readonly config: string; readonly roots: ReadonlyArray<string> }) =>
+          compileConfig({ session, config, roots }).program
+    )
+  )
 
 const unreadPackageModule = (input: {
   readonly file: string
