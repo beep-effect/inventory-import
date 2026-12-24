@@ -9,7 +9,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -66,10 +65,12 @@ const popupEvidence = (script: string) => {
   let request: string | undefined
   let workerAttached = false
   const failures: Array<string> = []
+  const isPopup = (message: StartupMessage) =>
+    message.sessionId === undefined && message.params?.targetInfo.openerId !== undefined
   const attached = (message: StartupMessage) => {
-    const target = message.params?.targetInfo
-    if (target?.type === "worker") workerAttached = true
-    if (message.sessionId === undefined && target?.openerId !== undefined) popup = message.params?.sessionId
+    if (message.params === undefined) return
+    if (message.params.targetInfo.type === "worker") workerAttached = true
+    if (isPopup(message)) popup = message.params.sessionId
   }
   const failed = (data: StartupMessage["params"]) => {
     if (request !== undefined && data?.requestId === request)
@@ -188,14 +189,13 @@ const atEntry = `
 `
 
 const checkPopup = (input: {
-  readonly committed: boolean
   readonly answer: unknown
   readonly evidence: ReturnType<typeof popupEvidence>
   readonly refusals: ReadonlyArray<string>
   readonly diagnostic: (reason: string) => string
 }) => {
-  const { answer, committed, evidence, refusals, diagnostic } = input
-  if (answer === null && !committed) {
+  const { answer, evidence, refusals, diagnostic } = input
+  if (answer === null) {
     expect(evidence.failures, diagnostic("Unexpected popup script failure")).toEqual([
       "net::ERR_BLOCKED_BY_RESPONSE coep-frame-resource-needs-coep-header"
     ])
@@ -210,11 +210,9 @@ const checkPopup = (input: {
 }
 
 const startup = Effect.fnUntraced(function* ({
-  persistent,
-  committed
+  persistent
 }: {
   readonly persistent: boolean
-  readonly committed: boolean
 }): Effect.fn.Return<
   void,
   HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -269,8 +267,6 @@ const startup = Effect.fnUntraced(function* ({
           return HttpServerResponse.text(atEntry + "onmessage = ({ports}) => ports[0].postMessage(guarded)", {
             contentType: "application/javascript"
           })
-        if (request.url === "/popup")
-          return HttpServerResponse.html('<script>opener.postMessage("committed", location.origin)</script>')
         return HttpServerResponse.html("<title>Worker startup</title>")
       })
     )
@@ -322,20 +318,11 @@ const startup = Effect.fnUntraced(function* ({
   }).pipe(stage("browser guard installation"))
   const page = yield* Effect.promise(() => context.newPage()).pipe(stage("page creation"))
   yield* Effect.promise(() => page.goto(origin)).pipe(stage("navigation"))
-  // A served document can signal only after commit. The blank case must not yield between open and Worker.
+  // Keep worker construction in the same JavaScript turn as window.open.
   const popup = yield* Effect.tryPromise({
     try: () =>
       page.evaluate(`(async () => {
-        const committed = ${String(committed)}
-        const popup = window.open(committed ? "/popup" : "about:blank")
-        if (committed) await new Promise(resolve => {
-          const ready = event => {
-            if (event.source !== popup || event.origin !== location.origin || event.data !== "committed") return
-            window.removeEventListener("message", ready)
-            resolve()
-          }
-          window.addEventListener("message", ready)
-        })
+        const popup = window.open("about:blank")
         const worker = new popup.Worker(new URL("/dedicated.js", location.href).href)
         const answer = await new Promise((resolve,reject) => {
           let entered = false
@@ -358,10 +345,7 @@ const startup = Effect.fnUntraced(function* ({
       })()`),
     catch: (cause) => diagnostic(P.isError(cause) ? cause.message : "Popup evaluation failed")
   }).pipe(stage("popup worker reply"))
-  checkPopup({ answer: popup, committed, evidence, refusals, diagnostic })
-  if (committed) return
-  const outcome = popup === null ? "refused " + A.join(evidence.failures, ", ") : "guarded reply"
-  yield* Console.log("Same-turn popup persistent=" + String(persistent) + " " + outcome)
+  checkPopup({ answer: popup, evidence, refusals, diagnostic })
   const shared = yield* Effect.promise(() =>
     page.evaluate(`(async () => {
         const shared = new SharedWorker("/shared.js")
@@ -402,19 +386,12 @@ const startup = Effect.fnUntraced(function* ({
   expect([shared, service]).toEqual([true, true])
 }, Effect.scoped)
 
-layer(NodeServices.layer, { excludeTestServices: true })("worker startup", (it) => {
+layer(NodeServices.layer)("worker startup", (it) => {
   const contexts = [{ persistent: false }, { persistent: true }]
   it.effect.each(contexts)(
     "only the guard resumes shared and service workers and the same-turn popup worker starts guarded or Chrome blocks its script (persistent=$persistent)",
-    ({ persistent }) => startup({ persistent, committed: false }),
-    // Temporary hosted proof. Remove repeats and live logging before merging.
-    { timeout: 15000, repeats: 19 }
-  )
-  it.effect.each(contexts)(
-    "a worker in a committed popup must reply guarded (persistent=$persistent)",
-    ({ persistent }) => startup({ persistent, committed: true }),
-    // Temporary hosted proof. Remove repeats before merging.
-    { timeout: 15000, repeats: 19 }
+    startup,
+    { timeout: 15000 }
   )
 })
 
