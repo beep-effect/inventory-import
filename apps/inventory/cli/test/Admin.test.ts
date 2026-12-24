@@ -24,63 +24,66 @@ const key = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"
 const site = "https://inventory.example"
 const receipt = '{"organizationId":"org_harbor","memberId":"mem_hal"}'
 
-const runWith = (env: { readonly INVENTORY_OPERATOR_TOKEN?: string }) => (words: ReadonlyArray<string>) =>
-  ranIn({
-    tree: {},
-    env,
-    run: cliOf(adminCommand)(["admin", ...words]).pipe(
-      Effect.provideServiceEffect(
-        HttpClient.HttpClient,
-        Effect.sync(() =>
-          HttpClient.make((request) => {
-            expect(env.INVENTORY_OPERATOR_TOKEN).toBeDefined()
-            expect(request.method).toBe("POST")
-            const removing = A.contains(words, "remove-organization")
-            expect(request.url).toBe(`${site}/api/model/access/admin${removing ? "/departure" : ""}`)
-            assertTrue(request.headers.authorization === "Bearer stand-in")
-            assertTrue(request.body instanceof HttpBody.Uint8Array)
-            const text = new TextDecoder().decode(request.body.body)
-            if (removing) {
-              expect(text).toBe('{"organizationId":"org_harbor","slug":"Harbor"}')
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(request, new Response('{"abandoned":1,"unresolved":2,"unreadableKeys":3}'))
-              )
-            }
-            if (!A.contains(words, "--idempotency-key")) {
-              const asked = FoundingAsked.decodeJsonOption(text)
-              assertTrue(asked.pipe(O.exists((body) => RequestId.is(body.idempotencyKey))))
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  new Response('{"reason":"Choose a linked account."}', { status: 400 })
+const recording =
+  (respond: () => Response) =>
+  (env: { readonly INVENTORY_OPERATOR_TOKEN?: string }) =>
+  (words: ReadonlyArray<string>) =>
+    ranIn({
+      tree: {},
+      env,
+      run: cliOf(adminCommand)(["admin", ...words]).pipe(
+        Effect.provideServiceEffect(
+          HttpClient.HttpClient,
+          Effect.sync(() =>
+            HttpClient.make((request) => {
+              expect(env.INVENTORY_OPERATOR_TOKEN).toBeDefined()
+              expect(request.method).toBe("POST")
+              const removing = A.contains(words, "remove-organization")
+              expect(request.url).toBe(`${site}/api/model/access/admin${removing ? "/departure" : ""}`)
+              assertTrue(request.headers.authorization === "Bearer stand-in")
+              assertTrue(request.body instanceof HttpBody.Uint8Array)
+              const text = new TextDecoder().decode(request.body.body)
+              if (removing) {
+                expect(text).toBe('{"organizationId":"org_harbor","slug":"Harbor"}')
+                return Effect.succeed(HttpClientResponse.fromWeb(request, respond()))
+              }
+              if (!A.contains(words, "--idempotency-key")) {
+                const asked = FoundingAsked.decodeJsonOption(text)
+                assertTrue(asked.pipe(O.exists((body) => RequestId.is(body.idempotencyKey))))
+                return Effect.succeed(
+                  HttpClientResponse.fromWeb(
+                    request,
+                    new Response('{"reason":"Choose a linked account."}', { status: 400 })
+                  )
                 )
-              )
-            }
-            if (A.contains(words, "--organization")) {
-              assertSome(
-                StoredFoundingAsked.decodeJsonOption(text),
-                StoredFoundingAsked.make({
-                  organizationId: OrganizationId.make("org_harbor"),
-                  idempotencyKey: RequestId.make(key)
-                })
-              )
-            } else {
-              assertSome(
-                FoundingAsked.decodeJsonOption(text),
-                FoundingAsked.make({
-                  name: "Harbor",
-                  founder: UserId.make("usr_hal"),
-                  idempotencyKey: RequestId.make(key)
-                })
-              )
-            }
-            return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(receipt, { status: 201 })))
-          })
+              }
+              if (A.contains(words, "--organization")) {
+                assertSome(
+                  StoredFoundingAsked.decodeJsonOption(text),
+                  StoredFoundingAsked.make({
+                    organizationId: OrganizationId.make("org_harbor"),
+                    idempotencyKey: RequestId.make(key)
+                  })
+                )
+              } else {
+                assertSome(
+                  FoundingAsked.decodeJsonOption(text),
+                  FoundingAsked.make({
+                    name: "Harbor",
+                    founder: UserId.make("usr_hal"),
+                    idempotencyKey: RequestId.make(key)
+                  })
+                )
+              }
+              return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(receipt, { status: 201 })))
+            })
+          )
         )
       )
-    )
-  })
+    })
 
+const report = () => new Response('{"abandoned":1,"unresolved":2,"unreadableKeys":3}')
+const runWith = recording(report)
 const run = runWith({ INVENTORY_OPERATOR_TOKEN: "stand-in" })
 
 it.effect(
@@ -159,5 +162,51 @@ it.effect(
       "We keep the record of what operators did to people's accounts because it names no organization.",
       "Organization removed. Abandoned writes: 1. Unassigned historical records retained: 2. Personal keys without readable ownership retained: 3. We keep the record of what operators did to people's accounts because it names no organization."
     ])
+  })
+)
+
+const removeWith = (respond: () => Response) =>
+  recording(respond)({ INVENTORY_OPERATOR_TOKEN: "stand-in" })([
+    "remove-organization",
+    "--url",
+    site,
+    "--organization",
+    "org_harbor",
+    "--slug",
+    "Harbor"
+  ])
+
+it.effect(
+  "continues only on More and recognizes a lost final response",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    let calls = 0
+    const answer = yield* removeWith(() =>
+      ++calls === 1 ? new Response('{"reason":"More"}', { status: 202 }) : report()
+    )
+    expect(calls).toBe(2)
+    assertSuccess(answer.result, undefined)
+    const repeated = yield* removeWith(() => new Response('{"reason":"AlreadyRemoved"}', { status: 409 }))
+    assertSuccess(repeated.result, undefined)
+    expect(repeated.out).toContainEqual(expect.stringContaining("already removed"))
+  })
+)
+it.effect(
+  "distinguishes a refused removal from unavailable storage",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    for (const [body, message] of [
+      ['{"reason":"BusyWriter"}', "A write is active. Retry after it finishes."],
+      ['{"reason":"BusyRemoval"}', "Another removal is running. Retry after it finishes."],
+      ['{"reason":"WrongSlug"}', "The slug does not match this organization."],
+      ['{"reason":"Missing"}', "No organization has that id."],
+      [
+        '{"reason":"StillSettling","stream":"Import/file"}',
+        "A decision is still settling on Import/file. Retry with the same id and slug."
+      ]
+    ] as const) {
+      const reply = yield* removeWith(() => new Response(body, { status: 409 }))
+      assertFailure(reply.result, CommandFailed.make({ message }))
+    }
+    const unavailable = yield* removeWith(() => new Response(null, { status: 503 }))
+    assertFailure(unavailable.result, CommandFailed.make({ message: "The site did not confirm deletion (HTTP 503)." }))
   })
 )
