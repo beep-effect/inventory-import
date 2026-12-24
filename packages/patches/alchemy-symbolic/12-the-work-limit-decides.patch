@@ -1,0 +1,37 @@
+Package: @alchemy.run/symbolic
+Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Upstream: not yet reported
+Why: The solver is meant to stop after a fixed amount of work, so that a question has one answer on every machine. Its
+ 60 second clock stopped heavy questions at about half of that work, so a busy or slow machine left undecided what
+ a quicker one decided, and a night of mutants failed or passed by the speed of its runner. A question that hangs now
+ costs 15 minutes instead of one, and one left undecided costs the time its whole work limit takes, so a proof that
+ leaves many undecided can run out of its own time and give no result, which fails its run too.
+Remove-when: The library's clock leaves a question room to use its whole work limit on a slow machine.
+Test: test/alchemy-symbolic/12-the-work-limit-decides/WorkLimitDecides.test.ts
+
+diff --git a/lib/Smt.js b/lib/Smt.js
+index 379e0f5..5a6c82d 100644
+--- a/lib/Smt.js
++++ b/lib/Smt.js
+@@ -408,7 +408,7 @@ export const solver = Effect.gen(function* () {
+         started.Z3.global_param_set("sat.random_seed", "0");
+         const config = started.Z3.mk_config();
+         started.Z3.set_param_value(config, "rlimit", String(RLIMIT));
+-        started.Z3.set_param_value(config, "timeout", "60000");
++        started.Z3.set_param_value(config, "timeout", "900000");
+         const context = started.Z3.mk_context(config);
+         // Models print as `(define-fun name () Sort value)`, which `parse` reads.
+         started.Z3.set_ast_print_mode(context, z3.Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT);
+diff --git a/src/Smt.ts b/src/Smt.ts
+index 2ec29c3..2ed9e20 100644
+--- a/src/Smt.ts
++++ b/src/Smt.ts
+@@ -482,7 +482,7 @@ export const solver: Effect.Effect<Solver, SolverError, Scope.Scope> = Effect.ge
+         started.Z3.global_param_set("sat.random_seed", "0");
+         const config = started.Z3.mk_config();
+         started.Z3.set_param_value(config, "rlimit", String(RLIMIT));
+-        started.Z3.set_param_value(config, "timeout", "60000");
++        started.Z3.set_param_value(config, "timeout", "900000");
+         const context = started.Z3.mk_context(config);
+         // Models print as `(define-fun name () Sort value)`, which `parse` reads.
+         started.Z3.set_ast_print_mode(context, z3.Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT);

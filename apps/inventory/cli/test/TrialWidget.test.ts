@@ -12,7 +12,7 @@ import { trialWidgetBindingProblem } from "../src/commands/Auth/TrialWidget.rule
 
 const sitekey = "1x00000000000000000000AA"
 const key = { name: "AUTH_TURNSTILE_SITE_KEY", type: "plain_text", text: sitekey } as const
-const secret = { name: "AUTH_TURNSTILE_SECRET", type: "secret_text", text: "" } as const
+const secret = { name: "AUTH_TURNSTILE_SECRET", type: "secret_text" } as const
 const site = { siteBindings: [key, secret], modelBindings: [], sitekey: O.some(sitekey) }
 
 describe("the trial widget readback", () => {

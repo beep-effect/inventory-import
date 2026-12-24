@@ -1,0 +1,793 @@
+Package: @alchemy.run/symbolic
+Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Upstream: https://github.com/alchemy-run/alchemy/issues/3862
+Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
+  `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
+  `Schema.is(X)(value)` ends its proof with "calls a schema, which the prover does not model". And it answers a guard
+  from what a value must fit, which is yes wherever it does not read the case's schema (a pattern, a check on a union),
+  and reads a union told by a number as matching no case, where the library finds the case under the number's text.
+  So the model would tell a case twice, once in its schema and once by hand, or prove a rule the real code breaks.
+  With this the prover reads `Schema.is` of a domain class (by its name, as the library tells a class) and of a plain
+  schema, a guard is `Schema.is` of its case, and where it cannot say exactly what a schema answers (a check it does
+  not read or does not apply, a tag that is not text, a value it cannot see into) it says so and proves nothing.
+Remove-when: The library's prover reads `Schema.is` and answers a guard exactly or not at all.
+  `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/alchemy-symbolic/03-a-schemas-own-guards/SchemaGuards.test.ts
+
+diff --git a/lib/Library.js b/lib/Library.js
+index 746a8ff..ba2c867 100644
+--- a/lib/Library.js
++++ b/lib/Library.js
+@@ -1543,6 +1543,15 @@ export const make = (host) => {
+         ...rationals.models,
+         ...folds.models,
+         ...Schemas.make(kit).models,
++        // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
++        // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
++        "effect/Schema:is": ([schema], site) => {
++            const made = schema && Known.real(schema);
++            if (!schema || !made)
++                return wrongArguments(site, "Schema.is");
++            const name = `Schema.is(${nameOf(schema)})`;
++            return Effect.succeed(native("Schema.is", ([value], at) => value ? isOf(made.value, name, value, at) : wrongArguments(at, "Schema.is")));
++        },
+     };
+     /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
+     const extending = new WeakMap();
+@@ -1746,6 +1755,44 @@ export const make = (host) => {
+             return unseen();
+         }
+     };
++    /** The name of an event's, a rejection's or a command's class: the library tells such a class by it. */
++    const domainTag = (u) => {
++        const cls = u;
++        return typeof u === "function" &&
++            DOMAIN.includes(cls.kind) &&
++            typeof cls.tag === "string"
++            ? cls.tag
++            : undefined;
++    };
++    /** How a schema is named in a message: as the file names it, where the prover knows the name. */
++    const nameOf = (schema) => schema._tag === "Host" ? schema.name : schema._tag === "Lib" ? schema.path.join(".") : "a schema";
++    /**
++     * Whether a value is one a schema allows, as `Schema.is` answers: a tagged
++     * union's guard is `Schema.is` of its case. Where the prover cannot say what
++     * it answers (a check it does not read or does not apply, a value it cannot
++     * see into), the call is not read: it never answers yes for what it did not
++     * read.
++     */
++    const isOf = (schema, name, value, site) => {
++        const tag = domainTag(schema);
++        if (tag !== undefined) {
++            // An event, a rejection or a command the prover saw made is of the class with its name. The source is loaded
++            // once for the prover and once by whoever asked for the proof, so one class can be two objects.
++            const made = value._tag === "Obj" && value.brand !== undefined && DOMAIN.includes(value.brand.kind)
++                ? domainTag(value.brand.cls)
++                : undefined;
++            if (made !== undefined)
++                return Effect.succeed(Value.bool(made === tag));
++            return PLAIN.includes(value._tag)
++                ? Effect.succeed(Value.bool(false))
++                : Effect.fail(Value.notTranslated(site, `asks ${name} of a value the prover did not see made`));
++        }
++        const ast = Symbolic.typeOf(schema);
++        const formula = ast && Symbolic.decides(value, ast, host.current.run);
++        return formula === undefined
++            ? Effect.fail(Value.notTranslated(site, `asks ${name} of a value, where the prover does not read the schema or the value exactly`))
++            : Effect.succeed(Compare.fromTruth(formula));
++    };
+     /**
+      * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
+      * of a tagged union: each reads the value's tag, and a guard also asks that
+@@ -1757,11 +1804,19 @@ export const make = (host) => {
+             return undefined;
+         const seen = (value) => value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
+         /** Whether the value's tag is the one named, known or as a formula. */
+-        const tagged = (value, tag, site) => value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind))
+-            ? Effect.succeed(false)
+-            : host
+-                .equal(value.fields[union.tag] ?? Value.undef, Value.str(tag), site)
+-                .pipe(Effect.flatMap((equal) => host.truth(equal, site)));
++        const tagged = (value, tag, site) => {
++            if (value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind)))
++                return Effect.succeed(false);
++            const held = value.fields[union.tag];
++            const field = (held?._tag === "Pending" ? Symbolic.resolve(held, host.current.run) : held) ?? Value.undef;
++            // The library finds a case under the text a tag turns into (`1` under "1"): the prover reads a tag that is
++            // text, or not there, and no other.
++            return field._tag === "Str" ||
++                field._tag === "Undef" ||
++                (field._tag === "Term" && field.term.sort === "String")
++                ? host.equal(field, Value.str(tag), site).pipe(Effect.flatMap((equal) => host.truth(equal, site)))
++                : Effect.fail(Value.notTranslated(site, "matches on a field the prover does not model"));
++        };
+         /** The case's handler, called with the value: the first case whose tag the value has. */
+         const matching = Effect.fn(function* (value, cases, orElse, what, site) {
+             if (!seen(value) || cases?._tag !== "Obj")
+@@ -1781,18 +1836,17 @@ export const make = (host) => {
+             case "guards":
+                 return Value.obj(Object.fromEntries(Object.entries(union.cases).map(([tag, member]) => [
+                     tag,
+-                    native(`${name}.guards.${tag}`, ([value], site) => {
+-                        const ast = Symbolic.typeOf(member);
+-                        return seen(value) && ast
+-                            ? Effect.succeed(Compare.fromTruth(Symbolic.fits(value, ast, host.current.run)))
+-                            : wrongArguments(site, `${name}.guards.${tag}`);
+-                    }),
++                    native(`${name}.guards.${tag}`, ([value], site) =>
++                    // `Schema.is` of the whole case, not its tag alone.
++                    seen(value)
++                        ? isOf(member, `${name}.guards.${tag}`, value, site)
++                        : wrongArguments(site, `${name}.guards.${tag}`)),
+                 ])));
+             case "isAnyOf":
+                 return native(`${name}.isAnyOf`, ([tags], site) => {
+                     const names = Kit.tagsOf(tags);
+                     return names === undefined
+-                        ? wrongArguments(site, `${name}.isAnyOf`)
++                        ? Effect.fail(Value.notTranslated(site, `${name}.isAnyOf is given cases the prover cannot see`))
+                         : Effect.succeed(native(`${name}.isAnyOf`, ([value], at) => seen(value)
+                             ? Effect.forEach(names, (tag) => tagged(value, tag, at)).pipe(
+                             // Each part is known, true, false or a formula: so is any of them.
+@@ -1896,6 +1950,10 @@ export const make = (host) => {
+         },
+     };
+ };
++/** The kinds of a domain class: what `Schema.is` of one tells by the class's name. */
++const DOMAIN = ["Event", "Rejection", "Command"];
++/** The values that are never an instance of a class: `Schema.is` of an event's class says no to each. */
++const PLAIN = ["Num", "Big", "Str", "Bool", "Null", "Undef", "Term", "Arr", "List"];
+ /** The functions of `effect/Array` that `effect/Chunk` has under the same name, doing the same. */
+ const CHUNK = new Set([
+     "append",
+diff --git a/lib/Symbolic.d.ts b/lib/Symbolic.d.ts
+index 00b8a4e..f49a804 100644
+--- a/lib/Symbolic.d.ts
++++ b/lib/Symbolic.d.ts
+@@ -93,6 +93,17 @@ export declare const fits: (value: V, ast: SchemaAST.AST, run?: Run) => string;
+  * of the fields it is made from, and a schema's `make` of its value.
+  */
+ export declare const fitAll: (values: ReadonlyArray<readonly [value: V | undefined, ast: SchemaAST.AST]>, run: Run) => string;
++/**
++ * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
++ * and so what a tagged union's guard answers of its case. `"true"` or
++ * `"false"` where it is known, a formula of the inputs where they decide it,
++ * and `undefined` where the prover cannot say exactly: a check it does not
++ * read or does not apply, a kind of schema it does not model, a value it
++ * cannot see into. Unlike `fits`, it never answers `true` for what it did not
++ * read. A part this path already assumes of an input is true, so asking it of
++ * an input the schema made adds no condition.
++ */
++export declare const decides: (value: V, ast: SchemaAST.AST, run?: Run) => string | undefined;
+ /**
+  * Whether `fits` says exactly which values a schema allows: every part of it
+  * is one the prover reads, so a value fits when the formula holds and only then.
+diff --git a/lib/Symbolic.js b/lib/Symbolic.js
+index abc01e7..e600a89 100644
+--- a/lib/Symbolic.js
++++ b/lib/Symbolic.js
+@@ -800,6 +800,235 @@ export const partsOf = (ast) => {
+     const held = ast._tag === "Declaration" && isOption(ast) ? ast.typeParameters[0] : undefined;
+     return held ? { _tag: "Option", value: held } : { _tag: "Other" };
+ };
++/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
++const allKnown = (parts) =>
++  parts.includes("false")
++    ? "false"
++    : parts.includes(undefined)
++      ? undefined
++      : all(parts);
++
++/** One part holds: `"true"` when one is known to, `undefined` when one is not known and none is true. */
++const anyKnown = (parts) =>
++  parts.includes("true")
++    ? "true"
++    : parts.includes(undefined)
++      ? undefined
++      : any(parts);
++
++/** The values the prover sees into: of any other, what a schema says is not known. */
++const SEEN = [
++  "Num",
++  "Big",
++  "Str",
++  "Bool",
++  "Null",
++  "Undef",
++  "Term",
++  "Obj",
++  "Arr",
++  "List",
++  "Time",
++];
++
++/** The objects whose fields are the real one's own keys: a struct reads them key by key. */
++const KEYED = [undefined, "Data", "Event", "Rejection", "Command"];
++
++/**
++ * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
++ * and so what a tagged union's guard answers of its case. `"true"` or
++ * `"false"` where it is known, a formula of the inputs where they decide it,
++ * and `undefined` where the prover cannot say exactly: a check it does not
++ * read or does not apply, a kind of schema it does not model, a value it
++ * cannot see into. Unlike `fits`, it never answers `true` for what it did not
++ * read. A part this path already assumes of an input is true, so asking it of
++ * an input the schema made adds no condition.
++ */
++export const decides = (value, ast, run) => {
++  if (!SEEN.includes(value._tag)) return undefined;
++  const checks = checksOf(ast);
++  const sort = value._tag === "Term" ? value.term.sort : undefined;
++  /** What the checks say of a term, without what this path assumes already. */
++  const checked = (formulas) =>
++    all(formulas.filter((formula) => run?.conditions.includes(formula) !== true));
++  /** Whether a property's field is one its schema allows: a key that is not written is refused unless it may be left out. */
++  const property = (signature, held) => {
++    if (held?._tag === "Pending") {
++      // A field no code looked at is the one the input held: it fits where it came from.
++      if (
++        alike(held.ast, signature.type) &&
++        (!held.optional || isOptional(signature.type))
++      )
++        return "true";
++      if (!run) return undefined;
++      return property(signature, resolve(held, run));
++    }
++    // One that may be `undefined` must still be written.
++    return held === undefined
++      ? isOptional(signature.type)
++        ? "true"
++        : "false"
++      : decides(held, signature.type, run);
++  };
++  const shape = () => {
++    switch (ast._tag) {
++      case "Unknown":
++      case "Any":
++      // `Schema.is(Schema.Void)` allows every value.
++      case "Void":
++        return "true";
++      case "Never":
++        return "false";
++      case "String":
++        if (value._tag === "Str") return String(long(checks, value.value.length));
++        return value._tag === "Term" && sort === "String"
++          ? checked(checkFormulas(checks, "String", value.term.text))
++          : "false";
++      // A pattern, which the prover does not read: it refuses only what is no text.
++      case "TemplateLiteral":
++        return value._tag === "Str" || sort === "String" ? undefined : "false";
++      case "BigInt":
++        if (value._tag === "Big") return String(passes(checks, value.value));
++        return value._tag === "Term" && value.big === true
++          ? checked(checkFormulas(checks, "Int", value.term.text))
++          : "false";
++      case "Number":
++        // `NaN` and the infinities pass or not by `isFinite`, which is not kept apart.
++        if (value._tag === "Num")
++          return Number.isFinite(value.value)
++            ? String(
++                passes(checks, value.value) &&
++                  (!checks.integer || Number.isSafeInteger(value.value)),
++              )
++            : undefined;
++        if (value._tag !== "Term" || value.big === true || (sort !== "Int" && sort !== "Real"))
++          return "false";
++        // JavaScript rounds a division: what its checks say of it is not what they say of the term.
++        if (value.quotient !== undefined) return undefined;
++        return checked([
++          // `isInt` is `Number.isSafeInteger`: whole, and no further from nought than 2^53 - 1. A whole number the
++          // solver holds is taken to be that near (the prover's stated assumption); any other number is asked.
++          ...(checks.integer && sort === "Real"
++            ? [
++                `(is_int ${value.term.text})`,
++                `(>= ${value.term.text} ${literal("Real", -Number.MAX_SAFE_INTEGER)})`,
++                `(<= ${value.term.text} ${literal("Real", Number.MAX_SAFE_INTEGER)})`,
++              ]
++            : []),
++          ...checkFormulas(checks, sort, value.term.text),
++        ]);
++      case "Boolean":
++        return String(value._tag === "Bool" || sort === "Bool");
++      case "Null":
++        return String(value._tag === "Null");
++      case "Undefined":
++        return String(value._tag === "Undef");
++      case "Literal": {
++        const literal = ast.literal;
++        if (typeof literal === "bigint") {
++          if (value._tag === "Big") return String(value.value === literal);
++          return value._tag === "Term" && value.big === true
++            ? `(= ${value.term.text} ${Smt.big(literal).text})`
++            : "false";
++        }
++        if (value._tag === "Str" || value._tag === "Num" || value._tag === "Bool")
++          return String(value.value === literal);
++        if (value._tag !== "Term" || value.big === true) return "false";
++        // JavaScript rounds a division: whether it is the literal is not what the solver's quotient says.
++        if (value.quotient !== undefined && typeof literal === "number") return undefined;
++        const term =
++          typeof literal === "string" && sort === "String"
++            ? Smt.string(literal)
++            : typeof literal === "boolean" && sort === "Bool"
++              ? Smt.bool(literal)
++              : typeof literal === "number" && sort === "Int" && Number.isInteger(literal)
++                ? Smt.int(literal)
++                : typeof literal === "number" && sort === "Real"
++                  ? Smt.real(literal)
++                  : undefined;
++        return term ? `(= ${value.term.text} ${term.text})` : "false";
++      }
++      case "Objects": {
++        if (ast.indexSignatures.length > 0) return undefined;
++        if (value._tag === "Null" || value._tag === "Undef") return "false";
++        if (value._tag !== "Obj")
++          // A struct with no key allows everything but `null` and `undefined`; one with a key refuses what is no
++          // object, and reads an array or a moment key by key, which the prover does not.
++          return ast.propertySignatures.length > 0 &&
++            (value._tag === "Str" ||
++              value._tag === "Num" ||
++              value._tag === "Big" ||
++              value._tag === "Bool" ||
++              value._tag === "Term")
++            ? "false"
++            : undefined;
++        if (!KEYED.includes(value.brand?.kind)) return undefined;
++        return allKnown(
++          ast.propertySignatures.map((signature) =>
++            property(signature, value.fields[String(signature.name)]),
++          ),
++        );
++      }
++      case "Arrays": {
++        if (ast.rest.length > 1 || ast.elements.some(isOptional)) return undefined;
++        // A list no code looked at is the one the input held: it fits where it came from.
++        if (value._tag === "List" && value.ast === ast) return "true";
++        if (value._tag === "List" && !run) return undefined;
++        const list = value._tag === "List" && run ? force(value, run) : value;
++        if (list._tag !== "Arr") return "false";
++        if (!long(checks, list.items.length)) return "false";
++        if (list.items.length < ast.elements.length) return "false";
++        if (list.items.length > ast.elements.length && ast.rest.length === 0) return "false";
++        return allKnown(
++          list.items.map((item, index) => {
++            const member = ast.elements[index] ?? ast.rest[0];
++            return member === undefined ? "true" : decides(item, member, run);
++          }),
++        );
++      }
++      case "Union":
++        return anyKnown(ast.types.map((member) => decides(value, member, run)));
++      case "Declaration": {
++        if (isDecimal(ast)) {
++          const decimal = Brands.decimalOf(value);
++          if (!decimal) return "false";
++          return Brands.isKnown(decimal)
++            ? String(within(checks, decimal))
++            : checked(checkFormulas(checks, "Real", decimal.text));
++        }
++        if (isOption(ast) && ast.typeParameters[0]) {
++          const option = Value.optionOf(value);
++          if (!option) return "false";
++          return option._tag === "None"
++            ? "true"
++            : decides(option.value, ast.typeParameters[0], run);
++        }
++        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
++          value._tag === "Time"
++          ? "true"
++          : undefined;
++      }
++      default:
++        return undefined;
++    }
++  };
++  const shaped = shape();
++  // The kinds whose case above applies the checks `checksOf` reads. On any other kind (a union, a struct, a
++  // literal) a check is one the prover does not apply, so it must not be passed over as if it held.
++  const applied =
++    ast._tag === "String" ||
++    ast._tag === "Number" ||
++    ast._tag === "BigInt" ||
++    ast._tag === "Arrays" ||
++    isDecimal(ast);
++  const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
++  // A value of another shape is refused whatever a check the prover does not read would say.
++  return shaped === "false"
++    ? "false"
++    : checks.unread.length > 0 || passedOver
++      ? undefined
++      : shaped;
++};
+ const isUnbuildable = (u) => typeof u === "object" && u !== null && u._tag === "Unbuildable";
+ const fallback = (sort) => sort === "String" ? "" : sort === "Bool" ? false : 0;
+ /**
+diff --git a/src/Library.ts b/src/Library.ts
+index da17599..f9d1fb3 100644
+--- a/src/Library.ts
++++ b/src/Library.ts
+@@ -2366,6 +2366,18 @@ export const make = (host: Host) => {
+     ...rationals.models,
+     ...folds.models,
+     ...Schemas.make(kit).models,
++    // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
++    // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
++    "effect/Schema:is": ([schema], site) => {
++      const made = schema && Known.real(schema);
++      if (!schema || !made) return wrongArguments(site, "Schema.is");
++      const name = `Schema.is(${nameOf(schema)})`;
++      return Effect.succeed(
++        native("Schema.is", ([value], at) =>
++          value ? isOf(made.value, name, value, at) : wrongArguments(at, "Schema.is"),
++        ),
++      );
++    },
+   };
+   /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
+   const extending = new WeakMap<object, (name: string) => V>();
+@@ -2612,6 +2624,53 @@ export const make = (host: Host) => {
+     }
+   };
+ 
++  /** The name of an event's, a rejection's or a command's class: the library tells such a class by it. */
++  const domainTag = (u: unknown): string | undefined => {
++    const cls = u as { readonly kind?: unknown; readonly tag?: unknown };
++    return typeof u === "function" &&
++      (DOMAIN as ReadonlyArray<unknown>).includes(cls.kind) &&
++      typeof cls.tag === "string"
++      ? cls.tag
++      : undefined;
++  };
++
++  /** How a schema is named in a message: as the file names it, where the prover knows the name. */
++  const nameOf = (schema: V): string =>
++    schema._tag === "Host" ? schema.name : schema._tag === "Lib" ? schema.path.join(".") : "a schema";
++
++  /**
++   * Whether a value is one a schema allows, as `Schema.is` answers: a tagged
++   * union's guard is `Schema.is` of its case. Where the prover cannot say what
++   * it answers (a check it does not read or does not apply, a value it cannot
++   * see into), the call is not read: it never answers yes for what it did not
++   * read.
++   */
++  const isOf = (schema: unknown, name: string, value: V, site: Site): Eval<V> => {
++    const tag = domainTag(schema);
++    if (tag !== undefined) {
++      // An event, a rejection or a command the prover saw made is of the class with its name. The source is loaded
++      // once for the prover and once by whoever asked for the proof, so one class can be two objects.
++      const made =
++        value._tag === "Obj" && value.brand !== undefined && DOMAIN.includes(value.brand.kind)
++          ? domainTag(value.brand.cls)
++          : undefined;
++      if (made !== undefined) return Effect.succeed(Value.bool(made === tag));
++      return PLAIN.includes(value._tag)
++        ? Effect.succeed(Value.bool(false))
++        : Effect.fail(Value.notTranslated(site, `asks ${name} of a value the prover did not see made`));
++    }
++    const ast = Symbolic.typeOf(schema);
++    const formula = ast && Symbolic.decides(value, ast, host.current.run);
++    return formula === undefined
++      ? Effect.fail(
++          Value.notTranslated(
++            site,
++            `asks ${name} of a value, where the prover does not read the schema or the value exactly`,
++          ),
++        )
++      : Effect.succeed(Compare.fromTruth(formula));
++  };
++
+   /**
+    * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
+    * of a tagged union: each reads the value's tag, and a guard also asks that
+@@ -2623,12 +2682,20 @@ export const make = (host: Host) => {
+     const seen = (value: V | undefined): value is V =>
+       value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
+     /** Whether the value's tag is the one named, known or as a formula. */
+-    const tagged = (value: V, tag: string, site: Site): Eval<boolean | string> =>
+-      value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind))
+-        ? Effect.succeed(false)
+-        : host
+-            .equal(value.fields[union.tag] ?? Value.undef, Value.str(tag), site)
+-            .pipe(Effect.flatMap((equal) => host.truth(equal, site)));
++    const tagged = (value: V, tag: string, site: Site): Eval<boolean | string> => {
++      if (value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind)))
++        return Effect.succeed(false);
++      const held = value.fields[union.tag];
++      const field =
++        (held?._tag === "Pending" ? Symbolic.resolve(held, host.current.run) : held) ?? Value.undef;
++      // The library finds a case under the text a tag turns into (`1` under "1"): the prover reads a tag that is
++      // text, or not there, and no other.
++      return field._tag === "Str" ||
++        field._tag === "Undef" ||
++        (field._tag === "Term" && field.term.sort === "String")
++        ? host.equal(field, Value.str(tag), site).pipe(Effect.flatMap((equal) => host.truth(equal, site)))
++        : Effect.fail(Value.notTranslated(site, "matches on a field the prover does not model"));
++    };
+     /** The case's handler, called with the value: the first case whose tag the value has. */
+     const matching: (
+       value: V | undefined,
+@@ -2658,12 +2725,12 @@ export const make = (host: Host) => {
+           Object.fromEntries(
+             Object.entries(union.cases).map(([tag, member]) => [
+               tag,
+-              native(`${name}.guards.${tag}`, ([value], site) => {
+-                const ast = Symbolic.typeOf(member);
+-                return seen(value) && ast
+-                  ? Effect.succeed(Compare.fromTruth(Symbolic.fits(value, ast, host.current.run)))
+-                  : wrongArguments(site, `${name}.guards.${tag}`);
+-              }),
++              native(`${name}.guards.${tag}`, ([value], site) =>
++                // `Schema.is` of the whole case, not its tag alone.
++                seen(value)
++                  ? isOf(member, `${name}.guards.${tag}`, value, site)
++                  : wrongArguments(site, `${name}.guards.${tag}`),
++              ),
+             ]),
+           ),
+         );
+@@ -2671,7 +2738,7 @@ export const make = (host: Host) => {
+         return native(`${name}.isAnyOf`, ([tags], site) => {
+           const names = Kit.tagsOf(tags);
+           return names === undefined
+-            ? wrongArguments(site, `${name}.isAnyOf`)
++            ? Effect.fail(Value.notTranslated(site, `${name}.isAnyOf is given cases the prover cannot see`))
+             : Effect.succeed(
+                 native(`${name}.isAnyOf`, ([value], at) =>
+                   seen(value)
+@@ -2800,6 +2867,12 @@ export const make = (host: Host) => {
+   };
+ };
+ 
++/** The kinds of a domain class: what `Schema.is` of one tells by the class's name. */
++const DOMAIN: ReadonlyArray<string> = ["Event", "Rejection", "Command"];
++
++/** The values that are never an instance of a class: `Schema.is` of an event's class says no to each. */
++const PLAIN: ReadonlyArray<V["_tag"]> = ["Num", "Big", "Str", "Bool", "Null", "Undef", "Term", "Arr", "List"];
++
+ /** The functions of `effect/Array` that `effect/Chunk` has under the same name, doing the same. */
+ const CHUNK: ReadonlySet<string> = new Set([
+   "append",
+diff --git a/src/Symbolic.ts b/src/Symbolic.ts
+index 3a4556e..db67f5d 100644
+--- a/src/Symbolic.ts
++++ b/src/Symbolic.ts
+@@ -913,6 +913,239 @@ export const partsOf = (
+   return held ? { _tag: "Option", value: held } : { _tag: "Other" };
+ };
+ 
++/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
++const allKnown = (parts: ReadonlyArray<string | undefined>): string | undefined =>
++  parts.includes("false")
++    ? "false"
++    : parts.includes(undefined)
++      ? undefined
++      : all(parts as ReadonlyArray<string>);
++
++/** One part holds: `"true"` when one is known to, `undefined` when one is not known and none is true. */
++const anyKnown = (parts: ReadonlyArray<string | undefined>): string | undefined =>
++  parts.includes("true")
++    ? "true"
++    : parts.includes(undefined)
++      ? undefined
++      : any(parts as ReadonlyArray<string>);
++
++/** The values the prover sees into: of any other, what a schema says is not known. */
++const SEEN: ReadonlyArray<V["_tag"]> = [
++  "Num",
++  "Big",
++  "Str",
++  "Bool",
++  "Null",
++  "Undef",
++  "Term",
++  "Obj",
++  "Arr",
++  "List",
++  "Time",
++];
++
++/** The objects whose fields are the real one's own keys: a struct reads them key by key. */
++const KEYED: ReadonlyArray<Brand["kind"] | undefined> = [undefined, "Data", "Event", "Rejection", "Command"];
++
++/**
++ * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
++ * and so what a tagged union's guard answers of its case. `"true"` or
++ * `"false"` where it is known, a formula of the inputs where they decide it,
++ * and `undefined` where the prover cannot say exactly: a check it does not
++ * read or does not apply, a kind of schema it does not model, a value it
++ * cannot see into. Unlike `fits`, it never answers `true` for what it did not
++ * read. A part this path already assumes of an input is true, so asking it of
++ * an input the schema made adds no condition.
++ */
++export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undefined => {
++  if (!SEEN.includes(value._tag)) return undefined;
++  const checks = checksOf(ast);
++  const sort = value._tag === "Term" ? value.term.sort : undefined;
++  /** What the checks say of a term, without what this path assumes already. */
++  const checked = (formulas: ReadonlyArray<string>): string =>
++    all(formulas.filter((formula) => run?.conditions.includes(formula) !== true));
++  /** Whether a property's field is one its schema allows: a key that is not written is refused unless it may be left out. */
++  const property = (
++    signature: SchemaAST.PropertySignature,
++    held: V | undefined,
++  ): string | undefined => {
++    if (held?._tag === "Pending") {
++      // A field no code looked at is the one the input held: it fits where it came from.
++      if (
++        alike(held.ast as SchemaAST.AST, signature.type) &&
++        (!held.optional || isOptional(signature.type))
++      )
++        return "true";
++      if (!run) return undefined;
++      return property(signature, resolve(held, run));
++    }
++    // One that may be `undefined` must still be written.
++    return held === undefined
++      ? isOptional(signature.type)
++        ? "true"
++        : "false"
++      : decides(held, signature.type, run);
++  };
++  const shape = (): string | undefined => {
++    switch (ast._tag) {
++      case "Unknown":
++      case "Any":
++      // `Schema.is(Schema.Void)` allows every value.
++      case "Void":
++        return "true";
++      case "Never":
++        return "false";
++      case "String":
++        if (value._tag === "Str") return String(long(checks, value.value.length));
++        return value._tag === "Term" && sort === "String"
++          ? checked(checkFormulas(checks, "String", value.term.text))
++          : "false";
++      // A pattern, which the prover does not read: it refuses only what is no text.
++      case "TemplateLiteral":
++        return value._tag === "Str" || sort === "String" ? undefined : "false";
++      case "BigInt":
++        if (value._tag === "Big") return String(passes(checks, value.value));
++        return value._tag === "Term" && value.big === true
++          ? checked(checkFormulas(checks, "Int", value.term.text))
++          : "false";
++      case "Number":
++        // `NaN` and the infinities pass or not by `isFinite`, which is not kept apart.
++        if (value._tag === "Num")
++          return Number.isFinite(value.value)
++            ? String(
++                passes(checks, value.value) &&
++                  (!checks.integer || Number.isSafeInteger(value.value)),
++              )
++            : undefined;
++        if (value._tag !== "Term" || value.big === true || (sort !== "Int" && sort !== "Real"))
++          return "false";
++        // JavaScript rounds a division: what its checks say of it is not what they say of the term.
++        if (value.quotient !== undefined) return undefined;
++        return checked([
++          // `isInt` is `Number.isSafeInteger`: whole, and no further from nought than 2^53 - 1. A whole number the
++          // solver holds is taken to be that near (the prover's stated assumption); any other number is asked.
++          ...(checks.integer && sort === "Real"
++            ? [
++                `(is_int ${value.term.text})`,
++                `(>= ${value.term.text} ${literal("Real", -Number.MAX_SAFE_INTEGER)})`,
++                `(<= ${value.term.text} ${literal("Real", Number.MAX_SAFE_INTEGER)})`,
++              ]
++            : []),
++          ...checkFormulas(checks, sort, value.term.text),
++        ]);
++      case "Boolean":
++        return String(value._tag === "Bool" || sort === "Bool");
++      case "Null":
++        return String(value._tag === "Null");
++      case "Undefined":
++        return String(value._tag === "Undef");
++      case "Literal": {
++        const literal: unknown = ast.literal;
++        if (typeof literal === "bigint") {
++          if (value._tag === "Big") return String(value.value === literal);
++          return value._tag === "Term" && value.big === true
++            ? `(= ${value.term.text} ${Smt.big(literal).text})`
++            : "false";
++        }
++        if (value._tag === "Str" || value._tag === "Num" || value._tag === "Bool")
++          return String(value.value === literal);
++        if (value._tag !== "Term" || value.big === true) return "false";
++        // JavaScript rounds a division: whether it is the literal is not what the solver's quotient says.
++        if (value.quotient !== undefined && typeof literal === "number") return undefined;
++        const term =
++          typeof literal === "string" && sort === "String"
++            ? Smt.string(literal)
++            : typeof literal === "boolean" && sort === "Bool"
++              ? Smt.bool(literal)
++              : typeof literal === "number" && sort === "Int" && Number.isInteger(literal)
++                ? Smt.int(literal)
++                : typeof literal === "number" && sort === "Real"
++                  ? Smt.real(literal)
++                  : undefined;
++        return term ? `(= ${value.term.text} ${term.text})` : "false";
++      }
++      case "Objects": {
++        if (ast.indexSignatures.length > 0) return undefined;
++        if (value._tag === "Null" || value._tag === "Undef") return "false";
++        if (value._tag !== "Obj")
++          // A struct with no key allows everything but `null` and `undefined`; one with a key refuses what is no
++          // object, and reads an array or a moment key by key, which the prover does not.
++          return ast.propertySignatures.length > 0 &&
++            (value._tag === "Str" ||
++              value._tag === "Num" ||
++              value._tag === "Big" ||
++              value._tag === "Bool" ||
++              value._tag === "Term")
++            ? "false"
++            : undefined;
++        if (!KEYED.includes(value.brand?.kind)) return undefined;
++        return allKnown(
++          ast.propertySignatures.map((signature) =>
++            property(signature, value.fields[String(signature.name)]),
++          ),
++        );
++      }
++      case "Arrays": {
++        if (ast.rest.length > 1 || ast.elements.some(isOptional)) return undefined;
++        // A list no code looked at is the one the input held: it fits where it came from.
++        if (value._tag === "List" && value.ast === ast) return "true";
++        if (value._tag === "List" && !run) return undefined;
++        const list = value._tag === "List" && run ? force(value, run) : value;
++        if (list._tag !== "Arr") return "false";
++        if (!long(checks, list.items.length)) return "false";
++        if (list.items.length < ast.elements.length) return "false";
++        if (list.items.length > ast.elements.length && ast.rest.length === 0) return "false";
++        return allKnown(
++          list.items.map((item, index) => {
++            const member = ast.elements[index] ?? ast.rest[0];
++            return member === undefined ? "true" : decides(item, member, run);
++          }),
++        );
++      }
++      case "Union":
++        return anyKnown(ast.types.map((member) => decides(value, member, run)));
++      case "Declaration": {
++        if (isDecimal(ast)) {
++          const decimal = Brands.decimalOf(value);
++          if (!decimal) return "false";
++          return Brands.isKnown(decimal)
++            ? String(within(checks, decimal))
++            : checked(checkFormulas(checks, "Real", decimal.text));
++        }
++        if (isOption(ast) && ast.typeParameters[0]) {
++          const option = Value.optionOf(value);
++          if (!option) return "false";
++          return option._tag === "None"
++            ? "true"
++            : decides(option.value, ast.typeParameters[0], run);
++        }
++        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
++          value._tag === "Time"
++          ? "true"
++          : undefined;
++      }
++      default:
++        return undefined;
++    }
++  };
++  const shaped = shape();
++  // The kinds whose case above applies the checks `checksOf` reads. On any other kind (a union, a struct, a
++  // literal) a check is one the prover does not apply, so it must not be passed over as if it held.
++  const applied =
++    ast._tag === "String" ||
++    ast._tag === "Number" ||
++    ast._tag === "BigInt" ||
++    ast._tag === "Arrays" ||
++    isDecimal(ast);
++  const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
++  // A value of another shape is refused whatever a check the prover does not read would say.
++  return shaped === "false"
++    ? "false"
++    : checks.unread.length > 0 || passedOver
++      ? undefined
++      : shaped;
++};
++
+ /** A reason a counterexample's input cannot be built as a real value. */
+ export interface Unbuildable {
+   readonly _tag: "Unbuildable";

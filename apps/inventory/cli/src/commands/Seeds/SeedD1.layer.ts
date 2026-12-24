@@ -29,7 +29,7 @@ const accountId = "acc_seed_operator"
 const missingRoster = "The deployed Workers must both bind the stage's D1 roster."
 
 type CloudflareRead = Credentials | HttpClient.HttpClient
-type WorkerBindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+type WorkerBindings = Workers.WorkersBindingsOutput
 type SeedTarget = { readonly deployment: SeedDeployment; readonly cloudAccount: string }
 
 /** Refuse deployments whose sign-in store cannot be provisioned by this seed. @category programs */
@@ -52,7 +52,7 @@ const verifyRoute = Effect.fnUntraced(function* (
     ok: deployment.url.href === `https://${scriptName}.${domain.subdomain}.workers.dev/`,
     message: "The seed site address does not match the Worker in the stage's Cloudflare account."
   })
-  const route = yield* Workers.getScriptSubdomain({ accountId: cloudAccount, scriptName }).pipe(
+  const route = yield* Workers.getLegacyScriptSubdomain({ accountId: cloudAccount, scriptName }).pipe(
     readStage("Cloudflare could not confirm the seed site's workers.dev route.")
   )
   yield* holds({ ok: route.enabled, message: "The seed site's workers.dev route is disabled." })
@@ -63,7 +63,7 @@ const readBindings = (input: {
   readonly accountId: string
   readonly scriptName: string
 }): Effect.Effect<O.Option<WorkerBindings>, CommandFailed, CloudflareRead> =>
-  Workers.getScriptScriptAndVersionSetting(input).pipe(
+  Workers.getLegacyScriptAndVersionSettings(input).pipe(
     readStage("Cloudflare could not confirm the seed stage's Worker bindings."),
     Effect.map((settings) => O.fromNullishOr(settings.bindings))
   )
@@ -135,7 +135,7 @@ export const makeProvisioner = Effect.fnUntraced(function* (
       const email = Redacted.value(operator.email)
       const provision = Effect.gen(function* () {
         const standing = Effect.gen(function* () {
-          const result = yield* D1.queryDatabase({
+          const result = yield* D1.queryD1({
             ...target,
             sql: `SELECT
                 (SELECT count(*) FROM "user" WHERE id = ?1 OR lower(email) = ?2) AS users,
@@ -170,7 +170,7 @@ export const makeProvisioner = Effect.fnUntraced(function* (
         })
         // D1 runs both inserts in one batch. Collision with another identity fails a constraint
         // and rolls the batch back. Read back even if another seed run won the insert.
-        const inserted = yield* D1.queryDatabase({
+        const inserted = yield* D1.queryD1({
           ...target,
           batch: [
             {

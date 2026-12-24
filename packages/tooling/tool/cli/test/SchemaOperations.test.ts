@@ -332,7 +332,7 @@ S.decodeEffect(S.Array(Wire.fields.value))
 })
 
 it("keeps an exact patch witness while refusing its neighboring calls and a misplaced marker", () => {
-  const proof = "packages/patches/test/alchemy-domain/03-a-schemas-own-guards/Witness.aggregate.ts"
+  const proof = "packages/patches/test/alchemy-symbolic/03-a-schemas-own-guards/Witness.aggregate.ts"
   const fixture = `
 import * as S from "effect/Schema"
 const Word = S.String.check(S.isNonEmpty())
