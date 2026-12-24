@@ -24,6 +24,7 @@ import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { harUrlFilter } from "./Har.rules.ts"
+import { observeOwnerSockets } from "./OwnerSocket.task.ts"
 import type { StreamKind } from "./Scrub.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
@@ -118,6 +119,12 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
         if (Result.isFailure(encoded) || !Queue.offerUnsafe(rows, encoded.success + "\n"))
           Queue.failCauseUnsafe(rows, Cause.fail("Stream evidence could not be retained in full."))
       }
+      yield* observeOwnerSockets({
+        context: input.context,
+        emit: (line) => {
+          if (filter.value.test(line.url)) emit({ source: 0, ...line })
+        }
+      })
       yield* Effect.scoped(
         Effect.gen(function* () {
           const scope = yield* Effect.scope

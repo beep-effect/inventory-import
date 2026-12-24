@@ -82,6 +82,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly signInOnScreen?: boolean
   /** Open a loopback debugging port on the recording launch only; the sign-in launch never has one. */
   readonly driverEndpoint?: boolean
+  /** Both launches use owner-side transport for capture. */
+  readonly ownerTransport?: boolean
   readonly onDirectory?: (directory: string) => void
   /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
   readonly resume?: string | undefined
@@ -116,6 +118,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
   > {
     const context = yield* openOwnedBrowser({
+      ownerTransport: input.ownerTransport === true,
       driverEndpoint: recording && input.driverEndpoint === true,
       raw: directory,
       targetDirectory: input.targetDirectory,

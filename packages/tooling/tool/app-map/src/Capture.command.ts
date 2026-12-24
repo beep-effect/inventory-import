@@ -27,7 +27,6 @@ import { captureSession } from "./CaptureSession.task.ts"
 import { installCaptureSocket } from "./CaptureSocket.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
-import { installSocketGuard } from "./ReadGuard.task.ts"
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { Target } from "./Target.schema.ts"
 
@@ -136,13 +135,8 @@ export const captureCommand = Command.make(
       signInOnScreen,
       driverEndpoint,
       resume: O.getOrUndefined(resume),
-      // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
-      // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
-      install: (input) =>
-        installSocketGuard({
-          context: input.context,
-          onRefusal: (refused) => input.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
-        }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
+      // Install the document binding and the capture policy before the browser goes online.
+      install: (input) => installCaptureSocket(input).pipe(Effect.andThen(installCaptureHttp(input))),
       finish: () =>
         Console.error("Recording the verified session. Press Enter or close standard input to finish.").pipe(
           Effect.andThen(stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid))

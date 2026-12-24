@@ -904,7 +904,7 @@ const holdWith = Effect.fnUntraced(function* (input: {
  * **Gotchas**
  *
  * A page's WebSocket is not held here: no DevTools domain holds a socket's handshake or frames. The page layer is
- * Playwright's `routeWebSocket`, which `installReadGuard` installs on each context. A persistent context opens with a
+ * the document stand-in, which sends requests to the owner's binding. A persistent context opens with a
  * blank page: launched offline, `openOwnedBrowser` refuses its sockets, names it, and seals the browser
  * ({@link sealBrowser}), which replaces it.
  *

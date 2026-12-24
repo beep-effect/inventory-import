@@ -32,7 +32,7 @@ const fixtureRawFolder = Effect.gen(function* () {
 
 /** Close the trial browser before releasing its profile directory. */
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
-  options: { readonly offline?: boolean; readonly driverEndpoint?: boolean } = {}
+  options: { readonly offline?: boolean; readonly driverEndpoint?: boolean; readonly ownerTransport?: boolean } = {}
 ): Effect.fn.Return<
   { readonly context: BrowserContext; readonly raw: string },
   string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -44,6 +44,7 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
     lock: paths.join(raw, "session.lock"),
     raw,
     targetDirectory: homedir(),
+    ownerTransport: options.ownerTransport === true,
     offline: options.offline ?? false,
     ...(options.driverEndpoint === undefined ? {} : { driverEndpoint: options.driverEndpoint })
   })

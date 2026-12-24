@@ -402,7 +402,7 @@ const captureSession = Effect.fnUntraced(function* (input: {
   string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { context, raw } = yield* fixtureBrowser({ offline: true })
+  const { context, raw } = yield* fixtureBrowser({ offline: true, ownerTransport: true })
   const base = fixtureTarget({ host: new URL(input.origin).host, folder: raw, requestsPerMinute: 600 })
   const target = input.adjust(Target.make(Struct.assign(base, { denyPaths: ["/admin"] })))
   const control = yield* captureRefusals({ hosts: target.hosts })
@@ -1842,7 +1842,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser({ offline: true })
+      const { context, raw } = yield* fixtureBrowser({ offline: true, ownerTransport: true })
       const host = new URL(server.origin).host
       const base = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
       const target = Target.make(

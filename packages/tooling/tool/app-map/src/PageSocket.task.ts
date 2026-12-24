@@ -142,7 +142,7 @@ const binding = (input: {
       current.value.receive(request)
       return true
     }
-    if (request._tag !== "Open") return false
+    if (!PageSocketRequest.guards.Open(request)) return false
     const item = entry({ frame, request, remove: () => MutableHashMap.remove(entries, request.id), fork: input.fork })
     MutableHashMap.set(entries, request.id, item)
     input.fork(input.policy.handle(item.page))
@@ -150,28 +150,28 @@ const binding = (input: {
   }
 }
 
+const install: PageSocketsShape["install"] = Effect.fn("PageSockets.install")(function* ({
+  context,
+  handle
+}: Parameters<PageSocketsShape["install"]>[0]): Effect.fn.Return<void, string> {
+  const existing = installed.get(context)
+  if (existing !== undefined) {
+    existing.handle = handle
+    return
+  }
+  const policy = { handle }
+  const services = yield* Effect.context<never>()
+  const receive = binding({ context, policy, fork: Effect.runForkWith(services) })
+  yield* Effect.tryPromise({
+    try: () => context.exposeBinding("__mapSocketRequest", receive),
+    catch: () => failure
+  })
+  yield* Effect.tryPromise({ try: () => context.addInitScript(script), catch: () => failure })
+  installed.set(context, policy)
+})
+
 /**
- * One installation per context. A later capture policy replaces the read-only handler while still offline.
+ * One installation per context. Capture replaces the read-only handler before navigation.
  * @category layers
  */
-export const PageSocketsLive = Layer.succeed(
-  PageSockets,
-  PageSockets.of({
-    install: Effect.fn("PageSockets.install")(function* ({ context, handle }): Effect.fn.Return<void, string> {
-      const existing = installed.get(context)
-      if (existing !== undefined) {
-        existing.handle = handle
-        return
-      }
-      const policy = { handle }
-      const services = yield* Effect.context<never>()
-      const receive = binding({ context, policy, fork: Effect.runForkWith(services) })
-      yield* Effect.tryPromise({
-        try: () => context.exposeBinding("__mapSocketRequest", receive),
-        catch: () => failure
-      })
-      yield* Effect.tryPromise({ try: () => context.addInitScript(script), catch: () => failure })
-      installed.set(context, policy)
-    })
-  })
-)
+export const PageSocketsLive = Layer.succeed(PageSockets, PageSockets.of({ install }))

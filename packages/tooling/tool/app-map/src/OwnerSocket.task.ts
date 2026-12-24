@@ -5,6 +5,7 @@
 import * as NodeWS from "@effect/platform-node-shared/NodeWS"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -78,18 +79,22 @@ const headers = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return
   const version = yield* Effect.acquireUseRelease(
     Effect.tryPromise({ try: () => browser.newBrowserCDPSession(), catch: () => unavailable }),
     (session) => Effect.tryPromise({ try: () => session.send("Browser.getVersion"), catch: () => unavailable }),
-    (session) => Effect.tryPromise({ try: () => session.detach(), catch: () => unavailable }).pipe(Effect.ignore)
+    (session) =>
+      Effect.tryPromise({ try: () => session.detach(), catch: () => unavailable }).pipe(
+        Effect.ignore({ log: "Debug", message: "The user agent lookup session was already detached" })
+      )
   )
   const http = Str.replace(page.url, /^ws/, "http")
   const cookies = yield* Effect.tryPromise({ try: () => context.cookies(http), catch: () => unavailable })
   const sameHost =
     URL.parse(origin)?.hostname === target.hostname && URL.parse(page.frame.page().url())?.hostname === target.hostname
-  const cookie = cookies.pipe(
+  const cookie = pipe(
+    cookies,
     A.filter((entry) => sameHost || entry.sameSite === "None"),
     A.map((entry) => entry.name + "=" + entry.value),
     A.join("; ")
   )
-  return { Origin: origin, "User-Agent": version.userAgent, ...(cookie === "" ? {} : { Cookie: cookie }) }
+  return { Origin: origin, "User-Agent": version.userAgent, ...(Str.isEmpty(cookie) ? {} : { Cookie: cookie }) }
 })
 
 /**
