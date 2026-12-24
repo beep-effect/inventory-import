@@ -28,7 +28,7 @@ import { markdownOf, packageLlms, referenceOf, rootLlms } from "./src/Reference.
 import { componentsOf } from "./src/ReferencePage.component.ts"
 
 const root = fileURLToPath(new URL(".", import.meta.url))
-const modelFile = fileURLToPath(new URL("../../.data/docs/model.json", import.meta.url))
+const modelFile = fileURLToPath(new URL("../../.data/docs/site.json", import.meta.url))
 
 const emitReference = (origin: string): Plugin => ({
   name: "inventory-static-reference",

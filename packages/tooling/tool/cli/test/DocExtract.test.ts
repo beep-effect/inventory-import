@@ -6,7 +6,8 @@
  * alias, a barrel's re-export and a member, also when it is written over two lines, or is listed as unresolved. A kit
  * file is no module. Of two files that share a module's name, the first keeps the records both declare. The model
  * decodes against its schema, a second forced run an hour later writes the same bytes, and a change to a config the
- * package extends or to another package's file makes the model stale.
+ * package extends or to another package's file makes the model stale. The site's own model holds the exported modules
+ * alone, and a link to a private module is unresolved there without falling back to a public record of its name.
  *
  * @packageDocumentation
  */
@@ -336,6 +337,153 @@ const hashAt = ({
     }),
     prefix
   )
+
+const shownFile = `import type { hidden, shared } from "./internal.ts"
+
+/**
+ * See {@link hidden}, {@link shared}, {@link other} and {@link Missing}.
+ *
+ * @category constants
+ */
+export const shown: typeof hidden | typeof shared = 1
+
+/**
+ * Another value.
+ *
+ * @category constants
+ */
+export const other = 2
+`
+
+const twinFile = `/**
+ * A public value with the name of a private one.
+ *
+ * @category constants
+ */
+export const shared = 9
+`
+
+const privateFile = `/**
+ * A value no other package reads.
+ *
+ * @category constants
+ */
+export const hidden = 1
+
+/**
+ * A value whose name a public module also gives.
+ *
+ * @category constants
+ */
+export const shared = 2
+`
+
+/** One package that exports two of its three modules, and one that exports none. */
+const partlyPublic = {
+  "tsconfig.base.json": json({ compilerOptions }),
+  "packages/one/package.json": json({
+    name: "@fixture/one",
+    type: "module",
+    exports: { "./Shown": "./src/Shown.ts", "./Twin": "./src/Twin.ts" }
+  }),
+  "packages/one/tsconfig.json": json({ extends: "../../tsconfig.base.json", include: ["src"] }),
+  "packages/one/src/Shown.ts": shownFile,
+  "packages/one/src/Twin.ts": twinFile,
+  "packages/one/src/internal.ts": privateFile,
+  "packages/two/package.json": json({ name: "@fixture/two", type: "module" }),
+  "packages/two/tsconfig.json": json({ extends: "../../tsconfig.base.json", include: ["src"] }),
+  "packages/two/src/Private.ts": twinFile
+}
+
+const siteOptions = { package: O.none<string>(), published: true, force: false }
+
+describe("docs model --published", () => {
+  it.effect(
+    "holds the exported modules alone, with their signatures, and leaves a link to a private module unresolved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      yield* inTree(
+        partlyPublic,
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const context = yield* Layer.build(DocExtractorLive)
+          yield* Effect.gen(function* () {
+            const written = yield* docsModel(siteOptions)
+            // The count says what the pages print as plain text; no line names a link as if it were wrong.
+            expect(A.map(written, (finding) => finding._tag)).toEqual(["Written"])
+            expect(yield* repo.exists(repo.join(repo.root, ".data/docs/model.json"))).toBe(false)
+            const text = yield* repo.text(repo.join(repo.root, ".data/docs/site.json"))
+            const site = yield* Effect.flatMap(DocModel.FromJson.decodeEffect(text), DocModel.encodeEffect)
+            expect(site.signatures).toBe("Every")
+            expect(A.map(site.modules, (module) => module.moduleName)).toEqual([
+              "@fixture/one/Shown",
+              "@fixture/one/Twin"
+            ])
+            expect(A.every(site.modules, (module) => module.public === true)).toBe(true)
+            expect(A.map(site.apis, (api) => api.apiName)).toEqual(["shown", "other", "shared"])
+            expect(A.map(site.apis, (api) => api.hasFqnCollision)).toEqual([false, false, false])
+            const links = A.flatMap(site.apis, (api) => api.links)
+            // `shared` is the private module's: the public record of that name is not what the link means.
+            expect(A.map(links, (link) => [link.raw, link.resolution._tag])).toEqual([
+              ["{@link hidden}", "Unresolved"],
+              ["{@link shared}", "Unresolved"],
+              ["{@link other}", "Resolved"],
+              ["{@link Missing}", "Unresolved"]
+            ])
+          }).pipe(Effect.provideContext(context))
+        })
+      )
+    }),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "leaves the whole workspace's model as it was, which still tells a private target from a missing one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      yield* inTree(
+        partlyPublic,
+        Effect.gen(function* () {
+          yield* onMain()
+          const context = yield* Layer.build(DocExtractorLive)
+          yield* Effect.gen(function* () {
+            yield* docsModel(siteOptions)
+            const whole = yield* docsModel({ package: O.none(), force: false })
+            expect(A.map(A.filter(whole, ModelFinding.guards.Unresolved), (link) => link.raw)).toEqual([
+              "{@link Missing}"
+            ])
+            const again = yield* docsModel(siteOptions)
+            expect(A.map(again, (finding) => finding._tag)).toEqual(["Current"])
+          }).pipe(Effect.provideContext(context))
+        })
+      )
+    }),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "is refused with an option that asks for one package or for inputs alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      yield* inTree(
+        partlyPublic,
+        Effect.gen(function* () {
+          yield* onMain()
+          const context = yield* Layer.build(DocExtractorLive)
+          yield* Effect.gen(function* () {
+            const one = yield* Effect.flip(docsModel({ ...siteOptions, package: O.some("packages/one") }))
+            const inputs = yield* Effect.flip(docsModel({ ...siteOptions, inputsOnly: true }))
+            const shared = yield* Effect.flip(docsModel({ ...siteOptions, workspaceInputsOnly: true }))
+            expect([one.message, inputs.message]).toEqual([
+              "--published reads every package's published modules, so it is run without package or prepared-input options",
+              "--published reads every package's published modules, so it is run without package or prepared-input options"
+            ])
+            expect(shared.message).toContain("--workspace-inputs-only is run without")
+          }).pipe(Effect.provideContext(context))
+        })
+      )
+    }),
+    { timeout: 60_000 }
+  )
+})
 
 describe("docs model", () => {
   it.effect(

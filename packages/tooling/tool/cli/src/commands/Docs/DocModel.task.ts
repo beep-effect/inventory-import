@@ -35,7 +35,7 @@ import { $I } from "../../internal/identity.ts"
 import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocExtractorShape, DocPackage } from "./DocExtract.service.ts"
-import { DocExtractor } from "./DocExtract.service.ts"
+import { DocExtractor, publishedOf } from "./DocExtract.service.ts"
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))
@@ -203,6 +203,13 @@ export declare namespace ModelFinding {
 }
 
 /**
+ * Where the site's own model is written, apart from the whole workspace's: it holds the published modules alone.
+ *
+ * @category constants
+ */
+export const siteModel = ".data/docs/site.json"
+
+/**
  * Where the model of these packages is written, in the documents' folder of the repository's data: `model.json` for
  * the workspace, and for one package its folder with each slash read as `-`.
  *
@@ -277,13 +284,14 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
 })
 
 /**
- * The options of `docs model`: the one package to read, by its folder or its name, and whether to write a model whose
- * sources are unchanged.
+ * The options of `docs model`: the one package to read, by its folder or its name, whether to read the published
+ * modules alone, and whether to write a model whose sources are unchanged.
  *
  * @category models
  */
 export interface ModelOptions {
   readonly package: O.Option<string>
+  readonly published?: boolean
   readonly inputsOnly?: boolean
   readonly workspaceInputsOnly?: boolean
   readonly usePreparedInputs?: boolean
@@ -390,10 +398,15 @@ const workspaceInputs = Effect.fnUntraced(function* ({
   readonly options: ModelOptions
   readonly all: ReadonlyArray<DocPackage>
 }): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
-  if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
+  if (
+    O.isSome(options.package) ||
+    options.published === true ||
+    options.inputsOnly === true ||
+    options.usePreparedInputs === true
+  ) {
     return yield* RepoError.make({
       path: "docs model",
-      message: "--workspace-inputs-only is run without package or prepared-input options"
+      message: "--workspace-inputs-only is run without package, published or prepared-input options"
     })
   }
   const repo = yield* Repo
@@ -429,6 +442,16 @@ const targetOf = Effect.fnUntraced(function* ({
   readonly options: ModelOptions
   readonly all: ReadonlyArray<DocPackage>
 }): Effect.fn.Return<ModelTarget, RepoError, Repo> {
+  if (options.published === true) {
+    if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
+      return yield* RepoError.make({
+        path: siteModel,
+        message:
+          "--published reads every package's published modules, so it is run without package or prepared-input options"
+      })
+    }
+    return { local: false, one: O.none(), chosen: publishedOf(all), output: siteModel }
+  }
   const repo = yield* Repo
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
   const local = O.contains(asked, ".")
@@ -519,7 +542,10 @@ const prepareModel = Effect.fnUntraced(function* (input: ModelInputs): Effect.fn
   const packages = target.chosen
   if (O.isNone(target.one) && options.inputsOnly !== true && options.usePreparedInputs !== true) {
     const workspaceHash = yield* extractor.workspaceHash(all)
-    return yield* extractor.prepareWorkspace({ packages, workspaceHash })
+    // The site's reading is given every package, so that it knows the files it leaves out.
+    return yield* options.published === true
+      ? extractor.published.prepareWorkspace({ packages: all, workspaceHash })
+      : extractor.prepareWorkspace({ packages, workspaceHash })
   }
   const inputHash = yield* inputHashOf(input)
   return {
@@ -628,7 +654,9 @@ export const docsModel = Effect.fn("Docs.model")(function* (
       unresolved: A.length(unresolved),
       millis
     }),
-    ...unresolved
+    // A page prints a link to a module that is not published as plain text, so the site's model names none of them.
+    // The documentation laws read every module and refuse a link that means nothing.
+    ...(options.published === true ? [] : unresolved)
   ]
 })
 

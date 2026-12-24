@@ -209,7 +209,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
-    "a replay restores both the static reference and the workspace model its browser test reads",
+    "a replay restores both the static reference and the site's model its browser test reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const site = A.findFirst(files, (config) => config.file === "apps/docs/turbo.json").pipe(O.getOrThrow).decoded
@@ -237,7 +237,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
         "!$TURBO_ROOT$/.claude/worktrees/**"
       ])
       expect(build?.outputs.pipe(O.getOrThrow)).toEqual(
-        expect.arrayContaining(["dist/**", "$TURBO_ROOT$/.data/docs/model.json"])
+        expect.arrayContaining(["dist/**", "$TURBO_ROOT$/.data/docs/site.json"])
       )
       expect(site.tasks["test:reference"]?.dependsOn.pipe(O.getOrThrow)).toContain("build")
     })

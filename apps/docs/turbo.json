@@ -10,7 +10,7 @@
         "!dist/**/.dev.vars.*",
         "!dist/**/.env",
         "!dist/**/.env.*",
-        "$TURBO_ROOT$/.data/docs/model.json"
+        "$TURBO_ROOT$/.data/docs/site.json"
       ],
       "env": ["DOCS_WORKERS_DEV_HOSTNAME"],
       "inputs": [
