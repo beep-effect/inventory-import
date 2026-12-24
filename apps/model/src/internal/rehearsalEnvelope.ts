@@ -31,6 +31,7 @@ import { $I } from "./identity.ts"
  *
  * Its encoded side is the same word.
  *
+ * @see {@link RehearsalModel.Encoded} for the input alternatives `"Catalog"` and `"Usage"`
  * @category models
  */
 export const RehearsalModel = S.Literals(["Catalog", "Usage"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace RehearsalModel {
   /**
    * The model namespace as it is sent: the same word.
    *
+   * @see {@link RehearsalModel} for the schema that distinguishes the cases `"Catalog"` and `"Usage"`
    * @category models
    */
   export type Encoded = "Catalog" | "Usage"

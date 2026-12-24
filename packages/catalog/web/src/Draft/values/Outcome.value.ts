@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * How the queue settles a refusal or waits for information it needs.
  *
+ * @see {@link Outcome.Encoded} for the input alternatives including `"Held"` and `"HeldThenSentAgain"`
  * @category models
  */
 export const Outcome = LiteralKit([
@@ -32,6 +33,7 @@ export declare namespace Outcome {
   /**
    * The encoded form accepted by the `Outcome` schema.
    *
+   * @see {@link Outcome} for the schema that distinguishes the cases including `"Held"` and `"HeldThenSentAgain"`
    * @category models
    */
   export type Encoded =

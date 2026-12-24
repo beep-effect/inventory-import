@@ -57,6 +57,7 @@ const KeptRejection = S.Union([
  * The rejection is decoded into its declared class wherever the queue was kept, so a held act is retried after a
  * reload exactly as before it. A rejection no command declares is kept as it came.
  *
+ * @see {@link QueuedActRefused.Encoded} for fields such as `_tag` and `outcome`
  * @category errors
  */
 export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly brand: unique symbol }>(
@@ -77,6 +78,7 @@ export declare namespace QueuedActRefused {
   /**
    * The encoded form accepted by the `QueuedActRefused` schema, with `outcome`, `rejection`.
    *
+   * @see {@link QueuedActRefused} for the schema that checks fields such as `_tag` and `outcome`
    * @category models
    */
   export interface Encoded {

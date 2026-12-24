@@ -46,6 +46,7 @@ import {
 } from "./BrowserGuard.schema.ts"
 import type { Decision } from "./Guard.rules.ts"
 import { Decision as Decisions } from "./Guard.rules.ts"
+import { call, liveImplementation, send } from "./internal/cdp.ts"
 import { gatedMethod } from "./internal/locked.ts"
 
 /**
@@ -194,9 +195,9 @@ export const refuseWorkerSockets =
 // Whether a realm's socket and peer-connection constructors are the guard's refusals. A constructor counts only when it
 // cannot be replaced and a call throws the guard's own `SecurityError`; a missing name proves nothing, so `WebSocket`
 // and `RTCPeerConnection`, which every page realm has, must be present and refused.
-const socketsRefused =
+const socketsRefused = (required: ReadonlyArray<string>) =>
   "(() => { const core = " +
-  scriptLiteral(["WebSocket", "RTCPeerConnection"]) +
+  scriptLiteral(required) +
   "; const said = " +
   scriptLiteral([socketsMessage, peersMessage]) +
   "; return " +
@@ -207,6 +208,24 @@ const socketsRefused =
   "try { new found.value(); return false } catch (cause) { " +
   'return cause instanceof DOMException && cause.name === "SecurityError" && said.includes(cause.message) } }) })()'
 
+// Only the guard's browser session may resume shared and service workers. Playwright's root resumes even
+// targets it detaches from, and a frame can also attach to its origin's service worker. Keep Chrome's default
+// browser and tab exclusions when supplying the filter. Dedicated workers attach through their parent after
+// the worker agent is bound. Sessions attached while it waits share the V8 pause, so Playwright alone cannot
+// end it. A shared worker can receive Playwright's resume before its session binds to the agent and joins that pause.
+const parentAutoAttach = {
+  autoAttach: true,
+  waitForDebuggerOnStart: true,
+  flatten: true,
+  filter: [
+    { type: "browser", exclude: true },
+    { type: "tab", exclude: true },
+    { type: "shared_worker", exclude: true },
+    { type: "service_worker", exclude: true },
+    {}
+  ]
+}
+
 // Playwright's server-side DevTools session, whose calls the guard makes through `send`, `listenTo` and `childOf`.
 const isCdpSession = (value: unknown): value is object =>
   P.isObject(value) &&
@@ -214,24 +233,24 @@ const isCdpSession = (value: unknown): value is object =>
   P.isFunction(Reflect.get(value, "on")) &&
   P.isFunction(Reflect.get(value, "createChildSession"))
 
-const call = (input: {
-  readonly session: object
-  readonly method: string
-  readonly args: ReadonlyArray<unknown>
-}): unknown => Reflect.apply(Reflect.get(input.session, input.method), input.session, [...input.args])
-
-const send = (input: {
-  readonly session: object
-  readonly method: string
-  readonly params?: object
-}): Effect.Effect<unknown, string> =>
-  Effect.try({
-    try: () => call({ session: input.session, method: "send", args: [input.method, input.params] }),
-    catch: () => input.method + " failed"
+// A worker may lack peer connections, but it must positively identify the guarded WebSocket before resuming.
+const guardWorker = (child: object) =>
+  send({
+    session: child,
+    method: "Runtime.evaluate",
+    params: { expression: refuseWorkerSockets + ";\n" + socketsRefused(["WebSocket"]), returnByValue: true }
   }).pipe(
-    // Every call of the server's DevTools session is asynchronous: anything but a pending reply is a failed call.
-    Effect.filterOrFail(P.isPromiseLike, () => input.method + " failed"),
-    Effect.flatMap((reply) => Effect.tryPromise({ try: () => reply, catch: () => input.method + " failed" }))
+    Effect.filterOrFail(
+      (reply) => P.isObject(reply) && Reflect.get(reply, "exceptionDetails") === undefined,
+      () => "The worker guard threw"
+    ),
+    Effect.flatMap(S.decodeUnknownEffect(EvaluatedFlag)),
+    Effect.mapError(() => "The worker's socket check failed"),
+    Effect.filterOrFail(
+      (answer) => answer.result.value,
+      () => "The worker's sockets could not be refused"
+    ),
+    Effect.asVoid
   )
 
 const listenTo = (input: {
@@ -410,14 +429,8 @@ const refuseUndispatchedLaunch = ({
 const serverOf = (client: object): unknown => {
   const connection: unknown = Reflect.get(client, "_connection")
   if (!P.isObject(connection)) return undefined
-  const toImpl = A.findFirst(held, (entry) => entry.connection === connection).pipe(
-    O.map((entry) => entry.toImpl),
-    O.orElse(() => {
-      const live: unknown = Reflect.get(connection, "toImpl")
-      return isToImpl(live) ? O.some((owner: object) => Reflect.apply(live, connection, [owner])) : O.none()
-    })
-  )
-  return O.isSome(toImpl) ? toImpl.value(client) : undefined
+  const captured = A.findFirst(held, (entry) => entry.connection === connection)
+  return O.isSome(captured) ? captured.value.toImpl(client) : liveImplementation(client)
 }
 
 const field = (input: { readonly value: unknown; readonly key: string }): unknown =>
@@ -472,8 +485,6 @@ const decodeRealm = S.decodeUnknownOption(ExecutionContextCreated)
 const isWorker = S.is(WorkerTargetType)
 // literal-case: the target type the DevTools protocol reports for a page
 const isPage = S.is(S.Literal("page"))
-const hasException = (result: unknown): boolean =>
-  P.isObject(result) && Reflect.get(result, "exceptionDetails") !== undefined
 const utf8 = new TextEncoder()
 const text = new TextDecoder("utf-8")
 
@@ -678,7 +689,7 @@ const neverNavigated = Effect.fnUntraced(function* ({
       send({
         session: page,
         method: "Runtime.evaluate",
-        params: { expression: socketsRefused, returnByValue: true, contextId }
+        params: { expression: socketsRefused(["WebSocket", "RTCPeerConnection"]), returnByValue: true, contextId }
       }).pipe(
         Effect.flatMap(S.decodeUnknownEffect(EvaluatedFlag)),
         Effect.map((answer) => answer.result.value),
@@ -870,7 +881,7 @@ const holdWith = Effect.fnUntraced(function* (input: {
  * **Gotchas**
  *
  * A page's WebSocket is not held here: no DevTools domain holds a socket's handshake or frames. The page layer is
- * Playwright's `routeWebSocket`, which `installReadGuard` installs on each context. A persistent context opens with a
+ * the document stand-in, which sends requests to the owner's binding. A persistent context opens with a
  * blank page: launched offline, `openOwnedBrowser` refuses its sockets, names it, and seals the browser
  * ({@link sealBrowser}), which replaces it.
  *
@@ -1099,18 +1110,13 @@ const installHold = Effect.fnUntraced(function* (input: {
     }
     const steps = Effect.gen(function* () {
       if (isWorker(type)) {
-        const result = yield* send({
-          session: child,
-          method: "Runtime.evaluate",
-          params: { expression: refuseWorkerSockets }
-        })
-        if (hasException(result)) return yield* Effect.fail("The worker's sockets could not be refused")
+        yield* guardWorker(child)
         heldWorkers = A.append(heldWorkers, targetId)
       }
       yield* send({
         session: child,
         method: "Target.setAutoAttach",
-        params: { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
+        params: parentAutoAttach
       })
       yield* send({ session: child, method: "Runtime.runIfWaitingForDebugger" })
     })
@@ -1219,6 +1225,10 @@ const installHold = Effect.fnUntraced(function* (input: {
     params: { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
   }).pipe(
     Effect.tapError(() => closeBrowser),
+    Effect.mapError(() => holdError(ranBefore))
+  )
+  // Transfer ownership only after the guard is listening, while all contexts are still offline.
+  yield* send({ session: root, method: "Target.setAutoAttach", params: parentAutoAttach }).pipe(
     Effect.mapError(() => holdError(ranBefore))
   )
   // Chrome reports the targets already running before it answers `setAutoAttach`.

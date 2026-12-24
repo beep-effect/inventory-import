@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A file column that fills a field: where it is, what it is headed, and a few of its values.
  *
+ * @see {@link ColumnPick.Encoded} for fields such as `index` and `header`
  * @category models
  */
 export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace ColumnPick {
   /**
    * The encoded value of `ColumnPick`, written out.
    *
+   * @see {@link ColumnPick} for the schema that checks fields such as `index` and `header`
    * @category models
    */
   export interface Encoded {

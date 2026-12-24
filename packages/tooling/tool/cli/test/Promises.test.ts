@@ -22,6 +22,7 @@ import { render } from "../src/Report.schema.ts"
 import { PromiseFinding, promises, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
 import type { PromiseAt } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
+import { projectBatches } from "../src/commands/Laws/internal/promiseTypes.ts"
 import { promisesProfileSource } from "./support/rootSources.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -297,4 +298,13 @@ export const fetcher: typeof globalThis.fetch = (input, init) => fetch(input, in
       )
     })
   )
+})
+
+it("keeps nested projects together without dropping files or raising the compiler limit", () => {
+  const large = A.makeBy(129, (index) => `pkg/src/${index}.ts`)
+  const files = ["pkg/tools/a.ts", ...large, "pkg/tools/b.ts", "other.ts"]
+  const batches = projectBatches({ files, projects: ["pkg/", "pkg/tools/"] })
+  expect(A.sort(A.flatten(batches), Str.Order)).toEqual(A.sort(files, Str.Order))
+  expect(A.every(batches, (group) => group.length <= 128)).toBe(true)
+  expect(batches).toContainEqual(["pkg/tools/a.ts", "pkg/tools/b.ts"])
 })

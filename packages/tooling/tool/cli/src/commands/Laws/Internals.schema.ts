@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A rule the law reads, named by the check name in the internals standard, in the order the standard lists them.
  *
+ * @see {@link InternalsRule.Encoded} for the input alternatives including `"no-exports"` and `"exported-internal"`
  * @category models
  */
 // literal-case: typed after `laws internals --rule`, each the name of its check in the standard it reads
@@ -47,6 +48,7 @@ export declare namespace InternalsRule {
   /**
    * The encoded form accepted by the `InternalsRule` schema.
    *
+   * @see {@link InternalsRule} for the schema that distinguishes the cases including `"no-exports"` and `"exported-internal"`
    * @category models
    */
   export type Encoded =
@@ -75,6 +77,7 @@ export declare namespace InternalsRule {
  * What a file under a workspace's `src/` or `test/` is to its package. A file is one of these, the first that fits:
  * a test, generated, vendored, internal, public.
  *
+ * @see {@link FileClass.Encoded} for the input alternatives including `"Public"` and `"Internal"`
  * @category models
  */
 export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "Generated"]).pipe(
@@ -97,6 +100,7 @@ export declare namespace FileClass {
   /**
    * The encoded value of `FileClass`, written out.
    *
+   * @see {@link FileClass} for the schema that distinguishes the cases including `"Public"` and `"Internal"`
    * @category models
    */
   export type Encoded = "Public" | "Internal" | "Test" | "Vendored" | "Generated"
@@ -109,6 +113,8 @@ export declare namespace FileClass {
  *
  * One place that breaks one rule.
  *
+ * @see {@link Break.Encoded} for fields such as `rule` and `dir`
+ * @see {@link InternalsRule} for the public API rule that was broken
  * @category models
  */
 export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
@@ -128,6 +134,7 @@ export declare namespace Break {
   /**
    * The encoded value of `Break`, written out.
    *
+   * @see {@link Break} for the schema that checks fields such as `rule` and `dir`
    * @category models
    */
   export interface Encoded {
@@ -157,6 +164,10 @@ const classCounts = {
  * What `laws internals` finds: what it read, how many places break each rule, each place, and on request one line
  * for each workspace and one for each file.
  *
+ * @see {@link InternalsFinding.Encoded} for the input alternatives including `Read.Encoded` and `Tally.Encoded`
+ * @see {@link FileClass} for the file categories the check distinguishes
+ * @see {@link Break} for the details of a reported violation
+ * @see {@link InternalsRule} for the rules the check applies
  * @category models
  */
 export const InternalsFinding = S.TaggedUnion({
@@ -339,6 +350,7 @@ export declare namespace InternalsFinding {
   /**
    * The encoded form accepted by the `InternalsFinding` schema.
    *
+   * @see {@link InternalsFinding} for the schema that distinguishes the cases including `Read.Encoded` and `Tally.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Tally.Encoded | Broken.Encoded | Workspace.Encoded | File.Encoded

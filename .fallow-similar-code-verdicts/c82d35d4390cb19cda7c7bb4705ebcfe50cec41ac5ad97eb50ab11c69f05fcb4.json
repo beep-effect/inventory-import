@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c82d35d4390cb19cda7c7bb4705ebcfe50cec41ac5ad97eb50ab11c69f05fcb4",
+  "review_key": "similar-code:review:v1:16928e6a50b4eae64eef9e6c3f44acf2d0f27b7cdd0e18920098d3a8541963fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The data-table-utils.ts helper checks native input, textarea and select constructors. The data-table search slash shortcut uses typingIn to compare tag names on an HTMLElement. These tests differ for a tag without the matching native prototype, and the grid and table utilities live in a separate UI package."
+}

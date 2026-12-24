@@ -20,6 +20,7 @@ import { ItemBoxes } from "../ItemEdit.form.ts"
  *
  * One save of an item: the base revision, the edit, and the encoded boxes before and after typing.
  *
+ * @see {@link ItemSave.Encoded} for fields such as `base` and `commandId`
  * @category models
  */
 export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol }>()(
@@ -40,6 +41,7 @@ export declare namespace ItemSave {
   /**
    * The encoded form accepted by the `ItemSave` schema.
    *
+   * @see {@link ItemSave} for the schema that checks fields such as `base` and `commandId`
    * @category models
    */
   export interface Encoded {

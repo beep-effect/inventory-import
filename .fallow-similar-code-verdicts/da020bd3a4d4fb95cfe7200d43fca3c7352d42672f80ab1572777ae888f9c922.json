@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da020bd3a4d4fb95cfe7200d43fca3c7352d42672f80ab1572777ae888f9c922",
+  "review_key": "similar-code:review:v1:13de9b09b4e4c8f1697c77edd1bfc353d1870893e9af999bc63c4d5d0a155f50",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "settingsPartition decides whether to allocate each kind of work for a settings-only change, using task kinds and explicit readers and deciding laws, journeys and started jobs separately. codeTaskPartition narrows an existing profile allocation for a code change using workspace inputs, lockfile changes and settings. It preserves the allocation when there is no package selection."
+}

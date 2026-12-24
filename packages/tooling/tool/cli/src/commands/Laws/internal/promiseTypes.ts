@@ -33,6 +33,7 @@ import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -441,18 +442,45 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
 const filesPerCompiler = 128
 
 /**
+ * Pack complete project groups together up to the compiler's existing file limit. Only oversized
+ * groups split. The grouping is a locality hint. TypeScript still decides the actual project of each file.
+ *
+ * @category getters
+ */
+export const projectBatches = (input: {
+  readonly files: ReadonlyArray<string>
+  readonly projects: ReadonlyArray<string>
+}): ReadonlyArray<ReadonlyArray<string>> => {
+  const owner = (file: string) =>
+    A.reduce(input.projects, "", (nearest, folder) =>
+      folder.length > nearest.length && Str.startsWith(folder)(file) ? folder : nearest
+    )
+  const groups = R.values(A.groupBy(input.files, owner))
+  const batches = A.empty<Array<string>>()
+  for (const group of groups) {
+    for (const part of A.chunksOf(group, filesPerCompiler)) {
+      const previous = A.last(batches)
+      if (O.isSome(previous) && previous.value.length + part.length <= filesPerCompiler) {
+        previous.value.push(...part)
+      } else {
+        batches.push([...part])
+      }
+    }
+  }
+  return batches
+}
+
+/**
  * Reads every file in its own project, releasing the compiler's project graphs between batches.
  *
  * @category programs
  */
 export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (
-  input: CheckerInput
+  input: CheckerInput & { readonly projects: ReadonlyArray<string> }
 ): Effect.fn.Return<CheckedRead, RepoError> {
-  const batches = yield* Effect.forEach(
-    A.chunksOf(input.files, filesPerCompiler),
-    (files) => readBatch({ root: input.root, files }),
-    { concurrency: 1 }
-  )
+  const batches = yield* Effect.forEach(projectBatches(input), (files) => readBatch({ root: input.root, files }), {
+    concurrency: 1
+  })
   return {
     places: A.flatMap(batches, (batch) => batch.places),
     unread: A.flatMap(batches, (batch) => batch.unread)

@@ -24,6 +24,7 @@ import { ItemFields } from "./ItemFields.value.ts"
 /**
  * An item as stored for one organization
  *
+ * @see {@link StoredItem.Encoded} for fields such as `id` and `aisleLabel`
  * @category models
  */
 export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique symbol }>()(
@@ -77,6 +78,7 @@ export declare namespace StoredItem {
   /**
    * `StoredItem` on the wire.
    *
+   * @see {@link StoredItem} for the schema that checks fields such as `id` and `aisleLabel`
    * @category models
    */
   export interface Encoded extends ItemFields.Encoded {

@@ -402,7 +402,7 @@ const captureSession = Effect.fnUntraced(function* (input: {
   string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { context, raw } = yield* fixtureBrowser({ offline: true })
+  const { context, raw } = yield* fixtureBrowser({ offline: true, ownerTransport: true })
   const base = fixtureTarget({ host: new URL(input.origin).host, folder: raw, requestsPerMinute: 600 })
   const target = input.adjust(Target.make(Struct.assign(base, { denyPaths: ["/admin"] })))
   const control = yield* captureRefusals({ hosts: target.hosts })
@@ -694,6 +694,9 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             body: `(url) =>
               new Promise((resolve) => {
                 const ws = new WebSocket(url, "graphql-transport-ws")
+                if ("_apiPassThrough" in ws || "_ws" in ws || ws.constructor !== WebSocket ||
+                    Object.getPrototypeOf(ws) !== WebSocket.prototype || !(ws instanceof EventTarget))
+                  return resolve("native transport exposed")
                 ws.onopen = () => {
                   ws.send(JSON.stringify({ type: "connection_init" }))
                   ws.send(
@@ -712,6 +715,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         )
       )
       expect(socket).toBe("closed 1008")
+      expect(server.graphqlUpgrades()).toBe(0)
       expect(A.map(refusedSince(socketFrom), ({ method }) => method)).toEqual(["WEBSOCKET"])
       const frame = json({
         id: "1",
@@ -1842,7 +1846,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const server = yield* recordsServer({ introspection: "Open" })
-      const { context, raw } = yield* fixtureBrowser({ offline: true })
+      const { context, raw } = yield* fixtureBrowser({ offline: true, ownerTransport: true })
       const host = new URL(server.origin).host
       const base = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
       const target = Target.make(
@@ -1864,6 +1868,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       const owner = {
         context,
         target,
+        schema: recordsSchema,
         pace: yield* makeSessionPace(target),
         mayWrite: () => true,
         onRefusal,
@@ -1968,6 +1973,36 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         ["socket-read", "The socket's live read is not one the target lists."],
         ["socket-read", "The socket's live read is not one the target lists."]
       ])
+      const subscription = yield* Effect.promise(() =>
+        page.evaluate<string>(
+          inPage({
+            body: `url => new Promise(resolve => {
+            const ws = new WebSocket(url, "graphql-transport-ws")
+            const seen = []
+            ws.onopen = () => ws.send(JSON.stringify({ type: "connection_init" }))
+            ws.onmessage = ({data}) => {
+              const frame = JSON.parse(data)
+              seen.push(frame.type === "next" ? frame.payload.data.recordAdded.id : frame.type)
+              if (frame.type === "connection_ack") ws.send(JSON.stringify({
+                type: "subscribe", id: "one", payload: { query: "subscription { recordAdded { id } }" }
+              }))
+              if (frame.type === "complete") ws.close(4001, "recorded")
+            }
+            ws.onclose = event => resolve([...seen, event.code, event.reason].join(" "))
+            setTimeout(() => resolve("no subscription reply"), 5000)
+          })`,
+            arg: "ws://" + host + "/graphql"
+          })
+        )
+      )
+      expect(subscription).toBe("connection_ack " + seededId + " complete 4001 recorded")
+      expect(
+        A.map(
+          A.filter(server.arrivals, (arrival) => arrival.path === "/graphql" && arrival.transport === "Socket"),
+          (arrival) => arrival.method
+        )
+      ).toEqual(["FRAME", "FRAME"])
+      expect(server.graphqlUpgrades()).toBe(1)
       expect(stopped).toEqual([])
       expect(server.store.get(seededId)).toEqual(O.some({ id: seededId, name: "Seeded record", version: 1, lines: [] }))
     }, Effect.scoped),

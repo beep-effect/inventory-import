@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON.
  *
+ * @see {@link GroupRows.Encoded} for the group rows supplied as a string
  * @category models
  */
 export const GroupRows = S.String.pipe(
@@ -35,6 +36,7 @@ export declare namespace GroupRows {
   /**
    * The `GroupRows` shape as it is encoded.
    *
+   * @see {@link GroupRows} for the schema that checks the group rows supplied as a string
    * @category models
    */
   export type Encoded = string

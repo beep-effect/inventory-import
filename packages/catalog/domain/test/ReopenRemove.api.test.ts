@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
@@ -33,9 +34,9 @@ import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/Draft
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -410,7 +411,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
   )
 
   it.effect(
-    "removing a staged import clears the draft and keeps its Activity",
+    "removing a staged import clears the draft once and keeps its Activity on retry",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | NotSignedIn
@@ -420,19 +421,28 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConsistencyTimeout
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | HasItemsInForce
       | RpcClientError.RpcClientError
       | StorageUnavailable
       | CommandIdReused,
       Scope.Scope
     > {
-      const { server, applied, draftStore, activity } = yield* staged
+      const { server, applied, draftStore, activity, commitCount } = yield* staged
       const empty = yield* draftStore.read(neverStaged)
       const stagedDraft = yield* draftStore.read(importId)
       const stagedFacts = yield* draftStore.facts(importId)
       expect(stagedDraft).not.toEqual(empty)
       expect(stagedFacts).not.toEqual([])
-      yield* server.RemoveImport({ importId, seen: 0 }).pipe(Effect.flatMap(applied))
+      const removing = { importId, seen: 0 }
+      const first = yield* server.RemoveImport(removing, { commandId: "remove-1" })
+      yield* applied(first)
+      const after = commitCount()
+      const retried = yield* server.RemoveImport(removing, { commandId: "remove-1" })
+      expect(retried).toEqual(first)
+      const repeated = yield* server.RemoveImport(removing, { commandId: "remove-2" }).pipe(Effect.result)
+      expect(repeated).toEqual(Result.fail(NotOpen.make({})))
+      expect(commitCount()).toBe(after)
       const removedDraft = yield* draftStore.read(importId)
       const removedFacts = yield* draftStore.facts(importId)
       const lines = yield* activity

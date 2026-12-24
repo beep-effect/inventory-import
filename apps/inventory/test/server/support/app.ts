@@ -85,6 +85,8 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
+import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
@@ -233,18 +235,19 @@ const clockedPlatform = Layer.unwrap(
 export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
 
 /** Use the app's own session and the model Worker's D1 membership projection for seed and sign-in checks. */
-const modelsWithMemberRows = Models.overHosted().pipe(
-  Layer.provide(
-    modelsOn({
-      platform: clockedPlatform,
-      sessions: SessionLookup.pipe(Layer.effect(SessionLookup)),
-      catalogStores: CatalogStoresD1,
-      accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
-      knowledgeStores: KnowledgeModelStoresMemory,
-      receipts: processReceiptKey
-    })
+const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
+  Models.overHosted().pipe(
+    Layer.provide(
+      modelsOn({
+        platform,
+        sessions: SessionLookup.pipe(Layer.effect(SessionLookup)),
+        catalogStores: CatalogStoresD1,
+        accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
+        knowledgeStores: KnowledgeModelStoresMemory,
+        receipts: processReceiptKey
+      })
+    )
   )
-)
 
 /** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
 const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
@@ -576,8 +579,9 @@ export const testAppWithOn = <E, R, ME, MR>({
   readonly models: Layer.Layer<Models, ME, MR>
 }) => handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models })
 
-/** Keep the real store and let a test interpose on the two writes that follow a model command. */
+/** Keep the real store and let a test hold a read or a write across a model command. */
 export const aroundWrites = (wrap: {
+  readonly find?: (next: ImportStoreShape["find"]) => ImportStoreShape["find"]
   readonly commit: (next: ImportStoreShape["commit"]) => ImportStoreShape["commit"]
   readonly takeBack: (next: ImportStoreShape["takeBack"]) => ImportStoreShape["takeBack"]
 }) =>
@@ -593,7 +597,7 @@ export const aroundWrites = (wrap: {
       const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
       const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
       const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-      const find: ImportStoreShape["find"] = inner.find
+      const find: ImportStoreShape["find"] = P.isUndefined(wrap.find) ? inner.find : wrap.find(inner.find)
       const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
       const listPast: ImportStoreShape["listPast"] = inner.listPast
       const remove: ImportStoreShape["remove"] = inner.remove
@@ -666,12 +670,15 @@ export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds
  * the next `n` writes of `DraftRows` die once they are written, as a host that loses the answer of a batch D1 took
  * would, so the host hands the batch again. `groupRows` holds only `DraftRows`' batches that carry an act on a group's
  * rows (`GroupDecided`, in the group's stream); `draftWrites` counts every write `DraftRows` asked for. Everything else is
- * delivered as `ModelsInMemory` delivers it. Each call makes new gates, open.
+ * delivered as `ModelsInMemory` delivers it. A take-back signals `readingItems` on reaching its first read and waits
+ * at `takeBackRead` before reading the items to restore or remove. Each call makes new gates, open.
  */
 export const heldStores = () => {
   const draftRows = Latch.makeUnsafe(true)
   const groupRows = Latch.makeUnsafe(true)
   const batchesWritten = Latch.makeUnsafe(true)
+  const readingItems = Latch.makeUnsafe(false)
+  const takeBackRead = Latch.makeUnsafe(true)
   const failures = MutableRef.make(0)
   const lostAnswers = MutableRef.make(0)
   const asked = MutableRef.make(0)
@@ -742,7 +749,18 @@ export const heldStores = () => {
       return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })
     })
   )
-  const gated = Layer.merge(gatedDraftRows, gatedBatches).pipe(Layer.provide(CatalogStoresD1))
+  const gatedItems = Layer.effect(
+    HeldItems,
+    Effect.gen(function* () {
+      const real = yield* HeldItems
+      const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
+        (key: Parameters<HeldItemsShape["ofImport"]>[0]) =>
+          readingItems.open.pipe(Effect.andThen(takeBackRead.await), Effect.andThen(real.ofImport(key)))
+      )
+      return HeldItems.of({ ofImport })
+    })
+  )
+  const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems).pipe(Layer.provide(CatalogStoresD1))
   const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
   const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
   const draftWrites: Effect.Effect<number> = Effect.sync(() => MutableRef.get(asked))
@@ -751,6 +769,8 @@ export const heldStores = () => {
     draftRows,
     groupRows,
     batchesWritten,
+    readingItems,
+    takeBackRead,
     failWritten,
     failDraftAfter,
     draftWrites
@@ -898,7 +918,11 @@ export const send = Effect.fn("test.send")(function* (options: {
 })
 
 /** The local test accounts, written into the test database the way `bun run dev` writes them. */
-const accountsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+const credentialsSeed = D1Test.seed(new URL("../../../seeds/accounts.sql", import.meta.url)).pipe(Layer.orDie)
+const accountsSeed = D1Test.seed(new URL("../../../seeds/local-memberships.sql", import.meta.url)).pipe(
+  Layer.provide(credentialsSeed),
+  Layer.orDie
+)
 
 /** Local test accounts on the default database. */
 export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
@@ -906,7 +930,7 @@ export const SeededAccounts = accountsSeed.pipe(Layer.provide(TestDatabase))
 /** Starting sign-in app settings for a fixture. */
 export const signInStart = {
   settings: {},
-  memberRowsD1: false,
+  memberRowsD1: O.none<typeof clockedPlatform>(),
   production: false,
   limit: AddressLimit.open,
   docs: false
@@ -919,7 +943,7 @@ export const signInStart = {
  */
 export const signInApp = (options: {
   /** Project the access model's events onto the same D1 database Better Auth uses. */
-  readonly memberRowsD1: boolean
+  readonly memberRowsD1: O.Option<typeof clockedPlatform>
   readonly settings: Record<string, string>
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */
@@ -932,25 +956,26 @@ export const signInApp = (options: {
       const services = yield* Effect.context<Layer.Success<typeof TestDatabase>>()
       const database = Layer.succeedContext(services)
       return TestFetch.layer(
-        // One layer, so the database, Better Auth and the seeding share one test database.
-        Layer.merge(
-          makeApp({
-            access: AccessLive,
-            database,
-            identity: SessionIdentityLive,
-            auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
-            production: options.production,
-            docs: options.docs,
-            http: noNetwork,
-            limit: options.limit,
-            models: options.memberRowsD1 ? modelsWithMemberRows : ModelsInMemory,
-            sessions: SessionLookupLive
-          }),
-          accountsSeed.pipe(Layer.provide(database))
-        ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
+        makeApp({
+          access: AccessLive,
+          database,
+          identity: SessionIdentityLive,
+          auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
+          production: options.production,
+          docs: options.docs,
+          http: noNetwork,
+          limit: options.limit,
+          models: O.match(options.memberRowsD1, { onNone: () => ModelsInMemory, onSome: modelsWithMemberRows }),
+          sessions: SessionLookupLive
+        }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
       )
     })
-  ).pipe(Layer.provideMerge(TestDatabase))
+  ).pipe(
+    // TestFetch starts its web handler asynchronously. Finish inserting users in the fixture's
+    // own layer before any dependent seed can link member.userId, even before the first request.
+    Layer.provide(O.match(options.memberRowsD1, { onNone: () => accountsSeed, onSome: () => credentialsSeed })),
+    Layer.provideMerge(TestDatabase)
+  )
 
 interface BrowserRequest {
   // literal-case: HTTP method names.

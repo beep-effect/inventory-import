@@ -34,6 +34,7 @@ import { GuardExceeded, MAX_PATTERN_LENGTH } from "./limits.ts"
  * error.message // => "invalid pattern"
  * ```
  *
+ * @see {@link InvalidPattern.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class InvalidPattern extends S.TaggedError<InvalidPattern, { readonly brand: unique symbol }>(
@@ -55,6 +56,7 @@ export declare namespace InvalidPattern {
   /**
    * `InvalidPattern` as it is encoded.
    *
+   * @see {@link InvalidPattern} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

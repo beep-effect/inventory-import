@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Error codes `Markdown.parse`/`MarkdownDocument.parse` can fail with. Currently exactly one, `"NestingDepthExceeded"`, the hardening-guard trip; the union may widen as new fatal conditions are identified.
  *
+ * @see {@link MarkdownParseErrorCode.Encoded} for the `"NestingDepthExceeded"` input for MarkdownParseErrorCode
  * @category models
  
  */
@@ -42,6 +43,7 @@ export declare namespace MarkdownParseErrorCode {
   /**
    * The encoded form accepted by `MarkdownParseErrorCode`.
    *
+   * @see {@link MarkdownParseErrorCode} for the schema that checks the `"NestingDepthExceeded"` input for MarkdownParseErrorCode
    * @category models
    */
   export type Encoded = "NestingDepthExceeded"
@@ -50,6 +52,8 @@ export declare namespace MarkdownParseErrorCode {
 /**
  * One structured diagnostic: its (MarkdownParseErrorCode:type), a human-readable `message`, and its exact position (`offset`/`length`, plus zero-based `line`/`character`).
  *
+ * @see {@link MarkdownDiagnostic.Encoded} for fields such as `code` and `message`
+ * @see {@link MarkdownParseErrorCode} for the fatal conditions the code can identify
  * @category models
  
  */
@@ -186,6 +190,7 @@ export declare namespace MarkdownDiagnostic {
   /**
    * The encoded form accepted by `MarkdownDiagnostic`.
    *
+   * @see {@link MarkdownDiagnostic} for the schema that checks fields such as `code` and `message`
    * @category models
    */
   export interface Encoded {

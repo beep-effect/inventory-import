@@ -44,6 +44,7 @@ import { $I } from "./identity.ts"
  * error.message // => "not in a brace expression"
  * ```
  *
+ * @see {@link BraceExpressionError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class BraceExpressionError extends S.TaggedError<BraceExpressionError, { readonly brand: unique symbol }>(
@@ -67,6 +68,7 @@ export declare namespace BraceExpressionError {
   /**
    * `BraceExpressionError` as it is encoded.
    *
+   * @see {@link BraceExpressionError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

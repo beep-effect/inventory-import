@@ -91,6 +91,7 @@ export class HistoryEnds extends Domain.Rejection(
  * pressed on; `sawUndone` is the change the row's last undo took back, as the sender's screen has it, or 0 for none;
  * `next`, with `below` under it, goes under the decision put back.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -145,6 +146,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

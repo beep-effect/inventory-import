@@ -43,8 +43,10 @@ disabled_tools = ["fix_apply", "submit_feedback"]
 
 # The Traits server (goals/traits): the server file of the version the root catalog pins, started from the repository's root
 # on the node the repository pins. `op run` turns the key's reference into the key for this process only; nothing is
-# written to a file. Its rules are .agents/traits/, its configuration the root traits.ts.
+# written to a file. Its rules are .agents/traits/, its configuration the root traits.ts. On a busy disk it can need
+# more than the 30 seconds Codex allows by default ("How long a start may take" in docs/standards/traits.md).
 [mcp_servers.traits]
+startup_timeout_sec = 120
 command = "sh"
 args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- node node_modules/traits/dist/main.js"]
 env = { OPENROUTER_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_OPENROUTER_API_KEY" }
@@ -60,12 +62,6 @@ env = { FIRECRAWL_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_FIRECRAWL_API_KEY
 # UI Skills' hosted design and interface skills (list_skills, get_skill). Read only, no sign-in.
 [mcp_servers.ui-skills]
 url = "https://www.ui-skills.com/mcp"
-
-# Paper's design canvas (paper.design), through the CLI that Paper Desktop installs at ~/.paper/bin/paper.
-# On a machine without Paper Desktop only this server fails to start.
-[mcp_servers.paper]
-command = "sh"
-args = ["-c", "exec \"$HOME/.paper/bin/paper\" mcp"]
 
 # Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in
 # beep-effect's .codex/config.toml.

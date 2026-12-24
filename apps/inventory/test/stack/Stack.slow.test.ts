@@ -64,6 +64,7 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
+import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -78,15 +79,17 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
@@ -99,11 +102,13 @@ import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/comma
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { CommandFailed } from "../../cli/src/Cli.errors.ts"
 import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
 import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import { $I } from "../../src/internal/identity.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
 import { pressed } from "../server/support/press.ts"
@@ -147,7 +152,25 @@ const filesUnder = Effect.fnUntraced(function* (
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
 const seedEmail = "priya@example-works.test"
-const stack = beforeAll(deploy(InventoryDev).pipe(withSeedOperator(seedEmail)), { timeout: 240_000 })
+// The disposable stack starts without the persistent local fixture. Exercise the same operator
+// founding and two admin sign-ins as a rehearsal before any test opens the site as a member.
+const stack = beforeAll(
+  Effect.gen(function* () {
+    const outputs = yield* deploy(InventoryDev).pipe(withSeedOperator(seedEmail))
+    const url = String(outputs.url)
+    const { password } = yield* testAccountsAt(url)
+    const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
+    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
+    // Share four sessions across the suite. Only the two tests that sign out need their own.
+    // With the operator and both founding admins that makes nine email sign-ins, under the limit of ten.
+    const dana = yield* signInAs(url, O.some("dana@example-works.test"))
+    const elena = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const priya = yield* signInAs(url, O.some(seedEmail))
+    const marcus = yield* signInAs(url, O.some("marcus@example-works.test"))
+    return { url, dana, elena, priya, marcus }
+  }),
+  { timeout: 240_000 }
+)
 
 afterAll(
   Effect.gen(function* () {
@@ -174,6 +197,16 @@ class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(Offer)
 }
+
+/** A rate limit carries a message even when there is no auth refusal code. */
+class SignInRefusal extends S.Opaque<SignInRefusal, { readonly brand: unique symbol }>()(
+  S.Struct({
+    message: S.NonEmptyString.pipe(S.annotateKey({ description: "The reason the server refused sign-in" }))
+  }).pipe($I.annotate("SignInRefusal", { description: "The stack's sign-in refusal" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(SignInRefusal)
+}
+
 class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbol }>()(
   S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) }).annotate({
     description: "The redacted sign-in secret persisted by the stack."
@@ -229,7 +262,7 @@ const signInAs: {
     url: string
   ) => Effect.Effect<
     string,
-    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError | CommandFailed,
     HttpClient.HttpClient
   >
   (
@@ -237,7 +270,7 @@ const signInAs: {
     email: O.Option<string>
   ): Effect.Effect<
     string,
-    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError | CommandFailed,
     HttpClient.HttpClient
   >
 } = dual(
@@ -247,7 +280,7 @@ const signInAs: {
     email: O.Option<string>
   ): Effect.fn.Return<
     string,
-    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError | CommandFailed,
     HttpClient.HttpClient
   > {
     const http = yield* HttpClient.HttpClient
@@ -265,9 +298,19 @@ const signInAs: {
         HttpClientRequest.bodyJsonUnsafe({ email: account.email, password })
       )
     )
+    if (signedIn.status !== 200) {
+      // Never include a session, password or cookie in a diagnostic.
+      const refusal = yield* signedIn.json.pipe(
+        Effect.flatMap(SignInRefusal.decodeUnknownEffect),
+        Effect.map(({ message }) => message),
+        Effect.orElseSucceed(() => "The response had no refusal message.")
+      )
+      return yield* CommandFailed.make({ message: `Stack sign-in failed (HTTP ${signedIn.status}). ${refusal}` })
+    }
     return yield* Headers.get(signedIn.headers, "set-cookie").pipe(
       O.flatMap((header) => A.head(Str.split(";")(header))),
-      Effect.fromOption
+      Effect.fromOption,
+      Effect.mapError(() => CommandFailed.make({ message: "Stack sign-in returned HTTP 200 without a cookie." }))
     )
   })
 )
@@ -396,10 +439,7 @@ const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { re
 test(
   "a test account signs in over HTTP, imports items_clean.csv and reads 25 items back; the secret is in no file",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
-
-    const sent = yield* signIn(url)
+    const { url, dana: sent } = yield* stack
 
     // The app's own client, as the page's: the cookie, and the origin a write from the page carries.
     const client = yield* HttpApiClient.make(Api, {
@@ -492,9 +532,8 @@ test(
 test(
   "items_messy.csv confirms the reviewed rows and the event, Result and stored items agree",
   Effect.gen(function* () {
-    const url = String((yield* stack).url)
     // The clean sample belongs to the first organization. Review this file in the second.
-    const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const { url, elena: cookie } = yield* stack
     const headers = { origin: url, cookie }
     const client = yield* HttpApiClient.make(Api, {
       baseUrl: url,
@@ -537,6 +576,26 @@ test(
       { concurrency: 1 }
     )
     const last = yield* Effect.fromOption(A.last(decided))
+    const row = Aggregate.streamOf(Row.ref(`${staged.id}/row-18`))
+    assertTrue(
+      A.some(last.commits, (commit) => commit.stream === row && commit.version > 0),
+      "missing the row change"
+    )
+    // A site running in memory can answer its own reads. Check the model Worker saw the same act.
+    const onWorker = yield* CatalogMemberApi.clientHttp(`${yield* modelWorkerUrl}${HostedModel.memberPath("catalog")}`)
+    const recorded = yield* onWorker.ImportStatus.list(staged.id, { headers, atLeast: last.commits })
+    const acts = A.filter(
+      A.map(recorded.entries, (entry) => entry.event),
+      ActCounted.Event.is
+    )
+    deepStrictEqual(
+      A.map(acts, (act) => act.step),
+      ["accept-55", "revert-18"]
+    )
+    deepStrictEqual(
+      O.map(A.last(acts), (act) => act.change),
+      O.some(last.reply.change)
+    )
     yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
     const reviewed = yield* client.imports.get({ params, query: { row: [] } })
     const press = pressed(reviewed)
@@ -602,14 +661,9 @@ test(
 test(
   "Usage answers one list of calls the same in memory and on Durable Objects, and the site forwards a page's reads to it",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    // The second organization's admin uses up its day. Each run has its own Worker and usage records.
+    const { url, elena: admin, priya: viewer, dana: editor } = yield* stack
     const model = yield* modelWorkerUrl
-    // The second organization's admin, who uses up its day; a viewer and an editor of the first. Each run's model
-    // Worker has objects of its own, so nothing was taken for the second organization before this test.
-    const admin = yield* signInAs(url, O.some("elena@sample-supply.test"))
-    const viewer = yield* signInAs(url, O.some("priya@example-works.test"))
-    const editor = yield* signInAs(url, O.some("dana@example-works.test"))
     const elena = yield* memberOf(url, admin)
     const dana = yield* memberOf(url, editor)
     const as = (cookie: string) => ({ headers: R.singleton("cookie", cookie) })
@@ -754,10 +808,8 @@ test(
 test(
   "Catalog stages on Durable Objects and the site forwards the member's status read",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url, dana: cookie } = yield* stack
     const model = yield* modelWorkerUrl
-    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const actor = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
     const columns = yield* ColumnsText.encodeEffect(
@@ -788,22 +840,21 @@ test(
 const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   void,
   | Effect.Error<typeof stack>
-  | Effect.Error<ReturnType<typeof signIn>>
+  | Effect.Error<typeof modelWorkerUrl>
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof beginUpload>>
   | Effect.Error<ReturnType<typeof sendChunk>>
   | Effect.Error<ReturnType<typeof finishUpload>>,
-  Effect.Services<typeof stack> | HttpClient.HttpClient | Scope.Scope
+  Effect.Services<typeof stack> | Effect.Services<typeof modelWorkerUrl> | HttpClient.HttpClient | Scope.Scope
 > {
-  const outputs = yield* stack
-  const url = String(outputs.url)
-  const cookie = yield* signIn(url)
+  const { url, marcus: cookie } = yield* stack
   const headers = { origin: url, cookie }
   const client = yield* HttpApiClient.make(Api, {
     baseUrl: url,
     transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
   })
   const actor = yield* client.identity.me().pipe(Effect.orDie)
+  deepStrictEqual(actor.role, "editor")
   const table = yield* stage(new File([clean], "finish-retry.csv"))
   const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
   yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
@@ -823,8 +874,9 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
     ),
     [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]
   )
-  const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
-  const history = yield* member.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
+  // Inspect the other end of MODEL so a site falling back to its own memory cannot pass.
+  const onWorker = yield* CatalogMemberApi.clientHttp(`${yield* modelWorkerUrl}${HostedModel.memberPath("catalog")}`)
+  const history = yield* onWorker.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
   deepStrictEqual(
     A.map(history.entries, ({ event, envelope }) => ({
       tag: event._tag,
@@ -835,17 +887,19 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   )
 }, Effect.scoped)
 
-test("a finished upload can be retried across both Workers after the first answer is lost", retryFinishedUpload(), {
-  timeout: 60_000
-})
+test(
+  "an editor can retry a finished upload across both Workers after the first answer is lost",
+  retryFinishedUpload(),
+  {
+    timeout: 60_000
+  }
+)
 
 test(
   "the model's Worker takes a call as the member whose cookie it is sent with, and refuses one sent with none",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url, dana: cookie } = yield* stack
     const model = yield* modelWorkerUrl
-    const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const withCookie = { headers: R.singleton("cookie", cookie) }
     const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
@@ -874,41 +928,70 @@ test(
   { timeout: 60_000 }
 )
 
+type StagingClient = Effect.Success<ReturnType<typeof CatalogServerApi.clientHttp>>
+
+/** Stage an import and leave the member watching it, with no further writes to that import. */
+const quietCatalogWatch = Effect.fnUntraced(function* ({
+  url,
+  cookie,
+  importId
+}: {
+  readonly url: string
+  readonly cookie: string
+  readonly importId: ImportId
+}): Effect.fn.Return<
+  {
+    readonly delivered: Queue.Queue<boolean>
+    readonly watching: Fiber.Fiber<unknown>
+    readonly member: Ready["actor"]
+  },
+  | Effect.Error<typeof modelWorkerUrl>
+  | HttpClientError.HttpClientError
+  | S.SchemaError
+  | Effect.Error<ReturnType<StagingClient["BeginUpload" | "StageImport"]>>,
+  Effect.Services<typeof modelWorkerUrl> | HttpClient.HttpClient | Scope.Scope
+> {
+  const model = yield* modelWorkerUrl
+  const member = yield* memberOf(url, cookie)
+  const columns = yield* ColumnsText.encodeEffect(
+    fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
+  )
+  const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
+  yield* server.BeginUpload(
+    { uploadId: importId, rows: 3, pieces: 1 },
+    { headers: R.singleton("cookie", cookie), consistency: "strong" }
+  )
+  yield* server.StageImport(
+    { importId, fileName: "watch-catalog.csv", rows: 3, columns },
+    { headers: R.singleton("cookie", cookie), consistency: "strong" }
+  )
+
+  const sockets = yield* socketsWith({ cookie, origin: url })
+  const reader = yield* CatalogMemberApi.clientWebSocket(`${url}/api/model/catalog/member/${member.id}`).pipe(
+    Effect.provideService(Socket.WebSocketConstructor, sockets)
+  )
+  const delivered = yield* Queue.unbounded<boolean>()
+  const watching = yield* reader.ImportStatus.watch(importId).pipe(
+    Stream.runForEach(({ state }) => Queue.offer(delivered, state?.status === "Open")),
+    answerOf,
+    Effect.forkScoped
+  )
+  const opened = yield* Queue.take(delivered)
+  deepStrictEqual(opened, true)
+  return { delivered, watching, member }
+})
+
 test(
   "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
-    const model = yield* modelWorkerUrl
+    const { url } = yield* stack
     const http = yield* HttpClient.HttpClient
     const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
-    const member = yield* memberOf(url, cookie)
-    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
-    const columns = yield* ColumnsText.encodeEffect(
-      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
-    )
-    const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
-    yield* server.BeginUpload(
-      { uploadId: importId, rows: 3, pieces: 1 },
-      { headers: R.singleton("cookie", cookie), consistency: "strong" }
-    )
-    yield* server.StageImport(
-      { importId, fileName: "watch-catalog.csv", rows: 3, columns },
-      { headers: R.singleton("cookie", cookie), consistency: "strong" }
-    )
-
-    const sockets = yield* socketsWith({ cookie, origin: url })
-    const reader = yield* CatalogMemberApi.clientWebSocket(`${url}/api/model/catalog/member/${member.id}`).pipe(
-      Effect.provideService(Socket.WebSocketConstructor, sockets)
-    )
-    const delivered = yield* Queue.unbounded<boolean>()
-    const watching = yield* reader.ImportStatus.watch(importId).pipe(
-      Stream.runForEach(({ state }) => Queue.offer(delivered, state?.status === "Open")),
-      answerOf,
-      Effect.forkScoped
-    )
-    const opened = yield* Queue.take(delivered)
-    deepStrictEqual(opened, true)
+    const { watching, delivered } = yield* quietCatalogWatch({
+      url,
+      cookie,
+      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+    })
     const signedOut = yield* http.execute(
       HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
         HttpClientRequest.setHeaders({ origin: url, cookie }),
@@ -917,6 +1000,8 @@ test(
     )
     deepStrictEqual(signedOut.status, 200)
     const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+    const further = yield* Queue.size(delivered)
+    deepStrictEqual(further, 0)
     deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
@@ -925,8 +1010,7 @@ test(
 test(
   "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
   Effect.gen(function* () {
-    const outputs = yield* stack
-    const url = String(outputs.url)
+    const { url } = yield* stack
     const model = yield* modelWorkerUrl
     const http = yield* HttpClient.HttpClient
     const cookie = yield* signIn(url)
@@ -970,13 +1054,7 @@ test(
 test(
   "Access refuses a role change without a cookie and shows the admin's change on the model Worker at its receipt",
   Effect.gen(function* () {
-    const url = String((yield* stack).url)
-    // Existing test memberships start in D1. The site's seed founds each organization in the model and
-    // adopts its existing ids. Only the operator signs the founding. Elena acts under her own cookie.
-    const { password } = yield* testAccountsAt(url)
-    const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
-    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
-    const cookie = yield* signInAs(url, O.some("elena@sample-supply.test"))
+    const { url, elena: cookie } = yield* stack
     const admin = yield* memberOf(url, cookie)
     const page = { origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
     const headers = { ...page, cookie }
@@ -1002,4 +1080,36 @@ test(
     deepStrictEqual(targetRole(people), O.some("viewer"))
   }).pipe(Effect.scoped),
   { timeout: 120_000 }
+)
+
+test(
+  "a quiet Catalog watch ends at expiry when the admin removes its reader",
+  Effect.gen(function* () {
+    const { url, dana: cookie, marcus: readerCookie } = yield* stack
+    const admin = yield* memberOf(url, cookie)
+    const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
+    const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
+    const { watching, delivered, member } = yield* quietCatalogWatch({
+      url,
+      cookie: readerCookie,
+      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
+    })
+    const command = RemoveMember.Command.make({
+      organizationId: admin.organizationId,
+      memberId: member.id,
+      by: admin.id,
+      userId: UserId.make("usr_marcus")
+    })
+    const receipt = yield* throughSite.RemoveMember(command, { headers })
+    const remaining = yield* throughSite.People({}, { headers, atLeast: receipt.commits })
+    deepStrictEqual(
+      A.some(remaining, (person) => person.memberId === member.id),
+      false
+    )
+    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+    assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
+    const further = yield* Queue.size(delivered)
+    deepStrictEqual(further, 0)
+  }).pipe(Effect.scoped),
+  { timeout: 150_000 }
 )

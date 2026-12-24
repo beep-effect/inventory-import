@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The kinds of target whose script runs in a worker's global scope, with no page and no frame
  *
+ * @see {@link WorkerTargetType.Encoded} for the input alternatives including `"worker"` and `"shared_worker"`
  * @category models
  */
 // literal-case: Chrome DevTools Protocol target types, compared as Chrome writes them
@@ -30,6 +31,7 @@ export declare namespace WorkerTargetType {
   /**
    * The encoded representation.
    *
+   * @see {@link WorkerTargetType} for the schema that checks the `"worker" | "shared_worker" | "service_worker"` input
    * @category models
    */
   export type Encoded = "worker" | "shared_worker" | "service_worker"
@@ -42,6 +44,7 @@ export declare namespace WorkerTargetType {
  *
  * The kinds of target that load a document of a page or a frame
  *
+ * @see {@link DocumentTargetType.Encoded} for the input alternatives `"page"` and `"iframe"`
  * @category models
  */
 // literal-case: Chrome DevTools Protocol target types, compared as Chrome writes them
@@ -53,6 +56,7 @@ export declare namespace DocumentTargetType {
   /**
    * The encoded representation.
    *
+   * @see {@link DocumentTargetType} for the schema that checks the `"page" | "iframe"` input
    * @category models
    */
   export type Encoded = "page" | "iframe"
@@ -61,6 +65,9 @@ export declare namespace DocumentTargetType {
 /**
  * The target a session was attached to
  *
+ * @see {@link AttachedTarget.Encoded} for fields such as `targetId` and `type`
+ * @see {@link DocumentTargetType} for the page and iframe kinds
+ * @see {@link WorkerTargetType} for the three worker kinds
  * @category models
  */
 export class AttachedTarget extends S.Opaque<AttachedTarget, { readonly brand: unique symbol }>()(
@@ -75,6 +82,7 @@ export declare namespace AttachedTarget {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link AttachedTarget} for the schema that checks input fields such as `targetId` and `type`
    * @category models
    */
   export interface Encoded {
@@ -92,6 +100,7 @@ export declare namespace AttachedTarget {
  *
  * `Target.attachedToTarget`: a new session on a target, which waits for the guard before it runs
  *
+ * @see {@link TargetAttached.Encoded} for fields such as `sessionId` and `targetInfo`
  * @category models
  */
 export class TargetAttached extends S.Opaque<TargetAttached, { readonly brand: unique symbol }>()(
@@ -105,6 +114,7 @@ export declare namespace TargetAttached {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TargetAttached} for the schema that checks input fields such as `sessionId` and `targetInfo`
    * @category models
    */
   export interface Encoded {
@@ -121,6 +131,7 @@ export declare namespace TargetAttached {
  *
  * `Target.getTargets`: the targets a browser has, read before the guard attaches
  *
+ * @see {@link TargetList.Encoded} for the `targetInfos` field
  * @category models
  */
 export class TargetList extends S.Opaque<TargetList, { readonly brand: unique symbol }>()(
@@ -132,6 +143,7 @@ export declare namespace TargetList {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TargetList} for the schema that checks input field `targetInfos`
    * @category models
    */
   export interface Encoded {
@@ -146,6 +158,7 @@ export declare namespace TargetList {
  *
  * `Page.getNavigationHistory`: the addresses a page has been at, read for the startup page before the guard
  *
+ * @see {@link NavigationHistory.Encoded} for the `entries` field
  * @category models
  */
 export class NavigationHistory extends S.Opaque<NavigationHistory, { readonly brand: unique symbol }>()(
@@ -159,6 +172,7 @@ export declare namespace NavigationHistory {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link NavigationHistory} for the schema that checks input fields such as `entries` and `url`
    * @category models
    */
   export interface Encoded {
@@ -173,6 +187,7 @@ export declare namespace NavigationHistory {
  *
  * `Target.getBrowserContexts`: the browser's contexts, and its default one when Chrome names it
  *
+ * @see {@link BrowserContexts.Encoded} for the `browserContextIds` and `defaultBrowserContextId` fields
  * @category models
  */
 export class BrowserContexts extends S.Opaque<BrowserContexts, { readonly brand: unique symbol }>()(
@@ -187,6 +202,7 @@ export declare namespace BrowserContexts {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link BrowserContexts} for the schema that checks input fields such as `browserContextIds` and `defaultBrowserContextId`
    * @category models
    */
   export interface Encoded {
@@ -202,6 +218,7 @@ export declare namespace BrowserContexts {
  *
  * `Runtime.executionContextCreated`: one realm of a page, in any frame and any world
  *
+ * @see {@link ExecutionContextCreated.Encoded} for the `context` field
  * @category models
  */
 export class ExecutionContextCreated extends S.Opaque<ExecutionContextCreated, { readonly brand: unique symbol }>()(
@@ -215,6 +232,7 @@ export declare namespace ExecutionContextCreated {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link ExecutionContextCreated} for the schema that checks input fields such as `context` and `id`
    * @category models
    */
   export interface Encoded {
@@ -229,6 +247,7 @@ export declare namespace ExecutionContextCreated {
  *
  * `Page.getFrameTree`, read only for whether the page's main frame has any child frame
  *
+ * @see {@link FrameTree.Encoded} for the `frameTree` field
  * @category models
  */
 export class FrameTree extends S.Opaque<FrameTree, { readonly brand: unique symbol }>()(
@@ -246,6 +265,7 @@ export declare namespace FrameTree {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link FrameTree} for the schema that checks input fields such as `frameTree` and `childFrames`
    * @category models
    */
   export interface Encoded {
@@ -261,6 +281,7 @@ export declare namespace FrameTree {
  * A context named offline was asked to go online before the guard held its browser with a judge: refused, and the guard
  * never installs on that context
  *
+ * @see {@link OnlineRefused.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class OnlineRefused extends S.TaggedError<OnlineRefused, { readonly brand: unique symbol }>(
@@ -274,6 +295,7 @@ export declare namespace OnlineRefused {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link OnlineRefused} for the schema that checks the `OnlineRefused` record
    * @category models
    */
   export interface Encoded {
@@ -289,6 +311,7 @@ export declare namespace OnlineRefused {
  *
  * The answer of `Runtime.evaluate` to a yes-or-no question, returned by value
  *
+ * @see {@link EvaluatedFlag.Encoded} for the `result` field
  * @category models
  */
 export class EvaluatedFlag extends S.Opaque<EvaluatedFlag, { readonly brand: unique symbol }>()(
@@ -302,6 +325,7 @@ export declare namespace EvaluatedFlag {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link EvaluatedFlag} for the schema that checks input fields such as `result` and `value`
    * @category models
    */
   export interface Encoded {
@@ -316,6 +340,7 @@ export declare namespace EvaluatedFlag {
  *
  * `Target.detachedFromTarget`: a session ended
  *
+ * @see {@link TargetDetached.Encoded} for the `sessionId` field
  * @category models
  */
 export class TargetDetached extends S.Opaque<TargetDetached, { readonly brand: unique symbol }>()(
@@ -327,6 +352,7 @@ export declare namespace TargetDetached {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link TargetDetached} for the schema that checks input field `sessionId`
    * @category models
    */
   export interface Encoded {
@@ -337,6 +363,7 @@ export declare namespace TargetDetached {
 /**
  * One part of a paused request's body
  *
+ * @see {@link PostDataEntry.Encoded} for the `bytes` field
  * @category models
  */
 export class PostDataEntry extends S.Opaque<PostDataEntry, { readonly brand: unique symbol }>()(
@@ -348,6 +375,7 @@ export declare namespace PostDataEntry {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link PostDataEntry} for the schema that checks input field `bytes`
    * @category models
    */
   export interface Encoded {
@@ -362,6 +390,7 @@ export declare namespace PostDataEntry {
  *
  * The request of a `Fetch.requestPaused` event
  *
+ * @see {@link PausedRequest.Encoded} for fields such as `url` and `urlFragment`
  * @category models
  */
 export class PausedRequest extends S.Opaque<PausedRequest, { readonly brand: unique symbol }>()(
@@ -383,6 +412,7 @@ export declare namespace PausedRequest {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link PausedRequest} for the schema that checks input fields such as `url` and `urlFragment`
    * @category models
    */
   export interface Encoded {
@@ -403,6 +433,7 @@ export declare namespace PausedRequest {
  *
  * `Fetch.requestPaused` at the request stage: a request of any target of the browser, held until the guard answers
  *
+ * @see {@link RequestPaused.Encoded} for fields such as `requestId` and `request`
  * @category models
  */
 export class RequestPaused extends S.Opaque<RequestPaused, { readonly brand: unique symbol }>()(
@@ -422,6 +453,7 @@ export declare namespace RequestPaused {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RequestPaused} for the schema that checks input fields such as `requestId` and `request`
    * @category models
    */
   export interface Encoded {
@@ -440,6 +472,7 @@ export declare namespace RequestPaused {
  *
  * `Target.attachToBrowserTarget`'s result: the browser-wide session
  *
+ * @see {@link BrowserSession.Encoded} for the `sessionId` field
  * @category models
  */
 export class BrowserSession extends S.Opaque<BrowserSession, { readonly brand: unique symbol }>()(
@@ -451,6 +484,7 @@ export declare namespace BrowserSession {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link BrowserSession} for the schema that checks input field `sessionId`
    * @category models
    */
   export interface Encoded {
@@ -465,6 +499,7 @@ export declare namespace BrowserSession {
  *
  * `Fetch.getRequestPostData`'s result
  *
+ * @see {@link PostData.Encoded} for the `postData` field
  * @category models
  */
 export class PostData extends S.Opaque<PostData, { readonly brand: unique symbol }>()(
@@ -476,6 +511,7 @@ export declare namespace PostData {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link PostData} for the schema that checks the `postData` field
    * @category models
    */
   export interface Encoded {
@@ -490,6 +526,7 @@ export declare namespace PostData {
  *
  * How a held request is failed: refused by the guard, or failed because it could not be settled
  *
+ * @see {@link FailReason.Encoded} for the input alternatives `"BlockedByClient"` and `"Failed"`
  * @category models
  */
 export const FailReason = LiteralKit(["BlockedByClient", "Failed"]).pipe(
@@ -500,6 +537,7 @@ export declare namespace FailReason {
   /**
    * The encoded representation.
    *
+   * @see {@link FailReason} for the schema that distinguishes the cases `"BlockedByClient"` and `"Failed"`
    * @category models
    */
   export type Encoded = "BlockedByClient" | "Failed"

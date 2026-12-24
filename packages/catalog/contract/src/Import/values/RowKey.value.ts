@@ -15,6 +15,7 @@ import { rowIdText } from "../../values/RowId.id.ts"
  *
  * A row id as text.
  *
+ * @see {@link RowKey.Encoded} for the row key supplied as a string
  * @category models
  */
 export const RowKey = rowIdText
@@ -23,6 +24,7 @@ export declare namespace RowKey {
   /**
    * `RowKey` on the wire.
    *
+   * @see {@link RowKey} for the schema that checks the row key supplied as a string
    * @category models
    */
   export type Encoded = string

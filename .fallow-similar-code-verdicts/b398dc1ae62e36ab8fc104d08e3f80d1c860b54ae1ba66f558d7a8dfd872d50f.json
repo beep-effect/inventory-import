@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b398dc1ae62e36ab8fc104d08e3f80d1c860b54ae1ba66f558d7a8dfd872d50f",
+  "review_key": "similar-code:review:v1:31c63b6643bb9ccc8fa9c7889146ea83e8130b2f445100738b36374f85519c45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inMemoryAppLimited supplies a chosen member through header identity, uses in-memory stores and refuses every founding. makeApp supplies the database, sign-in and a founding roster with stage-specific reservations. They already share makeRoutes. Reusing the production wiring in the fixture would change which requests the tests can make."
+}

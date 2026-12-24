@@ -12,6 +12,7 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * Which jobs the list shows: one status, or all of them
  *
+ * @see {@link JobFilter.Encoded} for the input alternatives including `"Waiting"` and `"Ready"`
  * @category models
  */
 export const JobFilter = LiteralKit(["Waiting", "Ready", "Out", "All"]).pipe(
@@ -26,6 +27,7 @@ export declare namespace JobFilter {
   /**
    * The selected job status filter.
    *
+   * @see {@link JobFilter} for the schema that distinguishes the cases including `"Waiting"` and `"Ready"`
    * @category models
    */
   export type Encoded = "Waiting" | "Ready" | "Out" | "All"

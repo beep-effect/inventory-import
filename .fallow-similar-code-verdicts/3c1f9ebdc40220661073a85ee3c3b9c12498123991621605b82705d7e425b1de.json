@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3c1f9ebdc40220661073a85ee3c3b9c12498123991621605b82705d7e425b1de",
+  "review_key": "similar-code:review:v1:372c8b8051fc32e1c89f93009db0ab8ff06208cc78bccdc838a8cf55573a2180",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain takes a timeout and sets no task width, shared cache or timing output. packageChecks sets 30 minutes and two concurrent tasks, uses the shared cache, records timings and continues after failures."
+}

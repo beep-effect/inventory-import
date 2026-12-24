@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A member of one organization, as this browser keeps records for them: a draft's owner, a tab's notices.
  *
+ * @see {@link MemberRef.Encoded} for the `organizationId` and `id` fields
  * @category models
  */
 export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace MemberRef {
   /**
    * The encoded form accepted by the `MemberRef` schema, with `organizationId`, `id`.
    *
+   * @see {@link MemberRef} for the schema that checks the `organizationId` and `id` fields
    * @category models
    */
   export interface Encoded {

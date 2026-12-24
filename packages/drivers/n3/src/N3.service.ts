@@ -446,7 +446,7 @@ const serializeTurtle = Effect.fn("N3.serializeTurtle")(function* (
  * **Details**
  *
  * Writing sorts the quads by their canonical N-Quads line first, so one set of quads is written byte for byte the same
- * whatever order it was built in. Language tags are lowercased on reading, and a literal with a direction is refused.
+ * whatever order it was built in. Reading lowercases language tags. Parsing `"x"@en--ltr` fails with `ParseFailed`.
  *
  * **Example** (Read one triple)
  *

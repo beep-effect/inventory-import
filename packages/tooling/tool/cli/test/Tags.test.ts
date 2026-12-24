@@ -264,7 +264,13 @@ describe("laws tags", () => {
     "refuses every comparison of a tag by hand, each at its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { "packages/catalog/web/src/Step.tsx": byHand, "packages/client/test/Step.test.ts": byHand },
+        {
+          ".gitignore": "node_modules\n**/test/doc-examples/\n",
+          "scratchpad/node_modules/x/Step.ts": byHand,
+          "packages/x/test/doc-examples/Example.1.ts": byHand,
+          "packages/catalog/web/src/Step.tsx": byHand,
+          "packages/client/test/Step.test.ts": byHand
+        },
         inRepository
       )
       expect(report.failed).toBe(true)

@@ -38,6 +38,7 @@ import { pendingStatement } from "./internal/pending.ts"
  * What a write without RETURNING answers: no rows. Decoding a write's answer through it turns "this statement was
  * expected to return nothing" from a comment into a check.
  *
+ * @see {@link NoRows.Encoded} for the empty tuple
  * @category models
  */
 export const NoRows = S.Tuple([]).pipe(
@@ -50,6 +51,7 @@ export declare namespace NoRows {
   /**
    * The empty result expected from a write without RETURNING.
    *
+   * @see {@link NoRows} for the schema that checks the empty tuple
    * @category models
    */
   export type Encoded = readonly []

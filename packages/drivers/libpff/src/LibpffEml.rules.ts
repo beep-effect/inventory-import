@@ -360,6 +360,7 @@ export const synthesizeEmlHeaderBlock = (headers: R.ReadonlyRecord<string, strin
  * EmlBodyPart.make({ content: "hello", contentType: "text/plain; charset=utf-8" }).content // => "hello"
  * ```
  *
+ * @see {@link EmlBodyPart.Encoded} for the `content` and `contentType` fields
  * @category models
  */
 export class EmlBodyPart extends S.Opaque<EmlBodyPart, { readonly brand: unique symbol }>()(
@@ -377,6 +378,7 @@ export declare namespace EmlBodyPart {
   /**
    * Encoded representation of {@link EmlBodyPart}.
    *
+   * @see {@link EmlBodyPart} for the schema that checks the `content` and `contentType` fields
    * @category models
    */
   export interface Encoded {
@@ -396,6 +398,7 @@ export declare namespace EmlBodyPart {
  * EmlAttachmentPart.make({ bytes: new Uint8Array([1, 2]), fileName: "a.bin" }).fileName // => "a.bin"
  * ```
  *
+ * @see {@link EmlAttachmentPart.Encoded} for the `bytes` and `fileName` fields
  * @category models
  */
 export class EmlAttachmentPart extends S.Opaque<EmlAttachmentPart, { readonly brand: unique symbol }>()(
@@ -413,6 +416,7 @@ export declare namespace EmlAttachmentPart {
   /**
    * Encoded representation of {@link EmlAttachmentPart}.
    *
+   * @see {@link EmlAttachmentPart} for the schema that checks the `bytes` and `fileName` fields
    * @category models
    */
   export interface Encoded {
@@ -433,6 +437,7 @@ export declare namespace EmlAttachmentPart {
  * EmlAssemblyInput.make({ attachments: [], body: O.none(), boundary: "b", headerBlock: "" }).boundary // => "b"
  * ```
  *
+ * @see {@link EmlAssemblyInput.Encoded} for fields such as `attachments` and `body`
  * @category models
  */
 export class EmlAssemblyInput extends S.Opaque<EmlAssemblyInput, { readonly brand: unique symbol }>()(
@@ -452,6 +457,7 @@ export declare namespace EmlAssemblyInput {
   /**
    * Encoded representation of {@link EmlAssemblyInput}.
    *
+   * @see {@link EmlAssemblyInput} for the schema that checks fields such as `attachments` and `body`
    * @category models
    */
   export interface Encoded {
@@ -551,6 +557,7 @@ export const assembleEml = (input: EmlAssemblyInput): string => {
 /**
  * Unfolded RFC 5322 headers keyed by lowercase field name; repeated fields keep input order.
  *
+ * @see {@link InternetHeaderMap.Encoded} for header values grouped by name
  * @category models
  */
 export const InternetHeaderMap = S.Record(S.String, S.Array(S.String)).pipe(
@@ -565,6 +572,7 @@ export declare namespace InternetHeaderMap {
   /**
    * Encoded representation of {@link InternetHeaderMap}.
    *
+   * @see {@link InternetHeaderMap} for the schema that checks header values grouped by name
    * @category models
    */
   export type Encoded = { readonly [key: string]: ReadonlyArray<string> }

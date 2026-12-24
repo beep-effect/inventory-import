@@ -34,6 +34,7 @@ import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
 import { ChangeRead, unmappedRootFiles } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { previousPartitionNames } from "../Check/CiPartitions.data.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
 import type { TaskSpec } from "../Check/TaskInputs.schema.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
@@ -285,7 +286,12 @@ export const runsByPull = (input: {
 /** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
 const partitionsNamed = (input: { readonly name: string; readonly table: ReadonlyArray<Partition> }) =>
   A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
-    A.findFirst(input.table, (partition) => partition.name === part)
+    A.findFirst(
+      input.table,
+      (partition) =>
+        partition.name === part ||
+        A.some(previousPartitionNames, (previous) => previous.id === partition.id && previous.name === part)
+    )
   )
 
 /**

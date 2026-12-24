@@ -399,6 +399,8 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-24: Opening an import again and removing one are the commands ReopenImport and RemoveImport
 
+- **December 23 amendment**. [Remove waits for a recorded take-back](../../decisions/2026-12-23-remove-during-a-take-back.md). After the open import and its revision are checked, `RemoveImport` refuses `StillBeingTakenBack` before checking `HasItemsInForce`. The endpoint returns `ImportKept` with `KeptDuringTakeBack` and leaves the draft intact. The compatibility write applies only to the older refusals.
+
 - **Block**: Command, Rejection, Projection, Api, Api clients
 - **Where**: `packages/catalog/contract/src/Catalog.contract.ts:222`, `packages/catalog/contract/src/Catalog.contract.ts:232`, `packages/catalog/contract/src/Import/Import.rejection.ts:121`, `packages/catalog/model/src/Import/Imports.handler.ts:678-683`, `packages/catalog/model/src/Import/Imports.handler.ts:900`, `packages/catalog/model/src/Import/Imports.handler.ts:907`, `packages/catalog/model/src/Import/ImportStore.port.ts:458`, `packages/catalog/model/src/Import/ImportStore.port.ts:555`, `packages/catalog/model/src/Import/Import.aggregate.ts:263`, `packages/catalog/model/src/Import/Import.aggregate.ts:275`, `packages/catalog/model/src/Import/Import.aggregate.ts:613-626`, `packages/catalog/host/src/ImportStore.adapter.ts:832-865`, `packages/catalog/host/src/ImportStore.adapter.ts:900-966`, `packages/catalog/web/src/Imports.atoms.ts:155-162`, `packages/catalog/web/src/Imports.atoms.ts:228`, `packages/catalog/web/src/ResultStep.screen.tsx:183-189`
 - **Today**: `POST /:id/reopen` calls `ImportStore.reopen` unless the draft is open already, and `DELETE /:id` calls `ImportStore.remove`; each is a batch whose every statement repeats one condition (closed; open with no item and no replace in force) and writes its audit line first, refused only with `ImportNotFound` or `ImportKept` in two wordings, and the screen's remove swallows the 404 of a second press. Neither names what the sender's screen had received. The model's `ReopenImport { seen }` (`NotPermitted`, `NotClosed`, `ReviewMovedOn`) and `RemoveImport { seen }` (`NotPermitted`, `NotOpen`, `ReviewMovedOn`, `HasItemsInForce`) are declared, covered by stories, and sent by nothing.
@@ -733,6 +735,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### catalog-45: A mail when an import is in, and its correction when it is taken back
 
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The original story checked the counts at each press. The [December 23 decision](../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md) gives both final results to the confirmer. The [revised story](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts) awaits CI. The sender, wording and live delivery stay open.
 - **Block**: Policy, ExternalSystem
 - **Where**: `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`, `packages/catalog/model/src/Import/Import.aggregate.ts:27`, `packages/catalog/model/src/Import/Import.aggregate.ts:287`, `packages/catalog/model/src/Import/Imports.handler.ts:869`, `packages/catalog/model/src/Import/Imports.handler.ts:883`
 - **Today**: A confirm and a take-back answer the request that made them and write one audit line each; nothing tells the person afterwards, and no mail client is installed. In the model, `ImportConfirmed` and `ImportTakenBack` carry the counts and `by`; neither an event nor the state of `Import` holds the file's name.
@@ -1139,6 +1142,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-22: The access context's four twins, their shared state, the port list and the handler registry give way to the Access model on the memory host _(not verified)_
 
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#membership)**. Partial. The registry and port list are gone. Site memory still exercises the writer for organizations without a founding.
 - **Block**: Model, Host in memory, Story, Query, Projection
 - **Where**: `packages/access/domain/src/Access.memory.ts:56`, `packages/access/domain/src/AccessState.memory.ts:54`, `packages/access/domain/src/AccessState.memory.ts:64`, `packages/access/domain/src/Access.ports.ts:18`, `packages/access/domain/src/Access.ports.ts:32`, `packages/access/domain/src/Access.handlers.ts:18`, `packages/access/host/src/Access.http.ts:53`, `packages/access/host/src/SessionIdentity.adapter.ts:69`, `packages/access/domain/test/Memory.property.test.ts:1`, `packages/access/domain/test/People.test.ts:23`, `packages/access/domain/test/Session.test.ts:23`, `packages/access/host/test/Sessions.test.ts:15`
 - **Today**: `accessMemory(seed)` builds in-memory twins of `MemberDirectory`, `PeopleStore`, `AuditTrailStore` and `AllowanceStore` over one `Ref` of four hand-kept tables (`accounts`, `memberships`, `lines`, `calls`); `handlersOf` is a type that keeps ten handlers on those ports, and the host calls them by name from `accessHandlers`. Six test files run on the twins. Since move 2 the allowance is `Usage`'s (`packages/usage/domain`): `accessMemory` builds three twins, and the two allowance test files left this package.
@@ -1153,6 +1157,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-23: The people payloads and refusals leave the contract: AddPerson and ChangeRole are command inputs, PersonNotFound and LastAdmin are the model's rejections with their statuses, and the email's two problems stay data _(not verified)_
 
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#membership)**. The refusal checks pass. The site still uses the HTTP contract for additions and for organizations without a founding.
 - **Closed in part**: 2026-12-15, by [a member's claim is keyed by the account](../../explorations/alchemy-domain/decisions/2026-12-15-a-members-claim-is-keyed-by-the-account.md). `AlreadyMember { memberId, role }`, `MemberIdTaken` and `AddedUnderAnotherId { memberId }` (each 409) are the add's rejections, and `RemoveMember` carries the account (`userId`) whose claim it releases. What stays open: the contract's payloads and refusals leaving `packages/access/contract`, the email's two problems kept as data, and the account id a removal must send, which `PeopleRow` and `Person` do not carry today (access-13).
 - **Block**: Command, Rejection, Decision, Annotations, HTTP and OpenAPI
 - **Where**: `packages/access/contract/src/People/People.payload.ts:27`, `packages/access/contract/src/People/People.payload.ts:46`, `packages/access/contract/src/People/People.payload.ts:60`, `packages/access/contract/src/People/People.payload.ts:71`, `packages/access/contract/src/People/People.payload.ts:110`, `packages/access/contract/src/People/People.rejection.ts:20`, `packages/access/contract/src/People/People.rejection.ts:35`, `packages/access/web/src/People/AddPerson.form.ts`, `node_modules/@alchemy.run/domain/src/Rejection.ts:52`, `node_modules/@alchemy.run/domain/src/Decision.ts:157`
@@ -1168,6 +1173,10 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-24: The test accounts' seed keeps only Better Auth's rows: the membership lines of `accounts.sql` become the model's facts _(in progress)_
 
+- **December 23 engineering choice**. On preview and staging the two files reserve six unlinked ids and create five sign-in accounts. FoundOrganization links the two first admins. They add the other four memberships through the People page's route. The [seed test](../../apps/inventory/test/server/SeedPeople.slow.test.ts) interrupts both steps and checks replay. A real preview or staging run stays open while hosting is off.
+- **Local exception to the original proposal**. Plain Vite and the persistent local Alchemy stack have separate databases and no seed operator. Both still link members in SQL with a [local fixture](../../apps/inventory/seeds/local-memberships.sql). The proposed AddMember path for `bun run dev` has changed. The stack test and browser journeys give their disposable stacks a test operator and run the signed-in seed before opening the site.
+
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#membership)**. Open. The second seed keeps all six memberships. Stored founding still requires account links from the seed SQL.
 - **December 21**. The replay test checks all six stored memberships across five accounts, including Dana as a viewer in Northline. The current seed adopts stored rows as the December 15 decisions specify. The SQL membership statements remain in place and this item stays open. The original proposal follows.
 
 - **Block**: Decision, Api clients, Projection
@@ -1185,6 +1194,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-25: The first mails: a reset link and a notice to a person who was added
 
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The added-person policy and restricted test sender pass. The serving model has no notice policy. Reset by code runs separately.
 - **Block**: ExternalSystem, Policy
 - **Where**: `packages/access/host/src/internal/authOptions.ts:101`, `packages/access/host/src/internal/authOptions.ts:106`, `packages/access/model/src/People/People.handler.ts:60`
 - **Today**: No mail is sent: `requireEmailVerification` is off (:107) and the comment at :106 says there is no verification or reset link to click; Better Auth is given no `sendResetPassword`. A person added by an admin (`addPerson`) learns of it only by signing in.
@@ -1373,6 +1383,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### usage-10: A scored answer beside the guard's word
 
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#the-local-import-and-suggestion-scores)**. Met on main. Discarding the scores broke three stories.
 - **Block**: ExternalSystem, Saga
 - **Where**: `packages/catalog/model/src/Suggestion/Suggest.rules.ts:27`, `packages/catalog/model/src/Suggestion/Suggest.rules.ts:33`, `packages/catalog/model/src/Suggestion/Suggest.rules.ts:201`, `packages/catalog/model/src/Suggestion/Suggestions.handler.ts:127`, `packages/catalog/contract/src/Suggestion/Suggestion.read.ts:58-74`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:28`
 - **Today**: The guard, never the model, sets each suggestion's confidence ("medium" at most) from the file's own rows. No probability is asked of any model, and the stored suggestion has no field for one.
@@ -2584,7 +2595,9 @@ one press and one completion each for Confirm and Take back. This does not estab
 - **For the person**: The admin sees each day's calls as a history and the operator a live total. Whether an organization may make up to 80 calls on the day of the move is his open point (carried across, or starts again), not decided here.
 - **Checked**: Today holds (Allowance.handler.ts:26 takes through `AllowanceStore`; AllowanceStore.adapter.ts:43-63 is one INSERT guarded by a row count; the stack at Inventory.stack.ts:219 has no pool, cron or singleton, and no trigger in wrangler.jsonc). `layerEntities({ name, main, handler?, pool, retention? })` exists as stated (EffectCluster/index.ts:546-575, 643-649); the note on `messages` and `interval` is at 563-574. The brief's move 7, decisions 27 (answered) and 28 (answered, 'put to him as not run') and the three rows are real; the row "Platform contract" (2, 7) was missing. Corrected: the source range (540 is the workflow name, the options start at 546); `@effect/sql-pg` is also not installed and is imported at EffectCluster/index.ts:22, so the entry point does not resolve today; `ClusterCloudflare.DurableObjectPool`, the cron and the singleton live in `@alchemy.run/effect-cluster`, which is not installed, so their shape cannot be checked here and is named only in a comment (index.ts:568, 597); the 2 MiB is the cluster package's own guard (research/07:1184), not in the installed source; the gateway is a public workers.dev address behind one token (decision 27), hosting that is his; the harness (`@alchemy.run/test`) is not installed until move 2; retention is in no decision of the brief; and 'an organization must not get 80 calls' pre-decided his open point, so the sentence for the person now says it is his.
 
-### host-32: A stage is given Discord's two settings only when its plan names them, and its callback address is the stage's own _(not verified)_
+### host-32: A stage is given Discord's two settings only when its plan names them, and its callback address is the stage's own _(in progress)_
+
+- **December 21**. D61 chose production and previews. The stage and stack tests cover the two names, the separate GitHub environments, missing or blank settings, and the site as the only Worker that receives the pair. The workflow test limits both settings to the plan and deploy steps. Preview and deployment remain off under the December 19 local-only decision. No provider was registered and no hosted callback was exercised. The original proposal follows.
 
 - **Block**: Better Auth with Alchemy
 - **Where**: `packages/infra/src/Stage.schema.ts:379`, `packages/infra/src/Stage.schema.ts:392`, `packages/infra/src/Stage.schema.ts:433`, `packages/infra/src/StagePlan.rules.ts:95`, `packages/infra/src/StagePlan.rules.ts:118`, `packages/infra/src/Inventory.stack.ts:55`, `packages/infra/src/Inventory.stack.ts:194`, `packages/infra/src/GitHub.stack.ts:63`, `packages/infra/src/GitHub.stack.ts:215`, `.github/workflows/deploy.yml:50`
@@ -2617,16 +2630,17 @@ one press and one completion each for Confirm and Take back. This does not estab
 ### host-34: A git host of the app's own in the stack: a Worker, its object classes and a bucket, holding a mirror of the repository _(not verified)_
 
 - **Block**: Alchemy Git (the brief's row; not a block of @alchemy.run/domain), ExternalSystem
-- **Where**: `packages/infra/src/Inventory.stack.ts:78-81`, `packages/infra/src/Inventory.stack.ts:154-192`, `packages/infra/src/Inventory.stack.ts:219-233`, `packages/infra/src/GitHub.stack.ts:108-118`, `explorations/alchemy-domain/research/concepts/alchemy-git.md:14`, `explorations/alchemy-domain/research/concepts/alchemy-git.md:78`
-- **Today**: The app's stack declares one D1 database and one Worker (`Cloudflare.Website.Vite("Website", ...)`), and the repository's stack declares GitHub's environments, secrets and the rule on main. No stack declares a git host, and `@alchemy.run/git` and `@alchemy.run/aws` are not installed.
-- **Becomes**: A fourth Worker in `packages/infra/src/Inventory.stack.ts` (after the site's, the model's and the pool's) built from `@alchemy.run/git`: its `Git.Engine` with `RepoStore` on the package's repository object (one Durable Object a repository), a registry, a blob store on an R2 bucket and a hasher, declared for the stages whose plan names it (`StagePlan.rules.ts` gets a field `git: { at: "nowhere" } | { at: "worker" }`). First content: a mirror of this repository, by one import from the public address and a `git push --mirror` step in the deploy workflow. If decision 55 also takes the history of confirmed imports, the adapter of the `Domain.ExternalSystem` in the existing item "Each confirmed import written to a history outside the app" is a Layer over this Worker's binding; that item is not repeated here. CI on it is "cannot yet" (decision 58, answered).
+- **Where**: `packages/infra/src/Stage.schema.ts`, `packages/infra/src/Inventory.stack.ts`, `packages/infra/src/GitWorker.stack.ts`, `packages/tooling/tool/cli/src/commands/Ci/MirrorSource.task.ts`, `.github/workflows/fleet-deploy.yml`
+- **Today**: Doing. [The pin](https://github.com/beep-effect/inventory-import/pull/2331) includes Git. The staging plan names a protected Worker with the Git registry, one Durable Object per repository, an inline hasher and a protected R2 bucket. Only the public source repository's Git protocol routes accept the staging credential.
+- **Becomes**: Once hosting resumes, the staging deployment copies the public branches and tags from GitHub. A fresh bare clone and incremental pushes bypass the Git importer’s 50 MiB buffer. A single commit or the remaining branches and tags can still exceed a push request’s size limit. The final atomic push removes `refs/beep/mirror-bootstrap`. GitHub Actions remains the CI. The separate organization history is ops-10.
 - **Kind**: a capability the app does not have
 - **The brief**: Move 10; decision 55; the row "Alchemy Git" of "Every single thing"
 - **Move**: 10
-- **Blocked by**: open decision 55 (a mirror and a history of each organization's confirmed imports, or the mirror only); `@alchemy.run/git` and `@alchemy.run/aws` are not among the kept files (a re-pin he asks for); hosting is his: an R2 bucket and a fourth Worker are his to deploy; the brief is not signed
+- **Blocked by**: [Deployments remain off](../../explorations/check-selection/decisions/2026-12-19-preview-and-deploys-are-off-while-the-app-is-local-only.md). No hosted mirror exists. The staging environment needs its own `GIT_MIRROR_TOKEN` when hosting resumes.
 - **Size**: XL
 - **Fails without it**: A test that pushes one commit to the Git Worker under the library's local providers and reads it back by its hash, beside a test of the stage plan that fails when a stage whose plan names a git host gets a stack with no Git Worker.
 - **For the person**: Nothing on screen with the mirror alone: Benjamin gets a second remote he hosts. Must not lose: no customer's rows reach a git repository unless he answers 55 that way, and then only that organization's admins can read them; GitHub Actions stays the CI.
+- **Checks awaiting CI**: `packages/infra/test/StagePlan.test.ts`, `StackDeclarations.test.ts` and `AddedStorage.test.ts` cover the plan, Worker, object classes and storage. `packages/infra/test/GitWorker.test.ts` pushes two commits to a local Worker, clones and reads both by hash. It also checks denied requests. No hosted transfer or customer data is part of that test.
 
 ### host-35: The model's Worker gets a Vault, its keys kept one object per subject on the model's own host
 
@@ -2647,6 +2661,8 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### ops-01: When an organization leaves, an operator's command deletes its objects and its rows in every table
 
+- **[Decided December 23](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md)**. Keep a lasting list of each organization's records, include existing records and refuse changes to that organization during deletion. Implementation is open.
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#departure)**. Partial. The per-instance deletes have stories. The operator path, historical key discovery and store cleanup remain open.
 - **Block**: Rewrite, Saga, Projection, Command, Api, CLI
 - **Where**: `packages/access/host/src/AuthOptions.config.ts:93-96`, `packages/access/host/src/PeopleStore.adapter.ts:175-177`, `packages/catalog/host/src/ImportStore.adapter.ts:938-963`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:6-9`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:53`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:86`, `packages/catalog/domain/src/Catalog.model.ts:76`, `explorations/alchemy-domain/DECISIONS.md:304`, `explorations/alchemy-domain/BRIEF.md:2065`
 - **Today**: Nothing deletes an organization: Better Auth's `/organization/delete` and `/organization/leave` are closed because `activity` rows name their member through a foreign key, a removed member's row stays, and the only delete across tables is `remove`, which empties one import's eight tables in foreign-key order. His answer to decision 39 names an operator's command and nothing builds it.
@@ -2663,6 +2679,8 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### ops-02: The operator records that an organization has left
 
+- **[Decided December 23](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md)**. The command needs the same list and write exclusion as ops-01. Neither is in place yet.
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#departure)**. Open after the no-sealing decision. The departure command, event and cleanup still need a coordinated run.
 - **Closed in part**: 2026-12-15. The shred is closed: nothing is sealed here ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md); [SPEC](SPEC.md), Non-goals) and his answer to decision 39 deletes ([DECISIONS](../../explorations/alchemy-domain/DECISIONS.md)), so the `vault.shred` of `ShredOnClosing`, the keys and the sealed-field story go. What stays open: the operator's command on `AdminApi` that records an organization has left, its event, and the delete of its rows, built with ops-01.
 - **Block**: Sealed, Vault, Policy, Command, Projection, CLI
 - **Where**: `packages/access/host/src/PeopleStore.adapter.ts:112`, `packages/access/host/src/AuthOptions.config.ts:96`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:53`, `packages/infra/src/Inventory.stack.ts:78`
@@ -3178,6 +3196,7 @@ Original proposal before the operator-only decision:
 
 ### tests-21: One end-to-end flow on a deployed stage: the messy sample in, 155 items stored, the three numbers agree _(not verified)_
 
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#the-local-import-and-suggestion-scores)**. Met on the local stack under the December 3 decision. Removing MODEL broke the messy sample.
 - **Block**: Test tooling, The Cloudflare tutorial, Api clients, Host on Durable Objects, Reads and consistency
 - **Where**: `.github/workflows/deploy.yml:80`, `.github/workflows/deploy.yml:38`, `packages/infra/src/Inventory.stack.ts:94`, `packages/infra/src/Inventory.stack.ts:170`, `packages/infra/src/Inventory.stack.ts:194`, `packages/infra/test/InfraStage.test.ts:13`, `node_modules/@alchemy.run/domain/skills/alchemy-domain/references/testing.md:314`
 - **Today**: The preview job ends at `bunx alchemy deploy --stage "$STAGE" --yes`: no step calls the deployed address, and the tests under `packages/infra/test` check the stage plan and that each stack is an Effect, deploying nothing. The standing proof (the messy sample stores 155 items) is run only in process against local D1.

@@ -95,6 +95,7 @@ import {
  * What is wrong with a build: it sits outside an atoms or a runtime file, it keys an atom with `Atom.family` outside
  * the package that holds `perKey`, or both.
  *
+ * @see {@link AtomBuildFault.Encoded} for the input alternatives including `"Outside"` and `"Family"`
  * @category models
  */
 export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"]).pipe(
@@ -107,6 +108,7 @@ export declare namespace AtomBuildFault {
   /**
    * The encoded value of `AtomBuildFault`, written out.
    *
+   * @see {@link AtomBuildFault} for the schema that distinguishes the cases including `"Outside"` and `"Family"`
    * @category models
    */
   export type Encoded = "Outside" | "Family" | "FamilyOutside"
@@ -119,6 +121,8 @@ export declare namespace AtomBuildFault {
  *
  * One build that breaks the rule: where, the builder as the file writes it, and what is wrong.
  *
+ * @see {@link AtomBuildAt.Encoded} for fields such as `line` and `built`
+ * @see {@link AtomBuildFault} for the problem found at this line
  * @category models
  */
 export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique symbol }>()(
@@ -133,6 +137,7 @@ export declare namespace AtomBuildAt {
   /**
    * The encoded value of `AtomBuildAt`, written out.
    *
+   * @see {@link AtomBuildAt} for the schema that checks fields such as `line` and `built`
    * @category models
    */
   export interface Encoded {

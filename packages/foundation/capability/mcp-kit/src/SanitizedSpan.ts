@@ -329,6 +329,7 @@ const readCaller = (transport: {
  *
  * A defect the dispatch scrubs to the boundary text.
  *
+ * @see {@link ToolResultUnencodable.Encoded} for the `_tag` field
  * @category errors
  */
 export class ToolResultUnencodable extends S.TaggedError<ToolResultUnencodable, { readonly brand: unique symbol }>(
@@ -345,6 +346,7 @@ export declare namespace ToolResultUnencodable {
   /**
    * Encoded representation of {@link ToolResultUnencodable}.
    *
+   * @see {@link ToolResultUnencodable} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -359,6 +361,7 @@ export declare namespace ToolResultUnencodable {
  *
  * A defect that fails the layer build.
  *
+ * @see {@link StrictDynamicToolRefused.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class StrictDynamicToolRefused extends S.TaggedError<
@@ -380,6 +383,7 @@ export declare namespace StrictDynamicToolRefused {
   /**
    * Encoded representation of {@link StrictDynamicToolRefused}.
    *
+   * @see {@link StrictDynamicToolRefused} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -395,6 +399,7 @@ export declare namespace StrictDynamicToolRefused {
  *
  * A defect that fails the layer build.
  *
+ * @see {@link WireToolSchemaRefused.Encoded} for the `_tag` and `tool` fields
  * @category errors
  */
 export class WireToolSchemaRefused extends S.TaggedError<WireToolSchemaRefused, { readonly brand: unique symbol }>(
@@ -413,6 +418,7 @@ export declare namespace WireToolSchemaRefused {
   /**
    * Encoded representation of {@link WireToolSchemaRefused}.
    *
+   * @see {@link WireToolSchemaRefused} for the schema that checks the `_tag` and `tool` fields
    * @category models
    */
   export interface Encoded {

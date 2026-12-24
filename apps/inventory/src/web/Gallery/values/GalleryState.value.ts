@@ -14,6 +14,7 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * A case of the review gallery
  *
+ * @see {@link GalleryState.Encoded} for the input alternatives including `"default"` and `"stored"`
  * @category models
  */
 // literal-case: the state query parameter in bookmarked gallery URLs.
@@ -43,6 +44,7 @@ export declare namespace GalleryState {
   /**
    * One of the case names stored in the gallery URL.
    *
+   * @see {@link GalleryState} for the schema that distinguishes the cases including `"default"` and `"stored"`
    * @category models
    */
   export type Encoded =

@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Which save of the chosen file is current, and whether the browser would not keep it.
  *
+ * @see {@link FileKeeping.Encoded} for the `save` and `notKept` fields
  * @category models
  */
 export class FileKeeping extends S.Opaque<FileKeeping, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace FileKeeping {
   /**
    * The keeping of a chosen file as it is encoded (it lives in memory only).
    *
+   * @see {@link FileKeeping} for the schema that checks the `save` and `notKept` fields
    * @category models
    */
   export interface Encoded {

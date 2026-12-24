@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * TermIri.is("not an iri") // => false
  * ```
  *
+ * @see {@link TermIri.Encoded} for the term iri supplied as a string
  * @category models
  */
 export const TermIri = IRI.pipe(
@@ -51,6 +52,7 @@ export declare namespace TermIri {
   /**
    * Wire shape of a {@link TermIri}.
    *
+   * @see {@link TermIri} for the schema that checks the term iri supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -77,6 +79,7 @@ const isTermLocal: (local: string) => boolean = flow(Str.split("/"), A.every(isS
  * TermLocal.is("receipts//v2") // => false
  * ```
  *
+ * @see {@link TermLocal.Encoded} for the term local supplied as a string
  * @category models
  */
 export const TermLocal = S.String.check(
@@ -102,6 +105,7 @@ export declare namespace TermLocal {
   /**
    * Wire shape of a {@link TermLocal}.
    *
+   * @see {@link TermLocal} for the schema that checks the term local supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -146,6 +150,8 @@ export const isNamespaceShapedIri = (iri: string): boolean => Str.endsWith("/")(
  * NamespaceIri.is("https://example.test/old") // => false
  * ```
  *
+ * @see {@link NamespaceIri.Encoded} for the namespace iri supplied as a string
+ * @see {@link Term} for how `Term.of` combines a namespace IRI and a local name
  * @category models
  */
 export const NamespaceIri = IRI.check(
@@ -170,6 +176,7 @@ export declare namespace NamespaceIri {
   /**
    * Wire shape of a {@link NamespaceIri}.
    *
+   * @see {@link NamespaceIri} for the schema that checks the namespace iri supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -187,6 +194,7 @@ export declare namespace NamespaceIri {
  * prov.prefix // => "prov"
  * ```
  *
+ * @see {@link Namespace.Encoded} for the `prefix` and `iri` fields
  * @category models
  */
 export class Namespace extends S.Opaque<Namespace, { readonly brand: unique symbol }>()(
@@ -200,6 +208,7 @@ export declare namespace Namespace {
   /**
    * Encoded namespace row.
    *
+   * @see {@link Namespace} for the schema that checks the `prefix` and `iri` fields
    * @category models
    */
   export interface Encoded {
@@ -221,6 +230,7 @@ export declare namespace Namespace {
  * activity.iri // => "http://www.w3.org/ns/prov#Activity"
  * ```
  *
+ * @see {@link Term.Encoded} for fields such as `iri` and `namespace`
  * @category models
  */
 export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
@@ -277,6 +287,7 @@ export declare namespace Term {
   /**
    * Encoded term row.
    *
+   * @see {@link Term} for the schema that checks fields such as `iri` and `namespace`
    * @category models
    */
   export interface Encoded {

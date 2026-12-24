@@ -332,6 +332,34 @@ const hashAt = (prefix: string) =>
 
 describe("docs model", () => {
   it.effect(
+    "reuses the site fingerprint on a second read and preserves the model bytes on a forced write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      yield* inTree(
+        placed("site"),
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const context = yield* Layer.build(DocExtractorLive)
+          yield* Effect.gen(function* () {
+            const options = { package: O.none<string>(), force: false }
+            const path = repo.join(repo.root, ".data/docs/model.json")
+            yield* docsModel(options)
+            const first = yield* repo.text(path)
+            const second = yield* docsModel(options)
+            expect(A.some(second, ModelFinding.guards.Current)).toBe(true)
+            yield* TestClock.adjust("1 hour")
+            yield* docsModel({ ...options, force: true })
+            const forced = yield* repo.text(path)
+            expect(forced).toBe(first)
+          }).pipe(Effect.provideContext(context))
+        }),
+        "site"
+      )
+    }),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
     "hashes the same commit the same wherever its checkout is, and nothing above its root",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const shallow = yield* hashAt("near")

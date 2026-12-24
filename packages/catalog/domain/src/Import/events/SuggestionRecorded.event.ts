@@ -35,6 +35,7 @@ const unnumbered = Effect.succeed(0)
  * asks of a new field: an event stored without them still reads, with no agent, no name, no role and the number 0,
  * which starts no pass.
  *
+ * @see {@link Event.Encoded} for fields such as `_tag` and `by`
  * @category models
  */
 export class Event extends Domain.Event(
@@ -70,6 +71,7 @@ export declare namespace Event {
   /**
    * The `Event` shape as it is encoded.
    *
+   * @see {@link Event} for the schema that checks fields such as `_tag` and `by`
    * @category models
    */
   export interface Encoded {

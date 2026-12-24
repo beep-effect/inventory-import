@@ -51,6 +51,7 @@ const classifyDiff: {
  * `${diff.type}: ${diff.major}` // => "major: 1"
  * ```
  *
+ * @see {@link VersionDiff.Encoded} for fields such as `_tag` and `type`
  * @category models
  */
 export class VersionDiff extends S.TaggedClass<VersionDiff, { readonly brand: unique symbol }>($I.id("VersionDiff"))(
@@ -164,6 +165,7 @@ export declare namespace VersionDiff {
   /**
    * `VersionDiff` as it is encoded.
    *
+   * @see {@link VersionDiff} for the schema that checks fields such as `_tag` and `type`
    * @category models
    */
   export interface Encoded {

@@ -69,7 +69,7 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
 import { silencingsIn } from "./internal/directives.ts"
-import { codeFiles, silencedCase, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
+import { codeFiles, committedFiles, silencedCase, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
@@ -218,6 +218,7 @@ const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
  *
  * What `laws promises` finds: nothing, or a refusal with each use and anything that keeps it from being sure.
  *
+ * @see {@link PromiseFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Broken.Encoded`
  * @category models
  */
 export const PromiseFinding = S.TaggedUnion({
@@ -560,6 +561,7 @@ export declare namespace PromiseFinding {
   /**
    * The encoded form accepted by the `PromiseFinding` schema.
    *
+   * @see {@link PromiseFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Broken.Encoded`
    * @category models
    */
   export type Encoded =
@@ -660,7 +662,13 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   const files = listed.success
   const typed = yield* typedUses(files)
   const typedIn = (file: string) => A.filter(typed.places, (place) => place.file === file)
+  const configs = yield* committedFiles((file) => Str.endsWith("/tsconfig.json")(file))
+  const projects = Result.match(configs, {
+    onFailure: () => A.empty<string>(),
+    onSuccess: A.map((file: string) => Str.replace(/tsconfig\.json$/, "")(file))
+  })
   const checked = yield* checkedPromises({
+    projects,
     root: repo.root,
     files
   }).pipe(

@@ -26,6 +26,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The rest of the option (its description, its preview) is not read.
  *
+ * @see {@link AskOption.Encoded} for the `label` field
  * @category models
  */
 export class AskOption extends S.Opaque<AskOption, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace AskOption {
   /**
    * `AskOption` on the wire.
    *
+   * @see {@link AskOption} for the schema that checks the `label` field
    * @category models
    */
   export interface Encoded {
@@ -51,6 +53,7 @@ export declare namespace AskOption {
  *
  * The question's words and its options, in the order the person sees them.
  *
+ * @see {@link AskQuestion.Encoded} for the `question` and `options` fields
  * @category models
  */
 export class AskQuestion extends S.Opaque<AskQuestion, { readonly brand: unique symbol }>()(
@@ -63,6 +66,7 @@ export declare namespace AskQuestion {
   /**
    * `AskQuestion` on the wire.
    *
+   * @see {@link AskQuestion} for the schema that checks the `question` and `options` fields
    * @category models
    */
   export interface Encoded {
@@ -78,6 +82,7 @@ export declare namespace AskQuestion {
  *
  * Claude Code writes it on the hook's standard input; only the questions are read.
  *
+ * @see {@link AskPayload.Encoded} for the `tool_input` field
  * @category models
  */
 export class AskPayload extends S.Opaque<AskPayload, { readonly brand: unique symbol }>()(
@@ -95,6 +100,7 @@ export declare namespace AskPayload {
   /**
    * `AskPayload` on the wire.
    *
+   * @see {@link AskPayload} for the schema that checks the `tool_input` field
    * @category models
    */
   export interface Encoded {

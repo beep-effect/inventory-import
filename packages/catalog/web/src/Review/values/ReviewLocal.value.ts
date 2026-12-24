@@ -31,6 +31,7 @@ const HeldReviewState = ReviewState.pipe(
  * until the person's first decision on this visit, and again whenever the region starts again) and the last
  * suggestions. Let go with the screen.
  *
+ * @see {@link ReviewLocal.Encoded} for the `state` and `suggested` fields
  * @category models
  */
 export class ReviewLocal extends S.Opaque<ReviewLocal, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace ReviewLocal {
   /**
    * The encoded form accepted by the `ReviewLocal` schema, with `state`, `suggested`.
    *
+   * @see {@link ReviewLocal} for the schema that checks the `state` and `suggested` fields
    * @category models
    */
   export interface Encoded {

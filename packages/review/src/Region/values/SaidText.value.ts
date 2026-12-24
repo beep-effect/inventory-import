@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Checks that the string holds a character matching `/\S/`, and exposes `is` as a guard for that check.
  *
+ * @see {@link SaidText.Encoded} for the said text supplied as a string
  * @category models
  */
 export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
@@ -33,6 +34,7 @@ export declare namespace SaidText {
   /**
    * The encoded form accepted by the `SaidText` schema.
    *
+   * @see {@link SaidText} for the schema that checks the said text supplied as a string
    * @category models
    */
   export type Encoded = string

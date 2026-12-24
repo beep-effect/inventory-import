@@ -13,8 +13,9 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * One of the two `StoredAnswer` names.
+ * The `Keep` and `Replace` cases of {@link StoredChoiceKind} settle the choice.
  *
+ * @see {@link StoredAnswer.Encoded} for the input alternatives `"Keep"` and `"Replace"`
  * @category models
  */
 export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"]).pipe(
@@ -26,6 +27,7 @@ export declare namespace StoredAnswer {
   /**
    * The stored answer as carried by the review region.
    *
+   * @see {@link StoredAnswer} for the schema that distinguishes the cases `"Keep"` and `"Replace"`
    * @category models
    */
   export type Encoded = "Keep" | "Replace"

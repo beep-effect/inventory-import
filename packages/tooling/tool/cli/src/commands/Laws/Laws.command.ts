@@ -1046,6 +1046,19 @@ export const docLedgersCommand = Command.make(
   ])
 )
 
+const companionLinksCommand = Command.make("companion-links", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DocCompanionLinks.task.ts")),
+    ({ workspaceCompanions }) => workspaceCompanions(false)
+  )
+).pipe(
+  Command.withShortDescription("Checks both directions of every workspace companion pair"),
+  Command.withDescription(
+    "Reads the current workspace and rejects missing links between schemas and their Encoded types, including unchanged pairs"
+  ),
+  examples([{ does: "Checks all workspace companion links" }])
+)
+
 /**
  * Every documentation law's findings of one package, in one start: what each package's `doc-findings` task runs.
  *
@@ -1643,11 +1656,11 @@ export const throwCommand = Command.make("throw", {}, () =>
 export const trackedIgnoredCommand = Command.make("tracked-ignored", {}, () =>
   Effect.flatMap(trackedIgnored(), emit(TrackedIgnoredFinding.trackedIgnoredSentence))
 ).pipe(
-  Command.withShortDescription("No tracked file is one .gitignore names"),
+  Command.withShortDescription("Keep ignored files and generated examples out of Git"),
   Command.withDescription(
-    "No tracked file is one .gitignore names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there"
+    "Git must track neither files named by .gitignore nor files under `test/doc-examples`. Cached laws omit generated examples even if an ignore rule changes."
   ),
-  example({ does: "Checks that no tracked file is one .gitignore names" })
+  example({ does: "Checks for tracked ignored files and generated examples" })
 )
 
 /**
@@ -1966,6 +1979,7 @@ export const lawsCommand = Command.make("laws").pipe(
     clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
+    companionLinksCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
     configsCommand.pipe(withReach("own")),
     conflictMarkersCommand.pipe(withReach("offered to the kit")),

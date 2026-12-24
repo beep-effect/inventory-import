@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The stage is one of this app's, but it runs on a person's own machine and is never deployed.
  *
+ * @see {@link StageNotDeployed.Encoded} for the `_tag` and `stage` fields
  * @category errors
  */
 export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly brand: unique symbol }>(
@@ -48,6 +49,7 @@ export declare namespace StageNotDeployed {
   /**
    * The encoded form accepted by the `StageNotDeployed` schema, with `stage`.
    *
+   * @see {@link StageNotDeployed} for the schema that checks the `_tag` and `stage` fields
    * @category models
    */
   export interface Encoded {
@@ -64,6 +66,7 @@ export declare namespace StageNotDeployed {
  * A personal stage's stack was started by something other than `alchemy dev` on a person's own machine: a deploy,
  * a plan or a destroy, or a stage that is not `dev_<user>`.
  *
+ * @see {@link NotOnThisMachine.Encoded} for the `_tag` and `stage` fields
  * @category errors
  */
 export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly brand: unique symbol }>(
@@ -85,6 +88,7 @@ export declare namespace NotOnThisMachine {
   /**
    * The encoded form accepted by the `NotOnThisMachine` schema, with `stage`.
    *
+   * @see {@link NotOnThisMachine} for the schema that checks the `_tag` and `stage` fields
    * @category models
    */
   export interface Encoded {

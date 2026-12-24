@@ -75,6 +75,7 @@ const dies = (member: string): Effect.Effect<never> =>
  * report.outcome // => "clean"
  * ```
  *
+ * @see {@link CheckReport.Encoded} for fields such as `state` and `title`
  * @category models
  */
 export class CheckReport extends S.Opaque<CheckReport, { readonly brand: unique symbol }>()(
@@ -120,6 +121,7 @@ export declare namespace CheckReport {
   /**
    * `CheckReport` as it is encoded.
    *
+   * @see {@link CheckReport} for the schema that checks fields such as `state` and `title`
    * @category models
    */
   export interface Encoded {
@@ -157,6 +159,7 @@ export declare namespace CheckReport {
  * ) // => "Pass"
  * ```
  *
+ * @see {@link CheckDocumentSnapshot.Encoded} for the `checks` and `order` fields
  * @category models
  */
 export class CheckDocumentSnapshot extends S.Opaque<CheckDocumentSnapshot, { readonly brand: unique symbol }>()(
@@ -181,6 +184,7 @@ export declare namespace CheckDocumentSnapshot {
   /**
    * `CheckDocumentSnapshot` as it is encoded.
    *
+   * @see {@link CheckDocumentSnapshot} for the schema that checks the `checks` and `order` fields
    * @category models
    */
   export interface Encoded {
@@ -230,6 +234,7 @@ const KIND_PROSE: R.ReadonlyRecord<CheckDocumentErrorKind, string> = {
  * error.message // => "Reading the check document's current text failed"
  * ```
  *
+ * @see {@link CheckDocumentError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class CheckDocumentError extends S.TaggedError<CheckDocumentError, { readonly brand: unique symbol }>(
@@ -272,6 +277,7 @@ export declare namespace CheckDocumentError {
   /**
    * `CheckDocumentError` as it is encoded.
    *
+   * @see {@link CheckDocumentError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -302,6 +308,7 @@ export declare namespace CheckDocumentError {
  * CheckDocumentStamp.make({ at: "2026-01-01T00:00:00Z", runId: "42" }).runId // => "42"
  * ```
  *
+ * @see {@link CheckDocumentStamp.Encoded} for the `at` and `runId` fields
  * @category models
  */
 export class CheckDocumentStamp extends S.Opaque<CheckDocumentStamp, { readonly brand: unique symbol }>()(
@@ -383,6 +390,7 @@ export declare namespace CheckDocumentStamp {
   /**
    * `CheckDocumentStamp` as it is encoded.
    *
+   * @see {@link CheckDocumentStamp} for the schema that checks the `at` and `runId` fields
    * @category models
    */
   export interface Encoded {
@@ -496,6 +504,7 @@ const maxStampOf = (
  * CheckFlushOutcome.is("Stale") // => true
  * ```
  *
+ * @see {@link CheckFlushOutcome.Encoded} for the input alternatives including `"Written"` and `"Unchanged"`
  * @category models
  */
 export const CheckFlushOutcome = LiteralKit(["Written", "Unchanged", "Stale"]).pipe(
@@ -518,6 +527,7 @@ export declare namespace CheckFlushOutcome {
   /**
    * `CheckFlushOutcome` as it is encoded.
    *
+   * @see {@link CheckFlushOutcome} for the schema that distinguishes the cases including `"Written"` and `"Unchanged"`
    * @category models
    */
   export type Encoded = "Written" | "Unchanged" | "Stale"

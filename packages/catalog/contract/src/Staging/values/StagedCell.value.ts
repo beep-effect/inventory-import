@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently
  *
+ * @see {@link StagedCell.Encoded} for the `text` and `shown` fields
  * @category models
  */
 export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace StagedCell {
   /**
    * The encoded value of `StagedCell`, written out.
    *
+   * @see {@link StagedCell} for the schema that checks the `text` and `shown` fields
    * @category models
    */
   export interface Encoded {

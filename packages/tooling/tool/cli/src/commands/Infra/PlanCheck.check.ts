@@ -95,6 +95,7 @@ export declare namespace RepositoryResource {
 /**
  * What a plan does to one resource, in Alchemy's words
  *
+ * @see {@link PlanAction.Encoded} for the input alternatives including `"create"` and `"update"`
  * @category models
  */
 // literal-case: Alchemy's plan writes these actions
@@ -111,6 +112,7 @@ export declare namespace PlanAction {
   /**
    * The encoded form accepted by the `PlanAction` schema.
    *
+   * @see {@link PlanAction} for the schema that distinguishes the cases including `"create"` and `"update"`
    * @category models
    */
   export type Encoded = "create" | "update" | "adopted" | "replace" | "delete" | "orphaned" | "noop"
@@ -131,6 +133,7 @@ const losesResource = S.is(PlanAction.pick(["replace", "delete", "orphaned"]))
  *
  * What reading a printed plan found.
  *
+ * @see {@link PlanFinding.Encoded} for the input alternatives including `Keeps.Encoded` and `LosesDatabase.Encoded`
  * @category models
  */
 export const PlanFinding = S.TaggedUnion({
@@ -307,6 +310,7 @@ export declare namespace PlanFinding {
   /**
    * The encoded form accepted by the `PlanFinding` schema.
    *
+   * @see {@link PlanFinding} for the schema that distinguishes the cases including `Keeps.Encoded` and `LosesDatabase.Encoded`
    * @category models
    */
   export type Encoded =

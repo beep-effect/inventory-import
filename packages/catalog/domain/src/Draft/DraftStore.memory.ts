@@ -61,6 +61,7 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  * What each draft holds in memory: its start and Activity, facts, row decisions, acts in the order written,
  * parts a match took back, its place, what its review is compared against, and the marks of completed writes.
  *
+ * @see {@link DraftRowsState.Encoded} for fields such as `starts` and `activity`
  * @category models
  */
 export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: unique symbol }>()(
@@ -104,6 +105,7 @@ export declare namespace DraftRowsState {
   /**
    * The `DraftRowsState` shape as it is encoded.
    *
+   * @see {@link DraftRowsState} for the schema that checks fields such as `starts` and `activity`
    * @category models
    */
   export interface Encoded {

@@ -1,6 +1,6 @@
 /**
  * Prints SQL for local development sign-in accounts. Local migration applies the seed after the schema migrations.
- * Deployed databases do not receive these accounts.
+ * Rehearsals seed membership separately through the site. Production receives no test accounts.
  *
  * The command uses Better Auth's scrypt password hash and the same seeded accounts as the sign-in page.
  *

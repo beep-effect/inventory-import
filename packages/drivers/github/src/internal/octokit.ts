@@ -71,6 +71,7 @@ import type { PageSource } from "./paginate.ts"
  * P.isUndefined(TransportOptions.make({ retry: RetryPolicy.none }).token) // => true
  * ```
  *
+ * @see {@link TransportOptions.Encoded} for fields such as `baseUrl` and `fetch`
  * @category models
  */
 export class TransportOptions extends S.Opaque<TransportOptions, { readonly brand: unique symbol }>()(
@@ -102,6 +103,7 @@ export declare namespace TransportOptions {
   /**
    * {@link TransportOptions} as it is encoded: the plain, unbranded options {@link makeTransport} accepts.
    *
+   * @see {@link TransportOptions} for the schema that checks fields such as `baseUrl` and `fetch`
    * @category models
    */
   export interface Encoded {

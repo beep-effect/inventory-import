@@ -19,6 +19,7 @@ import { RowKey } from "../../values/RowKey.id.ts"
  *
  * Why a planned item write did not change the catalog.
  *
+ * @see {@link ItemWriteSkipReason.Encoded} for the input alternatives `"ChangedSince"` and `"AlreadyThere"`
  * @category models
  */
 export const ItemWriteSkipReason = LiteralKit(["ChangedSince", "AlreadyThere"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace ItemWriteSkipReason {
   /**
    * The `ItemWriteSkipReason` shape as it is encoded.
    *
+   * @see {@link ItemWriteSkipReason} for the schema that distinguishes the cases `"ChangedSince"` and `"AlreadyThere"`
    * @category models
    */
   export type Encoded = "ChangedSince" | "AlreadyThere"
@@ -43,6 +45,7 @@ export declare namespace ItemWriteSkipReason {
  *
  * A planned write whose outcome was different from the confirm's prediction.
  *
+ * @see {@link ItemWriteSkip.Encoded} for the `row` and `why` fields
  * @category models
  */
 export class ItemWriteSkip extends S.Opaque<ItemWriteSkip, { readonly brand: unique symbol }>()(
@@ -57,6 +60,7 @@ export declare namespace ItemWriteSkip {
   /**
    * The `ItemWriteSkip` shape as it is encoded.
    *
+   * @see {@link ItemWriteSkip} for the schema that checks the `row` and `why` fields
    * @category models
    */
   export interface Encoded {
@@ -72,6 +76,7 @@ export declare namespace ItemWriteSkip {
  *
  * The results required to finish a confirm and account for its changed outcomes.
  *
+ * @see {@link ItemWriteTotals.Encoded} for fields such as `created` and `updated`
  * @category models
  */
 export class ItemWriteTotals extends S.Opaque<ItemWriteTotals, { readonly brand: unique symbol }>()(
@@ -86,6 +91,7 @@ export declare namespace ItemWriteTotals {
   /**
    * The `ItemWriteTotals` shape as it is encoded.
    *
+   * @see {@link ItemWriteTotals} for the schema that checks fields such as `created` and `updated`
    * @category models
    */
   export interface Encoded {

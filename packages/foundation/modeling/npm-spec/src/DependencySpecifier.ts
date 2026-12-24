@@ -32,6 +32,7 @@ import { $I } from "./internal/identity.ts"
  * void error.input
  * ```
  *
+ * @see {@link InvalidDependencySpecifierError.Encoded} for the `_tag` and `input` fields
  * @category errors
  */
 export class InvalidDependencySpecifierError extends S.TaggedError<
@@ -73,6 +74,7 @@ export declare namespace InvalidDependencySpecifierError {
   /**
    * `InvalidDependencySpecifierError` as it is encoded.
    *
+   * @see {@link InvalidDependencySpecifierError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -93,6 +95,7 @@ export declare namespace InvalidDependencySpecifierError {
  * void DependencyProtocol.Enum.unknown
  * ```
  *
+ * @see {@link DependencyProtocol.Encoded} for the input alternatives including `"range"` and `"tag"`
  * @category models
  */
 // literal-case: npm, pnpm, and yarn dependency specifier protocol names
@@ -119,6 +122,7 @@ export declare namespace DependencyProtocol {
   /**
    * `DependencyProtocol` as it is encoded.
    *
+   * @see {@link DependencyProtocol} for the schema that distinguishes the cases including `"range"` and `"tag"`
    * @category models
    */
   export type Encoded =
@@ -404,6 +408,7 @@ export const isValidDependencySpecifier = (input: unknown): input is string => R
  * CatalogSpecifier.make({ raw: "catalog:", name: O.none() })
  * ```
  *
+ * @see {@link CatalogSpecifier.Encoded} for fields such as `_tag` and `raw`
  * @category models
  */
 export class CatalogSpecifier extends S.Opaque<CatalogSpecifier, { readonly brand: unique symbol }>()(
@@ -443,6 +448,7 @@ export declare namespace CatalogSpecifier {
   /**
    * `CatalogSpecifier` as it is encoded.
    *
+   * @see {@link CatalogSpecifier} for the schema that checks fields such as `_tag` and `raw`
    * @category models
    */
   export interface Encoded {
@@ -464,6 +470,7 @@ export declare namespace CatalogSpecifier {
  * specifier.resolve("1.2.3")
  * ```
  *
+ * @see {@link WorkspaceSpecifier.Encoded} for fields such as `_tag` and `raw`
  * @category models
  */
 export class WorkspaceSpecifier extends S.Class<WorkspaceSpecifier, { readonly brand: unique symbol }>(
@@ -520,6 +527,7 @@ export declare namespace WorkspaceSpecifier {
   /**
    * `WorkspaceSpecifier` as it is encoded.
    *
+   * @see {@link WorkspaceSpecifier} for the schema that checks fields such as `_tag` and `raw`
    * @category models
    */
   export interface Encoded {
@@ -540,6 +548,7 @@ export declare namespace WorkspaceSpecifier {
  * RangeSpecifier.make({ raw: "^1.2.3" })
  * ```
  *
+ * @see {@link RangeSpecifier.Encoded} for the `_tag` and `raw` fields
  * @category models
  */
 export class RangeSpecifier extends S.Opaque<RangeSpecifier, { readonly brand: unique symbol }>()(
@@ -572,6 +581,7 @@ export declare namespace RangeSpecifier {
   /**
    * `RangeSpecifier` as it is encoded.
    *
+   * @see {@link RangeSpecifier} for the schema that checks the `_tag` and `raw` fields
    * @category models
    */
   export interface Encoded {
@@ -591,6 +601,7 @@ export declare namespace RangeSpecifier {
  * DistTagSpecifier.make({ raw: "latest" })
  * ```
  *
+ * @see {@link DistTagSpecifier.Encoded} for the `_tag` and `raw` fields
  * @category models
  */
 export class DistTagSpecifier extends S.Opaque<DistTagSpecifier, { readonly brand: unique symbol }>()(
@@ -619,6 +630,7 @@ export declare namespace DistTagSpecifier {
   /**
    * `DistTagSpecifier` as it is encoded.
    *
+   * @see {@link DistTagSpecifier} for the schema that checks the `_tag` and `raw` fields
    * @category models
    */
   export interface Encoded {
@@ -638,6 +650,7 @@ export declare namespace DistTagSpecifier {
  * RawSpecifier.make({ raw: "file:../library" })
  * ```
  *
+ * @see {@link RawSpecifier.Encoded} for the `_tag` and `raw` fields
  * @category models
  */
 export class RawSpecifier extends S.Opaque<RawSpecifier, { readonly brand: unique symbol }>()(
@@ -670,6 +683,7 @@ export declare namespace RawSpecifier {
   /**
    * `RawSpecifier` as it is encoded.
    *
+   * @see {@link RawSpecifier} for the schema that checks the `_tag` and `raw` fields
    * @category models
    */
   export interface Encoded {
@@ -779,7 +793,7 @@ const DependencySpecifierBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedStr
  *
  * **Details**
  *
- * Carries protocol taxonomy statics (`protocolOf` and predicates), workspace projection (`resolveWorkspace`), and
+ * {@link DependencySpecifier.protocolOf} returns a {@link DependencyProtocol}. The schema also provides {@link DependencySpecifier.resolveWorkspace} and
  * the {@link DependencySpecifier.FromString} codec into {@link ClassifiedSpecifier}.
  *
  * **Example** (Classify and project dependency specifiers)
@@ -792,6 +806,7 @@ const DependencySpecifierBase: OpaqueWithCtorWidenedSoAClassCanExtendABrandedStr
  * DependencySpecifier.FromString.decodeResult("catalog:")
  * ```
  *
+ * @see {@link DependencySpecifier.Encoded} for the dependency specifier supplied as a string
  * @category models
  */
 export class DependencySpecifier extends DependencySpecifierBase {
@@ -1106,6 +1121,7 @@ export declare namespace DependencySpecifier {
   /**
    * `DependencySpecifier` as it is encoded.
    *
+   * @see {@link DependencySpecifier} for the schema that checks the dependency specifier supplied as a string
    * @category models
    */
   export type Encoded = string

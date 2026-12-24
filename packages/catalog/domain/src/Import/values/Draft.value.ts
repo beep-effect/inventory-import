@@ -31,6 +31,7 @@ const head = StagedHead.pipe(S.toType, S.Option)
  * A draft's stored head, read as an Option: `''` is a draft whose upload was gone when it was staged, any other text
  * is the staged head's JSON. One member a case, as `optionalPart` reads a stored part.
  *
+ * @see {@link DraftHead.Encoded} for the draft head supplied as a string
  * @category models
  */
 export const DraftHead = S.Union([
@@ -52,6 +53,7 @@ export declare namespace DraftHead {
   /**
    * The `DraftHead` shape as it is encoded.
    *
+   * @see {@link DraftHead} for the schema that checks the draft head supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -60,6 +62,7 @@ export declare namespace DraftHead {
 /**
  * An import as stored, without its rows
  *
+ * @see {@link Draft.Encoded} for fields such as `id` and `fileName`
  * @category models
  */
 export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
@@ -112,6 +115,7 @@ export declare namespace Draft {
   /**
    * The `Draft` shape as it is encoded.
    *
+   * @see {@link Draft} for the schema that checks fields such as `id` and `fileName`
    * @category models
    */
   export interface Encoded {

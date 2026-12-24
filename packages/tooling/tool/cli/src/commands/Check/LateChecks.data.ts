@@ -20,6 +20,7 @@ import { PressureStage } from "./Pressure.schema.ts"
 /**
  * One late check: its name, the stage that first refuses it, and its share of the before week's refusals
  *
+ * @see {@link LateCheck.Encoded} for fields such as `check` and `stage`
  * @category models
  */
 export class LateCheck extends S.Opaque<LateCheck, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace LateCheck {
   /**
    * `LateCheck` as it is written.
    *
+   * @see {@link LateCheck} for the schema that checks fields such as `check` and `stage`
    * @category models
    */
   export interface Encoded {
@@ -109,11 +111,13 @@ export const lateCheckNames = [
 ] as const
 
 // Failed jobs from the December 10–17 UTC census, including every matrix partition.
+// Use today's job names for the late-check law. The 299 failures belong to laws-heavy when it still ran configs.
+// The configs, companion and second journey jobs did not exist that week. They have no recorded refusals.
 const beforeWeek = [
   ["The root laws", 321],
   ["Fallow similar code review", 306],
-  ["The root laws, the configs and the schemas", 299],
-  ["The root laws, the three longest", 235],
+  ["The root laws, the schemas", 299],
+  ["The root laws, promises and the ledgers", 235],
   ["Check, test and build (all but the two longest)", 199],
   ["Fallow audit", 174],
   ["The documentation laws", 156],
@@ -129,7 +133,7 @@ const beforeWeek = [
   ["A sample of the models' mutants", 22],
   ["The model's proofs", 22],
   ["The app's slow tests, the second half", 20],
-  ["The root laws, the scratchpad's tests", 20],
+  ["The root laws, the shared parse and the scratchpad", 20],
   ["Two reviewers on one draft", 18],
   ["Preview", 16],
   ["Check, test and build of the documentation site", 4],
@@ -137,7 +141,10 @@ const beforeWeek = [
   ["The reasoner on the vocabulary", 3],
   ["The model against the review region", 2],
   ["Check, test and build (heaviest modeling)", 1],
-  ["Check, test and build (modeling)", 1]
+  ["Check, test and build (modeling)", 1],
+  ["The root laws, the configs", 0],
+  ["The root laws, the companion links", 0],
+  ["Username and import series", 0]
 ] as const
 
 /**

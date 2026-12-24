@@ -28,20 +28,44 @@ import { PageProps } from "./Reference.schema.ts"
 
 const $I = Identity.make("@inventory/scratchpad")
 
-/** What the page holds: only the theme. Everything else is its props, the model's data. */
+/**
+ * The page's color theme
+ *
+ * **Details**
+ *
+ * The reference data comes from the page props.
+ *
+ * @see {@link PageModel.Encoded} for the input field `dark`
+ */
 export class PageModel extends S.Opaque<PageModel, { readonly brand: unique symbol }>()(
   S.Struct({ dark: S.Boolean }).pipe($I.annotate("PageModel", { description: "The page's color theme" }))
 ) {}
 export declare namespace PageModel {
+  /**
+   * The input representation of `PageModel`.
+   *
+   * @see {@link PageModel} for the schema that checks the input field `dark`
+   * @category models
+   */
   export interface Encoded {
     readonly dark: boolean
   }
 }
 
-/** What the person can do on the page. */
+/**
+ * What the person can do on the page.
+ *
+ * @see {@link PageMessage.Encoded} for the `ClickedTheme` record
+ */
 export const PageMessage = UiSchema.TaggedEnum({ ClickedTheme: {} })
 export type PageMessage = typeof PageMessage.Type
 export declare namespace PageMessage {
+  /**
+   * The input representation of `PageMessage`.
+   *
+   * @see {@link PageMessage} for the schema that checks the `ClickedTheme` record
+   * @category models
+   */
   export type Encoded = { readonly _tag: "ClickedTheme" }
 }
 
@@ -84,7 +108,7 @@ const CodeBlock = <M>({ h, code }: { readonly h: Html.H<M>; readonly code: strin
 
 // Prose from the model is Markdown: `inline code` and paragraphs, rendered by effect/ui's own Markdown views.
 const Prose = <M>({ h, text }: { readonly h: Html.H<M>; readonly text: string }) =>
-  Markdown.view(h, MarkdownParser.parseMarkdown(text), {
+  Markdown.view(h, MarkdownParser.parseMarkdownLenient(text).document, {
     views: {
       InlineCode: (h, code) => h.code.class("rounded bg-muted px-1 font-mono text-[0.9em]").children(code.value),
       Paragraph: (h, _paragraph, content) => h.p.class("leading-7").children(content)

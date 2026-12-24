@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One sort as captured by an undo patch.
  *
+ * @see {@link Sort.Encoded} for the `id` and `desc` fields
  * @category models
  */
 export class Sort extends S.Opaque<Sort, { readonly brand: unique symbol }>()(
@@ -26,6 +27,7 @@ export declare namespace Sort {
   /**
    * The encoded form accepted by the `Sort` schema, with `id`, `desc`.
    *
+   * @see {@link Sort} for the schema that checks the `id` and `desc` fields
    * @category models
    */
   export interface Encoded {

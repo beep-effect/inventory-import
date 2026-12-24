@@ -22,6 +22,7 @@ import { LangExtractDiagnostics } from "./ExtractionModel.schema.ts"
  * typeof count // => "function"
  * ```
  *
+ * @see {@link LangExtractResult.Encoded} for the `handoff` and `diagnostics` fields
  * @category models
  */
 export class LangExtractResult extends S.Opaque<LangExtractResult, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace LangExtractResult {
   /**
    * Encoded representation of {@link LangExtractResult}.
    *
+   * @see {@link LangExtractResult} for the schema that checks the `handoff` and `diagnostics` fields
    * @category models
    */
   export interface Encoded {

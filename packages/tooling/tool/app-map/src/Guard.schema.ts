@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The transport adapter captures the request before transmission.
  *
+ * @see {@link GuardRequest.Encoded} for fields such as `url` and `method`
  * @category models
  */
 export class GuardRequest extends S.Opaque<GuardRequest, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace GuardRequest {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link GuardRequest} for the schema that checks fields such as `url` and `method`
    * @category models
    */
   export interface Encoded {

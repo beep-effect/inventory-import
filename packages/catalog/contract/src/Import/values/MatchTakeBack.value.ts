@@ -66,6 +66,7 @@ const namesItsRowsOnce = S.makeFilter(
  * row that waited over a decision is written across this match only when the decision the match took from is one the
  * sender named, never a colleague's made since that happens to read the same.
  *
+ * @see {@link MatchTakeBack.Encoded} for fields such as `revision` and `by`
  * @category models
  */
 export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: unique symbol }>()(
@@ -124,6 +125,7 @@ export declare namespace MatchTakeBack {
   /**
    * `MatchTakeBack` on the wire.
    *
+   * @see {@link MatchTakeBack} for the schema that checks fields such as `revision` and `by`
    * @category models
    */
   export interface Encoded {

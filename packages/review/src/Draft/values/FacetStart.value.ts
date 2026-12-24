@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One newly encountered facet spelling group, before rows have been counted.
  *
+ * @see {@link FacetStart.Encoded} for the `n` field
  * @category models
  */
 export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique symbol }>()(
@@ -30,6 +31,7 @@ export declare namespace FacetStart {
   /**
    * `FacetStart` as it is encoded.
    *
+   * @see {@link FacetStart} for the schema that checks the `n` field
    * @category models
    */
   export interface Encoded {

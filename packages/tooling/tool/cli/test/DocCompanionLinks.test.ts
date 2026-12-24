@@ -9,22 +9,24 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import { Project } from "ts-morph"
 import { vi } from "vitest"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
-import { workspaceCompanions } from "../src/commands/Laws/DocCompanionBase.task.ts"
-import { checkCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
+import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { companionBatches, companionBatchesWith } from "../src/commands/Docs/DocInventory.task.ts"
+import { checkCompanions, workspaceCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
 import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { firstStageTree } from "./support/firstStage.ts"
-import { inGitTree, inTree, json, onMain } from "./support/tree.ts"
+import { inGitTree, json } from "./support/tree.ts"
 
 const containsText = (text: string) => (line: unknown) => P.isString(line) && Str.includes(text)(line)
 
@@ -64,6 +66,46 @@ const tree = {
 }
 
 describe("companion link callers", () => {
+  it.effect("matches every separate-project inventory item before and after changing the link target", () =>
+    inGitTree(
+      {
+        ...tree,
+        "tsconfig.config.json": config,
+        "build.js": "export const build = 1",
+        "packages/fixture/tsconfig.test.json": json({ extends: "./tsconfig.json", include: ["src"] }),
+        "packages/fixture/test/Read.test.ts": "export const example = 2"
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const extractor = yield* Layer.build(DocExtractorLive)
+        const compare = Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+          const changed = O.none<ReadonlyArray<string>>()
+          const legacy = yield* companionBatchesWith({
+            changed,
+            compile: ({ config, roots }) => {
+              const project = new Project({
+                tsConfigFilePath: config,
+                skipAddingFilesFromTsConfig: true,
+                compilerOptions: { allowJs: true, noEmit: true }
+              })
+              for (const file of roots) project.addSourceFileAtPathIfExists(file)
+              return project.getProgram().compilerObject
+            }
+          }).pipe(Effect.provideContext(extractor))
+          const shared = yield* companionBatches(changed).pipe(Effect.provideContext(extractor))
+          expect(shared).toEqual(legacy)
+          expect(A.flatMap(shared, (batch) => batch.directions)).toHaveLength(2)
+          expect(A.flatMap(shared, (batch) => A.map(batch.files, (item) => item.file))).toEqual(
+            expect.arrayContaining(["build.js", "packages/fixture/test/Read.test.ts"])
+          )
+        })
+        yield* compare()
+        yield* repo.write(repo.join(repo.root, target), "export { Account as Input } from './Account'")
+        yield* compare()
+      })
+    )
+  )
+
   it.effect("compares the resolved identity in both scopes and refreshes an unchanged reader", () =>
     inGitTree(
       tree,
@@ -124,32 +166,45 @@ describe("companion link callers", () => {
 const complete = Str.replace("Input.Encoded", "Account.Encoded")(tree[reader])
 const reversed = Str.replace(" * @see {@link Account} for the schema that derives the key.", " *")(complete)
 
-const refusedComparison = (name: string) => (value: string) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      vi.stubEnv(name, value)
-    }),
-    () => Effect.flip(workspaceCompanions(false)),
-    () =>
-      Effect.sync(() => {
-        vi.unstubAllEnvs()
-      })
-  )
-
-describe("companion regression gate", () => {
-  it.effect("allows old debt after a line shift but refuses a different missing direction", () =>
+describe("absolute companion gate", () => {
+  it.effect("rejects an unchanged missing direction and accepts its repair without a main ref", () =>
     inGitTree(
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
+        const renamed = yield* repo.run("git", ["branch", "-m", "main", "other"])
+        expect(renamed.code).toBe(0)
         const file = repo.join(repo.root, reader)
-        yield* repo.write(file, `\n\n${tree[reader]}`)
-        yield* workspaceCompanions(false)
-        yield* repo.write(file, reversed)
-        const failure = yield* Effect.flip(workspaceCompanions(false))
-        expect(CheckFailed.is(failure)).toBe(true)
+        const existing = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(existing)).toBe(true)
         yield* repo.write(file, complete)
         yield* workspaceCompanions(false)
+        yield* repo.write(file, reversed)
+        const fresh = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(fresh)).toBe(true)
+      })
+    )
+  )
+
+  it.effect("leaves frozen deployed callers out but checks the same pair in a neighboring folder", () =>
+    inGitTree(
+      {
+        ...tree,
+        [reader]: complete,
+        "package.json": json({ name: "root", workspaces: ["packages/*", "apps/*"] }),
+        "apps/inventory/package.json": json({ name: "@fixture/inventory", type: "module" }),
+        "apps/inventory/tsconfig.json": config,
+        "apps/inventory/test/server/supported/Account.ts": reversed
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* workspaceCompanions(false)
+        const sibling = "apps/inventory/test/server/supported-next/Account.ts"
+        yield* repo.write(repo.join(repo.root, sibling), reversed)
+        const scan = yield* checkCompanions(O.none())
+        expect(scan.missing).toMatchObject([{ file: sibling, direction: "encoded-to-schema" }])
+        const failure = yield* Effect.flip(workspaceCompanions(false))
+        expect(CheckFailed.is(failure)).toBe(true)
       })
     )
   )
@@ -170,22 +225,6 @@ describe("companion regression gate", () => {
         )
         const added = yield* Effect.flip(workspaceCompanions(false))
         expect(CheckFailed.is(added)).toBe(true)
-      })
-    )
-  )
-
-  it.effect("treats a moved module as a new obligation and releases the comparison tree on failure", () =>
-    inGitTree(
-      tree,
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        const before = yield* repo.run("git", ["worktree", "list", "--porcelain"])
-        const move = yield* repo.run("git", ["mv", reader, "packages/fixture/src/Moved.ts"])
-        expect(move.code).toBe(0)
-        const moved = yield* refusedComparison("GIT_INDEX_FILE")(repo.join(repo.root, ".git/index"))
-        expect(CheckFailed.is(moved)).toBe(true)
-        const after = yield* repo.run("git", ["worktree", "list", "--porcelain"])
-        expect(after.stdout).toEqual(before.stdout)
       })
     )
   )
@@ -211,70 +250,10 @@ describe("companion regression gate", () => {
       })
     )
   )
-
-  it.effect("refuses a comparison commit whose missing workspace would select the enclosing checkout", () =>
-    inTree(
-      tree,
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        const manifest = repo.join(repo.root, "package.json")
-        const original = yield* repo.text(manifest)
-        yield* repo.write(manifest, json({ name: "old" }))
-        yield* onMain()
-        yield* repo.write(manifest, original)
-        const failure = yield* refusedComparison("TMPDIR")(repo.root)
-        expect(RepoError.is(failure)).toBe(true)
-        expect(failure.message).toContain("no workspace manifest")
-      })
-    )
-  )
-
-  it.effect("compares a dependency with an optional peer installed only in the proposal", () =>
-    inGitTree(
-      {
-        ...tree,
-        ".gitignore": "node_modules/\n",
-        [reader]: `import "../../../vendor/adapter"\n${complete}`,
-        "vendor/adapter.d.ts": "export type { Peer } from 'optional-peer'"
-      },
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        yield* repo.write(repo.join(repo.root, "node_modules/optional-peer/index.d.ts"), "export type Peer = string")
-        yield* workspaceCompanions(false)
-      })
-    )
-  )
-
-  it.effect("refuses declarations borrowed from the surrounding checkout", () =>
-    inGitTree(
-      R.set(tree, reader, source("outer-only")),
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        yield* repo.write(repo.join(repo.root, "node_modules/outer-only/index.d.ts"), tree[target])
-        const failure = yield* refusedComparison("TMPDIR")(repo.root)
-        expect(RepoError.is(failure)).toBe(true)
-        expect(failure.message).toContain("Compiler input outside the workspace")
-      })
-    )
-  )
-
-  it.effect("refuses a missing comparison ref instead of accepting an empty baseline", () =>
-    inGitTree(
-      tree,
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        const renamed = yield* repo.run("git", ["branch", "-m", "main", "other"])
-        expect(renamed.code).toBe(0)
-        const failure = yield* Effect.flip(workspaceCompanions(false))
-        expect(RepoError.is(failure)).toBe(true)
-        if (RepoError.is(failure)) expect(failure.message).toContain("neither origin/main nor main")
-      })
-    )
-  )
 })
 
 layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
-  it.effect("refuses unreadable comparison inputs even when strict findings pass", () =>
+  it.effect("refuses unreadable workspace inputs even when strict findings pass", () =>
     inGitTree(
       {
         ...tree,
@@ -310,7 +289,8 @@ layer(TestConsole.layer)("companion diagnostics through the commands", (it) => {
           const local = yield* lines
           expect(local).toHaveLength(1)
           expect(local[0]).toContain("schema-to-encoded")
-          yield* documentationLaw("doc-links")({ local: false, list: true })
+          const failure = yield* Effect.flip(documentationLaw("doc-links")({ local: false, list: true }))
+          expect(CheckFailed.is(failure)).toBe(true)
           const combined = yield* lines
           expect(combined).toEqual([...local, ...local])
         })

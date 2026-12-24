@@ -22,6 +22,7 @@ import { ReplacedCopy } from "./ReplacedCopy.value.ts"
  * `replaced` holds every copy one of the import's replaces put aside and no take-back put back, in the order the
  * replaces were written.
  *
+ * @see {@link HeldByImport.Encoded} for the `created` and `replaced` fields
  * @category models
  */
 export class HeldByImport extends S.Opaque<HeldByImport, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace HeldByImport {
   /**
    * The `HeldByImport` shape as it is encoded.
    *
+   * @see {@link HeldByImport} for the schema that checks the `created` and `replaced` fields
    * @category models
    */
   export interface Encoded {

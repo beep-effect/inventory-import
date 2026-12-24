@@ -315,7 +315,7 @@ export interface PeopleStoreShape {
     readonly organization: OrganizationId
     readonly member: MemberId
   }) => Effect.Effect<O.Option<UserId>, StorageUnavailable>
-  /** A row linked to the account, including a row with a removal stamp. */
+  /** The linked row, even if removed, or a never-linked reservation for this account and organization. */
   readonly membershipOfAccount: (scope: {
     readonly organization: OrganizationId
     readonly userId: UserId

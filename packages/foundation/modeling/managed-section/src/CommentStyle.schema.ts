@@ -57,6 +57,7 @@ const Delimiter = S.String.check(
  * CommentStyle.make({ prefix: "(*", suffix: "*)" }).suffix // => "*)"
  * ```
  *
+ * @see {@link CommentStyle.Encoded} for the `prefix` and `suffix` fields
  * @category models
  */
 export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique symbol }>($I.id("CommentStyle"))(
@@ -291,6 +292,7 @@ export declare namespace CommentStyle {
   /**
    * `CommentStyle` as it is encoded.
    *
+   * @see {@link CommentStyle} for the schema that checks the `prefix` and `suffix` fields
    * @category models
    */
   export interface Encoded {

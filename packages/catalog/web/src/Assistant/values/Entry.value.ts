@@ -24,6 +24,7 @@ import type { ViewState } from "./ViewState.value.ts"
  *
  * `answeredBy` is kept as its case, not as a name. `applied` lists the changes the request made and starts empty; `undone` starts false, and `undo` sets it while marking every applied change removed.
  *
+ * @see {@link Entry.Encoded} for fields such as `id` and `prompt`
  * @category models
  */
 export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace Entry {
   /**
    * The encoded form accepted by the `Entry` schema.
    *
+   * @see {@link Entry} for the schema that checks fields such as `id` and `prompt`
    * @category models
    */
   export interface Encoded {

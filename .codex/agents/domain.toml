@@ -148,7 +148,7 @@ those two files hold nothing else, ports and middleware included. A payload sche
 | DefinitionError | What a wrong model dies with: at its Layer, or when a handler runs for what depends on its answer | `Domain.DefinitionError`; reasons in `/DefinitionError` | Read it, never catch it | Building the Layer in a test; a story for the reasons raised when a handler runs |
 | Story | Given, when, then on the memory host | `Story.make(model, { layer?, stub? })` and its steps, from `/Story` | `test/*.story.test.ts` | Is the check |
 | Prove | A rule proved from the code of `decide` and `evolve` | `Prove.report`, `invariants`, `decisionReport`, `decision`, `compaction`, `rewrite` from `/Prove` | `test/*.prove.test.ts` | Is the check |
-| Verify | Every proof, then a search of the whole model | `Verify.report`, `Verify.model(model, { apis, ... })`, `Verify.aggregate` from `/Verify` | `test/<Context>.verify.test.ts` | Is the check |
+| Verify | Every proof, then a search of the whole model | `Verify.replayed(model, { apis, story, ... })` for the report and `Verify.replay` to fail on it, `Verify.aggregate`, from `/Verify`. `Verify.report` and `Verify.model` are the library's newer engine, which runs no story: not used here yet | `test/<Context>.verify.test.ts` | Is the check |
 | Explore | The search alone | `Explore.check`, `report`, `script` from `/Explore` | Rarely: Verify runs it | Is the check |
 | Lock file | The rules as written | `lock` option of Verify; `UPDATE_VERIFY_LOCK=1` | `test/<Context>.lock.json` | `docs/building.md`, "The model's blocks" |
 | Better Auth with Alchemy | Sign-in as a Layer on the model's Worker | `@alchemy.run/better-auth` (not installed until move 2) | The host | The harness test with a cookie |
@@ -436,8 +436,8 @@ was not read by the prover on the trial's commit (the installed source now resol
 `node_modules/@alchemy.run/domain/src/Prove/internal/Interpreter.ts:562-574`; not re-tried); the Cloudflare host needs
 an Effect-native Worker; a paged query has no total.
 
-The patches (`packages/patches/alchemy-domain/`, `docs/patches.md`): one for a computed instance id, one that teaches
-the prover `Schema.is` and makes it answer a schema's own guard exactly or prove nothing (`.make`, `guards`, `isAnyOf`
+The patches (`packages/patches/alchemy-domain/`, `packages/patches/alchemy-symbolic/` for the prover's engine,
+`docs/patches.md`): one that lets a transition read who sent the command, and one that teaches the prover `Schema.is` and makes it answer a schema's own guard exactly or prove nothing (`.make`, `guards`, `isAnyOf`
 and `match` the library reads itself). Code that asks `Schema.is`, or leans on a guard being exact, breaks if it is
 dropped; a limit you meet that a patch would lift is a finding for Benjamin, never a patch you write unasked.
 

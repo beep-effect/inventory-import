@@ -58,6 +58,7 @@ export const TAB_STOP = 4
 /**
  * A preprocessed source line retaining its original offset after length-preserving NUL normalization.
  *
+ * @see {@link SourceLine.Encoded} for the `text` and `start` fields
  * @category models
  
  */
@@ -82,6 +83,7 @@ export declare namespace SourceLine {
   /**
    * The plain line record the preprocessor emits: a constructed {@link SourceLine} or an object literal with the same fields.
    *
+   * @see {@link SourceLine} for the schema that checks the `text` and `start` fields
    * @category models
    */
   export interface Encoded {

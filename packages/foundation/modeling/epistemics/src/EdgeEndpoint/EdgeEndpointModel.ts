@@ -112,6 +112,7 @@ const EndpointIdValue = S.Union([S.String, S.Finite])
  * S.is(EdgeEndpointShape)({ kind: "Evidence", evidenceId: 7 }) // => true
  * ```
  *
+ * @see {@link EdgeEndpointShape.Encoded} for the input alternatives including `Claim.Encoded` and `Evidence.Encoded`
  * @category models
  */
 export const EdgeEndpointShape = EdgeEndpointKindBase.toTaggedUnion("kind")({
@@ -219,6 +220,7 @@ export declare namespace EdgeEndpointShape {
   /**
    * Encoded representation of {@link EdgeEndpointShape}.
    *
+   * @see {@link EdgeEndpointShape} for the schema that distinguishes the cases including `Claim.Encoded` and `Evidence.Encoded`
    * @category models
    */
   export type Encoded = Claim.Encoded | Evidence.Encoded | Entity.Encoded | Observation.Encoded

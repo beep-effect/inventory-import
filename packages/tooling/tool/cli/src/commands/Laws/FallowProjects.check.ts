@@ -40,6 +40,7 @@ const configFile = ".fallowrc.jsonc"
  *
  * The parts of `.fallowrc.jsonc` this law reads.
  *
+ * @see {@link FallowConfig.Encoded} for the `ignorePatterns` and `typeAware` fields
  * @category models
  */
 export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique symbol }>($I.id("FallowConfig"))(
@@ -67,6 +68,7 @@ export declare namespace FallowConfig {
   /**
    * `FallowConfig` as the file writes it.
    *
+   * @see {@link FallowConfig} for the schema that checks the `ignorePatterns` and `typeAware` fields
    * @category models
    */
   export interface Encoded {
@@ -82,6 +84,7 @@ export declare namespace FallowConfig {
  *
  * The parts of a tsconfig that say whether it compiles files of its own.
  *
+ * @see {@link ProjectFiles.Encoded} for the `files` and `include` fields
  * @category models
  */
 export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique symbol }>($I.id("ProjectFiles"))(
@@ -108,6 +111,7 @@ export declare namespace ProjectFiles {
   /**
    * `ProjectFiles` as a tsconfig writes it.
    *
+   * @see {@link ProjectFiles} for the schema that checks the `files` and `include` fields
    * @category models
    */
   export interface Encoded {
@@ -123,6 +127,7 @@ export declare namespace ProjectFiles {
  *
  * What `laws fallow-projects` finds: every project that compiles files named, or a refusal and each one wrong.
  *
+ * @see {@link FallowProjectsFinding.Encoded} for the cases tagged `Named` and `Refused` among others
  * @category models
  */
 export const FallowProjectsFinding = S.TaggedUnion({
@@ -169,6 +174,7 @@ export declare namespace FallowProjectsFinding {
   /**
    * `FallowProjectsFinding` encoded.
    *
+   * @see {@link FallowProjectsFinding} for the schema that checks the cases tagged `Named` and `Refused` among others
    * @category models
    */
   export type Encoded =

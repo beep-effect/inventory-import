@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One decision of one row, the person's, that the server is not known to have.
  *
+ * @see {@link Side.Encoded} for fields such as `decision` and `madeOn`
  * @category models
  */
 export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace Side {
   /**
    * The encoded form accepted by the `Side` schema.
    *
+   * @see {@link Side} for the schema that checks fields such as `decision` and `madeOn`
    * @category models
    */
   export interface Encoded {

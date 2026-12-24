@@ -19,7 +19,7 @@ import * as Alchemy from "alchemy"
 
 import { InfraStage } from "./InfraStage.service.ts"
 import { GivenLocalSettings, inventory, stackProviders } from "./Inventory.stack.ts"
-import { refusalsAsConfig } from "./internal/deployment.ts"
+import { exactTrueOf, refusalsAsConfig } from "./internal/deployment.ts"
 
 /**
  * Process-wide state shared by the local stack and its tests. The stack’s own state takes precedence over the test
@@ -46,5 +46,9 @@ export const withSeedOperator = (email: string) =>
 export default Alchemy.Stack(
   "inventory",
   { providers: stackProviders, state: localStackState },
-  inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
+  Effect.gen(function* () {
+    // Only the browser journeys opt in. The ordinary disposable stack has no operator.
+    const journey = yield* exactTrueOf("INVENTORY_JOURNEY_SEED")
+    return yield* journey ? inventory.pipe(withSeedOperator("priya@example-works.test")) : inventory
+  }).pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
 )

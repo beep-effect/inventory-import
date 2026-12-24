@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * commit yet, no history shared with `main`), or a checkout in which the comparison would pass in silence (no `main`,
  * a shallow clone), which a law refuses.
  *
+ * @see {@link MainBase.Encoded} for the input alternatives including `Found.Encoded` and `NotCompared.Encoded`
  * @category models
  */
 export const MainBase = S.TaggedUnion({
@@ -116,6 +117,7 @@ export declare namespace MainBase {
   /**
    * The encoded form accepted by the `MainBase` schema.
    *
+   * @see {@link MainBase} for the schema that distinguishes the cases including `Found.Encoded` and `NotCompared.Encoded`
    * @category models
    */
   export type Encoded = Found.Encoded | NotCompared.Encoded | Uncompared.Encoded

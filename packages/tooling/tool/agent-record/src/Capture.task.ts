@@ -55,6 +55,7 @@ const $Natural = S.Natural
  *
  * What a capture run did, counted by receipt, with what it could not judge beside it.
  *
+ * @see {@link CaptureSummary.Encoded} for fields such as `run` and `covered`
  * @category models
  */
 export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: unique symbol }>()(
@@ -80,6 +81,7 @@ export declare namespace CaptureSummary {
   /**
    * The run identifier and counts for coverage, absence, parsing, bytes and stored segments.
    *
+   * @see {@link CaptureSummary} for the schema that checks fields such as `run` and `covered`
    * @category models
    */
   export interface Encoded {

@@ -1,5 +1,5 @@
 /**
- * The {@link accessMemory} layer supplies the four {@link AccessPorts}, sharing one state: a person added through
+ * The {@link accessMemory} layer supplies the four site services, sharing one state: a person added through
  * the people store signs in through the directory, and their audit line reads back from the audit trail, as on D1.
  *
  * @packageDocumentation
@@ -13,7 +13,6 @@ import type { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import type { AccessPorts } from "./Access.ports.ts"
 import type { MemoryMembership } from "./AccessState.memory.ts"
 import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./AccessState.memory.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
@@ -118,12 +117,14 @@ export declare namespace AccessSeedInput {
 export type AccessSeed = AccessSeedInput.Encoded
 
 /**
- * The four {@link AccessPorts} in memory, starting from {@link AccessSeedInput}. Tests can inspect writes through
+ * The four site services in memory, starting from {@link AccessSeedInput}. Tests can inspect writes through
  * the shared {@link AccessMemoryRef}.
  *
  * @category constructors
  */
-export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<AccessPorts | AccessMemoryRef> =>
+export const accessMemory = (
+  seed?: AccessSeedInput.Encoded
+): Layer.Layer<MemberDirectory | PeopleStore | GroupStore | AuditTrailStore | AccessMemoryRef> =>
   Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory, AuditTrailStore.memory).pipe(
     Layer.provideMerge(
       Layer.unwrap(

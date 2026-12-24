@@ -18,6 +18,7 @@ import { CellType } from "./CellType.value.ts"
  * One cell, as the file holds it. A plain object at run time, not a class instance: a 50,000-row file has hundreds of
  * thousands.
  *
+ * @see {@link Cell.Encoded} for fields such as `type` and `text`
  * @category models
  */
 export class Cell extends S.Opaque<Cell, { readonly brand: unique symbol }>()(
@@ -51,6 +52,7 @@ export declare namespace Cell {
   /**
    * The `Cell` shape as it is encoded.
    *
+   * @see {@link Cell} for the schema that checks fields such as `type` and `text`
    * @category models
    */
   export interface Encoded {

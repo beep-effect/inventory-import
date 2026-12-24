@@ -264,26 +264,24 @@ layer(here)("the deploy workflow", (it) => {
         production: "production"
       })
       // Every secret and variable a job reads, in its own settings or a step's.
-      const read = (job: Job) =>
-        A.sort(Str.Order)(
-          A.dedupe(
-            A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
-              A.flatMap(R.values(settings), (value) =>
-                A.flatMap(A.fromIterable(Str.matchAll(/\$\{\{([\s\S]*?)\}\}/g)(value)), (expr) =>
-                  A.map(
-                    A.fromIterable(Str.matchAll(/\b(secrets|vars)\.([A-Z_]+)\b/g)(expr[1] ?? "")),
-                    (found) => `${found[1]}.${found[2]}`
-                  )
-                )
+      const references = (job: Job) =>
+        A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
+          A.flatMap(R.values(settings), (value) =>
+            A.flatMap(A.fromIterable(Str.matchAll(/\$\{\{([\s\S]*?)\}\}/g)(value)), (expr) =>
+              A.map(
+                A.fromIterable(Str.matchAll(/\b(secrets|vars)\.([A-Z_]+)\b/g)(expr[1] ?? "")),
+                (found) => `${found[1]}.${found[2]}`
               )
             )
           )
         )
+      const read = (job: Job) => A.sort(A.dedupe(references(job)), Str.Order)
       expect(R.map(jobs, read)).toEqual({
         preview: [
           "secrets.AUTH_PREVIEW_FROM",
           "secrets.AUTH_PREVIEW_RESEND_KEY",
           "secrets.CLOUDFLARE_API_TOKEN",
+          "secrets.DISCORD_CLIENT_SECRET",
           "secrets.PREVIEW_ACCESS",
           "secrets.PREVIEW_AGENT_CLIENT_ID",
           "secrets.PREVIEW_AGENT_CLIENT_SECRET",
@@ -291,10 +289,12 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.PREVIEW_TEST_ACCOUNT_PASSWORD",
           "secrets.SEED_OPERATOR_EMAIL",
           "secrets.SEED_OPERATOR_PASSWORD",
-          "vars.CLOUDFLARE_ACCOUNT_ID"
+          "vars.CLOUDFLARE_ACCOUNT_ID",
+          "vars.DISCORD_CLIENT_ID"
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
         staging: [
+          "secrets.GIT_MIRROR_TOKEN",
           "secrets.KNOWLEDGE_GITHUB_TOKEN",
           "secrets.NEON_API_KEY",
           "secrets.SIGN_UP",
@@ -317,6 +317,7 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.CLOUDFLARE_API_TOKEN",
           "secrets.DEMO_MAIL",
           "secrets.DISCORD_BOT_TOKEN",
+          "secrets.DISCORD_CLIENT_SECRET",
           "secrets.KNOWLEDGE_GITHUB_TOKEN",
           "secrets.OPENROUTER_API_KEY",
           "secrets.PROFILE_VERIFICATION_MAIL",
@@ -325,6 +326,7 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.TYPESAFE_AI_API_KEY",
           "vars.CLOUDFLARE_ACCOUNT_ID",
           "vars.DEPLOY_WITHOUT_MODEL_KEY",
+          "vars.DISCORD_CLIENT_ID",
           "vars.KNOWLEDGE_GITHUB_ORGANIZATION",
           "vars.TELEMETRY_COLLECTOR_URL",
           "vars.TELEMETRY_TRACE_SAMPLING_RATE"
@@ -333,7 +335,9 @@ layer(here)("the deploy workflow", (it) => {
       // No secret is read anywhere else in fleet-deploy.yml: not in a command, not in a step's `with`.
       const source = yield* text("fleet-deploy.yml")
       expect(A.length(Str.split("secrets.")(source)) - 1).toBe(
-        A.length(A.flatMap(R.values(R.map(R.remove(jobs, "preview"), read)), A.filter(Str.startsWith("secrets."))))
+        A.length(
+          A.flatMap(R.values(R.map(R.remove(jobs, "preview"), references)), A.filter(Str.startsWith("secrets.")))
+        )
       )
     })
   )
@@ -365,7 +369,8 @@ layer(here)("the deploy workflow", (it) => {
           "(Require staging cutover)",
           "(Show the plan)",
           "(Require the existing database and model Worker)",
-          "(Deploy staging)"
+          "(Deploy staging)",
+          "(Mirror the public branches and tags)"
         ],
         "release-tag": ["(Fetch the tags as pushed)", install, "(Refuse a release that is not one)"],
         production: [
@@ -474,7 +479,8 @@ layer(here)("the deploy workflow", (it) => {
         "Require staging cutover: steps.head.outputs.deploy == 'true'",
         "Show the plan: steps.head.outputs.deploy == 'true'",
         "Require the existing database and model Worker: steps.head.outputs.deploy == 'true'",
-        "Deploy staging: steps.head.outputs.deploy == 'true'"
+        "Deploy staging: steps.head.outputs.deploy == 'true'",
+        "Mirror the public branches and tags: steps.head.outputs.deploy == 'true'"
       ])
       expect(
         A.findFirst(staging, (step) => step.name === "Deploy unless a newer commit of main passed").pipe(O.getOrThrow)
@@ -570,8 +576,14 @@ layer(here)("the deploy workflow", (it) => {
       const ciBranch = "${{ github.event.workflow_run.head_branch }}"
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
+      const mirror = { GIT_MIRROR_TOKEN: "${{ secrets.GIT_MIRROR_TOKEN }}" }
       const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
+      const discord = {
+        DISCORD_CLIENT_ID: "${{ vars.DISCORD_CLIENT_ID }}",
+        DISCORD_CLIENT_SECRET: "${{ secrets.DISCORD_CLIENT_SECRET }}"
+      }
       const previewStack = {
+        ...discord,
         GITHUB_TOKEN: "${{ github.token }}",
         AUTH_PREVIEW_RESEND_KEY: "${{ secrets.AUTH_PREVIEW_RESEND_KEY }}",
         AUTH_PREVIEW_FROM: "${{ secrets.AUTH_PREVIEW_FROM }}"
@@ -626,9 +638,10 @@ layer(here)("the deploy workflow", (it) => {
             told: { CHECKED: ciSha, GH_TOKEN: "${{ github.token }}" }
           }),
           runs("Require staging cutover", requireStagingCutover, { when: onHead }),
-          runs("Show the plan", showThePlan("staging"), { when: onHead }),
+          runs("Show the plan", showThePlan("staging"), { when: onHead, told: mirror }),
           runs("Require the existing database and model Worker", stagingPlanGuard, { when: onHead }),
-          runs("Deploy staging", deployStaging, { when: onHead })
+          runs("Deploy staging", deployStaging, { when: onHead, told: mirror }),
+          runs("Mirror the public branches and tags", "bun run beep ci mirror-source", { when: onHead, told: mirror })
         ],
         "release-tag": [
           checkout({ ref: "main", "fetch-depth": 0 }),
@@ -655,9 +668,9 @@ layer(here)("the deploy workflow", (it) => {
               TAG: "${{ needs.release-tag.outputs.tag }}"
             }
           }),
-          runs("Show the plan", showThePlan("prod"), {}),
+          runs("Show the plan", showThePlan("prod"), { told: discord }),
           runs("Stop a plan that loses the database", planGuard, {}),
-          runs("Deploy production", "bunx alchemy deploy --stage prod --yes", {})
+          runs("Deploy production", "bunx alchemy deploy --stage prod --yes", { told: discord })
         ]
       })
       // The only places the files name the deploy tool are those four commands and the three plans before a

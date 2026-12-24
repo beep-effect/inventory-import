@@ -36,6 +36,7 @@ const PatchReason = S.Unknown.pipe(
  *
  * A deliberate change to a vendored source file. `reason` is read as written, so a record without one can be named.
  *
+ * @see {@link VendorPatch.Encoded} for the `reason` field
  * @category models
  */
 export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique symbol }>($I.id("VendorPatch"))(
@@ -46,6 +47,7 @@ export declare namespace VendorPatch {
   /**
    * `VendorPatch` on the wire.
    *
+   * @see {@link VendorPatch} for the schema that checks the `reason` field
    * @category models
    */
   export interface Encoded {
@@ -60,6 +62,7 @@ export declare namespace VendorPatch {
  *
  * One vendored file.
  *
+ * @see {@link VendorFile.Encoded} for fields such as `path` and `sourceSha256`
  * @category models
  */
 export class VendorFile extends S.Class<VendorFile, { readonly brand: unique symbol }>($I.id("VendorFile"))(
@@ -80,6 +83,7 @@ export declare namespace VendorFile {
   /**
    * `VendorFile` on the wire.
    *
+   * @see {@link VendorFile} for the schema that checks fields such as `path` and `sourceSha256`
    * @category models
    */
   export interface Encoded {
@@ -98,6 +102,7 @@ export declare namespace VendorFile {
  *
  * Where a vendored package was copied from.
  *
+ * @see {@link VendorSource.Encoded} for fields such as `repository` and `commit`
  * @category models
  */
 export class VendorSource extends S.Class<VendorSource, { readonly brand: unique symbol }>($I.id("VendorSource"))(
@@ -113,6 +118,7 @@ export declare namespace VendorSource {
   /**
    * `VendorSource` on the wire.
    *
+   * @see {@link VendorSource} for the schema that checks fields such as `repository` and `commit`
    * @category models
    */
   export interface Encoded {
@@ -130,6 +136,7 @@ export declare namespace VendorSource {
  *
  * A whole `vendor.json`.
  *
+ * @see {@link VendorRecord.Encoded} for fields such as `source` and `exports`
  * @category models
  */
 export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique symbol }>($I.id("VendorRecord"))(
@@ -151,6 +158,7 @@ export declare namespace VendorRecord {
   /**
    * `VendorRecord` on the wire.
    *
+   * @see {@link VendorRecord} for the schema that checks fields such as `source` and `exports`
    * @category models
    */
   export interface Encoded {
@@ -169,6 +177,7 @@ export declare namespace VendorRecord {
  * `from` is exact text and `to` replaces its first occurrence. A file's patches apply in the order they are listed,
  * each to the text the one before it left, so a later patch may replace text an earlier one wrote.
  *
+ * @see {@link SourcePatch.Encoded} for fields such as `pkg` and `file`
  * @category models
  */
 export class SourcePatch extends S.Opaque<SourcePatch, { readonly brand: unique symbol }>()(
@@ -228,6 +237,7 @@ export declare namespace SourcePatch {
   /**
    * `SourcePatch` on the wire.
    *
+   * @see {@link SourcePatch} for the schema that checks fields such as `pkg` and `file`
    * @category models
    */
   export interface Encoded {
@@ -246,6 +256,7 @@ export declare namespace SourcePatch {
  *
  * The export map of a `package.json`, kept as it is written so its key order can be compared.
  *
+ * @see {@link ExportsOnly.Encoded} for the `exports` field
  * @category models
  */
 export class ExportsOnly extends S.Opaque<ExportsOnly, { readonly brand: unique symbol }>()(
@@ -259,6 +270,7 @@ export declare namespace ExportsOnly {
   /**
    * `ExportsOnly` on the wire.
    *
+   * @see {@link ExportsOnly} for the schema that checks the `exports` field
    * @category models
    */
   export interface Encoded {

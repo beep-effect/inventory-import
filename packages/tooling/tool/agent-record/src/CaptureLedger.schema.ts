@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Where one file's last capture ended
  *
+ * @see {@link LedgerEntry.Encoded} for fields such as `root` and `file`
  * @category models
  */
 export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique symbol }>()(
@@ -33,8 +34,9 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
 
 export declare namespace LedgerEntry {
   /**
-   * The source root and file, their last cursor and the capture time.
+   * The source root and file, the last {@link Cursor.Encoded} and the read hash.
    *
+   * @see {@link LedgerEntry} for the schema that checks fields such as `root` and `file`
    * @category models
    */
   export interface Encoded {
@@ -50,8 +52,9 @@ export declare namespace LedgerEntry {
  *
  * **Details**
  *
- * The ledger file: one entry for each file captured.
+ * The ledger file: one {@link LedgerEntry} for each file captured.
  *
+ * @see {@link CaptureLedger.Encoded} for the `entries` field
  * @category models
  */
 export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: unique symbol }>()(
@@ -75,8 +78,9 @@ export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: uni
 
 export declare namespace CaptureLedger {
   /**
-   * The saved positions used to resume evidence capture.
+   * An array of {@link LedgerEntry.Encoded} records in the `entries` field.
    *
+   * @see {@link CaptureLedger} for the schema that checks the `entries` field
    * @category models
    */
   export interface Encoded {

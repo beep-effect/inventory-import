@@ -53,6 +53,7 @@ export const DEFAULT_WINDOW = 8192
  * window.size // => 3
  * ```
  *
+ * @see {@link TailWindow.Encoded} for fields such as `text` and `start`
  * @category models
  */
 export class TailWindow extends S.Opaque<TailWindow, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace TailWindow {
   /**
    * `TailWindow` as it is encoded.
    *
+   * @see {@link TailWindow} for the schema that checks fields such as `text` and `start`
    * @category models
    */
   export interface Encoded {
@@ -304,6 +306,7 @@ export const readRangeWindow: {
  * page.sampledEnd // => 4
  * ```
  *
+ * @see {@link SampledRange.Encoded} for fields such as `path` and `from`
  * @category models
  */
 export class SampledRange extends S.Opaque<SampledRange, { readonly brand: unique symbol }>()(
@@ -324,6 +327,7 @@ export declare namespace SampledRange {
   /**
    * `SampledRange` as it is encoded.
    *
+   * @see {@link SampledRange} for the schema that checks fields such as `path` and `from`
    * @category models
    */
   export interface Encoded {

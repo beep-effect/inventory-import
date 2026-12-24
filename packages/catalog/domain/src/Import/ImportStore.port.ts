@@ -984,10 +984,10 @@ export interface ImportStoreShape {
     ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
   }
   /**
-   * Opens a confirmed or taken-back import again for its rows to be decided. Items it created and still has are
-   * untouched. Opening one that is open already writes nothing. With `audit`, the batch also writes the "Reopened an
-   * import" line; without it, the line is the catalog model's to write (`DraftRows` on `ImportReopened`), and writing
-   * it here as well would say it twice.
+   * Opens a confirmed or taken-back import outside the model, or finishes an earlier reopen whose Activity line
+   * was written before the draft was opened. Items it created and still has are untouched. Opening one that is
+   * open already writes nothing. With `audit`, the batch writes the "Reopened an import" line. Without it, D1
+   * repairs only the revision read and only where `DraftRows` already recorded the open standing and its line.
    */
   readonly reopen: {
     /**

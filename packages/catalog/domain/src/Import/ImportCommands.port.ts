@@ -64,11 +64,12 @@ export type TakeBackRefused =
   | ReviewMovedOn
 
 /**
- * What the model may refuse a reopen with.
+ * What the model may refuse a reopen with, or the wait for an earlier reopen to reach the draft rows.
  *
  * @category errors
  */
 export type ReopenRefused =
+  | ConfirmStillSaving
   | ImportNotFound
   | ItemsStillBeingWritten
   | NotClosed
@@ -81,7 +82,13 @@ export type ReopenRefused =
  *
  * @category errors
  */
-export type RemoveRefused = HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn
+export type RemoveRefused =
+  | HasItemsInForce
+  | ImportNotFound
+  | NotOpen
+  | NotPermitted
+  | ReviewMovedOn
+  | StillBeingTakenBack
 
 /**
  * The import's commands as the endpoints send them, and what a press names.
@@ -138,7 +145,11 @@ export interface ImportCommandsShape {
    * nothing and fails no request.
    */
   readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld>
-  /** Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`. */
+  /**
+   * Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`.
+   * `DraftRows` opens the draft and records the Activity line together. An already open import waits up to
+   * ten seconds for those rows before returning `NotClosed`, or answers `ConfirmStillSaving` on timeout.
+   */
   readonly reopen: (input: {
     readonly importId: ImportId
     readonly commandId: string

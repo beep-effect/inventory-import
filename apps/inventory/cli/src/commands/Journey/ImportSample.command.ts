@@ -30,7 +30,7 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import { accessRoute } from "./AccessRoute.task.ts"
 import type { Checkpoint } from "./Evidence.task.ts"
-import { beginEvidence, captureFailure } from "./Evidence.task.ts"
+import { beginEvidence, captureFailure, shownDialog } from "./Evidence.task.ts"
 import type { Seen } from "./ImportSample.rules.ts"
 import {
   countsOf,
@@ -110,6 +110,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   const confirm = dialog.getByRole("button", { name: /^Import \d[\d,]* items?$/ })
   yield* step(() => confirm.waitFor({ timeout: stepLimit }))
   const confirmWords = yield* step(() => confirm.innerText()).pipe(Effect.map(spaced))
+  yield* shownDialog(page)
   yield* shot({ page, folder, name: "03-confirm.png" })
   yield* input.mark("Confirmation dialog")
   if (upload !== undefined) {

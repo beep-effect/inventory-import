@@ -16,6 +16,7 @@ import { Cell } from "./Cell.value.ts"
  *
  * `letter` is the spreadsheet's column letter of the cell, past the last named column.
  *
+ * @see {@link ExtraCell.Encoded} for the `letter` and `cell` fields
  * @category models
  */
 export class ExtraCell extends S.Opaque<ExtraCell, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace ExtraCell {
   /**
    * The `ExtraCell` shape as it is encoded.
    *
+   * @see {@link ExtraCell} for the schema that checks the `letter` and `cell` fields
    * @category models
    */
   export interface Encoded {

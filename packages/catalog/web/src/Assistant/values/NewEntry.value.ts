@@ -24,6 +24,7 @@ const { id, prompt, answeredBy, note, applied } = Entry.fields
  *
  * The fields known when a request finishes. A failed request always gives the person a reason.
  *
+ * @see {@link NewEntry.Encoded} for the cases tagged `Applied` and `Refused` among others
  * @category models
  */
 export const NewEntry = S.TaggedUnion({
@@ -42,6 +43,7 @@ export declare namespace NewEntry {
   /**
    * An assistant answer with its outcome, applied changes or failure reason as stored before adding the history entry.
    *
+   * @see {@link NewEntry} for the schema that checks the cases tagged `Applied` and `Refused` among others
    * @category models
    */
   export type Encoded =

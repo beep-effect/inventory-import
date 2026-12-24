@@ -330,6 +330,7 @@ export const codecStatics = <Schema extends S.Codec<unknown, unknown>>(schema: S
  * The value and its encoded side are unknown. Its FromJson view reads or writes
  * JSON text when the caller has yet to choose the payload's domain schema.
  *
+ * @see {@link UnknownValue.Encoded} for an input of any type
  * @category models
  */
 export const UnknownValue = S.Unknown.pipe(
@@ -359,6 +360,7 @@ export declare namespace UnknownValue {
   /**
    * The input before the caller chooses its wire representation.
    *
+   * @see {@link UnknownValue} for the schema that checks an input of any type
    * @category models
    */
   export type Encoded = unknown
@@ -372,6 +374,7 @@ export declare namespace UnknownValue {
  * The encoded value obeys the same constraint. Its FromJson view also validates
  * the parsed value, including a number that overflows while reading JSON text.
  *
+ * @see {@link JsonValue.Encoded} for the JSON value accepted as input
  * @category models
  */
 export const JsonValue = S.Json.pipe(
@@ -394,6 +397,7 @@ export declare namespace JsonValue {
   /**
    * The JSON value before it is written as text.
    *
+   * @see {@link JsonValue} for the schema that checks the JSON value accepted as input
    * @category models
    */
   export type Encoded = S.Json

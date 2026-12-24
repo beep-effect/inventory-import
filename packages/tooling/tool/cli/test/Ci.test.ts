@@ -9,12 +9,14 @@
 
 import type * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -33,7 +35,7 @@ import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
 import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
-import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
+import { IssueAuthor, IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { PullRequestLabels } from "../src/commands/Ci/Hold.schema.ts"
@@ -817,7 +819,13 @@ layer(TestConsole.layer)("ci security", (it) => {
   )
 })
 
-const run = { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "42" }
+const run = {
+  GITHUB_REF: "refs/heads/main",
+  GITHUB_EVENT_NAME: "workflow_dispatch",
+  GITHUB_SERVER_URL: "https://github.com",
+  GITHUB_REPOSITORY: "o/r",
+  GITHUB_RUN_ID: "42"
+}
 const sentence = "The nightly run of the model's mutants failed"
 
 layer(TestConsole.layer)("ci nightly-failed", (it) => {
@@ -878,6 +886,179 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
           ended: "GITHUB_REPOSITORY is not set: this step reads it from GitHub Actions' runner",
           writes: []
         })
+      })
+    )
+  )
+})
+
+const proofResults = "success,success,success,success,success,success,success"
+const proofNight = { ...run, GITHUB_WORKFLOW: "Proofs, every night", NIGHT_RESULTS: proofResults }
+const ciNight = {
+  ...run,
+  GITHUB_EVENT_NAME: "schedule",
+  GITHUB_WORKFLOW: "CI",
+  NIGHT_RESULTS: `${proofResults},success,success`
+}
+const actionsAuthor = O.some(IssueAuthor.make({ login: "github-actions[bot]" }))
+const reportAt = (id: number) => `${sentence}: https://github.com/o/r/actions/runs/${id}`
+const reportedIssue = (id: number) =>
+  OpenIssue.make({ number: 9, pullRequest: false, user: actionsAuthor, body: O.some(reportAt(id)) })
+const labelledPull = OpenIssue.make({ number: 3, pullRequest: true })
+
+layer(TestConsole.layer)("ci night-green", (it) => {
+  it.effect("comments before closing only the matching issue for each passing workflow", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        for (const [vars, label] of [
+          [proofNight, "proofs-nightly"],
+          [ciNight, "main-nightly"]
+        ] as const) {
+          const ran = yield* step({
+            args: ["night-green"],
+            vars,
+            github: {
+              openWithLabel: (query) => Effect.succeed(query.label === label ? [labelledPull, reportedIssue(39)] : []),
+              comments: () => Effect.succeed([IssueComment.make({ id: 1, user: actionsAuthor, body: reportAt(41) })])
+            }
+          })
+          expect(ran).toMatchObject({
+            ended: "ok",
+            writes: [
+              "comment on #9 in o/r: All required jobs passed on main. https://github.com/o/r/actions/runs/42",
+              "close #9 in o/r"
+            ]
+          })
+        }
+      })
+    )
+  )
+
+  it.effect("clears duplicate reports, ignoring links in discussion but preserving a newer bot failure", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const person = O.some(IssueAuthor.make({ login: "reviewer" }))
+        const ran = yield* step({
+          args: ["night-green"],
+          vars: proofNight,
+          github: {
+            openWithLabel: () =>
+              Effect.succeed([
+                reportedIssue(39),
+                OpenIssue.make({ number: 10, pullRequest: false, user: actionsAuthor, body: O.some(reportAt(100)) }),
+                OpenIssue.make({ number: 11, pullRequest: false, user: actionsAuthor, body: O.some(reportAt(40)) })
+              ]),
+            comments: () =>
+              Effect.succeed([
+                IssueComment.make({ id: 1, user: person, body: reportAt(100) }),
+                IssueComment.make({ id: 2, user: actionsAuthor, body: "See https://github.com/o/r/actions/runs/101" })
+              ])
+          }
+        })
+        expect(ran.writes).toEqual([
+          "comment on #9 in o/r: All required jobs passed on main. https://github.com/o/r/actions/runs/42",
+          "close #9 in o/r",
+          "comment on #11 in o/r: All required jobs passed on main. https://github.com/o/r/actions/runs/42",
+          "close #11 in o/r"
+        ])
+      })
+    )
+  )
+
+  it.effect("a single success, a failed job, a skip or a cancellation cannot clear the issue", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        for (const results of [
+          "success",
+          "success,success,success,success,success,success,failure",
+          "success,success,success,success,success,success,skipped",
+          "success,success,success,success,success,success,cancelled"
+        ]) {
+          const ran = yield* step({ args: ["night-green"], vars: { ...proofNight, NIGHT_RESULTS: results } })
+          expect(ran).toMatchObject({ ended: "ok", writes: [] })
+        }
+      })
+    )
+  )
+
+  it.effect("a branch dispatch or ordinary push never looks up or writes either issue", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        for (const vars of [
+          { ...proofNight, GITHUB_REF: "refs/heads/topic" },
+          { ...ciNight, GITHUB_EVENT_NAME: "push" }
+        ]) {
+          for (const args of [["night-green"], ["night-red"], ["nightly-failed", sentence]]) {
+            const ran = yield* step({ args, vars })
+            expect(ran).toMatchObject({ ended: "ok", writes: [] })
+          }
+        }
+      })
+    )
+  )
+
+  it.effect("does nothing when no labelled issue is open, even with a labelled pull request", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        for (const open of [[], [labelledPull]]) {
+          const ran = yield* step({
+            args: ["night-green"],
+            vars: ciNight,
+            github: { openWithLabel: () => Effect.succeed(open) }
+          })
+          expect(ran).toMatchObject({ ended: "ok", writes: [] })
+        }
+      })
+    )
+  )
+
+  it.effect("recognizes a newer red CI report by its first line", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["night-green"],
+          vars: ciNight,
+          github: {
+            openWithLabel: () => Effect.succeed([reportedIssue(39)]),
+            comments: () =>
+              Effect.succeed([
+                IssueComment.make({
+                  id: 1,
+                  user: actionsAuthor,
+                  body: "The nightly run of everything on main, every task forced, is red: https://github.com/o/r/actions/runs/100\n\nRed: laws."
+                })
+              ])
+          }
+        })
+        expect(ran).toMatchObject({ ended: "ok", writes: [] })
+      })
+    )
+  )
+
+  it.effect("an older green run leaves a newer report in the issue or a comment alone", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        for (const [first, latest] of [
+          [100, 41],
+          [39, 100]
+        ] as const) {
+          const ran = yield* step({
+            args: ["night-green"],
+            vars: proofNight,
+            github: {
+              openWithLabel: () => Effect.succeed([reportedIssue(first)]),
+              comments: () =>
+                Effect.succeed([IssueComment.make({ id: 1, user: actionsAuthor, body: reportAt(latest) })])
+            }
+          })
+          expect(ran).toMatchObject({ ended: "ok", writes: [] })
+        }
       })
     )
   )
@@ -948,6 +1129,144 @@ layer(TestConsole.layer)("ci night-red", (it) => {
         const [written] = ran.writes
         expect(written).toContain("comment on #11 in o/r: ")
         expect(written).toContain("No green night of everything on main is known yet")
+      })
+    )
+  )
+})
+
+layer(TestConsole.layer)("ci mirror-source", (it) => {
+  const target = "https://inventory-git-staging.inventory-import-staging.workers.dev/beep-effect/inventory-import.git"
+  const token = "synthetic-source-mirror-credential-for-tests"
+  const start = Str.repeat("a", 40)
+  const middle = Str.repeat("b", 40)
+  const end = Str.repeat("c", 40)
+  const args = ["mirror-source"]
+
+  const source = "https://github.com/beep-effect/inventory-import.git"
+  const main = "refs/heads/main"
+  const bootstrap = "refs/beep/mirror-bootstrap"
+  const measure = ["rev-list", "--disk-usage", "--objects"]
+  const snapshot = { argv: ["ls-remote", "--refs", "--heads", "--tags", target], stdout: `${start}\t${main}\n` }
+  const clone = { argv: ["clone", "--bare", "--tags", source, "."], stdout: "" }
+  const inspect = { argv: ["cat-file", "--batch-check=%(objecttype)"], stdout: "commit\n" }
+  const probe = [snapshot, clone, inspect]
+  const beforeFirstPush = [
+    ...probe,
+    { argv: ["rev-list", "--first-parent", "--reverse", main, `^${start}`], stdout: `${middle}\n${end}\n` },
+    { argv: [...measure, end, `^${start}`], stdout: "70000000" },
+    { argv: [...measure, middle, `^${start}`], stdout: "35000000" },
+    { argv: ["push", target, `+${middle}:${bootstrap}`], stdout: "" }
+  ]
+  const seeded = [
+    ...beforeFirstPush,
+    { argv: [...measure, end, `^${middle}`], stdout: "35000000" },
+    { argv: ["push", target, `+${end}:${bootstrap}`], stdout: "" }
+  ]
+  for (const { name, commands, interrupted, ended } of [
+    {
+      name: "seeds a large delta before the atomic mirror",
+      commands: [...seeded, snapshot, { argv: ["push", "--mirror", "--atomic", target], stdout: "" }],
+      interrupted: false,
+      ended: "ok"
+    },
+    {
+      name: "keeps main unchanged on an interrupted seed",
+      commands: beforeFirstPush,
+      interrupted: true,
+      ended: "git push failed with exit code 1."
+    },
+    {
+      name: "stops when Git cannot inspect the old tip",
+      commands: probe,
+      interrupted: true,
+      ended: "git cat-file failed with exit code 1."
+    },
+    {
+      name: "refuses a remote main tip that names a tree in the clone",
+      commands: [snapshot, clone, { ...inspect, stdout: "tree\n" }],
+      interrupted: false,
+      ended: "The mirror's main tip is not a commit in the source clone."
+    },
+    {
+      name: "stops before overwriting a tag added during the seed",
+      commands: [...seeded, { ...snapshot, stdout: `${snapshot.stdout}${middle}\trefs/tags/new\n` }],
+      interrupted: false,
+      ended: "The mirror changed during the refresh. Start again with a fresh clone."
+    }
+  ]) {
+    it.effect(name, () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const calls = yield* Ref.make(0)
+          const tools = repoRunLayer(
+            Effect.fnUntraced(function* (
+              ...[command, argv, options]: Parameters<Repo["Service"]["run"]>
+            ): Effect.fn.Return<ReturnType<typeof toolAnswer>> {
+              const index = yield* Ref.getAndUpdate(calls, Num.increment)
+              const expected = commands[index]
+              assertDefined(expected)
+              expect(command).toBe("git")
+              expect(argv).toEqual(expected.argv)
+              const env = options?.env
+              expect(env).toHaveProperty("GIT_MIRROR_TOKEN", "")
+              expect(options?.stdin).toBe(argv[0] === "cat-file" ? `${start}\n` : undefined)
+              if (!A.contains(argv, target)) {
+                expect(env).not.toHaveProperty("GIT_CONFIG_VALUE_0")
+              } else {
+                expect(env).toMatchObject({
+                  GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
+                  GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
+                  GIT_CONFIG_KEY_1: "http.followRedirects",
+                  GIT_CONFIG_VALUE_1: "false"
+                })
+              }
+              const fail = interrupted && index === commands.length - 1
+              return toolAnswer({
+                bytes: new TextEncoder().encode(expected.stdout),
+                stdout: expected.stdout,
+                ...(fail ? { stderr: token, code: 1 } : { stderr: "", code: 0 })
+              })
+            })
+          )
+          const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
+          const count = yield* Ref.get(calls)
+          expect(run.ended).toBe(ended)
+          expect(count).toBe(commands.length)
+        })
+      )
+    )
+  }
+
+  it.effect("recovers after a rewrite and mirrors a real branch named mirror-bootstrap", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const mirror = repo.join(repo.root, ".git/mirror.git")
+        yield* git("init", "-q", "-b", "main")
+        const old = yield* commit("old main")
+        yield* git("init", "-q", "--bare", "-b", "main", mirror)
+        yield* git("push", mirror, main, `${old}:${bootstrap}`)
+        yield* git("checkout", "-q", "--orphan", "rewritten")
+        const first = yield* commit("rewritten root")
+        yield* git("branch", "-M", "main")
+        yield* git("branch", "mirror-bootstrap", first)
+        const tip = yield* commit("new main")
+
+        // Use Git's transport even for the local clone so unreachable objects stay behind.
+        const tools = repoRunLayer((command, argv, options) => {
+          const local = A.map(argv, (arg) => {
+            if (arg === source) return `file://${repo.root}`
+            if (arg === target) return mirror
+            return arg
+          })
+          return repo.run(command, local, { ...options, env: { ...options?.env, GIT_ALLOW_PROTOCOL: "file" } })
+        })
+        const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
+        expect(run.ended).toBe("ok")
+        const refs = yield* git("ls-remote", "--refs", mirror)
+        expect(refs).toBe(`${tip}\t${main}\n${first}\trefs/heads/mirror-bootstrap`)
       })
     )
   )

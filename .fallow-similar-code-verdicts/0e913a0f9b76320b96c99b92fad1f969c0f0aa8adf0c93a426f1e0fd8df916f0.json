@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e913a0f9b76320b96c99b92fad1f969c0f0aa8adf0c93a426f1e0fd8df916f0",
+  "review_key": "similar-code:review:v1:8ba95526a27d1b5a71ffb71ecb5376fad661929848a866d15313e7534a32d5ed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "driverArguments checks child session IDs for detach and page IDs for attach or close. It delegates other commands to contextArguments, which requires a known browserContextId for disposal but accepts an omitted ID for denied downloads and about:blank tabs. Both already share the known lookup. Applying the context default to target or session commands would allow a missing ID."
+}

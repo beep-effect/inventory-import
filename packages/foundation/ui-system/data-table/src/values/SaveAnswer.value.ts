@@ -21,6 +21,7 @@ const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.
  *
  * What the source answered to a save, as the cell needs it; the stored row itself goes to the rows.
  *
+ * @see {@link SaveAnswer.Encoded} for the input alternatives including `Saved.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const SaveAnswer = S.TaggedUnion({
@@ -109,6 +110,7 @@ export declare namespace SaveAnswer {
   /**
    * Encoded form of {@link SaveAnswer}.
    *
+   * @see {@link SaveAnswer} for the schema that distinguishes the cases including `Saved.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Saved.Encoded | Refused.Encoded | ChangedMeanwhile.Encoded

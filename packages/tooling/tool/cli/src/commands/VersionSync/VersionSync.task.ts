@@ -69,6 +69,7 @@ const versions = S.Record(S.String, S.String)
  *
  * A version as a `package.json` writes it: what leads it (`^`, `~`, `>=`, spaces, or nothing) and the version.
  *
+ * @see {@link WrittenVersion.Encoded} for the `lead` and `version` fields
  * @category models
  */
 export class WrittenVersion extends S.Opaque<WrittenVersion, { readonly brand: unique symbol }>()(
@@ -82,6 +83,7 @@ export declare namespace WrittenVersion {
   /**
    * The encoded value of `WrittenVersion`, written out.
    *
+   * @see {@link WrittenVersion} for the schema that checks the `lead` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -115,6 +117,7 @@ const writtenVersionOf = (text: string): WrittenVersion => {
  * requested.version // => "22"
  * ```
  *
+ * @see {@link VersionSpec.Encoded} for the version spec supplied as a string
  * @category models
  */
 export const VersionSpec = S.String.pipe(
@@ -131,6 +134,7 @@ export declare namespace VersionSpec {
   /**
    * The encoded value of `VersionSpec`, written out.
    *
+   * @see {@link VersionSpec} for the schema that checks the version spec supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -157,6 +161,8 @@ const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pip
  *
  * The parts of a `package.json` a version is read from.
  *
+ * @see {@link VersionedPackage.Encoded} for fields such as `catalog` and `version`
+ * @see {@link VersionSpec} for the version formats the reader accepts
  * @category models
  */
 export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand: unique symbol }>(
@@ -196,6 +202,7 @@ export declare namespace VersionedPackage {
   /**
    * `VersionedPackage` on the wire.
    *
+   * @see {@link VersionedPackage} for the schema that checks fields such as `catalog` and `version`
    * @category models
    */
   export interface Encoded {
@@ -218,6 +225,7 @@ export declare namespace VersionedPackage {
  * The record of the Alchemy packages kept as files: the commit they were built from, and each package's version and
  * file.
  *
+ * @see {@link KeptPackages.Encoded} for the `commit` and `packages` fields
  * @category models
  */
 export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I.id("KeptPackages"))(
@@ -237,6 +245,7 @@ export declare namespace KeptPackages {
   /**
    * `KeptPackages` on the wire.
    *
+   * @see {@link KeptPackages} for the schema that checks the `commit` and `packages` fields
    * @category models
    */
   export interface Encoded {

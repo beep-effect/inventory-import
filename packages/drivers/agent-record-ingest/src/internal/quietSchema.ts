@@ -112,9 +112,10 @@ export class QuietNotice extends S.Opaque<QuietNotice, { readonly brand: unique 
 
 export declare namespace QuietNotice {
   /**
-   * The harness that went quiet, when it last checked in, and whether it ever sent a receipt.
+   * The silent harness and the start of its silence. `since` records the latest qualifying receipt time when
+   * `hasReceipt` is true, or the enrollment time otherwise.
    *
-   * @see {@link QuietNotice} for the schema that decodes the last contact time
+   * @see {@link QuietNotice} for the schema that decodes when silence began and whether a receipt started it
    * @category models
    */
   export interface Encoded {

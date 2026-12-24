@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * // => "Local"
  * ```
  *
+ * @see {@link ToolSource.Encoded} for the input alternatives including `"Any"` and `"Global"`
  * @category models
  */
 export const ToolSource = LiteralKit(["Any", "Global", "Local", "Both"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace ToolSource {
   /**
    * {@link ToolSource} as it is encoded.
    *
+   * @see {@link ToolSource} for the schema that distinguishes the cases including `"Any"` and `"Global"`
    * @category models
    */
   export type Encoded = "Any" | "Global" | "Local" | "Both"
@@ -60,6 +62,7 @@ export declare namespace ToolSource {
  * // => true
  * ```
  *
+ * @see {@link MismatchPolicy.Encoded} for the input alternatives including `"PreferLocal"` and `"PreferGlobal"`
  * @category models
  */
 export const MismatchPolicy = LiteralKit(["PreferLocal", "PreferGlobal", "Fail"]).pipe(
@@ -74,6 +77,7 @@ export declare namespace MismatchPolicy {
   /**
    * {@link MismatchPolicy} as it is encoded.
    *
+   * @see {@link MismatchPolicy} for the schema that distinguishes the cases including `"PreferLocal"` and `"PreferGlobal"`
    * @category models
    */
   export type Encoded = "PreferLocal" | "PreferGlobal" | "Fail"
@@ -96,6 +100,7 @@ export declare namespace MismatchPolicy {
  * // => "version"
  * ```
  *
+ * @see {@link VersionFlag.Encoded} for fields such as `_tag` and `flag`
  * @category models
  */
 export class VersionFlag extends S.Opaque<VersionFlag, { readonly brand: unique symbol }>()(
@@ -117,6 +122,7 @@ export declare namespace VersionFlag {
   /**
    * {@link VersionFlag} as it is encoded.
    *
+   * @see {@link VersionFlag} for the schema that checks fields such as `_tag` and `flag`
    * @category models
    */
   export interface Encoded {
@@ -138,6 +144,7 @@ export declare namespace VersionFlag {
  * // => "deno.version"
  * ```
  *
+ * @see {@link VersionJson.Encoded} for fields such as `_tag` and `flag`
  * @category models
  */
 export class VersionJson extends S.Opaque<VersionJson, { readonly brand: unique symbol }>()(
@@ -157,6 +164,7 @@ export declare namespace VersionJson {
   /**
    * {@link VersionJson} as it is encoded.
    *
+   * @see {@link VersionJson} for the schema that checks fields such as `_tag` and `flag`
    * @category models
    */
   export interface Encoded {
@@ -178,6 +186,7 @@ export declare namespace VersionJson {
  * // => true
  * ```
  *
+ * @see {@link VersionNone.Encoded} for the `_tag` field
  * @category models
  */
 export class VersionNone extends S.Opaque<VersionNone, { readonly brand: unique symbol }>()(
@@ -190,6 +199,7 @@ export declare namespace VersionNone {
   /**
    * {@link VersionNone} as it is encoded.
    *
+   * @see {@link VersionNone} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -209,6 +219,7 @@ export declare namespace VersionNone {
  * // => true
  * ```
  *
+ * @see {@link VersionProbe.Encoded} for the input alternatives including `VersionFlag.Encoded` and `VersionJson.Encoded`
  * @category models
  */
 export const VersionProbe = S.Union([VersionFlag, VersionJson, VersionNone]).pipe(
@@ -222,6 +233,7 @@ export declare namespace VersionProbe {
   /**
    * {@link VersionProbe} as it is encoded.
    *
+   * @see {@link VersionProbe} for the schema that distinguishes the cases including `VersionFlag.Encoded` and `VersionJson.Encoded`
    * @category models
    */
   export type Encoded = VersionFlag.Encoded | VersionJson.Encoded | VersionNone.Encoded
@@ -251,6 +263,7 @@ interface ToolOverrides {
  * // => "Any"
  * ```
  *
+ * @see {@link Tool.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class Tool extends S.Opaque<Tool, { readonly brand: unique symbol }>()(
@@ -322,6 +335,7 @@ export declare namespace Tool {
   /**
    * {@link Tool} as it is encoded.
    *
+   * @see {@link Tool} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {

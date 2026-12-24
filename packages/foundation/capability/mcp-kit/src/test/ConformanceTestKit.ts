@@ -77,6 +77,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A defect of the harness, not of the host under test.
  *
+ * @see {@link ConformanceHarnessFailed.Encoded} for fields such as `_tag` and `step`
  * @category errors
  */
 export class ConformanceHarnessFailed extends S.TaggedError<
@@ -97,6 +98,7 @@ export declare namespace ConformanceHarnessFailed {
   /**
    * Encoded representation of {@link ConformanceHarnessFailed}.
    *
+   * @see {@link ConformanceHarnessFailed} for the schema that checks fields such as `_tag` and `step`
    * @category models
    */
   export interface Encoded {

@@ -339,7 +339,7 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       {
         name: input.name,
         args: packageStepArgs({ plan, partition: input.partition, filters }),
-        ceilings: oneWorker,
+        ceilings: input.partition === "rest-longest" ? twoWorkers : oneWorker,
         draftable: true
       }
     ] as const
@@ -512,7 +512,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       selected.fold,
       [
         { name: "CI model fold", args: checked(["fold", "--summarize"]), ceilings: twoTasks },
-        { name: "CI model mutants", args: checked(["mutants:sample", "--summarize"]), ceilings: twoTasks }
+        { name: "CI model mutants", args: checked(["mutants:sample", "--summarize"]), ceilings: twoWorkers }
       ]
     ],
     [selected.reason, [{ name: "CI vocabulary reasoner", args: checked(["reason", "--filter=@inventory/ontology"]) }]],

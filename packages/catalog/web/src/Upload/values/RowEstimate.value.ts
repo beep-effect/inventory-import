@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Nothing yet, an estimate, or a count
  *
+ * @see {@link RowEstimateKind.Encoded} for the input alternatives including `"Unknown"` and `"About"`
  * @category models
  */
 export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace RowEstimateKind {
   /**
    * The word identifying the kind of total reported by the reader.
    *
+   * @see {@link RowEstimateKind} for the schema that distinguishes the cases including `"Unknown"` and `"About"`
    * @category models
    */
   export type Encoded = "Unknown" | "About" | "Counted"
@@ -35,6 +37,7 @@ export declare namespace RowEstimateKind {
 /**
  * Nobody can say yet: a workbook that is still being opened
  *
+ * @see {@link RowsUnknown.Encoded} for the `kind` field
  * @category models
  */
 export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
@@ -48,6 +51,7 @@ export declare namespace RowsUnknown {
   /**
    * A reader report that carries no row count yet.
    *
+   * @see {@link RowsUnknown} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -58,6 +62,7 @@ export declare namespace RowsUnknown {
 /**
  * An estimate: the screen says "about"
  *
+ * @see {@link RowsAbout.Encoded} for the `kind` and `n` fields
  * @category models
  */
 export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
@@ -70,6 +75,7 @@ export declare namespace RowsAbout {
   /**
    * The estimated row count sent with a partial read.
    *
+   * @see {@link RowsAbout} for the schema that checks the `kind` and `n` fields
    * @category models
    */
   export interface Encoded {
@@ -81,6 +87,7 @@ export declare namespace RowsAbout {
 /**
  * A count
  *
+ * @see {@link RowsCounted.Encoded} for the `kind` and `n` fields
  * @category models
  */
 export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
@@ -93,6 +100,7 @@ export declare namespace RowsCounted {
   /**
    * The exact number of rows reported by the reader.
    *
+   * @see {@link RowsCounted} for the schema that checks the `kind` and `n` fields
    * @category models
    */
   export interface Encoded {
@@ -104,6 +112,7 @@ export declare namespace RowsCounted {
 /**
  * How many rows a file has, as far as it is known
  *
+ * @see {@link RowEstimate.Encoded} for the input alternatives including `RowsUnknown.Encoded` and `RowsAbout.Encoded`
  * @category models
  */
 export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
@@ -115,6 +124,7 @@ export declare namespace RowEstimate {
   /**
    * The total as the reader reports it, including whether the count is approximate.
    *
+   * @see {@link RowEstimate} for the schema that distinguishes the cases including `RowsUnknown.Encoded` and `RowsAbout.Encoded`
    * @category models
    */
   export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded

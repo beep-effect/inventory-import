@@ -44,6 +44,7 @@ import ModelWorker, {
   traceSamplingRate
 } from "@inventory/model-app/Worker"
 
+import GitWorker, { MirrorCredential } from "./GitWorker.stack.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
@@ -61,6 +62,7 @@ import {
 } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
+  databaseSeedFiles,
   givenPasswordSource,
   givenTestPassword,
   localWorkerName,
@@ -85,6 +87,7 @@ import {
 } from "./internal/authIntegration.ts"
 import { stripeTrialProviders, stripeTrialRun, trialStripe } from "./internal/authTrialStripe.ts"
 import {
+  discordOf,
   exactTrueOf,
   inWorkflow,
   previewMailNames,
@@ -187,6 +190,16 @@ export const KeptAcrossRestarts = Context.Reference<boolean>($I.id("KeptAcrossRe
 export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProductionBuild"), {
   defaultValue: () => false
 })
+
+/**
+ * The isolated journey supplies its own checked build and loopback port.
+ *
+ * @category services
+ */
+export const OfflinePreview = Context.Reference<O.Option<{ readonly root: string; readonly port: number }>>(
+  $I.id("OfflinePreview"),
+  { defaultValue: O.none }
+)
 
 /**
  * The linked worktree a personal stage runs from, as its folder's absolute path: `InventoryLocal.stack.ts` reads it
@@ -470,9 +483,13 @@ export const inventory = Effect.gen(function* () {
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
+  const dev = yield* Alchemy.ALCHEMY_DEV
+  const kept = yield* KeptAcrossRestarts
+  const preview = yield* OfflinePreview
+  const seedFiles = databaseSeedFiles({ plan, dev, kept, offlinePreview: O.isSome(preview) })
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
-    importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
+    importFiles: A.map(seedFiles, (file) => path.join(app, "seeds", file))
   }).pipe(Alchemy.RemovalPolicy.protect(keepsStorage))
 
   const signInSecret = yield* workerSignInSecret
@@ -578,6 +595,11 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, testOperators, named, local, site } = yield* workerSettings
+  const discord = yield* discordOf(plan.discord)
+  const discordEnv = O.match(discord, {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ DISCORD_CLIENT_ID: id, DISCORD_CLIENT_SECRET: secret })
+  })
   const googleClientId = yield* textOf("GOOGLE_CLIENT_ID")
   const googleClientSecret = yield* secretOf("GOOGLE_CLIENT_SECRET")
   const microsoftClientId = yield* textOf("MICROSOFT_CLIENT_ID")
@@ -637,6 +659,11 @@ export const inventory = Effect.gen(function* () {
 
   // decision: 2026-12-09-pin-the-integration-worker-name
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
+  yield* GitWorker.pipe(
+    Effect.provideServiceEffect(MirrorCredential, secretOf("GIT_MIRROR_TOKEN")),
+    Alchemy.RemovalPolicy.protect(),
+    Effect.when(Effect.succeed(plan.git.at === "Worker"))
+  )
   const history = yield* previewHistory
   const websiteProps = {
     ...websiteLimits(plan),
@@ -724,6 +751,7 @@ export const inventory = Effect.gen(function* () {
       ...integration.bindings,
       ...O.match(stripe, { onNone: () => ({}), onSome: ({ bindings }) => bindings }),
       BETTER_AUTH_SECRET: signInSecret,
+      ...discordEnv,
       ...googleEnv,
       ...microsoftEnv,
       ...modelIds,
@@ -763,13 +791,17 @@ export const inventory = Effect.gen(function* () {
       "!/knowledge/sign/*"
     ]
   }
+  const buildRoot = O.match(preview, { onNone: () => app, onSome: (trial) => trial.root })
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
         // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
-        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
-        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
-        dev: { port: 4174 }
+        main: path.join(buildRoot, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(buildRoot, ".cloudflare/output/v1/workers/default/assets") },
+        dev: O.match(preview, {
+          onNone: () => ({ port: 4174 }),
+          onSome: ({ port }) => ({ host: "127.0.0.1", port, strictPort: true })
+        })
       })
     : Cloudflare.Website.Vite("Website", {
         ...websiteProps,

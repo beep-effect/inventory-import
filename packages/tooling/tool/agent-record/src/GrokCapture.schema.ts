@@ -13,6 +13,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A Grok session identifier safe in a relative evidence path
  *
+ * @see {@link GrokSessionId.Encoded} for the grok session id supplied as a string
  * @category models
  */
 export const GrokSessionId = S.String.check(S.isPattern(/^[A-Za-z0-9_-]+$/)).pipe(
@@ -26,6 +27,7 @@ export declare namespace GrokSessionId {
   /**
    * The GrokSessionId representation on the wire.
    *
+   * @see {@link GrokSessionId} for the schema that checks the grok session id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -52,6 +54,7 @@ class GrokSummaryData extends S.Opaque<GrokSummaryData, { readonly brand: unique
 /**
  * Native Grok Build summary with start time and working directory
  *
+ * @see {@link GrokSummary.Encoded} for the grok summary supplied as a string
  * @category models
  */
 export const GrokSummary = GrokSummaryData.pipe(
@@ -67,6 +70,7 @@ export declare namespace GrokSummary {
   /**
    * The GrokSummary representation on the wire.
    *
+   * @see {@link GrokSummary} for the schema that checks the grok summary supplied as a string
    * @category models
    */
   export type Encoded = string

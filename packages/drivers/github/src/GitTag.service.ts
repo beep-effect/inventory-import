@@ -70,6 +70,7 @@ class GitTagEntry extends S.Opaque<GitTagEntry, { readonly brand: unique symbol 
  * TagRef.make({ tag: "v1.2.3", sha: "abc123" }).sha // => "abc123"
  * ```
  *
+ * @see {@link TagRef.Encoded} for the `tag` and `sha` fields
  * @category models
  */
 export class TagRef extends S.Opaque<TagRef, { readonly brand: unique symbol }>()(
@@ -89,6 +90,7 @@ export declare namespace TagRef {
   /**
    * {@link TagRef} as it is encoded.
    *
+   * @see {@link TagRef} for the schema that checks the `tag` and `sha` fields
    * @category models
    */
   export interface Encoded {
@@ -110,6 +112,7 @@ export declare namespace TagRef {
  * tag.version.toString() // => "1.2.3"
  * ```
  *
+ * @see {@link SemverTag.Encoded} for the `tag`, `sha` and `version` fields
  * @category models
  */
 export class SemverTag extends S.Opaque<SemverTag, { readonly brand: unique symbol }>()(
@@ -131,6 +134,7 @@ export declare namespace SemverTag {
   /**
    * {@link SemverTag} as it is encoded.
    *
+   * @see {@link SemverTag} for the schema that checks the `tag`, `sha` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -178,7 +182,7 @@ export const versionFromTag: VersionFromTag = (tag) =>
  *
  * **Details**
  *
- * A service option record rather than wire data: `extract` is a function and `page` a `PageOptions` value, so both
+ * In this service configuration, `extract` is a function and `page` a {@link PageOptions} value, so both
  * are declared with their encoded side equal to their decoded side and callers pass them as they are.
  *
  * **Example** (Consider prereleases under one prefix)
@@ -189,6 +193,7 @@ export const versionFromTag: VersionFromTag = (tag) =>
  * LatestSemverOptions.make({ prefix: "pkg@", includePrerelease: true }).prefix // => "pkg@"
  * ```
  *
+ * @see {@link LatestSemverOptions.Encoded} for the `extract`, `includePrerelease`, `page` and `prefix` fields
  * @category models
  */
 export class LatestSemverOptions extends S.Opaque<LatestSemverOptions, { readonly brand: unique symbol }>()(
@@ -217,6 +222,7 @@ export declare namespace LatestSemverOptions {
    * {@link LatestSemverOptions} as it is encoded: the plain options `GitTag.latestSemver` accepts, so a caller can
    * pass an object literal.
    *
+   * @see {@link LatestSemverOptions} for the schema that checks the `extract`, `includePrerelease`, `page` and `prefix` fields
    * @category models
    */
   export interface Encoded {

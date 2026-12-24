@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1976e7a22fdf61a3c1d8286594799b74b15d25fbb76b51dbc9939eebe1097182",
+  "review_key": "similar-code:review:v1:a072e73ed3d854785f8d7a931b432f02c13f6fad92e1cb7d6e8fe2bd0ad40bbe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "An undo compares the group's change with the last confirm to protect earlier decisions. Removal can follow a reversed confirm once no items or confirms remain in force and the walk is done."
+}

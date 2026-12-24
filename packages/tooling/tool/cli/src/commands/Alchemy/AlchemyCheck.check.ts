@@ -18,6 +18,7 @@ import * as Digest from "effect/crypto/Digest"
 import * as Base64 from "effect/encoding/Base64"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import { Pin } from "./Alchemy.schema.ts"
@@ -52,25 +53,17 @@ export const gitListed = Effect.fn("Alchemy.gitListed")(function* (
 })
 
 /**
- * Every manifest git would commit but the root's, from the root, in git's order, the ones that are there.
+ * Existing manifests matched by the root workspace globs, in git's order. The scratchpad has its own install.
  *
  * @category programs
  */
 export const workspaceManifests = Effect.gen(function* () {
   const repo = yield* Repo
-  const entries = yield* gitListed([
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--",
-    "package.json",
-    "*/package.json"
-  ])
-  return yield* Effect.filter(
-    A.filter(entries, (path) => path !== "package.json"),
-    (path) => repo.exists(repo.join(repo.root, path)),
-    { concurrency: 1 }
-  )
+  const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
+  const patterns = Manifest.workspacePathspecs(root)
+  if (A.isReadonlyArrayEmpty(patterns)) return []
+  const entries = yield* gitListed(["--cached", "--others", "--exclude-standard", "--", ...patterns])
+  return yield* Effect.filter(entries, (path) => repo.exists(repo.join(repo.root, path)), { concurrency: 1 })
 })
 
 /**

@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
+import { sharedSpecs, sharedTasks } from "../src/commands/Check/SharedLaws.task.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
@@ -29,7 +30,7 @@ import {
 } from "../src/commands/Laws/ShapeRules.check.ts"
 import { SweepFinding, sweepFiles, sweepLower, sweepPlaces, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
-import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
+import { listedLaw, listedSentence, listedTogether, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   clearSecretFields,
   generatorsNotDual,
@@ -558,3 +559,81 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 })
+
+// A real refusal for each shared command, beside a second copy that git ignores.
+const violations = `// Read by internal/ledger.ts, beside it.
+// hazard: a warning outside a function.
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Logger from "effect/Logger"
+import * as Metric from "effect/Metric"
+import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
+export const stringify = (cause: unknown) => String(cause)
+export const squashed = Cause.squash(Cause.fail(1))
+export const silent = Effect.fail(1).pipe(Effect.ignore)
+export const defect = Effect.die("no row")
+export const bare = Effect.fn("bare")(function* () { return 1 })
+export const empty = (xs: ReadonlyArray<number>) => xs.length === 0
+export const has = (xs: ReadonlyArray<number>) => xs.includes(1)
+export const logger = Logger.layer([Logger.consoleJson])
+export const count = Metric.counter("a", { incremental: true })
+export const attribute = Effect.annotateCurrentSpan("import.id", "x")
+export const scope = Scope.make()
+export class Gone extends S.TaggedError<Gone>()("Gone", {}, { httpApiStatus: 404 }) {}
+export class Inline extends Context.Service<Inline, { readonly ready: boolean }>()("Inline") {}
+`
+
+it.effect(
+  "runs every shared law and reports exactly what the separate rules report",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    expect(sharedTasks).toEqual([
+      "cause-string:check",
+      "comment-paths:check",
+      "die:check",
+      "dual:check",
+      "empty-checks:check",
+      "fn-return:check",
+      "hazards:check",
+      "loggers:check",
+      "metrics:check",
+      "module-headers:check",
+      "native-arrays:check",
+      "opaque-structs:check",
+      "reporting:check",
+      "runs:check",
+      "schema-types:check",
+      "scopes:check",
+      "service-shape:check",
+      "span-keys:check",
+      "squash:check",
+      "swallow:check"
+    ])
+    expect(sharedSpecs).toHaveLength(24)
+    yield* inTree(
+      {
+        ".gitignore": "**/test/doc-examples/\n",
+        "packages/x/test/doc-examples/Example.1.ts": violations,
+        "packages/x/src/Broken.ts": violations,
+        "packages/client/src/Browser.ts": "export const fork = Effect.runFork(Effect.void)",
+        "packages/x/src/Login.ts": 'import * as S from "effect/Schema"\nconst Login = S.Struct({ password: S.String })',
+        "packages/x/test/File.test.ts": "export const pair = (first: string, second: string) => first + second"
+      },
+      Effect.gen(function* () {
+        yield* onMain()
+        const separate = yield* Effect.forEach(
+          sharedSpecs,
+          (spec) => Effect.map(listedLaw(spec), A.map(listedSentence(spec))),
+          { concurrency: 1 }
+        )
+        const together = yield* listedTogether(sharedSpecs)
+        expect(together).toEqual(A.flatten(separate))
+        const report = A.join(printed({ lines: together }), "\n")
+        expect(report).not.toContain("doc-examples")
+        for (const task of sharedTasks) expect(report).toContain(`err: ${task} FAIL`)
+        expect(printed({ lines: together })).toContain(`err: packages/x/src/Login.ts:2  ${secretFieldsSpec.instead}`)
+      })
+    )
+  })
+)

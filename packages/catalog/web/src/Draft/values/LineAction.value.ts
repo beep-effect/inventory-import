@@ -16,6 +16,7 @@ import { Keep } from "./Keep.value.ts"
  *
  * One press a row's line offers: which answer of it stands, and the words on the button.
  *
+ * @see {@link LineAction.Encoded} for the `keep` and `label` fields
  * @category models
  */
 export class LineAction extends S.Opaque<LineAction, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace LineAction {
   /**
    * The encoded form accepted by the `LineAction` schema, with `keep`, `label`.
    *
+   * @see {@link LineAction} for the schema that checks the `keep` and `label` fields
    * @category models
    */
   export interface Encoded {

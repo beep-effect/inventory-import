@@ -18,6 +18,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Why a workbook could not be read: the finding that stopped the read, and what was read past before it.
  *
+ * @see {@link XlsxParseError.Encoded} for fields such as `_tag` and `fatal`
  * @category errors
  */
 export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly brand: unique symbol }>(
@@ -48,6 +49,7 @@ export declare namespace XlsxParseError {
   /**
    * `XlsxParseError` on the wire.
    *
+   * @see {@link XlsxParseError} for the schema that checks fields such as `_tag` and `fatal`
    * @category models
    */
   export interface Encoded {
@@ -65,6 +67,7 @@ export declare namespace XlsxParseError {
  * Why a workbook could not be written. The schema admits only workbooks the format can hold, so this is reached
  * only by a value built past it, or when the runtime has no deflate.
  *
+ * @see {@link XlsxStringifyError.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class XlsxStringifyError extends S.TaggedError<XlsxStringifyError, { readonly brand: unique symbol }>(
@@ -84,6 +87,7 @@ export declare namespace XlsxStringifyError {
   /**
    * `XlsxStringifyError` on the wire.
    *
+   * @see {@link XlsxStringifyError} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

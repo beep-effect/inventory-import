@@ -231,6 +231,8 @@ describe("each law over a tree", () => {
       const refused = yield* inTree(
         {
           "goals/ui-grammar/SPEC.md": "# x\n",
+          ".gitignore": "**/test/doc-examples/\n",
+          "packages/x/test/doc-examples/Example.1.ts": "// As ui-grammar asked.",
           "packages/x/src/a.ts": "// As ui-grammar asked.\nexport const a = 1\n",
           "packages/x/test/a.test.ts": "// Benjamin's case.\nexport const b = 1\n"
         },

@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  * A harness's store could not be read: missing permission, a file that vanished mid-read, a store locked by its
  * harness.
  *
+ * @see {@link SourceUnreadable.Encoded} for fields such as `_tag` and `file`
  * @category errors
  */
 export class SourceUnreadable extends S.TaggedError<SourceUnreadable, { readonly brand: unique symbol }>(
@@ -53,6 +54,7 @@ export declare namespace SourceUnreadable {
   /**
    * `SourceUnreadable` on the wire.
    *
+   * @see {@link SourceUnreadable} for the schema that checks fields such as `_tag` and `file`
    * @category models
    */
   export interface Encoded {
@@ -70,6 +72,7 @@ export declare namespace SourceUnreadable {
  * Why the store of evidence refused a write: the key already holds an object (the record is append only), or the
  * writer's token may not do it.
  *
+ * @see {@link RefusalReason.Encoded} for the accepted refusal reason values
  * @category models
  */
 export const RefusalReason = LiteralKit(["Exists", "Forbidden"]).pipe(
@@ -80,6 +83,7 @@ export declare namespace RefusalReason {
   /**
    * The encoded form accepted by the `RefusalReason` schema.
    *
+   * @see {@link RefusalReason} for the schema that checks the accepted refusal reason values
    * @category models
    */
   export type Encoded = RefusalReason
@@ -92,6 +96,7 @@ export declare namespace RefusalReason {
  *
  * The store of evidence refused a write or a delete.
  *
+ * @see {@link EvidenceRefused.Encoded} for fields such as `_tag` and `key`
  * @category errors
  */
 export class EvidenceRefused extends S.TaggedError<EvidenceRefused, { readonly brand: unique symbol }>(
@@ -117,6 +122,7 @@ export declare namespace EvidenceRefused {
   /**
    * `EvidenceRefused` on the wire.
    *
+   * @see {@link EvidenceRefused} for the schema that checks fields such as `_tag` and `key`
    * @category models
    */
   export interface Encoded {
@@ -133,6 +139,7 @@ export declare namespace EvidenceRefused {
  *
  * The store of evidence holds no object under a key.
  *
+ * @see {@link EvidenceMissing.Encoded} for the `_tag` and `key` fields
  * @category errors
  */
 export class EvidenceMissing extends S.TaggedError<EvidenceMissing, { readonly brand: unique symbol }>(
@@ -152,6 +159,7 @@ export declare namespace EvidenceMissing {
   /**
    * `EvidenceMissing` on the wire.
    *
+   * @see {@link EvidenceMissing} for the schema that checks the `_tag` and `key` fields
    * @category models
    */
   export interface Encoded {
@@ -163,6 +171,7 @@ export declare namespace EvidenceMissing {
 /**
  * A Witness table could not be read
  *
+ * @see {@link TableUnreadable.Encoded} for fields such as `_tag` and `table`
  * @category errors
  */
 export class TableUnreadable extends S.TaggedError<TableUnreadable, { readonly brand: unique symbol }>(
@@ -193,6 +202,7 @@ export declare namespace TableUnreadable {
   /**
    * `TableUnreadable` on the wire.
    *
+   * @see {@link TableUnreadable} for the schema that checks fields such as `_tag` and `table`
    * @category models
    */
   export interface Encoded {
@@ -209,6 +219,7 @@ export declare namespace TableUnreadable {
  *
  * The bucket did not answer, a key lies outside the loop's own prefix, or a stored candidate does not decode.
  *
+ * @see {@link CandidateStoreFailed.Encoded} for fields such as `_tag` and `key`
  * @category errors
  */
 export class CandidateStoreFailed extends S.TaggedError<CandidateStoreFailed, { readonly brand: unique symbol }>(
@@ -235,6 +246,7 @@ export declare namespace CandidateStoreFailed {
   /**
    * A failure of the candidate store, as stored.
    *
+   * @see {@link CandidateStoreFailed} for the schema that checks fields such as `_tag` and `key`
    * @category models
    */
   export interface Encoded {

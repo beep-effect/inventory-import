@@ -159,6 +159,7 @@ export const mintContentHashResult =
  * Str.startsWith("Preimage example/v1")(error.message) // => true
  * ```
  *
+ * @see {@link PreimageGoldenMismatch.Encoded} for fields such as `_tag` and `domainTag`
  * @category errors
  */
 export class PreimageGoldenMismatch extends S.TaggedError<PreimageGoldenMismatch, { readonly brand: unique symbol }>(
@@ -198,6 +199,7 @@ export declare namespace PreimageGoldenMismatch {
   /**
    * `PreimageGoldenMismatch` as it is encoded.
    *
+   * @see {@link PreimageGoldenMismatch} for the schema that checks fields such as `_tag` and `domainTag`
    * @category models
    */
   export interface Encoded {
@@ -226,6 +228,7 @@ export declare namespace PreimageGoldenMismatch {
  * error.domainTag // => "example/v1"
  * ```
  *
+ * @see {@link DuplicateDomainTag.Encoded} for the `_tag` and `domainTag` fields
  * @category errors
  */
 export class DuplicateDomainTag extends S.TaggedError<DuplicateDomainTag, { readonly brand: unique symbol }>(
@@ -258,6 +261,7 @@ export declare namespace DuplicateDomainTag {
   /**
    * `DuplicateDomainTag` as it is encoded.
    *
+   * @see {@link DuplicateDomainTag} for the schema that checks the `_tag` and `domainTag` fields
    * @category models
    */
   export interface Encoded {
@@ -289,6 +293,7 @@ export declare namespace DuplicateDomainTag {
  * error.canonical // => '[["a","b"]]'
  * ```
  *
+ * @see {@link PreimageGoldenNotCanonical.Encoded} for fields such as `_tag` and `domainTag`
  * @category errors
  */
 export class PreimageGoldenNotCanonical extends S.TaggedError<
@@ -328,6 +333,7 @@ export declare namespace PreimageGoldenNotCanonical {
   /**
    * `PreimageGoldenNotCanonical` as it is encoded.
    *
+   * @see {@link PreimageGoldenNotCanonical} for the schema that checks fields such as `_tag` and `domainTag`
    * @category models
    */
   export interface Encoded {

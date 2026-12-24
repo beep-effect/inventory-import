@@ -145,7 +145,7 @@ const checked = (step: PrePushStep) => ({
 })
 
 /**
- * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's four
+ * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's five
  * and the documentation's one.
  */
 const todaysLaws: ReadonlyArray<PrePushStep> = [
@@ -182,6 +182,10 @@ const todaysLaws: ReadonlyArray<PrePushStep> = [
       "laws-scratch",
       "--part",
       "laws-heavy",
+      "--part",
+      "laws-configs",
+      "--part",
+      "laws-companions",
       "--part",
       "laws-root",
       "--",
@@ -392,7 +396,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
-  "CI packages (CLI and catalog domain)": [2, 1],
+  "CI packages (CLI and catalog domain)": [2, 2],
   "CI CLI tests (second set)": [2, 1],
   "CI packages (the app and the longest tests)": [2, 1],
   "CI packages (documentation site)": [2, 1],
@@ -407,7 +411,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
-  "CI model mutants": [2, undefined],
+  "CI model mutants": [2, 2],
   "Preview production bundle": [2, undefined],
   "Remaining workstation check tasks": [2, 1]
 }
@@ -602,7 +606,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 16 of 26 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 18 of 29 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -1229,7 +1233,7 @@ describe("the push's widths on this host's budget", () => {
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
         ["CI domain verification", "no turbo", "no turbo"],
-        ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
+        ["CI packages (CLI and catalog domain)", "2x2", "2x2"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI packages (the app and the longest tests)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
@@ -1254,7 +1258,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
         ["CI model fold", "2x4", "2x2"],
-        ["CI model mutants", "2x4", "2x2"],
+        ["CI model mutants", "2x2", "2x2"],
         ["CI vocabulary reasoner", "4x4", "3x2"],
         ["Fallow audit", "no turbo", "no turbo"],
         ["Fallow test functions", "no turbo", "no turbo"],
@@ -1279,6 +1283,7 @@ describe("the push's widths on this host's budget", () => {
         "laws-ledgers",
         "laws-scratch",
         "laws-heavy",
+        "laws-configs",
         "laws-root",
         "web"
       ]

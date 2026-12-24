@@ -9,6 +9,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 
+import { limits } from "../../../../../vitest.shared.ts"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -537,7 +538,7 @@ describe("patches prove", () => {
   } = dual(
     2,
     (what: string, { how = "toBe" }: { readonly how?: "toBe" | "not.toBe" }) =>
-      `import { expect, it } from "vitest"\nimport { said } from "left"\n\nit("says it", () => {\n  expect(said).${how}("${what}")\n})\n`
+      `import { expect, it } from "vitest"\nimport { said } from "left"\n\nit("says it", ({ task }) => {\n  expect(task.timeout).toBe(${limits.testTimeout})\n  expect(said).${how}("${what}")\n})\n`
   )
   const two: {
     (files: Tree): (second: string) => Tree
@@ -557,6 +558,7 @@ describe("patches prove", () => {
       const lines = yield* inTree(
         two(header("1.0.0", {}) + otherDiff("x", "y"), {
           "node_modules/left/other.js": otherSays("y"),
+          "packages/patches/test/doc-examples/empty.txt": "",
           "packages/patches/test/left/SaysB.test.ts": expects("b", {})
         }),
         proved
@@ -589,6 +591,42 @@ describe("patches prove", () => {
       )
       expect(left.lines).toContain("err: patches:prove failed: 1 patch not shown to be needed")
       expect(left.names).toEqual(["run-other"])
+    })
+  )
+
+  it.effect(
+    "a test that meets the package only through others that import it meets the one with the patch left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* inTree(
+        registry({
+          "node_modules/left/package.json": json({ name: "left", version: "1.0.0", type: "module", main: "index.js" }),
+          "node_modules/middle/package.json": json({
+            name: "middle",
+            type: "module",
+            main: "index.js",
+            dependencies: { left: "1.0.0" }
+          }),
+          "node_modules/middle/index.js": 'export { said } from "left"\n',
+          "node_modules/outer/package.json": json({
+            name: "outer",
+            type: "module",
+            main: "index.js",
+            peerDependencies: { middle: "*" }
+          }),
+          "node_modules/outer/index.js": 'export { said } from "middle"\n',
+          "packages/patches/package.json": json({
+            name: "@x/patches",
+            dependencies: { left: "1.0.0", middle: "1.0.0" },
+            devDependencies: { outer: "1.0.0" }
+          }),
+          "packages/patches/test/left/SaysB.test.ts": Str.replace('"left"', '"outer"')(expects("b", {}))
+        }),
+        proved
+      )
+      expect(lines).toEqual([
+        "out:   needed  packages/patches/left/01-says-b.patch: with it left out and the others applied, 1 of its tests fails",
+        "out: patches:prove OK  1 patch: each one's test fails with that patch alone left out"
+      ])
     })
   )
 
@@ -625,7 +663,9 @@ describe("patches prove", () => {
         proved
       )
       expect(lines).toEqual([
-        "err: packages/patches/left/01-says-b.patch: its test packages/patches/test/left/SaysB.test.ts fails with this patch applied once 02-second.patch is left out, so the test is of that later patch and shows nothing about this one. Give this patch a test of what it alone fixes",
+        expect.stringMatching(
+          /01-says-b\.patch: its test .*SaysB\.test\.ts fails with this patch applied once 02-second\.patch is left out\. The run did not isolate this patch\.\n.*says it: .*expected/is
+        ),
         "out:   needed  packages/patches/left/02-second.patch: with it left out and the others applied, 1 of its tests fails",
         "err: patches:prove failed: 1 patch not shown to be needed"
       ])

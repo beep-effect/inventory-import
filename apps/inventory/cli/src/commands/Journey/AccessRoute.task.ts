@@ -16,6 +16,20 @@ import type { BrowserContext, Route, WebSocketRoute } from "playwright-core"
 import { StepThrew } from "./Journey.errors.ts"
 
 /**
+ * The offline journey deliberately interrupts one asset request during preparation.
+ * Playwright waits for the abort before releasing the intercepted request.
+ *
+ * @category programs
+ */
+export const missingAsset = (notice: () => void) => (route: Route) =>
+  Effect.runPromise(
+    Effect.tryPromise({ try: () => route.abort("failed"), catch: StepThrew.fromCause }).pipe(
+      Effect.tap(() => Effect.sync(notice)),
+      Effect.ignore({ log: "Warn", message: "The browser could not interrupt the asset request" })
+    )
+  )
+
+/**
  * The headers set on `pages`, and the routes that refuse every other host than `origin`'s. A request refused is never
  * sent; one that could not be refused is logged as a warning.
  *

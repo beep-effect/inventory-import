@@ -96,6 +96,7 @@ const outputLimitMessage = "libpff export exceeded the configured materializatio
  * LibpffOperationErrorWording.make({}).timeoutMessage // => "pffexport timed out while exporting the archive."
  * ```
  *
+ * @see {@link LibpffOperationErrorWording.Encoded} for fields such as `engineUnavailableMessage` and `exportFailedMessage`
  * @category models
  */
 export class LibpffOperationErrorWording extends S.Opaque<
@@ -123,6 +124,7 @@ export declare namespace LibpffOperationErrorWording {
   /**
    * Encoded representation of {@link LibpffOperationErrorWording}.
    *
+   * @see {@link LibpffOperationErrorWording} for the schema that checks fields such as `engineUnavailableMessage` and `exportFailedMessage`
    * @category models
    */
   export interface Encoded {

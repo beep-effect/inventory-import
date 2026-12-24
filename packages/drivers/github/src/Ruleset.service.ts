@@ -51,6 +51,7 @@ const RulesetSourceType = LiteralKit(["Repository", "Organization", "Enterprise"
  * RulesetInfo.make({ id: 1, name: "main", source_type: "Organization" }).source_type // => "Organization"
  * ```
  *
+ * @see {@link RulesetInfo.Encoded} for the `id`, `name` and `source_type` fields
  * @category models
  */
 export class RulesetInfo extends S.Opaque<RulesetInfo, { readonly brand: unique symbol }>()(
@@ -76,6 +77,7 @@ export declare namespace RulesetInfo {
   /**
    * {@link RulesetInfo} as it is encoded.
    *
+   * @see {@link RulesetInfo} for the schema that checks the `id`, `name` and `source_type` fields
    * @category models
    */
   export interface Encoded {
@@ -102,6 +104,7 @@ export declare namespace RulesetInfo {
  * payload.name // => "main"
  * ```
  *
+ * @see {@link RulesetPayload.Encoded} for fields such as `name` and `target`
  * @category models
  */
 export class RulesetPayload extends S.Opaque<RulesetPayload, { readonly brand: unique symbol }>()(
@@ -132,8 +135,9 @@ export class RulesetPayload extends S.Opaque<RulesetPayload, { readonly brand: u
 
 export declare namespace RulesetPayload {
   /**
-   * The plain ruleset body accepted by `Ruleset.upsert`, so a caller can pass an object literal.
+   * The plain ruleset body accepted by `upsert` on {@link Ruleset}, so a caller can pass an object literal.
    *
+   * @see {@link RulesetPayload} for the schema that checks fields such as `name` and `target`
    * @category models
    */
   export interface Encoded {

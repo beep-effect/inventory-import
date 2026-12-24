@@ -32,8 +32,9 @@ import {
   replaySentence
 } from "./CheckReplay.schema.ts"
 import type { PartitionId } from "./CiPartition.schema.ts"
+import { bareJobName } from "./CiPartition.schema.ts"
 import { partitions } from "./CiPartitions.data.ts"
-import { allocates, planFor } from "./CiPlan.rules.ts"
+import { allocates, planFor, verificationSelection } from "./CiPlan.rules.ts"
 import { lockReach } from "./LockReach.rules.ts"
 import type { TaskSpec } from "./TaskInputs.schema.ts"
 
@@ -54,6 +55,7 @@ interface EvaluatedCommit {
   readonly pull: number
   readonly commit: string
   readonly runs: ReadonlyArray<CheckRun>
+  readonly selection: ReturnType<typeof verificationSelection>
   readonly rows: ReadonlyArray<ReplayRow>
 }
 
@@ -82,7 +84,11 @@ const skipsForDiff = Effect.fnUntraced(function* (input: {
   readonly taskReads: ReadonlyArray<TaskRead>
   readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
-}): Effect.fn.Return<(job: ProfileJob) => boolean, RepoError, Repo> {
+}): Effect.fn.Return<
+  { readonly skips: (job: ProfileJob) => boolean; readonly selection: ReturnType<typeof verificationSelection> },
+  RepoError,
+  Repo
+> {
   const atHead = yield* packagesAt({ rev: input.head, blobText: input.blobText })
   const atBase = yield* packagesAt({ rev: input.base, blobText: input.blobText })
   const packages = unionPackages(atHead, atBase)
@@ -96,7 +102,10 @@ const skipsForDiff = Effect.fnUntraced(function* (input: {
     lock
   })
   const plan = planFor({ event: "pull_request", change, table: partitions })
-  return (job) => !allocates({ plan, partition: jobPartition[job] })
+  return {
+    skips: (job: ProfileJob) => !allocates({ plan, partition: jobPartition[job] }),
+    selection: verificationSelection({ plan, change })
+  }
 })
 
 const betweenSkips = Effect.fnUntraced(function* (input: {
@@ -110,7 +119,7 @@ const betweenSkips = Effect.fnUntraced(function* (input: {
   const diff = yield* runGit(["diff", "--name-only", "-z", input.from, input.to, "--"])
   const changedFiles = yield* readEntries(diff)
   if (!A.isReadonlyArrayNonEmpty(changedFiles)) return true
-  const skips = yield* skipsForDiff({
+  const { skips } = yield* skipsForDiff({
     base: input.from,
     head: input.to,
     changedFiles,
@@ -284,7 +293,14 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const base = yield* readLine(merge)
       const diff = yield* runGit(["diff", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const skips = yield* skipsForDiff({ base, head: commit, changedFiles, taskReads, taskSpecs, blobText })
+      const { skips, selection } = yield* skipsForDiff({
+        base,
+        head: commit,
+        changedFiles,
+        taskReads,
+        taskSpecs,
+        blobText
+      })
       const rows = A.map(ProfileJob.literals, (job) =>
         ReplayRow.make({
           pull,
@@ -294,12 +310,35 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
           conclusion: lastConclusion({ runs, job })
         })
       )
-      return O.some({ pull, commit, runs, rows })
+      return O.some({ pull, commit, runs, rows, selection })
     }),
     { concurrency: 8 }
   )
   const evaluated = A.getSomes(perCommit)
   const rows = yield* resolveFlakes({ evaluated, taskReads, taskSpecs, blobText })
+  // These suites used to share the plan job. A red job is a lead for a log review, not proof a caller failed.
+  const omitted = A.filter(evaluated, (entry) => !entry.selection.savedCallers)
+  const inline = A.filter(evaluated, (entry) => entry.selection.inline)
+  const reds = (name: string) => (entries: ReadonlyArray<EvaluatedCommit>) =>
+    A.map(
+      A.filter(entries, (entry) =>
+        A.some(
+          entry.runs,
+          (run) =>
+            bareJobName(run.name) === name &&
+            O.exists(run.conclusion, (result) => result === "failure" || result === "timed_out")
+        )
+      ),
+      (entry) => `#${entry.pull}@${entry.commit}`
+    )
+  const planReds = reds("The plan of this run")(omitted)
+  const domainReds = reds("Domain verification")(inline)
+  yield* Console.log(
+    `Saved callers: ${omitted.length} omitted, ${planReds.length} red plans to inspect: ${A.join(planReds, ", ")}`
+  )
+  yield* Console.log(
+    `Domain verification: ${inline.length} moved inline, ${domainReds.length} historical failures to inspect: ${A.join(domainReds, ", ")}`
+  )
   const lines = replayLines(rows)
   const span = O.match(O.all([A.last(merges), A.head(merges)]), {
     onNone: () => "",

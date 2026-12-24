@@ -39,6 +39,8 @@ import {
   MemoryFloor,
   Width,
   ciMemoryWaitLimit,
+  hostRunEnv,
+  limitByPartition,
   memoryFloorOf,
   memoryPollEvery,
   memoryShort,
@@ -179,7 +181,18 @@ export const turboWords = (input: {
   const before = runnerWords(input.args)
   const after = A.drop(input.args, before.length)
   return [
-    ...A.filter(before, (arg) => !ownFlag(arg)),
+    // A partition ceiling can replace a caller width. Leave task flags after the separator alone.
+    ...A.filter(
+      before,
+      (arg, index) =>
+        !ownFlag(arg) &&
+        (A.isReadonlyArrayEmpty(input.widthArgs) ||
+          !(
+            Str.startsWith("--concurrency=")(arg) ||
+            arg === "--concurrency" ||
+            O.contains(A.get(before, index - 1), "--concurrency")
+          ))
+    ),
     "--continue",
     "--summarize",
     ...input.widthArgs,
@@ -230,7 +243,7 @@ const waitForMemory = Effect.fnUntraced(function* ({
  * starts at once; under it, it prints one line saying it waits, with the floor and the reading, reads the memory again
  * every `memoryPollEvery`, and starts when available memory is back at the floor, printing one line more. A run on CI
  * waits at most `ciMemoryWaitLimit`, then starts and says so. A run whose host's memory cannot be read starts at once,
- * held by no floor, and its memory is none. Only memory is waited for: CPUs are shared and never waited for.
+ * held by no floor, and its memory is none. The run takes its host slot before this wait.
  *
  * @category programs
  */
@@ -274,14 +287,13 @@ interface CheckRunInput {
   readonly args: ReadonlyArray<string>
   readonly run?: HostRun
   readonly lanes?: number
+  readonly partitionWidth?: O.Option<number>
   readonly memory?: Gate
 }
 
 /**
  * Place a run among the host's: only turbo is given widths, and any other command (`check run -- <command>`) runs as
- * it is written. A turbo run waits while memory is under the floor, before it is counted, unless its caller already
- * waited for it; it is counted among the host's until it ends, unless its caller counted it, and takes its part of
- * the widths when it is not alone.
+ * it is written. A turbo run joins before waiting for memory. Parallel lanes reuse both decisions.
  */
 const placeRun = Effect.fnUntraced(function* (
   input: CheckRunInput & { readonly command: string }
@@ -290,15 +302,16 @@ const placeRun = Effect.fnUntraced(function* (
   if (input.command !== "turbo")
     return { host: O.none(), gate: { start: O.none(), waited: Duration.zero }, run: uncountedRun, widths: O.none() }
   const readings = yield* budget.readings
-  const gate = input.memory ?? (yield* memoryGate(readings))
   const run = input.run ?? (yield* budget.joined)
-  const widths = runWidths({
+  const gate = input.memory ?? (yield* memoryGate(readings))
+  const budgeted = runWidths({
     args: A.drop(input.args, 1),
     host: readings,
     run,
     lanes: input.lanes ?? 1,
     ...O.match(gate.start, { onNone: () => ({}), onSome: (memory) => ({ memory }) })
   })
+  const widths = limitByPartition({ widths: budgeted, limit: input.partitionWidth ?? O.none(), cpus: readings.cpus })
   yield* Console.log(widthsSentence({ widths, run }))
   return { host: O.some(readings), gate, run, widths: O.some(widths) }
 })
@@ -488,13 +501,13 @@ const pruneRecords = Effect.fnUntraced(function* (after: ReadonlyArray<Entry>): 
  * **Details**
  *
  * A turbo run is given the host's widths (`runWidths`): `--concurrency` unless the caller gave its own, and
- * `VITEST_MAX_WORKERS` for every task unless the environment already sets it. Check runs at the same time on one host
+ * `VITEST_MAX_WORKERS` for every task unless the environment already sets it. Runs without a slot
  * share those widths, and a caller's ceilings cap them. A run counts itself among the host's (`HostBudget.joined`)
  * unless its caller already did and says so with `run`: `check laws` joins once and gives each of its turbo runs that
  * run and how many turbo runs (`lanes`) split its part.
  *
- * Before it joins, a turbo run waits while the host's available memory is under the floor (`memoryGate`), so a run
- * that waits takes no part of the others' widths; once it starts, turbo starts no more tasks at once than the memory
+ * After joining, a turbo run waits while available memory is under the floor (`memoryGate`).
+ * Once it starts, turbo starts no more tasks at once than the memory
  * above the floor carries. A caller that already waited (`check laws`, once for its lanes) gives what it read as
  * `memory`.
  *
@@ -544,7 +557,15 @@ export const checkRunIn = Effect.fn("Check.run")(function* (
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
-      env: { ...O.match(placed.widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...threads, ...cache.env },
+      env: {
+        ...O.match(placed.host, {
+          onNone: () => ({}),
+          onSome: (readings) => hostRunEnv({ readings, run: placed.run })
+        }),
+        ...O.match(placed.widths, { onNone: () => ({}), onSome: vitestWidthEnv }),
+        ...threads,
+        ...cache.env
+      },
       extendEnv: true,
       killSignal: "SIGINT",
       forceKillAfter: turboGrace

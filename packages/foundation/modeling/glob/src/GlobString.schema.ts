@@ -84,6 +84,7 @@ const GlobStringChecks = S.makeFilterGroup(
  * S.is(GlobString)("src\\*.ts") // => false
  * ```
  *
+ * @see {@link GlobString.Encoded} for the glob string supplied as a string
  * @category models
  */
 export const GlobString = S.String.check(GlobStringChecks).pipe(
@@ -99,6 +100,7 @@ export declare namespace GlobString {
   /**
    * `GlobString` as it is encoded.
    *
+   * @see {@link GlobString} for the schema that checks the glob string supplied as a string
    * @category models
    */
   export type Encoded = string

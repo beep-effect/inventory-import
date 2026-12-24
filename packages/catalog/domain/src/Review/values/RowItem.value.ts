@@ -21,6 +21,7 @@ import { RowPart } from "./RowPart.value.ts"
  * One item a row of the file holds: which of the row's items it is, with the file's own word for it, and its values
  * by field. A row that is one item has no part.
  *
+ * @see {@link RowItem.Encoded} for the `part` and `file` fields
  * @category models
  */
 export class RowItem extends S.Opaque<RowItem, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace RowItem {
   /**
    * The `RowItem` shape as it is encoded.
    *
+   * @see {@link RowItem} for the schema that checks the `part` and `file` fields
    * @category models
    */
   export interface Encoded {

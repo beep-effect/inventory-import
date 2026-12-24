@@ -1,5 +1,5 @@
 /**
- * The in-memory resource registry the infra tests evaluate a deploy program in: every provider is a stand-in, the
+ * The in-memory resource registry the infra tests evaluate a deploy program in: providers are local or stand-ins, the
  * settings are the test's own, and nothing is read from or sent to an account.
  *
  * @packageDocumentation
@@ -25,10 +25,6 @@ const collections = {
   get: () => undefined,
   providers: {}
 } satisfies Cloudflare.Providers["Service"]
-
-const randomProvider = Context.Service<Alchemy.Provider<Alchemy.Random>, { readonly Type: string }>()(
-  Alchemy.Random.Type
-)
 
 /** The provider service of a Worker, which a test may stand in for. */
 export const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, ProviderService>()(
@@ -60,8 +56,11 @@ export const declarationLayer = ({
     Layer.succeed(Neon.Providers, collections),
     Layer.succeed(Stripe.Providers, collections),
     Layer.succeed(GitHub.Providers, collections),
-    Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
-    Layer.mock(workerProvider, {}),
+    // A binding inspects the provider registration even when no resource is applied. The local bucket
+    // and random providers have no remote clients. Unknown types fall through to the alias scan.
+    Alchemy.RandomProvider(),
+    Cloudflare.R2.ProviderLocal(),
+    Layer.mock(workerProvider, { aliases: [] }),
     TestConsole.layer,
     Path.layer,
     ConfigProvider.layer(ConfigProvider.fromUnknown(env)),

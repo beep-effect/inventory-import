@@ -9,6 +9,7 @@ import { Proposal as ContractProposal } from "@inventory/catalog-contract/Import
 /**
  * The review and HTTP share one schema.
  *
+ * @see {@link Proposal.Encoded} for the `ContractProposal.Encoded` input for Proposal
  * @category models
  */
 export const Proposal = ContractProposal
@@ -17,6 +18,7 @@ export declare namespace Proposal {
   /**
    * The `Proposal` shape as it is encoded.
    *
+   * @see {@link Proposal} for the schema that checks the `ContractProposal.Encoded` input for Proposal
    * @category models
    */
   export type Encoded = ContractProposal.Encoded

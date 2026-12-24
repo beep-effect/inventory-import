@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  * caller.clientId // => 1
  * ```
  *
+ * @see {@link McpCallerIdentity.Encoded} for the `clientId` and `sessionId` fields
  * @category models
  */
 export class McpCallerIdentity extends S.Opaque<McpCallerIdentity, { readonly brand: unique symbol }>()(
@@ -68,6 +69,7 @@ export declare namespace McpCallerIdentity {
   /**
    * Encoded representation of {@link McpCallerIdentity}.
    *
+   * @see {@link McpCallerIdentity} for the schema that checks the `clientId` and `sessionId` fields
    * @category models
    */
   export interface Encoded {
@@ -113,6 +115,7 @@ export const CurrentMcpCaller = Context.Reference<O.Option<McpCallerIdentity>>($
  * McpDispatchAnchor.make("anchor-1") // => "anchor-1"
  * ```
  *
+ * @see {@link McpDispatchAnchor.Encoded} for the mcp dispatch anchor supplied as a string
  * @category models
  */
 export const McpDispatchAnchor = S.NonEmptyString.pipe(
@@ -128,6 +131,7 @@ export declare namespace McpDispatchAnchor {
   /**
    * Encoded representation of {@link McpDispatchAnchor}.
    *
+   * @see {@link McpDispatchAnchor} for the schema that checks the mcp dispatch anchor supplied as a string
    * @category models
    */
   export type Encoded = string

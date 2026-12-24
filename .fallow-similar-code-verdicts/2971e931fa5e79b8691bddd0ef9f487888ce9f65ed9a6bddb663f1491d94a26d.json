@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2971e931fa5e79b8691bddd0ef9f487888ce9f65ed9a6bddb663f1491d94a26d",
+  "review_key": "similar-code:review:v1:d77d21acf5dd8ab83c4631f3852f491a45bccb4f666212f797acb53308fd2bd7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tell.deliveryLine reports jobs for a pull request and treats SendFailed as a skip on standard output so other notifications can proceed. Wake.deliveryLine reports the lease generation and writes SendFailed to standard error when the sweep cannot reach the holder. Sharing the formatter would couple two different delivery policies."
+}

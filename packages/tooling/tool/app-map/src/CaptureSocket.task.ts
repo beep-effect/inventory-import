@@ -18,7 +18,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { GraphQLSchema } from "graphql"
-import type { BrowserContext, WebSocketRoute } from "playwright-core"
+import type { BrowserContext } from "playwright-core"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -27,6 +27,10 @@ import type { Refusal } from "./CaptureRefusals.task.ts"
 import { ignoredSocket } from "./CaptureRefusals.task.ts"
 import { Decision } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
+import { openOwnerSocket } from "./OwnerSocket.task.ts"
+import type { PageSocket, SocketPeer } from "./PageSocket.service.ts"
+import { PageSockets } from "./PageSocket.service.ts"
+import { PageSocketsLive } from "./PageSocket.task.ts"
 import type { RecordJournalShape } from "./RecordJournal.service.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
@@ -34,7 +38,6 @@ import { hasDuplicateKeys } from "./StrictJson.rules.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { routeWebSockets } from "./internal/routes.ts"
 
 class GraphqlFrame extends S.Opaque<GraphqlFrame, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -247,16 +250,16 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     stop(uncertain)
   }
 
-  const handle = Effect.fnUntraced(function* (page: WebSocketRoute): Effect.fn.Return<void> {
+  const handle = Effect.fnUntraced(function* (page: PageSocket): Effect.fn.Return<void> {
     const messages = yield* Queue.dropping<string>(32)
     const ended = Deferred.makeUnsafe<void>()
-    const url = page.url()
+    const url = page.url
     const parsed = URL.parse(url)
-    const [protocol, ...others] = page.protocols()
+    const [protocol, ...others] = page.protocols
     const modern = protocol === "graphql-transport-ws"
     const active = MutableHashSet.empty<string>()
     let phase: Phase = Phase.Enum.Opening
-    let downstream: WebSocketRoute | undefined
+    let downstream: (SocketPeer & { readonly terminate: () => void }) | undefined
     let closed = false
 
     const finish = () => {
@@ -268,21 +271,17 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       return true
     }
 
-    const closePage = (code: number) => Effect.tryPromise({ try: () => page.close({ code }), catch: () => uncertain })
-
     const close = (code: number) =>
       Effect.suspend(() => {
         if (!finish()) return Effect.void
-        const server = downstream
-        // Native browser sockets accept 1000 or application close codes from JavaScript.
-        const closeServer =
-          server === undefined
-            ? Effect.void
-            : Effect.tryPromise({ try: () => server.close({ code: 1000 }), catch: () => uncertain })
-        return Effect.all([closeServer, closePage(code)], { concurrency: 2, discard: true })
+        return Effect.all([downstream?.close({ code: 1000 }) ?? Effect.void, page.close({ code })], {
+          concurrency: 2,
+          discard: true
+        })
       }).pipe(Effect.catch(() => Effect.sync(stopAll)))
 
     const dispose = () => {
+      downstream?.terminate()
       fork(close(1000))
     }
 
@@ -320,15 +319,27 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     const untilEnded = <E>(decision: Effect.Effect<Decision, E>): Effect.Effect<O.Option<Decision>, E> =>
       decision.pipe(Effect.asSome, Effect.raceFirst(Deferred.await(ended).pipe(Effect.as(O.none<Decision>()))))
 
-    // The server's side of the socket, which closes the page's side when it closes.
-    const openServer = (): WebSocketRoute => {
-      const server = page.connectToServer()
-      downstream = server
-      server.onClose((code) => {
-        if (finish()) fork(closePage(code ?? 1000).pipe(Effect.catch(() => Effect.sync(stopAll))))
-      })
-      return server
-    }
+    // Begin the handshake only after the endpoint decision. A page may disappear while cookies are read.
+    const openServer = openOwnerSocket({ page, halted: () => closed || halted() }).pipe(
+      Effect.tap((server) =>
+        Effect.sync(() => {
+          downstream = server
+          server.onClose(() => {
+            finish()
+          })
+        })
+      ),
+      Effect.asSome,
+      Effect.catch(() =>
+        Effect.sync(() => {
+          if (finish()) {
+            page.failed()
+            page.ended({ code: 1006, reason: "", clean: false })
+          }
+          return O.none<SocketPeer>()
+        })
+      )
+    )
 
     // A frame from the page waits in the socket's queue, unless it is no text, too long, or one too many.
     const queueFrame = (message: string | Buffer) => {
@@ -400,7 +411,9 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
         reason: "The live read is outside the capture policy."
       })
       if (!passed) return
-      const server = openServer()
+      const connection = yield* openServer
+      if (O.isNone(connection)) return
+      const server = connection.value
       server.onMessage((message) => {
         if (closed || halted()) return
         if (!P.isString(message) || message.length > maximumFrameLength)
@@ -433,7 +446,9 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       })
       if (!passed) return
 
-      const server = openServer()
+      const connection = yield* openServer
+      if (O.isNone(connection)) return
+      const server = connection.value
       // Forward a reply to an operation the browser started; false when the reply is no such thing.
       const operationReply = ({
         frame,
@@ -560,7 +575,16 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
 
     if (halted()) return yield* close(1000)
     MutableHashSet.add(sockets, dispose)
-    page.onClose(dispose)
+    page.onClose((code, reason) => {
+      if (!page.active()) {
+        downstream?.terminate()
+        finish()
+        return
+      }
+      if (!finish()) return
+      if (downstream === undefined) return page.ended({ code, reason, clean: false })
+      fork(downstream.close({ code, reason }).pipe(Effect.catch(() => Effect.sync(stopAll))))
+    })
     page.onMessage(queueFrame)
 
     // A socket on one of the target's hosts may be one the target ignores, which is refused without counting toward
@@ -578,29 +602,12 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     return yield* serveGraphql()
   })
 
-  // Capture answers every page request from Node, so a page of a loopback or private target has no address of its own
-  // and Chrome's local network checks would block the socket it opens to its own host. Only the target's hosts get
-  // the permission; every socket still meets this route. Chrome grants it to a secure origin only, so an `http://`
-  // origin on a host that is not loopback is refused, and a page there could not be given it anyway: that refusal is
-  // let go, a refusal for an `https://` origin is not.
-  yield* Effect.forEach(
-    A.flatMap(target.hosts, (host) => A.map(["http://", "https://"], (scheme) => scheme + host)),
-    (origin) => {
-      const grant = Effect.tryPromise({
-        try: () => context.grantPermissions(["local-network-access"], { origin }),
-        catch: () => "Could not let the target's pages reach their own host's sockets."
-      })
-      return Str.startsWith(origin, "https://")
-        ? grant
-        : Effect.ignore(grant, { log: "Debug", message: "An insecure origin cannot be given local network access" })
-    },
-    { discard: true, concurrency: "unbounded" }
-  )
-  yield* routeWebSockets({
-    context,
-    failure: "Could not install the capture WebSocket guard.",
-    handle: (page) => handle(page).pipe(Effect.catchCause(() => Effect.sync(stopAll)))
-  })
+  yield* PageSockets.use((bridge) =>
+    bridge.install({
+      context,
+      handle: (page) => handle(page).pipe(Effect.catchCause(() => Effect.sync(stopAll)))
+    })
+  ).pipe(Effect.provideService(PageSockets, PageSocketsLive))
   context.once("close", () => {
     stopped = true
     for (const close of A.fromIterable(sockets)) close()

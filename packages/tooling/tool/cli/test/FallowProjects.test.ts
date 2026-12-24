@@ -56,7 +56,19 @@ describe("laws fallow-projects", () => {
       const report = yield* inTree(
         {
           ...tree,
-          ".fallowrc.jsonc": fallowrc(["packages/a/tsconfig.json", "packages/gone/tsconfig.json", "tsconfig.json"])
+          ".gitignore": "node_modules\n",
+          "scratchpad/node_modules/x/tsconfig.json": json({ include: ["src"] }),
+          ".fallowrc.jsonc": json({
+            ignorePatterns: [],
+            typeAware: {
+              projects: [
+                "packages/a/tsconfig.json",
+                "packages/gone/tsconfig.json",
+                "tsconfig.json",
+                "scratchpad/tsconfig.json"
+              ]
+            }
+          })
         },
         inRepository
       )

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36afa921c02a0fa1d24532fce73af4c19787c66a436663911986ad45eb72826d",
+  "review_key": "similar-code:review:v1:0dc0d90be2195b4825a9d326fe56b4d611174c5479f5f33c45ff4b02a740b940",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain takes a timeout, has no concurrency or timing output and disables the shared cache. modelPart allows 60 minutes, runs two tasks concurrently, records timings, shares the cache and accepts a property policy."
+}

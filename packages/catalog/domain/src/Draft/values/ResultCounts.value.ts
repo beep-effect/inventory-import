@@ -21,10 +21,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * No confirm is recorded yet, the confirm's items are being written, or they are written and counted
  *
- * **Details**
- *
- *
- *
+ * @see {@link ResultCountsKind.Encoded} for the input alternatives including `"NotConfirmed"` and `"Writing"`
  * @category models
  */
 export const ResultCountsKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).pipe(
@@ -37,6 +34,7 @@ export declare namespace ResultCountsKind {
   /**
    * The `ResultCountsKind` shape as it is encoded.
    *
+   * @see {@link ResultCountsKind} for the schema that distinguishes the cases including `"NotConfirmed"` and `"Writing"`
    * @category models
    */
   export type Encoded = "NotConfirmed" | "Writing" | "Written"
@@ -104,6 +102,7 @@ class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
  *
  * The Result step's numbers for an import, read back from what is stored.
  *
+ * @see {@link ResultCounts.Encoded} for the cases tagged `NotConfirmed` and `Writing` among others
  * @category models
  */
 export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConfirmed, Writing, Written)).pipe(
@@ -120,6 +119,7 @@ export declare namespace ResultCounts {
   /**
    * The `ResultCounts` shape as it is encoded.
    *
+   * @see {@link ResultCounts} for the schema that checks the cases tagged `NotConfirmed` and `Writing` among others
    * @category models
    */
   export type Encoded =

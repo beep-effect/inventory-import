@@ -2,7 +2,7 @@
 status: open
 started: 2026-12-05
 template: probe
-libraries: @alchemy.run/aws, @alchemy.run/gcp, neo4j-driver
+libraries: neo4j-driver, @alchemy.run/gcp
 ---
 
 # ontology

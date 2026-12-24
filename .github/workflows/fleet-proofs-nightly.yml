@@ -7,7 +7,7 @@ name: Proofs, every night
 # changed under them (the runner's image, a solver that answers otherwise) shows here. Seven jobs: the proofs, the
 # search and the fold; the walks; the review's mutants but the slow one (four shards); the slow one alone; the access
 # model's mutants (two shards); the usage model's mutants; the mutants of the packages with no proof (the contracts and
-# the review). A failure of any
+# the review). On main, a failure of any
 # of them opens one issue, or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through
 # `gh api`; each job installs first, so the step can run). GitHub turns a schedule off, without a word, after 60 days
 # in which a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
@@ -46,12 +46,12 @@ jobs:
         timeout-minutes: 15
         run: bunx turbo run test --filter=@inventory/catalog-domain --force --summarize
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci nightly-failed "The nightly run of the model's proofs and search failed"
@@ -82,12 +82,12 @@ jobs:
         timeout-minutes: 70
         run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -125,12 +125,12 @@ jobs:
         # them, and its failure stopped this run every night from 2026-11-23 to 2026-11-25 (issue 7).
         run: bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize -- --jobs 4 --except row-open --shard ${{ matrix.shard }}
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci nightly-failed "The nightly run of the model's mutants (shard ${{ matrix.shard }}) failed"
@@ -163,12 +163,12 @@ jobs:
         timeout-minutes: 70
         run: bunx turbo run mutants --filter=@inventory/access-domain --force --summarize -- --jobs 4 --shard ${{ matrix.shard }}
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci nightly-failed "The nightly run of the access model's mutants (shard ${{ matrix.shard }}) failed"
@@ -200,12 +200,12 @@ jobs:
         # The usage model's package only, as above: the flags after `--` are its runner's.
         run: bunx turbo run mutants --filter=@inventory/usage-domain --force --summarize -- --jobs 4
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci nightly-failed "The nightly run of the usage model's mutants failed"
@@ -239,12 +239,12 @@ jobs:
           --filter=@inventory/knowledge-contract --filter=@inventory/knowledge-domain
           -- --jobs 4
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci nightly-failed "The nightly run of the story-only mutants failed"
@@ -281,13 +281,40 @@ jobs:
         timeout-minutes: 70
         run: bun run beep mutants packages/catalog/domain --only row-open --jobs 1 --nice 0 --proof-limit 3600 --timeout 4200
       - name: Install GitHub CLI for failure reporting
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bun run beep ci nightly-failed "The nightly run of the model's slow mutant (row-open) failed: not held, or out of time (its log says which)"
+
+  recovery:
+    name: Record a passing night of proofs
+    needs: [proofs, explore, mutants, access-mutants, usage-mutants, story-mutants, slow-mutant]
+    if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup-fleet-tools
+        with:
+          gh: "true"
+      - name: Close the issue after all matrices and standalone jobs pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHT_RESULTS: ${{ join(needs.*.result, ',') }}
+        run: bun run beep ci night-green

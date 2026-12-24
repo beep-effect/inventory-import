@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * `position` is 1-based and counts hidden sheets. `rowCount` counts rows with at least one non-empty cell, title rows
  * included.
  *
+ * @see {@link SheetSummary.Encoded} for fields such as `name` and `position`
  * @category models
  */
 export class SheetSummary extends S.Opaque<SheetSummary, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace SheetSummary {
   /**
    * The `SheetSummary` shape as it is encoded.
    *
+   * @see {@link SheetSummary} for the schema that checks fields such as `name` and `position`
    * @category models
    */
   export interface Encoded {

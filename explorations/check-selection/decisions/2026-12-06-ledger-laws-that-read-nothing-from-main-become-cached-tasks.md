@@ -2,7 +2,7 @@
 type: Decision
 title: "The ledger laws that read nothing from main become cached tasks with inputs"
 date: 2026-12-06
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/check-selection#3
@@ -12,6 +12,8 @@ options:
   - "Leave as they are"
 recommended: "Cached tasks with inputs"
 answer: "Cached tasks with inputs"
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-24-shared-law-parse"
 ---
 
 # The ledger laws that read nothing from main become cached tasks with inputs

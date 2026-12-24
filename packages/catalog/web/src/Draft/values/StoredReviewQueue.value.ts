@@ -18,6 +18,7 @@ import { ReviewActEntry } from "./ReviewActEntry.value.ts"
  *
  * The queue as a browser keeps it. None is no entry.
  *
+ * @see {@link StoredReviewQueue.Encoded} for the ordered review entries or `null` for no saved queue
  * @category models
  */
 export const StoredReviewQueue = ReviewActEntry.pipe(
@@ -33,6 +34,7 @@ export declare namespace StoredReviewQueue {
   /**
    * The encoded form accepted by the `StoredReviewQueue` schema.
    *
+   * @see {@link StoredReviewQueue} for the schema that checks the ordered review entries or `null` for no saved queue
    * @category models
    */
   export type Encoded = ReadonlyArray<ReviewActEntry.Encoded> | null

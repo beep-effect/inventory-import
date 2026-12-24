@@ -18,6 +18,7 @@ import { Leave } from "./Leave.value.ts"
  *
  * Work the atoms run after an editor's step: send a save, move focus as the person left, log a stored edit.
  *
+ * @see {@link Intent.Encoded} for the input alternatives including `Save.Encoded` and `Move.Encoded`
  * @category models
  */
 export const Intent = S.TaggedUnion({
@@ -98,6 +99,7 @@ export declare namespace Intent {
   /**
    * Encoded form of {@link Intent}.
    *
+   * @see {@link Intent} for the schema that distinguishes the cases including `Save.Encoded` and `Move.Encoded`
    * @category models
    */
   export type Encoded = Save.Encoded | Move.Encoded | Log.Encoded

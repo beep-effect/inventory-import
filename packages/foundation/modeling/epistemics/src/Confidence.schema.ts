@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  * Confidence.make(0) // => 0
  * ```
  *
+ * @see {@link Confidence.Encoded} for the confidence supplied as a number
  * @category models
  */
 export const Confidence = UnitInterval.pipe(
@@ -38,6 +39,7 @@ export declare namespace Confidence {
   /**
    * Encoded representation of {@link Confidence}.
    *
+   * @see {@link Confidence} for the schema that checks the confidence supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -61,6 +63,7 @@ export declare namespace Confidence {
  * report.value // => 0
  * ```
  *
+ * @see {@link ReportedConfidence.Encoded} for fields such as `_tag` and `value`
  * @category models
  */
 export class ReportedConfidence extends S.Opaque<ReportedConfidence, { readonly brand: unique symbol }>()(
@@ -82,6 +85,7 @@ export declare namespace ReportedConfidence {
   /**
    * Encoded representation of {@link ReportedConfidence}.
    *
+   * @see {@link ReportedConfidence} for the schema that checks fields such as `_tag` and `value`
    * @category models
    */
   export interface Encoded {

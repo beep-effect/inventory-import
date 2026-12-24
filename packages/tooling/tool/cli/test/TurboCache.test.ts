@@ -196,6 +196,11 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       const files = yield* turboFiles
       const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
+      const companion = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, "companion-links:check")) : []
+      )
+      expect(A.map(companion, (task) => task.cache)).toEqual([O.some(false)])
+      expect(A.map(companion, (task) => task.dependsOn)).toEqual([O.some([installedTask])])
       // The seven documentation laws of a package run in one task, so it waits for what each of them waited for: the
       // package's model, and every package's for the links law. Its outputs are the seven files they wrote, and no
       // task of one law is left beside it.
@@ -218,6 +223,20 @@ layer(here)("turbo's results, shared between machines", (it) => {
         mode: "jit",
         globs: [".data/docs/model.sha256"]
       })
+    })
+  )
+
+  it.effect(
+    "a replay restores both the static reference and the workspace model its browser test reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const site = A.findFirst(files, (config) => config.file === "apps/docs/turbo.json").pipe(O.getOrThrow).decoded
+      const build = site.tasks["build"]
+      expect(build?.cache).toEqual(O.none())
+      expect(build?.outputs.pipe(O.getOrThrow)).toEqual(
+        expect.arrayContaining(["dist/**", "$TURBO_ROOT$/.data/docs/model.json"])
+      )
+      expect(site.tasks["test:reference"]?.dependsOn.pipe(O.getOrThrow)).toContain("build")
     })
   )
 
@@ -529,11 +548,37 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(A.filter(named, (task) => !A.contains(laws, task))).toEqual([])
       expect(A.filter(named, (task) => A.contains(run, task))).toEqual([])
       expect(run).toContain("@beep/repo-cli#ledger-laws:check")
-      expect(A.length(run)).toBe(A.length(laws) - A.length(named))
+      expect(run).toContain("@beep/repo-cli#shared-laws:check")
+      expect(A.length(run)).toBe(A.length(laws) - A.length(named) - 20)
     })
   )
 
-  // The laws that read no ledger and nothing of main leave the one uncached task and are each replayed while the files they read are unchanged. A code law reads the code git would commit, the kit's
+  it.effect(
+    "keeps the inputs that can break a law beside ignored examples and scratch dependencies",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const cli = A.findFirst(files, (config) => config.file === "packages/tooling/tool/cli/turbo.json").pipe(
+        O.getOrThrow
+      ).decoded
+      const inputs = (task: string) => cli.tasks[task]?.inputs.pipe(O.getOrThrow)
+      for (const task of ["patches:prove", "lockfile:check"]) {
+        expect(inputs(task)).toContain("$TURBO_ROOT$/packages/patches/**")
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt")
+      }
+      expect(inputs("lockfile:check")).toContain("$TURBO_ROOT$/packages/**/package.json")
+      for (const task of ["tags:check", "fallow-projects:check"]) {
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/scratchpad/**/node_modules/**")
+        expect(inputs(task)).toContain("$TURBO_ROOT$/**/.gitignore")
+      }
+      expect(inputs("tags:check")).toContain("$TURBO_ROOT$/packages/**/test/**/*.{ts,tsx}")
+      expect(inputs("fallow-projects:check")).toContain("$TURBO_ROOT$/**/tsconfig.*.json")
+      for (const task of ["tags:check", "process-exits:check", "conflict-markers:check", "keys:check"]) {
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts")
+      }
+    })
+  )
+
+  // The cached laws keep their own inputs for direct runs. A code law reads the code git would commit, the kit's
   // manifests and the ignore files that decide what git lists; a law that reads any file's name or existence names
   // every file. Each waits for the CLI's `transit`, which folds in the kit and libraries it imports.
   it.effect.each([
@@ -561,7 +606,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
     { law: "squash", reads: "code" },
     { law: "swallow", reads: "code" }
   ])(
-    "$law reads nothing from main, so it is a task of its own, cached on the files it reads ($reads)",
+    "$law keeps its cache inputs ($reads) when it runs alone or with laws reading the same files",
     Effect.fnUntraced(function* ({ law, reads }): Effect.fn.Return<void, RepoError, Repo> {
       const name = `${law}:check`
       const files = yield* turboFiles
@@ -588,10 +633,18 @@ layer(here)("turbo's results, shared between machines", (it) => {
             : ["$TURBO_ROOT$/**"]
         )
       )
-      // It is no longer run with the ledger laws, but as a law of its own.
+      if (reads === "code" || law === "scripts")
+        expect(inputs).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts")
+      // Only the twenty identical tasks move into the shared run.
       expect(LedgerLaw.literals).not.toContain(law)
       const run = yield* lawTasks()
-      expect(run).toContain(`@beep/repo-cli#${name}`)
+      if (reads === "code" && law !== "provenance") {
+        expect(run).not.toContain(`@beep/repo-cli#${name}`)
+        const shared = A.flatMap(files, ({ file, decoded }) =>
+          file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, "shared-laws:check")) : []
+        )
+        expect(shared).toEqual(task)
+      } else expect(run).toContain(`@beep/repo-cli#${name}`)
     })
   )
 
