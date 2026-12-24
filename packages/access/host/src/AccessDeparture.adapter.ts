@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { and, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm"
 
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
@@ -45,9 +45,9 @@ import { writeRefused } from "./internal/storage.ts"
 // An empty scalar result would write NULL to a required column, rolling back the entire batch.
 // No second request can clear someone else's work or sweep a list with outstanding rewrites.
 const guard = Drizzle.statement({
-  Request: DepartureRequest,
+  Request: S.Struct({ request: DepartureRequest, holder: S.NonEmptyString }),
   Result: NoRows,
-  build: ({ db, request }) => {
+  build: ({ db, request: { request, holder } }) => {
     const closed = db
       .select({ slug: organizationDeparture.slug })
       .from(organizationDeparture)
@@ -55,11 +55,18 @@ const guard = Drizzle.statement({
         and(
           eq(organizationDeparture.organizationId, request.organizationId),
           eq(organizationDeparture.slug, request.slug),
+          eq(organizationDeparture.holder, holder),
+          gt(organizationDeparture.expiresAt, sql`unixepoch()`),
           notExists(
             db
               .select({ id: organizationWriter.ticket })
               .from(organizationWriter)
-              .where(eq(organizationWriter.organizationId, request.organizationId))
+              .where(
+                and(
+                  eq(organizationWriter.organizationId, request.organizationId),
+                  or(isNull(organizationWriter.admittedAt), gt(organizationWriter.admittedAt, sql`unixepoch() - 3600`))
+                )
+              )
           ),
           notExists(
             db
@@ -242,13 +249,15 @@ export const accessDeparture = Effect.gen(function* () {
   ]
   return Effect.fn("OrganizationRecords.sweep")(function* ({
     request,
+    holder,
     children
   }: {
+    readonly holder: string
     readonly request: DepartureRequest
     readonly children: ReadonlyArray<(id: OrganizationId) => Pending<NoRows>>
   }): Effect.fn.Return<number, StorageUnavailable> {
     const [, rows] = yield* batch([
-      requireClosed(request),
+      requireClosed({ request, holder }),
       count(undefined),
       ...A.map([...children, ...statements], (statement) => statement(request.organizationId))
     ]).pipe(writeRefused("OrganizationRecords.sweep"))

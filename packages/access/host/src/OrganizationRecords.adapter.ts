@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, asc, eq, exists, isNull, notExists, sql } from "drizzle-orm"
+import { and, asc, eq, exists, gt, isNull, lte, notExists, or, sql } from "drizzle-orm"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
@@ -33,7 +33,7 @@ import { organization } from "./Organization.table.ts"
 import { organizationDeparture } from "./OrganizationDeparture.table.ts"
 import { organizationRecord } from "./OrganizationRecord.table.ts"
 import { organizationWriter } from "./OrganizationWriter.table.ts"
-import { Writer } from "./internal/organizationWriter.ts"
+import { Writer, boundedWrite, releaseWriter } from "./internal/organizationWriter.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly request: DepartureRequest.Encoded }) =>
@@ -47,6 +47,13 @@ const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly
       )
     )
 
+// Single writes have a five-minute deadline and no persistent decision plan. Give a lost RPC
+// a full hour before considering it abandoned. An unsolved decision has no expiry.
+const activeWriter = or(
+  isNull(organizationWriter.admittedAt),
+  gt(organizationWriter.admittedAt, sql`unixepoch() - 3600`)
+)
+
 const beginAt = (trial: boolean) =>
   Drizzle.statement({
     Request: DepartureRequest,
@@ -59,7 +66,13 @@ const beginAt = (trial: boolean) =>
             .select({
               organizationId: organization.id,
               slug: sql<string>`${request.slug}`.as("slug"),
-              running: sql<number>`0`.as("running"),
+              holder: sql<null>`NULL`.as("holder"),
+              expiresAt: sql<number>`0`.as("expiresAt"),
+              unresolved: sql<null>`NULL`.as("unresolved"),
+              abandoned:
+                sql<number>`(SELECT count(*) FROM ${organizationWriter} WHERE ${organizationWriter.organizationId} = ${request.organizationId})`.as(
+                  "abandoned"
+                ),
               repositoryId: sql<null>`NULL`.as("repositoryId"),
               recorded: sql<number>`0`.as("recorded")
             })
@@ -72,7 +85,7 @@ const beginAt = (trial: boolean) =>
                   db
                     .select({ one: sql`1` })
                     .from(organizationWriter)
-                    .where(eq(organizationWriter.organizationId, request.organizationId))
+                    .where(and(eq(organizationWriter.organizationId, request.organizationId), activeWriter))
                 )
               )
             )
@@ -103,79 +116,128 @@ export const departureRun = Effect.gen(function* () {
   const { run } = yield* D1
   const matches = (request: DepartureRequest.Encoded) =>
     and(eq(organizationDeparture.organizationId, request.organizationId), eq(organizationDeparture.slug, request.slug))
+  const Claim = S.Struct({ request: DepartureRequest, holder: S.NonEmptyString })
+  const current = ({ request, holder }: typeof Claim.Encoded) =>
+    and(
+      matches(request),
+      eq(organizationDeparture.holder, holder),
+      gt(organizationDeparture.expiresAt, sql`unixepoch()`)
+    )
+  const deadline = sql<number>`unixepoch() + 600`
   const take = yield* Drizzle.statement({
-    Request: DepartureRequest,
-    Result: S.Array(S.Struct({ recorded: S.Literals([0, 1]), repositoryId: S.OptionFromNullOr(S.NonEmptyString) })),
-    build: ({ db, request }) =>
+    Request: Claim,
+    Result: S.Array(
+      S.Struct({
+        recorded: S.Literals([0, 1]),
+        repositoryId: S.OptionFromNullOr(S.NonEmptyString),
+        unresolved: S.OptionFromNullOr(S.Natural),
+        abandoned: S.Natural
+      })
+    ),
+    build: ({ db, request: { request, holder } }) =>
       db
         .update(organizationDeparture)
-        .set({ running: 1 })
-        .where(and(matches(request), eq(organizationDeparture.running, 0)))
-        .returning({ recorded: organizationDeparture.recorded, repositoryId: organizationDeparture.repositoryId })
+        .set({ holder, expiresAt: deadline })
+        .where(
+          and(
+            matches(request),
+            or(isNull(organizationDeparture.holder), lte(organizationDeparture.expiresAt, sql`unixepoch()`))
+          )
+        )
+        .returning({
+          recorded: organizationDeparture.recorded,
+          repositoryId: organizationDeparture.repositoryId,
+          unresolved: organizationDeparture.unresolved,
+          abandoned: organizationDeparture.abandoned
+        })
   })
-  const update = (fields: { readonly running: 0 } | { readonly recorded: 1 }) =>
-    Drizzle.statement({
-      Request: DepartureRequest,
-      Result: NoRows,
-      build: ({ db, request }) =>
-        db
-          .update(organizationDeparture)
-          .set(fields)
-          .where(and(matches(request), eq(organizationDeparture.running, 1)))
-    })
-  const pin = yield* Drizzle.statement({
-    Request: S.Struct({ request: DepartureRequest, repositoryId: S.NonEmptyString }),
-    Result: S.Array(S.Struct({ repositoryId: S.NonEmptyString })),
-    build: ({ db, request: { request, repositoryId } }) =>
-      db
+  const Update = S.Struct({
+    ...Claim.fields,
+    change: S.Union([
+      S.Struct({ kind: S.Literal("Pin"), repositoryId: S.NonEmptyString }),
+      S.Struct({ kind: S.Literal("Fill"), unresolved: S.Natural }),
+      S.Struct({ kind: S.Literals(["Renew", "Record", "Release"]) })
+    ])
+  })
+  const update = yield* Drizzle.statement({
+    Request: Update,
+    Result: S.Array(S.Struct({ organizationId: OrganizationId })),
+    build: ({ db, request }) => {
+      const { change } = request
+      const fields = () => {
+        switch (change.kind) {
+          case "Release":
+            return { holder: null, expiresAt: 0 }
+          case "Record":
+            return { recorded: 1 }
+          case "Fill":
+            return { unresolved: change.unresolved }
+          case "Pin":
+            return { repositoryId: change.repositoryId }
+          case "Renew":
+            return { expiresAt: deadline }
+        }
+      }
+      return db
         .update(organizationDeparture)
-        .set({ repositoryId })
-        .where(and(matches(request), eq(organizationDeparture.running, 1), isNull(organizationDeparture.repositoryId)))
-        .returning({ repositoryId: organizationDeparture.repositoryId })
+        .set(fields())
+        .where(current(request))
+        .returning({ organizationId: organizationDeparture.organizationId })
+    }
   })
-  const save = yield* update({ recorded: 1 })
-  const release = yield* update({ running: 0 })
   return <Value, E, R>({
     request,
     execute
   }: {
     readonly request: DepartureRequest
     readonly execute: (step: {
+      readonly holder: string
+      readonly abandoned: number
+      readonly unresolved: O.Option<number>
       readonly recorded: boolean
       readonly repositoryId: O.Option<string>
       readonly saveRepository: (repositoryId: string) => Effect.Effect<void, StorageUnavailable>
+      readonly filled: (unresolved: number) => Effect.Effect<void, StorageUnavailable>
       readonly checkpoint: Effect.Effect<void, StorageUnavailable>
+      readonly renew: Effect.Effect<void, StorageUnavailable>
     }) => Effect.Effect<Value, E, R>
   }): Effect.Effect<O.Option<Value>, E | StorageUnavailable, R> =>
-    Effect.acquireUseRelease(
-      run(take(request)).pipe(writeRefused("OrganizationRecords.take"), Effect.map(A.head)),
-      (claimed) =>
-        O.isNone(claimed)
-          ? Effect.succeedNone
-          : Effect.asSome(
-              execute({
-                recorded: claimed.value.recorded === 1,
-                repositoryId: claimed.value.repositoryId,
-                saveRepository: (repositoryId) =>
-                  run(pin({ request, repositoryId })).pipe(
-                    writeRefused("OrganizationRecords.pin"),
-                    Effect.flatMap((rows) =>
-                      A.isReadonlyArrayNonEmpty(rows) && rows[0].repositoryId === repositoryId
-                        ? Effect.void
-                        : Effect.fail(StorageUnavailable.make({ during: "Write" }))
-                    )
-                  ),
-                checkpoint: run(save(request)).pipe(writeRefused("OrganizationRecords.save"), Effect.asVoid)
-              })
-            ),
-      (claimed) =>
-        O.isNone(claimed)
-          ? Effect.void
-          : run(release(request)).pipe(writeRefused("OrganizationRecords.release"), Effect.asVoid)
-    )
+    Effect.suspend(() => {
+      const claim = { request, holder: SecureRandom.uuidV4Unsafe() }
+      const change = (change: (typeof Update.Type)["change"]) =>
+        run(update({ ...claim, change })).pipe(
+          writeRefused("OrganizationRecords.update"),
+          Effect.filterOrFail(A.isReadonlyArrayNonEmpty, () => StorageUnavailable.make({ during: "Write" })),
+          Effect.asVoid
+        )
+      return Effect.acquireUseRelease(
+        run(take(claim)).pipe(writeRefused("OrganizationRecords.take"), Effect.map(A.head)),
+        (claimed) =>
+          O.isNone(claimed)
+            ? Effect.succeedNone
+            : Effect.asSome(
+                execute({
+                  ...claimed.value,
+                  holder: claim.holder,
+                  recorded: claimed.value.recorded === 1,
+                  saveRepository: (repositoryId) => change({ kind: "Pin", repositoryId }),
+                  filled: (unresolved) => change({ kind: "Fill", unresolved }),
+                  checkpoint: change({ kind: "Record" }),
+                  renew: change({ kind: "Renew" })
+                })
+              ),
+        (claimed) =>
+          O.isNone(claimed)
+            ? Effect.void
+            : run(update({ ...claim, change: { kind: "Release" } })).pipe(
+                writeRefused("OrganizationRecords.release"),
+                Effect.asVoid
+              )
+      )
+    })
 })
 
-const admission = (founding: boolean) =>
+const admission = (founding: boolean, decision: boolean) =>
   Drizzle.statement({
     Request: Writer,
     Result: S.Array(S.Struct({ ticket: S.NonEmptyString })),
@@ -186,7 +248,8 @@ const admission = (founding: boolean) =>
           db
             .select({
               organizationId: sql<string>`${request.organizationId}`.as("organizationId"),
-              ticket: sql<string>`${request.ticket}`.as("ticket")
+              ticket: sql<string>`${request.ticket}`.as("ticket"),
+              admittedAt: (decision ? sql<null>`NULL` : sql<number>`unixepoch()`).as("admittedAt")
             })
             .from(sql`(SELECT 1)`)
             .where(
@@ -211,8 +274,9 @@ const admission = (founding: boolean) =>
         .returning({ ticket: organizationWriter.ticket })
   })
 const writerStatements = Effect.gen(function* () {
-  const admit = yield* admission(false)
-  const found = yield* admission(true)
+  const admit = yield* admission(false, false)
+  const decide = yield* admission(false, true)
+  const found = yield* admission(true, true)
   const leave = yield* Drizzle.statement({
     Request: Writer,
     Result: NoRows,
@@ -232,7 +296,7 @@ const writerStatements = Effect.gen(function* () {
     Result: S.Array(S.Struct({ organizationId: OrganizationId })),
     build: sameDeparture
   })
-  return { admit, found, leave, begin, confirmed }
+  return { admit, decide, found, leave, begin, confirmed }
 })
 
 const recordStatements = Effect.gen(function* () {
@@ -293,19 +357,19 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
   OrganizationRecords,
   Effect.gen(function* () {
     const { batch, run } = yield* D1
-    const { admit, found, leave, begin, confirmed } = yield* writerStatements
+    const { admit, decide, found, leave, begin, confirmed } = yield* writerStatements
     const { rememberKeys, list, forget } = yield* recordStatements
-    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding }) =>
+    const write: OrganizationRecordsShape["write"] = ({ organizationId, run: operation, founding, decision }) =>
       Effect.suspend(() => {
         const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
         return Effect.acquireUseRelease(
-          run(founding === true ? found(writer) : admit(writer)).pipe(
+          run(founding === true ? found(writer) : decision === true ? decide(writer) : admit(writer)).pipe(
             writeRefused("OrganizationRecords.admit"),
             Effect.map(A.isReadonlyArrayNonEmpty)
           ),
-          (admitted) => (admitted ? Effect.asSome(operation) : Effect.succeedNone),
+          (admitted) => (admitted ? Effect.asSome(boundedWrite(operation)) : Effect.succeedNone),
           (admitted) =>
-            admitted ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), Effect.asVoid) : Effect.void
+            admitted ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), releaseWriter) : Effect.void
         )
       })
     const close: OrganizationRecordsShape["close"] = Effect.fn("OrganizationRecords.close")(function* (

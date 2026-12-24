@@ -34,7 +34,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { demoInvitation } from "./DemoInvitation.table.ts"
 import { demoInvitationStatements } from "./internal/demoInvitationStatements.ts"
-import { Writer } from "./internal/organizationWriter.ts"
+import { Writer, boundedWrite, releaseWriter } from "./internal/organizationWriter.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const overDatabase = (db: D1Database) => {
@@ -181,8 +181,8 @@ export const demoInvitations = ({
         )
         return yield* Effect.acquireUseRelease(
           claim,
-          () => open,
-          () => run(leave(writer)).pipe(writeRefused("DemoInvitations.leave"), Effect.asVoid)
+          () => boundedWrite(open),
+          () => run(leave(writer)).pipe(writeRefused("DemoInvitations.leave"), releaseWriter)
         )
       })
     )

@@ -124,6 +124,7 @@ export declare namespace DepartureRequest {
  */
 export class DepartureReport extends S.Opaque<DepartureReport, { readonly brand: unique symbol }>()(
   S.Struct({
+    abandoned: S.Natural.pipe(S.annotateKey({ description: "Abandoned writer tickets at admission close" })),
     unresolved: S.Natural.pipe(S.annotateKey({ description: "Historical addresses without a verified owner" })),
     unreadableKeys: S.Natural.pipe(S.annotateKey({ description: "Personal keys with missing or unreadable ownership" }))
   }).pipe($I.annotate("DepartureReport", { description: "Unassigned records retained during departure" }))
@@ -138,6 +139,7 @@ export declare namespace DepartureReport {
    * @category models
    */
   export interface Encoded {
+    readonly abandoned: number
     readonly unresolved: number
     readonly unreadableKeys: number
   }
@@ -157,6 +159,7 @@ export interface OrganizationRecordsShape {
     readonly organizationId: OrganizationId
     /** Only a verified founding may precede the organization's first projected row. */
     readonly founding?: boolean
+    readonly decision?: boolean
     readonly run: Effect.Effect<A, E, R>
   }) => Effect.Effect<O.Option<A>, E | StorageUnavailable, R>
   /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */

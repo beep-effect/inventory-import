@@ -19,7 +19,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { accessDeparture } from "@inventory/access-host/AccessDeparture"
 import { readOrganizationItems, verifyOrganizationKey } from "@inventory/access-host/ApiKeyItems"
 import { organizationKeyConfigId, personalKeyConfigId } from "@inventory/access-host/OrganizationKeys"
-import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
+import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -92,7 +92,7 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       const audit = sql`SELECT * FROM operatorActivity ORDER BY id`.pipe(Effect.orDie)
       const before = yield* audit
       expect(before.length).toBeGreaterThan(0)
-      const premature = yield* sweep({ request, children: [] }).pipe(Effect.flip, Effect.orDie)
+      const premature = yield* sweep({ request, holder: "no-claim", children: [] }).pipe(Effect.flip, Effect.orDie)
       expect(premature.during).toBe("Write")
       const closed = yield* records.close(request)
       expect(closed).toBe(true)
@@ -104,7 +104,11 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
         try: () => other.json(),
         catch: BetterAuthError.fromOperationError("Handle")
       }).pipe(Effect.flatMap(created), Effect.orDie)
-      const unresolved = yield* sweep({ request, children: [] })
+      const runner = yield* departureRun
+      const unresolved = yield* runner({
+        request,
+        execute: ({ holder }) => sweep({ request, holder, children: [] })
+      }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
       expect(unresolved).toBe(1)
       const after = yield* audit
       expect(after).toEqual(before)

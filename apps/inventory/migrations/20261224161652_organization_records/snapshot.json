@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "b5c3dabf-575a-4d34-a02e-08ed942aee11",
+  "id": "318346a4-d666-4c24-ae0a-324466e2219c",
   "prevIds": [
     "d2691ec6-a922-4678-87e2-e717a1555792"
   ],
@@ -2428,7 +2428,37 @@
     },
     {
       "table": "organizationDeparture",
-      "name": "running",
+      "name": "holder",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "expiresAt",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "unresolved",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "abandoned",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -2571,6 +2601,16 @@
       "name": "ticket",
       "type": "text",
       "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationWriter",
+      "name": "admittedAt",
+      "type": "integer",
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -10942,8 +10982,26 @@
     },
     {
       "table": "organizationDeparture",
-      "name": "organizationDeparture_running_encoded",
-      "value": "typeof(\"running\") = 'integer' AND \"running\" IN (0, 1)",
+      "name": "organizationDeparture_holder_encoded",
+      "value": "\"holder\" IS NULL OR (typeof(\"holder\") = 'text' AND \"holder\" <> '')",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "organizationDeparture_expiresAt_encoded",
+      "value": "typeof(\"expiresAt\") = 'integer' AND \"expiresAt\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "organizationDeparture_unresolved_encoded",
+      "value": "\"unresolved\" IS NULL OR (typeof(\"unresolved\") = 'integer' AND \"unresolved\" >= 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "organizationDeparture_abandoned_encoded",
+      "value": "typeof(\"abandoned\") = 'integer' AND \"abandoned\" >= 0",
       "entityType": "checks"
     },
     {
@@ -11028,6 +11086,12 @@
       "table": "organizationWriter",
       "name": "organizationWriter_ticket_encoded",
       "value": "typeof(\"ticket\") = 'text' AND \"ticket\" <> ''",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationWriter",
+      "name": "organizationWriter_admittedAt_encoded",
+      "value": "\"admittedAt\" IS NULL OR (typeof(\"admittedAt\") = 'integer' AND \"admittedAt\" >= 0)",
       "entityType": "checks"
     },
     {

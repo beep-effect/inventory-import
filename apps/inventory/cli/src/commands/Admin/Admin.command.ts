@@ -175,7 +175,7 @@ const remove = Command.make(
       Effect.mapError(() => failed("The site did not return a departure report."))
     )
     yield* Console.log(
-      `Organization removed. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}. ${accountHistory}`
+      `Organization removed. Abandoned writes: ${report.abandoned}. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}. ${accountHistory}`
     )
   })
 ).pipe(

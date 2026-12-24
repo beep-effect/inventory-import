@@ -9,6 +9,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1 } from "@beep/d1/D1"
 import type { Drizzle } from "@beep/d1/Drizzle"
@@ -30,7 +31,11 @@ layer(OrganizationRecordsD1.pipe(Layer.provideMerge(database)), { timeout: "60 s
   (it) => {
     it.effect(
       "keeps historical addresses through retries and closes only the confirmed organization",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, OrganizationRecords | D1 | Drizzle> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StorageUnavailable,
+        OrganizationRecords | D1 | Drizzle | SqlClient.SqlClient
+      > {
         const records = yield* OrganizationRecords
         const rows = A.makeBy(65, (i) =>
           OrganizationRecordKey.make({ organizationId: prairie, aggregate: "Row", instance: `removed/${i}` })
@@ -74,6 +79,15 @@ layer(OrganizationRecordsD1.pipe(Layer.provideMerge(database)), { timeout: "60 s
           .write({ organizationId: prairie, run: Effect.fail("interrupted") })
           .pipe(Effect.flip, Effect.orDie)
         expect(failed).toBe("interrupted")
+        const sql = yield* SqlClient.SqlClient
+        yield* sql`INSERT INTO organizationWriter (organizationId,ticket,admittedAt) VALUES ('org_prairie','interrupted',unixepoch())`.pipe(
+          Effect.orDie
+        )
+        const active = yield* records.close(request)
+        expect(active).toBe(false)
+        yield* sql`UPDATE organizationWriter SET admittedAt=unixepoch()-3601 WHERE ticket='interrupted'`.pipe(
+          Effect.orDie
+        )
         const closed = yield* records.close(request)
         expect(closed).toBe(true)
         const retried = yield* records.close(request)
@@ -94,7 +108,32 @@ layer(OrganizationRecordsD1.pipe(Layer.provideMerge(database)), { timeout: "60 s
             )
         }).pipe(Effect.flip, Effect.orDie)
         expect(attempted).toBe("lost response")
-        const recovered = yield* runner({ request, execute: ({ recorded }) => Effect.succeed(recorded) })
+        yield* sql`UPDATE organizationDeparture SET holder='dead',expiresAt=unixepoch()-1 WHERE organizationId='org_prairie'`.pipe(
+          Effect.orDie
+        )
+        const recovered = yield* runner({
+          request,
+          execute: Effect.fnUntraced(function* ({ recorded, abandoned, renew, checkpoint, saveRepository }) {
+            expect(abandoned).toBe(1)
+            yield* renew
+            yield* sql`UPDATE organizationDeparture SET expiresAt=unixepoch()-1 WHERE organizationId='org_prairie'`.pipe(
+              Effect.orDie
+            )
+            const successor = yield* runner({
+              request,
+              execute: Effect.fnUntraced(function* ({ renew: refresh }) {
+                for (const stale of [renew, checkpoint, saveRepository("stale")]) {
+                  const rejected = yield* Effect.flip(stale)
+                  expect(rejected.during).toBe("Write")
+                }
+                yield* refresh
+                return recorded
+              })
+            })
+            assertSome(successor, true)
+            return recorded
+          })
+        })
         assertSome(recovered, true)
         const blockedFounding = yield* records.write({
           organizationId: prairie,

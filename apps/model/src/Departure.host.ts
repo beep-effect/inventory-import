@@ -147,6 +147,9 @@ export const departureOn = Effect.fn("Departure.build")(
         return yield* exclusive({
           request,
           execute: Effect.fnUntraced(function* ({
+            holder,
+            renew,
+            abandoned,
             recorded,
             repositoryId,
             saveRepository,
@@ -163,9 +166,13 @@ export const departureOn = Effect.fn("Departure.build")(
             }
             yield* purge({ history, organizationId, repositoryId, saveRepository })
             yield* eraseRecords({ request, records, erase: eraseOn(models) }).pipe(Effect.mapError(failed))
-            const trialMissing = yield* authority.sweep(request)
-            const primaryMissing = yield* sweep({ request, children })
-            return DepartureReport.make({ unresolved: unresolved.value, unreadableKeys: primaryMissing + trialMissing })
+            const trialMissing = yield* authority.sweep(request, renew)
+            const primaryMissing = yield* sweep({ request, holder, children })
+            return DepartureReport.make({
+              abandoned,
+              unresolved: unresolved.value,
+              unreadableKeys: primaryMissing + trialMissing
+            })
           })
         })
       })

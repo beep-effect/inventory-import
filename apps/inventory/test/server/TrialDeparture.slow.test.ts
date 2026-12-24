@@ -12,7 +12,7 @@ import type * as Scope from "effect/Scope"
 
 import { Drizzle } from "@beep/d1/Drizzle"
 
-import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
+import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
 import { trialDeparture } from "@inventory/access-host/TrialDeparture"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
@@ -53,16 +53,20 @@ layer(services, { timeout: "120 seconds" })("trial departure", (it) => {
       expect(confirmed).toBe(true)
       yield* sql("CREATE TABLE block_departure (id text REFERENCES organization(id))")
       yield* sql("INSERT INTO block_departure VALUES ('org_prairie')")
-      const rolledBack = yield* Effect.flip(trial.sweep(request))
+      const runner = yield* departureRun
+      const sweep = runner({ request, execute: ({ renew }) => trial.sweep(request, renew) }).pipe(
+        Effect.flatMap((value) => Effect.fromOption(value).pipe(Effect.orDie))
+      )
+      const rolledBack = yield* Effect.flip(sweep)
       expect(rolledBack.during).toBe("Write")
       const before = yield* sql("SELECT id FROM apikey ORDER BY id")
       expect(before.rows).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }])
       yield* sql("DELETE FROM block_departure")
-      const missing = yield* trial.sweep(request)
+      const missing = yield* sweep
       expect(missing).toBe(1)
       const replay = yield* trial.close(request)
       expect(replay).toBe(true)
-      const repeated = yield* trial.sweep(request)
+      const repeated = yield* sweep
       expect(repeated).toBe(1)
       const remaining = yield* sql("SELECT id FROM apikey ORDER BY id")
       expect(remaining.rows).toEqual([{ id: "b" }, { id: "c" }])

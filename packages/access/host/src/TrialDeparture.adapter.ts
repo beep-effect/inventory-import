@@ -105,7 +105,10 @@ const cleanup = [
 
 interface TrialRemoval {
   readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
-  readonly sweep: (request: DepartureRequest) => Effect.Effect<number, StorageUnavailable>
+  readonly sweep: (
+    request: DepartureRequest,
+    renew: Effect.Effect<void, StorageUnavailable>
+  ) => Effect.Effect<number, StorageUnavailable>
 }
 
 /**
@@ -129,10 +132,11 @@ export const trialDeparture = Effect.fn("trialDeparture")(function* (
         return yield* records.closed(request)
       })
     )
-  const sweep = (request: DepartureRequest) =>
+  const sweep = (request: DepartureRequest, renew: Effect.Effect<void, StorageUnavailable>) =>
     locked(
       Effect.fnUntraced(function* (client: PoolClient): Effect.fn.Return<number, StorageUnavailable> {
         const current = yield* lockedSlug({ client, request })
+        yield* renew
         if (!(yield* records.closed(request))) return yield* failed()
         if (O.isSome(current) && current.value !== request.slug) return yield* failed()
         const missing = yield* removeKeys({ client, request })
@@ -142,6 +146,7 @@ export const trialDeparture = Effect.fn("trialDeparture")(function* (
             Effect.tryPromise({ try: () => client.query(statement, [request.organizationId]), catch: failed }),
           { concurrency: 1, discard: true }
         )
+        yield* renew
         return missing
       })
     )

@@ -18,13 +18,19 @@ CREATE TABLE `demoReturn` (
 CREATE TABLE `organizationDeparture` (
 	`organizationId` text PRIMARY KEY NOT NULL,
 	`slug` text NOT NULL,
-	`running` integer NOT NULL,
+	`holder` text,
+	`expiresAt` integer NOT NULL,
+	`unresolved` integer,
+	`abandoned` integer NOT NULL,
 	`repositoryId` text,
 	`recorded` integer NOT NULL,
 	CONSTRAINT `fk_organizationDeparture_organizationId_organization_id_fk` FOREIGN KEY (`organizationId`) REFERENCES `organization`(`id`) ON DELETE CASCADE,
 	CONSTRAINT "organizationDeparture_organizationId_encoded" CHECK(typeof("organizationId") = 'text'),
 	CONSTRAINT "organizationDeparture_slug_encoded" CHECK(typeof("slug") = 'text' AND "slug" <> ''),
-	CONSTRAINT "organizationDeparture_running_encoded" CHECK(typeof("running") = 'integer' AND "running" IN (0, 1)),
+	CONSTRAINT "organizationDeparture_holder_encoded" CHECK("holder" IS NULL OR (typeof("holder") = 'text' AND "holder" <> '')),
+	CONSTRAINT "organizationDeparture_expiresAt_encoded" CHECK(typeof("expiresAt") = 'integer' AND "expiresAt" >= 0),
+	CONSTRAINT "organizationDeparture_unresolved_encoded" CHECK("unresolved" IS NULL OR (typeof("unresolved") = 'integer' AND "unresolved" >= 0)),
+	CONSTRAINT "organizationDeparture_abandoned_encoded" CHECK(typeof("abandoned") = 'integer' AND "abandoned" >= 0),
 	CONSTRAINT "organizationDeparture_repositoryId_encoded" CHECK("repositoryId" IS NULL OR (typeof("repositoryId") = 'text' AND "repositoryId" <> '')),
 	CONSTRAINT "organizationDeparture_recorded_encoded" CHECK(typeof("recorded") = 'integer' AND "recorded" IN (0, 1))
 );
@@ -42,9 +48,11 @@ CREATE TABLE `organizationRecord` (
 CREATE TABLE `organizationWriter` (
 	`organizationId` text NOT NULL,
 	`ticket` text NOT NULL,
+	`admittedAt` integer,
 	CONSTRAINT `organizationWriter_pk` PRIMARY KEY(`organizationId`, `ticket`),
 	CONSTRAINT "organizationWriter_organizationId_encoded" CHECK(typeof("organizationId") = 'text'),
-	CONSTRAINT "organizationWriter_ticket_encoded" CHECK(typeof("ticket") = 'text' AND "ticket" <> '')
+	CONSTRAINT "organizationWriter_ticket_encoded" CHECK(typeof("ticket") = 'text' AND "ticket" <> ''),
+	CONSTRAINT "organizationWriter_admittedAt_encoded" CHECK("admittedAt" IS NULL OR (typeof("admittedAt") = 'integer' AND "admittedAt" >= 0))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `demoReturn_origin_email` ON `demoReturn` (`origin`,`email`);--> statement-breakpoint

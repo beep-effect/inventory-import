@@ -170,6 +170,7 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
           admitted({
             records,
             founding,
+            decision: true,
             owner: ownerOf(command).pipe(O.orElse(() => ownerOf(meta.context[CurrentActor.key]))),
             operation: Effect.fnUntraced(function* (
               organizationId: OrganizationId

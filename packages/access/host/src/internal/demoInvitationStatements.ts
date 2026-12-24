@@ -208,7 +208,8 @@ export const demoInvitationStatements = Effect.gen(function* () {
           db
             .select({
               organizationId: sql<string>`${writer.organizationId}`.as("organizationId"),
-              ticket: sql<string>`${writer.ticket}`.as("ticket")
+              ticket: sql<string>`${writer.ticket}`.as("ticket"),
+              admittedAt: sql<number>`unixepoch()`.as("admittedAt")
             })
             .from(invitation)
             .where(

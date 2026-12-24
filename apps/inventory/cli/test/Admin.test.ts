@@ -43,7 +43,7 @@ const runWith = (env: { readonly INVENTORY_OPERATOR_TOKEN?: string }) => (words:
             if (removing) {
               expect(text).toBe('{"organizationId":"org_harbor","slug":"Harbor"}')
               return Effect.succeed(
-                HttpClientResponse.fromWeb(request, new Response('{"unresolved":2,"unreadableKeys":3}'))
+                HttpClientResponse.fromWeb(request, new Response('{"abandoned":1,"unresolved":2,"unreadableKeys":3}'))
               )
             }
             if (!A.contains(words, "--idempotency-key")) {
@@ -157,7 +157,7 @@ it.effect(
     assertSuccess(answer.result, undefined)
     expect(answer.out).toEqual([
       "We keep the record of what operators did to people's accounts because it names no organization.",
-      "Organization removed. Unassigned historical records retained: 2. Personal keys without readable ownership retained: 3. We keep the record of what operators did to people's accounts because it names no organization."
+      "Organization removed. Abandoned writes: 1. Unassigned historical records retained: 2. Personal keys without readable ownership retained: 3. We keep the record of what operators did to people's accounts because it names no organization."
     ])
   })
 )

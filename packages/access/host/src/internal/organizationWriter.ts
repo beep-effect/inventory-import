@@ -4,9 +4,11 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "./identity.ts"
 
@@ -34,3 +36,23 @@ export declare namespace Writer {
     readonly ticket: string
   }
 }
+
+/** Bound the request inside the ticket. A lost response can leave a remote call in flight.
+ * @category combinators
+ */
+export const boundedWrite = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.timeoutOrElse({
+      duration: "5 minutes",
+      orElse: () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
+    })
+  )
+
+/** A stored result stays authoritative even if the caller cannot relinquish its ticket.
+ * @category combinators
+ */
+export const releaseWriter = <A, E, R>(release: Effect.Effect<A, E, R>) =>
+  release.pipe(
+    Effect.asVoid,
+    Effect.catchCause(() => Effect.logWarning("Could not release an organization writer ticket"))
+  )
