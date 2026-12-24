@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "21d7cf67-5662-4062-81f2-622dab9fe2dc",
+  "id": "a1131f7f-5784-4a6c-863e-b0094bc811a3",
   "prevIds": [
     "d2691ec6-a922-4678-87e2-e717a1555792"
   ],
@@ -24,6 +24,10 @@
     },
     {
       "name": "demoInvitation",
+      "entityType": "tables"
+    },
+    {
+      "name": "demoReturn",
       "entityType": "tables"
     },
     {
@@ -824,6 +828,66 @@
     },
     {
       "table": "demoInvitation",
+      "name": "resendAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "demoReturn",
+      "name": "userId",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "demoReturn",
+      "name": "origin",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "demoReturn",
+      "name": "email",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "demoReturn",
+      "name": "digest",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "demoReturn",
+      "name": "expiresAt",
+      "type": "date",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "demoReturn",
       "name": "resendAt",
       "type": "date",
       "notNull": false,
@@ -6473,6 +6537,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "demoReturn",
+      "name": "demoReturn_origin_email",
+      "columns": [
+        {
+          "value": "origin",
+          "isExpression": false
+        },
+        {
+          "value": "email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "deviceCode",
       "name": "deviceCode_deviceCode_uidx",
       "columns": [
@@ -7572,6 +7654,21 @@
       "entityType": "fks"
     },
     {
+      "table": "demoReturn",
+      "name": "fk_demoReturn_userId_user_id_fk",
+      "columns": [
+        "userId"
+      ],
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "invitation",
       "name": "fk_invitation_organizationId_organization_id_fk",
       "columns": [
@@ -7838,21 +7935,6 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "organizationWriter",
-      "name": "fk_organizationWriter_organizationId_organization_id_fk",
-      "columns": [
-        "organizationId"
-      ],
-      "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
       "nameExplicit": false,
       "entityType": "fks"
     },
@@ -9154,6 +9236,15 @@
       "entityType": "pks"
     },
     {
+      "table": "demoReturn",
+      "name": "demoReturn_pk",
+      "columns": [
+        "userId"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "deviceCode",
       "name": "deviceCode_pk",
       "columns": [
@@ -9406,6 +9497,15 @@
     {
       "table": "demoInvitation",
       "name": "demoInvitation_digest_unique",
+      "columns": [
+        "digest"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_digest_unique",
       "columns": [
         "digest"
       ],
@@ -9847,6 +9947,48 @@
     {
       "table": "demoInvitation",
       "name": "demoInvitation_expiresAt_pair",
+      "value": "(\"digest\" IS NULL) = (\"expiresAt\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_userId_encoded",
+      "value": "typeof(\"userId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_origin_encoded",
+      "value": "typeof(\"origin\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_email_encoded",
+      "value": "typeof(\"email\") = 'text' AND length(\"email\") <= 254",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_digest_encoded",
+      "value": "\"digest\" IS NULL OR typeof(\"digest\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_expiresAt_encoded",
+      "value": "\"expiresAt\" IS NULL OR typeof(\"expiresAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_resendAt_encoded",
+      "value": "\"resendAt\" IS NULL OR typeof(\"resendAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_expiresAt_pair",
       "value": "(\"digest\" IS NULL) = (\"expiresAt\" IS NULL)",
       "entityType": "checks"
     },

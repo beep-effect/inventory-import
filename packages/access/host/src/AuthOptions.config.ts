@@ -424,27 +424,30 @@ const openingSession = <Session extends { readonly token: string; readonly userI
   readonly session: Session
   readonly context: GenericEndpointContext | null
 }): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined, HookRefused> =>
-  O.match(O.fromNullishOr(input.context), {
-    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-    onNone: () => Effect.undefined,
-    onSome: (endpoint) =>
-      ssoSession({
-        session: input.session,
-        context: endpoint,
-        findOne: (query) =>
-          authCall({
-            call: "BetterAuth.ssoSessionRow",
-            run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
-          })
-      }).pipe(
-        Effect.flatMap(
-          O.match({
-            onNone: () => earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
-            onSome: Effect.succeed
-          })
-        )
-      )
-  })
+  input.context?.path === demoPaths.redeem
+    ? Effect.undefined
+    : O.match(O.fromNullishOr(input.context), {
+        // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
+        onNone: () => Effect.undefined,
+        onSome: (endpoint) =>
+          ssoSession({
+            session: input.session,
+            context: endpoint,
+            findOne: (query) =>
+              authCall({
+                call: "BetterAuth.ssoSessionRow",
+                run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
+              })
+          }).pipe(
+            Effect.flatMap(
+              O.match({
+                onNone: () =>
+                  earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
+                onSome: Effect.succeed
+              })
+            )
+          )
+      })
 
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)

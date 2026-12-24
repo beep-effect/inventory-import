@@ -18,7 +18,7 @@ import { hook } from "@beep/better-auth/Hooks"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
 import { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
-import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import { AccountOnlySession, DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { DemoFoundingShape, DemoInvitationsShape } from "@inventory/access-domain/Session/DemoInvitations.port"
@@ -75,14 +75,15 @@ const signedOut = Effect.fn("DemoLinks.signedOut")(function* (
 
 const openSession = Effect.fn("DemoLinks.openSession")(function* (input: {
   readonly ctx: GenericEndpointContext
-  readonly grant: DemoGrant
+  readonly userId: UserId
+  readonly grant: O.Option<DemoGrant>
   readonly links: WorkspaceLinks
   readonly eligible: (email: AccountEmail) => boolean
 }): Effect.fn.Return<void, APIError> {
-  const { ctx, grant, links, eligible } = input
+  const { ctx, userId, grant, links, eligible } = input
   const adapter = ctx.context.internalAdapter
   const account = yield* Effect.tryPromise({
-    try: () => adapter.findUserById(grant.userId),
+    try: () => adapter.findUserById(userId),
     catch: unavailable
   }).pipe(Effect.map(O.fromNullishOr))
   if (O.isNone(account)) return yield* Effect.fail(refused())
@@ -91,10 +92,10 @@ const openSession = Effect.fn("DemoLinks.openSession")(function* (input: {
   if (!O.exists(AccountEmail.decodeOption(user.email), eligible)) return yield* Effect.fail(refused())
 
   // The model rereads the completed claim. Never issue a cookie before the membership is available.
-  yield* links.founding.found(grant).pipe(Effect.mapError(publicFailure))
-  const activeOrganizationId = DemoGrant.workspace(grant).organizationId
+  if (O.isSome(grant)) yield* links.founding.found(grant.value).pipe(Effect.mapError(publicFailure))
+  const selection = O.isSome(grant) ? { activeOrganizationId: DemoGrant.workspace(grant.value).organizationId } : {}
   const session = yield* Effect.tryPromise({
-    try: () => adapter.createSession(user.id, false, { activeOrganizationId }, true),
+    try: () => adapter.createSession(user.id, false, selection, true),
     catch: unavailable
   })
   yield* Effect.tryPromise({ try: () => setSessionCookie(ctx, { session, user }), catch: unavailable })
@@ -167,11 +168,26 @@ export const workspaceLinks = ({
   const redeemDemo = createAuthEndpoint(
     demoPaths.redeem,
     { method: "POST", body: linkBody, metadata: { noStore: true } },
-    Effect.fn("DemoLinks.redeem")(function* (ctx): Effect.fn.Return<DemoSession, APIError> {
+    Effect.fn("DemoLinks.redeem")(function* (ctx): Effect.fn.Return<DemoSession | AccountOnlySession, APIError> {
       yield* fromSite(ctx)
       yield* signedOut(ctx)
+      const account = yield* links.invitations.redeemAccount(ctx.body.ticket).pipe(Effect.mapError(publicFailure))
+      if (O.isSome(account)) {
+        yield* openSession({ ctx, userId: account.value, grant: O.none(), links, eligible })
+        return AccountOnlySession.make({ accountOnly: true })
+      }
       const { grant, firstUse } = yield* links.invitations.redeem(ctx.body.ticket).pipe(Effect.mapError(publicFailure))
-      yield* openSession({ ctx, grant, links, eligible })
+      yield* links.invitations
+        .withWorkspace({
+          grant,
+          run: openSession({ ctx, userId: grant.userId, grant: O.some(grant), links, eligible })
+        })
+        .pipe(
+          Effect.catchTags({
+            DemoEntryRefused: () => Effect.fail(refused()),
+            StorageUnavailable: () => Effect.fail(unavailable())
+          })
+        )
       const { memberId, organizationId } = DemoGrant.workspace(grant)
       return DemoSession.make({ firstUse, member: Member.key({ id: memberId, organizationId }) })
     }, hook)

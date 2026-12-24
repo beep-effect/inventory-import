@@ -1,3 +1,20 @@
+CREATE TABLE `demoReturn` (
+	`userId` text PRIMARY KEY,
+	`origin` text NOT NULL,
+	`email` text NOT NULL,
+	`digest` text UNIQUE,
+	`expiresAt` date,
+	`resendAt` date,
+	CONSTRAINT `fk_demoReturn_userId_user_id_fk` FOREIGN KEY (`userId`) REFERENCES `user`(`id`) ON DELETE CASCADE,
+	CONSTRAINT "demoReturn_userId_encoded" CHECK(typeof("userId") = 'text'),
+	CONSTRAINT "demoReturn_origin_encoded" CHECK(typeof("origin") = 'text'),
+	CONSTRAINT "demoReturn_email_encoded" CHECK(typeof("email") = 'text' AND length("email") <= 254),
+	CONSTRAINT "demoReturn_digest_encoded" CHECK("digest" IS NULL OR typeof("digest") = 'text'),
+	CONSTRAINT "demoReturn_expiresAt_encoded" CHECK("expiresAt" IS NULL OR typeof("expiresAt") = 'text'),
+	CONSTRAINT "demoReturn_resendAt_encoded" CHECK("resendAt" IS NULL OR typeof("resendAt") = 'text'),
+	CONSTRAINT "demoReturn_expiresAt_pair" CHECK(("digest" IS NULL) = ("expiresAt" IS NULL))
+);
+--> statement-breakpoint
 CREATE TABLE `organizationDeparture` (
 	`organizationId` text PRIMARY KEY NOT NULL,
 	`slug` text NOT NULL,
@@ -20,9 +37,9 @@ CREATE TABLE `organizationWriter` (
 	`organizationId` text NOT NULL,
 	`ticket` text NOT NULL,
 	CONSTRAINT `organizationWriter_pk` PRIMARY KEY(`organizationId`, `ticket`),
-	CONSTRAINT `fk_organizationWriter_organizationId_organization_id_fk` FOREIGN KEY (`organizationId`) REFERENCES `organization`(`id`),
 	CONSTRAINT "organizationWriter_organizationId_encoded" CHECK(typeof("organizationId") = 'text'),
 	CONSTRAINT "organizationWriter_ticket_encoded" CHECK(typeof("ticket") = 'text' AND "ticket" <> '')
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `demoReturn_origin_email` ON `demoReturn` (`origin`,`email`);--> statement-breakpoint
 CREATE UNIQUE INDEX `organizationRecord_instance_uidx` ON `organizationRecord` (`aggregate`,`instance`);

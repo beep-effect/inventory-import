@@ -10,18 +10,26 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as TestClock from "effect/testing/TestClock"
 
 import { D1Binding } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
+import { Drizzle } from "@beep/d1/Drizzle"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInvitations.port"
 import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
+import { accessDeparture } from "@inventory/access-host/AccessDeparture"
+import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
+import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
 import { RequestId, UserId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -288,6 +296,58 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
       yield* ledger.request(email)
       yield* ledger.request(changedEmail)
       expect(outbox).toHaveLength(3)
+    })
+  )
+})
+
+const departure = Layer.merge(OrganizationRecordsD1, Drizzle.layer).pipe(Layer.provideMerge(database))
+layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
+  it.effect(
+    "rejects an old link during and after departure and admits only a new account-only proof after cooldown",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
+      const { db, ledger, other, issue, latest, outbox } = yield* setup
+      const sql = yield* SqlClient.SqlClient
+      const records = yield* OrganizationRecords
+      const sweep = yield* accessDeparture
+      const email = mailbox("departing")
+      const issued = yield* issue(email)
+      const { grant } = yield* ledger.redeem(issued.ticket)
+      const { organizationId } = DemoGrant.workspace(grant)
+      const request = DepartureRequest.make({ organizationId, slug: organizationId })
+      yield* sql`INSERT INTO organization (id, name, slug, createdAt) VALUES (${organizationId}, 'Demo', ${organizationId}, '2026-01-01T00:00:00.000Z')`.pipe(Effect.orDie)
+      yield* ledger.request(email)
+      const pending = yield* latest
+      const racing = yield* ledger.withWorkspace({ grant, run: records.close(request) })
+      expect(racing).toBe(false)
+      const closed = yield* records.close(request)
+      expect(closed).toBe(true)
+      const during = yield* Effect.flip(ledger.redeem(pending.ticket))
+      expect(during).toEqual(DemoEntryRefused.make({}))
+      const denied = yield* Effect.flip(ledger.withWorkspace({ grant, run: Effect.die("reopened a closed workspace") }))
+      expect(denied).toEqual(DemoEntryRefused.make({}))
+      yield* sweep({ request, children: [] })
+      const gone = yield* demoClaims(db).grant(grant.invitationId)
+      assertNone(gone)
+      const after = yield* Effect.flip(ledger.redeem(pending.ticket))
+      expect(after).toEqual(DemoEntryRefused.make({}))
+      const stale = yield* ledger.redeemAccount(pending.ticket)
+      assertNone(stale)
+      const reissue = yield* Effect.flip(issue(email))
+      expect(reissue).toEqual(DemoEntryRefused.make({}))
+      yield* ledger.request(email)
+      expect(outbox).toHaveLength(2)
+      yield* TestClock.adjust(Duration.minutes(1))
+      yield* ledger.request(email)
+      expect(outbox).toHaveLength(3)
+      const fresh = yield* latest
+      const wrongSite = yield* other.redeemAccount(fresh.ticket)
+      assertNone(wrongSite)
+      const noWorkspace = yield* Effect.flip(ledger.redeem(fresh.ticket))
+      expect(noWorkspace).toEqual(DemoEntryRefused.make({}))
+      const account = yield* ledger.redeemAccount(fresh.ticket)
+      assertSome(account, grant.userId)
+      const replay = yield* ledger.redeemAccount(fresh.ticket)
+      assertNone(replay)
     })
   )
 })

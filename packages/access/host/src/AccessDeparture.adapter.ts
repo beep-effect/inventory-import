@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { and, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm"
 
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
@@ -23,6 +23,8 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { apikey } from "./Apikey.table.ts"
+import { demoInvitation } from "./DemoInvitation.table.ts"
+import { demoReturn } from "./DemoReturn.table.ts"
 import { deviceCode } from "./DeviceCode.table.ts"
 import { member } from "./Member.table.ts"
 import { oauthAccessToken } from "./OauthAccessToken.table.ts"
@@ -108,6 +110,33 @@ const clearKeys = Drizzle.statement({
       )
 })
 
+const forWorkspace = (id: string) => eq(sql<string>`'org_demo_' || ${demoInvitation.invitationId}`, id)
+
+const retainSignIn = Drizzle.statement({
+  Request: OrganizationId,
+  Result: NoRows,
+  build: ({ db, request }) =>
+    db.insert(demoReturn).select(
+      db
+        .select({
+          userId: sql<string>`${demoInvitation.userId}`.as("userId"),
+          origin: demoInvitation.origin,
+          email: demoInvitation.email,
+          digest: sql`NULL`.as("digest"),
+          expiresAt: sql`NULL`.as("expiresAt"),
+          resendAt: demoInvitation.resendAt
+        })
+        .from(demoInvitation)
+        .where(and(forWorkspace(request), isNotNull(demoInvitation.userId)))
+    )
+})
+
+const retireInvitation = Drizzle.statement({
+  Request: OrganizationId,
+  Result: NoRows,
+  build: ({ db, request }) => db.delete(demoInvitation).where(forWorkspace(request))
+})
+
 const clearSelection = Drizzle.statement({
   Request: OrganizationId,
   Result: NoRows,
@@ -166,7 +195,7 @@ const grants = Effect.forEach(
 )
 
 const finish = Effect.forEach(
-  [activity, accessProjectionMarker, member, organizationWriter] as const,
+  [activity, accessProjectionMarker, organizationWriter] as const,
   (table) =>
     Drizzle.statement({
       Request: OrganizationId,
@@ -175,6 +204,12 @@ const finish = Effect.forEach(
     }),
   { concurrency: 1 }
 )
+
+const clearRoster = Drizzle.statement({
+  Request: OrganizationId,
+  Result: NoRows,
+  build: ({ db, request }) => db.delete(member).where(eq(member.organizationId, request))
+})
 
 const remove = Drizzle.statement({
   Request: OrganizationId,
@@ -193,6 +228,8 @@ export const accessDeparture = Effect.gen(function* () {
   const requireClosed = yield* guard
   const count = yield* missing
   const statements = [
+    yield* retainSignIn,
+    yield* retireInvitation,
     yield* clearKeys,
     yield* clearSelection,
     yield* clearTeam,
@@ -200,6 +237,7 @@ export const accessDeparture = Effect.gen(function* () {
     yield* clearApprovals,
     ...(yield* grants),
     ...(yield* finish),
+    yield* clearRoster,
     yield* remove
   ]
   return Effect.fn("OrganizationRecords.sweep")(function* ({

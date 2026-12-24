@@ -6,6 +6,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -23,6 +24,7 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { D1Binding } from "@beep/d1/D1"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
 import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
@@ -31,12 +33,15 @@ import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { accessDeparture } from "@inventory/access-host/AccessDeparture"
 import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
 import { signIn } from "@inventory/access-host/SignIn"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
@@ -86,22 +91,25 @@ const reviewSite = Effect.gen(function* () {
   )
   const auth = Context.get(website, BetterAuth)
 
-  const open = Effect.fnUntraced(function* (
-    firstUse: boolean
-  ): Effect.fn.Return<
-    Member,
-    Cause.NoSuchElementError | S.SchemaError | BetterAuthError | NotSignedIn | StorageUnavailable
-  > {
+  const spend = Effect.gen(function* () {
     const next = yield* Ref.getAndSet(outbox, O.none())
     const ticket = yield* Effect.fromOption(next)
     const body = yield* encode(DemoEntry.make({ ticket }))
-    const response = yield* auth.handle(
+    return yield* auth.handle(
       new Request(new URL("/api/auth" + demoPaths.redeem, site), {
         method: "POST",
         headers: { origin: site.origin, "content-type": "application/json" },
         body
       })
     )
+  })
+  const open = Effect.fnUntraced(function* (
+    firstUse: boolean
+  ): Effect.fn.Return<
+    Member,
+    Cause.NoSuchElementError | S.SchemaError | BetterAuthError | NotSignedIn | StorageUnavailable
+  > {
+    const response = yield* spend
     expect(response.status).toBe(200)
     const value: unknown = yield* Effect.promise(() => response.json())
     const receipt = yield* Effect.fromOption(DemoSession.decodeUnknownOption(value))
@@ -123,7 +131,7 @@ const reviewSite = Effect.gen(function* () {
     }
     return verdict.member
   })
-  return { invitations, open }
+  return { invitations, open, spend, auth }
 })
 
 it.live(
@@ -139,7 +147,7 @@ it.live(
       ),
       Layer.build
     )
-    const { invitations, open } = yield* reviewSite.pipe(Effect.provideContext(services))
+    const { invitations, open, spend, auth } = yield* reviewSite.pipe(Effect.provideContext(services))
     const first = yield* AccountEmail.decodeEffect("delivered+amber@resend.dev")
     const second = yield* AccountEmail.decodeEffect("delivered+blue@resend.dev")
     const issuerId = UserId.make("user_demo_operator")
@@ -152,6 +160,25 @@ it.live(
     yield* invitations.request(first)
     const returning = yield* open(false)
     expect(Member.key(returning)).toBe(Member.key(amber))
+
+    const request = DepartureRequest.make({ organizationId: blue.organizationId, slug: blue.organizationId })
+    const stores = yield* Drizzle.layer.pipe(
+      Layer.merge(OrganizationRecordsD1),
+      Layer.build,
+      Effect.provideContext(services)
+    )
+    const closed = yield* Context.get(stores, OrganizationRecords).close(request)
+    expect(closed).toBe(true)
+    const sweep = yield* accessDeparture.pipe(Effect.provideContext(Context.merge(services, stores)))
+    yield* sweep({ request, children: [] })
+    yield* invitations.request(second)
+    const signedIn = yield* spend
+    expect(signedIn.status).toBe(200)
+    const receipt: unknown = yield* Effect.promise(() => signedIn.json())
+    expect(receipt).toEqual({ accountOnly: true })
+    const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(signedIn.headers.getSetCookie()))
+    const account = yield* auth.session(new globalThis.Headers({ cookie })).pipe(Effect.flatMap(Effect.fromOption))
+    assertNone(account.activeOrganizationId)
   }),
   120_000
 )

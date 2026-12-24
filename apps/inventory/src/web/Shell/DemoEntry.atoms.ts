@@ -12,7 +12,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { memberPasskeys } from "@beep/better-auth/Client"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import type { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import { AccountOnlySession, type DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { redeemDemoLink } from "@inventory/access-web/Session/DemoLink.browser"
 import {
   refreshSession,
@@ -151,7 +151,8 @@ export const openDemo = Atom.fn((trusted: boolean, get) =>
         },
         onSuccess: (opened) => {
           forgetDemoEntry()
-          registry.set(openedSession, O.some(opened))
+          if (AccountOnlySession.is(opened)) registry.set(dismissDemo, undefined)
+          else registry.set(openedSession, O.some(opened))
           registry.set(refreshSession, undefined)
           registry.set(demoRedemption, DemoSignIn.Enum.Opened)
         }

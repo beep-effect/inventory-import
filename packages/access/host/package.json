@@ -62,6 +62,7 @@
     "./DeviceCode.table": "./src/DeviceCode.table.ts",
     "./Passkey.table": "./src/Passkey.table.ts",
     "./DemoInvitation.table": "./src/DemoInvitation.table.ts",
+    "./DemoReturn.table": "./src/DemoReturn.table.ts",
     "./Invitation.table": "./src/Invitation.table.ts",
     "./Jwks.table": "./src/Jwks.table.ts",
     "./Member.table": "./src/Member.table.ts",

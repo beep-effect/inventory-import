@@ -8,7 +8,6 @@ import { primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { checksForRow } from "@beep/d1/ViolationRules"
 
-import { organization } from "./Organization.table.ts"
 import { Writer } from "./internal/organizationWriter.ts"
 
 const checks = checksForRow({ table: "organizationWriter", row: Writer })
@@ -21,9 +20,8 @@ const checks = checksForRow({ table: "organizationWriter", row: Writer })
 export const organizationWriter = sqliteTable(
   "organizationWriter",
   {
-    organizationId: text("organizationId")
-      .notNull()
-      .references(() => organization.id),
+    // A verified founding may hold a ticket before the organization anchor exists.
+    organizationId: text("organizationId").notNull(),
     ticket: text("ticket").notNull()
   },
   (t) => [...checks(t), primaryKey({ columns: [t.organizationId, t.ticket] })]
