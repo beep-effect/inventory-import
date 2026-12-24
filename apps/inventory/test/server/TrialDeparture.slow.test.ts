@@ -45,7 +45,12 @@ layer(services, { timeout: "120 seconds" })("trial departure", (it) => {
         ('a','personal','u','a',now(),now(),'{"organizationId":"org_prairie"}'),
         ('b','personal','u','b',now(),now(),'{"organizationId":"org_northline"}'),
         ('c','personal','u','c',now(),now(),'malformed'),
-        ('d','organization','org_prairie','d',now(),now(),NULL)`)
+        ('d','organization','org_prairie','d',now(),now(),NULL),
+        ('e','personal','u','e',now(),now(),to_json('{"organizationId":"org_prairie"}'::text)::text)`)
+      yield* sql(`INSERT INTO verification (id,identifier,value,"expiresAt","createdAt","updatedAt") VALUES
+        ('code','first','{"type":"authorization_code","referenceId":"org_prairie"}',now(),now(),now()),
+        ('other','second','{"type":"authorization_code","referenceId":"org_northline"}',now(),now(),now()),
+        ('bad','bad','malformed',now(),now(),now())`)
       const trial = yield* trialDeparture(Effect.succeed(pool))
       const refused = yield* trial.close(stale)
       expect(refused).toBe(false)
@@ -60,7 +65,7 @@ layer(services, { timeout: "120 seconds" })("trial departure", (it) => {
       const rolledBack = yield* Effect.flip(sweep)
       expect(rolledBack.during).toBe("Write")
       const before = yield* sql("SELECT id FROM apikey ORDER BY id")
-      expect(before.rows).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }])
+      expect(before.rows).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }, { id: "e" }])
       yield* sql("DELETE FROM block_departure")
       const missing = yield* sweep
       expect(missing).toBe(1)
@@ -70,6 +75,8 @@ layer(services, { timeout: "120 seconds" })("trial departure", (it) => {
       expect(repeated).toBe(1)
       const remaining = yield* sql("SELECT id FROM apikey ORDER BY id")
       expect(remaining.rows).toEqual([{ id: "b" }, { id: "c" }])
+      const codes = yield* sql("SELECT id FROM verification ORDER BY id")
+      expect(codes.rows).toEqual([{ id: "bad" }, { id: "other" }])
       const members = yield* sql('SELECT id, "userId" FROM member')
       expect(members.rows).toEqual([{ id: "b", userId: "u" }])
       const accounts = yield* sql('SELECT id FROM "user"')

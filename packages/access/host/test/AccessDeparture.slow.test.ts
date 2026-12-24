@@ -73,7 +73,7 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       const sweep = yield* accessDeparture
       const headers = yield* signInAs(dana)
       yield* signInAs(marcus)
-      for (const name of ["Prairie", "Unknown"]) {
+      for (const name of ["Prairie", "Legacy", "Unknown"]) {
         const response = yield* issue({ headers, configId: personalKeyConfigId, name, organizationId: prairie })
         expect(response.status).toBe(200)
       }
@@ -84,6 +84,20 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
         configId: organizationKeyConfigId
       })
       expect(shared.status).toBe(200)
+      yield* sql`UPDATE apikey SET metadata=json_quote('{"organizationId":"org_prairie"}') WHERE name='Legacy'`.pipe(
+        Effect.orDie
+      )
+      for (const [id, value] of [
+        ["code", '{"type":"authorization_code","referenceId":"org_prairie"}'],
+        ["other", '{"type":"authorization_code","referenceId":"org_northline"}'],
+        ["unrelated", '{"type":"other","referenceId":"org_prairie"}'],
+        ["bad", "malformed"]
+      ] as const) {
+        yield* sql`INSERT INTO verification (id,identifier,value,expiresAt,createdAt,updatedAt)
+          VALUES (${id},${id},${value},'2026-12-25T00:00:00.000Z','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z')`.pipe(
+          Effect.orDie
+        )
+      }
       yield* sql`UPDATE apikey SET metadata = 'invalid' WHERE name = 'Unknown'`.pipe(Effect.orDie)
       yield* sql`INSERT INTO operatorActivity (id, operatorId, operatorName, memberId, memberName, action, createdAt)
         VALUES ('action_one', 'usr_dana', 'Dana', 'usr_marcus', 'Marcus', 'ban', '2026-12-01T00:00:00.000Z')`.pipe(
@@ -112,6 +126,11 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       expect(unresolved).toBe(1)
       const after = yield* audit
       expect(after).toEqual(before)
+      const codes =
+        yield* sql`SELECT id FROM verification WHERE id IN ('code','other','bad','unrelated') ORDER BY id`.pipe(
+          Effect.orDie
+        )
+      expect(codes).toEqual([{ id: "bad" }, { id: "other" }, { id: "unrelated" }])
       const keys = yield* sql`SELECT name FROM apikey ORDER BY name`.pipe(Effect.orDie)
       expect(keys).toEqual([{ name: "North" }, { name: "Unknown" }])
       const memberships =

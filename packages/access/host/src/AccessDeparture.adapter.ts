@@ -86,9 +86,11 @@ const guard = Drizzle.statement({
 })
 
 // CASE short-circuits on malformed JSON. An unreadable, absent or non-text owner is never a match.
-const keyOwner = sql<string>`CASE WHEN json_valid(${apikey.metadata}) THEN
-  CASE WHEN json_type(${apikey.metadata}, '$.organizationId') = 'text'
-    THEN json_extract(${apikey.metadata}, '$.organizationId') END END`
+const keyMetadata = sql<string>`CASE WHEN json_valid(${apikey.metadata}) THEN
+  CASE WHEN json_type(${apikey.metadata})='text' THEN json_extract(${apikey.metadata},'$') ELSE ${apikey.metadata} END END`
+const keyOwner = sql<string>`CASE WHEN json_valid(${keyMetadata}) THEN
+  CASE WHEN json_type(${keyMetadata}, '$.organizationId') = 'text'
+    THEN json_extract(${keyMetadata}, '$.organizationId') END END`
 const missing = Drizzle.statement({
   Request: S.Void,
   Result: S.Array(S.Struct({ total: S.Natural })),
@@ -190,9 +192,15 @@ const clearApprovals = Drizzle.statement({
   Request: OrganizationId,
   Result: NoRows,
   build: ({ db, request }) =>
-    db
-      .delete(verification)
-      .where(and(eq(verification.value, request), sql`instr(${verification.identifier}, 'device-org:') = 1`))
+    db.delete(verification).where(
+      or(
+        and(eq(verification.value, request), sql`instr(${verification.identifier}, 'device-org:') = 1`),
+        sql`CASE WHEN json_valid(${verification.value}) THEN
+          json_extract(${verification.value},'$.type')='authorization_code'
+          AND json_type(${verification.value},'$.referenceId')='text'
+          AND json_extract(${verification.value},'$.referenceId')=${request} END`
+      )
+    )
 })
 
 const grants = Effect.forEach(

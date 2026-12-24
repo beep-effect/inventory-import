@@ -61,11 +61,15 @@ const removeKeys = ({ client, request }: { readonly client: PoolClient; readonly
     try: () =>
       client.query<{ readonly missing: number }>(
         `
-      WITH personal AS (
+      WITH decoded AS (
+        SELECT id, CASE WHEN pg_input_is_valid(metadata,'jsonb') THEN
+          CASE WHEN jsonb_typeof(metadata::jsonb)='string' THEN metadata::jsonb #>> '{}' ELSE metadata END END AS metadata
+        FROM apikey WHERE "configId" = $2
+      ), personal AS (
         SELECT id, CASE WHEN pg_input_is_valid(metadata, 'jsonb') THEN
           CASE WHEN jsonb_typeof(metadata::jsonb -> 'organizationId') = 'string'
             THEN metadata::jsonb ->> 'organizationId' END END AS owner
-        FROM apikey WHERE "configId" = $2
+        FROM decoded
       ), removed AS (
         DELETE FROM apikey WHERE ("configId" = $3 AND "referenceId" = $1)
           OR ("configId" = $2 AND id IN (SELECT id FROM personal WHERE owner = $1))
@@ -84,7 +88,9 @@ const cleanup = [
   'UPDATE session SET "activeTeamId"=NULL WHERE "activeTeamId" IN (SELECT id FROM team WHERE "organizationId"=$1)',
   'UPDATE session SET "activeOrganizationId"=NULL, "activeTeamId"=NULL WHERE "activeOrganizationId"=$1',
   `DELETE FROM "deviceCode" WHERE 'device-org:' || "deviceCode" IN (SELECT identifier FROM verification WHERE value=$1)`,
-  `DELETE FROM verification WHERE value=$1 AND starts_with(identifier, 'device-org:')`,
+  `DELETE FROM verification WHERE (value=$1 AND starts_with(identifier, 'device-org:'))
+    OR CASE WHEN pg_input_is_valid(value,'jsonb') THEN value::jsonb ->> 'type'='authorization_code'
+      AND jsonb_typeof(value::jsonb -> 'referenceId')='string' AND value::jsonb ->> 'referenceId'=$1 END`,
   'DELETE FROM "oauthAccessToken" WHERE "referenceId"=$1',
   'DELETE FROM "oauthRefreshToken" WHERE "referenceId"=$1',
   'DELETE FROM "oauthConsent" WHERE "referenceId"=$1',
