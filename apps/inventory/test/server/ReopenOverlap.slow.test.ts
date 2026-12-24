@@ -14,13 +14,15 @@ import * as Fiber from "effect/Fiber"
 import { dual, identity } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
+
+import type { AtLeastInput } from "@alchemy.run/domain/Query"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -72,6 +74,22 @@ const confirmed = Effect.fn("test.confirmed")(function* (
   expect(closed.status).toBe("Imported")
   expect(R.keys(closed.decisions)).toEqual(["row-2"])
   return closed
+})
+
+const expectOneReopen = Effect.fn("test.expectOneReopen")(function* ({
+  closed,
+  opened
+}: {
+  readonly closed: ImportView
+  readonly opened: ImportView
+}): Effect.fn.Return<void, never, Models | Scope.Scope> {
+  expect(opened.id).toBe(closed.id)
+  expect(opened.status).toBe("Open")
+  expect(opened.revision).toBe(closed.revision + 1)
+  expect(pressOf(opened.press).seen).toBe(pressOf(closed.press).seen + 1)
+  expect(opened.decisions).toEqual(closed.decisions)
+  const history = yield* recorded({ importId: closed.id, memberId })
+  expect(A.filter(history, (entry) => entry.tag === "ImportReopened")).toHaveLength(1)
 })
 
 const armed = Deferred.makeUnsafe<void>()
@@ -126,10 +144,7 @@ layer(testAppAround(holdFirstRead), { timeout: "60 seconds" })("a reopen in anot
       yield* member.ImportReview({ importId }, { headers, atLeast: receipt.commits }).pipe(Effect.orDie)
       const fresh = yield* read.pipe(Effect.ensuring(Deferred.succeed(resume, undefined)))
       const overlapping = yield* Fiber.join(pending)
-      expect(fresh.status).toBe("Open")
-      expect(fresh.revision).toBe(closed.revision + 1)
-      expect(fresh.decisions).toEqual(closed.decisions)
-      expect(pressOf(fresh.press).seen).toBe(seen + 1)
+      yield* expectOneReopen({ closed, opened: fresh })
       expect(overlapping).toEqual(fresh)
       const repeated = yield* client.imports.reopen({ params }).pipe(acting)
       expect(repeated).toEqual(fresh)
@@ -158,6 +173,22 @@ const heldReopen = () => {
   }
 }
 
+// Observe the first command independently of its HTTP answer. The projection is still held.
+const recordedReopen = Effect.fn("test.recordedReopen")(function* (
+  closed: ImportView
+): Effect.fn.Return<AtLeastInput, never, Models | Scope.Scope> {
+  const member = yield* (yield* Models).catalogMember
+  const change = pressOf(closed.press).seen + 1
+  const snapshot = yield* member.ImportStatus.watch(closed.id, { headers }).pipe(
+    Stream.filter(({ state }) => P.isNotNull(state) && ImportState.guards.Open(state) && state.changes === change),
+    Stream.runHead,
+    Effect.flatMap(Effect.fromOption),
+    Effect.orDie
+  )
+  const position = yield* Effect.fromOption(O.fromNullOr(snapshot.position)).pipe(Effect.orDie)
+  return { stream: position.stream, version: position.seq }
+})
+
 const overlap = heldReopen()
 layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is behind", (it) => {
   it.effect(
@@ -171,20 +202,10 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       const closed = yield* confirmed(client)
       const importId = closed.id
       const params = { id: importId }
-      const member = yield* (yield* Models).catalogMember
       const reopen = client.imports.reopen({ params }).pipe(acting, TestClock.withLive)
       yield* overlap.hold
       const first = yield* reopen.pipe(Effect.forkScoped)
-      // The first request recorded the command. Its projection cannot yet open the draft.
-      yield* member.ImportStatus.watch(importId, { headers }).pipe(
-        Stream.filter(
-          ({ state }) =>
-            P.isNotNull(state) && ImportState.guards.Open(state) && state.changes === pressOf(closed.press).seen + 1
-        ),
-        Stream.runHead,
-        Effect.flatMap(Effect.fromOption),
-        Effect.orDie
-      )
+      yield* recordedReopen(closed)
       const second = yield* reopen.pipe(Effect.forkScoped)
       yield* Effect.raceFirst(overlap.reading, Fiber.await(second))
       expect(second.pollUnsafe()).toBeUndefined()
@@ -197,12 +218,7 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       const opened = yield* Fiber.join(first)
       const again = yield* Fiber.join(second)
       expect(again).toEqual(opened)
-      expect(opened.status).toBe("Open")
-      expect(opened.revision).toBe(closed.revision + 1)
-      expect(pressOf(opened.press).seen).toBe(pressOf(closed.press).seen + 1)
-      expect(opened.decisions).toEqual(closed.decisions)
-      const history = yield* recorded({ importId, memberId })
-      expect(A.filter(history, (entry) => entry.tag === "ImportReopened")).toHaveLength(1)
+      yield* expectOneReopen({ closed, opened })
     })
   )
 })
@@ -221,22 +237,23 @@ layer(late.app, { timeout: "60 seconds" })("a reopen that stays behind", (it) =>
       const importId = closed.id
       const params = { id: importId }
       const member = yield* (yield* Models).catalogMember
+      const read = client.imports.get({ params, query: { row: [] } }).pipe(acting)
+      const before = yield* read
       yield* late.hold
-      const receipt = yield* member
-        .ReopenImport({ importId, seen: pressOf(closed.press).seen }, { headers, commandId: "late-reopen" })
-        .pipe(Effect.orDie)
-      const retry = yield* client.imports.reopen({ params }).pipe(acting, Effect.result, Effect.forkScoped)
+      const reopen = client.imports.reopen({ params }).pipe(acting, Effect.result)
+      const first = yield* reopen.pipe(Effect.forkScoped)
+      const atLeast = yield* recordedReopen(closed)
+      const retry = yield* reopen.pipe(Effect.forkScoped)
       yield* Effect.raceFirst(late.reading, Fiber.await(retry))
       yield* TestClock.adjust("11 seconds")
-      const refused = yield* Fiber.join(retry)
-      assertFailure(refused, DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) }))
-      const after = yield* client.imports
-        .get({ params, query: { row: [] } })
-        .pipe(acting, Effect.ensuring(late.release))
-      expect(after.status).toBe("Imported")
-      expect(after.revision).toBe(closed.revision)
-      expect(after.decisions).toEqual(closed.decisions)
-      yield* member.ImportReview({ importId }, { headers, atLeast: receipt.commits }).pipe(Effect.orDie)
+      const refused = DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) })
+      assertFailure(yield* Fiber.join(first), refused)
+      assertFailure(yield* Fiber.join(retry), refused)
+      const after = yield* read.pipe(Effect.ensuring(late.release))
+      expect(after).toEqual(before)
+      yield* member.ImportReview({ importId }, { headers, atLeast }).pipe(Effect.orDie)
+      const opened = yield* read
+      yield* expectOneReopen({ closed, opened })
     })
   )
 })

@@ -1048,6 +1048,16 @@ export const importsEndpoints = Effect.gen(function* () {
       })
     })
 
+  // Confirm and Reopen both wait for the draft rows and for items an earlier import is still writing.
+  const pendingWrites = {
+    ConfirmStillSaving: (): Effect.Effect<never, DraftBusy> => Effect.fail(busy(Overtaken.Draft())),
+    // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
+    // then is, and the person presses again once it is written.
+    // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    ItemsStillBeingWritten: (): Effect.Effect<never, DraftBusy> =>
+      Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
+  }
+
   const ahead = (draft: Draft) =>
     RevisionAhead.make({
       detail: failure.Ahead.make({}),
@@ -1469,11 +1479,7 @@ export const importsEndpoints = Effect.gen(function* () {
             // standing confirm of this press's own, or one whose write failed, is not refused
             // (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
-            ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
-            // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
-            // then is, and the person presses again once it is written.
-            // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
-            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
+            ...pendingWrites,
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a
@@ -1670,8 +1676,7 @@ export const importsEndpoints = Effect.gen(function* () {
         const commandId = yield* random.uuidV4()
         yield* commands.value.reopen({ importId: draft.id, commandId }).pipe(
           Effect.catchTags({
-            ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
-            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
+            ...pendingWrites,
             // The words name what is still running and the one thing to do.
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.StillTakingBack.make({}) })),
             // Finish an old reopen cut off after its line but before the draft opened, without a second line.
@@ -1695,6 +1700,11 @@ export const importsEndpoints = Effect.gen(function* () {
       }
     }
     const after = yield* find(actor, draft.id)
+    // The command can be recorded while its projection is still behind. A later confirm closes the draft at a
+    // different revision, so it must not be mistaken for the closed row this request started with.
+    if (O.isSome(commands) && after.revision === draft.revision && !DraftStatus.is.Open(after.status)) {
+      return yield* pendingWrites.ConfirmStillSaving()
+    }
     return yield* viewOf(actor, after)
   })
   const remove = Effect.fn("imports.remove")(function* ({
