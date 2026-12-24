@@ -11,7 +11,6 @@
     "types": "tsrs -p tsconfig.json"
   },
   "dependencies": {
-    "@alchemy.run/aws": "file:vendor/aws-f57a919.tgz",
     "@alchemy.run/gcp": "file:vendor/gcp-f57a919.tgz",
     "neo4j-driver": "^6.3.2"
   },

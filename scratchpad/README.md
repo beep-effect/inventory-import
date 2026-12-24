@@ -17,8 +17,9 @@ What the ended ones taught: [LOG.md](LOG.md).
 
 The ontology experiment imports DataZone glossary resources and Spanner DDL and DML operations
 absent from the npm release of the providers at 2.0.0-beta.88. The original pull request downloads
-expired. The scratchpad therefore installs the AWS and GCP archives from its own `vendor/` directory.
-The application uses its separate [Alchemy pin](../vendor/alchemy/README.md).
+expired. AWS now resolves from the root [Alchemy pin](../vendor/alchemy/README.md). The scratchpad
+installs only the GCP archive from its own `vendor/` directory. The older AWS archive remains there
+until the scratchpad checks confirm the switch.
 
 Both archives retain the installed Apache-2.0 license, README, source and compiled library from
 [Alchemy commit f57a919](https://github.com/alchemy-run/alchemy/tree/f57a9198a1821fbcd70e72e7d57cd55e1f58e253/packages).
@@ -30,6 +31,6 @@ the same version there and run `bun install` in this directory.
 The lockfile records the resolved packages. The archives use sorted paths, numeric owner and group
 zero, the Unix epoch for modification times and gzip without a timestamp.
 
-When both published providers support the imports, replace both file dependencies with exact npm
-versions, refresh the scratchpad lockfile and run `bun run beep scratch check` and
-`bun run beep scratch test` from the repository root before removing the archives.
+When the published GCP provider supports the imports, replace its file dependency with an exact npm
+version and refresh the scratchpad lockfile. Run `bun run beep scratch check` and
+`bun run beep scratch test` from the repository root before removing either superseded archive.
