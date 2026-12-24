@@ -4,12 +4,12 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: graduated
 stage: graduated
-next: The local CSV goal is seeded for later. Implementation has not started.
+next: The local CSV rehearsal passed. The next proposed slice is a verified inventory comparison feed.
 ---
 
 # Local-first inventory import
 
-The target is to let an operator prepare a spreadsheet through Review without a connection. The [brief](BRIEF.md) proposes a first local proof and three later gates. The app still needs an online check and the operator’s explicit Confirm before inventory changes. This packet records research and decisions. No application changes or deployments are part of it.
+The [local rehearsal](../../goals/offline-import-draft/SPEC.md) lets a prepared editor reopen a synthetic CSV through Review without a connection. The [brief](BRIEF.md) describes the remaining work before operators can use it. Inventory changes still require an online check and the operator’s explicit Confirm.
 
 [Benjamin’s request](CAPTURE.md) starts with inventory import. The [earlier Alchemy work](../alchemy-domain/research/concepts/local-first.md) covers saving a review action before the server answers. This packet examines the rest of the journey, from opening a file without a connection to reconciling a draft with changes made elsewhere.
 
@@ -62,7 +62,7 @@ The target is to let an operator prepare a spreadsheet through Review without a 
 
 ## Outcome
 
-Benjamin [confirmed the brief and the eight delegated choices](decisions/2026-12-21-brief-confirmed.md). The [first goal](../../goals/offline-import-draft/SPEC.md) and [its plan](../../goals/offline-import-draft/PLAN.md) are ready for a later launch. No open question blocks the first proof. The [map](BRIEF.md#map) gives the later gates and deferred work.
+Benjamin [confirmed the brief and the eight delegated choices](decisions/2026-12-21-brief-confirmed.md). In the [browser rehearsal](../../goals/offline-import-draft/history/2026-12-23-recovery.md), the editor mapped `Bin X7` to SKU and saved 3,846 for SHH-9574. A second tab recovered that value after an interrupted change. No draft work left the device. The next question is how to [verify comparison coverage](BRIEF.md#map) before telling an operator that an item is new.
 
 List linked goals with `bun run beep docs links explorations/local-first-import`, or search with `rg -l "^from: explorations/local-first-import$" goals/*/SPEC.md`.
 
@@ -86,3 +86,4 @@ List linked goals with `bun run beep docs links explorations/local-first-import`
 - 2026-12-21 — Recorded eight delegated choices, five reports and the brief for a CSV rehearsal, followed by comparisons, sharing and workbook recovery.
 - 2026-12-21 — Checked the manual Match and partial coverage examples against the real reader. Review tightened sign-out across organizations, duplicate begin, uncertain Undo and verification of a local copy. Browser upgrade trials passed in both engines.
 - 2026-12-21 — Benjamin confirmed the brief and all eight delegated choices. The packet graduated to the unstarted `offline-import-draft` goal. No implementation or deployment was launched.
+- 2026-12-23 — The [local journey](https://github.com/beep-effect/inventory-import/pull/2306) landed with cold restart, worker recovery and scoped cleanup checks. The [ordinary importer](../../goals/offline-import-draft/history/2026-12-22-journey.md#worker-results-on-december-22) still reached its stored Result separately.
