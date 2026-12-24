@@ -11,6 +11,8 @@ options:
   - "Relax restricted_to_workflows on org runner groups before merging reusable workflows -- Lets feature branches pick up beep-fleet-overflow directly without a bypass-merge, temporarily weakening org runner-group admission rules."
 recommended: "Use beep-fleet-overflow, keep restricted_to_workflows=true via bypass-merged reusable workflows, and run both repos' updates in parallel -- Reuses beep-effect's AWS Spot runner fleet (cap 48) without raising private Actions billing permanently or relaxing org runner-group security; beep-effect allowlist and inventory-import reusable-workflow refactor proceed concurrently."
 answer: "Use beep-fleet-overflow, keep restricted_to_workflows=true via bypass-merged reusable workflows, and run both repos' updates in parallel -- Reuses beep-effect's AWS Spot runner fleet (cap 48) without raising private Actions billing permanently or relaxing org runner-group security; beep-effect allowlist and inventory-import reusable-workflow refactor proceed concurrently."
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-24-a-release-branch-runs-its-own-ci-steps#a release branch calling main's copy of fleet-ci.yml"
 ---
 
 # Move `inventory-import` CI to AWS self-hosted runners

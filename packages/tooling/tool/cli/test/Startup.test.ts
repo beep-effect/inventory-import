@@ -19,7 +19,10 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 // What is held to the budget is the processor time the start used (user and system, as bash's `time` reports them for
 // the one process it started), not the time on the clock. The clock measures the machine as much as the CLI: on a
 // four-core CI runner busy with the rest of the check, five starts took over five seconds, and on a pinned core here
-// one start took 19 s on the clock for 0.13 s of work. Processor time does not grow while a process waits its turn.
+// one start took 19 s on the clock for 0.13 s of work. Processor time does not grow while a process waits its turn. It
+// does grow while a neighbour shares its core: beside two more test workers on a hosted runner, `laws --help` used 929
+// and 1,006 ms at its fastest, where with one worker its first start had been within the budget. So this file runs once
+// every other has ended (`startup`, vitest.config.ts).
 //
 // Measured, with the fast path: about 85 ms on the clock and 120 to 135 ms of processor time on an idle machine (five
 // starts; the whole tree took about 210 ms and 320 to 350 ms there). Bun starts several threads, so its

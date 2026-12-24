@@ -5,12 +5,16 @@ import { limits, slowTests } from "../../../../vitest.shared.ts"
 /** The tests of the documentation's laws and commands: about two fifths of the fast tests' time, kept in one set. */
 const documentation = "test/Doc*.test.ts"
 
+/** The test of the CLI's start against a budget of processor time, which grows with what else the cores are doing. */
+const startUp = "test/Startup.test.ts"
+
 /**
  * The fast tests in two sets of files, each its own project and its own turbo task, so CI runs them on two runners:
  * `first` (`bun run test`, the `test` task) holds the files whose names start with A to O, except those starting with
  * Doc, and the examples written from the doc blocks; `second` (`bun run test:second`, the `test:second` task) holds
- * those starting with Doc and with P to Z. The cut is by name, near the middle of the tests' time, imports included. A
- * test of this package fails on a fast test file of it that is in neither set or in both, so a file named outside
+ * those starting with Doc and with P to Z. The same task then runs `startup`, the start-up test, once every other file
+ * has ended: beside two more test workers a start used twice the processor time it uses alone. The cut is by name, near the middle of the tests' time, imports included. A
+ * test of this package fails on a fast test file of it that is in no set or in two, so a file named outside
  * these letters is found there, not lost.
  */
 export const testSets = {
@@ -20,6 +24,10 @@ export const testSets = {
   },
   second: {
     include: [documentation, "test/{P,Q,R,S,T,U,V,W,X,Y,Z}*.test.ts"],
+    exclude: [startUp]
+  },
+  startup: {
+    include: [startUp],
     exclude: []
   }
 } as const
@@ -33,6 +41,8 @@ const project = (name: keyof typeof testSets) => ({
     name,
     include: [...testSets[name].include],
     exclude: [...configDefaults.exclude, ...slowTests, ...testSets[name].exclude],
+    // Vitest runs the projects of a later group once those of an earlier one have ended.
+    sequence: { groupOrder: name === "startup" ? 1 : 0 },
     fsModuleCachePath: `node_modules/.vitest-cache/${name}`
   }
 })
@@ -46,6 +56,6 @@ export default defineConfig({
     env: { LEDGER_BASE: "", BEEP_CHECK_RECORD: "0" },
     ...limits,
     fsModuleCachePath: "node_modules/.vitest-cache",
-    projects: [project("first"), project("second")]
+    projects: [project("first"), project("second"), project("startup")]
   }
 })

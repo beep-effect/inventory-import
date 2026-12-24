@@ -126,7 +126,7 @@
     "test": "vitest run --project first",
     "test-asserts:check": "bun src/bin.main.ts laws test-asserts",
     "test-bodies:check": "bun src/bin.main.ts laws test-bodies",
-    "test:second": "vitest run --project second",
+    "test:second": "vitest run --project second --project startup",
     "test:slow": "vitest run --config vitest.slow.config.ts",
     "throw:check": "bun src/bin.main.ts laws throw",
     "tracked-ignored:check": "bun src/bin.main.ts laws tracked-ignored",
