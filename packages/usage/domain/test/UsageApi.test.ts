@@ -3,7 +3,7 @@
  * sends `TakeCall` and reads nothing, a member's reads `AllowanceToday` and `AllowanceDays` and sends nothing. Who may
  * read is each view's `validate`: the day's count, every member of the key's organization, a viewer included, while
  * the member record still holds them; the closed days, an admin of it only; and no one from another organization.
- * With no session, nothing is taken or read. This test exercises the middleware that the story runner and verifier
+ * With no session, nothing is taken or read: that test walks what both Apis serve, and an entry with no case fails. This test exercises the middleware that the story runner and verifier
  * skip.
  *
  * @packageDocumentation
@@ -11,16 +11,20 @@
 
 import { expect, it, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Match from "effect/Match"
 import * as Queue from "effect/Queue"
+import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import type * as Domain from "@alchemy.run/domain"
+import type * as Api from "@alchemy.run/domain/Api"
 
 import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -56,6 +60,52 @@ type ApiCallError =
   | Domain.ConsistencyTimeout
   | RpcClientError
 
+/** The two Apis' clients, in process. */
+interface Clients {
+  readonly server: Effect.Success<typeof UsageServerApi.clientInProcess>
+  readonly member: Effect.Success<typeof UsageMemberApi.clientInProcess>
+}
+
+/** What a call sent with no session was refused with, or that it was answered. */
+const saidOf = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
+  Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: () => "answered" })
+
+/** What a live read says first, when nobody is signed in. */
+const firstOf = <A, E>(frames: Stream.Stream<A, E>): Effect.Effect<unknown> =>
+  saidOf(frames.pipe(Stream.take(1), Stream.runDrain))
+
+/**
+ * The calls of each entry the two Apis serve, with nobody named: a command's one, and the five ways a client reads a
+ * view. Never none, so no entry is refused by having been asked nothing.
+ */
+const unnamedCalls: R.ReadonlyRecord<string, (clients: Clients) => A.NonEmptyReadonlyArray<Effect.Effect<unknown>>> = {
+  TakeCall: ({ server }) => [saidOf(server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }))],
+  AllowanceToday: ({ member: { AllowanceToday: view } }) => [
+    saidOf(view.get(ana.organizationId, { atLeast: [] })),
+    saidOf(view.snapshot(ana.organizationId, { atLeast: [] })),
+    saidOf(view.list(ana.organizationId, { atLeast: [] })),
+    firstOf(view.watch(ana.organizationId)),
+    firstOf(view.events(ana.organizationId))
+  ],
+  AllowanceDays: ({ member: { AllowanceDays: view } }) => [
+    saidOf(view.get(ada.organizationId, { atLeast: [] })),
+    saidOf(view.snapshot(ada.organizationId, { atLeast: [] })),
+    saidOf(view.list(ada.organizationId, { atLeast: [] })),
+    firstOf(view.watch(ada.organizationId)),
+    firstOf(view.events(ada.organizationId))
+  ]
+}
+
+/** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
+const nameOf = Match.type<Api.Servable>().pipe(
+  Match.discriminatorsExhaustive("kind")({
+    Command: (entry) => entry.tag,
+    View: (entry) => entry.viewName,
+    Stream: (entry) => entry.streamName,
+    Query: (entry) => entry.queryName
+  })
+)
+
 layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (it) => {
   it("serve TakeCall to the server only, and AllowanceToday and AllowanceDays to a member only", () => {
     expect(UsageServerApi.serves).toEqual([Command])
@@ -82,18 +132,28 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const notSignedIn = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-      const take = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }).pipe(Effect.result)
-      assertFailure(take, notSignedIn)
-      const read = yield* member.AllowanceToday.get(ana.organizationId, { atLeast: [] }).pipe(Effect.result)
-      assertFailure(read, notSignedIn)
-      const watched = yield* member.AllowanceToday.watch(ana.organizationId).pipe(
-        Stream.take(1),
-        Stream.runDrain,
-        Effect.result
+      const said = yield* Effect.forEach(
+        A.map([...UsageServerApi.serves, ...UsageMemberApi.serves], nameOf),
+        Effect.fnUntraced(function* (name): Effect.fn.Return<{
+          readonly name: string
+          readonly answers: ReadonlyArray<unknown>
+        }> {
+          const calls = yield* R.get(unnamedCalls, name).pipe(
+            Effect.fromOption,
+            Effect.mapError(() => Invariant.make({ message: `an Api serves ${name}, which has no case here` })),
+            Effect.orDie
+          )
+          const answers = yield* Effect.all(calls({ server, member }), { concurrency: 1 })
+          return { name, answers }
+        }),
+        { concurrency: 1 }
       )
-      assertFailure(watched, notSignedIn)
+      expect(said).toEqual(A.map(said, ({ name, answers }) => ({ name, answers: A.map(answers, () => notSignedIn) })))
+      // Nothing was taken by the call nobody made, and the same reads are answered to who may ask.
       const authenticated = yield* member.AllowanceToday.get(ana.organizationId, { ...as(ana), atLeast: [] })
       expect(authenticated).toBeNull()
+      const days = yield* member.AllowanceDays.get(ada.organizationId, { ...as(ada), atLeast: [] })
+      expect(days).toBeNull()
     }, Effect.scoped)
   )
 
