@@ -25,6 +25,7 @@ import { JourneyFailed } from "./Journey.errors.ts"
  * The default `chosen` expectation keeps a row another reviewer changed. The `former` expectation checks the
  * earlier behavior that removed the later change with the group fix.
  *
+ * @see {@link Expectation.Encoded} for the `chosen` and `former` states after reload
  * @category schemas
  */
 // literal-case: the --expect command-line values.
@@ -39,6 +40,12 @@ export type Expectation = typeof Expectation.Type
 
 /** An expectation is written as itself. */
 export declare namespace Expectation {
+  /**
+   * The input representation of `Expectation`.
+   *
+   * @see {@link Expectation} for the schema that checks the `chosen` and `former` states after reload
+   * @category models
+   */
   export type Encoded = Expectation
 }
 

@@ -106,6 +106,7 @@ const inlineScripts = /<script>([\s\S]*?)<\/script>/g
 /**
  * The API reference page could not be read to hash its scripts: its body failed as it was read.
  *
+ * @see {@link UnreadablePage.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly brand: unique symbol }>(
@@ -121,6 +122,7 @@ export declare namespace UnreadablePage {
   /**
    * The encoded form of `UnreadablePage`.
    *
+   * @see {@link UnreadablePage} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -237,6 +239,7 @@ const redirectBase = "https://this.invalid"
  * // => true
  * ```
  *
+ * @see {@link SafeRedirectPath.Encoded} for the return path before the same-site check
  * @category models
  */
 export const SafeRedirectPath = S.String.check(
@@ -267,6 +270,7 @@ export declare namespace SafeRedirectPath {
   /**
    * The text it is read from.
    *
+   * @see {@link SafeRedirectPath} for the schema that checks whether a redirect stays on this site
    * @category models
    */
   export type Encoded = string

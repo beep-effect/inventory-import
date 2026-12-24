@@ -12,6 +12,7 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * The two views of the jobs page: the jobs, or the questions they wait on
  *
+ * @see {@link JobView.Encoded} for the input alternatives `"Jobs"` and `"Questions"`
  * @category models
  */
 export const JobView = LiteralKit(["Jobs", "Questions"]).pipe(
@@ -26,6 +27,7 @@ export declare namespace JobView {
   /**
    * The selected jobs or questions view.
    *
+   * @see {@link JobView} for the schema that distinguishes the cases `"Jobs"` and `"Questions"`
    * @category models
    */
   export type Encoded = "Jobs" | "Questions"

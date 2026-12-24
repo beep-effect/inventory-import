@@ -23,6 +23,7 @@ import { $I } from "../internal/identity.ts"
  *
  *
  *
+ * @see {@link OptionalUrl.Encoded} for an empty string or a URL
  * @category models
  */
 export const OptionalUrl = S.Union([
@@ -49,6 +50,7 @@ export declare namespace OptionalUrl {
   /**
    * The encoded value of `OptionalUrl`, written out: the setting's text.
    *
+   * @see {@link OptionalUrl} for the decoder that treats an empty string as an absent URL
    * @category models
    */
   export type Encoded = string

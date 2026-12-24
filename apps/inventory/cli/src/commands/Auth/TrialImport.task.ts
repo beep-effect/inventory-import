@@ -32,6 +32,7 @@ class UploadStarted extends S.Opaque<UploadStarted, { readonly brand: unique sym
 /**
  * The import press picture used to advance an import
  *
+ * @see {@link TrialPressPicture.Encoded} for the `seen` and `shown` fields
  * @category models
  */
 export class TrialPressPicture extends S.Opaque<TrialPressPicture, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace TrialPressPicture {
   /**
    * The import press picture as returned on the wire.
    *
+   * @see {@link TrialPressPicture} for the schema that checks the `seen` and `shown` fields
    * @category models
    */
   export interface Encoded {
@@ -56,6 +58,7 @@ export declare namespace TrialPressPicture {
 /**
  * The import view fields required to confirm, take back, reopen, or remove an import
  *
+ * @see {@link TrialImportView.Encoded} for the `revision` and `press` fields
  * @category models
  */
 export class TrialImportView extends S.Opaque<TrialImportView, { readonly brand: unique symbol }>()(
@@ -75,6 +78,7 @@ export declare namespace TrialImportView {
   /**
    * The import view fields as returned on the wire.
    *
+   * @see {@link TrialImportView} for the schema that checks the `revision` and `press` fields
    * @category models
    */
   export interface Encoded {

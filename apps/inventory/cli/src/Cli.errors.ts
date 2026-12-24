@@ -17,9 +17,13 @@ import { mapToError } from "@beep/utils/Errors"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * The command could not do its work. `message` is the whole sentence for the person; the CLI prints it on standard
- * error and exits with 1.
+ * The command could not do its work.
  *
+ * **Details**
+ *
+ * `message` is the whole sentence for the person; the CLI prints it on standard error and exits with 1.
+ *
+ * @see {@link CommandFailed.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand: unique symbol }>(
@@ -83,6 +87,12 @@ export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand
  * @category models
  */
 export declare namespace CommandFailed {
+  /**
+   * The input representation of `CommandFailed`.
+   *
+   * @see {@link CommandFailed} for the schema that checks the `_tag` and `message` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CommandFailed"
     readonly message: string
@@ -90,9 +100,13 @@ export declare namespace CommandFailed {
 }
 
 /**
- * A tool the command ran ended with a code other than 0. What it said is already printed; the CLI exits with the
- * same code, as the script did.
+ * A tool the command ran ended with a code other than 0.
  *
+ * **Details**
+ *
+ * What it said is already printed; the CLI exits with the same code, as the script did.
+ *
+ * @see {@link ToolExited.Encoded} for the `_tag`, `tool` and `code` fields
  * @category errors
  */
 export class ToolExited extends S.TaggedError<ToolExited, { readonly brand: unique symbol }>($I.id("ToolExited"))(
@@ -112,6 +126,12 @@ export class ToolExited extends S.TaggedError<ToolExited, { readonly brand: uniq
  * @category models
  */
 export declare namespace ToolExited {
+  /**
+   * The input representation of `ToolExited`.
+   *
+   * @see {@link ToolExited} for the schema that checks the `_tag`, `tool` and `code` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ToolExited"
     readonly tool: string
@@ -120,9 +140,14 @@ export declare namespace ToolExited {
 }
 
 /**
- * A tool the command needs could not be started: it is not installed, or not on the `PATH`. The command that runs it
- * says what to do instead; the CLI prints `reason` when none did.
+ * A tool the command needs could not be started.
  *
+ * **Details**
+ *
+ * The tool is missing or is not on the `PATH`.
+ * The command that runs it says what to do instead. The CLI prints `reason` when the command gives no advice.
+ *
+ * @see {@link ToolUnstarted.Encoded} for the `_tag`, `tool` and `reason` fields
  * @category errors
  */
 export class ToolUnstarted extends S.TaggedError<ToolUnstarted, { readonly brand: unique symbol }>(
@@ -148,6 +173,12 @@ export class ToolUnstarted extends S.TaggedError<ToolUnstarted, { readonly brand
  * @category models
  */
 export declare namespace ToolUnstarted {
+  /**
+   * The input representation of `ToolUnstarted`.
+   *
+   * @see {@link ToolUnstarted} for the schema that checks the `_tag`, `tool` and `reason` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ToolUnstarted"
     readonly tool: string
@@ -156,8 +187,13 @@ export declare namespace ToolUnstarted {
 }
 
 /**
- * A check found what it looks for. Its sentences are already printed; this only makes the CLI exit with 1.
+ * A check found what it looks for.
  *
+ * **Details**
+ *
+ * Its sentences are already printed; this only makes the CLI exit with 1.
+ *
+ * @see {@link CheckFailed.Encoded} for the `_tag` field
  * @category errors
  */
 export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: unique symbol }>($I.id("CheckFailed"))(
@@ -172,6 +208,12 @@ export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: un
  * @category models
  */
 export declare namespace CheckFailed {
+  /**
+   * The input representation of `CheckFailed`.
+   *
+   * @see {@link CheckFailed} for the schema that checks the `_tag` field
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckFailed"
   }

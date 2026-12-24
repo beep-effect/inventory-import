@@ -17,6 +17,7 @@ import { GalleryState } from "./GalleryState.value.ts"
  *
  * The selected gallery case, with `"default"` used when `state` is omitted at construction.
  *
+ * @see {@link GallerySelection.Encoded} for the `state` field
  * @category models
  */
 export class GallerySelection extends S.Opaque<GallerySelection, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace GallerySelection {
   /**
    * The case selected by the address.
    *
+   * @see {@link GallerySelection} for the schema that checks the `state` field
    * @category models
    */
   export interface Encoded {

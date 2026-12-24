@@ -73,6 +73,7 @@ const EntraDomain = S.String.check(S.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9
  * The tenant and the client are UUIDs, the metadata is served by Microsoft's sign-in host, and the domain is a
  * lower-case host name.
  *
+ * @see {@link EntraSso.Encoded} for fields such as `tenantId` and `clientId`
  * @category models
  */
 export class EntraSso extends S.Opaque<EntraSso, { readonly brand: unique symbol }>()(
@@ -95,6 +96,7 @@ export declare namespace EntraSso {
   /**
    * The settings as the run supplies them.
    *
+   * @see {@link EntraSso} for the schema that checks fields such as `tenantId` and `clientId`
    * @category models
    */
   export interface Encoded {

@@ -11,6 +11,7 @@ import { $I } from "../../../internal/identity.ts"
 /**
  * A row of the gallery typing example
  *
+ * @see {@link GridRow.Encoded} for fields such as `id` and `text`
  * @category models
  */
 export class GridRow extends S.Opaque<GridRow, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace GridRow {
   /**
    * The grid row’s editable values, keyed by column.
    *
+   * @see {@link GridRow} for the schema that checks fields such as `id` and `text`
    * @category models
    */
   export interface Encoded {

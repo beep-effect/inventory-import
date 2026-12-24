@@ -47,6 +47,7 @@ class TextBlock extends S.Opaque<TextBlock, { readonly brand: unique symbol }>()
 /**
  * The list result read by the hosted caller.
  *
+ * @see {@link McpListResult.Encoded} for the text blocks inside `result.content`
  * @category models
  */
 export class McpListResult extends S.Opaque<McpListResult, { readonly brand: unique symbol }>()(
@@ -57,6 +58,7 @@ export class McpListResult extends S.Opaque<McpListResult, { readonly brand: uni
 export declare namespace McpListResult {
   /** The JSON received by the trial client.
    *
+   * @see {@link McpListResult} for the schema that checks the text blocks inside `result.content`
    * @category models
    */
   export interface Encoded {
@@ -67,6 +69,7 @@ export declare namespace McpListResult {
 /**
  * The error read after consent or membership ends.
  *
+ * @see {@link McpErrorResponse.Encoded} for the code and message inside `error`
  * @category models
  */
 export class McpErrorResponse extends S.Opaque<McpErrorResponse, { readonly brand: unique symbol }>()(
@@ -77,6 +80,7 @@ export class McpErrorResponse extends S.Opaque<McpErrorResponse, { readonly bran
 export declare namespace McpErrorResponse {
   /** The JSON received by the trial client.
    *
+   * @see {@link McpErrorResponse} for the schema that checks the code and message inside `error`
    * @category models
    */
   export interface Encoded {
@@ -87,6 +91,7 @@ export declare namespace McpErrorResponse {
 /**
  * The caller reads the first text block as an array before the test checks individual fields.
  *
+ * @see {@link JsonArray.Encoded} for the JSON text containing an array
  * @category models
  */
 export const JsonArray = S.Unknown.pipe(
@@ -99,6 +104,7 @@ export declare namespace JsonArray {
   /**
    * The JSON text carried by the MCP content block.
    *
+   * @see {@link JsonArray} for the decoder that parses an array from JSON text
    * @category models
    */
   export type Encoded = string

@@ -124,8 +124,9 @@ export const delays: ReadonlyArray<Duration.Duration> = [Duration.zero, Duration
 export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(delays)
 
 /**
- * A key that is pressed, not typed as text.
+ * A key the journey presses rather than types
  *
+ * @see {@link NamedKey.Encoded} for the `F2`, `Escape` and `Control+z` keys
  * @category schemas
  */
 // literal-case: Playwright key names.
@@ -141,6 +142,12 @@ export type NamedKey = typeof NamedKey.Type
 
 /** A named key is written as itself. */
 export declare namespace NamedKey {
+  /**
+   * The input representation of `NamedKey`.
+   *
+   * @see {@link NamedKey} for the schema that checks the `F2`, `Escape` and `Control+z` keys
+   * @category models
+   */
   export type Encoded = NamedKey
 }
 

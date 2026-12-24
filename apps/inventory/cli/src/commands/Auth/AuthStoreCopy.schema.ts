@@ -94,8 +94,13 @@ const keptInD1: Partial<R.ReadonlyRecord<TableName, R.ReadonlyRecord<string, str
 const transient: ReadonlyArray<TableName> = ["rateLimit"]
 
 /**
+ * A Better Auth table that both authentication stores hold
+ *
+ * **Details**
+ *
  * The Better Auth tables both stores hold, parents before the tables that point at them.
  *
+ * @see {@link AuthStoreTable.Encoded} for the table names shared by the two authentication stores
  * @category models
  */
 export const AuthStoreTable = LiteralKit(tableNames).pipe(
@@ -118,14 +123,20 @@ export declare namespace AuthStoreTable {
   /**
    * A table name as stored.
    *
+   * @see {@link AuthStoreTable} for the schema that checks the table names shared by the two authentication stores
    * @category models
    */
   export type Encoded = AuthStoreTable
 }
 
 /**
+ * The PostgreSQL type of one authentication column
+ *
+ * **Details**
+ *
  * A PostgreSQL column's kind, as `information_schema.columns.udt_name` spells it: the kinds the auth tables use.
  *
+ * @see {@link PostgresKind.Encoded} for the six PostgreSQL column type names used for authentication
  * @category models
  */
 // literal-case: PostgreSQL's own type names
@@ -139,6 +150,7 @@ export declare namespace PostgresKind {
   /**
    * The type name as PostgreSQL reports it.
    *
+   * @see {@link PostgresKind} for the schema that checks the six PostgreSQL column type names used for authentication
    * @category models
    */
   export type Encoded = PostgresKind
@@ -147,6 +159,7 @@ export declare namespace PostgresKind {
 /**
  * One column of a PostgreSQL authentication table.
  *
+ * @see {@link PostgresColumn.Encoded} for the `name`, `kind` and `required` fields
  * @category models
  */
 export class PostgresColumn extends S.Opaque<PostgresColumn, { readonly brand: unique symbol }>()(
@@ -163,6 +176,7 @@ export declare namespace PostgresColumn {
   /**
    * The column as read from PostgreSQL's catalogue.
    *
+   * @see {@link PostgresColumn} for the schema that checks the `name`, `kind` and `required` fields
    * @category models
    */
   export interface Encoded {
@@ -175,6 +189,7 @@ export declare namespace PostgresColumn {
 /**
  * What one store holds of one table: counts, digests and identifiers only.
  *
+ * @see {@link TableReadback.Encoded} for fields such as `table` and `count`
  * @category models
  */
 export class TableReadback extends S.Opaque<TableReadback, { readonly brand: unique symbol }>()(
@@ -197,6 +212,7 @@ export declare namespace TableReadback {
   /**
    * The readback of one table.
    *
+   * @see {@link TableReadback} for the schema that checks fields such as `table` and `count`
    * @category models
    */
   export interface Encoded {

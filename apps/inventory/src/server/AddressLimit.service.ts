@@ -52,6 +52,7 @@ export const addressWindow = Duration.seconds(60)
  *
  * The failure is caught where the count is taken, before `take` returns.
  *
+ * @see {@link CounterFailed.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>(
@@ -69,6 +70,7 @@ export declare namespace CounterFailed {
   /**
    * The encoded form of `CounterFailed`.
    *
+   * @see {@link CounterFailed} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
