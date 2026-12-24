@@ -59,7 +59,7 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
-import { itemsTakenBack } from "./support/model.ts"
+import { itemsTakenBack, itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { storedItems } from "./support/stored.ts"
@@ -405,6 +405,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const confirmed = yield* client.imports
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "TakeBack", how: "Midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
