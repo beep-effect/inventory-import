@@ -14,6 +14,7 @@
   "exports": {
     "./ViolationRules": "./src/ViolationRules.config.ts",
     "./package.json": "./package.json",
+    "./CatalogDeparture": "./src/CatalogDeparture.adapter.ts",
     "./Host": "./src/Catalog.host.ts",
     "./Http": "./src/Catalog.http.ts",
     "./ImportStoreD1": "./src/ImportStore.adapter.ts",

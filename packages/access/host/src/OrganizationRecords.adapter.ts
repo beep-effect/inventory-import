@@ -182,7 +182,7 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
         const writer = Writer.make({ organizationId, ticket: SecureRandom.uuidV4Unsafe() })
         return Effect.acquireUseRelease(
           run(admit(writer)).pipe(writeRefused("OrganizationRecords.admit"), Effect.map(A.isReadonlyArrayNonEmpty)),
-          (admitted) => (admitted ? Effect.as(operation, true) : Effect.succeed(false)),
+          (admitted) => (admitted ? Effect.asSome(operation) : Effect.succeedNone),
           (admitted) =>
             admitted ? run(leave(writer)).pipe(writeRefused("OrganizationRecords.leave"), Effect.asVoid) : Effect.void
         )

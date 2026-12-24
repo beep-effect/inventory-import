@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -121,11 +122,11 @@ export declare namespace DepartureRequest {
 export interface OrganizationRecordsShape {
   /** Record history, including on replay. Conflicting ownership must fail. */
   readonly remember: (keys: ReadonlyArray<OrganizationRecordKey>) => Effect.Effect<void, StorageUnavailable>
-  /** Run a write only while the organization exists and is open. False means the write was refused. */
-  readonly write: <E, R>(input: {
+  /** Run a write only while the organization exists and is open. None means the write was refused. */
+  readonly write: <A, E, R>(input: {
     readonly organizationId: OrganizationId
-    readonly run: Effect.Effect<void, E, R>
-  }) => Effect.Effect<boolean, E | StorageUnavailable, R>
+    readonly run: Effect.Effect<A, E, R>
+  }) => Effect.Effect<O.Option<A>, E | StorageUnavailable, R>
   /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */
   readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
   /** Read a bounded page from the closed list. A failed page stays available on retry. */

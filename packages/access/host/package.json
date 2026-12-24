@@ -14,6 +14,7 @@
   "exports": {
     "./ViolationRules": "./src/ViolationRules.config.ts",
     "./package.json": "./package.json",
+    "./AccessDeparture": "./src/AccessDeparture.adapter.ts",
     "./Host": "./src/Access.host.ts",
     "./IntegrationStage": "./src/IntegrationStage.config.ts",
     "./Http": "./src/Access.http.ts",

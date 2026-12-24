@@ -5,6 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -59,7 +60,7 @@ layer(OrganizationRecordsD1.pipe(Layer.provide(database)), { timeout: "60 second
           })
         )
       })
-      expect(admitted).toBe(true)
+      assertSome(admitted, undefined)
       const failed = yield* records
         .write({ organizationId: prairie, run: Effect.fail("interrupted") })
         .pipe(Effect.flip, Effect.orDie)
@@ -76,9 +77,9 @@ layer(OrganizationRecordsD1.pipe(Layer.provide(database)), { timeout: "60 second
           expect.fail("ran a closed write")
         })
       })
-      expect(refused).toBe(false)
+      assertNone(refused)
       const otherWrite = yield* records.write({ organizationId: north, run: Effect.void })
-      expect(otherWrite).toBe(true)
+      assertSome(otherWrite, undefined)
       const imports = yield* records.page({ request, aggregate: "Import" })
       expect(imports).toEqual([removed])
       const claims = yield* records.page({ request, aggregate: "MemberAccount" })

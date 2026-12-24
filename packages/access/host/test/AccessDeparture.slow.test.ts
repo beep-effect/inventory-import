@@ -1,0 +1,125 @@
+/**
+ * A shared sign-in, a last membership, and organization-specific keys after a D1 departure.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { D1 } from "@beep/d1/D1"
+import { Drizzle } from "@beep/d1/Drizzle"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { accessDeparture } from "@inventory/access-host/AccessDeparture"
+import { readOrganizationItems, verifyOrganizationKey } from "@inventory/access-host/ApiKeyItems"
+import { organizationKeyConfigId, personalKeyConfigId } from "@inventory/access-host/OrganizationKeys"
+import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { database, signInAs, signInLayer, testConfig } from "./support/seededD1.ts"
+
+const prairie = OrganizationId.make("org_prairie")
+const north = OrganizationId.make("org_northline")
+const dana = "dana@example-works.test"
+const marcus = "marcus@example-works.test"
+const request = DepartureRequest.make({ organizationId: prairie, slug: prairie })
+const created = S.decodeUnknownEffect(S.Struct({ key: S.NonEmptyString }))
+const issue = Effect.fnUntraced(function* ({
+  headers,
+  name,
+  organizationId,
+  configId
+}: {
+  readonly headers: Headers
+  readonly name: string
+  readonly organizationId: OrganizationId
+  readonly configId: string
+}): Effect.fn.Return<Response, never, BetterAuth> {
+  const auth = yield* BetterAuth
+  const body = yield* UnknownValue.FromJson.encodeEffect({
+    name,
+    organizationId,
+    configId,
+    metadata: { ceiling: "viewer" }
+  }).pipe(Effect.orDie)
+  const post = new Request("http://localhost/api/auth/api-key/create", { method: "POST", headers, body })
+  post.headers.set("content-type", "application/json")
+  return yield* auth.handle(post).pipe(Effect.orDie)
+})
+
+const adapters = Layer.mergeAll(OrganizationRecordsD1, Drizzle.layer, signInLayer).pipe(
+  Layer.provideMerge(database),
+  Layer.provide(testConfig)
+)
+layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
+  it.effect(
+    "keeps both sign-ins, the second membership, its usable key and an unidentifiable personal key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | OrganizationRecords | D1 | Drizzle | SqlClient.SqlClient
+    > {
+      const auth = yield* BetterAuth
+      const sql = yield* SqlClient.SqlClient
+      const records = yield* OrganizationRecords
+      const sweep = yield* accessDeparture
+      const headers = yield* signInAs(dana)
+      yield* signInAs(marcus)
+      for (const name of ["Prairie", "Unknown"]) {
+        const response = yield* issue({ headers, configId: personalKeyConfigId, name, organizationId: prairie })
+        expect(response.status).toBe(200)
+      }
+      const shared = yield* issue({
+        headers,
+        name: "Shared",
+        organizationId: prairie,
+        configId: organizationKeyConfigId
+      })
+      expect(shared.status).toBe(200)
+      yield* sql`UPDATE apikey SET metadata = 'invalid' WHERE name = 'Unknown'`.pipe(Effect.orDie)
+      const premature = yield* sweep({ request, children: [] }).pipe(Effect.flip, Effect.orDie)
+      expect(premature.during).toBe("Write")
+      const closed = yield* records.close(request)
+      expect(closed).toBe(true)
+      const denied = yield* issue({ headers, configId: personalKeyConfigId, name: "Late", organizationId: prairie })
+      expect(denied.status).toBe(409)
+      const other = yield* issue({ headers, configId: personalKeyConfigId, name: "North", organizationId: north })
+      expect(other.status).toBe(200)
+      const { key } = yield* Effect.tryPromise({
+        try: () => other.json(),
+        catch: BetterAuthError.fromOperationError("Handle")
+      }).pipe(Effect.flatMap(created), Effect.orDie)
+      const unresolved = yield* sweep({ request, children: [] })
+      expect(unresolved).toBe(1)
+      const keys = yield* sql`SELECT name FROM apikey ORDER BY name`.pipe(Effect.orDie)
+      expect(keys).toEqual([{ name: "North" }, { name: "Unknown" }])
+      const memberships =
+        yield* sql`SELECT userId, organizationId FROM member WHERE userId IN ('usr_dana', 'usr_marcus')`.pipe(
+          Effect.orDie
+        )
+      expect(memberships).toEqual([{ userId: "usr_dana", organizationId: north }])
+      yield* signInAs(marcus)
+      yield* signInAs(dana)
+      const visible = yield* readOrganizationItems({
+        verify: verifyOrganizationKey(auth.api),
+        key,
+        organizationId: north,
+        memberRemains: ({ userId, organizationId }) =>
+          sql`SELECT id FROM member WHERE userId = ${userId} AND organizationId = ${organizationId}`.pipe(
+            Effect.map((rows) => rows.length === 1),
+            Effect.orDie
+          ),
+        list: (id) => Effect.succeed([id])
+      }).pipe(Effect.orDie)
+      expect(visible).toEqual([north])
+    })
+  )
+})
