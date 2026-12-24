@@ -243,16 +243,13 @@ export const previousPartitionNames: ReadonlyArray<{
 ]
 
 /**
- * Every partition of CI's check, in the order the workflow lists its jobs. Except for rows marked as estimates, weights start at
- * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The CLI's
- * tests are cut in two by their files (its vitest.config.ts). Before the journey split the CLI and the reviewers were weighed
- * as each one's own job took on a pull request after that cut, its setup included: their work alone, 224 s and 241 s,
- * let the two share a runner whose job took 497 s, over the ceiling. The other workspaces' package checks and the
- * slow tests are cut by workspace from the jobs of a forced merge group, each weight the job it should take there,
- * its setup included: the tasks' own times in that run, two at a time, and the steps beside them. The root laws are cut
- * by the processor time each took in forced merge groups: a weight is the part's forced work alone on four cores, its
- * setup left out, or its longest law where that takes longer. Two parts whose weights fit under the ceiling share a
- * runner, and each keeps the changes that reach it.
+ * Every partition of CI's check, in the order the workflow lists its jobs. Every weight is the partition's forced work
+ * in seconds without the runner's setup, comparable with `packingCeiling`; rows not yet measured at their current split
+ * or width are marked as estimates. The exception is the three started jobs (`preview`, `fallow-audit`,
+ * `similar-code-review`), which are whole jobs and are never packed. The root laws are cut by the processor time each
+ * took in forced merge groups: a weight is the part's forced work alone on four cores, its setup left out, or its
+ * longest law where that takes longer. Two parts whose weights fit under the ceiling share a runner, and each keeps
+ * the changes that reach it.
  *
  * @category constants
  */
@@ -403,7 +400,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("promises")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-promises" }),
     reach: profiled("rest"),
-    weight: 225, // Estimate from the hosted run until the next census.
+    weight: 161, // Measured uncached forced work in hosted run.
     alone: O.none()
   }),
   Partition.make({
@@ -413,7 +410,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("ledger-laws")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-ledgers" }),
     reach: profiled("rest"),
-    weight: 125, // Estimate from the hosted run until the next census.
+    weight: 90, // Measured together with laws-configs at 159 s of uncached forced work.
     alone: O.none()
   }),
   Partition.make({
@@ -429,7 +426,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
-    weight: 172, // Estimate from the hosted run until the next census.
+    weight: 150, // Measured uncached forced work in hosted run.
     alone: O.none()
   }),
   Partition.make({
@@ -451,7 +448,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-code" }),
     reach: profiled("rest"),
-    weight: 130, // Estimate until the next census.
+    weight: 102, // About 100 s measured; keeps laws-heavy paired with laws-root (100 s).
     alone: O.none()
   }),
   Partition.make({
@@ -467,7 +464,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 50, // Estimate until the next census.
+    weight: 49, // Measured together with laws-root at 149 s of uncached forced work.
     alone: O.none()
   }),
   Partition.make({
@@ -477,8 +474,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("schema-operations")]),
     runner: laws({ concurrency: 1, times: "turbo-runs-laws-operations" }),
     reach: profiled("rest"),
-    // 110 to 156 s in three forced merge groups, already alone in its phase.
-    weight: 155,
+    weight: 130, // Measured uncached forced work in hosted run.
     alone: O.some("its TypeScript program takes most of the runner's memory: beside configs a runner was lost")
   }),
   Partition.make({
@@ -488,7 +484,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("configs")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-configs" }),
     reach: profiled("rest"),
-    weight: 70, // Estimate until the next census.
+    weight: 69, // Measured together with laws-ledgers at 159 s of uncached forced work.
     alone: O.none()
   }),
   Partition.make({
@@ -498,7 +494,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("companion-links")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-companions", timeoutMinutes: 35 }),
     reach: profiled("rest"),
-    weight: 120, // Estimate until the next census.
+    weight: 105, // Measured uncached forced work in hosted run.
     alone: O.some("the combined documentation job reached 13.8 GiB resident in run 51544776845")
   }),
   // The one part of the laws a change of documents alone runs. A law that reads a document stays here, unnamed above.
@@ -509,7 +505,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 165, // Estimate from the hosted run until the next census.
+    weight: 100, // Measured together with laws-heavy at 149 s of uncached forced work.
     alone: O.none()
   }),
   Partition.make({
@@ -756,7 +752,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: plain(20),
     reach: profiled("reason"),
-    weight: 32, // Estimate until the next census.
+    weight: 50, // Slowest measured run across merge groups.
     alone: O.some("the reasoner needs Java and its jar")
   }),
   // The jobs of their own a pull request starts, each by the profile rule its job asked before the plan. They were

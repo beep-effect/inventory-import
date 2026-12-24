@@ -872,27 +872,35 @@ describe("the jobs of the workflow", () => {
     expect(A.map(rowsOf({ plan: all, job: "laws" }), (row) => row.partitions)).toEqual([
       ["laws-promises"],
       ["laws-scratch"],
-      ["laws-root"],
       ["laws-code"],
-      ["laws-ledgers"],
-      ["laws-configs", "laws-heavy"],
+      ["laws-root", "laws-heavy"],
+      ["laws-ledgers", "laws-configs"],
       ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-six runners for thirty-seven partitions.
-    expect(runners).toHaveLength(36)
+    // Thirty-five runners for thirty-seven partitions.
+    expect(runners).toHaveLength(35)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
     const root = rowsOf({ plan: all, job: "laws" })
-    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-configs"))).toEqual(
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-root"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws, the configs + The root laws, the schemas",
+          name: "The root laws + The root laws, the schemas",
           timeoutMinutes: 30,
-          times: "turbo-runs-laws-configs-laws-heavy"
+          times: "turbo-runs-laws-root-laws-heavy"
+        })
+      )
+    )
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-ledgers"))).toEqual(
+      O.some(
+        expect.objectContaining({
+          name: "The root laws, the ledgers + The root laws, the configs",
+          timeoutMinutes: 30,
+          times: "turbo-runs-laws-ledgers-laws-configs"
         })
       )
     )
