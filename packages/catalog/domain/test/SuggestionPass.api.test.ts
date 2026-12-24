@@ -16,6 +16,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -27,6 +28,9 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
+
+import * as Domain from "@alchemy.run/domain"
+import type { ModelHost } from "@alchemy.run/domain/Platform"
 
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -57,6 +61,7 @@ import { DeciderOff, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/S
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
 
 import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
 import { columnsByHeading } from "./columnTexts.ts"
@@ -128,6 +133,7 @@ interface Hosted {
  */
 const hosted = Effect.fnUntraced(function* (input: {
   readonly allowance: AllowanceAnswer
+  readonly intercept?: (host: ModelHost) => ModelHost
   readonly answer: Effect.Effect<ModelAnswered<SuggestAnswer>, AiUnavailable>
 }): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const takes = yield* Ref.make<ReadonlyArray<Take>>([])
@@ -160,8 +166,18 @@ const hosted = Effect.fnUntraced(function* (input: {
     })
   )
   const memory = yield* memoryOnTestClock
+  const handlers = Catalog.layer(CatalogHandlers)
+  const platform = O.match(O.fromUndefinedOr(input.intercept), {
+    onNone: () => handlers,
+    onSome: (intercept) =>
+      handlers.pipe(
+        Layer.updateService(Domain.Platform, (base) =>
+          Domain.Platform.of({ ...base, model: flow(base.model, Effect.map(intercept)) })
+        )
+      )
+  })
   const built = yield* Layer.build(
-    Catalog.layer(CatalogHandlers).pipe(
+    platform.pipe(
       Layer.provide(memory.layer),
       Layer.provide(Layer.mergeAll(suggester, status, allowance, DeciderOff, TeamChannelUnset)),
       Layer.provide(SuggestionStoreOnDrafts),
@@ -230,6 +246,50 @@ const press = (member: Member): Effect.Effect<void> =>
 const taken = AllowanceAnswer.cases.Taken.make({})
 
 describe("a press of Suggest fixes, through CatalogMemberApi", () => {
+  it.effect(
+    "retries a lost admission for the final command without repeating the suggestion pass",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const lost = yield* Deferred.make<void>()
+      const attempts = yield* Ref.make<ReadonlyArray<string>>([])
+      const intercept = (base: ModelHost): ModelHost => ({
+        ...base,
+        aggregate: (definition, kit) =>
+          base.aggregate(definition, kit).pipe(
+            Effect.map((store) => ({
+              ...store,
+              send: (id, command, meta) => {
+                const send = store.send(id, command, meta)
+                if (!Str.startsWith(meta.commandId, "suggestion-pass-ended/")) return send
+                return Ref.getAndUpdate(attempts, A.append(meta.commandId)).pipe(
+                  Effect.flatMap((before) =>
+                    A.isReadonlyArrayEmpty(before)
+                      ? Deferred.succeed(lost, undefined).pipe(
+                          Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Write" }))),
+                          storageInBackground
+                        )
+                      : send
+                  )
+                )
+              }
+            }))
+          )
+      })
+      const host = yield* hosted({ allowance: taken, answer: Effect.succeed(nothingSuggested), intercept })
+      yield* press(host.member)
+      yield* Deferred.succeed(host.gate, undefined)
+      yield* Deferred.await(lost)
+      yield* TestClock.adjust("2 seconds")
+      const state = yield* endedAfter({ member: host.member, asked: 1 })
+      const outcome = yield* lastPass(state)
+      expect(PassOutcome.guards.Done(outcome)).toBe(true)
+      const ids = yield* Ref.get(attempts)
+      expect(ids).toHaveLength(2)
+      expect(ids[1]).toBe(ids[0])
+      const asks = yield* Ref.get(host.asks)
+      expect(asks).toBe(1)
+    }, Effect.scoped)
+  )
+
   it.effect(
     "starts one pass, which takes one call as the member who pressed, asks the model once and ends on the import",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
