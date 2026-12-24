@@ -250,35 +250,43 @@ const erase = Effect.fn("CatalogueGit.retire")(function* (target: {
   return result
 })
 
+type HistoryRepository = Pick<GitRepoShape, "readMeta" | "listRefs" | "readFileAtPath">
+interface HistoryLookup {
+  readonly entry: Pick<RegistryEntry, "repoId" | "deletedAt"> | undefined
+  readonly getByName: (id: string) => HistoryRepository
+}
+
+const readyRepository = Effect.fn("CatalogueGit.readyRepository")(function* ({
+  entry,
+  getByName
+}: HistoryLookup): Effect.fn.Return<O.Option<HistoryRepository>, StoreError, RuntimeContext> {
+  if (P.isUndefined(entry) || P.isNotNull(entry.deletedAt)) return O.none()
+  const repo = getByName(entry.repoId)
+  const meta = yield* repo.readMeta().pipe(
+    Effect.asSome,
+    Effect.catchTag("RepoNotFound", () => Effect.succeedNone)
+  )
+  return O.exists(meta, ({ status }) => ready(status)) ? O.some(repo) : O.none()
+})
+
 /**
  * Read by the current registry id. The engine can cache a live name for a minute after
  * the purge marks or releases it, even after the repository's tables have gone.
  *
  * @category programs
  */
-export const readHistory = Effect.fn("CatalogueGit.read")(function* ({
-  entry,
-  call,
-  getByName
-}: {
-  readonly entry: Pick<RegistryEntry, "repoId" | "deletedAt"> | undefined
-  readonly call: Extract<GitCall, { readonly _tag: "List" | "Read" }>
-  readonly getByName: (id: string) => Pick<GitRepoShape, "readMeta" | "listRefs" | "readFileAtPath">
-}): Effect.fn.Return<unknown, ReadError, RuntimeContext> {
-  const absent = GitCall.guards.List(call) ? { entries: [] } : { missing: true }
-  if (P.isUndefined(entry) || P.isNotNull(entry.deletedAt)) return absent
-  const repo = getByName(entry.repoId)
-  const meta = yield* repo.readMeta().pipe(
-    Effect.asSome,
-    Effect.catchTag("RepoNotFound", () => Effect.succeedNone)
-  )
-  if (O.isNone(meta) || !ready(meta.value.status)) return absent
-  const { refs } = yield* repo.listRefs()
+export const readHistory = Effect.fn("CatalogueGit.read")(function* (
+  input: HistoryLookup & { readonly call: Extract<GitCall, { readonly _tag: "List" | "Read" }> }
+): Effect.fn.Return<unknown, ReadError, RuntimeContext> {
+  const { call } = input
+  const repo = yield* readyRepository(input)
+  if (O.isNone(repo)) return GitCall.guards.List(call) ? { entries: [] } : { missing: true }
+  const { refs } = yield* repo.value.listRefs()
   const published = A.filter(refs, ({ name }) => Str.startsWith(name, prefix))
   if (GitCall.guards.List(call))
     return { entries: A.map(published, ({ name, oid }) => ({ change: Str.slice(prefix.length)(name), commit: oid })) }
   if (!A.some(published, (ref) => ref.oid === call.commit)) return { missing: true }
-  const blob = yield* repo.readFileAtPath({ ref: call.commit, path: fileName })
+  const blob = yield* repo.value.readFileAtPath({ ref: call.commit, path: fileName })
   return { file: Git.utf8Decode(blob.content) }
 })
 
