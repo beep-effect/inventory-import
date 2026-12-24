@@ -133,15 +133,15 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`bun run beep check replay --last 100`, from the branch that holds it).
   Saved callers run in Domain verification when the app is reached or the change is unreadable and for every merge group.
   On a documents-only pull request the plan runs domain verification itself. The gate accepts a skipped job only after
-  that step succeeds. Matrix jobs check their selectors against HEAD on main and origin/main on other refs.
+  that step succeeds. Matrix jobs check their selectors against HEAD on main and on a release branch, and origin/main on other refs.
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
 - **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
   (`rest-catalog-domain`), the CLI's second and third test sets (`cli-tests-second`, `cli-tests-third`), and the
   catalog's screens (`web`) run three tasks and three test workers.
   The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
-  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter reads each partition's width
-  and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
+  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`, and a release branch calls its own
+  copy. The latter reads each partition's width and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
   Slow tests use two workers per task, and the app's four named sets (`SLOW_SET`: `first`, `second`, `third`, `fourth`)
   use three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).

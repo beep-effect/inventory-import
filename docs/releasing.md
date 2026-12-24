@@ -110,7 +110,9 @@ included ([one repository guard](../explorations/agent-autonomy/decisions/2026-1
 `BEEP_KEPT_PUSH=1` is how Benjamin says the push is his own. An agent never sets it, and the Claude Code hook refuses
 the command whatever it sets.
 
-Production's gate is CI on the release branch (Benjamin's choice of 2026-11-22). The push starts CI on the branch.
+Production's gate is CI on the release branch (Benjamin's choice of 2026-11-22). The push starts CI on the branch,
+with the branch's own copy of `fleet-ci.yml`, so its steps are the ones its CLI was cut with
+([decision](../explorations/ci-sharding/decisions/2026-12-24-a-release-branch-runs-its-own-ci-steps.md)).
 When it passes, the deploy workflow starts from `main`'s copy of the file, whatever the release branch holds. Its
 job "Check the release" checks out `main`, fetches the tags and runs
 `bun run beep release verify-head <branch> <commit>` with the commit CI checked. That command is `main`'s too. It:
@@ -149,7 +151,10 @@ one approved last is what production runs.
 
 1. Land the fix on `main`, as any change: a pull request, its check, its preview.
 2. Cherry-pick it onto the release branch, keeping the trail: `git switch release/0.7`, then
-   `git cherry-pick -x <commit>`.
+   `git cherry-pick -x <commit>`. The first patch of `release/0.8` or `release/0.9` also picks
+   `0e28d053caf5565654096ac040382912c8dbd868`, before the fix: those two were cut when CI's steps still came from
+   `main`, whose steps now call a command they do not have. A later repair of CI on `main` reaches a release branch
+   the same way.
 3. On that branch: `bun run beep release cut patch`. It fetches as a cut does, and refuses:
    - a commit since the last tag whose change `origin/main` does not hold. `git cherry` compares each commit's
      change, so a cherry-pick that applied as it was counts. One whose conflict was resolved by hand differs from

@@ -53,6 +53,7 @@ delegation, each as recommended and since confirmed by him.
 - [The documentation site reads only what it publishes](decisions/2026-12-24-the-documentation-site-reads-only-what-it-publishes.md) (2026-12-24)
 - [The promises law asks tsrs](decisions/2026-12-24-the-promises-law-asks-tsrs.md) (2026-12-24)
 - [Main is checked once a night](decisions/2026-12-24-main-is-checked-once-a-night.md) (2026-12-24)
+- [A release branch runs its own CI steps](decisions/2026-12-24-a-release-branch-runs-its-own-ci-steps.md) (2026-12-24)
 
 ## Goal
 
