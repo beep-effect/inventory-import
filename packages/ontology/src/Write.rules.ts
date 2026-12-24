@@ -43,6 +43,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A projection the writer will not turn into a file, and why.
  *
+ * @see {@link WriteRefused.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class WriteRefused extends S.TaggedError<WriteRefused, { readonly brand: unique symbol }>($I.id("WriteRefused"))(
@@ -54,6 +55,7 @@ export declare namespace WriteRefused {
   /**
    * `WriteRefused` on the wire.
    *
+   * @see {@link WriteRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -119,6 +121,7 @@ const renderIri: {
  *
  * Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling.
  *
+ * @see {@link NfcText.Encoded} for the nfc text supplied as a string
  * @category models
  */
 export const NfcText = S.String.check(
@@ -138,6 +141,7 @@ export declare namespace NfcText {
   /**
    * `NfcText` on the wire.
    *
+   * @see {@link NfcText} for the schema that checks the nfc text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -150,6 +154,7 @@ export declare namespace NfcText {
  *
  * The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text.
  *
+ * @see {@link BooleanLexical.Encoded} for the input alternatives `"true"` and `"false"`
  * @category models
  */
 // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
@@ -161,6 +166,7 @@ export declare namespace BooleanLexical {
   /**
    * The XML Schema boolean spelling written to Turtle.
    *
+   * @see {@link BooleanLexical} for the schema that distinguishes the cases `"true"` and `"false"`
    * @category models
    */
   // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
@@ -174,6 +180,7 @@ export declare namespace BooleanLexical {
  *
  * A boolean value as the word the files write for it: `true` is `true`, `false` is `false`.
  *
+ * @see {@link BooleanText.Encoded} for the `boolean` input
  * @category models
  */
 export const BooleanText = S.Literals([true, false])
@@ -189,6 +196,7 @@ export declare namespace BooleanText {
   /**
    * `BooleanText` on the wire.
    *
+   * @see {@link BooleanText} for the schema that checks the `boolean` input
    * @category models
    */
   export type Encoded = boolean
@@ -238,6 +246,7 @@ const dayFits = (value: string): boolean =>
  *
  * An XML Schema date-time lexical value, with its original time and zone spellings.
  *
+ * @see {@link DateTimeLexical.Encoded} for the date time lexical supplied as a string
  * @category models
  */
 export const DateTimeLexical = S.String.check(
@@ -257,6 +266,7 @@ export declare namespace DateTimeLexical {
   /**
    * `DateTimeLexical` on the wire.
    *
+   * @see {@link DateTimeLexical} for the schema that checks the date time lexical supplied as a string
    * @category models
    */
   export type Encoded = string

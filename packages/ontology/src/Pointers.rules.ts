@@ -77,6 +77,7 @@ const entryFields = {
  *
  * An enrolled record: a struct, or a class over one, that points at a class of the vocabulary.
  *
+ * @see {@link RecordEntry.Encoded} for fields such as `file` and `export`
  * @category models
  */
 export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique symbol }>()(
@@ -90,6 +91,7 @@ export declare namespace RecordEntry {
   /**
    * `RecordEntry` on the wire.
    *
+   * @see {@link RecordEntry} for the schema that checks fields such as `file` and `export`
    * @category models
    */
   export interface Encoded {
@@ -103,6 +105,7 @@ export declare namespace RecordEntry {
 /**
  * An enrolled union of literals that points at one scheme
  *
+ * @see {@link SchemeEntry.Encoded} for fields such as `file` and `export`
  * @category models
  */
 export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique symbol }>()(
@@ -116,6 +119,7 @@ export declare namespace SchemeEntry {
   /**
    * `SchemeEntry` on the wire.
    *
+   * @see {@link SchemeEntry} for the schema that checks fields such as `file` and `export`
    * @category models
    */
   export interface Encoded {
@@ -163,6 +167,7 @@ const CollectionReference = S.String.check(S.isPattern(/^[^#]+#[A-Z][A-Za-z0-9]{
  *
  * An enrolled collection: an array of one variant of an enrolled record, carrying no mark of its own.
  *
+ * @see {@link CollectionEntry.Encoded} for fields such as `file` and `export`
  * @category models
  */
 export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand: unique symbol }>()(
@@ -177,6 +182,7 @@ export declare namespace CollectionEntry {
   /**
    * `CollectionEntry` on the wire.
    *
+   * @see {@link CollectionEntry} for the schema that checks fields such as `file` and `export`
    * @category models
    */
   export interface Encoded {
@@ -197,6 +203,7 @@ export declare namespace CollectionEntry {
  * such as the sign-in page's `Membership`, which holds no member id and so names no membership. Enrolled, a mark on
  * it is read by a gate; none of its fields carries one (P15).
  *
+ * @see {@link NoTermEntry.Encoded} for fields such as `file` and `export`
  * @category models
  */
 export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique symbol }>()(
@@ -210,6 +217,7 @@ export declare namespace NoTermEntry {
   /**
    * `NoTermEntry` on the wire.
    *
+   * @see {@link NoTermEntry} for the schema that checks fields such as `file` and `export`
    * @category models
    */
   export interface Encoded {
@@ -227,6 +235,7 @@ export declare namespace NoTermEntry {
  *
  * One entry of `enrolment.json`.
  *
+ * @see {@link EnrolmentEntry.Encoded} for the input alternatives including `RecordEntry.Encoded` and `SchemeEntry.Encoded`
  * @category models
  */
 export const EnrolmentEntry = EntryKind.mapMembers(() =>
@@ -252,6 +261,7 @@ export declare namespace EnrolmentEntry {
   /**
    * `EnrolmentEntry` on the wire.
    *
+   * @see {@link EnrolmentEntry} for the schema that distinguishes the cases including `RecordEntry.Encoded` and `SchemeEntry.Encoded`
    * @category models
    */
   export type Encoded = RecordEntry.Encoded | SchemeEntry.Encoded | CollectionEntry.Encoded | NoTermEntry.Encoded
@@ -264,6 +274,7 @@ export declare namespace EnrolmentEntry {
  *
  * The committed enrolment list, in the order it is written.
  *
+ * @see {@link Enrolment.Encoded} for the ordered list of enrolment entries
  * @category models
  */
 export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One enrolled export" })).pipe(
@@ -275,6 +286,7 @@ export declare namespace Enrolment {
   /**
    * `Enrolment` on the wire.
    *
+   * @see {@link Enrolment} for the schema that checks the ordered list of enrolment entries
    * @category models
    */
   export type Encoded = ReadonlyArray<EnrolmentEntry.Encoded>
@@ -292,6 +304,7 @@ export declare namespace Enrolment {
  * P14 flags references to retired vocabulary terms. P15 flags an annotated field on a schema explicitly enrolled
  * as standing for no term.
  *
+ * @see {@link PointerRule.Encoded} for the input alternatives including `"P1"` and `"P2"`
  * @category models
  */
 export const PointerRule = LiteralKit([
@@ -316,6 +329,7 @@ export declare namespace PointerRule {
   /**
    * `PointerRule` on the wire.
    *
+   * @see {@link PointerRule} for the schema that distinguishes the cases including `"P1"` and `"P2"`
    * @category models
    */
   export type Encoded =
@@ -343,6 +357,7 @@ export declare namespace PointerRule {
  *
  * One broken rule: the entry (`file#export`, or `vocabulary` for P11) and the field or property it names, if any.
  *
+ * @see {@link PointerFinding.Encoded} for fields such as `rule` and `entry`
  * @category models
  */
 export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: unique symbol }>()(
@@ -357,6 +372,7 @@ export declare namespace PointerFinding {
   /**
    * `PointerFinding` on the wire.
    *
+   * @see {@link PointerFinding} for the schema that checks fields such as `rule` and `entry`
    * @category models
    */
   export interface Encoded {
@@ -374,6 +390,7 @@ export declare namespace PointerFinding {
  *
  * One row of P13's table: the mark section 3 gives one field of one enrolled record, as the reader reads it.
  *
+ * @see {@link Placement.Encoded} for fields such as `entry` and `field`
  * @category models
  */
 export class Placement extends S.Opaque<Placement, { readonly brand: unique symbol }>()(
@@ -387,6 +404,7 @@ export declare namespace Placement {
   /**
    * `Placement` on the wire.
    *
+   * @see {@link Placement} for the schema that checks fields such as `entry` and `field`
    * @category models
    */
   export interface Encoded {
@@ -405,6 +423,7 @@ export declare namespace Placement {
  * (P6), the slices a position may be deferred to (P9), the enrolment list, the schemas `Enrolled.data.ts` maps it to, the
  * variants of each enrolled `Model.Class`, and P13's table.
  *
+ * @see {@link PointerInput.Encoded} for fields such as `vocabulary` and `prefix`
  * @category models
  */
 export class PointerInput extends S.Opaque<PointerInput, { readonly brand: unique symbol }>()(
@@ -424,6 +443,7 @@ export declare namespace PointerInput {
   /**
    * `PointerInput` on the wire.
    *
+   * @see {@link PointerInput} for the schema that checks fields such as `vocabulary` and `prefix`
    * @category models
    */
   export interface Encoded {
@@ -483,6 +503,7 @@ const domainFits: {
 /**
  * The two parts of a concept's local name
  *
+ * @see {@link ConceptName.Encoded} for the `scheme` and `notation` fields
  * @category models
  */
 export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique symbol }>()(
@@ -500,6 +521,7 @@ export declare namespace ConceptName {
   /**
    * The encoded form accepted by the `ConceptName` schema, with `scheme`, `notation`.
    *
+   * @see {@link ConceptName} for the schema that checks the `scheme` and `notation` fields
    * @category models
    */
   export interface Encoded {
@@ -515,6 +537,7 @@ export declare namespace ConceptName {
  *
  * Its spelling is `<SchemeKey>-<notation>`.
  *
+ * @see {@link ConceptLocal.Encoded} for the concept local supplied as a string
  * @category models
  */
 export const ConceptLocal = S.String.check(
@@ -539,6 +562,7 @@ export declare namespace ConceptLocal {
   /**
    * `ConceptLocal` on the wire.
    *
+   * @see {@link ConceptLocal} for the schema that checks the concept local supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -1041,6 +1065,7 @@ const noTermFindings: EntryFindings = dual(
  * Runtime type of a model variant name.
  * A model variant name on the wire.
  *
+ * @see {@link ModelVariant.Encoded} for the input alternatives including `"select"` and `"insert"`
  * @category models
  */
 // literal-case: these names are members of Effect's Model.Class
@@ -1052,6 +1077,7 @@ export declare namespace ModelVariant {
   /**
    * The model variant name used to select a schema.
    *
+   * @see {@link ModelVariant} for the schema that distinguishes the cases including `"select"` and `"insert"`
    * @category models
    */
   // literal-case: these names are members of Effect's Model.Class

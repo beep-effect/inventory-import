@@ -54,6 +54,7 @@ import { Property, localOf, notationOf, propertyOf, schemaTermOf, storesNoId } f
  * The lift cannot follow a record's marks. `field` is the field it stopped at, or none when the record itself is the
  * trouble; `reason` says what the mark or the value lacks.
  *
+ * @see {@link LiftRefused.Encoded} for fields such as `_tag` and `field`
  * @category errors
  */
 export class LiftRefused extends S.TaggedError<LiftRefused, { readonly brand: unique symbol }>($I.id("LiftRefused"))(
@@ -68,6 +69,7 @@ export declare namespace LiftRefused {
   /**
    * `LiftRefused` on the wire.
    *
+   * @see {@link LiftRefused} for the schema that checks fields such as `_tag` and `field`
    * @category models
    */
   export interface Encoded {
@@ -90,6 +92,7 @@ export declare namespace LiftRefused {
  * the organization could disagree. The People page's `Person` names none, since the page lists one organization's
  * members, so its caller gives it (decision 149; reversing that decision changes this field alone).
  *
+ * @see {@link LiftContext.Encoded} for fields such as `vocabulary` and `prefix`
  * @category models
  */
 export class LiftContext extends S.Opaque<LiftContext, { readonly brand: unique symbol }>()(
@@ -103,6 +106,7 @@ export declare namespace LiftContext {
   /**
    * `LiftContext` on the wire.
    *
+   * @see {@link LiftContext} for the schema that checks fields such as `vocabulary` and `prefix`
    * @category models
    */
   export interface Encoded {

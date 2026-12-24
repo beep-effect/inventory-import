@@ -26,7 +26,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { Triple } from "../../src/Graph.schema.ts"
 import { $I } from "../../src/internal/identity.ts"
 
-/** A query Oxigraph does not run, or a result that is not the kind the runner answers with. */
+/**
+ * A query Oxigraph does not run, or a result that is not the kind the runner answers with.
+ *
+ * @see {@link NotAsked.Encoded} for the `NotAsked` record
+ */
 export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>(
   "@inventory/ontology/test/support/ask/NotAsked"
 )(
@@ -38,6 +42,12 @@ export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique s
 }
 /** `NotAsked` on the wire. */
 export declare namespace NotAsked {
+  /**
+   * The input representation of `NotAsked`.
+   *
+   * @see {@link NotAsked} for the schema that checks the `NotAsked` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotAsked"
     readonly reason: string

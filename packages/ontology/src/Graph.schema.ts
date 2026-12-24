@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * An absolute IRI, with none of the characters Turtle refuses between `<` and `>`: no control character or space,
  * and none of `<>"{}|^` or the backtick and backslash.
  *
+ * @see {@link Iri.Encoded} for the iri supplied as a string
  * @category models
  */
 export const Iri = S.String.check(S.isPattern(/^https?:\/\/[!#-;=?-[\]_a-z~-\uFFFF]+$/), S.isMaxLength(600)).pipe(
@@ -49,6 +50,7 @@ export declare namespace Iri {
   /**
    * `Iri` on the wire.
    *
+   * @see {@link Iri} for the schema that checks the iri supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -65,6 +67,7 @@ const NodeKind = LiteralKit(["Iri", "Literal", "Text"]).pipe(
  *
  * An object that is a thing: another node of the graph, or a concept.
  *
+ * @see {@link IriNode.Encoded} for the `kind` and `iri` fields
  * @category models
  */
 export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }>()(
@@ -77,6 +80,7 @@ export declare namespace IriNode {
   /**
    * `IriNode` on the wire.
    *
+   * @see {@link IriNode} for the schema that checks the `kind` and `iri` fields
    * @category models
    */
   export interface Encoded {
@@ -92,6 +96,7 @@ export declare namespace IriNode {
  *
  * An object that is a value: its text and the datatype that says how to read it.
  *
+ * @see {@link LiteralNode.Encoded} for fields such as `kind` and `value`
  * @category models
  */
 export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique symbol }>()(
@@ -105,6 +110,7 @@ export declare namespace LiteralNode {
   /**
    * `LiteralNode` on the wire.
    *
+   * @see {@link LiteralNode} for the schema that checks fields such as `kind` and `value`
    * @category models
    */
   export interface Encoded {
@@ -121,6 +127,7 @@ export declare namespace LiteralNode {
  *
  * An object that is words for a person: a label or a definition, and the language it is written in.
  *
+ * @see {@link TextNode.Encoded} for fields such as `kind` and `value`
  * @category models
  */
 export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol }>()(
@@ -139,6 +146,7 @@ export declare namespace TextNode {
   /**
    * `TextNode` on the wire.
    *
+   * @see {@link TextNode} for the schema that checks fields such as `kind` and `value`
    * @category models
    */
   export interface Encoded {
@@ -178,6 +186,7 @@ export const quoted = (value: string): string =>
  *
  * What a triple says of its subject: a thing, a value, or words.
  *
+ * @see {@link ObjectNode.Encoded} for the input alternatives including `IriNode.Encoded` and `LiteralNode.Encoded`
  * @category models
  */
 export const ObjectNode = NodeKind.mapMembers(() =>
@@ -203,6 +212,7 @@ export declare namespace ObjectNode {
   /**
    * `ObjectNode` on the wire.
    *
+   * @see {@link ObjectNode} for the schema that distinguishes the cases including `IriNode.Encoded` and `LiteralNode.Encoded`
    * @category models
    */
   export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded
@@ -215,6 +225,7 @@ export declare namespace ObjectNode {
  *
  * One statement: subject, predicate, object.
  *
+ * @see {@link Triple.Encoded} for fields such as `subject` and `predicate`
  * @category models
  */
 export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>()(
@@ -232,6 +243,7 @@ export declare namespace Triple {
   /**
    * `Triple` on the wire.
    *
+   * @see {@link Triple} for the schema that checks fields such as `subject` and `predicate`
    * @category models
    */
   export interface Encoded {

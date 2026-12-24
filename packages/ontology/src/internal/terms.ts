@@ -51,6 +51,7 @@ class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: uniq
 /**
  * A vocabulary property and the constraints on its values
  *
+ * @see {@link Property.Encoded} for the cases tagged `Object` and `Datatype`
  * @category models
  */
 export const Property = PropertyKind.mapMembers(() =>
@@ -75,6 +76,7 @@ export declare namespace Property {
   /**
    * `Property` on the wire.
    *
+   * @see {@link Property} for the schema that checks the cases tagged `Object` and `Datatype`
    * @category models
    */
   export type Encoded =
@@ -99,6 +101,7 @@ export declare namespace Property {
  *
  * The first colon separates the parts.
  *
+ * @see {@link CurieParts.Encoded} for the `prefix` and `local` fields
  * @category models
  */
 export class CurieParts extends S.Opaque<CurieParts, { readonly brand: unique symbol }>()(
@@ -112,6 +115,7 @@ export declare namespace CurieParts {
   /**
    * `CurieParts` on the wire.
    *
+   * @see {@link CurieParts} for the schema that checks the `prefix` and `local` fields
    * @category models
    */
   export interface Encoded {
@@ -127,6 +131,7 @@ export declare namespace CurieParts {
  *
  * The local name can itself contain a colon.
  *
+ * @see {@link Curie.Encoded} for the curie supplied as a string
  * @category models
  */
 export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefix:local" })).pipe(
@@ -148,6 +153,7 @@ export declare namespace Curie {
   /**
    * `Curie` on the wire.
    *
+   * @see {@link Curie} for the schema that checks the curie supplied as a string
    * @category models
    */
   export type Encoded = string
