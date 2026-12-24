@@ -25,6 +25,7 @@ import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 import { followRemovalOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { importPageViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { notices } from "@inventory/catalog-web/Notices/Notices.atoms"
+import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
 import { settle } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
@@ -122,7 +123,12 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
     otherBefore,
     other: () => ({ rows: registry.get(waitingAtOf(otherKey)), text: storage.getItem(otherKey) }),
     said: () =>
-      A.map(registry.get(notices), ({ _tag, fileName, importId, rows }) => ({ _tag, fileName, importId, rows }))
+      A.map(registry.get(notices), (notice) => ({
+        removed: Notice.guards.Removed(notice),
+        fileName: notice.fileName,
+        importId: notice.importId,
+        rows: notice.rows
+      }))
   }
 })
 
@@ -137,7 +143,7 @@ describe("an import found gone while this tab keeps rows for it", () => {
       expect(t.otherBefore).toEqual(expect.stringContaining("row-7"))
       expect(t.other()).toEqual({ rows: otherKept, text: t.otherBefore })
       expect(t.said()).toEqual([
-        { _tag: "Removed", fileName: O.some("items.csv"), importId: id, rows: { "row-4": O.some(out) } }
+        { removed: true, fileName: O.some("items.csv"), importId: id, rows: { "row-4": O.some(out) } }
       ])
     })
   )

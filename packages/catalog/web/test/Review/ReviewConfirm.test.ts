@@ -479,6 +479,9 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   const read = yield* AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
     Effect.orDie
   )
+  // The page takes up the view `worldOver` gave it first. Replaced before that, the view counts as an old answer (it is
+  // stamped on the test's clock), and a read of it is already out when a test presses Import.
+  yield* settle
   const viewed = (parts: { readonly revision: number; readonly seen: number }) =>
     t.atRevision({
       revision: parts.revision,
@@ -564,6 +567,33 @@ describe("Import pressed while this tab still has a decision to save", () => {
       t.pressImport()
       yield* settle
       expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 1])
+      const newer = yield* Effect.fromOption(A.last(t.page.gets))
+      yield* Deferred.succeed(newer, t.viewed({ revision: 11, seen: t.change }))
+      yield* settle
+      t.pressImport()
+      yield* settle
+      expect(A.map(t.page.sent(), (sent) => sent.revision)).toEqual([11])
+    })
+  )
+
+  it.effect(
+    "with a read of the import's view already out, asks once more behind it and confirms only on a view that agrees",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const t = yield* pressing(importNo(77))
+      t.queue(ReviewActEntry.Collection.empty)
+      const behind = t.viewed({ revision: 10, seen: t.change - 1 })
+      t.page.registry.set(importViewOf(importNo(77)), behind)
+      const asked = t.page.gets.length
+      t.pressImport()
+      yield* settle
+      // Pressed again while that read is out: nothing goes beside it.
+      t.pressImport()
+      yield* settle
+      expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 1])
+      const out = yield* Effect.fromOption(A.last(t.page.gets))
+      yield* Deferred.succeed(out, behind)
+      yield* settle
+      expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 2])
       const newer = yield* Effect.fromOption(A.last(t.page.gets))
       yield* Deferred.succeed(newer, t.viewed({ revision: 11, seen: t.change }))
       yield* settle
