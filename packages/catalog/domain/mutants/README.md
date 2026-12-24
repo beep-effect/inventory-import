@@ -156,7 +156,9 @@ confirmed"): the `StillBeingTakenBack` check taken out of `ReopenImport` (`reope
 
 The Remove guard has its own mutant, `remove-still-taken-back`. Dropping that check permits removal with no
 items in force before the walk finishes. The expected rule is `OnlyAnImportWithNothingInForceIsRemoved`.
-The first hosted run will establish the result. Confirm and Remove share `openSeenAfterTakeBack`. Each mutant
+In hosted run [51530591637](https://github.com/beep-effect/inventory-import/actions/runs/51530591637/job/159257195459),
+`Import.prove.test.ts` verified 54 paths for Remove (up from 50), 94 for Confirm and 58 for Reopen.
+Confirm and Remove share `openSeenAfterTakeBack`. Each mutant
 replaces only its command's call with `openSeenImport`, preserving the stale-press check and the other command's
 wait for the walk.
 
