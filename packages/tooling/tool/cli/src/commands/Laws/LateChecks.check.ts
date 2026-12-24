@@ -4,7 +4,8 @@
  *
  * **Details**
  *
- * Installation guards, supported read trials and plan verification also refuse.
+ * Installation guards, supported read trials and plan verification also refuse. `beep check profile` only reports
+ * which checks apply.
  * A step refuses when its `run` calls `beep check`, `beep laws`, `beep commits check`, `beep app journey`,
  * `beep app build`, `beep infra plan-check`, `beep ci fallow-tests`, `beep ci similar-code`, `beep ci security`,
  * `turbo run`, `grid:keys`, `two-reviewers` or `test:reference`, or when the step uses `fallow-rs/fallow`. An unnamed
@@ -36,7 +37,7 @@ import { editStageLaws } from "../Hook/EditStage.data.ts"
 
 /** A step's command refuses. `similar-code` also matches `similar-code-scan`. */
 const refusingRun =
-  /\b(?:git diff --exit-code|git ls-files --error-unmatch|bun run (?:--cwd \S+ )?test|beep check|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:plan|fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
+  /\b(?:git diff --exit-code|git ls-files --error-unmatch|bun run (?:--cwd \S+ )?test|beep check(?! profile\b)|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:plan|fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
 
 /** The Fallow audit refuses through the Action, and that step has no name. */
 const refusingUses = /uses:\s*fallow-rs\/fallow\b/

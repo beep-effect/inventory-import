@@ -13,6 +13,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -65,6 +66,7 @@ import {
   relevanceIssueTitle,
   relevanceLines,
   relevanceReportOf,
+  runsByPull,
   runsOfPull,
   sumNamedMinutes,
   taskFactsOf,
@@ -88,7 +90,7 @@ import {
   TurboTaskSpan,
   TurboTimedTask
 } from "../src/commands/Ci/Relevance.schema.ts"
-import { relevance, relevanceWeekly } from "../src/commands/Ci/Relevance.task.ts"
+import { budgetedDownload, relevance, relevanceWeekly } from "../src/commands/Ci/Relevance.task.ts"
 import {
   localLines,
   localPathsOf,
@@ -101,7 +103,7 @@ import {
 import { RelevanceTimes } from "../src/commands/Ci/RelevanceTimes.service.ts"
 import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
-import { at, ciGitHubStandIn, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
+import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -175,6 +177,51 @@ describe("the runs of a merged pull request", () => {
     const runs = [runOf({ id: 2, made: "2026-12-01T12:00:40Z", event: "push", branch: "main" })]
     expect(pushRunOf({ pull: first, runs, pulls: [first, second] })).toStrictEqual(O.none())
     expect(O.map(pushRunOf({ pull: second, runs, pulls: [first, second] }), (run) => run.id)).toStrictEqual(O.some(2))
+  })
+
+  it("indexes the same runs as the per-pull rule across attempts, branch reuse and queued merges", () => {
+    const pulls = [
+      mergedPullOf({ number: 7, paths: ["a.md"] }),
+      mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:01:00Z" }),
+      mergedPullOf({ number: 9, paths: ["c.md"], merged: "2026-12-01T13:00:00Z" }),
+      pullOf({ number: 10, branch: "topic-7", opened: "2026-12-01T10:00:00Z", closed: "2026-12-01T11:00:00Z" })
+    ]
+    const runs = [
+      runOf({ id: 6, made: "2026-12-01T12:02:00Z", event: "push", branch: "main" }),
+      runOf({ id: 5, made: "2026-12-01T12:00:00Z", event: "push", branch: "main" }),
+      runOf({ id: 4, made: "2026-12-01T11:51:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-8-abc" }),
+      runOf({ id: 3, made: "2026-12-01T11:50:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-7-abc" }),
+      runOf({ id: 2, made: "2026-12-01T11:00:00Z", branch: "topic-7" }),
+      runOf({ id: 1, made: "2026-12-01T09:00:00Z", branch: "topic-7", attempt: 2 }),
+      runOf({ id: 1, made: "2026-12-01T09:00:00Z", branch: "topic-7", attempt: 1 })
+    ]
+    const index = runsByPull({ pulls, runs })
+    for (const pull of pulls) {
+      const actual = HashMap.get(index, pull.number).pipe(O.getOrElse(() => A.empty<WorkflowRun>()))
+      expect(actual).toStrictEqual(runsOfPull({ pull, runs, pulls }))
+    }
+    expect(HashMap.has(index, 9)).toBe(false)
+  })
+
+  it("reads each branch a bounded number of times as pulls and runs grow together", () => {
+    const branchReads = (size: number) => {
+      let calls = 0
+      const pulls = A.makeBy(size, (i) => mergedPullOf({ number: i + 1, paths: ["a.md"] }))
+      const runs = A.map(pulls, (pull) => {
+        const run = runOf({ id: pull.number, made: "2026-12-01T09:00:00Z", branch: pull.headRefName })
+        return new Proxy(run, {
+          get: (target, key, receiver) => {
+            if (key === "head_branch") calls++
+            return Reflect.get(target, key, receiver)
+          }
+        })
+      })
+      expect(HashMap.size(runsByPull({ pulls, runs }))).toBe(size)
+      return calls
+    }
+    const small = branchReads(16)
+    expect(small).toBeGreaterThan(0)
+    expect(branchReads(64)).toBeLessThanOrEqual(4 * small)
   })
 
   it("gathers its own runs, its merge groups' and its push, and no other pull request's", () => {
@@ -512,6 +559,54 @@ describe("a pull request's relevance and the window's totals", () => {
 })
 
 describe("the calls the kept times cost", () => {
+  it.effect(
+    "charges transient retries to the same download budget and never retries a 403",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | O.Option<RunTimes>> {
+      const spent = yield* Ref.make(0)
+      const times = RunTimes.make({ jobs: [], missing: [] })
+      const tries = yield* Ref.make(0)
+      const read = Ref.updateAndGet(tries, Num.increment).pipe(
+        Effect.flatMap((attempt) => {
+          if (attempt === 1) return Effect.fail(RepoError.make({ path: "gh", message: "error connecting to storage" }))
+          if (attempt === 2) return Effect.fail(RepoError.make({ path: "gh", message: "HTTP 503: unavailable" }))
+          return Effect.succeed(times)
+        })
+      )
+      const ask = { read, spent, allowed: 6, cost: 2 }
+      const fiber = yield* Effect.forkChild(budgetedDownload(ask))
+      yield* TestClock.adjust("10 seconds")
+      const downloaded = yield* Fiber.join(fiber)
+      expect(downloaded).toStrictEqual(O.some(times))
+      const exhausted = yield* budgetedDownload(ask)
+      expect(exhausted).toStrictEqual(O.none())
+      const attempts = yield* Ref.get(tries)
+      expect(attempts).toBe(3)
+      const charged = yield* Ref.get(spent)
+      expect(charged).toBe(6)
+
+      const forbidden = RepoError.make({ path: "gh", message: "HTTP 403: error connecting to storage" })
+      const denied = yield* Effect.flip(budgetedDownload({ ...ask, allowed: 20, read: Effect.fail(forbidden) }))
+      expect(denied).toEqual(forbidden)
+      const afterDenial = yield* Ref.get(spent)
+      expect(afterDenial).toBe(8)
+    })
+  )
+
+  it.effect(
+    "stops after two retries even when more calls are available",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<RunTimes>> {
+      const spent = yield* Ref.make(0)
+      const unavailable = RepoError.make({ path: "gh", message: "HTTP 503: unavailable" })
+      const read = Effect.fail(unavailable)
+      const fiber = yield* budgetedDownload({ read, spent, allowed: 20, cost: 2 }).pipe(Effect.flip, Effect.forkChild)
+      yield* TestClock.adjust("10 seconds")
+      const failure = yield* Fiber.join(fiber)
+      expect(failure).toEqual(unavailable)
+      const charged = yield* Ref.get(spent)
+      expect(charged).toBe(6)
+    })
+  )
+
   it("refuses more than half of what remains without a budget", () => {
     const plan = timesPlanOf({ calls: [3, 3, 3], remaining: 10, budget: O.none(), spent: 0 })
     expect(plan.refused).toBe(true)

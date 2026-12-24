@@ -16,11 +16,15 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -41,6 +45,7 @@ import type { PullRequestRead } from "./CensusPulls.schema.ts"
 import { PullsQuery } from "./CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "./CensusPulls.service.ts"
 import { partialText, summaryLine } from "./CensusQuota.rules.ts"
+import { CallPlan } from "./CensusQuota.schema.ts"
 import { runAddress } from "./Ci.rules.ts"
 import { commentOrOpen } from "./Ci.task.ts"
 import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
@@ -57,7 +62,7 @@ import {
   relevanceIssueTitle,
   relevanceLines,
   relevanceReportOf,
-  runsOfPull,
+  runsByPull,
   timesArtifactOf,
   timesCalls,
   timesPlanOf,
@@ -218,12 +223,23 @@ const localAlone = Effect.fn("Relevance.localAlone")(function* (
   return yield* Console.log(text)
 })
 
+// Keep the first listed attempt of each id, including when listing pages overlap.
+const firstByRun = <Value>(idOf: (value: Value) => number) => {
+  let seen = HashSet.empty<number>()
+  return (value: Value) => {
+    const id = idOf(value)
+    if (HashSet.has(seen, id)) return false
+    seen = HashSet.add(seen, id)
+    return true
+  }
+}
+
 /** Reached jobs' kept turbo times artifacts wanted for a set of merged pull requests. */
 const wantedTimes = (input: {
   readonly allocated: ReadonlyArray<{ readonly pull: PullRequestRead; readonly allocated: ReadonlyArray<PartitionId> }>
   readonly readsOf: (pull: PullRequestRead) => ReadonlyArray<RunRead>
 }): ReadonlyArray<TimesWanted> =>
-  A.dedupeWith(
+  A.filter(
     A.flatMap(input.allocated, ({ pull, allocated: ids }) =>
       A.flatMap(
         A.filter(input.readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
@@ -245,7 +261,7 @@ const wantedTimes = (input: {
         }
       )
     ),
-    (one: TimesWanted, other: TimesWanted) => one.read.run.id === other.read.run.id
+    firstByRun((one: TimesWanted) => one.read.run.id)
   )
 
 /** Root blobs tracked at `HEAD` in git. */
@@ -259,6 +275,36 @@ const readRootBlobs: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Eff
     return O.contains(kind, "blob") ? O.toArray(path) : A.empty<string>()
   })
 })
+
+const transientDownload = (failure: RepoError) =>
+  failure.path === "gh" &&
+  !/\b403\b/.test(failure.message) &&
+  /HTTP (?:502|503|504)\b|error connecting to |connection reset by peer|i\/o timeout|TLS handshake timeout/i.test(
+    failure.message
+  )
+
+/**
+ * Download one run's task times, reserving its calls from the shared budget before each attempt.
+ *
+ * **Details**
+ *
+ * A temporary network or gateway failure gets at most two retries. Each attempt starts with
+ * a fresh download directory. An exhausted budget leaves the run for the next report.
+ *
+ * @category programs
+ */
+export const budgetedDownload = (input: {
+  readonly read: Effect.Effect<RunTimes, RepoError>
+  readonly spent: Ref.Ref<number>
+  readonly allowed: number
+  readonly cost: number
+}): Effect.Effect<O.Option<RunTimes>, RepoError> =>
+  Ref.modify(input.spent, (spent): readonly [boolean, number] =>
+    spent + input.cost <= input.allowed ? [true, spent + input.cost] : [false, spent]
+  ).pipe(
+    Effect.flatMap((reserved) => (reserved ? Effect.asSome(input.read) : Effect.succeed(O.none<RunTimes>()))),
+    Effect.retry({ times: 2, schedule: Schedule.exponential("1 second"), while: transientDownload })
+  )
 
 /** Reads cached or fresh turbo times up to the configured quota budget. */
 const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
@@ -292,22 +338,30 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
     spent: input.made
   })
   if (plan.refused) return yield* RepoError.make({ path: "ci relevance", message: timesPlanText(plan) })
+  const spent = yield* Ref.make(0)
   const fresh = yield* Effect.forEach(
     A.take(misses, plan.reads),
     (want) =>
-      timesService
-        .read({
+      budgetedDownload({
+        spent,
+        allowed: plan.allowed,
+        cost: timesCalls(want.artifacts),
+        read: timesService.read({
           attempt: attemptOf({ repository: input.repository, run: want.read.run }),
           artifacts: want.artifacts,
           changed: want.pull.paths
         })
-        .pipe(Effect.map((times) => ({ id: want.read.run.id, times }))),
+      }).pipe(Effect.map(O.map((times: RunTimes) => ({ id: want.read.run.id, times })))),
     { concurrency: ghAtOnce }
-  )
-  const timesMade = Num.sumAll(A.map(A.take(misses, plan.reads), (want) => timesCalls(want.artifacts)))
+  ).pipe(Effect.map(A.getSomes))
+  const timesMade = yield* Ref.get(spent)
   const after = yield* github.coreQuota
   const summary = `${summaryLine({ made: input.made + timesMade, fromCache: input.fromCache, quota: after })} Kept turbo times: ${looked.length - misses.length} runs from the cache, ${fresh.length} downloaded.`
-  if (plan.left > 0) return { summary, partial: O.some(timesPlanText(plan)), times: [] }
+  if (fresh.length < misses.length) {
+    const fields = Struct.assign(plan, { reads: fresh.length, left: misses.length - fresh.length })
+    const actual = CallPlan.make(fields)
+    return { summary, partial: O.some(timesPlanText(actual)), times: [] }
+  }
   const keptTimes = A.flatMap(looked, (one) =>
     one.kept.pipe(
       O.map((times) => ({ id: one.want.read.run.id, times })),
@@ -342,11 +396,17 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
       until: until.pipe(DateTime.add(afterWindow), DateTime.min(now))
     })
   })
-  const choose = (runs: ReadonlyArray<WorkflowRun>) =>
-    A.dedupeWith(
-      A.flatMap(merged, (pull) => runsOfPull({ pull, runs, pulls })),
-      (one: WorkflowRun, other: WorkflowRun) => one.id === other.id
+  // The census calls choose once with the complete listing, before looking up jobs.
+  let byPull = HashMap.empty<number, ReadonlyArray<WorkflowRun>>()
+  const runsOf = (pull: PullRequestRead) =>
+    HashMap.get(byPull, pull.number).pipe(O.getOrElse(() => A.empty<WorkflowRun>()))
+  const choose = (runs: ReadonlyArray<WorkflowRun>) => {
+    byPull = runsByPull({ runs, pulls })
+    return A.filter(
+      A.flatMap(merged, runsOf),
+      firstByRun((run: WorkflowRun) => run.id)
     )
+  }
   const read = yield* runsWithJobs({ query: listed, choose, budget: input.budget })
   if (read.plan.left > 0) {
     return {
@@ -368,9 +428,15 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
       table: partitions
     })
   }))
+  const byRun = HashMap.fromIterable(A.map(read.reads, (one, position) => [one.run.id, { one, position }] as const))
   const readsOf = (pull: PullRequestRead): ReadonlyArray<RunRead> =>
-    A.filter(read.reads, (one) =>
-      A.some(runsOfPull({ pull, runs: read.listed, pulls }), (run) => run.id === one.run.id)
+    pipe(
+      runsOf(pull),
+      A.map((run) => run.id),
+      A.dedupe,
+      A.flatMap((id) => byRun.pipe(HashMap.get(id), O.toArray)),
+      A.sort(Order.mapInput(Num.Order, (entry: { readonly position: number }) => entry.position)),
+      A.map((entry) => entry.one)
     )
   const timesResult = yield* readKeptTimes({
     repository,
@@ -383,11 +449,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   if (O.isSome(timesResult.partial)) {
     return { repository, span, summary: timesResult.summary, report: O.none(), partial: timesResult.partial }
   }
-  const timesOf = (run: WorkflowRun): O.Option<RunTimes> =>
-    pipe(
-      A.findFirst(timesResult.times, (one) => one.id === run.id),
-      O.map((one) => one.times)
-    )
+  const timesByRun = HashMap.fromIterable(A.map(timesResult.times, (one) => [one.id, one.times] as const))
   const local = yield* localRelevance(span)
   const rootBlobs = yield* readRootBlobs
   const report = relevanceReportOf({
@@ -397,7 +459,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
     pulls: A.map(allocated, ({ pull, allocated: ids }) =>
       pullRelevanceOf({
         pull,
-        runs: A.map(readsOf(pull), (one) => ({ read: one, times: timesOf(one.run) })),
+        runs: A.map(readsOf(pull), (one) => ({ read: one, times: HashMap.get(timesByRun, one.run.id) })),
         allocated: ids,
         table: partitions
       })

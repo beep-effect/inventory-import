@@ -20,6 +20,7 @@ import * as Duration from "effect/Duration"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -182,6 +183,114 @@ export const runsOfPull = (input: {
     (run) => run.event === CiEvent.Enum.merge_group && O.contains(mergeGroupPull(run), input.pull.number)
   )
   return pipe(own, A.appendAll(groups), A.appendAll(O.toArray(pushRunOf(input))))
+}
+
+interface RunBoundary {
+  readonly at: DateTime.Utc
+  readonly apply: () => void
+}
+
+const byBoundary = Order.mapInput(DateTime.Order, (boundary: RunBoundary) => boundary.at)
+
+// A branch can be reused. Only a unique open pull owns a run, including at either endpoint of its life.
+const branchOwners = () => {
+  let active = HashMap.empty<string, HashSet.HashSet<number>>()
+  const onBranch = (branch: string) => HashMap.get(active, branch).pipe(O.getOrElse(() => HashSet.empty<number>()))
+  const open = (pull: PullRequestRead) => {
+    active = HashMap.set(active, pull.headRefName, HashSet.add(onBranch(pull.headRefName), pull.number))
+  }
+  const close = (pull: PullRequestRead) => {
+    active = HashMap.set(active, pull.headRefName, HashSet.remove(onBranch(pull.headRefName), pull.number))
+  }
+  const owner = (branch: string) => {
+    const candidates = onBranch(branch)
+    return HashSet.size(candidates) === 1 ? Iterable.head(candidates) : O.none<number>()
+  }
+  return { open, close, owner }
+}
+
+// A newer eligible merge supersedes every older one. Only its first main push counts.
+const pushOwners = () => {
+  let pending = O.none<{ readonly number: number; readonly until: DateTime.Utc }>()
+  const start = (pull: PullRequestRead): ReadonlyArray<RunBoundary> =>
+    pull.mergedAt.pipe(
+      O.toArray,
+      A.map((merged) => ({
+        at: DateTime.subtractDuration(merged, pushBefore),
+        apply: () => {
+          pending = O.some({ number: pull.number, until: DateTime.addDuration(merged, pushAfter) })
+        }
+      }))
+    )
+  const claim = (run: WorkflowRun) => {
+    const owner = O.filter(pending, ({ until }) => DateTime.isLessThanOrEqualTo(run.created_at, until))
+    pending = O.none()
+    return O.map(owner, (pull) => pull.number)
+  }
+  return { start, claim }
+}
+
+/**
+ * Group the listing by pull number for both job selection and billing.
+ *
+ * **Details**
+ *
+ * A chronological sweep assigns each run once. The result follows {@link runsOfPull} order,
+ * preserving listing order within pull requests and queue runs even when the listing is newest first.
+ *
+ * @category getters
+ */
+export const runsByPull = (input: {
+  readonly runs: ReadonlyArray<WorkflowRun>
+  readonly pulls: ReadonlyArray<PullRequestRead>
+}): HashMap.HashMap<number, ReadonlyArray<WorkflowRun>> => {
+  const branches = branchOwners()
+  const pushes = pushOwners()
+  const ownerOf = (run: WorkflowRun) => {
+    if (run.event === CiEvent.Enum.pull_request) return O.flatMap(run.head_branch, branches.owner)
+    if (run.event === CiEvent.Enum.merge_group) return mergeGroupPull(run)
+    if (run.event === CiEvent.Enum.push && O.contains(run.head_branch, "main")) return pushes.claim(run)
+    return O.none<number>()
+  }
+  let owners = HashMap.empty<number, number>()
+  const visits = A.map(input.runs, (run, position) => ({
+    at: run.created_at,
+    apply: () => {
+      const owner = ownerOf(run)
+      if (O.isSome(owner)) owners = HashMap.set(owners, position, owner.value)
+    }
+  }))
+  // Stable ties put openings before runs and closings after them. For simultaneous merges
+  // the first pull in the listing wins, as in latestMergeBefore.
+  const timeline = [
+    ...A.map(input.pulls, (pull) => ({ at: pull.createdAt, apply: () => branches.open(pull) })),
+    ...A.flatMap(A.reverse(input.pulls), pushes.start),
+    ...visits,
+    ...A.flatMap(input.pulls, (pull) =>
+      pull.closedAt.pipe(
+        O.toArray,
+        A.map((at) => ({ at, apply: () => branches.close(pull) }))
+      )
+    )
+  ]
+  A.forEach(A.sort(timeline, byBoundary), (boundary) => boundary.apply())
+  const owned = A.flatMap(input.runs, (run, position) =>
+    owners.pipe(
+      HashMap.get(position),
+      O.toArray,
+      A.map((number) => ({ number, run }))
+    )
+  )
+  const groups = A.groupBy(owned, (one) => String(one.number))
+  return HashMap.fromIterable(
+    A.map(R.values(groups), (group) => {
+      const runs = A.map(group, (one) => one.run)
+      const ordered = A.flatMap([CiEvent.Enum.pull_request, CiEvent.Enum.merge_group, CiEvent.Enum.push], (event) =>
+        A.filter(runs, (run) => run.event === event)
+      )
+      return [group[0].number, ordered] as const
+    })
+  )
 }
 
 /** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
