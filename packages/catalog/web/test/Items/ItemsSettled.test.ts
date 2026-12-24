@@ -2,7 +2,7 @@
  * When an open Items page asks for its rows again without the person doing anything: once for each import or take-back
  * of the organization that finished, whoever made it, as the count the model pushes says (`ItemsSettled`). The test
  * pushes the counts; which acts move the count, and that it moves only after the last item row is written, is proved
- * on the model itself (`packages/catalog/domain/test/ItemsSettled.api.test.ts`).
+ * by the view's own tests, on the model.
  *
  * @packageDocumentation
  */
