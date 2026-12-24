@@ -64,6 +64,7 @@ const status = LiteralKit(["Unmerged", "Invalid", "Waiting", "Unavailable", "Obs
 /**
  * A proposal and its independent rework, revert and red-main observations
  *
+ * @see {@link LoopSettlement.Encoded} for fields such as `number` and `state`
  * @category models
  */
 export class LoopSettlement extends S.Opaque<LoopSettlement, { readonly brand: unique symbol }>()(
@@ -112,6 +113,7 @@ export declare namespace LoopSettlement {
   /**
    * The observation without any body or session text.
    *
+   * @see {@link LoopSettlement} for the schema that checks fields such as `number` and `state`
    * @category models
    */
   export interface Encoded {

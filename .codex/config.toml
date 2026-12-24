@@ -57,6 +57,16 @@ command = "sh"
 args = ["-c", "PATH=\"$HOME/.local/share/mise/shims:$PATH\" exec op run -- bunx firecrawl-mcp@3.42.0"]
 env = { FIRECRAWL_API_KEY = "op://BEEP_SECRETS/BEEP_SECRETS/AI_FIRECRAWL_API_KEY" }
 
+# UI Skills' hosted design and interface skills (list_skills, get_skill). Read only, no sign-in.
+[mcp_servers.ui-skills]
+url = "https://www.ui-skills.com/mcp"
+
+# Paper's design canvas (paper.design), through the CLI that Paper Desktop installs at ~/.paper/bin/paper.
+# On a machine without Paper Desktop only this server fails to start.
+[mcp_servers.paper]
+command = "sh"
+args = ["-c", "exec \"$HOME/.paper/bin/paper\" mcp"]
+
 # Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in
 # beep-effect's .codex/config.toml.
 [skills]
@@ -72,6 +82,10 @@ enabled = true
 
 [[skills.config]]
 name = "better-auth-security-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "better-ui"
 enabled = true
 
 [[skills.config]]
@@ -107,6 +121,10 @@ name = "explorer"
 enabled = true
 
 [[skills.config]]
+name = "extract-taste"
+enabled = true
+
+[[skills.config]]
 name = "map-keeper"
 enabled = true
 
@@ -131,7 +149,15 @@ name = "grill-with-docs"
 enabled = true
 
 [[skills.config]]
+name = "improve"
+enabled = true
+
+[[skills.config]]
 name = "in-your-own-words"
+enabled = true
+
+[[skills.config]]
+name = "interface-design"
 enabled = true
 
 [[skills.config]]
@@ -220,6 +246,10 @@ enabled = true
 
 [[skills.config]]
 name = "two-factor-authentication-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "ui-sdk"
 enabled = true
 
 [[skills.config]]

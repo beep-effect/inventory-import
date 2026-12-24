@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { clientFindings } from "./Clients.rules.ts"
@@ -35,5 +36,11 @@ export const clients = Effect.fn("Clients.clients")(function* (): Effect.fn.Retu
     return O.some([file, yield* repo.text(path)] as const)
   })
   const entries = yield* Effect.forEach(files, read, { concurrency: 1 })
-  return clientFindings(R.fromEntries(A.getSomes(entries)))
+  const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
+  const workspaces = yield* repo.workspaces
+  const dependencies = A.flatMap(
+    [root, ...A.map(workspaces, (workspace) => workspace.manifest)],
+    Manifest.dependencyNames
+  )
+  return clientFindings(R.fromEntries(A.getSomes(entries)), dependencies)
 })

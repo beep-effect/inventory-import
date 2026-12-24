@@ -44,6 +44,7 @@ import { $I } from "./internal/identity.ts"
  * pin._tag // => "Model"
  * ```
  *
+ * @see {@link ActivityPin.Encoded} for the cases tagged `Engine` and `Model`
  * @category models
  */
 export const ActivityPin = S.TaggedUnion({
@@ -60,6 +61,7 @@ export declare namespace ActivityPin {
   /**
    * `ActivityPin` as it is encoded.
    *
+   * @see {@link ActivityPin} for the schema that checks the cases tagged `Engine` and `Model`
    * @category models
    */
   export type Encoded =
@@ -140,6 +142,7 @@ export const ActivityStartFields = {
  * start.pin._tag // => "Engine"
  * ```
  *
+ * @see {@link ActivityStart.Encoded} for fields such as `operation` and `pin`
  * @category models
  */
 export class ActivityStart extends S.Opaque<ActivityStart, { readonly brand: unique symbol }>()(
@@ -151,6 +154,7 @@ export declare namespace ActivityStart {
   /**
    * `ActivityStart` as it is encoded.
    *
+   * @see {@link ActivityStart} for the schema that checks fields such as `operation` and `pin`
    * @category models
    */
   export interface Encoded {

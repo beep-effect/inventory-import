@@ -50,6 +50,7 @@ import { ExecutionId, ExecutionMetrics } from "./Types.ts"
  * // => "exec-1"
  * ```
  *
+ * @see {@link AnyOperationResult.Encoded} for fields such as `errors` and `executionId`
  * @category models
  */
 export class AnyOperationResult extends S.Opaque<AnyOperationResult, { readonly brand: unique symbol }>()(
@@ -82,6 +83,7 @@ export declare namespace AnyOperationResult {
   /**
    * Encoded representation of {@link AnyOperationResult}.
    *
+   * @see {@link AnyOperationResult} for the schema that checks fields such as `errors` and `executionId`
    * @category models
    */
   export interface Encoded {
@@ -113,6 +115,7 @@ export declare namespace AnyOperationResult {
  * // => "https://example.org/op#trim:node-1"
  * ```
  *
+ * @see {@link ResultKey.Encoded} for the `nodeId` and `operationName` fields
  * @category models
  */
 export class ResultKey extends S.Opaque<ResultKey, { readonly brand: unique symbol }>()(
@@ -193,6 +196,7 @@ export declare namespace ResultKey {
   /**
    * Encoded representation of {@link ResultKey}.
    *
+   * @see {@link ResultKey} for the schema that checks the `nodeId` and `operationName` fields
    * @category models
    */
   export interface Encoded {
@@ -229,6 +233,7 @@ export declare namespace ResultKey {
  * // => 0
  * ```
  *
+ * @see {@link StoredResult.Encoded} for fields such as `hits` and `key`
  * @category models
  */
 export class StoredResult extends S.Opaque<StoredResult, { readonly brand: unique symbol }>()(
@@ -248,6 +253,7 @@ export declare namespace StoredResult {
   /**
    * Encoded representation of {@link StoredResult}.
    *
+   * @see {@link StoredResult} for the schema that checks fields such as `hits` and `key`
    * @category models
    */
   export interface Encoded {
@@ -271,6 +277,7 @@ export declare namespace StoredResult {
  * // => 0
  * ```
  *
+ * @see {@link CacheStats.Encoded} for fields such as `newestEntry` and `oldestEntry`
  * @category models
  */
 export class CacheStats extends S.Opaque<CacheStats, { readonly brand: unique symbol }>()(
@@ -286,6 +293,7 @@ export declare namespace CacheStats {
   /**
    * Encoded representation of {@link CacheStats}.
    *
+   * @see {@link CacheStats} for the schema that checks fields such as `newestEntry` and `oldestEntry`
    * @category models
    */
   export interface Encoded {

@@ -26,6 +26,7 @@ export const cellTextMax = 32767
  *
  *
  *
+ * @see {@link CellText.Encoded} for the cell text supplied as a string
  * @category models
  */
 export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
@@ -40,6 +41,7 @@ export declare namespace CellText {
   /**
    * The encoded form accepted by the `CellText` schema.
    *
+   * @see {@link CellText} for the schema that checks the cell text supplied as a string
    * @category models
    */
   export type Encoded = string

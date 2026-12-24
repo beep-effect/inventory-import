@@ -20,8 +20,13 @@ import { ValueType } from "@inventory/data-table/ValueType.rules"
 import { $I } from "../src/internal/identity.ts"
 
 /**
- * A stock code: branded, and named by the identity composer, so the adapter finds it by identity.
+ * Three capitals, a hyphen, four digits
  *
+ * **Details**
+ *
+ * The identity composer names this branded stock code so the adapter can find it by identity.
+ *
+ * @see {@link Sku.Encoded} for the sku supplied as a string
  * @category fixtures
  */
 export const Sku = S.String.check(S.isPattern(/^[A-Z]{3}-[0-9]{4}$/)).pipe(
@@ -45,14 +50,20 @@ export declare namespace Sku {
   /**
    * Encoded form of {@link Sku}.
    *
+   * @see {@link Sku} for the schema that checks the sku supplied as a string
    * @category fixtures
    */
   export type Encoded = string
 }
 
 /**
- * Money as whole cents, owned by its package: a named value type on `Integer`.
+ * A sum of money in whole US cents
  *
+ * **Details**
+ *
+ * The package defines this value on top of `Integer`.
+ *
+ * @see {@link Cents.Encoded} for the cents supplied as a number
  * @category fixtures
  */
 export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -76,6 +87,7 @@ export declare namespace Cents {
   /**
    * Encoded form of {@link Cents}.
    *
+   * @see {@link Cents} for the schema that checks the cents supplied as a number
    * @category fixtures
    */
   export type Encoded = number
@@ -95,8 +107,13 @@ class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * A row whose stocking ended for the given reason.
+ * Not stocked
  *
+ * **Details**
+ *
+ * The row records why stocking ended.
+ *
+ * @see {@link Retired.Encoded} for the `Retired` record
  * @category fixtures
  */
 export class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
@@ -112,6 +129,7 @@ export declare namespace Retired {
   /**
    * Encoded form of {@link Retired}.
    *
+   * @see {@link Retired} for the schema that checks the `_tag` and `reason` fields
    * @category fixtures
    */
   export interface Encoded {
@@ -121,8 +139,13 @@ export declare namespace Retired {
 }
 
 /**
- * The row: an Opaque class over a struct, as the catalog writes its rows.
+ * An item as a list shows it
  *
+ * **Details**
+ *
+ * The fixture mirrors the opaque struct used by the catalog.
+ *
+ * @see {@link ItemRow.Encoded} for the row fields including `id` and `stocking`
  * @category fixtures
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
@@ -153,6 +176,7 @@ export declare namespace ItemRow {
   /**
    * Encoded form of {@link ItemRow}.
    *
+   * @see {@link ItemRow} for the schema that checks fields such as `id` and `sku`
    * @category fixtures
    */
   export interface Encoded {

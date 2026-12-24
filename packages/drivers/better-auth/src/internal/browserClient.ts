@@ -130,7 +130,7 @@ export const makePasskeyCalls = ({
 export const passkeys = makePasskeyCalls({ client: native, options: pageOptions })
 
 /**
- * Start Google or Microsoft sign-in. The server holds the client secret and refuses an address with no verified account.
+ * Start social sign-in. The server holds the client secret and checks the provider profile.
  *
  * @category constants
  */
@@ -172,6 +172,13 @@ export const makeSettingsCalls = (client: ReturnType<typeof makeBrowserClient>):
   listSessions: (options) => client.listSessions(options),
   revokeSession: client.revokeSession,
   changePassword: client.changePassword,
+  connectDiscord: (options) =>
+    client.linkSocial({
+      provider: "discord",
+      callbackURL: "/settings/security",
+      errorCallbackURL: "/settings/security?link=discord",
+      ...options
+    }),
   listLinkedLogins: (options) => client.listAccounts(options),
   listConsentedApps: (options) => client.oauth2.getConsents(options),
   appName: ({ clientId, ...options }) => client.oauth2.publicClient({ query: { client_id: clientId }, ...options }),

@@ -84,6 +84,7 @@ interface Group {
   readonly dir: string
   readonly files: ReadonlyArray<string>
   readonly review: boolean
+  readonly checkLinks: HashSet.HashSet<string>
   readonly changed: HashSet.HashSet<string>
   readonly pkg: O.Option<DocPackage>
 }
@@ -147,9 +148,43 @@ const affectedReaders =
     return seen
   }
 
+// Workspace lookup can find an export in a sibling module even when its name is out of scope here.
+const linkedName = (node: ts.Node) => {
+  if (ts.isJSDocSeeTag(node)) return node.name?.name
+  return ts.isJSDocLinkLike(node) ? node.name : undefined
+}
+
+const missingSymbols = (input: {
+  readonly source: ts.SourceFile
+  readonly checker: ts.TypeChecker
+  readonly selected: boolean
+}) => {
+  const { source, checker, selected } = input
+  const missing = A.empty<{ readonly offset: number; readonly name: string }>()
+  if (!selected) return missing
+  const declared = (name: ts.Node) => {
+    const symbol = checker.getSymbolAtLocation(name)
+    if (symbol === undefined) return false
+    const target = (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
+    return A.isReadonlyArrayNonEmpty(target.getDeclarations() ?? [])
+  }
+  const visit = (node: ts.Node): void => {
+    const name = linkedName(node)
+    if (name !== undefined && !declared(name))
+      missing.push({ offset: name.getStart(source), name: name.getText(source) })
+    for (const doc of ts.getJSDocCommentsAndTags(node)) {
+      if (ts.isJSDoc(doc) && doc.parent === node) visit(doc)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return missing
+}
+
 interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module"> {
   readonly file: string
   readonly sourceFile: ts.SourceFile
+  readonly unresolved: ReturnType<typeof missingSymbols>
   readonly moduleName: string
   readonly required: boolean
   readonly blocks: ReturnType<typeof reviewBlocks>["blocks"]
@@ -160,6 +195,7 @@ interface Batch extends ReturnType<typeof companionInventory> {
   readonly files: ReadonlyArray<
     Omit<Reading, "sourceFile"> & {
       readonly owner: string
+      readonly source: string
       readonly affected: boolean
       readonly imports: ReadonlyArray<string>
     }
@@ -195,6 +231,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
             ? forwarded(checker)(repo.root)(sourceFile)
             : [],
         sourceFile,
+        unresolved: missingSymbols({ source: sourceFile, checker, selected: HashSet.has(group.checkLinks, file) }),
         apis,
         file,
         module,
@@ -212,6 +249,7 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
     files: A.map(read, ({ sourceFile, ...entry }) => ({
       ...entry,
+      source: group.review ? sourceFile.text : "",
       imports: group.review
         ? A.map(dependencies(checker)(sourceFile), ({ target }) => repo.relative(target, repo.root))
         : [],
@@ -323,6 +361,7 @@ const population = Effect.fn("Docs.population")(function* (input: {
   readonly asked: O.Option<string>
   readonly changed: O.Option<ReadonlyArray<string>>
   readonly review: boolean
+  readonly checkLinks?: HashSet.HashSet<string>
 }): Effect.fn.Return<Population, RepoError, Repo | DocExtractor> {
   const repo = yield* Repo
   const { asked, changed, review } = input
@@ -363,6 +402,7 @@ const population = Effect.fn("Docs.population")(function* (input: {
     ([dir, paths]) =>
       readGroup({
         review,
+        checkLinks: input.checkLinks ?? HashSet.empty<string>(),
         changed: pathsChanged,
         dir,
         files: paths,
@@ -394,16 +434,26 @@ export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) =>
  *
  * @category programs
  */
-export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (asked: O.Option<string>): Effect.fn.Return<
+export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (input: {
+  readonly asked: O.Option<string>
+  readonly checkFiles?: ReadonlyArray<string>
+}): Effect.fn.Return<
   {
     readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
     readonly selected: Population["selected"]
+    readonly unresolved: R.ReadonlyRecord<string, ReturnType<typeof missingSymbols>>
+    readonly sources: R.ReadonlyRecord<string, string>
     readonly imports: R.ReadonlyRecord<string, ReadonlyArray<string>>
   },
   RepoError,
   Repo | DocExtractor
 > {
-  const { batches, files, excluded, model, selected } = yield* population({ asked, changed: O.none(), review: true })
+  const { batches, files, excluded, model, selected } = yield* population({
+    asked: input.asked,
+    changed: O.none(),
+    review: true,
+    checkLinks: HashSet.fromIterable(input.checkFiles ?? [])
+  })
   const report = reportOf(batches)
   const problems = [
     ...inventoryProblems({ listed: files, entries: [...report.files, ...excluded] }),
@@ -413,11 +463,11 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
     })
   ]
   if (A.isReadonlyArrayNonEmpty(problems)) return yield* refuse("link-inventory")(A.join(problems, "\n"))
-  const imports = R.fromIterableWith(
-    A.flatMap(batches, (batch) => batch.files),
-    (entry) => [entry.file, entry.imports]
-  )
-  return { report: { ...report, excluded }, selected, imports }
+  const entries = A.flatMap(batches, (batch) => batch.files)
+  const unresolved = R.fromIterableWith(entries, (entry) => [entry.file, entry.unresolved])
+  const imports = R.fromIterableWith(entries, (entry) => [entry.file, entry.imports])
+  const sources = R.fromIterableWith(entries, (entry) => [entry.file, entry.source])
+  return { report: { ...report, excluded }, selected, imports, sources, unresolved }
 })
 
 /**
@@ -429,7 +479,7 @@ export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
   asked: O.Option<string>
 ): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
   const repo = yield* Repo
-  const { selected, report } = yield* reviewInventory(asked)
+  const { selected, report } = yield* reviewInventory({ asked })
   const output = O.match(selected, {
     onNone: () => ".data/docs/link-inventory.json",
     onSome: (pkg) => `.data/docs/link-inventory/${pkg.dir}.json`

@@ -11,7 +11,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 /**
- * What the read-only linked sign-ins list says
+ * What the linked sign-ins list says
  *
  * **Details**
  *
@@ -27,8 +27,11 @@ export const LinkedLoginsCopy = LiteralKit([
   "Unavailable",
   "Retry",
   "Google",
+  "Discord",
+  "ConnectDiscord",
+  "ConnectFailed",
   "Microsoft"
-]).pipe($I.annotate("LinkedLoginsCopy", { description: "What the read-only linked sign-ins list says" }))
+]).pipe($I.annotate("LinkedLoginsCopy", { description: "What the linked sign-ins list says" }))
 export type LinkedLoginsCopy = typeof LinkedLoginsCopy.Type
 export declare namespace LinkedLoginsCopy {
   /**
@@ -37,7 +40,17 @@ export declare namespace LinkedLoginsCopy {
    * @see {@link LinkedLoginsCopy} for the schema that checks these message names
    * @category models
    */
-  export type Encoded = "Title" | "Loading" | "Empty" | "Unavailable" | "Retry" | "Google" | "Microsoft"
+  export type Encoded =
+    | "Title"
+    | "Loading"
+    | "Empty"
+    | "Unavailable"
+    | "Retry"
+    | "Google"
+    | "Microsoft"
+    | "Discord"
+    | "ConnectDiscord"
+    | "ConnectFailed"
 }
 
 /** Labels for {@link LinkedLoginsCopy} in the reader's language.
@@ -48,10 +61,13 @@ export const linkedLoginsBook = {
   en: {
     Title: "Linked sign-ins",
     Loading: "Loading linked sign-ins…",
-    Empty: "This account has no linked Google or Microsoft sign-ins.",
+    Empty: "This account has no linked sign-ins.",
     Unavailable: "Linked sign-ins could not be loaded.",
     Retry: "Try again",
     Google: "Google",
+    Discord: "Discord",
+    ConnectDiscord: "Connect Discord",
+    ConnectFailed: "Discord could not be connected. Check your Discord email and try again.",
     Microsoft: "Microsoft"
   },
   es: {
@@ -70,10 +86,10 @@ export const linkedLoginsBook = {
       reviewed: false
     }),
     Empty: modelEntry({
-      text: "Esta cuenta no tiene inicios de sesión vinculados de Google o Microsoft.",
-      sourceHash: "1d06f7062c1c1c9f992937d26d14b456ec3e40b993524dcf8b1276470a7375a0",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
+      text: "Esta cuenta no tiene inicios de sesión vinculados.",
+      sourceHash: "71553f4e7b68c1fddf2262bc050107159d665bd00f1c649df35d16e5b01a22e6",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
       reviewed: false
     }),
     Unavailable: modelEntry({
@@ -95,6 +111,27 @@ export const linkedLoginsBook = {
       sourceHash: "ce770667e5f9b0d8f55367bb79419689d90c48451bb33f079f3a9a72ae132de8",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    Discord: modelEntry({
+      text: "Discord",
+      sourceHash: "053bc65874ad6098e58c41c57b378a2f36b0220e5e0b46722245e6c2f796818c",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
+      reviewed: false
+    }),
+    ConnectDiscord: modelEntry({
+      text: "Conectar Discord",
+      sourceHash: "7ac848215daae2e51b782d007e12587303c76727262dd6ec23ca0afdff73f296",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
+      reviewed: false
+    }),
+    ConnectFailed: modelEntry({
+      text: "No se pudo conectar Discord. Compruebe su correo de Discord y vuelva a intentarlo.",
+      sourceHash: "fcd873f37e1fc6077923cacd789f52c2108a1bc0311530f31001d05f3f5ea8bb",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-21",
       reviewed: false
     }),
     Microsoft: modelEntry({

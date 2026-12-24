@@ -232,12 +232,12 @@ const isIdentity = (node: Node): boolean => {
     onNonEmpty: (params) =>
       A.length(params) === 1 &&
       A.headNonEmpty(params).type === syntaxNodeTypes.Identifier &&
-      O.match(child(value, "body"), {
-        onNone: () => false,
-        onSome: (body) =>
+      O.exists(
+        child(value, "body"),
+        (body) =>
           unwrapped(body).type === syntaxNodeTypes.Identifier &&
           nameOf(unwrapped(body)) === nameOf(A.headNonEmpty(params))
-      })
+      )
   })
 }
 
@@ -250,7 +250,7 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
           (property) =>
             property.type === syntaxNodeTypes.Property &&
             property["computed"] !== true &&
-            O.match(child(property, "key"), { onNone: () => false, onSome: (key) => nameOf(key) === "onSome" })
+            O.exists(child(property, "key"), (key) => nameOf(key) === "onSome")
         ),
         (property) => child(property, "value")
       )
@@ -365,8 +365,7 @@ export const identityMatches = (program: Node): ReadonlyArray<number> =>
 
 /** Whether a type is a string literal type. */
 const isStringLiteralType = (node: Node): boolean =>
-  node.type === "TSLiteralType" &&
-  O.match(child(node, "literal"), { onNone: () => false, onSome: (literal) => P.isString(literal["value"]) })
+  node.type === "TSLiteralType" && O.exists(child(node, "literal"), (literal) => P.isString(literal["value"]))
 
 /**
  * The places of a type alias that is a union of string literals (`type Outcome = "ready" | "left-out"`), each at the

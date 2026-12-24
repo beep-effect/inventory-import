@@ -18,6 +18,7 @@ import { $I } from "./internal/identity.ts"
  * One run of a tool: a program installed at the workspace root, falling back to the executable search path, with
  * its words, from a folder named from the root, given the variables beside the inherited ones.
  *
+ * @see {@link ToolRun.Encoded} for fields such as `tool` and `args`
  * @category models
  */
 export class ToolRun extends S.Class<ToolRun, { readonly brand: unique symbol }>($I.id("ToolRun"))(
@@ -35,6 +36,7 @@ export declare namespace ToolRun {
   /**
    * The encoded value of `ToolRun`, written out.
    *
+   * @see {@link ToolRun} for the schema that checks fields such as `tool` and `args`
    * @category models
    */
   export interface Encoded {
@@ -53,6 +55,7 @@ export declare namespace ToolRun {
  * A tool ended with an exit code other than 0. It printed why itself, so nothing more is said; the code becomes the
  * command's own.
  *
+ * @see {@link ToolFailed.Encoded} for fields such as `_tag` and `tool`
  * @category errors
  */
 export class ToolFailed extends S.TaggedError<ToolFailed, { readonly brand: unique symbol }>($I.id("ToolFailed"))(
@@ -69,6 +72,7 @@ export declare namespace ToolFailed {
   /**
    * The encoded value of `ToolFailed`, written out.
    *
+   * @see {@link ToolFailed} for the schema that checks fields such as `_tag` and `tool`
    * @category models
    */
   export interface Encoded {

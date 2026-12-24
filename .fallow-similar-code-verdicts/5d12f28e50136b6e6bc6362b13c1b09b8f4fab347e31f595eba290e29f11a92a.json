@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d12f28e50136b6e6bc6362b13c1b09b8f4fab347e31f595eba290e29f11a92a",
+  "review_key": "similar-code:review:v1:56022aafda0488c88ecdd6c6fd45370ebe583d9866bfdc3222748be77a123f24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both factories load a browser client on demand. makeBetterAuthClient turns credential replies into SignInOutcome and verifies second factors. makeAccountSettings scopes session changes and Discord linking to the displayed account and translates SESSION_NOT_FRESH into FreshSignInNeeded. Applying that recovery rule to a sign-in attempt would ask the caller to sign in again while already signing in."
+}

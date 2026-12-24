@@ -11,17 +11,52 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { checkTier } from "../src/commands/Check/CheckLaws.command.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { RunGuard } from "../src/commands/Guard/RunGuard.service.ts"
 import { guardRecorded } from "./support/proc.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, json } from "./support/tree.ts"
 
 describe("the check runner", () => {
+  it.effect("removes examples of deleted sources before turbo can replay a cached writer", () =>
+    inTree(
+      {
+        "turbo.json": json({ tasks: {} }),
+        ".gitignore": "test/doc-examples/\n",
+        "packages/a/package.json": json({
+          name: "@x/a",
+          scripts: { "examples:write": "beep-cli docs examples --write --package ." }
+        }),
+        "packages/a/src/a.ts": "export const a = 1\n",
+        "packages/a/test/doc-examples/deleted.1.ts": 'import "./missing.ts"\n'
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const watched = yield* Ref.make<ReadonlyArray<string>>([])
+        const events = yield* Ref.make<ReadonlyArray<string>>([])
+        const guard = guardRecorded({
+          watched,
+          events,
+          spawnChild: () =>
+            spawner.spawn(
+              ChildProcess.make("test", ["!", "-e", "packages/a/test/doc-examples/deleted.1.ts"], { cwd: repo.root })
+            )
+        })
+        yield* checkTier({ tier: "loop", args: [] }).pipe(Effect.provideService(RunGuard, guard))
+        const children = yield* Ref.get(watched)
+        expect(children).toHaveLength(1)
+      })
+    )
+  )
+
   it.effect("runs the check and keeps its exit code when the run records cannot be listed before it", () =>
     inTree(
       // `.turbo/runs` is a file, not a folder: listing the records fails before the child starts.

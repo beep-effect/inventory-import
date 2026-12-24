@@ -43,7 +43,7 @@ layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD:
   "the Durable Object classes of staging's model Worker",
   (it) => {
     it.effect(
-      "are the ones it held and the ones its deploy is told it may add",
+      "match the approved classes and claim no former names",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Effect.Error<typeof stagingInventory>,
@@ -53,11 +53,12 @@ layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD:
         const stack = yield* Alchemy.Stack
         const bound = stack.bindings.ModelWorker
         assertDefined(bound)
-        const declared = A.filterMap(
+        const namespaces = A.filterMap(
           A.flatMap(bound, ({ data }) => A.flatten(A.fromNullishOr(data.bindings))),
-          (binding) =>
-            binding.type === "durable_object_namespace" ? Result.succeed(binding.className) : Result.failVoid
+          (binding) => (binding.type === "durable_object_namespace" ? Result.succeed(binding) : Result.failVoid)
         )
+        for (const binding of namespaces) expect(binding).not.toHaveProperty("renamedFrom")
+        const declared = A.map(namespaces, (binding) => binding.className)
         expect(inOrder(declared)).toEqual(inOrder([...heldBeforeTheList, ...reviewed]))
       })
     )

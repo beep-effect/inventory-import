@@ -560,6 +560,7 @@ export const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]
  *
  * What a `try` statement has beside its block: a `catch`, a `finally`, or both.
  *
+ * @see {@link TryForm.Encoded} for the input alternatives including `"Catch"` and `"Finally"`
  * @category models
  */
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
@@ -577,6 +578,7 @@ export declare namespace TryForm {
   /**
    * The encoded value of `TryForm`, written out.
    *
+   * @see {@link TryForm} for the schema that distinguishes the cases including `"Catch"` and `"Finally"`
    * @category models
    */
   export type Encoded = "Catch" | "Finally" | "Both"
@@ -822,12 +824,9 @@ const closesFence: {
   (mark: string): (text: string) => boolean
   (text: string, mark: string): boolean
 } = dual(2, (text: string, mark: string): boolean =>
-  O.match(Str.match(/^\s*(`{3,}|~{3,})\s*$/)(text), {
-    onNone: () => false,
-    onSome: (found) => {
-      const closing = `${found[1]}`
-      return Str.startsWith(Str.slice(0, 1)(mark))(closing) && closing.length >= mark.length
-    }
+  O.exists(Str.match(/^\s*(`{3,}|~{3,})\s*$/)(text), (found) => {
+    const closing = `${found[1]}`
+    return Str.startsWith(Str.slice(0, 1)(mark))(closing) && closing.length >= mark.length
   })
 )
 

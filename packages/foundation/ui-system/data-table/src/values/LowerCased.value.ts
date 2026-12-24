@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A key pressed with or without Shift ("Z" is "z"), a label inside a sentence.
  *
+ * @see {@link LowerCased.Encoded} for the text as written before conversion
  * @category models
  */
 export const LowerCased = S.String.pipe(
@@ -29,6 +30,7 @@ export declare namespace LowerCased {
   /**
    * `LowerCased` encoded: the text as written.
    *
+   * @see {@link LowerCased} for how decoding converts the input to lower case
    * @category models
    */
   export type Encoded = string

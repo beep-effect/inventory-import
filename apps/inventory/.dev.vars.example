@@ -78,6 +78,9 @@ DISCORD_BOT_TOKEN=
 # GOOGLE_CLIENT_SECRET=
 # MICROSOFT_CLIENT_ID=
 # MICROSOFT_CLIENT_SECRET=
+# Discord requires both settings and a verified Discord email. New accounts follow SIGN_UP.
+# DISCORD_CLIENT_ID=
+# DISCORD_CLIENT_SECRET=
 # --- Developer tools ----------------------------------------------------------------------------------------------
 
 # The Effect DevTools server's WebSocket address, for the Worker's spans in development (one client per request).

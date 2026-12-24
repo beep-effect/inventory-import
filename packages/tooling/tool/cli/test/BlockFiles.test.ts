@@ -967,7 +967,7 @@ describe("laws block-files", () => {
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/client/src/Filter.value.ts ends .value.ts, a kind the client does not hold: give it the ending of what it is: the registry holds .value.ts for a contract, a domain, a web, the review kit, an app, a library (Kinds.schema.ts)",
         "err:   packages/client/src/Items.hook.ts ends .hook.ts, a kind the client does not hold: give it the ending of what it is: the registry holds .hook.ts for a web, a driver, the review kit, an app, a library (Kinds.schema.ts)",
-        "err:   packages/review/src/Review.main.ts ends .main.ts, a kind the review kit does not hold: give it the ending of what it is: the registry holds .main.ts for a web, the ontology, a tool, an app, a host, a driver (Kinds.schema.ts)",
+        "err:   packages/review/src/Review.main.ts ends .main.ts, a kind the review kit does not hold: give it the ending of what it is: the registry holds .main.ts for a local package, a web, the ontology, a tool, an app, a host, a driver (Kinds.schema.ts)",
         "err:   packages/shop/domain/src/Basket/BasketTable.component.tsx ends .component.tsx, a kind a domain does not hold: move it to the web package of its context, or give it the ending of what it is"
       ])
     })

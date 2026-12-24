@@ -30,6 +30,7 @@ import { TotalCells } from "./TotalCells.value.ts"
  *
  * `Cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`).
  *
+ * @see {@link RowStatus.Encoded} for the input alternatives including `"Needs"` and `"Cannot"`
  * @category models
  */
 export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace RowStatus {
   /**
    * The encoded value of `RowStatus`, written out.
    *
+   * @see {@link RowStatus} for the schema that distinguishes the cases including `"Needs"` and `"Cannot"`
    * @category models
    */
   export type Encoded = "Needs" | "Cannot" | "Ready" | "Out" | "Stored"
@@ -76,6 +78,7 @@ const viewFields = {
  * The members are plain structs, written as objects: a view is worked out again on every press, and the grid redraws
  * a row only when its view is a new object.
  *
+ * @see {@link RowView.Encoded} for the input alternatives including `Needs.Encoded` and `Cannot.Encoded`
  * @category models
  */
 export const RowView = RowStatus.toTaggedUnion("status")({
@@ -297,6 +300,7 @@ export declare namespace RowView {
   /**
    * The encoded form accepted by the `RowView` schema.
    *
+   * @see {@link RowView} for the schema that distinguishes the cases including `Needs.Encoded` and `Cannot.Encoded`
    * @category models
    */
   export type Encoded = Needs.Encoded | Cannot.Encoded | Ready.Encoded | Out.Encoded | Stored.Encoded

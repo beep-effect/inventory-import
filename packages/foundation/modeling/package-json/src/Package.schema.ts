@@ -74,6 +74,7 @@ const toHashMap = SchemaTransformation.transform({
  * void DependencyMapField.decodeEffect({ effect: "^4.0.0" })
  * ```
  *
+ * @see {@link DependencyMapField.Encoded} for the package names and their dependency specifiers
  * @category models
  */
 export const DependencyMapField = S.Record(S.String, S.String).pipe(
@@ -91,6 +92,7 @@ export declare namespace DependencyMapField {
   /**
    * `DependencyMapField` as it is encoded.
    *
+   * @see {@link DependencyMapField} for the schema that checks the package names and their dependency specifiers
    * @category models
    */
   export type Encoded = { readonly [x: string]: string }
@@ -111,6 +113,8 @@ export declare namespace DependencyMapField {
  * void StringMapField.decodeEffect({ node: ">=22" })
  * ```
  *
+ * @see {@link StringMapField.Encoded} for the mapping from string keys to string values
+ * @see {@link BinField} for how the package maps executable names to paths
  * @category models
  */
 export const StringMapField = S.Record(S.String, S.String).pipe(
@@ -127,6 +131,7 @@ export declare namespace StringMapField {
   /**
    * `StringMapField` as it is encoded.
    *
+   * @see {@link StringMapField} for the schema that checks the mapping from string keys to string values
    * @category models
    */
   export type Encoded = { readonly [x: string]: string }
@@ -143,6 +148,8 @@ export declare namespace StringMapField {
  * BinField.is("./cli.js") // => true
  * ```
  *
+ * @see {@link BinField.Encoded} for the input alternatives `string` and {@link StringMapField.Encoded}
+ * @see {@link StringMapField} for the object form for multiple executables
  * @category models
  */
 export const BinField = S.Union([S.String, StringMapField]).pipe(
@@ -158,6 +165,7 @@ export declare namespace BinField {
   /**
    * `BinField` as it is encoded.
    *
+   * @see {@link BinField} for the schema that distinguishes the cases `string` and {@link StringMapField.Encoded}
    * @category models
    */
   export type Encoded = string | StringMapField.Encoded
@@ -174,6 +182,7 @@ export declare namespace BinField {
  * ExportsField.is("./index.js") // => true
  * ```
  *
+ * @see {@link ExportsField.Encoded} for an export path or a keyed exports object
  * @category models
  */
 export const ExportsField = S.Union([S.String, S.Record(S.String, S.Unknown)]).pipe(
@@ -189,6 +198,7 @@ export declare namespace ExportsField {
   /**
    * `ExportsField` as it is encoded.
    *
+   * @see {@link ExportsField} for the schema that checks an export path or a keyed exports object
    * @category models
    */
   export type Encoded = string | { readonly [x: string]: unknown }
@@ -205,6 +215,7 @@ export declare namespace ExportsField {
  * PublishConfigField.is({ access: "public" }) // => true
  * ```
  *
+ * @see {@link PublishConfigField.Encoded} for the publishing options indexed by name
  * @category models
  */
 export const PublishConfigField = S.Record(S.String, S.Unknown).pipe(
@@ -220,6 +231,7 @@ export declare namespace PublishConfigField {
   /**
    * `PublishConfigField` as it is encoded.
    *
+   * @see {@link PublishConfigField} for the schema that checks the publishing options indexed by name
    * @category models
    */
   export type Encoded = { readonly [x: string]: unknown }
@@ -237,6 +249,7 @@ export declare namespace PublishConfigField {
  * meta.optional // => true
  * ```
  *
+ * @see {@link PeerDependencyMeta.Encoded} for the `optional` field
  * @category models
  */
 export class PeerDependencyMeta extends S.Opaque<PeerDependencyMeta, { readonly brand: unique symbol }>()(
@@ -262,6 +275,7 @@ export declare namespace PeerDependencyMeta {
   /**
    * `PeerDependencyMeta` as it is encoded.
    *
+   * @see {@link PeerDependencyMeta} for the schema that checks the `optional` field
    * @category models
    */
   export interface Encoded {
@@ -280,6 +294,7 @@ export declare namespace PeerDependencyMeta {
  * void PeerDependenciesMetaField.decodeEffect({ effect: { optional: true } })
  * ```
  *
+ * @see {@link PeerDependenciesMetaField.Encoded} for peer metadata indexed by package name
  * @category models
  */
 export const PeerDependenciesMetaField = S.Record(S.String, PeerDependencyMeta).pipe(
@@ -295,6 +310,7 @@ export declare namespace PeerDependenciesMetaField {
   /**
    * `PeerDependenciesMetaField` as it is encoded.
    *
+   * @see {@link PeerDependenciesMetaField} for the schema that checks peer metadata indexed by package name
    * @category models
    */
   export type Encoded = { readonly [x: string]: PeerDependencyMeta.Encoded }
@@ -316,6 +332,7 @@ export declare namespace PeerDependenciesMetaField {
  * PackageDecodeError.make({ cause: new Error("Invalid input") }).message // => "Failed to decode package.json"
  * ```
  *
+ * @see {@link PackageDecodeError.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class PackageDecodeError extends S.TaggedError<PackageDecodeError, { readonly brand: unique symbol }>(
@@ -380,6 +397,7 @@ export declare namespace PackageDecodeError {
   /**
    * `PackageDecodeError` as it is encoded.
    *
+   * @see {@link PackageDecodeError} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -407,6 +425,7 @@ const PackageIndentKeyword = LiteralKit(["tab", "preserve"]).pipe(
  * PackageIndent.is(2) // => true
  * ```
  *
+ * @see {@link PackageIndent.Encoded} for the input alternatives including `number` and `"tab"`
  * @category models
  */
 export const PackageIndent = S.Union([S.Finite, PackageIndentKeyword]).pipe(
@@ -424,6 +443,7 @@ export declare namespace PackageIndent {
   /**
    * `PackageIndent` as it is encoded.
    *
+   * @see {@link PackageIndent} for the schema that distinguishes the cases including `number` and `"tab"`
    * @category models
    */
   export type Encoded = number | "tab" | "preserve"
@@ -446,6 +466,9 @@ export declare namespace PackageIndent {
  * options.indent // => "tab"
  * ```
  *
+ * @see {@link PackageFormatOptions.Encoded} for fields such as `indent` and `newline`
+ * @see {@link PackageIndent} for the allowed indentation settings
+ * @see {@link Package} for how to write the manifest with `toJsonString`
  * @category models
  */
 export class PackageFormatOptions extends S.Opaque<PackageFormatOptions, { readonly brand: unique symbol }>()(
@@ -485,6 +508,7 @@ export declare namespace PackageFormatOptions {
    * The plain options object the serializers accept: a constructed {@link PackageFormatOptions} or an object literal
    * with the same fields.
    *
+   * @see {@link PackageFormatOptions} for the schema that checks fields such as `indent` and `newline`
    * @category models
    */
   export interface Encoded {
@@ -560,6 +584,7 @@ const orKeep = <T>(input: { readonly next: T | undefined; readonly current: T })
  * void program
  * ```
  *
+ * @see {@link Package.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class Package extends S.Class<Package, { readonly brand: unique symbol }>($I.id("Package"))(
@@ -1753,6 +1778,7 @@ export declare namespace Package {
   /**
    * `Package` as it is encoded.
    *
+   * @see {@link Package} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {

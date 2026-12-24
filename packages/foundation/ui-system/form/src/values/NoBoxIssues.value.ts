@@ -19,6 +19,7 @@ import { ErrorMessage } from "./ErrorMessage.value.ts"
  * path. Only that path is read: the first issue there is what the validator said of the whole form, and the issues of
  * a box stay on the box.
  *
+ * @see {@link NoBoxIssues.Encoded} for the nonempty list of errors under the empty key
  * @category models
  */
 export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace NoBoxIssues {
   /**
    * Validator issues that have no path to an individual field.
    *
+   * @see {@link NoBoxIssues} for the schema that checks the nonempty list of errors under the empty key
    * @category models
    */
   export interface Encoded {

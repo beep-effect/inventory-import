@@ -28,6 +28,7 @@ const LeadDaysCount = Count.pipe(
  *
  * One vendor an item can be bought from. At most three per item, at most one of them preferred.
  *
+ * @see {@link Vendor.Encoded} for fields such as `vendorName` and `vendorSku`
  * @category models
  */
 export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>()(
@@ -89,6 +90,7 @@ export declare namespace Vendor {
   /**
    * The encoded value of `Vendor`, written out.
    *
+   * @see {@link Vendor} for the schema that checks fields such as `vendorName` and `vendorSku`
    * @category models
    */
   export interface Encoded {

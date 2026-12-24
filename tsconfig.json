@@ -121,6 +121,8 @@
     { "path": "./packages/drivers/box/tsconfig.test.json" },
     { "path": "./packages/drivers/phoenix/tsconfig.test.json" },
     { "path": "./packages/knowledge/host/tsconfig.test.json" },
-    { "path": "./packages/drivers/cloudflare-analytics/tsconfig.test.json" }
+    { "path": "./packages/drivers/cloudflare-analytics/tsconfig.test.json" },
+    { "path": "./packages/drivers/pglite/tsconfig.test.json" },
+    { "path": "./packages/catalog/local/tsconfig.test.json" }
   ]
 }

@@ -31,6 +31,7 @@ import { $I } from "../internal/identity.ts"
  * // => true
  * ```
  *
+ * @see {@link TextNodeType.Encoded} for the input alternatives including `"Sentence"` and `"Token"`
  * @category models
  */
 export const TextNodeType = LiteralKit(["Sentence", "Token", "Paragraph", "Document"]).pipe(
@@ -45,6 +46,7 @@ export declare namespace TextNodeType {
   /**
    * Encoded representation of {@link TextNodeType}.
    *
+   * @see {@link TextNodeType} for the schema that distinguishes the cases including `"Sentence"` and `"Token"`
    * @category models
    */
   export type Encoded = "Sentence" | "Token" | "Paragraph" | "Document"
@@ -62,6 +64,7 @@ export declare namespace TextNodeType {
  * // => true
  * ```
  *
+ * @see {@link TextEdgeRelation.Encoded} for the input alternatives including `"Contains"` and `"Follows"`
  * @category models
  */
 export const TextEdgeRelation = LiteralKit([
@@ -87,6 +90,7 @@ export declare namespace TextEdgeRelation {
   /**
    * Encoded representation of {@link TextEdgeRelation}.
    *
+   * @see {@link TextEdgeRelation} for the schema that distinguishes the cases including `"Contains"` and `"Follows"`
    * @category models
    */
   export type Encoded =
@@ -124,6 +128,8 @@ const textNodeFields = {
  * // => "Sentence"
  * ```
  *
+ * @see {@link TextNode.Encoded} for the input alternatives including `Sentence.Encoded` and `Token.Encoded`
+ * @see {@link TextNodeType} for the kinds of node in a text graph
  * @category models
  */
 export const TextNode = TextNodeType.toTaggedUnion("type")({
@@ -243,6 +249,7 @@ export declare namespace TextNode {
   /**
    * Encoded representation of {@link TextNode}.
    *
+   * @see {@link TextNode} for the schema that distinguishes the cases including `Sentence.Encoded` and `Token.Encoded`
    * @category models
    */
   export type Encoded = Sentence.Encoded | Token.Encoded | Paragraph.Encoded | Document.Encoded
@@ -268,6 +275,8 @@ const textEdgeFields = {
  * // => "Contains"
  * ```
  *
+ * @see {@link TextEdge.Encoded} for the input alternatives including `Contains.Encoded` and `Follows.Encoded`
+ * @see {@link TextEdgeRelation} for the relations that can connect two nodes
  * @category models
  */
 export const TextEdge = TextEdgeRelation.toTaggedUnion("relation")({
@@ -523,6 +532,7 @@ export declare namespace TextEdge {
   /**
    * Encoded representation of {@link TextEdge}.
    *
+   * @see {@link TextEdge} for the schema that distinguishes the cases including `Contains.Encoded` and `Follows.Encoded`
    * @category models
    */
   export type Encoded =
@@ -556,6 +566,7 @@ export declare namespace TextEdge {
  * // => 2
  * ```
  *
+ * @see {@link NLPAnalysis.Encoded} for fields such as `text` and `sentences`
  * @category models
  */
 export class NLPAnalysis extends S.Opaque<NLPAnalysis, { readonly brand: unique symbol }>()(
@@ -576,6 +587,7 @@ export declare namespace NLPAnalysis {
   /**
    * Encoded representation of {@link NLPAnalysis}.
    *
+   * @see {@link NLPAnalysis} for the schema that checks fields such as `text` and `sentences`
    * @category models
    */
   export interface Encoded {
@@ -605,6 +617,7 @@ const annotationNodeFields = {
  * // => "NOUN"
  * ```
  *
+ * @see {@link POSNode.Encoded} for fields such as `text` and `tag`
  * @category models
  */
 export class POSNode extends S.Opaque<POSNode, { readonly brand: unique symbol }>()(
@@ -625,6 +638,7 @@ export declare namespace POSNode {
   /**
    * Encoded representation of {@link POSNode}.
    *
+   * @see {@link POSNode} for the schema that checks fields such as `text` and `tag`
    * @category models
    */
   export interface Encoded {
@@ -656,6 +670,7 @@ export declare namespace POSNode {
  * // => "ORG"
  * ```
  *
+ * @see {@link EntityNode.Encoded} for fields such as `text` and `entityType`
  * @category models
  */
 export class EntityNode extends S.Opaque<EntityNode, { readonly brand: unique symbol }>()(
@@ -677,6 +692,7 @@ export declare namespace EntityNode {
   /**
    * Encoded representation of {@link EntityNode}.
    *
+   * @see {@link EntityNode} for the schema that checks fields such as `text` and `entityType`
    * @category models
    */
   export interface Encoded {
@@ -707,6 +723,7 @@ export declare namespace EntityNode {
  * // => "run"
  * ```
  *
+ * @see {@link LemmaNode.Encoded} for fields such as `tokenText` and `lemma`
  * @category models
  */
 export class LemmaNode extends S.Opaque<LemmaNode, { readonly brand: unique symbol }>()(
@@ -727,6 +744,7 @@ export declare namespace LemmaNode {
   /**
    * Encoded representation of {@link LemmaNode}.
    *
+   * @see {@link LemmaNode} for the schema that checks fields such as `tokenText` and `lemma`
    * @category models
    */
   export interface Encoded {
@@ -752,6 +770,8 @@ export declare namespace LemmaNode {
  * // => 2
  * ```
  *
+ * @see {@link DependencyToken.Encoded} for the `text` and `position` fields
+ * @see {@link DependencyNode} for how a dependency refers to this token
  * @category models
  */
 export class DependencyToken extends S.Opaque<DependencyToken, { readonly brand: unique symbol }>()(
@@ -769,6 +789,7 @@ export declare namespace DependencyToken {
   /**
    * Encoded representation of {@link DependencyToken}.
    *
+   * @see {@link DependencyToken} for the schema that checks the `text` and `position` fields
    * @category models
    */
   export interface Encoded {
@@ -796,6 +817,8 @@ export declare namespace DependencyToken {
  * // => "nsubj"
  * ```
  *
+ * @see {@link DependencyNode.Encoded} for fields such as `relation` and `head`
+ * @see {@link DependencyToken} for the text and position of a token
  * @category models
  */
 export class DependencyNode extends S.Opaque<DependencyNode, { readonly brand: unique symbol }>()(
@@ -816,6 +839,7 @@ export declare namespace DependencyNode {
   /**
    * Encoded representation of {@link DependencyNode}.
    *
+   * @see {@link DependencyNode} for the schema that checks fields such as `relation` and `head`
    * @category models
    */
   export interface Encoded {
@@ -846,6 +870,8 @@ export declare namespace DependencyNode {
  * // => "ORG"
  * ```
  *
+ * @see {@link RelationParticipant.Encoded} for fields such as `text` and `entityType`
+ * @see {@link RelationNode} for how a participant fits into a relation
  * @category models
  */
 export class RelationParticipant extends S.Opaque<RelationParticipant, { readonly brand: unique symbol }>()(
@@ -867,6 +893,7 @@ export declare namespace RelationParticipant {
   /**
    * Encoded representation of {@link RelationParticipant}.
    *
+   * @see {@link RelationParticipant} for the schema that checks fields such as `text` and `entityType`
    * @category models
    */
   export interface Encoded {
@@ -895,6 +922,8 @@ export declare namespace RelationParticipant {
  * // => "acquired"
  * ```
  *
+ * @see {@link RelationNode.Encoded} for fields such as `relationType` and `subject`
+ * @see {@link RelationParticipant} for the subject and object of the relation
  * @category models
  */
 export class RelationNode extends S.Opaque<RelationNode, { readonly brand: unique symbol }>()(
@@ -916,6 +945,7 @@ export declare namespace RelationNode {
   /**
    * Encoded representation of {@link RelationNode}.
    *
+   * @see {@link RelationNode} for the schema that checks fields such as `relationType` and `subject`
    * @category models
    */
   export interface Encoded {

@@ -28,7 +28,7 @@ The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page d
 
 ## The words
 
-- **A table** is one `sqliteTable(...)` declaration of `drizzle-orm/sqlite-core`, in its own `*.table.ts` file.
+- **A D1 table** is one `sqliteTable(...)` declaration of `drizzle-orm/sqlite-core`, in its own `*.table.ts` file.
 - **A row schema** is the Effect Schema a host decodes a stored row with (a branded `S.Opaque` struct).
 - **A check** is a named `CHECK` constraint declared on a table.
 - **A rebuild** is a migration that makes a table again to change what SQLite cannot alter in place (adding a check
@@ -85,6 +85,10 @@ Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
 
 ### TB-3. Tables live in their context's host
 
+This rule covers D1. The optional local layer holds one private `pgTable` per camelCase module under
+[`src/internal/`](../../packages/catalog/local/src/internal/), following the [internal module rules](internals.md).
+Only its worker uses those tables. The D1 migration glob stays scoped to hosts.
+
 Catalog's tables are in `catalog-host`; access's and Better Auth's in `access-host`. A host may import another
 context's `.table.ts` files, so a foreign key across contexts is typed, and nothing else of that host
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-live-in-each-contexts-host.md)).
@@ -97,7 +101,18 @@ Check: `bun run beep laws boundaries`
 
 ### TB-4. Drizzle stays out of contract, domain, kernel and web
 
-`drizzle-orm` and `drizzle-kit` are imported only in `@beep/d1`, `@beep/better-auth`, the hosts, the app's server and
+The [browser database decision](../../explorations/ideal-architecture/decisions/2026-12-21-local-import-database-boundary.md)
+adds two exceptions for worker source. `bun run beep laws boundaries` checks their manifests, imports and public entries.
+
+- `@beep/pglite` uses `@electric-sql/pglite`, `@effect/sql-pglite/PgliteClient`,
+  `@effect/sql-pglite/PgliteMigrator`, `effect/sql/SqlClient` and `drizzle-orm/effect-pglite`. It exposes only
+  `./Database`. Web Locks come from `@beep/browser/Locks` and `@beep/browser/Window`. Its rollback test can declare a fixture with `drizzle-orm/pg-core`.
+- `@inventory/catalog-local` uses `@beep/pglite/Database`, `drizzle-orm` and `drizzle-orm/pg-core`.
+  Catalog web and the app’s browser code can use only its `./Draft` schema and `./Workspace` browser facade.
+  Keep raw clients, tables and queries private. Bundle the worker migrations. Neither package may import
+  Drizzle Kit, a Node migration loader, a server host or a D1 driver.
+
+For D1, `drizzle-orm` and `drizzle-kit` are imported only in `@beep/d1`, `@beep/better-auth`, the hosts, the app's server and
 CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-core to the browser
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md)).
 Two more places may import Drizzle and a host's tables: the app's server tests, `apps/inventory/test/server/`, for

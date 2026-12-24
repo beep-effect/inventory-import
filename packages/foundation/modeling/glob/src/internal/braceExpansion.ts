@@ -128,6 +128,7 @@ const parseCommaParts: {
  * expand("{a,b}", options) // => ["a", "b"]
  * ```
  *
+ * @see {@link BraceExpansionOptions.Encoded} for the `max` field
  * @category models
  */
 export class BraceExpansionOptions extends S.Opaque<BraceExpansionOptions, { readonly brand: unique symbol }>()(
@@ -148,6 +149,7 @@ export declare namespace BraceExpansionOptions {
   /**
    * `BraceExpansionOptions` as it is encoded.
    *
+   * @see {@link BraceExpansionOptions} for the schema that checks the `max` field
    * @category models
    */
   export interface Encoded {

@@ -37,6 +37,7 @@ const decodePublishDateNativelyIncludingZonelessLocalTime = S.decodeOption(S.Dat
  * void PartialReleaseAgeGate.decodeEffect({ ageMinutes: -5 })
  * ```
  *
+ * @see {@link PartialReleaseAgeGate.Encoded} for the `ageMinutes` and `exclude` fields
  * @category models
  */
 export class PartialReleaseAgeGate extends S.Opaque<PartialReleaseAgeGate, { readonly brand: unique symbol }>()(
@@ -96,6 +97,7 @@ export declare namespace PartialReleaseAgeGate {
   /**
    * `PartialReleaseAgeGate` as it is encoded.
    *
+   * @see {@link PartialReleaseAgeGate} for the schema that checks the `ageMinutes` and `exclude` fields
    * @category models
    */
   export interface Encoded {
@@ -173,6 +175,7 @@ const matchesExclude: {
  * )
  * ```
  *
+ * @see {@link ReleaseAgeGate.Encoded} for the `ageMinutes` and `exclude` fields
  * @category models
  */
 export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: unique symbol }>($I.id("ReleaseAgeGate"))(
@@ -393,14 +396,12 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
         if (this.ageMinutes <= 0 || this.isExcluded(name)) return versions
         const cutoff = now - this.ageMinutes * MS_PER_MINUTE
         return A.filter(versions, (version) =>
-          O.match(O.fromUndefinedOr(times[version]), {
-            onNone: () => false,
-            onSome: (time) =>
-              decodePublishDateNativelyIncludingZonelessLocalTime(time).pipe(
-                O.flatMap(DateTime.make),
-                O.exists((published) => DateTime.toEpochMillis(published) <= cutoff)
-              )
-          })
+          O.exists(O.fromUndefinedOr(times[version]), (time) =>
+            decodePublishDateNativelyIncludingZonelessLocalTime(time).pipe(
+              O.flatMap(DateTime.make),
+              O.exists((published) => DateTime.toEpochMillis(published) <= cutoff)
+            )
+          )
         )
       }
     )
@@ -411,6 +412,7 @@ export declare namespace ReleaseAgeGate {
   /**
    * `ReleaseAgeGate` as it is encoded.
    *
+   * @see {@link ReleaseAgeGate} for the schema that checks the `ageMinutes` and `exclude` fields
    * @category models
    */
   export interface Encoded {

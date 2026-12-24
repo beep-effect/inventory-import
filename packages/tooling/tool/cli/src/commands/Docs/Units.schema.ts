@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Maps each supported document address to the unit kind chosen by the repository.
  *
+ * @see {@link UnitKinds.Encoded} for fields such as `Exploration` and `Goal`
  * @category models
  */
 export class UnitKinds extends S.Opaque<UnitKinds, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace UnitKinds {
   /**
    * The declaration as stored by the repository.
    *
+   * @see {@link UnitKinds} for the schema that checks fields such as `Exploration` and `Goal`
    * @category models
    */
   export interface Encoded {
@@ -55,6 +57,7 @@ export declare namespace UnitKinds {
  *
  * A first-parent commit, its units, and the identifiers for which the diff supplies evidence.
  *
+ * @see {@link UnitSnapshot.Encoded} for fields such as `repository` and `merge`
  * @category models
  */
 export class UnitSnapshot extends S.Opaque<UnitSnapshot, { readonly brand: unique symbol }>()(
@@ -82,6 +85,7 @@ export declare namespace UnitSnapshot {
   /**
    * The reader's JSON payload.
    *
+   * @see {@link UnitSnapshot} for the schema that checks fields such as `repository` and `merge`
    * @category models
    */
   export interface Encoded {

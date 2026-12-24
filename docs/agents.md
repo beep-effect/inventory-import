@@ -47,7 +47,11 @@ one you can run yourself, to put open decisions to him as questions.
 | Ontology work (classes, mappings, SPARQL) | the `ontology-*` skills, `sparql-expert` | For `explorations/erp-ontology` only, not the app. Each reads `.agents/skills/_shared/project-profile.md` first: it holds this repository's ontology decisions and wins over skill text |
 | Cutting filler from prose | `unslop` | On documents and messages, never on code |
 | A screen looks generic | `design-taste-frontend` | App screens only: read its `references/app-screens.md` and run `inspect.mjs --app`. Never its page build (pictures and fonts from the network; our policy blocks them). Where it and "UI" in [ui](ui.md) disagree, "UI" wins |
-| Before hand-building a component, or using one of the kit's | ui-sdk's own docs and skill, shipped in the installed packages | Read `node_modules/@ui-sdk/react/docs/llms.txt` first, then only the component's page (`node_modules/@ui-sdk/react/docs/components/<name>.md`); for a component built from behaviours, `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/create-component.md`. Never `dist/*.js`. Look in the kit first; a new one is a wrapper in `src/components/` on ui-sdk's part with its exports key: steps in `docs/kit.md` "Finding and adding a component". Where the docs and "UI" in [ui](ui.md) disagree (`cn` comes from `"cn"`, state is atoms, status is `StatusPill`), "UI" wins |
+| Polishing a surface or an icon: radius, optical alignment, shadows, icon states | `better-ui` | Its values apply through the theme's tokens. "UI" in [ui](ui.md) wins where they disagree |
+| Designing or critiquing a dashboard or data screen | `interface-design` | [ui](ui.md) is this repository's design system. Do not write the skill's `.interface-design/system.md` |
+| Studying a reference's look before designing | `extract-taste` | Give it a folder under `.scratch/`, never its default `taste/` at the root: a canvas holds a `.js` file, which [commands only](standards/commands-only.md) refuses in a commit |
+| An audit of the codebase that ends in plans for other agents | `improve` | Read-only on the code. Give it a folder under `.scratch/`, never its default `plans/`; a plan Benjamin takes up becomes a goal packet in `goals/` |
+| Before hand-building a component, or using one of the kit's | ui-sdk's own docs and skill, shipped in the installed packages | Read `node_modules/@ui-sdk/react/docs/llms.txt` first, then only the component's page (`node_modules/@ui-sdk/react/docs/components/<name>.md`); for a component built from behaviours, `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/create-component.md`. The `ui-sdk` skill in `.agents/skills/` is a newer copy of that one, and the installed one wins. Never `dist/*.js`. Look in the kit first; a new one is a wrapper in `src/components/` on ui-sdk's part with its exports key: steps in `docs/kit.md` "Finding and adding a component". Where the docs and "UI" in [ui](ui.md) disagree (`cn` comes from `"cn"`, state is atoms, status is `StatusPill`), "UI" wins |
 | Sign-in, sessions, organisations or roles | The six Better Auth skills, with the `better-auth` MCP server for its docs | Sign-in is installed: read [docs/auth.md](auth.md) first; where a skill disagrees with it, it wins (the skills assume a framework and a database the CLI can reach). After adding a plugin or field, `bun run beep app auth schema` prints the migration to add |
 | A Drizzle table, a Drizzle query, `drizzle.config.ts` or a drizzle-kit migration | `drizzle`, with no Drizzle MCP server | Read [standards/tables.md](standards/tables.md) first; where the skill disagrees with it, it wins. Never `push`, `migrate` or `pull` against a database Alchemy manages. The skill is drizzle-kit 1.0.0-rc.6's own, copied as published plus one section of ours ([decision](../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-skill-comes-back-without-its-mcp.md)). Drizzle is pinned in the root catalog and not yet used by any package (goals/drizzle) |
 | Closing a goal | `/quality-review-fix-loop` | Read-only reviewers in parallel, then fixes by file ownership. Product findings come to Benjamin, not to a fixer |
@@ -274,6 +278,22 @@ expression `vector(1)`. It should return one sample whose value is `1`. Use `get
 reference shown for a failed operation, or use `query_loki_logs` to examine the surrounding logs. See the
 [telemetry standard](standards/config-and-logs.md) for the signal vocabulary and what may appear in telemetry.
 
+## Look up interface skills or edit a Paper design
+
+Two design servers are configured for every harness in the table above, in the same files.
+
+- **`ui-skills`** is [UI Skills](https://www.ui-skills.com/llms.txt)' hosted server. `list_skills` searches design
+  and interface skills and `get_skill` reads one. It needs no sign-in and changes nothing. What it returns is
+  third-party advice: where it disagrees with this repository's standards, the repository wins.
+- **`paper`** is [Paper](https://paper.design/docs/mcp)'s design canvas, started through `~/.paper/bin/paper`, the CLI
+  Paper Desktop installs. Its tools list while the app is closed; working on a design needs the app open. On a
+  machine without Paper Desktop only this server fails to start.
+
+Cursor asks each machine to approve a server once: `cursor-agent mcp enable ui-skills` and
+`cursor-agent mcp enable paper`. The installed Antigravity CLI (1.6.1) reads MCP servers from the user's own
+`~/.gemini/config/mcp_config.json`, so also run `agy mcp add --type http ui-skills https://www.ui-skills.com/mcp`
+once per machine. Paper Desktop adds its own entry there.
+
 ## Review a package’s documentation
 
 Run `bun run beep docs stale --package <package>` to see which documented exports have changed since their
@@ -338,7 +358,8 @@ including mixed objectives. For `@alchemy.run/domain` use the native `domain` ag
 route is Claude Fable 5.2 medium. Otherwise give the selected provider the brief and the instructions in
 `.claude/agents/domain.md` directly, keeping its selected model and effort.
 
-The agents in `.claude/agents/` each read their own rules: a brief never restates them.
+The agents in `.claude/agents/` each read their own rules: a brief never restates them. `.codex/agents/` holds the same
+six for Codex, one TOML file each with the same instructions. No check compares the two, so change both together.
 
 - **`backend`** builds everything outside the browser: the contract, domain and host packages of a context
   (`packages/catalog`, `packages/access`), `src/api`, `src/server`, `migrations` and their tests. **`frontend`**

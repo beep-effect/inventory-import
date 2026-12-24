@@ -50,6 +50,8 @@ import { $I } from "./internal/identity.ts"
  * SourceTextEntityRefusalReason.is.UnknownQuad("UnknownQuad") // => true
  * ```
  *
+ * @see {@link SourceTextEntityRefusalReason.Encoded} for the input alternatives including `"MissingField"` and `"DuplicateField"`
+ * @see {@link SourceTextEntityRefused} for the error carrying this reason
  * @category models
  */
 export const SourceTextEntityRefusalReason = LiteralKit([
@@ -70,6 +72,7 @@ export declare namespace SourceTextEntityRefusalReason {
   /**
    * Wire shape of a {@link SourceTextEntityRefusalReason}.
    *
+   * @see {@link SourceTextEntityRefusalReason} for the schema that distinguishes the cases including `"MissingField"` and `"DuplicateField"`
    * @category models
    */
   export type Encoded = "MissingField" | "DuplicateField" | "UnknownQuad" | "NotACapture" | "IntegrityMismatch"
@@ -86,6 +89,7 @@ export declare namespace SourceTextEntityRefusalReason {
  * SourceTextEntityRefused.make({ reason: "MissingField" }).reason // => "MissingField"
  * ```
  *
+ * @see {@link SourceTextEntityRefused.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class SourceTextEntityRefused extends S.TaggedError<SourceTextEntityRefused, { readonly brand: unique symbol }>(
@@ -119,6 +123,7 @@ export declare namespace SourceTextEntityRefused {
   /**
    * Wire shape of a {@link SourceTextEntityRefused}.
    *
+   * @see {@link SourceTextEntityRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {

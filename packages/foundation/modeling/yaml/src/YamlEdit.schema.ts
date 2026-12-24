@@ -72,6 +72,7 @@ export type YamlPath = ReadonlyArray<YamlSegment>
  * range.offset + range.length // => 8
  * ```
  *
+ * @see {@link YamlRange.Encoded} for the `offset` and `length` fields
  * @category models
  */
 export class YamlRange extends S.Opaque<YamlRange, { readonly brand: unique symbol }>()(
@@ -98,6 +99,7 @@ export declare namespace YamlRange {
   /**
    * `YamlRange` as it is encoded.
    *
+   * @see {@link YamlRange} for the schema that checks the `offset` and `length` fields
    * @category models
    */
   export interface Encoded {
@@ -126,6 +128,7 @@ export declare namespace YamlRange {
  * YamlEdit.applyAll("a: 1", [edit]) // => "a: 2"
  * ```
  *
+ * @see {@link YamlEdit.Encoded} for fields such as `offset` and `length`
  * @category models
  */
 export class YamlEdit extends S.Opaque<YamlEdit, { readonly brand: unique symbol }>()(
@@ -236,6 +239,7 @@ export declare namespace YamlEdit {
   /**
    * `YamlEdit` as it is encoded.
    *
+   * @see {@link YamlEdit} for the schema that checks fields such as `offset` and `length`
    * @category models
    */
   export interface Encoded {

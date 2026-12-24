@@ -10,7 +10,7 @@
  * (`~/.config/beep/host-budget.json`, schema `fleet-host-budget/v1`), and last the host itself: the CPUs this process
  * may use (`os.availableParallelism()`, which honours a CPU quota and a cpuset) and its memory.
  *
- * Those widths are what one run may use when it is the only one. Check runs at the same time on one host share them:
+ * A host slot gives one run those widths. Without slots or after the hour limit, runs share them:
  * a run that starts beside others takes its part of the CPUs (`sharedWidths`), so four runs on a 12-CPU host start two
  * tasks with one worker each and not three with three. A run that starts several turbo runs side by side (`check
  * laws`) is one run whose turbo runs split its part. A run whose caller named turbo's width is taken as it is.
@@ -21,16 +21,16 @@
  * its steps in place of exact widths, with the budget file and the push's own run named by path (`BEEP_HOST_BUDGET`,
  * `BEEP_HOST_RUN`), since its steps run with a home of their own.
  *
- * Memory bounds a run as well, and is the one thing a run waits for: while the host's
+ * After host admission a run waits for memory: while the host's
  * available memory is under a floor (`memoryBudget.floor`, 24 GiB on the workstation, `BEEP_MEMORY_FLOOR_GIB` to name
  * another), a run waits before it starts and says so; once it starts, turbo starts no more tasks at once than the
- * memory above the floor carries at what one task was measured to hold (`memoryBudget.perTask`, `memoryWidths`). CPUs
- * are never waited for. On CI no floor holds a run unless the variable names one, and then for at most
+ * memory above the floor carries at what one task was measured to hold (`memoryBudget.perTask`, `memoryWidths`).
+ * On CI no floor holds a run unless the variable names one, and then for at most
  * `ciMemoryWaitLimit`.
  *
- * The one thing not to break: a value the caller or CI gave always wins, so CI's runs, which name both widths, are
- * what they were, whatever ceilings are set; `VITEST_MAX_WORKERS` is let through by turbo without being hashed
- * (`passThroughEnv`), and the four `BEEP_*` variables are in no `turbo.json` list, so no width enters a cache key.
+ * Explicit caller widths bypass the host ceilings. A law partition may still lower Turbo's final width.
+ * `VITEST_MAX_WORKERS` is let through by turbo without being hashed
+ * (`passThroughEnv`), as are the host registration and budget paths, so no width enters a cache key.
  *
  * @packageDocumentation
  */
@@ -51,18 +51,30 @@ import { HostMemory } from "./ProcessTable.schema.ts"
 /** A count of at least one. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
+// Turbo 2.11.17, crates/turborepo-run-opts/src/lib.rs, parse_concurrency.
+// Keep the pattern visible to schema-derived generators. A nonzero digit in the mantissa excludes zero.
+// The numeric filter also rejects decimal exponents that overflow or underflow a finite positive number.
+const widthPattern = /^(?:[1-9][0-9]*|\+?(?:0*[1-9][0-9]*(?:\.[0-9]*)?|0*\.0*[1-9][0-9]*)(?:[eE][+-]?[0-9]+)?%)$/
+const positivePercent = S.decodeOption(S.FiniteFromString.check(S.isGreaterThan(0)))
+const percentageOf = (text: string): O.Option<number> =>
+  Str.endsWith("%")(text) && widthPattern.test(text) ? positivePercent(Str.slice(0, -1)(text)) : O.none()
+
 /**
- * A width as turbo's --concurrency and VITEST_MAX_WORKERS take it
+ * A Turbo task count or positive percentage of available CPUs
  *
  * **Details**
  *
- * A count of at least one, or a share of the CPUs (`50%`).
+ * A width as Turbo reads `--concurrency` or `TURBO_CONCURRENCY`: a count of at least one, or a share of the CPUs (`50.5%`).
  *
+ * @see {@link WidthText.Encoded} for the width text supplied as a string
  * @category models
  */
 export const WidthText = S.String.check(
-  S.isPattern(/^[1-9][0-9]*%?$/, { expected: "a count of at least 1, or a percentage such as 50%" })
-).pipe($I.annotate("WidthText", { description: "A width as turbo's --concurrency and VITEST_MAX_WORKERS take it" }))
+  S.isPattern(widthPattern),
+  S.makeFilter((text: string) => !Str.endsWith("%")(text) || O.isSome(percentageOf(text)), {
+    expected: "a count of at least 1, or a finite positive percentage such as 50.5%"
+  })
+).pipe($I.annotate("WidthText", { description: "A Turbo task count or positive percentage of available CPUs" }))
 
 export type WidthText = typeof WidthText.Type
 
@@ -70,6 +82,7 @@ export declare namespace WidthText {
   /**
    * `WidthText` as it is written.
    *
+   * @see {@link WidthText} for the schema that checks the width text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -83,6 +96,7 @@ export declare namespace WidthText {
  * A count of at least one. Vitest reads the variable with `Number.parseInt`, after its own handling of a percentage,
  * so `50%` would start fifty workers, not half the CPUs.
  *
+ * @see {@link WorkerCountText.Encoded} for the worker count text supplied as a string
  * @category models
  */
 export const WorkerCountText = S.String.check(
@@ -102,6 +116,7 @@ export declare namespace WorkerCountText {
   /**
    * `WorkerCountText` as it is written.
    *
+   * @see {@link WorkerCountText} for the schema that checks the worker count text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -114,6 +129,8 @@ export declare namespace WorkerCountText {
  *
  * `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING` are read as this: a count of at least one, which only lowers a width.
  *
+ * @see {@link CeilingText.Encoded} for the ceiling text supplied as a string
+ * @see {@link Width} for how the ceiling limits parallelism
  * @category models
  */
 export const CeilingText = S.String.check(
@@ -126,6 +143,7 @@ export declare namespace CeilingText {
   /**
    * `CeilingText` as it is written.
    *
+   * @see {@link CeilingText} for the schema that checks the ceiling text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -138,6 +156,8 @@ export declare namespace CeilingText {
  *
  * `0` turns the floor off. `24`, `12.5` and `0` are floors; `24G`, `-1` and `24 GiB` are not, and are said and passed over.
  *
+ * @see {@link MemoryFloorText.Encoded} for the memory floor text supplied as a string
+ * @see {@link MemoryFloor} for how the environment setting affects the reserve
  * @category models
  */
 export const MemoryFloorText = S.String.check(
@@ -154,6 +174,7 @@ export declare namespace MemoryFloorText {
   /**
    * `MemoryFloorText` as it is written.
    *
+   * @see {@link MemoryFloorText} for the schema that checks the memory floor text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -165,13 +186,14 @@ export declare namespace MemoryFloorText {
  *
  * **Details**
  *
- * None is named in a `turbo.json` list, so under turbo's strict environment none reaches a task or a hash.
+ * Turbo passes the run, slot and budget paths to nested checks without hashing them.
  *
  * @category constants
  */
 export const hostVariables = {
   budget: "BEEP_HOST_BUDGET",
   run: "BEEP_HOST_RUN",
+  slot: "BEEP_HOST_SLOT",
   turboCeiling: "BEEP_TURBO_CEILING",
   vitestCeiling: "BEEP_VITEST_CEILING",
   memoryFloor: "BEEP_MEMORY_FLOOR_GIB"
@@ -184,6 +206,7 @@ export const hostVariables = {
  *
  * It reads `<pid>-<random>`. A file named otherwise is no run's, and `BEEP_HOST_RUN` naming one is passed over.
  *
+ * @see {@link RunFileName.Encoded} for the run file name supplied as a string
  * @category models
  */
 export const RunFileName = S.String.check(
@@ -201,6 +224,7 @@ export declare namespace RunFileName {
   /**
    * `RunFileName` as it is written.
    *
+   * @see {@link RunFileName} for the schema that checks the run file name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -221,6 +245,7 @@ export const runsFolderName = "host-runs"
  * `source` says what the number rests on, a decision or a measurement, so the one who changes it knows what to read
  * first.
  *
+ * @see {@link MemoryFigure.Encoded} for the `gib` and `source` fields
  * @category models
  */
 export class MemoryFigure extends S.Opaque<MemoryFigure, { readonly brand: unique symbol }>()(
@@ -236,6 +261,7 @@ export declare namespace MemoryFigure {
   /**
    * `MemoryFigure` as it is written.
    *
+   * @see {@link MemoryFigure} for the schema that checks the `gib` and `source` fields
    * @category models
    */
   export interface Encoded {
@@ -252,6 +278,7 @@ export declare namespace MemoryFigure {
  * A run starts while the host's available memory is at or above `floor`; under it, the run waits and says so. Once it
  * starts, turbo starts no more tasks at once than the memory above the floor carries at `perTask` each.
  *
+ * @see {@link MemoryBudget.Encoded} for the `floor` and `perTask` fields
  * @category models
  */
 export class MemoryBudget extends S.Opaque<MemoryBudget, { readonly brand: unique symbol }>()(
@@ -271,6 +298,7 @@ export declare namespace MemoryBudget {
   /**
    * `MemoryBudget` as it is written.
    *
+   * @see {@link MemoryBudget} for the schema that checks the `floor` and `perTask` fields
    * @category models
    */
   export interface Encoded {
@@ -326,6 +354,8 @@ export const ciMemoryWaitLimit = Duration.minutes(10)
  * unless the variable names one, the variable at `0`, the host's memory unread, or a floor at or above all the host's
  * memory, which waiting could never meet.
  *
+ * @see {@link MemoryFloor.Encoded} for the input alternatives including `Budget.Encoded` and `Environment.Encoded`
+ * @see {@link MemoryBudget} for the floor specified by the workstation
  * @category models
  */
 export const MemoryFloor = S.TaggedUnion({
@@ -426,6 +456,7 @@ export declare namespace MemoryFloor {
   /**
    * `MemoryFloor` as it is written.
    *
+   * @see {@link MemoryFloor} for the schema that distinguishes the cases including `Budget.Encoded` and `Environment.Encoded`
    * @category models
    */
   export type Encoded = Budget.Encoded | Environment.Encoded | Off.Encoded
@@ -440,6 +471,8 @@ export declare namespace MemoryFloor {
  * host's budget file, or derived from the host; or this run's part of one of the last three, when check runs share the
  * host; or a ceiling the caller named, when it is lower; or the tasks the memory above the floor carries, when that is lower.
  *
+ * @see {@link Width.Encoded} for the input alternatives including `Caller.Encoded` and `Environment.Encoded`
+ * @see {@link HostBudgetFile} for the file that supplies the host limit
  * @category models
  */
 export const Width = S.TaggedUnion({
@@ -674,6 +707,7 @@ export declare namespace Width {
   /**
    * `Width` as it is written.
    *
+   * @see {@link Width} for the schema that distinguishes the cases including `Caller.Encoded` and `Environment.Encoded`
    * @category models
    */
   export type Encoded =
@@ -691,9 +725,10 @@ export declare namespace Width {
  *
  * **Details**
  *
- * The file under the home's `.config/beep`, as the fleet's host budget writes it: only the two widths of a check run
- * are read, the rest of it is the host's own record.
+ * The file under the home's `.config/beep`, as the fleet's host budget writes it: the two widths of a check run
+ * and, when present, the CPU counts that determine how many runs may start.
  *
+ * @see {@link HostBudgetFile.Encoded} for the `schema` and `budget` fields
  * @category models
  */
 export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: unique symbol }>()(
@@ -701,11 +736,25 @@ export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: u
     // literal-case: the fleet host budget file's format name, written by the fleet's tool
     schema: S.Literal("fleet-host-budget/v1").pipe(S.annotateKey({ description: "The file's format" })),
     budget: S.Struct({
+      agent_pool_cpus: Count.pipe(
+        S.annotateKey({ description: "CPUs available to all agents" }),
+        S.OptionFromOptionalKey,
+        S.withConstructorDefault(Effect.succeedNone)
+      ),
+      run_cpus: Count.pipe(
+        S.annotateKey({ description: "CPUs budgeted per run" }),
+        S.OptionFromOptionalKey,
+        S.withConstructorDefault(Effect.succeedNone)
+      ),
       turbo_concurrency: Count.pipe(S.annotateKey({ description: "How many tasks turbo starts at once" })),
       vitest_max_workers: Count.pipe(S.annotateKey({ description: "How many workers each vitest run starts" }))
     }).pipe(S.annotateKey({ description: "The widths of one check run on this host" }))
   }).pipe($I.annotate("HostBudgetFile", { description: "The host's budget file, fleet-host-budget/v1" }))
 ) {
+  /** How many runs fit in the agent pool. Older budgets only set widths. */
+  static readonly slots = ({ budget }: HostBudgetFile): O.Option<number> =>
+    O.flatMap(budget.agent_pool_cpus, (pool) => O.map(budget.run_cpus, (run) => Math.max(1, Math.floor(pool / run))))
+
   static readonly FromJson = S.fromJsonString(HostBudgetFile).pipe(
     withStatics((codec) => ({
       decodeOption: S.decodeOption(codec)
@@ -717,11 +766,14 @@ export declare namespace HostBudgetFile {
   /**
    * `HostBudgetFile` as it is written.
    *
+   * @see {@link HostBudgetFile} for the schema that checks the `schema` and `budget` fields
    * @category models
    */
   export interface Encoded {
     readonly schema: "fleet-host-budget/v1"
     readonly budget: {
+      readonly agent_pool_cpus?: number
+      readonly run_cpus?: number
       readonly turbo_concurrency: number
       readonly vitest_max_workers: number
     }
@@ -737,6 +789,7 @@ export declare namespace HostBudgetFile {
  * valid and where it was looked for, the CPUs and memory this process may use, the memory floor the caller names, and whether the run is on CI or a step
  * of a push.
  *
+ * @see {@link HostReadings.Encoded} for fields such as `turboVariable` and `vitestVariable`
  * @category models
  */
 export class HostReadings extends S.Opaque<HostReadings, { readonly brand: unique symbol }>()(
@@ -801,6 +854,7 @@ export declare namespace HostReadings {
   /**
    * `HostReadings` as it is written.
    *
+   * @see {@link HostReadings} for the schema that checks fields such as `turboVariable` and `vitestVariable`
    * @category models
    */
   export interface Encoded {
@@ -826,6 +880,7 @@ export declare namespace HostReadings {
  * Turbo's always, vitest's when its tasks start tests. The pre-push hook gives each of its steps these in place of an
  * exact `--concurrency` and `VITEST_MAX_WORKERS`.
  *
+ * @see {@link Ceilings.Encoded} for the `turbo` and `vitest` fields
  * @category models
  */
 export class Ceilings extends S.Opaque<Ceilings, { readonly brand: unique symbol }>()(
@@ -842,6 +897,7 @@ export declare namespace Ceilings {
   /**
    * `Ceilings` as it is written.
    *
+   * @see {@link Ceilings} for the schema that checks the `turbo` and `vitest` fields
    * @category models
    */
   export interface Encoded {
@@ -857,10 +913,15 @@ export declare namespace Ceilings {
  *
  * How many runs there are, this one too, and the file that counts it, its own or the push's that started it.
  *
+ * @see {@link HostRun.Encoded} for the `runs` and `file` fields
  * @category models
  */
 export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }>()(
   S.Struct({
+    admitted: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether this run holds a host slot" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
     runs: Count.pipe(S.annotateKey({ description: "The check runs on the host, this one too" })),
     file: S.String.pipe(
       S.annotateKey({
@@ -869,15 +930,37 @@ export class HostRun extends S.Opaque<HostRun, { readonly brand: unique symbol }
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("HostRun", { description: "A check run among the host's" }))
-) {}
+) {
+  /** Count only earlier registrations, breaking equal timestamps by file name. */
+  static readonly ahead = ({
+    live,
+    own
+  }: {
+    readonly live: ReadonlyArray<HostRun.Registration>
+    readonly own: HostRun.Registration
+  }): number =>
+    A.filter(live, (entry) => entry.born < own.born || (entry.born === own.born && entry.name < own.name)).length
+}
 
 export declare namespace HostRun {
   /**
-   * `HostRun` as it is written.
+   * A live file and its birth time in milliseconds, falling back to its modification time.
    *
    * @category models
    */
+  export interface Registration {
+    readonly name: string
+    readonly born: number
+  }
+
+  /**
+   * `HostRun` as it is written.
+   *
+   * @see {@link HostRun} for the schema that checks the `runs` and `file` fields
+   * @category models
+   */
   export interface Encoded {
+    readonly admitted: boolean
     readonly runs: number
     readonly file?: string
   }
@@ -897,6 +980,7 @@ export const uncountedRun: HostRun = HostRun.make({ runs: 1, file: O.none() })
  *
  * The tasks turbo starts at once, and the workers each vitest run starts.
  *
+ * @see {@link CheckWidths.Encoded} for the `turbo` and `vitest` fields
  * @category models
  */
 export class CheckWidths extends S.Opaque<CheckWidths, { readonly brand: unique symbol }>()(
@@ -910,6 +994,7 @@ export declare namespace CheckWidths {
   /**
    * `CheckWidths` as it is written.
    *
+   * @see {@link CheckWidths} for the schema that checks the `turbo` and `vitest` fields
    * @category models
    */
   export interface Encoded {
@@ -1045,11 +1130,7 @@ export const sharedWidths = (input: {
 const countOn = (input: { readonly width: Width; readonly cpus: number }): O.Option<number> => {
   const text = Width.widthText(input.width)
   return O.orElse(widthCount(input.width), () =>
-    Str.endsWith("%")(text)
-      ? O.map(S.decodeOption(S.NumberFromString.check(S.isInt()))(Str.slice(0, -1)(text)), (percent) =>
-          Math.max(1, Math.floor((input.cpus * percent) / 100))
-        )
-      : O.none()
+    O.map(percentageOf(text), (percent) => Math.max(1, Math.trunc((input.cpus * percent) / 100)))
   )
 }
 
@@ -1224,6 +1305,7 @@ export const memoryWidths = (input: {
  *
  * What the runner read when the run started, after any wait, for the last stage of `runWidths`.
  *
+ * @see {@link MemoryAtStart.Encoded} for the `memory` and `floor` fields
  * @category models
  */
 export class MemoryAtStart extends S.Opaque<MemoryAtStart, { readonly brand: unique symbol }>()(
@@ -1241,6 +1323,7 @@ export declare namespace MemoryAtStart {
   /**
    * `MemoryAtStart` as it is written.
    *
+   * @see {@link MemoryAtStart} for the schema that checks the `memory` and `floor` fields
    * @category models
    */
   export interface Encoded {
@@ -1273,7 +1356,7 @@ export const runWidths = (input: {
   const capped = ceilingWidths({
     widths: sharedWidths({
       widths: checkWidths({ args: input.args, host: input.host }),
-      runs: input.run.runs,
+      runs: input.run.admitted ? 1 : input.run.runs,
       lanes: input.lanes
     }),
     host: input.host
@@ -1288,6 +1371,31 @@ export const runWidths = (input: {
         lanes: input.lanes
       })
 }
+
+/**
+ * The law partition caps Turbo after host budgeting, even for explicit caller widths.
+ * Vitest keeps the host decision. A host slot changes sharing only, never this limit.
+ *
+ * @category combinators
+ */
+export const limitByPartition = (input: {
+  readonly widths: CheckWidths
+  readonly limit: O.Option<number>
+  readonly cpus: number
+}): CheckWidths =>
+  O.match(input.limit, {
+    onNone: () => input.widths,
+    onSome: (count) =>
+      CheckWidths.make({
+        turbo: capped({
+          width: input.widths.turbo,
+          ceiling: O.some(String(count)),
+          variable: "law partition",
+          cpus: input.cpus
+        }),
+        vitest: input.widths.vitest
+      })
+  })
 
 /** The reading in words: available memory and free swap. */
 const readingWords = (memory: HostMemory): string =>
@@ -1390,7 +1498,8 @@ export const ceilingsWords = (ceilings: Ceilings): string =>
 
 /**
  * What a push hands its steps, which run with a home of their own: the budget file it read (`BEEP_HOST_BUDGET`), and
- * the run file that counts the push (`BEEP_HOST_RUN`), each when there is one.
+ * the run file that counts the push (`BEEP_HOST_RUN`). Only a holder repeats its path in `BEEP_HOST_SLOT`,
+ * so a step inherits full widths even on CI and a push that timed out still shares them.
  *
  * @category converting
  */
@@ -1402,7 +1511,13 @@ export const hostRunEnv = (input: {
     onNone: () => ({}),
     onSome: (path) => R.singleton(hostVariables.budget, path)
   }),
-  ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => R.singleton(hostVariables.run, file) })
+  ...O.match(input.run.file, {
+    onNone: () => ({}),
+    onSome: (file) => ({
+      [hostVariables.run]: file,
+      ...(input.run.admitted ? R.singleton(hostVariables.slot, file) : {})
+    })
+  })
 })
 
 /**
@@ -1413,13 +1528,14 @@ export const hostRunEnv = (input: {
  * The run that counts it for its whole life, and the variables (`hostRunEnv`) that name that run's file and the budget
  * file to a step running with a home of its own.
  *
+ * @see {@link PushHost.Encoded} for the `run` and `env` fields
  * @category models
  */
 export class PushHost extends S.Opaque<PushHost, { readonly brand: unique symbol }>()(
   S.Struct({
     run: HostRun.pipe(S.annotateKey({ description: "The run that counts the push, its steps too" })),
     env: S.Record(S.String, S.String).pipe(
-      S.annotateKey({ description: "BEEP_HOST_BUDGET and BEEP_HOST_RUN, each when there is one, for every step" })
+      S.annotateKey({ description: "The budget, run and admitted slot paths for every step" })
     )
   }).pipe($I.annotate("PushHost", { description: "A push among the host's check runs, as its steps are told it" }))
 ) {}
@@ -1428,6 +1544,7 @@ export declare namespace PushHost {
   /**
    * `PushHost` as it is written.
    *
+   * @see {@link PushHost} for the schema that checks the `run` and `env` fields
    * @category models
    */
   export interface Encoded {

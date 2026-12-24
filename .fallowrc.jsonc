@@ -36,6 +36,9 @@
     "oxfmt.scratchpad.config.ts",
     // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
     "apps/inventory/src/server/worker.main.ts",
+    // Only the local CSV build gives Vite this service worker by path and resolves its migration fixture by path.
+    "apps/inventory/src/web/Offline/Shell.main.ts",
+    "packages/catalog/local/test/BrowserUpgrade.ts",
     // Imports.slow.test.ts passes the confirmed read to this Bun entry point over stdin.
     "packages/ontology/src/catalog.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
@@ -50,6 +53,8 @@
     "packages/infra/src/internal/testCatalogue.ts",
     "packages/infra/src/AuthTrialWorkflow.stack.ts",
     "packages/infra/src/InventoryPreview.stack.ts",
+    // The local CSV journey passes this isolated stack path to Alchemy.
+    "packages/infra/src/internal/inventoryOffline.ts",
     "packages/review/test/support/RenderHook.ts",
     "packages/review/test/support/ReviewTable.ts",
     // Independent experiments run through Vite, HtmlServer and Vitest, outside the production workspace graph.
@@ -128,6 +133,8 @@
       "packages/catalog/host/tsconfig.test.json",
       "packages/catalog/domain/tsconfig.json",
       "packages/catalog/domain/tsconfig.test.json",
+      "packages/catalog/local/tsconfig.json",
+      "packages/catalog/local/tsconfig.test.json",
       "packages/catalog/web/tsconfig.json",
       "packages/catalog/web/tsconfig.test.json",
       "packages/client/tsconfig.json",
@@ -184,6 +191,8 @@
       "packages/drivers/oxigraph/tsconfig.test.json",
       "packages/drivers/pdf-tools/tsconfig.json",
       "packages/drivers/pdf-tools/tsconfig.test.json",
+      "packages/drivers/pglite/tsconfig.json",
+      "packages/drivers/pglite/tsconfig.test.json",
       "packages/drivers/phoenix/tsconfig.json",
       "packages/drivers/phoenix/tsconfig.test.json",
       "packages/drivers/poppler/tsconfig.json",

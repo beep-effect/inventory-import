@@ -84,6 +84,7 @@ export const workflowDrift = Effect.fn("WorkflowFingerprints.workflowDrift")(fun
  *
  * What `laws workflow-fingerprints` finds: a count when they all match, or a refusal and each drift.
  *
+ * @see {@link WorkflowFingerprintsFinding.Encoded} for the input alternatives including `Matched.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const WorkflowFingerprintsFinding = S.TaggedUnion({
@@ -241,6 +242,7 @@ export declare namespace WorkflowFingerprintsFinding {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link WorkflowFingerprintsFinding} for the schema that distinguishes the cases including `Matched.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Matched.Encoded | Refused.Encoded | Changed.Encoded | Unplanned.Encoded | Missing.Encoded

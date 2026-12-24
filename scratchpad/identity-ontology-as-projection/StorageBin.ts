@@ -13,9 +13,21 @@ import * as Domain from "@alchemy.run/domain"
 import { aboutClass, aboutProperty } from "./StockVocabulary.ts"
 import { $I } from "./internal/identity.ts"
 
+/**
+ * A whole number of units, including zero
+ *
+ * @see {@link Units.Encoded} for the units supplied as a number
+ * @category models
+ */
 export const Units = S.Natural.pipe($I.annotate("Units", { description: "A whole number of units, including zero" }))
 export type Units = typeof Units.Type
 export declare namespace Units {
+  /**
+   * The input representation of `Units`.
+   *
+   * @see {@link Units} for the schema that checks the units supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 

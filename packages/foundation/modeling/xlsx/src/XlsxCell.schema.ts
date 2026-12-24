@@ -60,6 +60,7 @@ export const MAX_FORMAT_CHARS = 255
  *
  * An error a cell can hold in place of a value.
  *
+ * @see {@link XlsxErrorCode.Encoded} for the spreadsheet error codes, including `#REF!` and `#N/A`
  * @category models
  */
 // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e), shown to the person as written
@@ -80,6 +81,7 @@ export declare namespace XlsxErrorCode {
   /**
    * The error token stored in an Excel error cell, including its leading number sign.
    *
+   * @see {@link XlsxErrorCode} for the schema that checks the spreadsheet error codes, including `#REF!` and `#N/A`
    * @category models
    */
   // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e)
@@ -95,6 +97,7 @@ const xmlSafe = S.makeFilter(isXmlSafe, {
 /**
  * The default format: as many digits as fit
  *
+ * @see {@link XlsxGeneralFormat.Encoded} for the `kind` field
  * @category models
  */
 export class XlsxGeneralFormat extends S.Opaque<XlsxGeneralFormat, { readonly brand: unique symbol }>()(
@@ -107,6 +110,7 @@ export declare namespace XlsxGeneralFormat {
   /**
    * `XlsxGeneralFormat` on the wire.
    *
+   * @see {@link XlsxGeneralFormat} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -117,6 +121,7 @@ export declare namespace XlsxGeneralFormat {
 /**
  * A format that shows a date or a time
  *
+ * @see {@link XlsxDateFormat.Encoded} for the `kind` field
  * @category models
  */
 export class XlsxDateFormat extends S.Opaque<XlsxDateFormat, { readonly brand: unique symbol }>()(
@@ -129,6 +134,7 @@ export declare namespace XlsxDateFormat {
   /**
    * `XlsxDateFormat` on the wire.
    *
+   * @see {@link XlsxDateFormat} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -143,6 +149,7 @@ export declare namespace XlsxDateFormat {
  *
  * A format of zeros only: the number padded to that many digits, as a code such as 00123 is kept.
  *
+ * @see {@link XlsxZeroPaddedFormat.Encoded} for the `kind` and `width` fields
  * @category models
  */
 export class XlsxZeroPaddedFormat extends S.Opaque<XlsxZeroPaddedFormat, { readonly brand: unique symbol }>()(
@@ -158,6 +165,7 @@ export declare namespace XlsxZeroPaddedFormat {
   /**
    * `XlsxZeroPaddedFormat` on the wire.
    *
+   * @see {@link XlsxZeroPaddedFormat} for the schema that checks the `kind` and `width` fields
    * @category models
    */
   export interface Encoded {
@@ -173,6 +181,7 @@ export declare namespace XlsxZeroPaddedFormat {
  *
  * A plain number pattern: fixed decimals, optional thousands separators and percent sign, literal text around.
  *
+ * @see {@link XlsxFixedFormat.Encoded} for fields such as `kind` and `decimals`
  * @category models
  */
 export class XlsxFixedFormat extends S.Opaque<XlsxFixedFormat, { readonly brand: unique symbol }>()(
@@ -192,6 +201,7 @@ export declare namespace XlsxFixedFormat {
   /**
    * `XlsxFixedFormat` on the wire.
    *
+   * @see {@link XlsxFixedFormat} for the schema that checks fields such as `kind` and `decimals`
    * @category models
    */
   export interface Encoded {
@@ -211,6 +221,7 @@ export declare namespace XlsxFixedFormat {
  *
  * A format this package does not render: fractions, exponents, sections, colours, conditions.
  *
+ * @see {@link XlsxOtherFormat.Encoded} for the `kind` field
  * @category models
  */
 export class XlsxOtherFormat extends S.Opaque<XlsxOtherFormat, { readonly brand: unique symbol }>()(
@@ -223,6 +234,7 @@ export declare namespace XlsxOtherFormat {
   /**
    * `XlsxOtherFormat` on the wire.
    *
+   * @see {@link XlsxOtherFormat} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -239,6 +251,7 @@ const otherFormat = (): XlsxFormatKind => XlsxOtherFormat.make({})
  *
  * What a number format is, as far as displayed text is worked out for it.
  *
+ * @see {@link XlsxFormatKind.Encoded} for the input alternatives including `XlsxGeneralFormat.Encoded` and `XlsxDateFormat.Encoded`
  * @category models
  */
 export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"])
@@ -253,6 +266,7 @@ export declare namespace XlsxFormatKind {
   /**
    * `XlsxFormatKind` on the wire.
    *
+   * @see {@link XlsxFormatKind} for the schema that distinguishes the cases including `XlsxGeneralFormat.Encoded` and `XlsxDateFormat.Encoded`
    * @category models
    */
   export type Encoded =
@@ -279,6 +293,8 @@ export declare namespace XlsxFormatKind {
  * XlsxNumberFormat.kind({ code: "yyyy-mm-dd" }).kind // => "Date"
  * ```
  *
+ * @see {@link XlsxNumberFormat.Encoded} for the `id` and `code` fields
+ * @see {@link XlsxFormatKind} for the classifications returned by `kind`
  * @category models
  */
 export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly brand: unique symbol }>()(
@@ -328,6 +344,7 @@ export declare namespace XlsxNumberFormat {
   /**
    * `XlsxNumberFormat` on the wire.
    *
+   * @see {@link XlsxNumberFormat} for the schema that checks the `id` and `code` fields
    * @category models
    */
   export interface Encoded {
@@ -345,6 +362,7 @@ const cellText = S.String.check(S.isMaxLength(MAX_CELL_CHARS))
  *
  * A cell that holds nothing: only a formula with no saved result has one.
  *
+ * @see {@link XlsxBlank.Encoded} for the `kind` field
  * @category models
  */
 export class XlsxBlank extends S.Opaque<XlsxBlank, { readonly brand: unique symbol }>()(
@@ -355,6 +373,7 @@ export declare namespace XlsxBlank {
   /**
    * `XlsxBlank` on the wire.
    *
+   * @see {@link XlsxBlank} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -369,6 +388,7 @@ export declare namespace XlsxBlank {
  *
  * Text, as written.
  *
+ * @see {@link XlsxText.Encoded} for the `kind` and `text` fields
  * @category models
  */
 export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol }>()(
@@ -388,6 +408,7 @@ export declare namespace XlsxText {
   /**
    * `XlsxText` on the wire.
    *
+   * @see {@link XlsxText} for the schema that checks the `kind` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -403,6 +424,8 @@ export declare namespace XlsxText {
  *
  * A number that is not shown as a date.
  *
+ * @see {@link XlsxNumber.Encoded} for the `kind` and `value` fields
+ * @see {@link XlsxDate} for a numeric cell formatted as a date or time
  * @category models
  */
 export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique symbol }>()(
@@ -416,6 +439,7 @@ export declare namespace XlsxNumber {
   /**
    * `XlsxNumber` on the wire.
    *
+   * @see {@link XlsxNumber} for the schema that checks the `kind` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -427,6 +451,7 @@ export declare namespace XlsxNumber {
 /**
  * TRUE or FALSE
  *
+ * @see {@link XlsxBoolean.Encoded} for the `kind` and `value` fields
  * @category models
  */
 export class XlsxBoolean extends S.Opaque<XlsxBoolean, { readonly brand: unique symbol }>()(
@@ -440,6 +465,7 @@ export declare namespace XlsxBoolean {
   /**
    * `XlsxBoolean` on the wire.
    *
+   * @see {@link XlsxBoolean} for the schema that checks the `kind` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -451,6 +477,8 @@ export declare namespace XlsxBoolean {
 /**
  * A spreadsheet error such as #N/A
  *
+ * @see {@link XlsxError.Encoded} for the `kind` and `code` fields
+ * @see {@link XlsxErrorCode} for the recognized spreadsheet errors
  * @category models
  */
 export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symbol }>()(
@@ -464,6 +492,7 @@ export declare namespace XlsxError {
   /**
    * `XlsxError` on the wire.
    *
+   * @see {@link XlsxError} for the schema that checks the `kind` and `code` fields
    * @category models
    */
   export interface Encoded {
@@ -479,6 +508,9 @@ export declare namespace XlsxError {
  *
  * A number whose format shows a date or a time.
  *
+ * @see {@link XlsxDate.Encoded} for the `kind` and `serial` fields
+ * @see {@link XlsxNumberFormat} for how the display format identifies dates and times
+ * @see {@link XlsxSerial} for the number stored in the workbook
  * @category models
  */
 export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol }>()(
@@ -492,6 +524,7 @@ export declare namespace XlsxDate {
   /**
    * `XlsxDate` on the wire.
    *
+   * @see {@link XlsxDate} for the schema that checks the `kind` and `serial` fields
    * @category models
    */
   export interface Encoded {
@@ -507,6 +540,7 @@ export declare namespace XlsxDate {
  *
  * What a file wrote where no value can be read: a text index that points nowhere, text where a number belongs.
  *
+ * @see {@link XlsxUnreadable.Encoded} for the `kind` and `raw` fields
  * @category models
  */
 export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: unique symbol }>()(
@@ -528,6 +562,7 @@ export declare namespace XlsxUnreadable {
   /**
    * `XlsxUnreadable` on the wire.
    *
+   * @see {@link XlsxUnreadable} for the schema that checks the `kind` and `raw` fields
    * @category models
    */
   export interface Encoded {
@@ -543,6 +578,7 @@ export declare namespace XlsxUnreadable {
  *
  * What a cell holds.
  *
+ * @see {@link XlsxValue.Encoded} for the input alternatives including `XlsxBlank.Encoded` and `XlsxText.Encoded`
  * @category models
  */
 export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Error", "Date", "Unreadable"])
@@ -573,6 +609,7 @@ export declare namespace XlsxValue {
   /**
    * `XlsxValue` on the wire.
    *
+   * @see {@link XlsxValue} for the schema that distinguishes the cases including `XlsxBlank.Encoded` and `XlsxText.Encoded`
    * @category models
    */
   export type Encoded =
@@ -615,6 +652,7 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
  * XlsxCell.shown(sku, "Date1900") // => O.some("00123")
  * ```
  *
+ * @see {@link XlsxCell.Encoded} for fields such as `column` and `value`
  * @category models
  */
 export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol }>()(
@@ -715,6 +753,7 @@ export declare namespace XlsxCell {
   /**
    * `XlsxCell` on the wire.
    *
+   * @see {@link XlsxCell} for the schema that checks fields such as `column` and `value`
    * @category models
    */
   export interface Encoded {

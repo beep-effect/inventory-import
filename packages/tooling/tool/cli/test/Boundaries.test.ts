@@ -116,8 +116,8 @@ describe("laws boundaries", () => {
         "err:   @x/loose names no family (beep.family in its package.json): name one of context, drivers, foundation, tooling, ui-system, kernel, infra, ontology, web-kit, app",
         'err:   @x/review names the layer "screens" (beep.layer in its package.json), and a ui-system package names one of review, library',
         'err:   @x/schema names the layer "domain" (beep.layer in its package.json), and a foundation package names none: take it out',
-        'err:   @x/shop-db names the layer "database" (beep.layer in its package.json), and a context package names one of contract, domain, host, web',
-        "err:   @x/shop-x names no layer (beep.layer in its package.json), and a context package names one of contract, domain, host, web"
+        'err:   @x/shop-db names the layer "database" (beep.layer in its package.json), and a context package names one of contract, domain, host, local, web',
+        "err:   @x/shop-x names no layer (beep.layer in its package.json), and a context package names one of contract, domain, host, local, web"
       ])
     })
   )
@@ -1330,6 +1330,159 @@ describe("laws boundaries", () => {
     const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
     const root = json({ name: "root", workspaces: ["apps/*", "packages/*", "packages/*/*"] })
 
+    const worker = {
+      "package.json": root,
+      "packages/foundation/browser/package.json": pkg("@beep/browser", { family: "foundation", kind: "browser" }, {}),
+      "packages/drivers/pglite/package.json": json({
+        name: "@beep/pglite",
+        beep: { family: "drivers" },
+        devDependencies: { "@effect/platform-node": "catalog:" },
+        dependencies: {
+          "@beep/browser": "workspace:*",
+          "@electric-sql/pglite": "catalog:",
+          "@effect/sql-pglite": "catalog:",
+          "drizzle-orm": "catalog:",
+          effect: "catalog:"
+        },
+        exports: { "./Database": "./src/Database.service.ts" }
+      }),
+      "packages/drivers/pglite/test/Database.test.ts": 'import "@effect/platform-node/NodeFileSystem"',
+      "packages/drivers/pglite/src/Database.service.ts":
+        'import "@beep/browser/Locks"\nimport "@beep/browser/Window"\nimport "@electric-sql/pglite"\nimport "@effect/sql-pglite/PgliteClient"\nimport "@effect/sql-pglite/PgliteMigrator"\nimport "drizzle-orm/effect-pglite"\nimport "effect/sql/SqlClient"',
+      "packages/catalog/local/package.json": json({
+        name: "@inventory/catalog-local",
+        beep: { family: "context", context: "catalog", layer: "local" },
+        dependencies: {
+          "@beep/pglite": "workspace:*",
+          "drizzle-orm": "catalog:",
+          "@inventory/catalog-domain": "workspace:*"
+        },
+        exports: { "./Draft": "./src/Draft.schema.ts", "./Workspace": "./src/Workspace.browser.ts" }
+      }),
+      "packages/catalog/local/src/internal/draftStore.ts":
+        'import "@beep/pglite/Database"\nimport "drizzle-orm"\nimport "drizzle-orm/pg-core"\nimport "@inventory/catalog-domain"',
+      "packages/catalog/local/src/Workspace.browser.ts": 'import "./Draft.schema.ts"',
+      "packages/catalog/domain/package.json": pkg(
+        "@inventory/catalog-domain",
+        { family: "context", context: "catalog", layer: "domain" },
+        {}
+      ),
+      "packages/catalog/web/package.json": pkg(
+        "@inventory/catalog-web",
+        { family: "context", context: "catalog", layer: "web" },
+        { dependencies: { "@inventory/catalog-local": "workspace:*" } }
+      ),
+      "packages/catalog/web/src/Screen.screen.tsx": 'import "@inventory/catalog-local/Workspace"',
+      "apps/inventory/package.json": json({
+        name: "@inventory/app",
+        dependencies: { "@inventory/catalog-local": "workspace:*" }
+      }),
+      "apps/inventory/src/web/Start.browser.ts": 'import "@inventory/catalog-local/Draft"',
+      "apps/inventory/cli/src/commands/Journey/OfflineProbe.task.ts": 'import "@inventory/catalog-local/Draft"'
+    }
+    it.effect(
+      "opens the worker graph and the two typed local entries",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(worker, checked)
+        expect(printed(report)).toEqual(["out: check-boundaries OK  6 workspaces"])
+      })
+    )
+    it.effect(
+      "admits no worker shortcut through an alias, a second disk test or a journey re-export",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...worker,
+            "packages/drivers/pglite/test/Other.test.ts": 'import "@effect/platform-node/NodeFileSystem"',
+            "apps/inventory/package.json": json({
+              name: "@inventory/app",
+              dependencies: { "@inventory/catalog-local": "workspace:*" },
+              imports: { "#store": "@beep/pglite/Database" }
+            }),
+            "apps/inventory/src/web/Start.browser.ts": 'import "#store"',
+            "apps/inventory/cli/src/commands/Journey/OfflineProbe.task.ts":
+              'export * from "@inventory/catalog-local/Draft"',
+            "packages/catalog/local/src/Draft.schema.ts": 'import "drizzle-orm/pg-core"'
+          },
+          checked
+        )
+        const lines = A.join(printed(report), "\n")
+        expect(lines).toContain("Other.test.ts imports @effect/platform-node/NodeFileSystem")
+        expect(lines).toContain("Start.browser.ts imports @beep/pglite/Database")
+        expect(lines).toContain("OfflineProbe.task.ts imports @inventory/catalog-local/Draft")
+        expect(lines).toContain("Draft.schema.ts imports drizzle-orm/pg-core")
+      })
+    )
+    it.effect(
+      "keeps disk tests out of source and rejects extra storage exports and build dependencies",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...worker,
+            "packages/drivers/pglite/src/Database.service.ts":
+              'import "@effect/platform-node/NodeFileSystem"\nimport "@beep/browser/PageRuntime"',
+            "packages/catalog/local/package.json": json({
+              name: "@inventory/catalog-local",
+              beep: { family: "context", context: "catalog", layer: "local" },
+              dependencies: { "drizzle-kit": "catalog:", "@beep/d1": "workspace:*" },
+              exports: { "./Workspace": "./src/internal/draftStore.ts", "./Raw": "./src/Raw.browser.ts" }
+            })
+          },
+          checked
+        )
+        const lines = A.join(printed(report), "\n")
+        expect(lines).toContain("Database.service.ts imports @effect/platform-node/NodeFileSystem")
+        expect(lines).toContain("Database.service.ts imports @beep/browser/PageRuntime")
+        for (const entry of ["drizzle-kit", "@beep/d1", "./Workspace", "./Raw"])
+          expect(lines).toContain(`@inventory/catalog-local declares ${entry}`)
+      })
+    )
+    it.effect(
+      "refuses screen SQL, domain storage, server and Node imports, driver subpaths and leaking barrels",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const refusals = [
+          "@inventory/catalog-host/Item.table",
+          "@beep/d1/D1",
+          "drizzle-kit",
+          "drizzle-orm/pglite/migrator",
+          "@effect/sql-pglite/PgliteMigrator",
+          "node:fs",
+          "@effect/platform-node/NodeFileSystem",
+          "@beep/pglite/Private"
+        ]
+        const report = yield* inTree(
+          {
+            ...worker,
+            "packages/catalog/local/src/internal/draftStore.ts": A.join(
+              A.map(refusals, (entry) => `import "${entry}"`),
+              "\n"
+            ),
+            "packages/catalog/web/src/Screen.screen.tsx":
+              'import "effect/sql/SqlClient"\nimport "drizzle-orm"\nimport "@beep/pglite/Database"',
+            "packages/catalog/domain/src/Rule.rules.ts": 'import "@inventory/catalog-local/Workspace"',
+            "packages/catalog/local/src/Workspace.browser.ts":
+              'export * from "@beep/pglite/Database"\nexport * from "./internal/draftStore.ts"',
+            "packages/drivers/pglite/src/Database.service.ts": 'export * from "@effect/sql-pglite/PgliteClient"',
+            "apps/inventory/src/web/Start.browser.ts": 'import "@inventory/catalog-local/Store"',
+            "apps/inventory/cli/src/commands/Journey/OfflineProbe.task.ts":
+              'import "@inventory/catalog-local/Workspace"',
+            "apps/inventory/src/server/Local.ts": 'import "@inventory/catalog-local/Draft"'
+          },
+          checked
+        )
+        const lines = A.join(printed(report), "\n")
+        for (const entry of refusals) expect(lines).toContain(`draftStore.ts imports ${entry}`)
+        for (const entry of ["effect/sql/SqlClient", "drizzle-orm", "@beep/pglite/Database"])
+          expect(lines).toContain(`Screen.screen.tsx imports ${entry}`)
+        expect(lines).toContain("Rule.rules.ts imports @inventory/catalog-local/Workspace")
+        expect(lines).toContain("Workspace.browser.ts imports @beep/pglite/Database")
+        expect(lines).toContain("Workspace.browser.ts imports ./internal/draftStore.ts")
+        expect(lines).toContain("Database.service.ts imports @effect/sql-pglite/PgliteClient")
+        expect(lines).toContain("Start.browser.ts imports @inventory/catalog-local/Store")
+        expect(lines).toContain("OfflineProbe.task.ts imports @inventory/catalog-local/Workspace")
+        expect(lines).toContain("Local.ts imports @inventory/catalog-local/Draft")
+      })
+    )
     it.effect(
       "lets the two drivers, a host, an app's server and cli and its drizzle.config.ts declare and import it",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

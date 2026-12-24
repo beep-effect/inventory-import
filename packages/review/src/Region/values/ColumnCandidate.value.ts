@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A file column offered for a field that found none, with a few of its values.
  *
+ * @see {@link ColumnCandidate.Encoded} for the `source` and `samples` fields
  * @category models
  */
 export class ColumnCandidate extends S.Opaque<ColumnCandidate, { readonly brand: unique symbol }>()(
@@ -27,6 +28,7 @@ export declare namespace ColumnCandidate {
   /**
    * `ColumnCandidate` as it is encoded.
    *
+   * @see {@link ColumnCandidate} for the schema that checks the `source` and `samples` fields
    * @category models
    */
   export interface Encoded {

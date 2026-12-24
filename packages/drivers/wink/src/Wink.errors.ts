@@ -52,6 +52,7 @@ export interface WinkEntityErrorOptions {
 /**
  * Failure raised while creating or accessing the wink-nlp runtime.
  *
+ * @see {@link WinkEngineError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class WinkEngineError extends S.TaggedError<WinkEngineError, { readonly brand: unique symbol }>(
@@ -112,6 +113,7 @@ export declare namespace WinkEngineError {
   /**
    * Encoded representation of {@link WinkEngineError}.
    *
+   * @see {@link WinkEngineError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {
@@ -125,6 +127,7 @@ export declare namespace WinkEngineError {
 /**
  * Failure raised while tokenizing text with wink-nlp.
  *
+ * @see {@link WinkTokenizationError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class WinkTokenizationError extends S.TaggedError<WinkTokenizationError, { readonly brand: unique symbol }>(
@@ -189,6 +192,7 @@ export declare namespace WinkTokenizationError {
   /**
    * Encoded representation of {@link WinkTokenizationError}.
    *
+   * @see {@link WinkTokenizationError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {
@@ -203,6 +207,7 @@ export declare namespace WinkTokenizationError {
 /**
  * Failure raised while learning or managing wink custom entities.
  *
+ * @see {@link WinkEntityError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class WinkEntityError extends S.TaggedError<WinkEntityError, { readonly brand: unique symbol }>(
@@ -268,6 +273,7 @@ export declare namespace WinkEntityError {
   /**
    * Encoded representation of {@link WinkEntityError}.
    *
+   * @see {@link WinkEntityError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {
@@ -291,6 +297,7 @@ export declare namespace WinkEntityError {
  * // => true
  * ```
  *
+ * @see {@link WinkError.Encoded} for the input alternatives including `WinkEngineError.Encoded` and `WinkEntityError.Encoded`
  * @category models
  */
 export const WinkError = S.Union([WinkEngineError, WinkEntityError, WinkTokenizationError]).pipe(
@@ -307,6 +314,7 @@ export declare namespace WinkError {
   /**
    * Encoded representation of {@link WinkError}.
    *
+   * @see {@link WinkError} for the schema that distinguishes the cases including `WinkEngineError.Encoded` and `WinkEntityError.Encoded`
    * @category models
    */
   export type Encoded = WinkEngineError.Encoded | WinkEntityError.Encoded | WinkTokenizationError.Encoded

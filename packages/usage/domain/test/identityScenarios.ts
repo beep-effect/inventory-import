@@ -19,8 +19,9 @@ import { $I } from "./identityProbe.ts"
 // 5. A LiteralKit keeps its statics through `annotate`.
 
 /**
- * Where a shelf stands in the store.
+ * Where a shelf stands in the store
  *
+ * @see {@link Zone.Encoded} for the `"Front" | "Back" | "Cold"` input
  * @category schemas
  */
 export const Zone = LiteralKit(["Front", "Back", "Cold"]).pipe(
@@ -32,6 +33,12 @@ export type Zone = typeof Zone.Type
 
 /** `Zone` on the wire. */
 export declare namespace Zone {
+  /**
+   * The input representation of `Zone`.
+   *
+   * @see {@link Zone} for the schema that checks the `"Front" | "Back" | "Cold"` input
+   * @category models
+   */
   export type Encoded = "Front" | "Back" | "Cold"
 }
 

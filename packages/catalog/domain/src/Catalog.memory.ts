@@ -46,11 +46,11 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
-import { Answerer } from "./Answer/Answerer.port.ts"
 import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import type { AssistantLogShape } from "./Assistant/AssistantLog.port.ts"
 import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
-import { ViewReaderViaAnswerer } from "./Assistant/ViewReader.memory.ts"
+import { ViewReaderOff } from "./Assistant/ViewReader.memory.ts"
+import type { ViewReader } from "./Assistant/ViewReader.port.ts"
 import type { CatalogPorts } from "./Catalog.ports.ts"
 import {
   MemChange,
@@ -457,7 +457,7 @@ export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryR
  * @category models
  */
 export interface CatalogMemoryOptions {
-  readonly answerer: Layer.Layer<Answerer>
+  readonly reader: Layer.Layer<ViewReader>
   readonly calls: number
 }
 
@@ -467,7 +467,7 @@ export interface CatalogMemoryOptions {
  *
  * @category constants
  */
-export const offline: CatalogMemoryOptions = { answerer: Answerer.off, calls: 40 }
+export const offline: CatalogMemoryOptions = { reader: ViewReaderOff, calls: 40 }
 
 const legacyMemory = Layer.effect(
   LegacyMemory,
@@ -516,7 +516,7 @@ const legacyMemory = Layer.effect(
 
 /**
  * Every port of the catalog in memory, and the state they share, set up as `options` says: a test that wants a model
- * passes `Answerer.scripted(...)`, and one that wants the allowance used passes `calls: 0`. The table assistant's
+ * passes `viewReaderScripted(...)`, and one that wants the allowance used passes `calls: 0`. The table assistant's
  * `ViewReader` asks that same model.
  *
  * @category layers
@@ -530,7 +530,7 @@ export const catalogMemoryWith = (
     ItemStoreMemory,
     SuggestionStoreMemory,
     AssistantLogMemory,
-    ViewReaderViaAnswerer.pipe(Layer.provideMerge(options.answerer)),
+    options.reader,
     ModelAllowance.memory(options.calls)
   ).pipe(Layer.provideMerge(CatalogMemoryRef.layer))
 

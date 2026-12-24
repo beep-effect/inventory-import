@@ -15,17 +15,20 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
+import { emit } from "../../Report.schema.ts"
 import { isDocLedgerTask, lawPackage, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { turboFiles } from "../../Turbo.task.ts"
 import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
+import { ExamplesFinding, ExamplesRun } from "../Docs/Examples.schema.ts"
+import { docsExamples, examplesSentence } from "../Docs/Examples.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
-import type { CheckRunFailed } from "./CheckSummary.schema.ts"
+import { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import type { PartitionId } from "./CiPartition.schema.ts"
 import { partitions } from "./CiPartitions.data.ts"
-import { lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
+import { lawPhases, lawWidth, lawsHeldBy, partitionOf } from "./CiPlan.rules.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
@@ -115,8 +118,8 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
  * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
  * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
  * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
- * the job fails if either does. It is one check run among the host's: it waits for memory once (`memoryGate`), joins
- * the host once, and its two turbo runs split its part of the widths.
+ * schema-operations waits for both runs to end. Join the host once before checking memory at each phase.
+ * Collect failures so every selected law runs. The partitions supplying laws cap each turbo invocation.
  *
  * @category programs
  */
@@ -136,20 +139,37 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const every = yield* lawTasks()
   const all = yield* lawsOfParts({ laws: every, parts })
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
-  const first = A.filter(laws, (law) => A.contains(longestLaws, law))
-  const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
-  const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
   const budget = yield* HostBudget
   const readings = yield* budget.readings
-  const memory = yield* memoryGate(readings)
   const run = yield* budget.joined
+  const initial = yield* memoryGate(readings)
   const ended = yield* Effect.forEach(
-    runs,
-    (group) =>
-      Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length, memory })),
-    { concurrency: "unbounded" }
+    lawPhases(laws),
+    (phase, index) => {
+      const first = A.filter(phase, (law) => A.contains(longestLaws, law))
+      const rest = A.filter(phase, (law) => !A.contains(longestLaws, law))
+      const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
+      const gate = index === 0 ? Effect.succeed(initial) : Effect.flatMap(budget.readings, memoryGate)
+      return Effect.flatMap(gate, (memory) =>
+        Effect.forEach(
+          runs,
+          (group) =>
+            Effect.result(
+              checkRunIn({
+                args: ["turbo", "run", ...group, ...args],
+                run,
+                lanes: runs.length,
+                memory,
+                partitionWidth: lawWidth({ table: partitions, parts, laws: group })
+              })
+            ),
+          { concurrency: "unbounded" }
+        )
+      )
+    },
+    { concurrency: 1 }
   )
-  yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
+  yield* Effect.forEach(A.flatten(ended), (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
 })
 
 /**
@@ -167,5 +187,14 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
+  // A cache hit restores current examples but leaves files from deleted fences. The root laws can read
+  // those files before any package writer starts, so reconcile the generated tree before starting turbo.
+  const flags = A.takeWhile(input.args, (arg) => arg !== "--")
+  if (!A.some(flags, (arg) => /^--(?:dry|dry-run|graph)(?:=|$)/.test(arg))) {
+    const findings = yield* docsExamples(ExamplesRun.make({ write: true, only: O.none() }))
+    yield* emit(examplesSentence)(A.filter(findings, (finding) => !ExamplesFinding.guards.Wrote(finding))).pipe(
+      Effect.mapError(() => CheckRunFailed.make({ code: 1 }))
+    )
+  }
   yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })

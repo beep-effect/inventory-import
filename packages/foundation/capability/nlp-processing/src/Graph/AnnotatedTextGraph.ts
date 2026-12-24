@@ -51,6 +51,7 @@ import { makeTextNode } from "./TextGraph.ts"
  * // => true
  * ```
  *
+ * @see {@link AnnotatedNode.Encoded} for the input alternatives including `TextNode.Encoded` and `POSNode.Encoded`
  * @category models
  */
 export const AnnotatedNode = S.Union([TextNode, POSNode, EntityNode, LemmaNode, DependencyNode, RelationNode]).pipe(
@@ -63,6 +64,7 @@ export declare namespace AnnotatedNode {
   /**
    * Wire shape of an {@link AnnotatedNode}.
    *
+   * @see {@link AnnotatedNode} for the schema that distinguishes the cases including `TextNode.Encoded` and `POSNode.Encoded`
    * @category models
    */
   export type Encoded =

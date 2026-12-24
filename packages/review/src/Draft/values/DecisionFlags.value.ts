@@ -59,6 +59,7 @@ const storedColumns = (description: string) =>
  *
  *
  *
+ * @see {@link DecisionFlags.Encoded} for fields such as `out` and `kept`
  * @category models
  */
 export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: unique symbol }>()(
@@ -92,6 +93,7 @@ export declare namespace DecisionFlags {
   /**
    * The encoded form accepted by the `DecisionFlags` schema.
    *
+   * @see {@link DecisionFlags} for the schema that checks fields such as `out` and `kept`
    * @category models
    */
   export interface Encoded {

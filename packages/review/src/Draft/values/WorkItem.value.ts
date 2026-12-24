@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One line of the work list: a problem kind, how many of its rows still need the person, and whether it is done.
  *
+ * @see {@link WorkItem.Encoded} for fields such as `kind` and `left`
  * @category models
  */
 export class WorkItem extends S.Opaque<WorkItem, { readonly brand: unique symbol }>()(
@@ -27,6 +28,7 @@ export declare namespace WorkItem {
   /**
    * `WorkItem` as it is encoded.
    *
+   * @see {@link WorkItem} for the schema that checks fields such as `kind` and `left`
    * @category models
    */
   export interface Encoded {

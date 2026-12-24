@@ -79,6 +79,7 @@ type WinkNlpToolkitLiveError = CorpusManagerError | VectorizerError | WinkEngine
  * // => true
  * ```
  *
+ * @see {@link WinkToolFailure.Encoded} for the input alternatives including `CorpusManagerError.Encoded` and `SimilarityError.Encoded`
  * @category models
  */
 export const WinkToolFailure = S.Union([
@@ -118,6 +119,7 @@ export declare namespace WinkToolFailure {
   /**
    * Encoded representation of {@link WinkToolFailure}.
    *
+   * @see {@link WinkToolFailure} for the schema that distinguishes the cases including `CorpusManagerError.Encoded` and `SimilarityError.Encoded`
    * @category models
    */
   export type Encoded =

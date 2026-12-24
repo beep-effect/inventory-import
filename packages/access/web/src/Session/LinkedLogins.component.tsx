@@ -6,7 +6,7 @@
 
 // better-auth-ui source https://github.com/better-auth-ui/better-auth-ui/blob/11c508bc31d618060e5ee8108fdbceeab3a3b50b/examples/start-shadcn-example/src/components/auth/settings/security/linked-accounts.tsx#L29-L118
 
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -16,7 +16,7 @@ import type { Email } from "@beep/schema/Email"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { Button } from "@inventory/ui/components/button"
 
-import { linkedLoginsOf } from "./LinkedLogins.atoms.ts"
+import { connectDiscordOf, discordLinkFailed, linkedLoginsOf } from "./LinkedLogins.atoms.ts"
 import { linkedLoginsBook } from "./LinkedLogins.catalog.ts"
 import { providerWords } from "./LinkedLogins.data.ts"
 import { sessionView } from "./Session.atoms.ts"
@@ -26,6 +26,10 @@ interface LinkedLoginsListProps {
 }
 
 function LinkedLoginsList({ account }: LinkedLoginsListProps) {
+  const { features } = useAtomValue(sessionView)
+  const discord = O.exists(features, (site) => site.discord)
+  const [link, connect] = useAtom(connectDiscordOf(account))
+  const returned = useAtomValue(discordLinkFailed)
   const read = linkedLoginsOf(account)
   const result = useAtomValue(read)
   const retry = useAtomRefresh(read)
@@ -60,11 +64,30 @@ function LinkedLoginsList({ account }: LinkedLoginsListProps) {
             )
           })
       })}
+      {discord && AsyncResult.isSuccess(result) && !A.contains(result.value, "discord") ? (
+        <div className="grid gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            className="justify-self-start"
+            disabled={link.waiting}
+            onClick={() => connect()}
+          >
+            {say("ConnectDiscord")}
+          </Button>
+          {AsyncResult.isFailure(link) || (AsyncResult.isInitial(link) && returned) ? (
+            <p role="alert" className="text-sm text-destructive">
+              {say("ConnectFailed")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   )
 }
 
-/** Show the read-only list from {@link linkedLoginsOf} for the current {@link sessionView} on stages where the
+/** Show the list from {@link linkedLoginsOf} for the current {@link sessionView} on stages where the
  * parent settings screen enables it.
  * @category constructors
  */

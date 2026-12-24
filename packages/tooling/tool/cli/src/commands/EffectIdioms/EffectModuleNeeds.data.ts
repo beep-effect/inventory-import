@@ -66,6 +66,7 @@ export const EFFECT_MODULE_NEEDS: R.ReadonlyRecord<string, A.NonEmptyReadonlyArr
   "@effect/platform-node-shared": ["wiring", "files-processes", "network", "distributed", "crypto"],
   "@effect/sql-d1": ["storage"],
   "@effect/sql-libsql": ["storage"],
+  "@effect/sql-pglite": ["storage"],
   "@effect/sql-sqlite-do": ["storage"],
   "@effect/vitest": ["testing"],
   "effect/ai/AgUi": ["ai"],
@@ -773,6 +774,7 @@ export const BEEP_MODULE_OVERLAY: R.ReadonlyRecord<string, string> = {
   "@effect/ai-openai": "@beep/openai",
   "@effect/ai-openrouter": "@beep/openrouter",
   "@effect/sql-d1": "@beep/d1",
+  "@effect/sql-pglite": "@beep/pglite",
   "effect/Schema": "@beep/schema",
   "effect/sql/Statement": "@beep/d1",
   "effect/encoding/Csv": "@beep/csv"

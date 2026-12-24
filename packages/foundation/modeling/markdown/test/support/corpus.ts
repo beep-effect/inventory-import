@@ -22,8 +22,9 @@ const readConformanceJson = (relative: string): string =>
   utf8Decoder.decode(Effect.runSync(BeepFileSystem.readFileSync(`${fixtureFolderRoot}${relative}`)))
 
 /**
- * A single spec conformance example.
+ * A single CommonMark or GFM conformance example.
  *
+ * @see {@link SpecExample.Encoded} for fields such as `example` and `html`
  * @category models
  */
 export class SpecExample extends S.Opaque<SpecExample, { readonly brand: unique symbol }>()(
@@ -37,8 +38,9 @@ export class SpecExample extends S.Opaque<SpecExample, { readonly brand: unique 
 
 export declare namespace SpecExample {
   /**
-   * `SpecExample` as it is encoded.
+   * {@link SpecExample} as it is encoded.
    *
+   * @see {@link SpecExample} for the schema that checks fields such as `example` and `html`
    * @category models
    */
   export interface Encoded {

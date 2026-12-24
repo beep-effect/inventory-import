@@ -90,6 +90,7 @@ const ArtifactName = S.Union([
  * ArtifactId.is(id) // => true
  * ```
  *
+ * @see {@link ArtifactId.Encoded} for the identifier prefixed with `artifact:`
  * @category models
  */
 export const ArtifactId = S.TemplateLiteral(["artifact:", Sha256Hex]).pipe(
@@ -106,6 +107,7 @@ export declare namespace ArtifactId {
   /**
    * Encoded representation of {@link ArtifactId}.
    *
+   * @see {@link ArtifactId} for the schema that checks the identifier prefixed with `artifact:`
    * @category models
    */
   export type Encoded = `artifact:${string}`
@@ -127,6 +129,7 @@ export declare namespace ArtifactId {
  * Str.startsWith("operation:")(id) // => true
  * ```
  *
+ * @see {@link OperationId.Encoded} for the identifier prefixed with `operation:`
  * @category models
  */
 export const OperationId = S.TemplateLiteral(["operation:", Sha256Hex]).pipe(
@@ -143,6 +146,7 @@ export declare namespace OperationId {
   /**
    * Encoded representation of {@link OperationId}.
    *
+   * @see {@link OperationId} for the schema that checks the identifier prefixed with `operation:`
    * @category models
    */
   export type Encoded = `operation:${string}`
@@ -164,6 +168,7 @@ export declare namespace OperationId {
  * Str.slice(0, 7)(digest) // => "sha256:"
  * ```
  *
+ * @see {@link ContentDigest.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const ContentDigest = Sha256PrefixedDigest.pipe(
@@ -180,6 +185,7 @@ export declare namespace ContentDigest {
   /**
    * Encoded representation of {@link ContentDigest}.
    *
+   * @see {@link ContentDigest} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`
@@ -197,6 +203,7 @@ export declare namespace ContentDigest {
  * ArtifactLocatorKind.literals.length // => 3
  * ```
  *
+ * @see {@link ArtifactLocatorKind.Encoded} for the input alternatives including `"File"` and `"Synthetic"`
  * @category models
  */
 export const ArtifactLocatorKind = LiteralKit(["File", "Synthetic", "Memory"]).pipe(
@@ -211,6 +218,7 @@ export declare namespace ArtifactLocatorKind {
   /**
    * Encoded representation of {@link ArtifactLocatorKind}.
    *
+   * @see {@link ArtifactLocatorKind} for the schema that distinguishes the cases including `"File"` and `"Synthetic"`
    * @category models
    */
   export type Encoded = "File" | "Synthetic" | "Memory"
@@ -231,6 +239,7 @@ export declare namespace ArtifactLocatorKind {
  * ArtifactLocator.make({ kind: "Synthetic", value }).kind // => "Synthetic"
  * ```
  *
+ * @see {@link ArtifactLocator.Encoded} for the `kind` and `value` fields
  * @category models
  */
 export class ArtifactLocator extends S.Opaque<ArtifactLocator, { readonly brand: unique symbol }>()(
@@ -248,6 +257,7 @@ export declare namespace ArtifactLocator {
   /**
    * Encoded representation of {@link ArtifactLocator}.
    *
+   * @see {@link ArtifactLocator} for the schema that checks the `kind` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -291,6 +301,7 @@ export declare namespace ArtifactLocator {
  * artifact.extension // => "md"
  * ```
  *
+ * @see {@link SourceArtifact.Encoded} for fields such as `bytes` and `digest`
  * @category models
  */
 export class SourceArtifact extends S.Opaque<SourceArtifact, { readonly brand: unique symbol }>()(
@@ -320,6 +331,7 @@ export declare namespace SourceArtifact {
   /**
    * Encoded representation of {@link SourceArtifact}.
    *
+   * @see {@link SourceArtifact} for the schema that checks fields such as `bytes` and `digest`
    * @category models
    */
   export interface Encoded {
@@ -360,6 +372,7 @@ export declare namespace SourceArtifact {
  * // => "text/README.txt"
  * ```
  *
+ * @see {@link ArtifactReference.Encoded} for fields such as `digest` and `id`
  * @category models
  */
 export class ArtifactReference extends S.Opaque<ArtifactReference, { readonly brand: unique symbol }>()(
@@ -380,6 +393,7 @@ export declare namespace ArtifactReference {
   /**
    * Encoded representation of {@link ArtifactReference}.
    *
+   * @see {@link ArtifactReference} for the schema that checks fields such as `digest` and `id`
    * @category models
    */
   export interface Encoded {

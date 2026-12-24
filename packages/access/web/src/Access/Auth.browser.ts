@@ -32,7 +32,7 @@ const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAu
   asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
 /**
- * Starts Google or Microsoft sign-in with {@link startSocial}, sending the page's challenge from
+ * Starts social sign-in with {@link startSocial}, sending the page's challenge from
  * {@link takeChallenge} when the site shows one.
  *
  * @category programs

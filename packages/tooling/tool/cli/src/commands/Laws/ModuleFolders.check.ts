@@ -71,6 +71,7 @@ const standard = `docs/architecture.md, "Folders, and one to a file"`
  * What `laws module-folders` finds: nothing; a refusal and each misplaced file, with what is wrong and where it goes;
  * a package's list of modules that does not hold; a listed file whose standing moved; and what the ledger says.
  *
+ * @see {@link ModuleFoldersFinding.Encoded} for the cases tagged `Clean` and `At` among others
  * @category models
  */
 export const ModuleFoldersFinding = S.TaggedUnion({
@@ -130,6 +131,7 @@ export declare namespace ModuleFoldersFinding {
   /**
    * The encoded form accepted by the `ModuleFoldersFinding` schema.
    *
+   * @see {@link ModuleFoldersFinding} for the schema that checks the cases tagged `Clean` and `At` among others
    * @category models
    */
   export type Encoded =

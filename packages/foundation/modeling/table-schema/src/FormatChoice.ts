@@ -19,8 +19,9 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id; the rule is looked up in the column's catalogue when drawing, so a view never holds a rule its column does not offer.
+ * "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id; the renderer looks up the rule among the column's {@link FormatChoice} entries, so a view never holds a rule its column does not offer.
  *
+ * @see {@link FormatChoiceId.Encoded} for the format choice id supplied as a string
  * @category models
  */
 export const FormatChoiceId = S.NonEmptyString.pipe(
@@ -34,6 +35,7 @@ export declare namespace FormatChoiceId {
   /**
    * `FormatChoiceId` on the wire.
    *
+   * @see {@link FormatChoiceId} for the schema that checks the format choice id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -42,6 +44,11 @@ export declare namespace FormatChoiceId {
 /**
  * The two words a yes or no is printed as.
  *
+ * **Details**
+ *
+ * {@link FormatParameters} supplies them through `flagWords`.
+ *
+ * @see {@link FlagWords.Encoded} for the `valueIfTrue` and `valueIfFalse` fields
  * @category models
  */
 export class FlagWords extends S.Opaque<FlagWords, { readonly brand: unique symbol }>()(
@@ -55,6 +62,7 @@ export declare namespace FlagWords {
   /**
    * `FlagWords` on the wire.
    *
+   * @see {@link FlagWords} for the schema that checks the `valueIfTrue` and `valueIfFalse` fields
    * @category models
    */
   export interface Encoded {
@@ -68,8 +76,9 @@ export declare namespace FlagWords {
  *
  * **Details**
  *
- * A rule whose parameter is not declared is not offered: nothing a person types can make a unit or a currency the data does not hold (PF2).
+ * The menu omits a {@link FormatChoice} when its {@link ValueFormat} needs an undeclared parameter: nothing a person types can make a unit or a currency the data does not hold (PF2).
  *
+ * @see {@link FormatParameters.Encoded} for fields such as `currency` and `unit`
  * @category models
  */
 export class FormatParameters extends S.Opaque<FormatParameters, { readonly brand: unique symbol }>()(
@@ -128,6 +137,7 @@ export declare namespace FormatParameters {
   /**
    * `FormatParameters` on the wire.
    *
+   * @see {@link FormatParameters} for the schema that checks fields such as `currency` and `unit`
    * @category models
    */
   export interface Encoded {
@@ -148,8 +158,9 @@ export declare namespace FormatParameters {
  *
  * **Details**
  *
- * Its id, its words, and the port's rule it prints by.
+ * A {@link FormatChoiceId}, the words shown for the choice and the {@link ValueFormat} used to print the value.
  *
+ * @see {@link FormatChoice.Encoded} for fields such as `id` and `words`
  * @category models
  */
 export class FormatChoice extends S.Opaque<FormatChoice, { readonly brand: unique symbol }>()(
@@ -164,6 +175,7 @@ export declare namespace FormatChoice {
   /**
    * `FormatChoice` on the wire.
    *
+   * @see {@link FormatChoice} for the schema that checks fields such as `id` and `words`
    * @category models
    */
   export interface Encoded {

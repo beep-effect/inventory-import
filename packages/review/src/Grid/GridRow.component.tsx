@@ -386,10 +386,7 @@ function rowTypePanel({
   if (O.isNone(asked)) return null
   const label = props.labels.pipe(
     HashMap.get(subject),
-    O.match({
-      onNone: () => subject,
-      onSome: (label) => label
-    })
+    O.getOrElse(() => subject)
   )
   const own = O.flatMap(props.cellEditor, (editor) =>
     editor({
@@ -543,7 +540,7 @@ function OtherRowAnswers({
   const c = RegionControl.cases
   return (
     <>
-      {O.match(main, { onNone: () => null, onSome: (main) => main })}
+      {O.getOrElse(main, () => null)}
       <Overlay
         title={say(c.OtherAnswersFor.make({ row: rowName(view.row) }))}
         about={say(c.OtherAnswersAbout.make({ row: rowName(view.row), name }))}
@@ -654,10 +651,7 @@ function EditableRowAnswers({ props, name, problem, subject }: AnswerContext & {
     ),
     onSome: () => (
       <>
-        {O.match(main, {
-          onNone: () => null,
-          onSome: (main) => main
-        })}
+        {O.getOrElse(main, () => null)}
         <Button
           variant="quiet"
           size="xs"

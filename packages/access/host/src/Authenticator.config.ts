@@ -33,10 +33,10 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { forgetAuthenticatorTrust, retiredAuthenticatorTrust } from "./internal/authenticatorTrust.ts"
+import { enrollmentRequested } from "./internal/changesSignIn.ts"
 
 const sendCode = "/email-otp/send-verification-otp"
 const signInWithCode = "/sign-in/email-otp"
-const enrollmentRequested = (ctx: HookEndpointContext) => ctx.headers?.get("x-inventory-authenticator") === "enroll"
 const enrollmentRefused = () =>
   APIError.from("FORBIDDEN", {
     code: "AUTHENTICATOR_CONFIRMATION_REQUIRED",

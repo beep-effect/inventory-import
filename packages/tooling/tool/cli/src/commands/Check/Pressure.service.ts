@@ -29,7 +29,7 @@ import { CiGitHub } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
 import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
-import { lateChecks } from "./LateChecks.data.ts"
+import { lateCheckNames, lateChecks } from "./LateChecks.data.ts"
 import type { PressureTake } from "./Pressure.schema.ts"
 import { lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
 
@@ -92,7 +92,10 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
     const late = lateNamesOf({
       workflow,
-      listed: A.map(lateChecks, (one) => one.check),
+      listed: A.appendAll(
+        lateCheckNames,
+        A.map(lateChecks, (one) => one.check)
+      ),
       partitions: A.map(partitions, (partition) => partition.name)
     })
     const report = reportOf({

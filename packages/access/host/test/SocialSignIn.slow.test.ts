@@ -1,7 +1,7 @@
 /**
- * Google and Microsoft callbacks, and the token check configured by {@link googleOneTap}, against a stubbed provider.
- * No account is created. A verified address links to the existing verified account. An unverified provider address does
- * not.
+ * Stubbed Google, Microsoft and Discord callbacks and the token check configured by {@link googleOneTap}.
+ * Google and Microsoft can match verified addresses. Discord requires an explicit link for an existing user
+ * and checks the registration policy for a new user.
  *
  * @packageDocumentation
  */
@@ -47,6 +47,7 @@ const microsoftClient = "microsoft-client"
 const at = DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
 
 const google = O.some({ clientId: googleClient, clientSecret: Redacted.make("google-secret") })
+const discord = O.some({ clientId: "discord-client", clientSecret: Redacted.make("discord-secret") })
 const microsoft = O.some({ clientId: microsoftClient, clientSecret: Redacted.make("microsoft-secret") })
 
 type Store = Parameters<typeof memoryAdapter>[0]
@@ -133,6 +134,9 @@ const stubOf = Effect.fnUntraced(function* ({
 
 /** The stub's answer to a request for `url`, when it is one the stub serves. */
 const answerOf = ({ url, stubbed }: { readonly url: string; readonly stubbed: Stubbed }): O.Option<string> => {
+  if (url === "https://discord.com/api/oauth2/token") return O.some(stubbed.tokens)
+  if (Str.startsWith(url, "https://discord.com/api/users/")) return O.some(stubbed.keys)
+  if (Str.startsWith(url, "https://discord.com/")) return O.some("{}")
   if (Str.includes(url, "oauth2.googleapis.com/token") || Str.includes(url, "/oauth2/v2.0/token")) {
     return O.some(stubbed.tokens)
   }
@@ -173,6 +177,7 @@ const emptyStore = (): Store => ({
   account: [],
   session: [],
   verification: [],
+  oauthResource: [],
   member: [],
   organization: [],
   team: [],
@@ -195,16 +200,17 @@ const accountStore = (emailVerified: boolean): Store => ({
   member: [{ id: "mem_ada", userId: "user_ada", organizationId: "org_ada", role: "editor", createdAt: at }]
 })
 
-const makeAuth = (store: Store) =>
+const authForRegistration = ({ store, registration }: { readonly store: Store; readonly registration: boolean }) =>
   betterAuth(
     composeAuth({
       rules: authOptions({
         ...choices,
+        mayCreateAccount: O.some(() => registration),
         secret,
         database: memoryAdapter(store),
         baseURL: O.some(origin),
         rateLimit: false,
-        providers: { google, microsoft }
+        providers: { google, microsoft, discord }
       }),
       store: AuthStore.Enum.D1,
       declared: authPlugins({
@@ -217,6 +223,8 @@ const makeAuth = (store: Store) =>
       })
     })
   )
+
+const makeAuth = (store: Store) => authForRegistration({ store, registration: true })
 
 /** The accounts `store` holds that `provider` linked. */
 const providerAccounts: {
@@ -260,24 +268,50 @@ const send = Effect.fnUntraced(function* ({
   return { response, jar: Cookies.merge(jar, Cookies.fromSetCookie(response.headers.getSetCookie())) }
 })
 
-const callback = Effect.fnUntraced(function* ({
+interface SocialAttempt {
+  readonly auth: ReturnType<typeof makeAuth>
+  readonly provider: ProviderName | "discord"
+  readonly verified: boolean
+  readonly emailAddress: string
+}
+
+const socialCallback = Effect.fnUntraced(function* ({
   auth,
+  jar,
+  path,
+  beforeCallback,
   provider,
   verified,
   emailAddress
-}: {
-  readonly auth: ReturnType<typeof makeAuth>
-  readonly provider: ProviderName
-  readonly verified: boolean
-  readonly emailAddress: string
+}: SocialAttempt & {
+  readonly jar: Cookies.Cookies
+  readonly path: string
+  readonly beforeCallback?: () => void
 }): Effect.fn.Return<Response, AuthCallFailed, Signature.Signature> {
   const stub = yield* makeProvider()
-  const token = yield* stub.sign(claims({ provider, verified, emailAddress }))
+  const stubbed = yield* provider === "discord"
+    ? Effect.all(
+        {
+          tokens: jsonBody({ access_token: "access", token_type: "Bearer", expires_in: 3600 }),
+          keys: jsonBody({
+            id: "123456",
+            username: "Ada",
+            email: emailAddress,
+            verified,
+            avatar: null,
+            discriminator: "0"
+          })
+        },
+        { concurrency: 1 }
+      )
+    : stub
+        .sign(claims({ provider, verified, emailAddress }))
+        .pipe(Effect.flatMap((token) => stubOf({ token, provider: stub })))
   const body = yield* jsonBody({ provider, callbackURL: "/done", errorCallbackURL: "/done" })
   const started = yield* send({
     auth,
-    jar: Cookies.empty,
-    request: new Request(`${origin}/api/auth/sign-in/social`, {
+    jar,
+    request: new Request(`${origin}/api/auth/${path}`, {
       method: "POST",
       headers: { origin, "content-type": "application/json" },
       body
@@ -288,10 +322,10 @@ const callback = Effect.fnUntraced(function* ({
   const state = yield* Effect.fromOption(O.fromNullishOr(new URL(decoded.url).searchParams.get("state"))).pipe(
     Effect.mapError(rejectedAuthCall)
   )
-  const stubbed = yield* stubOf({ token, provider: stub })
   const target = new URL(`/api/auth/callback/${provider}`, origin)
   target.searchParams.set("code", "stub")
   target.searchParams.set("state", state)
+  beforeCallback?.()
   const finished = yield* withStub(
     send({
       auth,
@@ -302,6 +336,8 @@ const callback = Effect.fnUntraced(function* ({
   )
   return finished.response
 })
+
+const callback = (attempt: SocialAttempt) => socialCallback({ ...attempt, jar: Cookies.empty, path: "sign-in/social" })
 
 const oneTapCallback = Effect.fnUntraced(function* ({
   auth,
@@ -366,6 +402,113 @@ layer(cryptoLayer)("social sign-in against a stubbed provider", (it) => {
         })
       })
       expect(A.map(built.plugins, (plugin) => plugin.id)).not.toContain("one-tap")
+    })
+  )
+
+  it.effect(
+    "Discord refuses an unverified profile and never links a password account by matching email",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const fresh = emptyStore()
+      const rejected = yield* callback({
+        auth: makeAuth(fresh),
+        provider: "discord",
+        verified: false,
+        emailAddress: email
+      })
+      expect(rejected.headers.get("location")).toContain("discord_email_unverified")
+      expect(fresh["user"]).toHaveLength(0)
+      expect(fresh["account"]).toHaveLength(0)
+      const existing = accountStore(true)
+      const refused = yield* callback({
+        auth: makeAuth(existing),
+        provider: "discord",
+        verified: true,
+        emailAddress: email
+      })
+      expect(refused.headers.get("location")).toContain("discord_link_required")
+      expect(existing["account"]).toEqual(accountStore(true)["account"])
+      expect(existing["user"]).toEqual(accountStore(true)["user"])
+      expect(sessionOwners(existing)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "refuses an explicit link during support but lets an ordinary provider sign-in finish",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const store = accountStore(true)
+      const auth = makeAuth(store)
+      const signedIn = yield* oneTapCallback({ auth, verified: true, emailAddress: email })
+      expect(signedIn.status).toBe(200)
+      const jar = Cookies.fromSetCookie(signedIn.headers.getSetCookie())
+      const attempt = { auth, jar, verified: true, emailAddress: email }
+      const refused = yield* socialCallback({
+        ...attempt,
+        provider: "discord",
+        path: "link-social",
+        beforeCallback: () => {
+          const sessions = store["session"]
+          assertDefined(sessions)
+          store["session"] = A.map(sessions, (session) => ({ ...session, impersonatedBy: "user_casey" }))
+        }
+      })
+      expect(refused.headers.get("location")).toContain("OPERATOR_CANNOT_CHANGE_SIGN_IN")
+      expect(store["account"]).toHaveLength(2)
+      const marked = store["session"]
+      assertDefined(marked)
+      expect(marked).toMatchObject([{ userId: "user_ada", impersonatedBy: "user_casey" }])
+      const previous = A.head(marked).pipe(O.map((row) => row["id"]))
+      const ordinary = yield* socialCallback({ ...attempt, provider: "google", path: "sign-in/social" })
+      expect(ordinary.headers.get("location")).toBe("/done")
+      // The same browser replaces its previous session for this account on sign-in.
+      expect(sessionOwners(store)).toEqual(["user_ada"])
+      const sessions = store["session"]
+      assertDefined(sessions)
+      const current = A.head(sessions)
+      expect(O.map(current, (row) => row["id"])).not.toEqual(previous)
+      expect(O.flatMap(current, (row) => O.fromNullishOr(row["impersonatedBy"]))).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "a signed-in user can connect a verified Discord account and sign in again without registering",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const store = accountStore(true)
+      const auth = authForRegistration({ store, registration: false })
+      const signedIn = yield* oneTapCallback({ auth, verified: true, emailAddress: email })
+      expect(signedIn.status).toBe(200)
+      const link = { jar: Cookies.fromSetCookie(signedIn.headers.getSetCookie()), path: "link-social" }
+      const profile = { auth, provider: "discord", emailAddress: email } as const
+      const refused = yield* socialCallback({ ...profile, verified: false, ...link })
+      expect(refused.headers.get("location")).toContain("discord_email_unverified")
+      expect(store["account"]).toHaveLength(2)
+      const linked = yield* socialCallback({ ...profile, verified: true, ...link })
+      expect(linked.headers.get("location")).toBe("/done")
+      expect(store["account"]).toContainEqual(expect.objectContaining({ providerId: "discord", userId: "user_ada" }))
+      const returning = yield* callback({ ...profile, verified: true })
+      expect(returning.headers.get("location")).toBe("/done")
+      expect(sessionOwners(store)).toEqual(["user_ada", "user_ada"])
+      expect(store["account"]).toHaveLength(3)
+      expect(store["user"]).toHaveLength(1)
+      expect(store["member"]).toEqual(accountStore(true)["member"])
+    })
+  )
+
+  it.effect(
+    "Discord respects the sign-up rule for a verified new address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Signature.Signature> {
+      const denied = emptyStore()
+      const profile = { provider: "discord", verified: true, emailAddress: email } as const
+      const refused = yield* callback({ auth: authForRegistration({ store: denied, registration: false }), ...profile })
+      expect(refused.headers.get("location")).toContain("signup_disabled")
+      expect(denied["user"]).toHaveLength(0)
+      expect(denied["account"]).toHaveLength(0)
+      expect(sessionOwners(denied)).toEqual([])
+      const allowed = emptyStore()
+      const accepted = yield* callback({ auth: makeAuth(allowed), ...profile })
+      expect(accepted.headers.get("location")).toBe("/done")
+      expect(allowed["user"]).toHaveLength(1)
+      expect(allowed["account"]).toMatchObject([{ providerId: "discord" }])
+      expect(allowed["member"]).toHaveLength(0)
     })
   )
 

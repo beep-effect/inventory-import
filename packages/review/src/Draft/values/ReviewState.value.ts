@@ -22,6 +22,7 @@ import { UndoStep } from "./UndoStep.value.ts"
  *
  * Everything the person has decided so far, with the history that takes it back and puts it in force again.
  *
+ * @see {@link ReviewState.Encoded} for fields such as `decisions` and `undo`
  * @category models
  */
 export const ReviewState = S.Struct({
@@ -48,6 +49,7 @@ export declare namespace ReviewState {
   /**
    * `ReviewState` as it is encoded.
    *
+   * @see {@link ReviewState} for the schema that checks fields such as `decisions` and `undo`
    * @category models
    */
   export interface Encoded {

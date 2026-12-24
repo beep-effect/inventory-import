@@ -69,6 +69,7 @@ const standard = "docs/ui.md"
  * What `laws words` finds: nothing; a refusal and each place, with its name and kind; a listed file whose number
  * moved; what the ledger says; and a file it could not read.
  *
+ * @see {@link WordsFinding.Encoded} for the cases tagged `Clean` and `At`
  * @category models
  */
 export const WordsFinding = S.TaggedUnion({
@@ -120,6 +121,7 @@ export declare namespace WordsFinding {
   /**
    * The encoded form accepted by the `WordsFinding` schema.
    *
+   * @see {@link WordsFinding} for the schema that checks the cases tagged `Clean` and `At`
    * @category models
    */
   export type Encoded =

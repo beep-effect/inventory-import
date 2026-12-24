@@ -24,6 +24,7 @@ export const maxAisleLabelLength = 64
  *
  * An aisle label: plain text of 1 to `maxAisleLabelLength` characters, with no space at either end.
  *
+ * @see {@link AisleLabel.Encoded} for the aisle label supplied as a string
  * @category models
  */
 export const AisleLabel = S.String.check(S.isMinLength(1), S.isMaxLength(maxAisleLabelLength), S.isTrimmed()).pipe(
@@ -37,6 +38,7 @@ export declare namespace AisleLabel {
   /**
    * The encoded value of `AisleLabel`, written out.
    *
+   * @see {@link AisleLabel} for the schema that checks the aisle label supplied as a string
    * @category models
    */
   export type Encoded = string

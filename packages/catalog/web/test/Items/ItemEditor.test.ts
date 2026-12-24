@@ -680,12 +680,12 @@ describe("an item edited again after its save has answered, before the table is 
       const reads = MutableRef.make(0)
       const late = Deferred.makeUnsafe<void>()
       const { member } = held
-      const expected: Array<string> = []
+      const sent: Array<Request["input"]> = []
       const versions: Array<string> = []
       const model: typeof member = {
         ...member,
         EditItem: (input, options) => {
-          expected.push(input.expect)
+          sent.push(input)
           return member.EditItem(input, options).pipe(
             Effect.tap((answer) => Effect.sync(() => versions.push(answer.reply.version))),
             answersAfter("1 millis")
@@ -760,7 +760,13 @@ describe("an item edited again after its save has answered, before the table is 
       // Nobody else touched the item: the model kept the second save, on the revision the first one made.
       const refused = A.filter(A.drop(page.toasts, toastsBefore), (said) => said.title === "Changed by someone else")
       expect(refused).toEqual([])
-      expect(expected).toEqual([first.version, versions[0]])
+      expect(A.map(sent, (input) => input.expect)).toEqual([first.version, versions[0]])
+      // An independent press from a stale tab would put the first name back. The same model must refuse it,
+      // even while the table is still waiting. A model accepting every version would pass both saves above.
+      const original = yield* Effect.fromOption(A.head(sent))
+      const stale = yield* member.EditItem(original, { commandId: "stale-tab" }).pipe(Effect.flip, Effect.orDie)
+      assertTrue(ItemChanged.is(stale), "the tab still has the first revision")
+      expect(stale.version).toBe(versions[1])
       const kept = yield* held.stored
       expect(kept).toMatchObject({ name: "Hex bolt M6 × 20", revision: 3 })
 

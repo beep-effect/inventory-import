@@ -307,8 +307,12 @@ const recordFields = (input: {
 })
 
 /** A complete stored record, including the fields an edit cannot send. */
-export const recordOf = (input: Parameters<typeof recordFields>[0]): string =>
-  Effect.runSync(UnknownValue.FromJson.encodeEffect(recordFields(input)))
+export const recordOf = (
+  input: Parameters<typeof recordFields>[0] & { readonly vendors?: ItemFields.Encoded["vendors"] }
+): string =>
+  Effect.runSync(
+    UnknownValue.FromJson.encodeEffect(Struct.assign(recordFields(input), Struct.pick(input, ["vendors"])))
+  )
 
 /** The corresponding edit, which names the item separately. */
 export const valuesOf = (input: Omit<Parameters<typeof recordFields>[0], "sku">): string => {

@@ -1,6 +1,6 @@
 /**
  * What a signed-in member's first screen needs, started at once: the workspace's code, the current page's code and,
- * for an open import, its view and rows. Asked for on a hint (someone was signed in here last time, or the session's
+ * for an open import, its staged rows. Asked for on a hint (someone was signed in here last time, or the session's
  * answer says so before it is decoded); what is drawn still waits for the decoded session. A wrong hint only fetches
  * code nobody runs.
  *
@@ -66,7 +66,7 @@ const pageCode: {
 
 let preloaded = false
 /**
- * Starts the first screen's code and, for an open import, its data, once per page.
+ * Starts the first screen's code and, for an open import, its staged table, once per page.
  *
  * @category programs
  */
@@ -81,12 +81,7 @@ export const preload = () => {
     O.flatMap(opened, () => stepInAddress(search))
   ))
     prefetchChunk(load)
-  // The import page's and the breadcrumb's atoms (`importViewShownOf`, `importTableOf`) take these answers on their first
-  // request (`takeEarly`): asked for now, they are on their way before the page's code has loaded. Nothing else asks.
-  // Only an id the page itself would ask for: anything else there names no import (`importInAddress`).
+  // The staged table has a stable GET address. Review asks the member API for decisions once its client loads.
   const asked = importInAddress(search).id
-  if (O.isSome(asked)) {
-    early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}`)
-    early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}/table`)
-  }
+  if (O.isSome(asked)) early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}/table`)
 }

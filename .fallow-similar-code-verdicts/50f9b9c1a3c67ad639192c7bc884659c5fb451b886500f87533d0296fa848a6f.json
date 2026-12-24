@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50f9b9c1a3c67ad639192c7bc884659c5fb451b886500f87533d0296fa848a6f",
+  "review_key": "similar-code:review:v1:bf5941533025f9dd0e1b81deb0742a92668ca802e0cf9b87bb253f348247a6b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The erase worker fixture returns a hexadecimal digest of an ArrayBuffer-backed byte array. The Vite build accepts text or binary assets and returns raw bytes for the manifest encoders."
+}

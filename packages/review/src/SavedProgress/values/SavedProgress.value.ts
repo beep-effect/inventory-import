@@ -35,6 +35,7 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_0
  * Everything a screen keeps for one person: the step, the file, the unticked rows, and a count to offer "Continue"
  * by. Version 2: the decisions and their history are read from the server, so they are not here.
  *
+ * @see {@link SavedProgress.Encoded} for fields such as `version` and `step`
  * @category models
  */
 export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: unique symbol }>()(
@@ -84,6 +85,7 @@ export declare namespace SavedProgress {
   /**
    * `SavedProgress` as it is stored.
    *
+   * @see {@link SavedProgress} for the schema that checks fields such as `version` and `step`
    * @category models
    */
   export interface Encoded {

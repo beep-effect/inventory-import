@@ -27,10 +27,7 @@ const isBetweenMoments = S.makeIsBetween({ order: DateTime.Order })
 
 /** The text is the one this schema writes for its moment: UTC, milliseconds, `Z`, nothing else. */
 const isWrittenForm = (text: string): boolean =>
-  O.match(DateTime.make(text), {
-    onNone: () => false,
-    onSome: (moment) => moment.pipe(DateTime.toUtc, DateTime.formatIso) === text
-  })
+  O.exists(DateTime.make(text), (moment) => moment.pipe(DateTime.toUtc, DateTime.formatIso) === text)
 
 const WrittenText = S.String.check(
   S.makeFilter(isWrittenForm, {
@@ -61,6 +58,7 @@ const WrittenText = S.String.check(
  * encoded.before // => cutoff
  * ```
  *
+ * @see {@link D1Instant.Encoded} for the d1 instant supplied as a string
  * @category models
  */
 export const D1Instant = WrittenText.pipe(S.decodeTo(S.DateTimeUtc, SchemaTransformation.dateTimeUtcFromString))
@@ -90,6 +88,7 @@ export declare namespace D1Instant {
   /**
    * The canonical UTC instant stored as ISO 8601 text.
    *
+   * @see {@link D1Instant} for the schema that checks the d1 instant supplied as a string
    * @category models
    */
   export type Encoded = string

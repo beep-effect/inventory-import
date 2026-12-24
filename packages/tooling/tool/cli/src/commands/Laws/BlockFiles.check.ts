@@ -45,7 +45,7 @@
  * `.rejection.ts` or `.context.ts` that declares none of its own is not refused for that, and is left to review.
  *
  * Every ending and layer comes from the registry of kinds (`Kinds.schema.ts`). In a
- * workspace whose `beep.layer` is `contract`, `domain`, `host` or `web`, each file under `src` but those under
+ * workspace whose `beep.layer` is `contract`, `domain`, `host`, `local` or `web`, each file under `src` but those under
  * `internal/` has an ending that names a kind its layer holds: a file with no ending, an ending that is no kind, one
  * that says what another kind says (`.store.ts`, a port's) and a kind of another layer are each refused. A host's and
  * a web's files are asked their ending and their imports only.
@@ -167,6 +167,7 @@ export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "st
  *
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
  *
+ * @see {@link BlockFilesFinding.Encoded} for the input alternatives including `Held.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const BlockFilesFinding = S.TaggedUnion({
@@ -550,6 +551,7 @@ export declare namespace BlockFilesFinding {
   /**
    * The encoded form accepted by the `BlockFilesFinding` schema.
    *
+   * @see {@link BlockFilesFinding} for the schema that distinguishes the cases including `Held.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =
@@ -799,8 +801,8 @@ const holders = (heldBy: ReadonlyArray<Layer>): string =>
       A.isReadonlyArrayEmpty(init) ? `the ${last}` : `the ${A.join(init, ", the ")} or the ${last}`
   })
 
-/** The four layers of a context, whose refusal names the package of the context a file moves to. */
-const inContext: ReadonlyArray<Layer> = ["contract", "domain", "host", "web"]
+/** The layers of a context, whose refusal names the package of the context a file moves to. */
+const inContext: ReadonlyArray<Layer> = ["contract", "domain", "host", "local", "web"]
 
 /**
  * What the registry refuses of a file's ending in its layer, when it refuses anything; `ui` says the file is UI

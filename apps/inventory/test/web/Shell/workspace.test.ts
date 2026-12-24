@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -188,12 +189,22 @@ describe("the workspace", () => {
 })
 
 it.live(
-  "prefetches the screen named by an import address at Review or Result",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
+  "prefetches the named screen and hands off only the staged table, once",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const path = "/api/v1/imports/00000000-0000-4000-8000-000000000198"
+    const review = openPage({ ...pageStart(), at: "/?import=00000000-0000-4000-8000-000000000198&step=review" })
     vi.resetModules()
     const { preload } = yield* Effect.promise(() => import("../../../src/web/Shell/Preload.browser.ts"))
+    const { takeEarly } = yield* Effect.promise(() => import("@inventory/client/Early.browser"))
     preload()
+    const table = yield* Effect.fromOption(takeEarly(`${path}/table`)).pipe(Effect.orDie)
+    yield* settle
+    expect(A.map(review.asked, (request) => request.path)).toEqual([`${path}/table`])
+    answerAt(review, 0, "{}", 200)
+    const response = yield* table.pipe(Effect.orDie)
+    expect(response.status).toBe(200)
+    expect(takeEarly(`${path}/table`)).toEqual(O.none())
+    expect(takeEarly(path)).toEqual(O.none())
     yield* Effect.promise(() => vi.dynamicImportSettled())
     expect(loadedReview).toHaveBeenCalledOnce()
     expect(loadedResult).not.toHaveBeenCalled()
@@ -203,7 +214,10 @@ it.live(
     const reviewOnResult = vi.fn(() => ({ ReviewStep: () => "THE REVIEW" }))
     vi.doMock("@inventory/catalog-web/Review/ReviewStep.screen", reviewOnResult)
     const resultPage = yield* Effect.promise(() => import("../../../src/web/Shell/Preload.browser.ts"))
+    const resultRequests = yield* Effect.promise(() => import("@inventory/client/Early.browser"))
     resultPage.preload()
+    expect(resultRequests.takeEarly(path)).toEqual(O.none())
+    resultRequests.forgetEarly()
     yield* Effect.promise(() => vi.dynamicImportSettled())
     expect(loadedResult).toHaveBeenCalledOnce()
     expect(reviewOnResult).not.toHaveBeenCalled()

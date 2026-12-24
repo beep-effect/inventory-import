@@ -105,6 +105,7 @@ export declare namespace WorkspaceRepository {
  *
  * The families `create-package` makes a package of: each repeats, so a second package of it is ordinary.
  *
+ * @see {@link Family.Encoded} for the input alternatives including `"context"` and `"drivers"`
  * @category models
  */
 // literal-case: the beep.family words people write in each package.json
@@ -118,6 +119,7 @@ export declare namespace Family {
   /**
    * `Family` encodes as `"context"`, `"drivers"`, `"foundation"`, `"tooling"`, or `"ui-system"`.
    *
+   * @see {@link Family} for the schema that distinguishes the cases including `"context"` and `"drivers"`
    * @category models
    */
   export type Encoded = "context" | "drivers" | "foundation" | "tooling" | "ui-system"
@@ -131,6 +133,7 @@ export declare namespace Family {
  * The families with one package each, which the command refuses: there is one kernel, one infrastructure, one
  * ontology and one client.
  *
+ * @see {@link Singleton.Encoded} for the input alternatives including `"kernel"` and `"infra"`
  * @category models
  */
 // literal-case: the beep.family words people write in each package.json
@@ -142,6 +145,7 @@ export declare namespace Singleton {
   /**
    * `Singleton` encodes as `"kernel"`, `"infra"`, `"ontology"`, or `"web-kit"`.
    *
+   * @see {@link Singleton} for the schema that distinguishes the cases including `"kernel"` and `"infra"`
    * @category models
    */
   export type Encoded = "kernel" | "infra" | "ontology" | "web-kit"
@@ -155,6 +159,9 @@ export declare namespace Singleton {
  * Every name `--family` takes: the offered families, the singletons and `app`, so each refused one is refused with
  * its own sentence and a name that is none of them by the flag itself, with the allowed values.
  *
+ * {@link Family} lists the package families and {@link Singleton} lists names for individual packages.
+ *
+ * @see {@link FamilyName.Encoded} for the input alternatives including `Family.Encoded` and `Singleton.Encoded`
  * @category models
  */
 // literal-case: typed on the command line (`create-package --family`) and written to package.json beep.family
@@ -175,32 +182,36 @@ export declare namespace FamilyName {
   /**
    * The encoded form accepted by the `FamilyName` schema.
    *
+   * @see {@link FamilyName} for the schema that distinguishes the cases including {@link Family.Encoded} and {@link Singleton.Encoded}
    * @category models
    */
   export type Encoded = Family.Encoded | Singleton.Encoded | "app"
 }
 
 /**
- * A layer of a context: contract, domain, host or web
+ * A layer of a context: contract, domain, host, local or web
  *
  * **Details**
  *
  * The four layers of a context, as a context package's `beep.layer` names them.
  *
+ * @see {@link ContextLayer.Encoded} for the input alternatives including `"contract"` and `"domain"`
+ * @see {@link BeepBlock} for where a context package declares its layer
  * @category models
  */
 // literal-case: the beep.layer words people write in each package.json, the context folder names too
-export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
-  $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
+export const ContextLayer = LiteralKit(["contract", "domain", "host", "local", "web"]).pipe(
+  $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host, local or web" })
 )
 export type ContextLayer = typeof ContextLayer.Type
 export declare namespace ContextLayer {
   /**
-   * `ContextLayer` encodes as `"contract"`, `"domain"`, `"host"`, or `"web"`.
+   * `ContextLayer` encodes as `"contract"`, `"domain"`, `"host"`, `"local"`, or `"web"`.
    *
+   * @see {@link ContextLayer} for the schema that distinguishes the cases including `"contract"` and `"domain"`
    * @category models
    */
-  export type Encoded = "contract" | "domain" | "host" | "web"
+  export type Encoded = "contract" | "domain" | "host" | "local" | "web"
 }
 
 /**
@@ -211,6 +222,7 @@ export declare namespace ContextLayer {
  * The layers of a ui-system package, as the two there are name them: the review kit takes endings, and `ui` is a
  * library. The naming law reads this classification through `layerOf`.
  *
+ * @see {@link UiSystemLayer.Encoded} for the input alternatives `"review"` and `"library"`
  * @category models
  */
 // literal-case: the beep.layer words people write in each package.json
@@ -222,6 +234,7 @@ export declare namespace UiSystemLayer {
   /**
    * `UiSystemLayer` encodes as `"review"` or `"library"`.
    *
+   * @see {@link UiSystemLayer} for the schema that distinguishes the cases `"review"` and `"library"`
    * @category models
    */
   export type Encoded = "review" | "library"
@@ -236,6 +249,9 @@ const names = S.Record(S.String, S.Unknown)
  *
  * The `beep` block of a workspace's `package.json`: what kind of package it is, for the boundaries rule.
  *
+ * The layer names come from {@link ContextLayer} for contexts and {@link UiSystemLayer} for UI packages.
+ *
+ * @see {@link BeepBlock.Encoded} for fields such as `family` and `context`
  * @category models
  */
 export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbol }>($I.id("BeepBlock"))(
@@ -251,7 +267,9 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
       S.withConstructorDefault(Effect.succeedNone)
     ),
     layer: S.String.pipe(
-      S.annotateKey({ description: "contract, domain, host or web of a context; review or library of ui-system" }),
+      S.annotateKey({
+        description: "contract, domain, host, local or web of a context; review or library of ui-system"
+      }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
@@ -274,6 +292,7 @@ export declare namespace BeepBlock {
   /**
    * The encoded value of `BeepBlock`, written out.
    *
+   * @see {@link BeepBlock} for the schema that checks fields such as `family` and `context`
    * @category models
    */
   export interface Encoded {
@@ -291,6 +310,8 @@ export declare namespace BeepBlock {
  *
  * The parts of a `package.json` the rules read. Everything else in the file is ignored.
  *
+ * @see {@link Manifest.Encoded} for fields such as `beep` and `name`
+ * @see {@link BeepBlock} for the repository metadata in the `beep` field
  * @category models
  */
 export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I.id("Manifest"))(
@@ -371,6 +392,7 @@ export declare namespace Manifest {
   /**
    * The encoded value of `Manifest`, written out.
    *
+   * @see {@link Manifest} for the schema that checks fields such as `beep` and `name`
    * @category models
    */
   export interface Encoded {
@@ -394,6 +416,7 @@ export declare namespace Manifest {
  *
  * A package's `strict-ceiling.json`: the recorded count of the four style findings its own code still has.
  *
+ * @see {@link StrictCeiling.Encoded} for fields such as `project` and `own`
  * @category models
  */
 export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: unique symbol }>($I.id("StrictCeiling"))(
@@ -417,6 +440,7 @@ export declare namespace StrictCeiling {
   /**
    * The encoded value of `StrictCeiling`, written out.
    *
+   * @see {@link StrictCeiling} for the schema that checks fields such as `project` and `own`
    * @category models
    */
   export interface Encoded {

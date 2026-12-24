@@ -73,6 +73,7 @@ export declare namespace ThreadShow {
 /**
  * One message for a T3 thread: the thread and the text
  *
+ * @see {@link ThreadPost.Encoded} for the `threadId` and `message` fields
  * @category models
  */
 export class ThreadPost extends S.Opaque<ThreadPost, { readonly brand: unique symbol }>()(
@@ -88,6 +89,7 @@ export declare namespace ThreadPost {
   /**
    * The encoded form accepted by the `ThreadPost` schema.
    *
+   * @see {@link ThreadPost} for the schema that checks the `threadId` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -99,6 +101,7 @@ export declare namespace ThreadPost {
 /**
  * The holder a sweep is sent to: its generation, its thread and its machine
  *
+ * @see {@link SweepTarget.Encoded} for fields such as `generation` and `threadId`
  * @category models
  */
 export class SweepTarget extends S.Opaque<SweepTarget, { readonly brand: unique symbol }>()(
@@ -119,6 +122,7 @@ export declare namespace SweepTarget {
   /**
    * The encoded form accepted by the `SweepTarget` schema.
    *
+   * @see {@link SweepTarget} for the schema that checks fields such as `generation` and `threadId`
    * @category models
    */
   export interface Encoded {
@@ -142,6 +146,7 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or g
  * and `Lapsed` when nobody holds the current generation; `NoThread` when the holder's record names no T3 thread;
  * `RecordUnread` when the record could not be read; `SendFailed` when the T3 CLI could not deliver it.
  *
+ * @see {@link SweepDelivery.Encoded} for the cases tagged `Sent` and `NoHolder` among others
  * @category models
  */
 export const SweepDelivery = S.TaggedUnion({
@@ -164,6 +169,7 @@ export declare namespace SweepDelivery {
   /**
    * What became of one sweep's delivery, written out
    *
+   * @see {@link SweepDelivery} for the schema that checks the cases tagged `Sent` and `NoHolder` among others
    * @category models
    */
   export type Encoded =
@@ -194,6 +200,7 @@ export declare namespace SweepDelivery {
  *
  * `successor` is what became of filling the lease, present only when the delivery found it lapsed.
  *
+ * @see {@link OrchestratorDelivery.Encoded} for fields such as `report` and `delivery`
  * @category models
  */
 export class OrchestratorDelivery extends S.Opaque<OrchestratorDelivery, { readonly brand: unique symbol }>()(
@@ -214,6 +221,7 @@ export declare namespace OrchestratorDelivery {
   /**
    * The encoded form accepted by the `OrchestratorDelivery` schema.
    *
+   * @see {@link OrchestratorDelivery} for the schema that checks fields such as `report` and `delivery`
    * @category models
    */
   export interface Encoded {
@@ -231,6 +239,7 @@ export declare namespace OrchestratorDelivery {
  * `root` is the clone's root, where `bun run beep` is run; `t3Cli` is `T3CODE_CLI_PATH` as the installing shell had
  * it, carried into the service so the send finds the CLI.
  *
+ * @see {@link TimerSetting.Encoded} for the `root` and `t3Cli` fields
  * @category models
  */
 export class TimerSetting extends S.Opaque<TimerSetting, { readonly brand: unique symbol }>()(
@@ -253,6 +262,7 @@ export declare namespace TimerSetting {
   /**
    * The encoded form accepted by the `TimerSetting` schema.
    *
+   * @see {@link TimerSetting} for the schema that checks the `root` and `t3Cli` fields
    * @category models
    */
   export interface Encoded {
@@ -264,6 +274,7 @@ export declare namespace TimerSetting {
 /**
  * One systemd user unit file of the sweep's timer: its name and its text
  *
+ * @see {@link TimerUnitFile.Encoded} for the `name` and `text` fields
  * @category models
  */
 export class TimerUnitFile extends S.Opaque<TimerUnitFile, { readonly brand: unique symbol }>()(
@@ -283,6 +294,7 @@ export declare namespace TimerUnitFile {
   /**
    * The encoded form accepted by the `TimerUnitFile` schema.
    *
+   * @see {@link TimerUnitFile} for the schema that checks the `name` and `text` fields
    * @category models
    */
   export interface Encoded {
@@ -298,6 +310,7 @@ export declare namespace TimerUnitFile {
  *
  * `Missing` when there is no file, `Matches` when its text is the same, `Differs` otherwise.
  *
+ * @see {@link TimerFileState.Encoded} for the accepted timer file state values
  * @category models
  */
 export const TimerFileState = LiteralKit(["Missing", "Matches", "Differs"]).pipe(
@@ -310,6 +323,7 @@ export declare namespace TimerFileState {
   /**
    * The encoded form accepted by the `TimerFileState` schema.
    *
+   * @see {@link TimerFileState} for the schema that checks the accepted timer file state values
    * @category models
    */
   export type Encoded = TimerFileState

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ef2396da9f16355f0fbed0c3f633df3841220628ad34f8e3604981670f16dc3",
+  "review_key": "similar-code:review:v1:b761a2b7537fe39d749ff06fbf44b00b053f6db8719a964beb8a0a7e308523bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowCardAnswers stacks a queue card's touch-sized buttons, with a Reject of the proposed fix. EditableRowAnswers draws a grid row's small main answer beside a quiet Leave out, which shows only on hover or focus when the row has no problem and the person has not decided it, and hands the caller's own answers to OtherRowAnswers."
+}

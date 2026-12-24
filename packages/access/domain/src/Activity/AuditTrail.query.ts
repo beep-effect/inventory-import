@@ -1,6 +1,6 @@
 /**
  * The organization's audit trail as the Activity page reads it, asked as a question of the access model: the newest
- * 500 lines, newest first, unpaged, worded in English. One answer: the page shows the newest 500 and no more.
+ * 500 lines, newest first, unpaged, worded for the reader. Requests without a reader get English.
  *
  * **Details**
  *
@@ -17,8 +17,15 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
+
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
 
 import * as AuditTrailRead from "@inventory/access-contract/Activity/AuditTrail.read"
 import type { Activity } from "@inventory/kernel/Activity"
@@ -45,6 +52,7 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 export class AuditTrail extends Domain.Query(
   "AuditTrail",
   {
+    input: { reader: Reader.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)) },
     success: AuditTrailRead.AuditTrail,
     waitsFor: [MemberRows],
     middleware: [Session],
@@ -64,13 +72,19 @@ export class AuditTrail extends Domain.Query(
 export const AuditTrailLive = AuditTrail.toLayer(
   Effect.gen(function* () {
     const store = yield* AuditTrailStore
-    return Effect.fn("AuditTrail.read")(function* (): Effect.fn.Return<
+    return Effect.fn("AuditTrail.read")(function* ({
+      reader
+    }: Domain.Query.InputOf<typeof AuditTrail>): Effect.fn.Return<
       ReadonlyArray<Activity>,
       StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* CurrentActor
-      return yield* store.recent(actor.organizationId)
+      const words = O.match(reader, {
+        onNone: () => English.words,
+        onSome: (current) => wordsFor(Formatters.make(current))
+      })
+      return yield* store.recent({ organization: actor.organizationId, words })
     })
   })
 )

@@ -1,6 +1,6 @@
 /**
- * The contract of SHACL validation: bounded shapes, the request and result, each finding by its severity, and the
- * failure of a service that validates an RDF dataset. A driver implements it; this module holds no engine.
+ * {@link ShaclValidationService} checks an RDF dataset against bounded shapes. This module defines the
+ * request, the report with findings by severity and the errors a driver can return.
  *
  * @packageDocumentation
  */
@@ -43,6 +43,7 @@ const ShaclSeverityDefinition = LiteralKit(["Info", "Warning", "Violation"])
  * ShaclSeverity.is.Violation("Violation") // => true
  * ```
  *
+ * @see {@link ShaclSeverity.Encoded} for the three severity labels on a finding
  * @category models
  */
 export const ShaclSeverity = ShaclSeverityDefinition.pipe(
@@ -57,6 +58,7 @@ export declare namespace ShaclSeverity {
   /**
    * Encoded string literal for {@link ShaclSeverity}.
    *
+   * @see {@link ShaclSeverity} for the schema that recognizes severity labels
    * @category models
    */
   export type Encoded = "Info" | "Warning" | "Violation"
@@ -84,6 +86,7 @@ export declare namespace ShaclSeverity {
  * shape.path.value // => "https://example.com/name"
  * ```
  *
+ * @see {@link ShaclPropertyShape.Encoded} for the path and optional constraints on its values
  * @category models
  */
 export class ShaclPropertyShape extends S.Opaque<ShaclPropertyShape, { readonly brand: unique symbol }>()(
@@ -111,6 +114,7 @@ export declare namespace ShaclPropertyShape {
   /**
    * Wire shape of a {@link ShaclPropertyShape}.
    *
+   * @see {@link ShaclPropertyShape} for the schema that checks property counts and RDF terms
    * @category models
    */
   export interface Encoded {
@@ -143,6 +147,8 @@ export declare namespace ShaclPropertyShape {
  * Result.isSuccess(shape) // => true
  * ```
  *
+ * @see {@link ShaclNodeShape.Encoded} for the target and its property constraints
+ * @see {@link ShaclPropertyShape} for the constraints checked on each path
  * @category models
  */
 export class ShaclNodeShape extends S.Opaque<ShaclNodeShape, { readonly brand: unique symbol }>()(
@@ -169,6 +175,7 @@ export declare namespace ShaclNodeShape {
   /**
    * Wire shape of a {@link ShaclNodeShape}.
    *
+   * @see {@link ShaclNodeShape} for the schema that reads a node shape
    * @category models
    */
   export interface Encoded {
@@ -212,6 +219,7 @@ const makeShaclValidationViolationMember = <Severity extends ShaclSeverity>(seve
  * finding.severity // => "Violation"
  * ```
  *
+ * @see {@link ShaclValidationViolation.Encoded} for the fields recorded for each finding
  * @category models
  */
 export const ShaclValidationViolation = ShaclSeverityDefinition.mapMembers(([info, warning, violation]) =>
@@ -237,6 +245,7 @@ export declare namespace ShaclValidationViolation {
   /**
    * Wire shape of one finding of the given severity.
    *
+   * @see {@link ShaclValidationViolation.Encoded} for the union of all three severities
    * @category models
    */
   export interface Finding<Severity extends ShaclSeverity.Encoded> {
@@ -252,6 +261,7 @@ export declare namespace ShaclValidationViolation {
   /**
    * Wire shape of a {@link ShaclValidationViolation}.
    *
+   * @see {@link ShaclValidationViolation} for the schema that distinguishes findings by severity
    * @category models
    */
   export type Encoded = Finding<"Info"> | Finding<"Warning"> | Finding<"Violation">
@@ -275,6 +285,7 @@ export declare namespace ShaclValidationViolation {
  * request.shapes // => []
  * ```
  *
+ * @see {@link ShaclValidationRequest.Encoded} for the dataset, shapes and optional result limit
  * @category models
  */
 export class ShaclValidationRequest extends S.Opaque<ShaclValidationRequest, { readonly brand: unique symbol }>()(
@@ -300,6 +311,7 @@ export declare namespace ShaclValidationRequest {
   /**
    * Wire shape of a {@link ShaclValidationRequest}.
    *
+   * @see {@link ShaclValidationRequest} for the schema that reads shapes and bounds the result count
    * @category models
    */
   export interface Encoded {
@@ -322,6 +334,9 @@ export declare namespace ShaclValidationRequest {
  * result.conforms // => true
  * ```
  *
+ * @see {@link ShaclValidationResult.Encoded} for the conformance flag, findings and truncation flag
+ * @see {@link ShaclValidationViolation} for the contents of each finding
+ * @see {@link ShaclValidationError} for failures that prevent a report
  * @category models
  */
 export class ShaclValidationResult extends S.Opaque<ShaclValidationResult, { readonly brand: unique symbol }>()(
@@ -344,6 +359,7 @@ export declare namespace ShaclValidationResult {
   /**
    * Wire shape of a {@link ShaclValidationResult}.
    *
+   * @see {@link ShaclValidationResult} for the schema that checks each reported finding
    * @category models
    */
   export interface Encoded {
@@ -364,6 +380,7 @@ export declare namespace ShaclValidationResult {
  * ShaclValidationErrorReason.is.InvalidShape("InvalidShape") // => true
  * ```
  *
+ * @see {@link ShaclValidationErrorReason.Encoded} for the two failure codes
  * @category models
  */
 export const ShaclValidationErrorReason = LiteralKit(["InvalidShape", "EngineFailure"]).pipe(
@@ -382,6 +399,7 @@ export declare namespace ShaclValidationErrorReason {
   /**
    * Encoded string literal for {@link ShaclValidationErrorReason}.
    *
+   * @see {@link ShaclValidationErrorReason} for the distinction between invalid shapes and engine failures
    * @category models
    */
   export type Encoded = "InvalidShape" | "EngineFailure"
@@ -402,6 +420,7 @@ export declare namespace ShaclValidationErrorReason {
  * error.reason // => "InvalidShape"
  * ```
  *
+ * @see {@link ShaclValidationError.Encoded} for the validation failure tag, reason and message
  * @category errors
  */
 export class ShaclValidationError extends S.TaggedError<ShaclValidationError, { readonly brand: unique symbol }>(
@@ -427,6 +446,7 @@ export declare namespace ShaclValidationError {
   /**
    * Wire shape of a {@link ShaclValidationError}.
    *
+   * @see {@link ShaclValidationError} for the typed failure returned when validation cannot finish
    * @category models
    */
   export interface Encoded {
@@ -439,6 +459,7 @@ export declare namespace ShaclValidationError {
 /**
  * SHACL validation service contract shape: validate a dataset against shapes.
  *
+ * @see {@link ShaclValidationService} for the service tag a validation driver provides
  * @category services
  */
 export interface ShaclValidationServiceShape {
@@ -472,6 +493,7 @@ export interface ShaclValidationServiceShape {
  * result.conforms // => true
  * ```
  *
+ * @see {@link ShaclValidationServiceShape} for the input and outcomes of validate
  * @category services
  */
 export class ShaclValidationService extends Context.Service<ShaclValidationService, ShaclValidationServiceShape>()(

@@ -29,7 +29,7 @@ import { $I } from "../../internal/identity.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
 /**
- * A layer of a context: contract, domain, host or web
+ * A layer of a context: contract, domain, host, local or web
  *
  * @category models
  */
@@ -63,10 +63,11 @@ export { UiSystemLayer }
  *
  * Every value `--layer` takes: a context's four and a ui-system package's two.
  *
+ * @see {@link LayerName.Encoded} for the input alternatives `ContextLayer.Encoded` and `UiSystemLayer.Encoded`
  * @category models
  */
 // literal-case: typed on the command line (`create-package --layer`) and written to package.json beep.layer
-export const LayerName = LiteralKit(["contract", "domain", "host", "web", "review", "library"]).pipe(
+export const LayerName = LiteralKit(["contract", "domain", "host", "local", "web", "review", "library"]).pipe(
   $I.annotate("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
 export type LayerName = typeof LayerName.Type
@@ -74,6 +75,7 @@ export declare namespace LayerName {
   /**
    * The encoded form accepted by the `LayerName` schema.
    *
+   * @see {@link LayerName} for the schema that distinguishes the cases `ContextLayer.Encoded` and `UiSystemLayer.Encoded`
    * @category models
    */
   export type Encoded = ContextLayer.Encoded | UiSystemLayer.Encoded
@@ -88,6 +90,7 @@ export declare namespace LayerName {
  * capability package is a technical capability with behaviour at run time: it may run in any runtime, and one that
  * uses Node is never imported by Worker or browser code.
  *
+ * @see {@link FoundationKind.Encoded} for the input alternatives including `"browser"` and `"capability"`
  * @category models
  */
 // decision: create-package-offers-a-foundation-kind-browser
@@ -103,6 +106,7 @@ export declare namespace FoundationKind {
   /**
    * `FoundationKind` encodes as `"browser"`, `"capability"`, `"modeling"`, `"primitive"`, `"testing"`, or `"typing"`.
    *
+   * @see {@link FoundationKind} for the schema that distinguishes the cases including `"browser"` and `"capability"`
    * @category models
    */
   export type Encoded = "browser" | "capability" | "modeling" | "primitive" | "testing" | "typing"
@@ -117,6 +121,8 @@ export declare namespace FoundationKind {
  * model), in the browser with no screens (a foundation package of the kind `browser`), or in the browser with screens
  * (a context's web layer and a ui-system package).
  *
+ * @see {@link PackageRuns.Encoded} for the input alternatives including `"Node"` and `"Browser"`
+ * @see {@link FoundationKind} for the foundation categories that determine the runtime
  * @category models
  */
 export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
@@ -129,6 +135,7 @@ export declare namespace PackageRuns {
   /**
    * The encoded value of `PackageRuns`, written out.
    *
+   * @see {@link PackageRuns} for the schema that distinguishes the cases including `"Node"` and `"Browser"`
    * @category models
    */
   export type Encoded = "Node" | "Browser" | "Screens"
@@ -142,6 +149,7 @@ export declare namespace PackageRuns {
  * A package's own name, or a context's: small letters and digits in words joined by single hyphens,
  * starting with a letter, at most 40 characters.
  *
+ * @see {@link PackageName.Encoded} for the package name supplied as a string
  * @category models
  */
 export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
@@ -155,6 +163,7 @@ export declare namespace PackageName {
   /**
    * The encoded value of `PackageName`, written out.
    *
+   * @see {@link PackageName} for the schema that checks the package name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -163,6 +172,7 @@ export declare namespace PackageName {
 /**
  * When to use the package, on one line
  *
+ * @see {@link PackageDescription.Encoded} for the package description supplied as a string
  * @category models
  */
 export const PackageDescription = S.Trim.check(S.isPattern(/^[^\r\n]+$/)).pipe(
@@ -174,6 +184,7 @@ export declare namespace PackageDescription {
   /**
    * The description before trimming.
    *
+   * @see {@link PackageDescription} for the schema that checks the package description supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -186,6 +197,10 @@ export declare namespace PackageDescription {
  *
  * What the command is asked: its flags, the family, layer and kind each from its closed list, before anything is checked against the family.
  *
+ * @see {@link PackageRequest.Encoded} for fields such as `name` and `family`
+ * @see {@link FamilyName} for the available package families
+ * @see {@link FoundationKind} for the kinds of foundation package
+ * @see {@link LayerName} for the layer names for context and UI packages
  * @category models
  */
 export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: unique symbol }>()(
@@ -219,6 +234,7 @@ export declare namespace PackageRequest {
   /**
    * The encoded value of `PackageRequest`, written out.
    *
+   * @see {@link PackageRequest} for the schema that checks fields such as `name` and `family`
    * @category models
    */
   export interface Encoded {
@@ -247,6 +263,7 @@ const firstModule = ModuleName.pipe(
  *
  * A layer of a context: `@inventory/<context>-<layer>` nested under the context by layer.
  *
+ * @see {@link ContextPackage.Encoded} for fields such as `family` and `context`
  * @category models
  */
 export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: unique symbol }>()(
@@ -262,6 +279,7 @@ export declare namespace ContextPackage {
   /**
    * The encoded value of `ContextPackage`, written out.
    *
+   * @see {@link ContextPackage} for the schema that checks fields such as `family` and `context`
    * @category models
    */
   export interface Encoded {
@@ -279,6 +297,7 @@ export declare namespace ContextPackage {
  *
  * A driver: `@beep/<name>` in its own driver folder.
  *
+ * @see {@link DriversPackage.Encoded} for the `family` and `name` fields
  * @category models
  */
 export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: unique symbol }>()(
@@ -291,6 +310,7 @@ export declare namespace DriversPackage {
   /**
    * The encoded value of `DriversPackage`, written out.
    *
+   * @see {@link DriversPackage} for the schema that checks the `family` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -306,6 +326,8 @@ export declare namespace DriversPackage {
  *
  * A foundation library: `@beep/<name>` under its foundation kind.
  *
+ * @see {@link FoundationPackage.Encoded} for fields such as `family` and `name`
+ * @see {@link FoundationKind} for the permitted foundation categories
  * @category models
  */
 export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly brand: unique symbol }>()(
@@ -320,6 +342,7 @@ export declare namespace FoundationPackage {
   /**
    * The encoded value of `FoundationPackage`, written out.
    *
+   * @see {@link FoundationPackage} for the schema that checks fields such as `family` and `name`
    * @category models
    */
   export interface Encoded {
@@ -336,6 +359,7 @@ export declare namespace FoundationPackage {
  *
  * A tool of the repository: `@beep/<name>` in its own tooling folder, beside the repository's CLI.
  *
+ * @see {@link ToolingPackage.Encoded} for the `family` and `name` fields
  * @category models
  */
 export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: unique symbol }>()(
@@ -348,6 +372,7 @@ export declare namespace ToolingPackage {
   /**
    * The encoded value of `ToolingPackage`, written out.
    *
+   * @see {@link ToolingPackage} for the schema that checks the `family` and `name` fields
    * @category models
    */
   export interface Encoded {
@@ -363,6 +388,7 @@ export declare namespace ToolingPackage {
  *
  * A package of the design system: `@inventory/<name>` in the UI system.
  *
+ * @see {@link UiSystemPackage.Encoded} for fields such as `family` and `name`
  * @category models
  */
 export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand: unique symbol }>()(
@@ -378,6 +404,7 @@ export declare namespace UiSystemPackage {
   /**
    * The encoded value of `UiSystemPackage`, written out.
    *
+   * @see {@link UiSystemPackage} for the schema that checks fields such as `family` and `name`
    * @category models
    */
   export interface Encoded {
@@ -395,6 +422,12 @@ export declare namespace UiSystemPackage {
  *
  * The one package a run makes, a case for each family.
  *
+ * @see {@link PackageTarget.Encoded} for the input alternatives including `ContextPackage.Encoded` and `DriversPackage.Encoded`
+ * @see {@link UiSystemPackage} for the fields that identify a UI component
+ * @see {@link ToolingPackage} for the fields that identify a tool
+ * @see {@link FoundationPackage} for the fields that identify a foundation module
+ * @see {@link DriversPackage} for the fields that identify a driver
+ * @see {@link ContextPackage} for the fields that identify a context layer
  * @category models
  */
 export const PackageTarget = Family.mapMembers(() =>
@@ -471,6 +504,7 @@ export declare namespace PackageTarget {
   /**
    * The encoded value of `PackageTarget`, written out.
    *
+   * @see {@link PackageTarget} for the schema that distinguishes the cases including `ContextPackage.Encoded` and `DriversPackage.Encoded`
    * @category models
    */
   export type Encoded =
@@ -491,6 +525,7 @@ const names = S.Record(S.String, S.String)
  * The `beep` block of a new package's `package.json`: its family, its context, layer or kind where the family has
  * one, and the modules of a package with module folders, its first one listed.
  *
+ * @see {@link BeepMeta.Encoded} for fields such as `family` and `context`
  * @category models
  */
 export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol }>()(
@@ -522,6 +557,7 @@ export declare namespace BeepMeta {
   /**
    * The encoded value of `BeepMeta`, written out.
    *
+   * @see {@link BeepMeta} for the schema that checks fields such as `family` and `context`
    * @category models
    */
   export interface Encoded {
@@ -540,6 +576,9 @@ export declare namespace BeepMeta {
  *
  * A new package's `package.json`, its keys in the order its siblings write them.
  *
+ * @see {@link PackageJson.Encoded} for the package fields including `name`, `version` and `type`
+ * @see {@link BeepMeta} for the fields under `beep`
+ * @see {@link PackageJsonText} for the formatted manifest written to disk
  * @category models
  */
 export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
@@ -573,6 +612,7 @@ export declare namespace PackageJson {
   /**
    * The encoded value of `PackageJson`, written out.
    *
+   * @see {@link PackageJson} for the schema that checks the entire package manifest
    * @category models
    */
   export interface Encoded {
@@ -598,8 +638,9 @@ export declare namespace PackageJson {
  *
  * **Details**
  *
- * `PackageJson` as the file's text: two spaces a level, as the formatter leaves a `package.json`.
+ * {@link PackageJson} as the file's text: two spaces a level, as the formatter leaves a `package.json`.
  *
+ * @see {@link PackageJsonText.Encoded} for the package json text supplied as a string
  * @category models
  */
 export const PackageJsonText = S.fromJsonString(PackageJson, { space: 2 }).pipe(
@@ -613,6 +654,7 @@ export declare namespace PackageJsonText {
   /**
    * The encoded value of `PackageJsonText`, written out.
    *
+   * @see {@link PackageJsonText} for the schema that checks the package json text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -629,6 +671,7 @@ const text = S.String.pipe(S.annotateKey({ description: "What to do, and where" 
  * What `create-package` says: the package, each file and root edit, what config-sync and the install did, and the
  * next steps a person takes.
  *
+ * @see {@link CreatePackageFinding.Encoded} for the input alternatives including `Planned.Encoded` and `File.Encoded`
  * @category models
  */
 export const CreatePackageFinding = S.TaggedUnion({
@@ -884,6 +927,7 @@ export declare namespace CreatePackageFinding {
   /**
    * The encoded form accepted by the `CreatePackageFinding` schema.
    *
+   * @see {@link CreatePackageFinding} for the schema that distinguishes the cases including `Planned.Encoded` and `File.Encoded`
    * @category models
    */
   export type Encoded =

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6efb143cd112ba9606d0502711edac5f37e9d51440b8832a41fb2d0d9e426a2",
+  "review_key": "similar-code:review:v1:7cb4daabe3d728c667a75dd53687d3fb4e91e334463f696a3afa503a8158a967",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both operations use update to serialize index writes. keepFile reserves a fresh identifier and verifies a Blob round trip. forgetMissing clears only a matching reservation with no Blob or committed revision."
+}

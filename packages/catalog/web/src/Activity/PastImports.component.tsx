@@ -81,7 +81,7 @@ export function PastImportsShort() {
   }
   const listed = past.data.pipe(
     O.map((data) => data.imports),
-    O.match({ onNone: A.empty, onSome: (imports) => imports })
+    O.getOrElse(A.empty)
   )
   if (A.isReadonlyArrayEmpty(listed)) return null
   const older = O.map(past.data, (data) => data.older)

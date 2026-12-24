@@ -50,6 +50,7 @@ const jsonLdBlankNodeIdentifierChecks = S.makeFilterGroup(
  * S.is(JsonLdKeyword)("@invalid") // => false
  * ```
  *
+ * @see {@link JsonLdKeyword.Encoded} for the reserved JSON-LD keyword strings
  * @category models
  */
 // literal-case: JSON-LD 1.1 keywords kept as published
@@ -74,6 +75,7 @@ export declare namespace JsonLdKeyword {
   /**
    * Wire shape of a {@link JsonLdKeyword}.
    *
+   * @see {@link JsonLdKeyword} for the schema that checks the reserved JSON-LD keyword strings
    * @category models
    */
   export type Encoded = "@base" | "@context" | "@graph" | "@id" | "@language" | "@type" | "@value" | "@vocab"
@@ -96,6 +98,7 @@ export declare namespace JsonLdKeyword {
  * Result.isSuccess(term) // => true
  * ```
  *
+ * @see {@link JsonLdTermDefinition.Encoded} for the term identifier and optional `@type`
  * @category models
  */
 export class JsonLdTermDefinition extends S.Opaque<JsonLdTermDefinition, { readonly brand: unique symbol }>()(
@@ -122,6 +125,7 @@ export declare namespace JsonLdTermDefinition {
   /**
    * Wire shape of a {@link JsonLdTermDefinition}.
    *
+   * @see {@link JsonLdTermDefinition} for the schema that checks the term identifier and optional `@type`
    * @category models
    */
   export interface Encoded {
@@ -150,6 +154,7 @@ export declare namespace JsonLdTermDefinition {
  * Result.isSuccess(context) // => true
  * ```
  *
+ * @see {@link JsonLdContext.Encoded} for the terms and optional `@base` and `@vocab` settings
  * @category models
  */
 export class JsonLdContext extends S.Opaque<JsonLdContext, { readonly brand: unique symbol }>()(
@@ -178,6 +183,7 @@ export declare namespace JsonLdContext {
   /**
    * Wire shape of a {@link JsonLdContext}.
    *
+   * @see {@link JsonLdContext} for how the schema checks the terms and optional `@base` and `@vocab` settings
    * @category models
    */
   export interface Encoded {
@@ -200,6 +206,7 @@ export declare namespace JsonLdContext {
  * Result.isSuccess(S.decodeResult(JsonLdBlankNodeIdentifier)("_:b0")) // => true
  * ```
  *
+ * @see {@link JsonLdBlankNodeIdentifier.Encoded} for the json ld blank node identifier supplied as a string
  * @category models
  */
 export const JsonLdBlankNodeIdentifier = S.String.check(jsonLdBlankNodeIdentifierChecks).pipe(
@@ -225,6 +232,7 @@ export declare namespace JsonLdBlankNodeIdentifier {
   /**
    * Wire shape of a {@link JsonLdBlankNodeIdentifier}.
    *
+   * @see {@link JsonLdBlankNodeIdentifier} for the schema that checks the json ld blank node identifier supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -243,6 +251,7 @@ export declare namespace JsonLdBlankNodeIdentifier {
  * Result.isSuccess(S.decodeResult(JsonLdNodeIdentifier)("https://example.org/person/alice")) // => true
  * ```
  *
+ * @see {@link JsonLdNodeIdentifier.Encoded} for the input alternatives `IRIReference.Encoded` and `JsonLdBlankNodeIdentifier.Encoded`
  * @category models
  */
 export const JsonLdNodeIdentifier = S.Union([IRIReference, JsonLdBlankNodeIdentifier]).pipe(
@@ -267,6 +276,7 @@ export declare namespace JsonLdNodeIdentifier {
   /**
    * Wire shape of a {@link JsonLdNodeIdentifier}.
    *
+   * @see {@link JsonLdNodeIdentifier} for the schema that distinguishes the cases `IRIReference.Encoded` and `JsonLdBlankNodeIdentifier.Encoded`
    * @category models
    */
   export type Encoded = IRIReference.Encoded | JsonLdBlankNodeIdentifier.Encoded
@@ -299,6 +309,7 @@ const JsonLdDecoded = Data.taggedEnum<JsonLdDecodedValue>()
  * Result.isSuccess(reference) // => true
  * ```
  *
+ * @see {@link JsonLdReferenceValue.Encoded} for the node reference in `@id`
  * @category models
  */
 export class JsonLdReferenceValue extends S.Opaque<JsonLdReferenceValue, { readonly brand: unique symbol }>()(
@@ -339,6 +350,7 @@ export declare namespace JsonLdReferenceValue {
   /**
    * Wire shape of a {@link JsonLdReferenceValue}.
    *
+   * @see {@link JsonLdReferenceValue} for the schema that checks the node reference in `@id`
    * @category models
    */
   export interface Encoded {
@@ -363,6 +375,7 @@ export declare namespace JsonLdReferenceValue {
  * Result.isSuccess(value) // => true
  * ```
  *
+ * @see {@link JsonLdLiteralValue.Encoded} for the `@value` and optional `@language` and `@type` fields
  * @category models
  */
 export class JsonLdLiteralValue extends S.Opaque<JsonLdLiteralValue, { readonly brand: unique symbol }>()(
@@ -410,6 +423,7 @@ export declare namespace JsonLdLiteralValue {
   /**
    * Wire shape of a {@link JsonLdLiteralValue}.
    *
+   * @see {@link JsonLdLiteralValue} for how the schema checks the `@value` and optional `@language` and `@type` fields
    * @category models
    */
   export interface Encoded {
@@ -435,6 +449,7 @@ export declare namespace JsonLdLiteralValue {
  * Result.isSuccess(propertyValue) && S.is(JsonLdLiteralValue)(propertyValue.success) // => true
  * ```
  *
+ * @see {@link JsonLdPropertyValue.Encoded} for the input alternatives `JsonLdReferenceValue.Encoded` and `JsonLdLiteralValue.Encoded`
  * @category models
  */
 export const JsonLdPropertyValue = S.Union([JsonLdReferenceValue, JsonLdLiteralValue]).pipe(
@@ -450,6 +465,7 @@ export declare namespace JsonLdPropertyValue {
   /**
    * Wire shape of a {@link JsonLdPropertyValue}.
    *
+   * @see {@link JsonLdPropertyValue} for the schema that distinguishes the cases `JsonLdReferenceValue.Encoded` and `JsonLdLiteralValue.Encoded`
    * @category models
    */
   export type Encoded = JsonLdReferenceValue.Encoded | JsonLdLiteralValue.Encoded
@@ -475,6 +491,7 @@ export declare namespace JsonLdPropertyValue {
  * Result.isSuccess(node) // => true
  * ```
  *
+ * @see {@link JsonLdNodeObject.Encoded} for the properties and optional `@id` and `@type` fields
  * @category models
  */
 export class JsonLdNodeObject extends S.Opaque<JsonLdNodeObject, { readonly brand: unique symbol }>()(
@@ -503,6 +520,7 @@ export declare namespace JsonLdNodeObject {
   /**
    * Wire shape of a {@link JsonLdNodeObject}.
    *
+   * @see {@link JsonLdNodeObject} for how the schema checks the properties and optional `@id` and `@type` fields
    * @category models
    */
   export interface Encoded {
@@ -526,6 +544,7 @@ export declare namespace JsonLdNodeObject {
  * Result.isSuccess(doc) // => true
  * ```
  *
+ * @see {@link JsonLdDocument.Encoded} for the `@graph` array and optional `@context`
  * @category models
  */
 export class JsonLdDocument extends S.Opaque<JsonLdDocument, { readonly brand: unique symbol }>()(
@@ -554,6 +573,7 @@ export declare namespace JsonLdDocument {
   /**
    * Wire shape of a {@link JsonLdDocument}.
    *
+   * @see {@link JsonLdDocument} for the schema that checks the `@graph` array and optional `@context`
    * @category models
    */
   export interface Encoded {
@@ -579,6 +599,7 @@ export declare namespace JsonLdDocument {
  * Result.isSuccess(frame) // => true
  * ```
  *
+ * @see {@link JsonLdFrame.Encoded} for the `includeProperties` field
  * @category models
  */
 export class JsonLdFrame extends S.Opaque<JsonLdFrame, { readonly brand: unique symbol }>()(
@@ -605,6 +626,7 @@ export declare namespace JsonLdFrame {
   /**
    * Wire shape of a {@link JsonLdFrame}.
    *
+   * @see {@link JsonLdFrame} for the schema that checks the `includeProperties` field
    * @category models
    */
   export interface Encoded {

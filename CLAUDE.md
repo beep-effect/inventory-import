@@ -137,7 +137,8 @@ what the repository claims, what would disprove it and what is weak today.
   ask with the harness's ask tool. Write no script for Benjamin to run. See [Asking Benjamin](AGENTS.md#sign-ins-and-credentials).
 - **Do it yourself.** Store secrets, mint tokens, sign in, change console settings, deploy outside production,
   push your feature branch, pick a free port and run your own dev server, remove your own merged worktree, and
-  merge your own green pull request through the gate. Run checks without a slot. Plan these as your work.
+  merge your own green pull request through the gate. A heavy check or a push takes its host slot by itself:
+  start it, and let it wait. Plan these as your work.
   Use Alchemy or the API first for staging, previews, the GitHub stack and account settings. Record account
   changes in the goal plan. See [deploy and account settings](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md),
   [merge through the gate](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and [pushes, ports, checks and cleanup](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-push-ports-slots-and-cleanup-need-no-ask.md).

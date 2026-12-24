@@ -23,6 +23,7 @@ import { storedTag } from "./internal/storedTag.ts"
  * A SHA-256 digest as 64 lower-case hex digits: the name of a segment's bytes, and the fingerprint of an erased
  * secret.
  *
+ * @see {@link Sha256.Encoded} for the sha256 supplied as a string
  * @category models
  */
 export const Sha256 = S.String.check(
@@ -40,6 +41,7 @@ export declare namespace Sha256 {
   /**
    * The encoded form accepted by the `Sha256` schema.
    *
+   * @see {@link Sha256} for the schema that checks the sha256 supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -53,6 +55,7 @@ export declare namespace Sha256 {
  * The coding-agent harnesses whose own files the record can hold. Only Claude Code is read at first; the others are
  * named so a source of theirs can be declared before its reader exists.
  *
+ * @see {@link Harness.Encoded} for the accepted harness values
  * @category models
  */
 export const Harness = LiteralKit([
@@ -70,6 +73,7 @@ export declare namespace Harness {
   /**
    * The encoded form accepted by the `Harness` schema.
    *
+   * @see {@link Harness} for the schema that checks the accepted harness values
    * @category models
    */
   export type Encoded = Harness
@@ -115,6 +119,7 @@ const EarlierHarness = S.Literals(earlierHarnessWords).transform([
 /**
  * A harness name from a current or earlier record.
  *
+ * @see {@link StoredHarness.Encoded} for current and legacy harness names
  * @category models
  */
 export const StoredHarness = S.Union([Harness, EarlierHarness]).pipe(
@@ -125,6 +130,7 @@ export declare namespace StoredHarness {
   /**
    * The encoded form accepted by the `StoredHarness` schema.
    *
+   * @see {@link StoredHarness} for the schema that checks current and legacy harness names
    * @category models
    */
   export type Encoded = Harness | (typeof earlierHarnessWords)[number]
@@ -138,6 +144,7 @@ export declare namespace StoredHarness {
  * A repository as `owner/name` on its forge, the field that scopes every record: a machine sends only the sessions
  * of the repositories it enrolled.
  *
+ * @see {@link RepositoryName.Encoded} for the repository name supplied as a string
  * @category models
  */
 export const RepositoryName = S.String.check(
@@ -154,6 +161,7 @@ export declare namespace RepositoryName {
   /**
    * The encoded form accepted by the `RepositoryName` schema.
    *
+   * @see {@link RepositoryName} for the schema that checks the repository name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -166,6 +174,7 @@ export declare namespace RepositoryName {
  *
  * A person, as their GitHub login: bound to the ingest token the Worker issued, and stamped by the Worker.
  *
+ * @see {@link GitHubLogin.Encoded} for the GitHub login supplied as a string
  * @category models
  */
 export const GitHubLogin = S.String.check(
@@ -176,6 +185,7 @@ export declare namespace GitHubLogin {
   /**
    * The encoded form accepted by the `GitHubLogin` schema.
    *
+   * @see {@link GitHubLogin} for the schema that checks the GitHub login supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -188,6 +198,7 @@ export declare namespace GitHubLogin {
  *
  * A machine, as the name it enrolled under.
  *
+ * @see {@link MachineName.Encoded} for the machine name supplied as a string
  * @category models
  */
 export const MachineName = S.String.check(
@@ -198,6 +209,7 @@ export declare namespace MachineName {
   /**
    * The encoded form accepted by the `MachineName` schema.
    *
+   * @see {@link MachineName} for the schema that checks the machine name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -214,6 +226,7 @@ const SettingKind = LiteralKit(["Known", "Unknown"]).pipe(
  *
  * A setting the harness did not record. It is never filled with a default.
  *
+ * @see {@link UnknownSetting.Encoded} for the `kind` field
  * @category models
  */
 export class UnknownSetting extends S.Opaque<UnknownSetting, { readonly brand: unique symbol }>()(
@@ -226,6 +239,7 @@ export declare namespace UnknownSetting {
   /**
    * `UnknownSetting` on the wire.
    *
+   * @see {@link UnknownSetting} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -240,6 +254,7 @@ export declare namespace UnknownSetting {
  *
  * A text setting the harness recorded, as it recorded it: a model name, an effort, a version, a route.
  *
+ * @see {@link KnownText.Encoded} for the `kind` and `value` fields
  * @category models
  */
 export class KnownText extends S.Opaque<KnownText, { readonly brand: unique symbol }>()(
@@ -253,6 +268,7 @@ export declare namespace KnownText {
   /**
    * `KnownText` on the wire.
    *
+   * @see {@link KnownText} for the schema that checks the `kind` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -268,6 +284,9 @@ export declare namespace KnownText {
  *
  * A text setting, recorded or unknown. Decoding refuses a missing one: "Unknown" is written, never assumed.
  *
+ * Use {@link KnownText} for a recorded value and {@link UnknownSetting} when the source did not record one.
+ *
+ * @see {@link TextSetting.Encoded} for the input alternatives `KnownText.Encoded` and `UnknownSetting.Encoded`
  * @category models
  */
 export const TextSetting = SettingKind.mapMembers(() => Tuple.make(KnownText, UnknownSetting)).pipe(
@@ -279,6 +298,7 @@ export declare namespace TextSetting {
   /**
    * The encoded form accepted by the `TextSetting` schema.
    *
+   * @see {@link TextSetting} for the schema that distinguishes the cases {@link KnownText.Encoded} and {@link UnknownSetting.Encoded}
    * @category models
    */
   export type Encoded = KnownText.Encoded | UnknownSetting.Encoded
@@ -291,6 +311,7 @@ export declare namespace TextSetting {
  *
  * An on-or-off setting the harness recorded: ultracode, fast mode.
  *
+ * @see {@link KnownFlag.Encoded} for the `kind` and `value` fields
  * @category models
  */
 export class KnownFlag extends S.Opaque<KnownFlag, { readonly brand: unique symbol }>()(
@@ -304,6 +325,7 @@ export declare namespace KnownFlag {
   /**
    * `KnownFlag` on the wire.
    *
+   * @see {@link KnownFlag} for the schema that checks the `kind` and `value` fields
    * @category models
    */
   export interface Encoded {
@@ -319,6 +341,9 @@ export declare namespace KnownFlag {
  *
  * An on-or-off setting, recorded or unknown. An unrecorded flag is unknown, never off.
  *
+ * Use {@link KnownFlag} for a recorded value and {@link UnknownSetting} when the source did not record one.
+ *
+ * @see {@link FlagSetting.Encoded} for the input alternatives `KnownFlag.Encoded` and `UnknownSetting.Encoded`
  * @category models
  */
 export const FlagSetting = SettingKind.mapMembers(() => Tuple.make(KnownFlag, UnknownSetting)).pipe(
@@ -330,6 +355,7 @@ export declare namespace FlagSetting {
   /**
    * The encoded form accepted by the `FlagSetting` schema.
    *
+   * @see {@link FlagSetting} for the schema that distinguishes the cases {@link KnownFlag.Encoded} and {@link UnknownSetting.Encoded}
    * @category models
    */
   export type Encoded = KnownFlag.Encoded | UnknownSetting.Encoded
@@ -343,6 +369,9 @@ export declare namespace FlagSetting {
  * Who wrote a record: the person (stamped by the Worker from the token), the machine and the harness account. An
  * account the harness did not record is unknown.
  *
+ * The token identifies the person by {@link GitHubLogin}. The source records the {@link MachineName} and uses {@link TextSetting} for the account.
+ *
+ * @see {@link Writer.Encoded} for fields such as `person` and `machine`
  * @category models
  */
 export class Writer extends S.Opaque<Writer, { readonly brand: unique symbol }>()(
@@ -359,6 +388,7 @@ export declare namespace Writer {
   /**
    * `Writer` on the wire.
    *
+   * @see {@link Writer} for the schema that checks fields such as `person` and `machine`
    * @category models
    */
   export interface Encoded {

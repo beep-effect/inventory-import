@@ -69,6 +69,7 @@ import { $I } from "./internal/identity.ts"
  * // => 0
  * ```
  *
+ * @see {@link ActivityFacts.Encoded} for fields such as `pin` and `promptDigest`
  * @category models
  */
 export class ActivityFacts extends S.Opaque<ActivityFacts, { readonly brand: unique symbol }>()(
@@ -83,6 +84,7 @@ export declare namespace ActivityFacts {
   /**
    * `ActivityFacts` as it is encoded.
    *
+   * @see {@link ActivityFacts} for the schema that checks fields such as `pin` and `promptDigest`
    * @category models
    */
   export interface Encoded {

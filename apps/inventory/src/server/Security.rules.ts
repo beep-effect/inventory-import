@@ -183,6 +183,10 @@ export const withSecurityHeaders: {
     request: Request
   ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = secure(new Response(response.body, response))
+    if (import.meta.env.MODE === "offline-rehearsal" && new URL(request.url).pathname === "/api/auth/offline-import") {
+      secured.headers.set("Cache-Control", "private, no-store")
+      return secured
+    }
     if (isPurchasingPage({ request, response })) {
       secured.headers.set("Content-Security-Policy", purchasingPolicy)
       return secured

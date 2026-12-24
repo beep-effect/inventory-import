@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
@@ -19,12 +20,14 @@ import * as RpcClientError from "effect/rpc/RpcClientError"
 import { vi } from "vitest"
 
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { askedWhenRefused, readerRefused } from "@inventory/catalog-web/Import/ReaderRefused.runtime"
 import { followItemsLeaving } from "@inventory/catalog-web/Items/ItemsArrival.atoms"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
 
 import {
   importNo,
@@ -167,8 +170,7 @@ describe("a live read of an import that ends in a failure", () => {
 })
 
 /**
- * Dana's page following one import's status after a take-back, with the model refusing every watch of it as it refuses
- * a member removed since their session was read; `opened` counts the watches.
+ * Dana sees the pending take-back before removal. The model then refuses the watch and any later attempt to open it.
  */
 const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
@@ -176,17 +178,29 @@ const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
     readonly registry: AtomRegistry.AtomRegistry
     readonly opened: MutableRef.MutableRef<number>
     readonly follow: () => void
+    readonly remove: Effect.Effect<void>
   },
   never,
   Scope.Scope
 > {
   const session = sessionStandIn(dana)
   const opened = MutableRef.make(0)
+  const removed = yield* Deferred.make<void>()
+  const state = ImportState.Open.make({
+    organizationId: "org_prairie",
+    rows: 3,
+    columns: "sku=A",
+    changes: 3,
+    tookBackAt: 3
+  })
   const model = yield* itemsModelWith({
     ...itemsModelStart,
     status: () => {
       MutableRef.update(opened, Num.increment)
-      return Stream.fail(notThere)
+      if (MutableRef.get(opened) > 1) return Stream.fail(notThere)
+      return Stream.succeed({ state, cursor: 1, position: null }).pipe(
+        Stream.concat(removed.pipe(Deferred.await, Effect.andThen(Effect.fail(notThere)), Stream.fromEffect))
+      )
     }
   })
   const registry = yield* registryOnTestClock({
@@ -200,21 +214,41 @@ const removedWhileFollowing = Effect.fnUntraced(function* (): Effect.fn.Return<
   registry.mount(memberKey)
   yield* settle
   const view = viewAt({ id: importNo(91), revision: 12, status: "TakenBack" })
-  return { session, registry, opened, follow: () => followItemsLeaving({ registry, view }) }
+  return {
+    session,
+    registry,
+    opened,
+    remove: Deferred.succeed(removed, undefined).pipe(Effect.asVoid),
+    follow: () => followItemsLeaving({ registry, view })
+  }
 })
 
 describe("a removed person's page that follows an import's status", () => {
-  it.effect(
-    "asks who is signed in once when the watch is refused, and leaves when nobody is",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  it.effect.each([
+    { who: "nobody", next: O.none<Member>() },
+    { who: "another person", next: memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }) },
+    {
+      who: "Dana in an organization chosen in another tab",
+      next: memberOf({ account: "mem_dana", id: "mem_dana_northline", organization: "org_northline" })
+    }
+  ])(
+    "asks once on refusal and leaves without reopening the watch when the session names $who",
+    Effect.fnUntraced(function* ({ next }): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* removedWhileFollowing()
+      const first = t.registry.get(memberKey)
       t.follow()
       yield* settle
-      expect(MutableRef.get(t.opened)).toBeGreaterThan(0)
+      expect([t.session.times(), t.session.left.times]).toEqual([0, 0])
+      yield* t.remove
+      yield* settle
+      const opened = MutableRef.get(t.opened)
+      expect(opened).toBeGreaterThan(0)
       expect([t.session.times(), t.session.left.times]).toEqual([1, 0])
-      yield* t.session.answer(O.none())
+      yield* t.session.answer(next)
       yield* settle
       expect([t.session.times(), t.session.left.times]).toEqual([1, 1])
+      expect(t.registry.get(memberKey)).toEqual(first)
+      expect(MutableRef.get(t.opened)).toBe(opened)
     })
   )
 
@@ -223,6 +257,9 @@ describe("a removed person's page that follows an import's status", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* removedWhileFollowing()
       t.follow()
+      yield* settle
+      expect(t.session.times()).toBe(0)
+      yield* t.remove
       yield* settle
       const openedFirst = MutableRef.get(t.opened)
       yield* t.session.answer(dana)

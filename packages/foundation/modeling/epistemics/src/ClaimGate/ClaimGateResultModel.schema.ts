@@ -30,6 +30,7 @@ import { $I } from "../internal/identity.ts"
  * ClaimGateSeverity.is.Violation("Violation") // => true
  * ```
  *
+ * @see {@link ClaimGateSeverity.Encoded} for the input alternatives including `"Info"` and `"Warning"`
  * @category models
  */
 export const ClaimGateSeverity = LiteralKit(["Info", "Warning", "Violation"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace ClaimGateSeverity {
   /**
    * Encoded representation of {@link ClaimGateSeverity}.
    *
+   * @see {@link ClaimGateSeverity} for the schema that distinguishes the cases including `"Info"` and `"Warning"`
    * @category models
    */
   export type Encoded = "Info" | "Warning" | "Violation"
@@ -70,6 +72,7 @@ export declare namespace ClaimGateSeverity {
  * violation.severity // => "Violation"
  * ```
  *
+ * @see {@link ClaimGateViolation.Encoded} for fields such as `focusNode` and `path`
  * @category models
  */
 export class ClaimGateViolation extends S.Opaque<ClaimGateViolation, { readonly brand: unique symbol }>()(
@@ -89,6 +92,7 @@ export declare namespace ClaimGateViolation {
   /**
    * Encoded representation of {@link ClaimGateViolation}.
    *
+   * @see {@link ClaimGateViolation} for the schema that checks fields such as `focusNode` and `path`
    * @category models
    */
   export interface Encoded {
@@ -131,6 +135,8 @@ const ClaimGateVerdict = LiteralKit(["Admitted", "Rejected"]).pipe(
  * result.verdict // => "Rejected"
  * ```
  *
+ * @see {@link ClaimGateResult.Encoded} for the input alternatives `Admitted.Encoded` and `Rejected.Encoded`
+ * @see {@link ClaimGateViolation} for the reasons a claim can be rejected
  * @category models
  */
 export const ClaimGateResult = ClaimGateVerdict.toTaggedUnion("verdict")({
@@ -195,6 +201,7 @@ export declare namespace ClaimGateResult {
   /**
    * Encoded representation of {@link ClaimGateResult}.
    *
+   * @see {@link ClaimGateResult} for the schema that distinguishes the cases `Admitted.Encoded` and `Rejected.Encoded`
    * @category models
    */
   export type Encoded = Admitted.Encoded | Rejected.Encoded

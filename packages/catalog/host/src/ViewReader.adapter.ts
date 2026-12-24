@@ -1,11 +1,10 @@
 /**
- * The table assistant's `ViewReader`, answered by a real model: over the catalog's `Answerer` port on OpenRouter.
+ * The table assistant's `ViewReader`, answered by a real model: over OpenRouter.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Tool from "effect/ai/Tool"
@@ -17,16 +16,18 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import { ModelTools } from "@beep/openrouter/OpenRouter"
+import { ModelTools, OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
-import { ViewReaderViaAnswerer, readerFor } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
+import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+import { ViewReaderOff, readerFor } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { ViewReading } from "@inventory/catalog-domain/Assistant/values/ViewReading.value"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import { AnswererOpenRouter } from "./Answerer.adapter.ts"
+import { askQuestion, modelAvailability, withModelSettings } from "./Model.adapter.ts"
 
 /**
  * `ViewReader` over OpenRouter: the model service's availability, and one structured answer held to `ViewCommand`.
@@ -38,7 +39,20 @@ import { AnswererOpenRouter } from "./Answerer.adapter.ts"
  *
  * @category layers
  */
-export const ViewReaderOpenRouter = ViewReaderViaAnswerer.pipe(Layer.provide(AnswererOpenRouter))
+export const ViewReaderOpenRouter = OpenRouter.pipe(
+  Effect.map((router) => ({
+    status: modelAvailability(router.status),
+    ask: (question: ModelQuestion) => askQuestion({ router, question, schema: ViewCommand })
+  })),
+  readerFor
+)
+
+/**
+ * The table reader with the model Worker's settings.
+ *
+ * @category layers
+ */
+export const ViewReaderFromSettings = withModelSettings({ off: ViewReaderOff, live: ViewReaderOpenRouter })
 
 /**
  * The private model operation reached after the site takes one allowance.
@@ -54,13 +68,13 @@ const Reading = S.toCodecJson(S.Result(ViewReading, AiUnavailable))
  *
  * @category constructors
  */
-export const hostedReader = (options: {
-  readonly answerer: Parameters<typeof readerFor>[0]
-  readonly toolkit: Toolkit.WithHandler<Record<string, Tool.Any>>
-}): ViewReaderShape["read"] => {
-  const reader = readerFor(options.answerer)
-  return (payload) => reader.read(payload).pipe(Effect.provideService(ModelTools, O.some(options.toolkit)))
-}
+export const hostedReader =
+  (options: {
+    readonly reader: ViewReaderShape
+    readonly toolkit: Toolkit.WithHandler<Record<string, Tool.Any>>
+  }): ViewReaderShape["read"] =>
+  (payload) =>
+    options.reader.read(payload).pipe(Effect.provideService(ModelTools, O.some(options.toolkit)))
 
 /**
  * Authenticate the binding request before asking a model. Each tool authenticates again on the member API.

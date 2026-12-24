@@ -47,6 +47,7 @@ import { DocumentTypeName } from "./DocumentType.schema.ts"
  *
  * How many documents name one `type`.
  *
+ * @see {@link TypeCount.Encoded} for fields such as `type` and `documents`
  * @category models
  */
 export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace TypeCount {
   /**
    * The encoded value of `TypeCount`, written out.
    *
+   * @see {@link TypeCount} for the schema that checks fields such as `type` and `documents`
    * @category models
    */
   export interface Encoded {
@@ -78,6 +80,8 @@ export declare namespace TypeCount {
  * What `docs graph` reports: the counts of the corpus, a document git lists that could not be read, a frontmatter block
  * that is no YAML mapping, and a link whose target is not there.
  *
+ * @see {@link GraphFinding.Encoded} for the input alternatives including `Counted.Encoded` and `Unparsed.Encoded`
+ * @see {@link TypeCount} for the count reported for each type
  * @category models
  */
 export const GraphFinding = S.TaggedUnion({
@@ -230,6 +234,7 @@ export declare namespace GraphFinding {
   /**
    * The encoded form accepted by the `GraphFinding` schema.
    *
+   * @see {@link GraphFinding} for the schema that distinguishes the cases including `Counted.Encoded` and `Unparsed.Encoded`
    * @category models
    */
   export type Encoded = Counted.Encoded | Unparsed.Encoded | Missing.Encoded | Unread.Encoded

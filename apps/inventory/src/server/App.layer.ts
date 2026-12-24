@@ -37,7 +37,7 @@ import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, mcpRouteWith } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
-import { SignInRoute } from "@inventory/access-host/SignIn"
+import { SignInRoute, offlineAccessRoute } from "@inventory/access-host/SignIn"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
@@ -158,6 +158,7 @@ export const DocsRoute = import.meta.env.DEV
 export const makeRoutes = <E, R>(options: {
   readonly development: boolean
   readonly docs: boolean
+  readonly offlinePreview?: string | undefined
   readonly identity: Layer.Layer<Identity, E, R>
   /** The coarse limit's counter (AddressLimit.service.ts): the Worker's binding, or none in a test that is not about it. */
   readonly limit: Layer.Layer<AddressLimit>
@@ -170,6 +171,9 @@ export const makeRoutes = <E, R>(options: {
       Effect.sync(() => operatorDocument(OperatorApi))
     ),
     SignInRoute,
+    options.development || import.meta.env.MODE !== "offline-rehearsal"
+      ? Layer.empty
+      : O.match(O.fromUndefinedOr(options.offlinePreview), { onNone: () => Layer.empty, onSome: offlineAccessRoute }),
     Models.pipe(
       Effect.map((models) => mcpRouteWith(O.some(models.catalogMcp))),
       Layer.unwrap
@@ -256,7 +260,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     base,
     reach,
     gateway,
-    HostedViewReader.pipe(Layer.provide(Layer.merge(reach, catalog))),
+    HostedViewReader.pipe(Layer.provide(Layer.merge(reach, base))),
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
     // An organization the access model holds as founded has its people acts sent to the model.
@@ -285,6 +289,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
   readonly production: boolean
   readonly docs: boolean
+  readonly offlinePreview?: string | undefined
   /** How the app reaches other services (the collector): fetch in the Worker. */
   readonly http: Layer.Layer<HttpClient.HttpClient>
   /** The coarse limit in front of sign-in and the model: the Worker's rate-limit binding (AddressLimit.service.ts). */
@@ -299,6 +304,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   return makeRoutes({
     development: !options.production,
     docs: options.docs,
+    offlinePreview: options.offlinePreview,
     identity: options.identity,
     limit: options.limit
   }).pipe(

@@ -695,6 +695,7 @@ export const countAssertions = (input: { readonly file: string; readonly source:
  *
  * What `laws assertions` finds: the lists hold, or each way they do not.
  *
+ * @see {@link AssertionsFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const AssertionsFinding = S.TaggedUnion({
@@ -933,6 +934,7 @@ export declare namespace AssertionsFinding {
   /**
    * The encoded form accepted by the `AssertionsFinding` schema.
    *
+   * @see {@link AssertionsFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

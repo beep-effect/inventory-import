@@ -32,12 +32,15 @@ const source = /\.(?:[cm]?ts|tsx)$/
 const project = /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/
 const profile = "tsconfig.base.json"
 const engineSchema = "node_modules/@effect/tsgo/schema.json"
+// noStaticLayerOnService reports the service shape "Building a feature" prescribes, a layer kept on its service class.
+// decision: 2026-12-21-static-layers-stay-on-services
 const inactive = HashSet.make(
   "apiStabilityLeak",
   "experimentalApiUsage",
   "unstableApiUsage",
   "preferBarrelImport",
-  "preferNamespaceImport"
+  "preferNamespaceImport",
+  "noStaticLayerOnService"
 )
 
 /** In the list of a project's files, the typings a Worker is compiled with. */
@@ -84,6 +87,7 @@ class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique sym
  * Decoded with `onExcessProperty: "error"` (`decodeStrict`): another include, another rule turned off, any other
  * option key, a third override or a missing one fails the decode.
  *
+ * @see {@link PluginOverrides.Encoded} for input fields such as `include` and `options`
  * @category models
  */
 export const PluginOverrides = S.Tuple([
@@ -111,6 +115,7 @@ export declare namespace PluginOverrides {
   /**
    * The overrides as the profile writes them.
    *
+   * @see {@link PluginOverrides} for the schema that checks input fields such as `include` and `options`
    * @category models
    */
   export type Encoded = readonly [

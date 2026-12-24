@@ -34,7 +34,6 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -109,7 +108,7 @@ describe("Reopen while the import is still being taken back", () => {
         | ImportView
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "walking.csv", lines: fiveLines })).pipe(as(marcus))
@@ -152,7 +151,7 @@ describe("Reopen while the import is still being taken back", () => {
         | ImportView
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "cut-off.csv", lines: fiveLines })).pipe(as(marcus))

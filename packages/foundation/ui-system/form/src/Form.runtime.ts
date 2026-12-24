@@ -124,6 +124,7 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
  * its Effect. A screen does not meet it: TanStack Form validates before it submits.
  *
+ * @see {@link Unreadable.Encoded} for the `_tag` and `problems` fields
  * @category errors
  */
 export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>($I.id("Unreadable"))(
@@ -142,6 +143,7 @@ export declare namespace Unreadable {
   /**
    * The error returned when submitted fields do not decode.
    *
+   * @see {@link Unreadable} for the schema that checks the `_tag` and `problems` fields
    * @category models
    */
   export interface Encoded {
@@ -159,6 +161,7 @@ export declare namespace Unreadable {
  * may not have reached the submit. Kept whole as `cause`; the press dies with it, so it is said as a defect, in the
  * app's words, and reported.
  *
+ * @see {@link SaveStopped.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: unique symbol }>($I.id("SaveStopped"))(
@@ -173,6 +176,7 @@ export declare namespace SaveStopped {
   /**
    * The failure reported when a form save cannot complete.
    *
+   * @see {@link SaveStopped} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -224,8 +228,8 @@ const define =
     const ofShape = (values: unknown): values is Values =>
       Result.match(asDrafted(values), { onSuccess: () => true, onFailure: (error) => checksOnly(error.issue) })
     const decode = S.decodeUnknownResult(spec.schema, { errors: "all" })
-    const rules = O.match(O.fromNullishOr(spec.across), { onNone: A.empty<Across<Values>>, onSome: identity })
-    const refused = O.match(O.fromNullishOr(spec.refused), { onNone: (): Refused<Values, E> => ({}), onSome: identity })
+    const rules = O.getOrElse(O.fromNullishOr(spec.across), A.empty<Across<Values>>)
+    const refused = O.getOrElse(O.fromNullishOr(spec.refused), (): Refused<Values, E> => ({}))
 
     /** The values a form opens with: every blank, then what the caller gave. No check runs: a blank is not valid. */
     const blank = (initial: Opening<Schema>): Values => filled(spec.schema, initial)

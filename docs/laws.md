@@ -533,7 +533,7 @@ copied tests included, with no override.
   and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
   expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
   and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
-  `Locks.browser.ts` (Benjamin, 2026-11-29).
+  [the shared browser lock module](../packages/foundation/browser/browser/src/Locks.browser.ts) (Benjamin, 2026-11-29).
 - **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an
   emptiness rule on data is the schema's check where the data comes in (SF-10, no law of its own); every other
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
@@ -1061,7 +1061,11 @@ ledger part, so a base from before the marker is still a base.
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
   A host may declare another context's host and import from it each entry whose file is a `.table.ts`, and nothing
   else of it, a type, a `.relations.ts` and a test's import included, so a foreign key across contexts is typed
-  (`docs/standards/tables.md`, TB-3); a `.table.ts` re-exports only another `.table.ts`. Drizzle (`drizzle-orm`,
+  (`docs/standards/tables.md`, TB-3); a `.table.ts` re-exports only another `.table.ts`. The optional `local` layer holds private browser tables.
+  The [TB-4 worker rules](standards/tables.md#tb-4-drizzle-stays-out-of-contract-domain-kernel-and-web)
+  restrict the browser database to `@beep/pglite/Database` and its sole consumer `@inventory/catalog-local`.
+  The boundary check limits that package’s public entries to `./Workspace` and `./Draft`, refuses SQL in web
+  code and checks for raw client re-exports. For D1, Drizzle (`drizzle-orm`,
   `drizzle-kit`, `@better-auth/drizzle-adapter`) is declared, or mapped by a `#` alias, only by `@beep/d1`,
   `@beep/better-auth`, a host and an app, never the root, and it and the entries that load it
   (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`) are imported, a type, a `require()` and a `#`

@@ -110,6 +110,8 @@ export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
   "packages/access/host/src/TrialPostgres.config.ts":
     "the trial directory's Better Auth database adapter, whose methods Better Auth calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "apps/inventory/src/web/Offline/Shell.main.ts":
+    "the static service worker's FetchEvent, which takes a cache response through respondWith",
   "apps/inventory/test/server/fixtures/MemberSocketWorker.ts":
     "the slow test's stand-in site Worker, whose fetch Cloudflare calls and awaits",
   "apps/model/src/internal/rehearsalEntrypoints.ts":
@@ -144,7 +146,7 @@ export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
     "the journeys' Playwright route handlers for a preview's Access, which Playwright calls and awaits",
   "packages/tooling/tool/app-map/src/internal/routes.ts":
     "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
-  "packages/client/src/Locks.browser.ts":
+  "packages/foundation/browser/browser/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which the browser HTTP client calls and awaits",
@@ -216,6 +218,7 @@ const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
  *
  * What `laws promises` finds: nothing, or a refusal with each use and anything that keeps it from being sure.
  *
+ * @see {@link PromiseFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Broken.Encoded`
  * @category models
  */
 export const PromiseFinding = S.TaggedUnion({
@@ -558,6 +561,7 @@ export declare namespace PromiseFinding {
   /**
    * The encoded form accepted by the `PromiseFinding` schema.
    *
+   * @see {@link PromiseFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Broken.Encoded`
    * @category models
    */
   export type Encoded =

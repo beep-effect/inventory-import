@@ -20,6 +20,7 @@ import { Problem } from "./Problem.value.ts"
  * What the caller says of a row before the person decides anything: nothing is wrong, it has a problem, the caller's
  * rule left it out, or its record is already stored.
  *
+ * @see {@link RowStandingKind.Encoded} for the input alternatives including `"Open"` and `"Problem"`
  * @category models
  */
 export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored"]).pipe(
@@ -33,6 +34,7 @@ export declare namespace RowStandingKind {
   /**
    * The encoded value of `RowStandingKind`, written out.
    *
+   * @see {@link RowStandingKind} for the schema that distinguishes the cases including `"Open"` and `"Problem"`
    * @category models
    */
   export type Encoded = "Open" | "Problem" | "LeftOut" | "Stored"
@@ -47,6 +49,7 @@ export declare namespace RowStandingKind {
  * `Problem`: why it needs the person, and where it is counted. `LeftOut`: the caller's own rule leaves it out, with
  * the sentence that says why. `Stored`: its record is already in the system. Branch with `RowStanding.match`.
  *
+ * @see {@link RowStanding.Encoded} for the input alternatives including `Open.Encoded` and `Problem.Encoded`
  * @category models
  */
 export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
@@ -111,6 +114,7 @@ export declare namespace RowStanding {
   /**
    * The encoded form accepted by the `RowStanding` schema.
    *
+   * @see {@link RowStanding} for the schema that distinguishes the cases including `Open.Encoded` and `Problem.Encoded`
    * @category models
    */
   export type Encoded = Open.Encoded | Problem.Encoded | LeftOut.Encoded | Stored.Encoded

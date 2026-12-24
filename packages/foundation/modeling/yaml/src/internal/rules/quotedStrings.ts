@@ -40,6 +40,7 @@ import { positionAt, walkScalars } from "./util.ts"
  * S.is(quotedStringsOptions)({ quoteType: "single", required: true }) // => true
  * ```
  *
+ * @see {@link quotedStringsOptions.Encoded} for fields such as `required` and `severity`
  * @category models
  */
 export class quotedStringsOptions extends S.Opaque<quotedStringsOptions, { readonly brand: unique symbol }>()(
@@ -74,6 +75,7 @@ export declare namespace quotedStringsOptions {
   /**
    * `quotedStringsOptions` as it is encoded.
    *
+   * @see {@link quotedStringsOptions} for the schema that checks fields such as `required` and `severity`
    * @category models
    */
   export interface Encoded {

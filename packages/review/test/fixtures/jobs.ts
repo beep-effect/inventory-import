@@ -149,13 +149,27 @@ class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
 ) {}
 export type { Line }
 
-/** A job and the material lines it needs. */
+/**
+ * One job in the fabrication fixture
+ *
+ * **Details**
+ *
+ * The job lists its required material lines.
+ *
+ * @see {@link Job.Encoded} for input fields such as `code` and `making`
+ */
 export class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
   S.Struct({ code: S.String, making: S.String, due: S.String, lines: S.Array(Line) }).pipe(
     $I.annotate("Job", { description: "One job in the fabrication fixture" })
   )
 ) {}
 export declare namespace Job {
+  /**
+   * The input representation of `Job`.
+   *
+   * @see {@link Job} for the schema that checks input fields such as `code` and `making`
+   * @category models
+   */
   export interface Encoded {
     readonly code: string
     readonly making: string
@@ -405,7 +419,7 @@ const answerOf: {
         onNone: () => "Open",
         onSome: (decision) => {
           if (decision.place.kind === "LeftOut") return "Out"
-          const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
+          const column = O.getOrElse(Problem.columnOf(problem), () => "")
           if (A.contains(decision.accepted, column)) return "Answered"
           return O.match(R.get(decision.edits, column), {
             onNone: () => "Open",
@@ -430,7 +444,16 @@ const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
   $I.annotate("JobStatus", { description: "Where a job stands after reviewing its lines" })
 )
 
-/** What will happen to a job when the person imports the file. */
+/**
+ * A job's status, reason and line counts
+ *
+ * **Details**
+ *
+ * The review describes what will happen when the file is imported.
+ *
+ * @see {@link JobReview.Encoded} for input fields such as `job` and `status`
+ * @see {@link Job} for the job under review
+ */
 export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symbol }>()(
   S.Struct({
     job: Job,
@@ -441,6 +464,12 @@ export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symb
   }).pipe($I.annotate("JobReview", { description: "A job's status, reason and line counts" }))
 ) {}
 export declare namespace JobReview {
+  /**
+   * The input representation of `JobReview`.
+   *
+   * @see {@link JobReview} for the schema that checks input fields such as `job` and `status`
+   * @category models
+   */
   export interface Encoded {
     readonly job: Job.Encoded
     readonly status: "Ready" | "Waiting" | "Out"
@@ -490,7 +519,7 @@ export function reviewJobs(input: {
                 onNone: () =>
                   `${index === 0 ? "Line" : "line"} ${entry.line} says “length” for ${entry.material}: pick m or pcs`,
                 onSome: (hint) =>
-                  `${index === 0 ? "Line" : "line"} ${entry.line} says “length” for ${entry.material}: pick m or pcs (${hint.label}, ${O.match(hint.note, { onNone: () => "suggested", onSome: (note) => note })})`
+                  `${index === 0 ? "Line" : "line"} ${entry.line} says “length” for ${entry.material}: pick m or pcs (${hint.label}, ${O.getOrElse(hint.note, () => "suggested")})`
               })
             }
             if (problem.kind === "comma")

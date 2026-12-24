@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -161,7 +161,7 @@ export const makeContext = (input: {
     (field: Field, text: string): number =>
       R.get(tallies, field).pipe(
         O.flatMap((tally) => R.get(tally, `v:${text}`)),
-        O.match({ onNone: A.empty, onSome: identity })
+        O.getOrElse(A.empty)
       ).length
   )
   const filledOf = (field: Field): number => rows.length - countOf(field, "")

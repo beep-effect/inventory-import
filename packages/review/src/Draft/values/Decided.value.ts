@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Why a ready row is ready, when something happened to it: the rules fixed it, or the person decided.
  *
+ * @see {@link Decided.Encoded} for the input alternatives including `"Auto"` and `"Accepted"`
  * @category models
  */
 export const Decided = LiteralKit(["Auto", "Accepted", "Kept", "Edited"]).pipe(
@@ -26,6 +27,7 @@ export declare namespace Decided {
   /**
    * The encoded value of `Decided`, written out.
    *
+   * @see {@link Decided} for the schema that distinguishes the cases including `"Auto"` and `"Accepted"`
    * @category models
    */
   export type Encoded = "Auto" | "Accepted" | "Kept" | "Edited"

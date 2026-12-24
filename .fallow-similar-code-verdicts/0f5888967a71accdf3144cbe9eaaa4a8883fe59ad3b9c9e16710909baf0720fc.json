@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f5888967a71accdf3144cbe9eaaa4a8883fe59ad3b9c9e16710909baf0720fc",
+  "review_key": "similar-code:review:v1:e1624bf1f52ea10e704f282b236105b68a0c69962874ec89621e9e5bfc458d61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OfflineMatch derives rows from private choices and hands local actions to its caller. MatchStep follows shared review updates and navigates the online import. They already share the column controls and row projection."
+}

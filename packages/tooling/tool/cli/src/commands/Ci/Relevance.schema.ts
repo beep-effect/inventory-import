@@ -33,6 +33,7 @@ const instant = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)
 /**
  * Irrelevant minutes attributed to one job or task
  *
+ * @see {@link NamedMinutes.Encoded} for the `name` and `minutes` fields
  * @category models
  */
 export class NamedMinutes extends S.Opaque<NamedMinutes, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace NamedMinutes {
   /**
    * `NamedMinutes` on the wire.
    *
+   * @see {@link NamedMinutes} for the schema that checks the `name` and `minutes` fields
    * @category models
    */
   export interface Encoded {
@@ -77,6 +79,7 @@ const irrelevantTasksField = S.Array(NamedMinutes).pipe(
 /**
  * How one task of turbo's kept run ended in time
  *
+ * @see {@link TurboTaskSpan.Encoded} for the `startTime` and `endTime` fields
  * @category models
  */
 export class TurboTaskSpan extends S.Opaque<TurboTaskSpan, { readonly brand: unique symbol }>()(
@@ -90,6 +93,7 @@ export declare namespace TurboTaskSpan {
   /**
    * `TurboTaskSpan` on the wire.
    *
+   * @see {@link TurboTaskSpan} for the schema that checks the `startTime` and `endTime` fields
    * @category models
    */
   export interface Encoded {
@@ -101,6 +105,7 @@ export declare namespace TurboTaskSpan {
 /**
  * Whether turbo replayed a task or ran it
  *
+ * @see {@link TurboTaskCache.Encoded} for the `status` field
  * @category models
  */
 export class TurboTaskCache extends S.Opaque<TurboTaskCache, { readonly brand: unique symbol }>()(
@@ -113,6 +118,7 @@ export declare namespace TurboTaskCache {
   /**
    * `TurboTaskCache` on the wire.
    *
+   * @see {@link TurboTaskCache} for the schema that checks the `status` field
    * @category models
    */
   export interface Encoded {
@@ -128,6 +134,7 @@ export declare namespace TurboTaskCache {
  * `inputs` are the files turbo hashed for the task, each path relative to the task's `directory`, which is relative to
  * the repository's root and empty for a root task. `dependencies` are the tasks it waits for, by turbo's id.
  *
+ * @see {@link TurboTimedTask.Encoded} for fields such as `taskId` and `task`
  * @category models
  */
 export class TurboTimedTask extends S.Opaque<TurboTimedTask, { readonly brand: unique symbol }>()(
@@ -154,6 +161,7 @@ export declare namespace TurboTimedTask {
   /**
    * `TurboTimedTask` on the wire.
    *
+   * @see {@link TurboTimedTask} for the schema that checks fields such as `taskId` and `task`
    * @category models
    */
   export interface Encoded {
@@ -170,6 +178,7 @@ export declare namespace TurboTimedTask {
 /**
  * What every task of a turbo run hashed besides its own inputs
  *
+ * @see {@link TurboGlobalInputs.Encoded} for the `files` field
  * @category models
  */
 export class TurboGlobalInputs extends S.Opaque<TurboGlobalInputs, { readonly brand: unique symbol }>()(
@@ -187,6 +196,7 @@ export declare namespace TurboGlobalInputs {
   /**
    * `TurboGlobalInputs` on the wire.
    *
+   * @see {@link TurboGlobalInputs} for the schema that checks the `files` field
    * @category models
    */
   export interface Encoded {
@@ -197,6 +207,7 @@ export declare namespace TurboGlobalInputs {
 /**
  * The command a turbo run was given
  *
+ * @see {@link TurboRunCommand.Encoded} for the `command` field
  * @category models
  */
 export class TurboRunCommand extends S.Opaque<TurboRunCommand, { readonly brand: unique symbol }>()(
@@ -212,6 +223,7 @@ export declare namespace TurboRunCommand {
   /**
    * `TurboRunCommand` on the wire.
    *
+   * @see {@link TurboRunCommand} for the schema that checks the `command` field
    * @category models
    */
   export interface Encoded {
@@ -227,6 +239,7 @@ export declare namespace TurboRunCommand {
  * Only what `ci relevance` reads of the file: the command, the files every task hashed, and each task's inputs,
  * dependencies, cache result and times.
  *
+ * @see {@link TurboRunTimes.Encoded} for fields such as `execution` and `globalCacheInputs`
  * @category models
  */
 export class TurboRunTimes extends S.Opaque<TurboRunTimes, { readonly brand: unique symbol }>()(
@@ -252,6 +265,7 @@ export declare namespace TurboRunTimes {
   /**
    * `TurboRunTimes` on the wire.
    *
+   * @see {@link TurboRunTimes} for the schema that checks fields such as `execution` and `globalCacheInputs`
    * @category models
    */
   export interface Encoded {
@@ -270,6 +284,7 @@ export declare namespace TurboRunTimes {
  * turbo hashed for it (from the root), the tasks it waits for, whether turbo replayed it, whether its turbo run was
  * forced, and when it ran. The paths kept are only those the pull request changed, so the record stays small.
  *
+ * @see {@link TaskFacts.Encoded} for fields such as `taskId` and `task`
  * @category models
  */
 export class TaskFacts extends S.Opaque<TaskFacts, { readonly brand: unique symbol }>()(
@@ -295,6 +310,7 @@ export declare namespace TaskFacts {
   /**
    * `TaskFacts` on the wire.
    *
+   * @see {@link TaskFacts} for the schema that checks fields such as `taskId` and `task`
    * @category models
    */
   export interface Encoded {
@@ -312,6 +328,7 @@ export declare namespace TaskFacts {
 /**
  * The timed tasks of one job, read from the artifact its times are kept under
  *
+ * @see {@link JobTimes.Encoded} for the `artifact` and `tasks` fields
  * @category models
  */
 export class JobTimes extends S.Opaque<JobTimes, { readonly brand: unique symbol }>()(
@@ -329,6 +346,7 @@ export declare namespace JobTimes {
   /**
    * `JobTimes` on the wire.
    *
+   * @see {@link JobTimes} for the schema that checks the `artifact` and `tasks` fields
    * @category models
    */
   export interface Encoded {
@@ -345,6 +363,7 @@ export declare namespace JobTimes {
  * One entry for each artifact asked for and found; an artifact asked for and not found (expired, or never uploaded)
  * is named in `missing`.
  *
+ * @see {@link RunTimes.Encoded} for the `jobs` and `missing` fields
  * @category models
  */
 export class RunTimes extends S.Opaque<RunTimes, { readonly brand: unique symbol }>()(
@@ -362,6 +381,7 @@ export declare namespace RunTimes {
   /**
    * `RunTimes` on the wire.
    *
+   * @see {@link RunTimes} for the schema that checks the `jobs` and `missing` fields
    * @category models
    */
   export interface Encoded {
@@ -379,6 +399,7 @@ export declare namespace RunTimes {
  * job one of whose partitions the plan allocates for the change; `NotReached` one whose partitions it leaves out;
  * `Unmapped` a job whose name the partition table does not hold, counted as reached and named.
  *
+ * @see {@link JobVerdict.Encoded} for the input alternatives including `"Planning"` and `"Gate"`
  * @category models
  */
 export const JobVerdict = LiteralKit(["Planning", "Gate", "Reached", "NotReached", "Unmapped"]).pipe(
@@ -391,6 +412,7 @@ export declare namespace JobVerdict {
   /**
    * `JobVerdict` on the wire.
    *
+   * @see {@link JobVerdict} for the schema that distinguishes the cases including `"Planning"` and `"Gate"`
    * @category models
    */
   export type Encoded = "Planning" | "Gate" | "Reached" | "NotReached" | "Unmapped"
@@ -405,6 +427,7 @@ export declare namespace JobVerdict {
  * the run hashes (turbo's global inputs, or the lockfile), not through its own inputs. `NoCacheResult`: no input of
  * it changed, and still no result was there to replay.
  *
+ * @see {@link TaskCause.Encoded} for the input alternatives including `"ForcedRun"` and `"WiderInputs"`
  * @category models
  */
 export const TaskCause = LiteralKit(["ForcedRun", "WiderInputs", "NoCacheResult"]).pipe(
@@ -417,6 +440,7 @@ export declare namespace TaskCause {
   /**
    * `TaskCause` on the wire.
    *
+   * @see {@link TaskCause} for the schema that distinguishes the cases including `"ForcedRun"` and `"WiderInputs"`
    * @category models
    */
   export type Encoded = "ForcedRun" | "WiderInputs" | "NoCacheResult"
@@ -431,6 +455,8 @@ export declare namespace TaskCause {
  * name as reading the whole tree, reached by every change and shown apart. `Replayed`: not reached, and turbo replayed
  * it, which is the cache doing its work. `Irrelevant`: not reached, and run all the same, with the cause.
  *
+ * @see {@link TaskVerdict.Encoded} for the cases tagged `Reached` and `WholeTree` among others
+ * @see {@link TaskCause} for the reasons a task can run
  * @category models
  */
 export const TaskVerdict = S.TaggedUnion({
@@ -446,6 +472,7 @@ export declare namespace TaskVerdict {
   /**
    * `TaskVerdict` on the wire.
    *
+   * @see {@link TaskVerdict} for the schema that checks the cases tagged `Reached` and `WholeTree` among others
    * @category models
    */
   export type Encoded =
@@ -462,6 +489,9 @@ export declare namespace TaskVerdict {
  *
  * `jobNotReached` is whole jobs the plan leaves out for the change; the other three are tasks inside a reached job.
  *
+ * @see {@link Causes.Encoded} for fields such as `jobNotReached` and `forcedRun`
+ * @see {@link JobVerdict} for how the reader classifies a job
+ * @see {@link TaskCause} for the reasons counted per task
  * @category models
  */
 export class Causes extends S.Opaque<Causes, { readonly brand: unique symbol }>()(
@@ -479,6 +509,7 @@ export declare namespace Causes {
   /**
    * `Causes` on the wire.
    *
+   * @see {@link Causes} for the schema that checks fields such as `jobNotReached` and `forcedRun`
    * @category models
    */
   export interface Encoded {
@@ -492,6 +523,7 @@ export declare namespace Causes {
 /**
  * One event's runs and billed minutes for a pull request, and what of them the change could not fail
  *
+ * @see {@link EventRelevance.Encoded} for fields such as `event` and `runs`
  * @category models
  */
 export class EventRelevance extends S.Opaque<EventRelevance, { readonly brand: unique symbol }>()(
@@ -514,6 +546,7 @@ export declare namespace EventRelevance {
   /**
    * `EventRelevance` on the wire.
    *
+   * @see {@link EventRelevance} for the schema that checks fields such as `event` and `runs`
    * @category models
    */
   export interface Encoded {
@@ -536,6 +569,7 @@ export declare namespace EventRelevance {
  * as it does for a change it cannot read. `jobsUnmapped` names the jobs the partition table does not hold, counted as
  * reached; `timesUnread` the reached jobs whose kept times were not found, whose minutes count as reached.
  *
+ * @see {@link PullRelevance.Encoded} for fields such as `number` and `changeClass`
  * @category models
  */
 export class PullRelevance extends S.Opaque<PullRelevance, { readonly brand: unique symbol }>()(
@@ -563,6 +597,7 @@ export declare namespace PullRelevance {
   /**
    * `PullRelevance` on the wire.
    *
+   * @see {@link PullRelevance} for the schema that checks fields such as `number` and `changeClass`
    * @category models
    */
   export interface Encoded {
@@ -582,6 +617,7 @@ export declare namespace PullRelevance {
 /**
  * A window's billed minutes and the share its changes could not fail, against the 10% line
  *
+ * @see {@link RelevanceTotals.Encoded} for fields such as `billedMinutes` and `irrelevantMinutes`
  * @category models
  */
 export class RelevanceTotals extends S.Opaque<RelevanceTotals, { readonly brand: unique symbol }>()(
@@ -606,6 +642,7 @@ export declare namespace RelevanceTotals {
   /**
    * `RelevanceTotals` on the wire.
    *
+   * @see {@link RelevanceTotals} for the schema that checks fields such as `billedMinutes` and `irrelevantMinutes`
    * @category models
    */
   export interface Encoded {
@@ -622,6 +659,7 @@ export declare namespace RelevanceTotals {
 /**
  * The documents-only changes' billed minutes at the median and p90, against the 5-minute line
  *
+ * @see {@link DocumentsCost.Encoded} for fields such as `pulls` and `p50`
  * @category models
  */
 export class DocumentsCost extends S.Opaque<DocumentsCost, { readonly brand: unique symbol }>()(
@@ -644,6 +682,7 @@ export declare namespace DocumentsCost {
   /**
    * `DocumentsCost` on the wire.
    *
+   * @see {@link DocumentsCost} for the schema that checks fields such as `pulls` and `p50`
    * @category models
    */
   export interface Encoded {
@@ -665,6 +704,7 @@ export declare namespace DocumentsCost {
  * run over the whole tree (`bun run check`, `check laws` and the like) recorded before such runs kept the branch's
  * paths against main; counted apart. A whole-tree run recorded since keeps them and is `Kept` or `NotAllKept`.
  *
+ * @see {@link LocalPaths.Encoded} for the input alternatives including `"Kept"` and `"NotAllKept"`
  * @category models
  */
 export const LocalPaths = LiteralKit(["Kept", "NotAllKept", "NotRecorded", "WholeTree"]).pipe(
@@ -677,6 +717,7 @@ export declare namespace LocalPaths {
   /**
    * `LocalPaths` on the wire.
    *
+   * @see {@link LocalPaths} for the schema that distinguishes the cases including `"Kept"` and `"NotAllKept"`
    * @category models
    */
   export type Encoded = "Kept" | "NotAllKept" | "NotRecorded" | "WholeTree"
@@ -691,6 +732,7 @@ export declare namespace LocalPaths {
  * file's path and when it was last written. A local run's summaries are those its worktree kept that were written
  * while it ran.
  *
+ * @see {@link KeptSummary.Encoded} for fields such as `worktree` and `file`
  * @category models
  */
 export class KeptSummary extends S.Opaque<KeptSummary, { readonly brand: unique symbol }>()(
@@ -705,6 +747,7 @@ export declare namespace KeptSummary {
   /**
    * `KeptSummary` on the wire.
    *
+   * @see {@link KeptSummary} for the schema that checks fields such as `worktree` and `file`
    * @category models
    */
   export interface Encoded {
@@ -725,6 +768,9 @@ export declare namespace KeptSummary {
  * `timesFound` below `turboRuns` means some summaries were not found, and the task time is a floor. `stopped` counts the
  * turbo runs the run was stopped in; their time is counted from a summary where one was kept.
  *
+ * @see {@link LocalRunRelevance.Encoded} for fields such as `id` and `kind`
+ * @see {@link Causes} for the minutes attributed to each cause
+ * @see {@link LocalPaths} for how much of the changed path list was retained
  * @category models
  */
 export class LocalRunRelevance extends S.Opaque<LocalRunRelevance, { readonly brand: unique symbol }>()(
@@ -753,6 +799,7 @@ export declare namespace LocalRunRelevance {
   /**
    * `LocalRunRelevance` on the wire.
    *
+   * @see {@link LocalRunRelevance} for the schema that checks fields such as `id` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -775,6 +822,7 @@ export declare namespace LocalRunRelevance {
 /**
  * Local runs counted apart, not judged
  *
+ * @see {@link LocalApart.Encoded} for the `runs` and `taskMinutes` fields
  * @category models
  */
 export class LocalApart extends S.Opaque<LocalApart, { readonly brand: unique symbol }>()(
@@ -788,6 +836,7 @@ export declare namespace LocalApart {
   /**
    * `LocalApart` on the wire.
    *
+   * @see {@link LocalApart} for the schema that checks the `runs` and `taskMinutes` fields
    * @category models
    */
   export interface Encoded {
@@ -809,6 +858,7 @@ export declare namespace LocalApart {
  * removed); `stoppedUntimed` those of them stopped while a turbo run ran, whose record notes it with its counts unknown;
  * `notEnded` the runs in the window with no end line.
  *
+ * @see {@link LocalTotals.Encoded} for fields such as `runs` and `judged`
  * @category models
  */
 export class LocalTotals extends S.Opaque<LocalTotals, { readonly brand: unique symbol }>()(
@@ -844,6 +894,7 @@ export declare namespace LocalTotals {
   /**
    * `LocalTotals` on the wire.
    *
+   * @see {@link LocalTotals} for the schema that checks fields such as `runs` and `judged`
    * @category models
    */
   export interface Encoded {
@@ -866,6 +917,7 @@ export declare namespace LocalTotals {
 /**
  * The local check runs of a window, read from this host's check record
  *
+ * @see {@link LocalRelevance.Encoded} for fields such as `file` and `runs`
  * @category models
  */
 export class LocalRelevance extends S.Opaque<LocalRelevance, { readonly brand: unique symbol }>()(
@@ -886,6 +938,7 @@ export declare namespace LocalRelevance {
   /**
    * `LocalRelevance` on the wire.
    *
+   * @see {@link LocalRelevance} for the schema that checks fields such as `file` and `runs`
    * @category models
    */
   export interface Encoded {
@@ -898,6 +951,7 @@ export declare namespace LocalRelevance {
 /**
  * The local check runs of a window alone, as `ci relevance --local` prints them
  *
+ * @see {@link LocalReport.Encoded} for the `span` and `local` fields
  * @category models
  */
 export class LocalReport extends S.Opaque<LocalReport, { readonly brand: unique symbol }>()(
@@ -919,6 +973,7 @@ export declare namespace LocalReport {
   /**
    * `LocalReport` on the wire, as `--local --json` prints it.
    *
+   * @see {@link LocalReport} for the schema that checks the `span` and `local` fields
    * @category models
    */
   export interface Encoded {
@@ -930,6 +985,7 @@ export declare namespace LocalReport {
 /**
  * The relevance of a window's merged pull requests and of this host's local check runs
  *
+ * @see {@link RelevanceReport.Encoded} for fields such as `span` and `pulls`
  * @category models
  */
 export class RelevanceReport extends S.Opaque<RelevanceReport, { readonly brand: unique symbol }>()(
@@ -957,6 +1013,7 @@ export declare namespace RelevanceReport {
   /**
    * `RelevanceReport` on the wire, as `--json` prints it.
    *
+   * @see {@link RelevanceReport} for the schema that checks fields such as `span` and `pulls`
    * @category models
    */
   export interface Encoded {

@@ -1,0 +1,199 @@
+/**
+ * Revoke the departing scopes before touching their files. A blocked deletion stays in the index until a retry.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
+import * as Hex from "effect/encoding/Hex"
+
+import { fileDatabase } from "@beep/browser/Storage"
+import { browserLocks } from "@beep/browser/Window"
+
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import type { Enrollment } from "@inventory/catalog-local/Draft"
+import { holdLock } from "@inventory/client/Locks.browser"
+import { eraseSignedOutFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+
+import { selected } from "./Access.rules.ts"
+import type { IndexChange } from "./Index.browser.ts"
+import { readIndex, withIndex } from "./Index.browser.ts"
+import { OfflineIndex } from "./values/OfflineIndex.value.ts"
+import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
+import { Prepared } from "./values/Prepared.value.ts"
+
+const cleanup = OfflineRefusal.because("Cleanup")
+
+/**
+ * The Blob and the private SQL draft use the same private file id.
+ *
+ * @category getters
+ */
+export const fileScope = ({ row, file }: { readonly row: Prepared; readonly file: string }): ProgressScope => ({
+  organizationId: row.enrollment.scope,
+  memberId: row.account,
+  screen: file
+})
+
+const eraseDatabase = (scope: string) =>
+  Effect.callback<void, OfflineRefusal>((resume) => {
+    const request = O.flatMap(fileDatabase(), (db) =>
+      O.liftThrowable(() => db.deleteDatabase("/pglite/private-csv-" + scope))()
+    )
+    const refuse = () => resume(Effect.fail(cleanup()))
+    if (O.isNone(request)) return refuse()
+    // A retiring worker can still have an IndexedDB handle when its Web Lock is released.
+    // The browser continues a blocked delete once the handle closes. Let the outer deadline
+    // bound that wait, keeping the cleanup marker until onsuccess.
+    request.value.onerror = refuse
+    request.value.onsuccess = () => resume(Effect.void)
+    return Effect.sync(() => {
+      request.value.onerror = null
+      request.value.onsuccess = null
+    })
+  })
+
+// Keep the database lock until both stores and the tombstone agree. A later retry cannot erase a fresh enrollment.
+const erase = Effect.fn("Offline.erase")(
+  function* (row: Prepared): Effect.fn.Return<void, OfflineRefusal, Scope.Scope> {
+    const { scope, grant } = row.enrollment
+    const locks = browserLocks()
+    if (O.isNone(locks)) return yield* cleanup()
+    const held = yield* holdLock({
+      locks: locks.value,
+      name: "idb://private-csv-" + scope,
+      options: { mode: "exclusive" }
+    }).pipe(Effect.mapError(cleanup))
+    if (!held) return yield* cleanup()
+    // Database deletion can block. Only the per-scope lock may span this wait.
+    const marked = (entry: Prepared) => entry.enrollment.grant === grant && entry.clearing
+    const found = A.findFirst((yield* readIndex).entries, marked)
+    if (O.isNone(found)) return
+    if (O.isSome(found.value.file)) {
+      yield* eraseSignedOutFile(fileScope({ row: found.value, file: found.value.file.value })).pipe(
+        Effect.mapError(cleanup)
+      )
+    }
+    yield* eraseDatabase(scope)
+    yield* withIndex(
+      Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
+        if (!A.some(index.entries, marked)) return
+        yield* put(
+          OfflineIndex.make({
+            active: O.filter(index.active, (key) => key !== grant),
+            entries: A.filter(index.entries, (other) => other.enrollment.grant !== grant)
+          })
+        )
+      })
+    )
+  },
+  Effect.scoped,
+  Effect.timeout("4 seconds"),
+  Effect.mapError(cleanup)
+)
+
+const resume = Effect.fn("Offline.cleanup")(function* (
+  rows: ReadonlyArray<Prepared>
+): Effect.fn.Return<void, OfflineRefusal> {
+  const outcomes = yield* Effect.forEach(rows, (row) => erase(row).pipe(Effect.result), { concurrency: 1 })
+  for (const result of outcomes) yield* Effect.fromResult(result)
+})
+
+/**
+ * Retry interrupted purges, without touching a different account that is ready to open.
+ *
+ * @category programs
+ */
+export const resumeCleanup = Effect.fn("Offline.resumeCleanup")(function* (
+  target: O.Option<string>
+): Effect.fn.Return<void, OfflineRefusal> {
+  const index = yield* readIndex
+  const scope = O.orElse(target, () => O.map(selected(index), (row) => row.enrollment.scope))
+  const pending = A.filter(index.entries, (row) => row.clearing)
+  const [own, others] = A.partition(
+    pending,
+    Filter.fromPredicate((row: Prepared) => O.isNone(scope) || O.contains(scope, row.enrollment.scope))
+  )
+  if (A.isReadonlyArrayNonEmpty(others)) yield* resume(others).pipe(Effect.result, Effect.forkDetach)
+  yield* resume(own)
+})
+
+const mark = (matches: (row: Prepared) => Effect.Effect<boolean, OfflineRefusal>) =>
+  withIndex(
+    Effect.fnUntraced(function* ({
+      index,
+      put
+    }: IndexChange): Effect.fn.Return<ReadonlyArray<Prepared>, OfflineRefusal> {
+      const targets = yield* Effect.filter(index.entries, matches)
+      if (A.isReadonlyArrayEmpty(targets)) return targets
+      const entries = A.map(index.entries, (row) =>
+        A.contains(targets, row) ? Prepared.make(Struct.assign(row, { clearing: true, locked: true })) : row
+      )
+      yield* put(OfflineIndex.make({ active: index.active, entries }))
+      return targets
+    })
+  )
+
+/**
+ * Only the exact grant the operator disabled or the server revoked may be removed.
+ *
+ * @category programs
+ */
+export const disable = (enrollment: Enrollment) =>
+  mark((row) =>
+    Effect.succeed(row.enrollment.grant === enrollment.grant && row.enrollment.scope === enrollment.scope)
+  ).pipe(Effect.flatMap(resume))
+
+/**
+ * Locate this synthetic account even when its last prepared membership is missing from the menu.
+ * The account-specific digest is for cleanup only and never authorizes a read.
+ *
+ * @category programs
+ */
+export const cleanupOwner = Effect.fn("Offline.cleanupOwner")(function* ({
+  email,
+  account
+}: {
+  readonly email: O.Option<AccountEmail>
+  readonly account: string
+}): Effect.fn.Return<string, OfflineRefusal> {
+  if (O.isNone(email)) return yield* cleanup()
+  const bytes = new TextEncoder().encode(account + "\n" + Redacted.value(email.value))
+  const hash = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: cleanup })
+  return Hex.encode(new Uint8Array(hash))
+})
+
+const ownedBy = (session: SessionView) => (entry: Prepared) =>
+  cleanupOwner({ email: session.email, account: entry.account }).pipe(
+    Effect.map((owner) => owner === entry.cleanupOwner)
+  )
+
+/**
+ * Include switched-away memberships found through the signed account handle.
+ *
+ * @category programs
+ */
+export const privateProgress = (session: SessionView) =>
+  readIndex.pipe(
+    Effect.flatMap((index) => Effect.filter(index.entries, ownedBy(session))),
+    Effect.map((rows) => ({
+      files: A.countBy(rows, (row) => O.isSome(row.file)),
+      decisions: A.reduce(rows, 0, (count, row) => count + row.pending)
+    }))
+  )
+
+/**
+ * Fence all of the departing account's prepared memberships in one write before removing any.
+ *
+ * @category programs
+ */
+export const fencePrivate = (session: SessionView) =>
+  mark(ownedBy(session)).pipe(Effect.map((rows) => Effect.isSuccess(resume(rows))))

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64cea216f0f5fd5a0c8b03f7325547d96f2c0776b106211acaefbb1d6166aea7",
+  "review_key": "similar-code:review:v1:a2502be0948a7e5e727e635b46a9f01026bec3fe8bd750af372a9fb69f998f63",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AuthenticatorSettings.open keeps a React root mounted through clicks, proof submissions and rerenders, then unmounts before disposing the registry. SocialSignIn.draw seeds previousLogin and returns the first static HTML string without mounting. Sharing the registry provider setup would still require separate renderers and cleanup lifetimes."
+}

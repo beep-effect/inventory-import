@@ -111,7 +111,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
   change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
-  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `ci.yml` the plan lists in `started`,
+  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `fleet-ci.yml` the plan lists in `started`,
   and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
   `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
   command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
@@ -131,27 +131,34 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay --last 100`, from the branch that holds it).
-- **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
-  `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
-  wrong. The slow tests give each task two workers: their one long task, the app's slow tests, ran its files one after
-  another on one core of four (`goals/ci-speed`, step 15). It is jobs that start at once under that same rule, each
-  runner a row of a matrix the plan job publishes: the root laws (`laws`, `bun run beep check laws`, on every change,
-  documents included), every other partition "Check, test and build" waits for (`parts`: the package checks in four
-  parts, `bun run beep check packages` (the CLI with the catalog's domain, the documentation site, the app with the
-  workspaces whose tests take longest after it, and the rest), the CLI's second set of fast tests (`test:second`: its tests are two sets of
-  files, named by globs in its `vitest.config.ts`, and `test/TestSets.test.ts` holds each file in exactly one), the
-  catalog's screens, the slow tests in three (the app's two halves, the second with the live test, and every other
-  workspace's with the data grid),
-  and the browser journeys), the model's four (`model`) and the reasoner (`reason`); the jobs the rule on main
-  requires wait for them, and each runner keeps turbo's own time for every task with the run (`goals/ci-speed`). The
-  laws matrix gives the five documentation ledgers a runner of their own.
+- **The package checks on CI run two tasks at a time, with one test worker each.** The entry point
+  `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`. The latter sets
+  `--concurrency=2`, `VITEST_MAX_WORKERS=1` and `--continue` so a failed task leaves the others running.
+  Slow tests use two workers per task. With one worker the app ran its slow files one after another on
+  one core of four (`goals/ci-speed`, step 15).
+  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups
+  selected by `--part`. They cover the CLI with the catalog domain (`rest-longest`), drivers (`rest-drivers`),
+  modeling (`rest-modeling-heavy` and `rest-modeling`), the documentation site (`rest-docs`), the app with
+  other long tests (`rest-app`) and the remaining packages (`rest-others`).
+  The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
+  (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
+  checks that each file belongs to exactly one set.
+  Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
+  The third runs the other workspaces' slow tests and the data grid journey when selected.
+  The `model` matrix runs proofs, the search, the fold and the mutant sample.
+  The `reason` matrix runs the ontology reasoner. The laws matrix gives the seven documentation ledgers
+  a runner of their own.
   It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
-  The root laws are four partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
-  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the configs with the
-  schemas' laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
-  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
-  most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
-  all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
+  The root laws are five partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
+  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the
+  schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
+  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
+  Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
+  The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
+  just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
+  stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
+  when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
+  ten tasks at once. On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
   today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
   included. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
@@ -172,7 +179,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   work is the partition table (`packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`, its schemas in
   `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
   settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
-  alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
+  alone, the reason. The first job of `fleet-ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
   `bun run beep ci plan --github [--pr <n>] HEAD^1`: pull requests, merge groups (against `origin/main` / `GROUP_BASE`),
   and merge-queue landing pushes onto `main` (`QUEUE_PUSH == 'true'`, against `PUSH_BASE` / `HEAD^1`) allocate each
   partition and task their change reaches by profile rules and declared `turbo.json` task inputs/dependencies
@@ -181,8 +188,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
   `decisions/`/`.agents/` markdown separated cleanly from run-everything; non-queue pushes and nights allocate every
   non-PR-only partition. On documents-only pull requests (`runsLawsInPlan`), `plan`
-  connects to the shared cache read-only and runs `laws-root` inline before any heavy job takes a runner, leaving the
-  5-runner `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
+  connects to the shared cache read-only and runs the selected root and documentation laws inline before any heavy job takes a runner, leaving the
+  `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
   pushes (keeping `LEDGER_BASE` ledger comparisons in `laws`), and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks
   (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
   the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
@@ -206,20 +213,26 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   GiB; turbo starts about its square root (at least two) and each vitest run shares the rest. A 12-CPU host with 48 GiB
   runs three tasks at once with three workers each; four CPUs run two with one. Turbo's own ten at once, each test
   run with a worker per core, drove a 12-CPU host to a load of 27 (2026-12-03). The first line of the run says each
-  width and where it came from. Those widths are for a run alone: check runs at the same time on one host share them.
-  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run goes; one whose process
-  is gone, or older than two hours, is removed by the next reader), and a run that starts beside others takes its part
+  width and where it came from. Those widths are for a run that holds a host slot. Where the budget file names both
+  `agent_pool_cpus` and `run_cpus`, the host has `max(1, floor(agent_pool_cpus / run_cpus))` slots, shared with
+  beep-effect: the oldest runs hold them and a later one waits, saying so, for at most an hour. A run that waited the
+  hour out, and every run on a host whose budget names no such counts, shares the widths instead. CI never waits.
+  Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run waits or goes, touched every
+  five minutes; one whose process is gone, or untouched for two hours, is removed by the next reader), and a run
+  without a slot that starts beside others takes its part
   of turbo's width times vitest's, so two runs on that 12-CPU host start two tasks with two workers each and four
   start two with one. A width is never raised, a run whose caller named turbo's width is taken as it is, and a run
   already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
   `BEEP_VITEST_CEILING`: maxima, applied after the sharing, so a run gets the lower of its ceiling and its part, and
   the environment, the budget file and the sharing may lower one and never raise it. A caller's `--concurrency` is still
-  an exact width, which nothing divides; it is CI's. `check laws` is one run whose two turbo runs split its part. The
+  protected from host sharing. For `check laws --part`, the CLI also caps each turbo invocation at the lowest
+  width among the partitions supplying its laws. A separate run of ledger laws keeps its own limit. The
   pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
   clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
   `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file
-  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. None of the four variables is in a `turbo.json`
-  list, so none reaches a task or a hash. Four runs each as wide as the host kept its CPU pressure above 75%
+  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. `BEEP_HOST_SLOT` repeats the
+  file of a run that holds a slot, so its steps keep the full widths and never wait. Turbo lets these three through
+  unhashed (`passThroughEnv`); the two ceilings are in no `turbo.json` list. Four runs each as wide as the host kept its CPU pressure above 75%
   under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);

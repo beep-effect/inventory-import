@@ -395,9 +395,9 @@ const problemView = (input: {
 }): RowView => {
   const { common, problem, fixable } = input
   if (!fixable(problem.kind)) return { ...common, status: "Cannot", problem }
-  const blocked = O.match(
+  const blocked = O.getOrElse(
     RowStanding.matchOrElse(common.row.standing, { Problem: (standing) => standing.blocked }, () => O.none()),
-    { onNone: () => O.contains(problem.tone, "Blocker"), onSome: identity }
+    () => O.contains(problem.tone, "Blocker")
   )
   return { ...common, status: "Needs", problem, blocked }
 }
@@ -554,10 +554,9 @@ export function viewRows(input: {
   // when a row is left out for it, so the rows are indexed by id the first time one is.
   let byId: O.Option<MutableHashMap.MutableHashMap<string, ReviewRow>> = O.none()
   const indexed = (): MutableHashMap.MutableHashMap<string, ReviewRow> => {
-    const index = O.match(byId, {
-      onNone: () => MutableHashMap.fromIterable(A.map(input.rows, (row) => [row.id, row] as const)),
-      onSome: (index) => index
-    })
+    const index = O.getOrElse(byId, () =>
+      MutableHashMap.fromIterable(A.map(input.rows, (row) => [row.id, row] as const))
+    )
     byId = O.some(index)
     return index
   }

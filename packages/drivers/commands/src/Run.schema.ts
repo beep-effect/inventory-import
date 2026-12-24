@@ -194,6 +194,7 @@ const DurationInput = S.declare((input): input is Duration.Input =>
  * // => true
  * ```
  *
+ * @see {@link ExitCode.Encoded} for the exit code supplied as a number
  * @category models
  */
 export const ExitCode = S.Int.pipe($I.annotate("ExitCode", { description: "An integer process exit code." }))
@@ -204,6 +205,7 @@ export declare namespace ExitCode {
   /**
    * {@link ExitCode} as it is encoded.
    *
+   * @see {@link ExitCode} for the schema that checks the exit code supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -221,6 +223,7 @@ export declare namespace ExitCode {
  * // => true
  * ```
  *
+ * @see {@link CommandFailureKind.Encoded} for the input alternatives including `"NonZero"` and `"Spawn"`
  * @category models
  */
 export const CommandFailureKind = LiteralKit(["NonZero", "Spawn", "Timeout"]).pipe(
@@ -235,6 +238,7 @@ export declare namespace CommandFailureKind {
   /**
    * {@link CommandFailureKind} as it is encoded.
    *
+   * @see {@link CommandFailureKind} for the schema that distinguishes the cases including `"NonZero"` and `"Spawn"`
    * @category models
    */
   export type Encoded = "NonZero" | "Spawn" | "Timeout"
@@ -252,6 +256,7 @@ export declare namespace CommandFailureKind {
  * // => true
  * ```
  *
+ * @see {@link CommandOutputKind.Encoded} for the input alternatives including `"NotJson"` and `"Schema"`
  * @category models
  */
 export const CommandOutputKind = LiteralKit(["NotJson", "Schema", "TooLarge"]).pipe(
@@ -267,6 +272,7 @@ export declare namespace CommandOutputKind {
   /**
    * {@link CommandOutputKind} as it is encoded.
    *
+   * @see {@link CommandOutputKind} for the schema that distinguishes the cases including `"NotJson"` and `"Schema"`
    * @category models
    */
   export type Encoded = "NotJson" | "Schema" | "TooLarge"
@@ -290,6 +296,7 @@ export declare namespace CommandOutputKind {
  * // => 1024
  * ```
  *
+ * @see {@link RunOptions.Encoded} for fields such as `timeout` and `redact`
  * @category models
  */
 export class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
@@ -308,6 +315,7 @@ export declare namespace RunOptions {
   /**
    * The plain options shape the run helpers accept, so a caller can pass an object literal.
    *
+   * @see {@link RunOptions} for the schema that checks fields such as `timeout` and `redact`
    * @category models
    */
   export interface Encoded {
@@ -359,8 +367,8 @@ const policyOf = (options: RunOptions.Encoded | undefined): Effect.Effect<RunPol
  *
  * **Details**
  *
- * `stdout` and `stderr` are redacted. A non-zero `exitCode` is not an error at this level; read {@link
- * CommandOutput.succeeded}.
+ * `stdout` and `stderr` are redacted. The command can return a nonzero `exitCode`.
+ * Read {@link CommandOutput.succeeded} to see whether it succeeded.
  *
  * **Example** (Read a completed run)
  *
@@ -371,6 +379,7 @@ const policyOf = (options: RunOptions.Encoded | undefined): Effect.Effect<RunPol
  * // => true
  * ```
  *
+ * @see {@link CommandOutput.Encoded} for the encoded `stdout`, `stderr` and `exitCode` fields
  * @category models
  */
 export class CommandOutput extends S.Class<CommandOutput, { readonly brand: unique symbol }>($I.id("CommandOutput"))(
@@ -407,6 +416,7 @@ export declare namespace CommandOutput {
   /**
    * {@link CommandOutput} as it is encoded.
    *
+   * @see {@link CommandOutput} for the schema that checks fields such as `stdout` and `stderr`
    * @category models
    */
   export interface Encoded {
@@ -507,6 +517,7 @@ const capturedStreams = {
  * // => 'Command "tool" failed'
  * ```
  *
+ * @see {@link CommandFailedError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class CommandFailedError extends S.TaggedError<CommandFailedError, { readonly brand: unique symbol }>(
@@ -769,6 +780,7 @@ export declare namespace CommandFailedError {
   /**
    * {@link CommandFailedError} as it is encoded.
    *
+   * @see {@link CommandFailedError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {
@@ -807,6 +819,7 @@ const outputFailureWords = CommandOutputKind.match({
  * // => 'Command "tool" did not produce JSON'
  * ```
  *
+ * @see {@link CommandOutputError.Encoded} for fields such as `_tag` and `kind`
  * @category errors
  */
 export class CommandOutputError extends S.TaggedError<CommandOutputError, { readonly brand: unique symbol }>(
@@ -859,6 +872,7 @@ export declare namespace CommandOutputError {
   /**
    * {@link CommandOutputError} as it is encoded.
    *
+   * @see {@link CommandOutputError} for the schema that checks fields such as `_tag` and `kind`
    * @category models
    */
   export interface Encoded {

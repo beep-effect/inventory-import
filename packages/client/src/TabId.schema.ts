@@ -18,6 +18,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A tab's id: the v4 UUID `SecureRandom.uuidV4Unsafe` makes.
  *
+ * @see {@link TabId.Encoded} for the tab id supplied as a string
  * @category models
  */
 export const TabId = S.String.check(S.isUUID(4)).pipe(
@@ -33,6 +34,7 @@ export declare namespace TabId {
   /**
    * `TabId` as it is stored.
    *
+   * @see {@link TabId} for the schema that checks the tab id supplied as a string
    * @category models
    */
   export type Encoded = string

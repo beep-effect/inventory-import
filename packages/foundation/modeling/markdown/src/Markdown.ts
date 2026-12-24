@@ -40,6 +40,7 @@ import { stringifyTree } from "./internal/stringify.ts"
 /**
  * The markdown dialects the parser can be pointed at. `"gfm"` — CommonMark 0.31.2 plus the GitHub extensions (tables, strikethrough, autolink literals, task-list items, footnotes, and the tagfilter's output contract) — is the default; `"commonmark"` opts out of every extension. A dialect is a registry composition in the engine, so widening this union is additive and never changes an existing dialect's behavior.
  *
+ * @see {@link MarkdownDialect.Encoded} for the input alternatives `"commonmark"` and `"gfm"`
  * @category models
  
  */
@@ -56,6 +57,7 @@ export declare namespace MarkdownDialect {
   /**
    * The encoded form accepted by `MarkdownDialect`.
    *
+   * @see {@link MarkdownDialect} for the schema that distinguishes the cases `"commonmark"` and `"gfm"`
    * @category models
    */
   export type Encoded = "commonmark" | "gfm"
@@ -64,6 +66,7 @@ export declare namespace MarkdownDialect {
 /**
  * Options controlling parse behavior: `dialect` (omitted, `"gfm"`) and `frontmatter` (omitted, `false` — capture is opt-in).
  *
+ * @see {@link MarkdownParseOptions.Encoded} for the `dialect` and `frontmatter` fields
  * @category models
  
  */
@@ -93,6 +96,7 @@ export declare namespace MarkdownParseOptions {
    * The plain options object every parse entry point accepts: a constructed
    * {@link MarkdownParseOptions} or an object literal with the same fields.
    *
+   * @see {@link MarkdownParseOptions} for the schema that checks the `dialect` and `frontmatter` fields
    * @category models
    */
   export interface Encoded {
@@ -104,6 +108,8 @@ export declare namespace MarkdownParseOptions {
 /**
  * Parse failure: the MarkdownDiagnostic describing why the document was rejected.
  *
+ * @see {@link MarkdownParseError.Encoded} for the `_tag` and `diagnostic` fields
+ * @see {@link MarkdownDiagnostic} for the code, message and position of the parse failure
  * @category errors
  
  */
@@ -151,6 +157,7 @@ export declare namespace MarkdownParseError {
   /**
    * The encoded form accepted by `MarkdownParseError`.
    *
+   * @see {@link MarkdownParseError} for the schema that checks the `_tag` and `diagnostic` fields
    * @category models
    */
   export interface Encoded {
@@ -162,6 +169,8 @@ export declare namespace MarkdownParseError {
 /**
  * Stringify failure: the MarkdownDiagnostic describing why the tree was refused.
  *
+ * @see {@link MarkdownStringifyError.Encoded} for the `_tag` and `diagnostic` fields
+ * @see {@link MarkdownDiagnostic} for the code and message explaining why the tree was refused
  * @category errors
  
  */
@@ -210,6 +219,7 @@ export declare namespace MarkdownStringifyError {
   /**
    * The encoded form accepted by `MarkdownStringifyError`.
    *
+   * @see {@link MarkdownStringifyError} for the schema that checks the `_tag` and `diagnostic` fields
    * @category models
    */
   export interface Encoded {

@@ -44,6 +44,7 @@ const Typed = S.String
  *
  * An email and its password, as typed.
  *
+ * @see {@link Credentials.Encoded} for the `email` and `password` fields
  * @category models
  */
 export class Credentials extends S.Opaque<Credentials, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace Credentials {
   /**
    * The sign-in form's email and password as strings.
    *
+   * @see {@link Credentials} for the schema that checks the `email` and `password` fields
    * @category models
    */
   export interface Encoded {
@@ -81,6 +83,7 @@ export declare namespace Credentials {
  *
  * A new account: the person's name, and the email and password it will sign in with.
  *
+ * @see {@link NewAccount.Encoded} for fields such as `name` and `email`
  * @category models
  */
 export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique symbol }>()(
@@ -103,6 +106,7 @@ export declare namespace NewAccount {
   /**
    * The account name, email and password as strings.
    *
+   * @see {@link NewAccount} for the schema that checks fields such as `name` and `email`
    * @category models
    */
   export interface Encoded {
@@ -119,6 +123,7 @@ export declare namespace NewAccount {
  *
  * A new organization: its name, and the slug the organization plugin requires.
  *
+ * @see {@link NewOrganization.Encoded} for the `name` and `slug` fields
  * @category models
  */
 export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand: unique symbol }>()(
@@ -132,6 +137,7 @@ export declare namespace NewOrganization {
   /**
    * The organization's name and slug as strings.
    *
+   * @see {@link NewOrganization} for the schema that checks the `name` and `slug` fields
    * @category models
    */
   export interface Encoded {
@@ -151,6 +157,7 @@ export declare namespace NewOrganization {
  *
  * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
+ * @see {@link BetterAuthRefused.Encoded} for fields such as `_tag` and `status`
  * @category errors
  */
 export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readonly brand: unique symbol }>(
@@ -383,6 +390,7 @@ export declare namespace SignInOutcome {
  *
  * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
+ * @see {@link BetterAuthClientNotLoaded.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class BetterAuthClientNotLoaded extends S.TaggedError<
@@ -409,6 +417,7 @@ export declare namespace BetterAuthClientNotLoaded {
   /**
    * The serialized cause of the rejected browser import.
    *
+   * @see {@link BetterAuthClientNotLoaded} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -421,6 +430,7 @@ export declare namespace BetterAuthRefused {
   /**
    * The refusal's optional HTTP status, code and message.
    *
+   * @see {@link BetterAuthRefused} for the schema that checks fields such as `_tag` and `status`
    * @category models
    */
   export interface Encoded {
@@ -440,6 +450,7 @@ export declare namespace BetterAuthRefused {
  * The part of the client's answer this driver reads: no error, or the error's HTTP status, code and sentence.
  * Whatever else is in it (the session, the user, the organization) is ignored: who is signed in is asked of the app.
  *
+ * @see {@link ClientAnswer.Encoded} for the `error` field
  * @category models
  */
 export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
@@ -484,6 +495,7 @@ export declare namespace ClientAnswer {
   /**
    * A nullable SDK error with its status and optional code and message.
    *
+   * @see {@link ClientAnswer} for the schema that checks the `error` field
    * @category models
    */
   export interface Encoded {
@@ -500,14 +512,15 @@ export declare namespace ClientAnswer {
  *
  * **Details**
  *
- * Email-and-password sign-in and sign-up use `email`. An emailed code uses `email-otp`. Google and Microsoft use the
- * provider ids. The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A name not listed decodes to none,
+ * Email-and-password sign-in and sign-up use `email`. An emailed code uses `email-otp`. Google, Microsoft and Discord use the
+ * provider ids defined by {@link SocialProviderName}. The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A name not listed decodes to none,
  * so a cookie written by a method the page does not offer marks nothing.
  *
+ * @see {@link LoginMethod.Encoded} for the input alternatives including `"email"` and `"email-otp"`
  * @category models
  */
 // literal-case: Better Auth's names for its sign-in methods
-export const LoginMethod = LiteralKit(["email", "email-otp", "google", "microsoft"]).pipe(
+export const LoginMethod = LiteralKit(["email", "email-otp", "google", "microsoft", "discord"]).pipe(
   $I.annotate("LoginMethod", {
     description: "A way of signing in, by the name Better Auth's Last Login Method plugin gives it"
   }),
@@ -522,9 +535,10 @@ export declare namespace LoginMethod {
   /**
    * The method name stored in the browser cookie.
    *
+   * @see {@link LoginMethod} for the schema that distinguishes the cases including `"email"` and `"email-otp"`
    * @category models
    */
-  export type Encoded = "email" | "email-otp" | "google" | "microsoft"
+  export type Encoded = "email" | "email-otp" | "google" | "microsoft" | "discord"
 }
 
 /**
@@ -534,10 +548,11 @@ export declare namespace LoginMethod {
  *
  * The server decides whether the provider is configured; the page offers only the ones it published.
  *
+ * @see {@link SocialProviderName.Encoded} for the input alternatives including `"google"` and `"microsoft"`
  * @category models
  */
 // literal-case: Better Auth's provider ids, sent to its social sign-in as written
-export const SocialProviderName = LiteralKit(["google", "microsoft"]).pipe(
+export const SocialProviderName = LiteralKit(["google", "microsoft", "discord"]).pipe(
   $I.annotate("SocialProviderName", {
     description: "A social provider the sign-in page can start, by Better Auth's provider id"
   })
@@ -549,9 +564,10 @@ export declare namespace SocialProviderName {
   /**
    * The provider id Better Auth's social sign-in takes.
    *
+   * @see {@link SocialProviderName} for the schema that distinguishes the cases including `"google"` and `"microsoft"`
    * @category models
    */
-  export type Encoded = "google" | "microsoft"
+  export type Encoded = "google" | "microsoft" | "discord"
 }
 
 /**

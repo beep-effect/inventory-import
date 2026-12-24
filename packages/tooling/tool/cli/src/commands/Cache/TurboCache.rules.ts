@@ -40,6 +40,7 @@ import {
 /**
  * How much of the remote cache a caller's mode uses
  *
+ * @see {@link RemoteUse.Encoded} for the input alternatives including `"None"` and `"Read"`
  * @category models
  */
 export const RemoteUse = LiteralKit(["None", "Read", "Write"]).pipe(
@@ -51,6 +52,7 @@ export declare namespace RemoteUse {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link RemoteUse} for the schema that distinguishes the cases including `"None"` and `"Read"`
    * @category models
    */
   export type Encoded = "None" | "Read" | "Write"

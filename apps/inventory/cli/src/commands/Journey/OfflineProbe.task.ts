@@ -1,0 +1,261 @@
+/**
+ * Observe the real worker's committed replies in disposable test profiles only. A fresh Read after a process
+ * restart is the durable observation. The page never receives SQL, a raw connection or an inspection command.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import * as O from "effect/Option"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { BrowserContext, Page } from "playwright-core"
+
+import { Change, Command, Draft, Enrollment, Reply, Request } from "@inventory/catalog-local/Draft"
+
+import type { StepThrew } from "./Journey.errors.ts"
+import { JourneyFailed } from "./Journey.errors.ts"
+import { step } from "./Sample.task.ts"
+
+declare global {
+  interface Window {
+    csvObservations: {
+      readonly messages: Array<unknown>
+      stopAt: number
+      writes: number
+      stopped: boolean
+    }
+  }
+}
+
+/**
+ * A failing browser check must leave a specific, safe reason.
+ *
+ * @category programs
+ */
+export const ensure = (message: string) => (ok: boolean) =>
+  ok ? Effect.void : Effect.fail(JourneyFailed.make({ message }))
+
+/**
+ * Select a bundled migration fixture for the first private worker only. Retry starts the normal worker.
+ *
+ * @category programs
+ */
+export const firstWorker =
+  (page: Page) => (fixture: "private-csv" | "private-csv-rejected" | "private-csv-corrected") =>
+    step(() =>
+      page.addInitScript((name) => {
+        let first = true
+        window.Worker = class extends Worker {
+          constructor(url: string | URL, options?: WorkerOptions) {
+            const replace = first && options?.name === "private-csv"
+            super(url, replace ? { ...options, name } : options)
+            if (replace) first = false
+          }
+        }
+      }, fixture)
+    )
+
+/**
+ * Watch the app's own channel. To interrupt a write, withhold only the designated permission challenge
+ * in the owning tab. Closing that tab terminates the real worker with its transaction still open.
+ *
+ * @category programs
+ */
+export const observe = (context: BrowserContext) =>
+  step(() =>
+    context.addInitScript(() => {
+      if (location.pathname !== "/offline-import/") return
+      window.csvObservations = { messages: [], stopAt: 0, writes: 0, stopped: false }
+      const log = window.csvObservations
+      window.BroadcastChannel = class extends BroadcastChannel {
+        constructor(name: string) {
+          super(name)
+          if (/^csv-v1-[0-9a-f]{64}-[0-9a-f-]{36}$/.test(name))
+            this.addEventListener("message", (event: MessageEvent<unknown>) => {
+              // Another channel in the same origin sees both the request and its later reply.
+              const wire = event.data
+              if (typeof wire === "object" && wire !== null && !("command" in wire)) log.messages.push(wire)
+            })
+        }
+      }
+      window.Worker = class extends Worker {
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options)
+          if (options?.name === "private-csv")
+            this.addEventListener("message", (event: MessageEvent<unknown>) => {
+              if (event.data === "CheckWrite" && ++log.writes === log.stopAt) {
+                event.stopImmediatePropagation()
+                log.stopped = true
+              }
+            })
+        }
+      }
+    })
+  )
+
+/**
+ * Halt at the next write's second permission check. Staging has inserted its chunks at this point.
+ * A row change has advanced the revision and is about to insert the pending decision.
+ *
+ * @category programs
+ */
+export const interruptNext = (page: Page) =>
+  step(() =>
+    page.evaluate(() => {
+      const log = window.csvObservations
+      log.stopAt = log.writes + 2
+    })
+  )
+
+const replies = (page: Page) =>
+  step(() => page.evaluate(() => window.csvObservations.messages)).pipe(
+    Effect.map((messages) =>
+      A.filterMap(
+        messages,
+        Filter.fromPredicateOption((message) => Reply.decodeUnknownOption(message))
+      )
+    )
+  )
+
+const summarize = (draft: Draft) => {
+  const encode = (intent: Draft["pending"][number]) => ({
+    id: intent.id,
+    tab: intent.tab,
+    revision: intent.revision,
+    after: O.getOrNull(intent.after),
+    change: Change.match(intent.change, {
+      Match: ({ choice }) => ({
+        field: choice.field,
+        by: choice.by,
+        column: O.getOrNull(choice.column),
+        at: choice.at
+      }),
+      Edit: ({ row, observed, patch }) => ({ row, observed, field: patch.column, value: patch.value })
+    })
+  })
+  return {
+    file: draft.source.id,
+    chunks: A.map(draft.source.chunks, (chunk) => ({ number: chunk.seq, rows: chunk.rows.length })),
+    reviewing: draft.reviewing,
+    revision: draft.revision,
+    missing: A.map(Draft.inputs(draft).missing, (entry) => entry.field),
+    pending: A.map(draft.pending, encode),
+    redo: A.map(draft.redo, encode)
+  }
+}
+
+interface Observation {
+  readonly record: ReturnType<typeof summarize>
+  readonly owner: Extract<Reply, { readonly _tag: "Owner" }>
+  readonly draft: Draft
+}
+
+const verifySource = (draft: Draft) => {
+  const { table } = Draft.inputs(draft)
+  const row = A.head(table.rows)
+  return ensure("The saved source or chunk sequence changed.")(
+    draft.source.start.rowCount === 25 &&
+      draft.source.chunks.length === draft.source.start.chunkCount &&
+      table.rows.length === 25 &&
+      O.exists(
+        row,
+        (first) => first.rowNumber === 2 && first.cells[0]?.text === "SHH-9574" && first.cells[6]?.text === "3845"
+      )
+  )
+}
+
+/**
+ * Decode the latest real response and its worker identity. Return only the facts used by the journey.
+ *
+ * @category programs
+ */
+export const stateOf = Effect.fn("journey.stateOf")(function* (
+  page: Page
+): Effect.fn.Return<Observation, StepThrew | JourneyFailed> {
+  const messages = yield* replies(page)
+  const saved = A.findLast(messages, Reply.guards.Saved)
+  const owner = A.findLast(messages, Reply.guards.Owner)
+  if (O.isNone(saved) || O.isNone(owner) || O.isNone(saved.value.draft) || saved.value.owner !== owner.value.owner)
+    return yield* JourneyFailed.make({ message: "No current worker answer for the private CSV." })
+  const draft = saved.value.draft.value
+  yield* verifySource(draft)
+  const record = summarize(draft)
+  return { record, draft, owner: owner.value }
+})
+
+/**
+ * One command for the latest revision with a deliberately reused id. The unique key must refuse the insert
+ * and roll back the preceding revision update. No request is retried by this probe.
+ *
+ * @category programs
+ */
+export const collide = Effect.fn("journey.collide")(function* (
+  page: Page
+): Effect.fn.Return<void, StepThrew | JourneyFailed> {
+  const { draft, owner } = yield* stateOf(page)
+  const last = A.last(draft.pending)
+  if (O.isNone(last) || !Change.guards.Edit(last.value.change))
+    return yield* JourneyFailed.make({ message: "No pending edit for the duplicate-key check." })
+  const tab = SecureRandom.uuidV4Unsafe()
+  const command = Command.cases.Apply.make({
+    id: draft.source.id,
+    revision: draft.revision,
+    change: last.value.change
+  })
+  const request = Request.make({ id: last.value.id, enrollment: owner.enrollment, owner: owner.owner, tab, command })
+  const wire = yield* Request.encodeEffect(request).pipe(JourneyFailed.mapError())
+  const channel = Enrollment.channel(owner.enrollment)
+  const prior = yield* step(() =>
+    page.evaluate(
+      ({ channel, wire }) => {
+        const before = window.csvObservations.messages.length
+        const sender = new BroadcastChannel(channel)
+        sender.postMessage(wire)
+        sender.close()
+        return before
+      },
+      { channel, wire }
+    )
+  )
+  yield* step(() => page.waitForFunction((prior) => window.csvObservations.messages.length > prior, prior))
+  const answers = yield* replies(page)
+  yield* ensure("The worker did not refuse the duplicate edit.")(
+    A.some(answers, (reply) => Reply.guards.Failed(reply) && reply.tab === tab && reply.id === request.id)
+  )
+})
+
+const isSkuMapping = ({ after, change }: Draft["pending"][number]) =>
+  O.isNone(after) &&
+  Change.guards.Match(change) &&
+  change.choice.field === "sku" &&
+  change.choice.by === "Person" &&
+  O.contains(change.choice.column, 0)
+
+const isQuantityEdit = (change: Change) =>
+  Change.guards.Edit(change) &&
+  change.row === "row-2" &&
+  change.patch.column === "quantityOnHand" &&
+  change.observed === "3845" &&
+  change.patch.value === "3846"
+
+/**
+ * The private history must contain a single SKU mapping and its one dependent edit, with no redo tail.
+ *
+ * @category programs
+ */
+export const verifyEdit = Effect.fn("journey.verifyEdit")(function* (
+  page: Page
+): Effect.fn.Return<void, StepThrew | JourneyFailed> {
+  const { draft } = yield* stateOf(page)
+  const map = A.head(draft.pending)
+  const press = A.last(draft.pending)
+  const retained = ensure("The private history did not retain the exact mapping and dependent edit.")
+  yield* retained(draft.reviewing && draft.pending.length === 2 && A.isReadonlyArrayEmpty(draft.redo))
+  if (O.isNone(map) || O.isNone(press)) return yield* retained(false)
+  yield* retained(isSkuMapping(map.value))
+  yield* retained(press.value.id !== map.value.id && O.contains(press.value.after, map.value.id))
+  yield* retained(isQuantityEdit(press.value.change))
+})

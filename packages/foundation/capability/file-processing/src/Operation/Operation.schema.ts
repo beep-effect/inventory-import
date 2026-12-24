@@ -40,6 +40,7 @@ import { $I } from "../internal/identity.ts"
  * operation.operationKind // => "Detect"
  * ```
  *
+ * @see {@link DetectFileOperation.Encoded} for fields such as `operationId` and `operationKind`
  * @category models
  */
 export class DetectFileOperation extends S.Opaque<DetectFileOperation, { readonly brand: unique symbol }>()(
@@ -63,6 +64,7 @@ export declare namespace DetectFileOperation {
   /**
    * Encoded representation of {@link DetectFileOperation}.
    *
+   * @see {@link DetectFileOperation} for the schema that checks fields such as `operationId` and `operationKind`
    * @category models
    */
   export interface Encoded {
@@ -96,6 +98,7 @@ export declare namespace DetectFileOperation {
  * DetectionResult.make({ ...ids, engine: "apache-tika", format: "Docx" }).format // => "Docx"
  * ```
  *
+ * @see {@link DetectionResult.Encoded} for fields such as `confidence` and `engine`
  * @category models
  */
 export class DetectionResult extends S.Opaque<DetectionResult, { readonly brand: unique symbol }>()(
@@ -117,6 +120,7 @@ export declare namespace DetectionResult {
   /**
    * Encoded representation of {@link DetectionResult}.
    *
+   * @see {@link DetectionResult} for the schema that checks fields such as `confidence` and `engine`
    * @category models
    */
   export interface Encoded {
@@ -160,6 +164,7 @@ export declare namespace DetectionResult {
  * operation.format // => "PlainText"
  * ```
  *
+ * @see {@link ExtractFileOperation.Encoded} for fields such as `format` and `maxMaterializedBytes`
  * @category models
  */
 export class ExtractFileOperation extends S.Opaque<ExtractFileOperation, { readonly brand: unique symbol }>()(
@@ -185,6 +190,7 @@ export declare namespace ExtractFileOperation {
   /**
    * Encoded representation of {@link ExtractFileOperation}.
    *
+   * @see {@link ExtractFileOperation} for the schema that checks fields such as `format` and `maxMaterializedBytes`
    * @category models
    */
   export interface Encoded {
@@ -227,6 +233,7 @@ export declare namespace ExtractFileOperation {
  * operation.preference.engine // => "Libpff"
  * ```
  *
+ * @see {@link ExportArchiveOperation.Encoded} for fields such as `format` and `maxMaterializedBytes`
  * @category models
  */
 export class ExportArchiveOperation extends S.Opaque<ExportArchiveOperation, { readonly brand: unique symbol }>()(
@@ -252,6 +259,7 @@ export declare namespace ExportArchiveOperation {
   /**
    * Encoded representation of {@link ExportArchiveOperation}.
    *
+   * @see {@link ExportArchiveOperation} for the schema that checks fields such as `format` and `maxMaterializedBytes`
    * @category models
    */
   export interface Encoded {
@@ -294,6 +302,7 @@ export declare namespace ExportArchiveOperation {
  * operation.exportChildren // => false
  * ```
  *
+ * @see {@link ProcessFileOperation.Encoded} for fields such as `exportChildren` and `maxMaterializedBytes`
  * @category models
  */
 export class ProcessFileOperation extends S.Opaque<ProcessFileOperation, { readonly brand: unique symbol }>()(
@@ -319,6 +328,7 @@ export declare namespace ProcessFileOperation {
   /**
    * Encoded representation of {@link ProcessFileOperation}.
    *
+   * @see {@link ProcessFileOperation} for the schema that checks fields such as `exportChildren` and `maxMaterializedBytes`
    * @category models
    */
   export interface Encoded {

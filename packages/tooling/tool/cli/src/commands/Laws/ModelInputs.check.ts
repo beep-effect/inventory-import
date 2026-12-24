@@ -72,6 +72,7 @@ import { readImports } from "./internal/importsCode.ts"
  *
  * How a walk came to a file: a file imports it, or the package's mutants file names it.
  *
+ * @see {@link ReachedBy.Encoded} for the input alternatives `"Imports"` and `"Names"`
  * @category models
  */
 export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
@@ -90,6 +91,7 @@ export declare namespace ReachedBy {
   /**
    * The encoded value of `ReachedBy`, written out.
    *
+   * @see {@link ReachedBy} for the schema that distinguishes the cases `"Imports"` and `"Names"`
    * @category models
    */
   export type Encoded = "Imports" | "Names"
@@ -112,6 +114,8 @@ const reached = {
  * is not (missing, taken out by a `!` glob, or outside the package of a task that names no inputs), each relative
  * import that names no file, and each path a mutants file names that is no file of its package.
  *
+ * @see {@link ModelInputsFinding.Encoded} for the input alternatives including `Held.Encoded` and `Refused.Encoded`
+ * @see {@link ReachedBy} for how an import or a mutants file points to the input
  * @category models
  */
 export const ModelInputsFinding = S.TaggedUnion({
@@ -373,6 +377,7 @@ export declare namespace ModelInputsFinding {
   /**
    * The encoded form accepted by the `ModelInputsFinding` schema.
    *
+   * @see {@link ModelInputsFinding} for the schema that distinguishes the cases including `Held.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =
