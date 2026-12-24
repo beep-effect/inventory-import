@@ -123,7 +123,8 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
       Layer.sync(ThreadSend, () => {
         const send: ThreadSendShape["send"] = ask.fakes.send
         const steer: ThreadSendShape["steer"] = ask.fakes.send
-        return ThreadSend.of({ send, steer })
+        const checkReady: ThreadSendShape["checkReady"] = () => Effect.void
+        return ThreadSend.of({ send, checkReady, steer })
       }),
       Layer.sync(ThreadStart, () => {
         const start: ThreadStartShape["start"] = ask.fakes.start

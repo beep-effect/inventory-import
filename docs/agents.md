@@ -22,7 +22,7 @@ one you can run yourself, to put open decisions to him as questions.
 
 | When | Skill | Here |
 | --- | --- | --- |
-| Updating dependencies and the vendored Alchemy pin | `/deps-update` | Opens a dated worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
+| Updating dependencies and the vendored Alchemy pin | `/deps-update` | Starts a dated branch in the thread’s T3 worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
 | Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
@@ -105,7 +105,9 @@ ask a shared checker about the saved bytes. The checker is off by default. A mis
 leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
 
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
-the session that owns the pull request. Read those lines before requesting a log.
+the sessions that own the pull request. If any owner has a pending request or its count cannot be
+read, the timer defers the entire pull request before reading logs. Jobs can age out untold an hour
+after they fail. Read any lines you received before requesting a log.
 
 ### Check which edit hook a session used
 

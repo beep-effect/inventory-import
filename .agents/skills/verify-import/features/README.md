@@ -13,8 +13,7 @@ feature here.
 ## Driving conventions
 
 - Prefer a journey (`bun run beep app journey <name>`): it is code, typed and tested, and prints its verdict.
-- A feature without a journey is driven by hand in the headless browser (the `mcp__playwright__*` tools), by ARIA
-  roles and accessible names, never by coordinates.
+- Drive features without a journey by ARIA role and accessible name. Use T3’s `preview_*` tools for main-agent checks and isolated headless Playwright for the `qa` agent. See [The browser for QA](../../../../docs/kit.md#the-browser-for-qa).
 - Screenshots go to `.scratch/shots/`; what they showed is written down as text.
 
 ## Proof and skip reporting
